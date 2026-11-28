@@ -49,11 +49,11 @@ describe('tt-fix-4 (1) the quest-step chip stays on the menu', () => {
   });
 });
 
-describe('tt-fix-4 (2) the writer is handed the destination and plain time, not the travel record', () => {
-  it('a raw travel receipt becomes a plain arrival / underway fact', () => {
+describe('tt-fix-4 (2) Travel: stays STATUS; writerTravelFact is not book ENGINE RESULT', () => {
+  it('writerEngineResult drops Travel: chrome; writerTravelFact still forms STATUS wording', () => {
     const plain = writerEngineResult(`${LEG}. Dungeon room: none.`);
     expect(plain).not.toMatch(/leg 1 of 2|\+30 min|chance meeting|Travel:/);
-    expect(plain).toMatch(/Keep Gate/);
+    expect(plain).not.toMatch(/Keep Gate|On the back streets|It is now/);
     expect(writerTravelFact('Travel: back streets to Keep Gate — +30 min, now dusk.')).toMatch(/^Arrived at Keep Gate\./);
   });
 

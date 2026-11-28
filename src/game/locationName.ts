@@ -72,11 +72,19 @@ export function playerFacingLocation(state: GameState): string {
  * Cathedral Undercroft". Painted as written, the key reads "Jax stood in Cathedral Undercroft — Corridor".
  */
 export function proseRoomPlace(name: string, dungeonName: string | undefined): string {
-  const m = (name ?? '').match(/^(.+?)\s+[—–-]\s+(.+)$/);
-  if (!m || !dungeonName) return name;
-  const title = m[1]!.trim();
-  if (!sheetIsHere(title, dungeonName)) return name;
-  return `the ${m[2]!.trim().replace(/^the\s+/i, '')} in ${title}`;
+  const raw = (name ?? '').replace(/\s+/g, ' ').trim();
+  if (!raw || !dungeonName) return name;
+  // "Title —" / "Title —   " (no room noun) must not become "the in Title".
+  const emptyRoom = raw.match(/^(.+?)\s+[—–-]\s*(.*)$/);
+  if (emptyRoom) {
+    const title = emptyRoom[1]!.trim();
+    const room = (emptyRoom[2] ?? '').trim().replace(/^the\s+/i, '');
+    if (!title) return name;
+    if (!room) return title;
+    if (!sheetIsHere(title, dungeonName)) return name;
+    return `the ${room} in ${title}`;
+  }
+  return name;
 }
 
 const LOCAL_SCENE_PLACE =

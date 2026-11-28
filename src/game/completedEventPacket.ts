@@ -33,6 +33,7 @@ import { peopleHere } from './scenePresence';
 import { isBookForbiddenLedgerLine } from './ledgerToProse';
 import { TALK_VERB } from './intentParser';
 import { emptySceneFacts } from './sceneFacts';
+import { isExplorableDungeon, isInteriorMap } from './placeAuthority';
 import {
   isDeadFoeReopenedAsLiving,
   matchesLastKillName,
@@ -46,6 +47,7 @@ import { ledgerChangeFact, ledgerReadChanges, ledgerReadStitch, ledgerSheetLine 
 import {
   applyOpeningHousingLine,
   formatSystemBlock,
+  systemHousingWriterSentence,
   housingFromSystemBlock,
   hidesPart,
   systemHousingWriterClause,
@@ -521,10 +523,13 @@ function locationLabel(state: GameState): string {
   const trip = underwayHereLabel(state);
   if (trip) return trip;
   const fromCover = (state.openingEstablishment?.answers?.where ?? '').trim();
-  const live = proseRoomPlace(
-    cleanPlaceLabel(playerFacingLocation(state) || String(state.currentLocation ?? '') || ''),
-    state.activeDungeon?.dungeonName
-  );
+  // Street-map hub pins must never become "Hub in Parent" (fixV). Room "X in Y" is for
+  // interior / explorable dungeon keys only — withhold dungeonName off floor plans so
+  // proseRoomPlace does not rewrite Parent — Hub. Nested street HERE is owned by
+  // applyGraphExitTravel (no second label scrub here).
+  const hereRaw = cleanPlaceLabel(playerFacingLocation(state) || String(state.currentLocation ?? '') || '');
+  const floorPlan = isInteriorMap(state.activeDungeon) || isExplorableDungeon(state.activeDungeon);
+  const live = proseRoomPlace(hereRaw, floorPlan ? state.activeDungeon?.dungeonName : undefined);
   const raw = !isGenericHereLabel(live) ? live : fromCover || live;
   if (raw && raw.length <= 48 && !/^alone\b/i.test(raw) && !/,/.test(raw) && !isGenericHereLabel(raw)) {
     return raw;
@@ -728,6 +733,9 @@ export function compileRefEnum(
   const add = (id: string, display: string, klass: LedgerRefClass, note?: string) => {
     const label = (display ?? '').replace(/\s+/g, ' ').trim();
     if (!label || label.length < 2) return;
+    // Article-only / empty-noun labels paint holes ("the @t sat" → "the sat"; "The @t in Place" → "The in Place").
+    const bareNoun = label.replace(/^(?:the|a|an)\s+/i, '').trim();
+    if (!bareNoun || /^(?:the|a|an)$/i.test(label)) return;
     if (id !== 'here' && (klass === 'person' || klass === 'place' || klass === 'companion') && !isPaintableRefLabel(label)) return;
     const key = id.toLowerCase();
     const dkey = label.toLowerCase().replace(/^(?:the|a|an)\s+/, '');
@@ -1257,6 +1265,7 @@ function movementLine(state: GameState, stay: string): string {
   if (spot && !movedNow) return spot;
   const prev = c?.prevPlace?.replace(/\s+/g, ' ').trim() ?? '';
   const from = prev && !isRoadLabel(prev) && prev.toLowerCase() !== here.toLowerCase() ? prev : '';
+  // Turn-back packet line: owned by shortReturnTurn (choiceRanking), not a second label phrase match.
   if (movedNow && c?.shortReturnTurn === state.turn) {
     // 29z9j — short turn-back is a return to the same scene, not a new arrival.
     // T10AR — Free writer took "same scene" as license for null-delta ("nothing changed" /
@@ -1469,7 +1478,12 @@ export function formatWriterFacingEvent(
     lines.push(`${ledgerReadLabel(readHousing)} (game chrome: ${writerHousingClause(packet.systemBlock)} ${readShows}): ${ledgerChangeFact(packet.ledgerChanges)}`);
   }
   if (packet.reader) lines.push(formatReaderLine(packet.reader));
-  if (packet.systemBlock) lines.push(packet.systemBlock);
+  // Housing scene physics only — never formatSystemBlock's "SYSTEM: … Known: health, …"
+  // list (writers pasted that as STATUS: field = known into openings).
+  {
+    const housingId = housingFromSystemBlock(packet.systemBlock);
+    if (housingId) lines.push(`HOUSING: ${systemHousingWriterSentence(housingId)}`);
+  }
   if (packet.damage != null) lines.push(`Damage: ${packet.damage}.`);
   if (packet.hp) lines.push(`HP: ${packet.hp.current}/${packet.hp.max}.`);
   const locationLine = writerLeafBlock(`Location: ${packet.location}.`, packet.factSheet);

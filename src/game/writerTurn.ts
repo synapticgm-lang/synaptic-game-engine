@@ -5,7 +5,7 @@ import type { GameState } from './types';
 import { givePcTheirQuote, stripUnauthorizedNpcSpeech, type PlayerIntent } from './intentParser';
 import type { CompletedEventPacket, TokenUseRef } from './completedEventPacket';
 import { classifyVerb, isLastGmReprint, isUnaskedCombatClose, TABLETOP_BEAT_WORDS, tokenUseMatchesClass, type LedgerRef } from './completedEventPacket';
-import { acceptTokenOrLedgerStory, alreadySaidLines, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, type DroppedLine, type SpokenLine, type TokenAcceptPath } from './tokenProse';
+import { acceptTokenOrLedgerStory, alreadySaidLines, isCompleteStoryPage, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, type DroppedLine, type SpokenLine, type TokenAcceptPath } from './tokenProse';
 import { polishMentions } from './mentionVariety';
 import { isTalkTurn, unresolvedActionReason } from './actionResolution';
 import {
@@ -110,7 +110,9 @@ export function renderWriterDraft(raw: string, state: GameState, packet?: Comple
     noLedgerFallback: true,
   });
   const prose = (accepted.prose ?? '').trim();
-  if (!stripChoiceList(stripActionTags(prose)).trim()) return { prose: '', path: accepted.path };
+  if (!stripChoiceList(stripActionTags(prose)).trim() || !isCompleteStoryPage(prose)) {
+    return { prose: '', path: accepted.path };
+  }
   const { refs, speech, dropped } = accepted;
   return { prose, path: accepted.path, refs, ...(speech ? { speech } : {}), ...(dropped ? { dropped } : {}) };
 }
@@ -606,12 +608,20 @@ export function sealPostWriterProse(
 /** Engine moved the player this turn but the beat never names where to — add one plain sentence. */
 export function withMoveDestination(state: GameState, prose: string): string {
   const c = state.circling;
-  if (!prose.trim() || c?.movedTurn == null || c.movedTurn !== state.turn) return prose;
+  const body = (prose ?? '').replace(/\s+/g, ' ').trim();
+  if (!body || c?.movedTurn == null || c.movedTurn !== state.turn) return prose;
+  // Arrival is a lead sentence on a real page — never glue onto a name-only / mid-cut scrap
+  // ("Avice reached X. Avice" after stitch removal left only the fragment).
+  if (!isCompleteStoryPage(body)) return prose;
   const j = state.journey;
-  const underway = !!j && j.legsDone < j.legsTotal;
+  // Trip arrival / turn-back this turn: always paint HERE, never a stale forward journey.to
+  // (live Turn back arrived at origin while the stamp still said "toward {forward}").
+  const arrivalThisTurn =
+    c.tripArrivalTurn === state.turn || c.shortReturnTurn === state.turn;
+  const underway = !!j && j.legsDone < j.legsTotal && !arrivalThisTurn;
   const dest = (underway ? j!.to : state.currentLocation ?? '').replace(/\s+/g, ' ').trim();
   if (!dest || isRoadLabel(dest)) return prose;
-  const low = prose.toLowerCase();
+  const low = body.toLowerCase();
   // T10Y — dungeon "parent — Room": name the room leaf. Skipping every em-dash dest left Coolant Trench unnamed.
   const leafParts = dest.split(/\s*[—–]\s*|\s+-\s+/);
   const roomLeaf = leafParts.length >= 2 ? (leafParts[leafParts.length - 1] ?? '').trim() : '';
@@ -626,7 +636,7 @@ export function withMoveDestination(state: GameState, prose: string): string {
       ? `${pc} headed toward ${paintTo} through the town.`
       : `${pc} was on the ${j!.ground.toLowerCase()} toward ${paintTo}.`
     : `${pc} reached ${paintTo}.`;
-  return `${line} ${prose.trim()}`;
+  return `${line} ${body}`;
 }
 const wordCount = (s: string) => (s.match(/[A-Za-z0-9][\w'’-]*/g) ?? []).length;
 /** Drop trailing sentences until the beat fits the word cap (spoken / dest / first two stay). */

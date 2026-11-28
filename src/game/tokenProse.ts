@@ -86,7 +86,9 @@ function extractJsonObject(raw: string): string | null {
       /* 28g — the writer often drops the final bracket(s); close them below */
     }
   }
+  // Cut mid-string is not a complete reply — do not invent a closing quote (mid-word pages).
   const balanced = balanceJson(body.slice(start));
+  if (!balanced) return null;
   try {
     JSON.parse(balanced);
     return balanced;
@@ -94,8 +96,11 @@ function extractJsonObject(raw: string): string | null {
     return cut || null;
   }
 }
-/** 28g — close unclosed strings / arrays / objects at the end of a cut-off JSON reply. */
-function balanceJson(s: string): string {
+/**
+ * 28g — close dropped final brackets/braces on an otherwise complete JSON reply.
+ * Returns null when the cut landed inside a string (mid-word / mid-sentence) — that is a writer miss.
+ */
+function balanceJson(s: string): string | null {
   const stack: string[] = [];
   let inStr = false;
   let esc = false;
@@ -111,8 +116,8 @@ function balanceJson(s: string): string {
     else if (ch === '[') stack.push(']');
     else if (ch === '}' || ch === ']') stack.pop();
   }
+  if (inStr) return null;
   let out = s.trimEnd();
-  if (inStr) out += '"';
   out = out.replace(/,\s*$/, '');
   return out + stack.reverse().join('');
 }
@@ -1031,17 +1036,28 @@ function hasDeterminerBefore(text: string, offset: number): boolean {
   if (cut >= 0) return cut < near.length - 1;
   return near.some(isDeterminerWord);
 }
+/** Display strings that can stand as a noun in paint. Article-only / empty → '' (never mid-sentence holes). */
+function nounPaintLabel(display: string | undefined): string {
+  const t = (display ?? '').replace(/\s+/g, ' ').trim();
+  if (!t || /^(?:the|a|an)$/i.test(t)) return '';
+  const bare = t.replace(/^(?:the|a|an)\s+/i, '').trim();
+  return bare ? t : '';
+}
+
 function paintDisplay(row: { display: string; klass?: string }, text: string, offset: number, possessive: string): string {
-  const display = row.display;
-  if (!display) return display;
+  const display = nounPaintLabel(row.display);
+  if (!display) return '';
   // "the Stair Descent inside @t1" with display "Cathedral Undercroft — Stair Descent": the room is already written.
   const [place, room] = display.split(/\s+[—–]\s+/);
-  if (place && room) {
-    const roomRe = new RegExp(`\\b${escRe(room)}\\b`, 'i');
-    if (roomRe.test(text.slice(0, offset))) return place;
+  if (place?.trim() && room?.trim()) {
+    const roomRe = new RegExp(`\\b${escRe(room.trim())}\\b`, 'i');
+    if (roomRe.test(text.slice(0, offset))) return place.trim();
   }
   // "onto the @t2" with display "a ruined bathhouse": the writer's determiner already starts the phrase.
-  if (ARTICLE_RE.test(display) && hasDeterminerBefore(text, offset)) return display.replace(ARTICLE_RE, '');
+  // Never return an empty paint (article-only rows used to blank "The @tN in Place" → "The in Place").
+  if (ARTICLE_RE.test(display) && hasDeterminerBefore(text, offset)) {
+    return display.replace(ARTICLE_RE, '').trim();
+  }
   const thing = row.klass === 'kit' || row.klass === 'carried' || row.klass === 'prop' || row.klass === 'window';
   if (!thing || /^[A-Z]/.test(display) || ARTICLE_RE.test(display) || /^(?:their|his|her|your|my|its)\s/i.test(display)) {
     return display;
@@ -1071,13 +1087,13 @@ export function renderTokenBeat(beat: TokenBeat, enumRefs: LedgerRef[], opts?: {
   const lines = beat.lines.filter((line) => {
     const used = toksInText(line.text).map((t) => t.toLowerCase());
     if (line.speaker_tok) used.push(line.speaker_tok.replace(/^@/, '').toLowerCase());
-    return !used.some((t) => unbound.has(t) || !byTok.get(t)?.display);
+    return !used.some((t) => unbound.has(t) || !nounPaintLabel(byTok.get(t)?.display));
   });
   const sentences = lines.map((line) => {
     if (isBareTokenStub(line.text)) return '';
     // Brief 06: speech is one typed beat rendered once — code does not add quote marks or said-tags.
     const said = line.written ?? line.text;
-    const once = dropTypedNameAfterToken(said, (tok) => byTok.get(tok)?.display);
+    const once = dropTypedNameAfterToken(said, (tok) => nounPaintLabel(byTok.get(tok)?.display) || undefined);
     let next = once.replace(
       /(\b(?:the|a|an)\s+)?(?:@t(\d+)\b|\bt(\d+)\b)(['’]s\b)?/gi,
       (
@@ -1091,11 +1107,12 @@ export function renderTokenBeat(beat: TokenBeat, enumRefs: LedgerRef[], opts?: {
       ) => {
         const n = atN ?? bareN ?? '';
         const row = byTok.get(`t${n}`);
-        // Missing display: never blank the slot mid-sentence (that made "The was long" / "map,.").
+        // Missing / blank / article-only paint: never blank the slot (holes like "The in Place" / "the sat").
         // Line filter already drops unresolved toks; keep the raw token only as a last resort.
-        if (!row?.display) return _m;
-        painted.add(row.display);
-        const paint = paintDisplay(row, src, offset + (art?.length ?? 0), possessive);
+        if (!nounPaintLabel(row?.display)) return _m;
+        const paint = paintDisplay(row!, src, offset + (art?.length ?? 0), possessive);
+        if (!paint.trim()) return _m;
+        painted.add(row!.display);
         // A display that brings its own determiner ("one frightened priest") takes no second article.
         const lead = art && isDeterminerWord(paint.split(/\s+/)[0] ?? '') ? '' : (art ?? '');
         // A plural common noun takes the bare apostrophe ("the smugglers' silence").
@@ -1303,7 +1320,8 @@ export function salvageTokenJsonProse(raw: string, enumRefs: LedgerRef[]): strin
     else unbound.add(m[1].toLowerCase());
   }
   const texts: string[] = [];
-  for (const m of src.matchAll(/"text"\s*:\s*"((?:[^"\\]|\\.)*)/g)) {
+  // Only fully closed "text" strings — an unclosed value is a mid-cut write (… "Brother Tam cl).
+  for (const m of src.matchAll(/"text"\s*:\s*"((?:[^"\\]|\\.)*)"/g)) {
     let text = m[1];
     try {
       text = JSON.parse(`"${text}"`) as string;
@@ -1320,17 +1338,27 @@ export function salvageTokenJsonProse(raw: string, enumRefs: LedgerRef[]): strin
 }
 export function paintTokensOrDrop(text: string, display: (tok: string) => string | undefined): string {
   const sentences = splitProseSentences(dropTypedNameAfterToken(text ?? '', display));
-  // Unresolved `@tN` / bare `tN`: drop the sentence — never blank the slot (holes like "toward the,").
+  // Unresolved / blank `@tN` / bare `tN`: drop the sentence — never blank the slot (holes like "toward the,").
   const tokId = (m: RegExpMatchArray) => `t${(m[1] ?? m[2] ?? '').toLowerCase()}`;
-  const kept = sentences.filter((s) => [...s.matchAll(tokPaintRe())].every((t) => display(tokId(t))));
-  return tidy(
-    kept
-      .map((s) => s.replace(tokPaintRe(), (_m, atN: string | undefined, bareN: string | undefined) => {
-        const painted = display(`t${(atN ?? bareN ?? '').toLowerCase()}`);
-        return painted ?? _m;
-      }))
-      .join(' ')
-  );
+  const resolved = (tok: string) => {
+    const painted = display(tok);
+    return typeof painted === 'string' && painted.trim().length > 0 ? painted : undefined;
+  };
+  const kept = sentences.filter((s) => [...s.matchAll(tokPaintRe())].every((t) => resolved(tokId(t))));
+  const paintedLabels = new Set<string>();
+  const joined = kept
+    .map((s) =>
+      s.replace(tokPaintRe(), (_m, atN: string | undefined, bareN: string | undefined) => {
+        const label = resolved(`t${(atN ?? bareN ?? '').toLowerCase()}`);
+        if (label) paintedLabels.add(label);
+        return label ?? _m;
+      }),
+    )
+    .join(' ');
+  // Same owner as renderTokenBeat: "Piers Barrow, @t1" must not ship as "Piers Barrow, Piers Barrow".
+  let next = joined;
+  for (const label of paintedLabels) next = collapseEchoedLabel(next, label);
+  return tidy(next);
 }
 /** The accepted speech lines of a beat: the declared speaker's ledger row and the words, tokens painted. */
 export function spokenLinesOf(beat: TokenBeat, enumRefs: LedgerRef[]): SpokenLine[] {
@@ -1353,6 +1381,20 @@ export function spokenLinesOf(beat: TokenBeat, enumRefs: LedgerRef[]): SpokenLin
 export type DroppedLine = { sentence: string; reason: string; after: string };
 export function storySentences(prose: string): number {
   return (prose.match(/[^.!?]+[.!?]+["')\]]*/g) ?? []).filter((s) => s.trim().split(/\s+/).length >= 3).length;
+}
+/**
+ * Structural: a page the book can show. Rejects mid-cut scraps (lowercase start / name-only)
+ * so callers land on Try again instead of painting a dangling fragment.
+ */
+export function isCompleteStoryPage(prose: string): boolean {
+  const text = (prose ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) return false;
+  // Subject / lead clause missing — page starts mid-sentence.
+  if (/^[a-z]/.test(text)) return false;
+  if (storySentences(text) >= 1) return true;
+  // Unterminated but long enough beat with a closer somewhere; name-only scraps fail.
+  const words = text.match(/[A-Za-z0-9][\w'’-]*/g) ?? [];
+  return words.length >= 8 && /[.!?…]/.test(text);
 }
 export function acceptTokenOrLedgerStory(
   raw: string,
@@ -1394,7 +1436,7 @@ export function acceptTokenOrLedgerStory(
     beat.lines = beat.lines.map((l) => (l.written && !classifyTokenLine({ ...l, text: l.written }, beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world).ok ? { ...l, written: undefined } : l));
     if (isFullyClean(beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world)) {
       const prose = renderTokenBeat(beat, enumRefs, { possessive: beatPcPossessive(beat.lines, state) });
-      if (prose && !isDroughtStubProse(prose) && !/@t\d+\b/.test(prose)) {
+      if (prose && isCompleteStoryPage(prose) && !isDroughtStubProse(prose) && !/@t\d+\b/.test(prose)) {
         return {
           prose,
           path: 'json',
@@ -1433,12 +1475,17 @@ export function acceptTokenOrLedgerStory(
         possessive: beatPcPossessive(readable, state),
       });
       const whole = acceptObeyedStoryBody(wholeBody, state, packet);
-      if (!whole.usedLastResort && whole.prose && !isDroughtStubProse(whole.prose)
-        && storySentences(whole.prose) > storySentences(prose)) {
+      if (
+        !whole.usedLastResort
+        && whole.prose
+        && isCompleteStoryPage(whole.prose)
+        && !isDroughtStubProse(whole.prose)
+        && storySentences(whole.prose) > storySentences(prose)
+      ) {
         return { prose: whole.prose, path: '13c', notes: [...whole.notes, 'token-salvage'], usedLastResort: false };
       }
     }
-    if (prose && !isDroughtStubProse(prose) && !/@t\d+\b/.test(prose)) {
+    if (prose && isCompleteStoryPage(prose) && !isDroughtStubProse(prose) && !/@t\d+\b/.test(prose)) {
       const { full, lines: kept } = bestPartial;
       const paint = (line?: TokenLine) => (line ? renderTokenBeat({ ...full, lines: [line] }, enumRefs) : '');
       const dropped = full.lines.flatMap((line, i): DroppedLine[] => {
@@ -1467,10 +1514,13 @@ export function acceptTokenOrLedgerStory(
     state,
     packet
   );
-  if (opts?.noLedgerFallback && (obeyed.usedLastResort || !obeyed.prose || isDroughtStubProse(obeyed.prose))) {
+  if (
+    opts?.noLedgerFallback
+    && (obeyed.usedLastResort || !obeyed.prose || !isCompleteStoryPage(obeyed.prose) || isDroughtStubProse(obeyed.prose))
+  ) {
     return { prose: '', path: 'last-resort', notes: ['no-usable-prose'], usedLastResort: false };
   }
-  if (obeyed.prose && !isDroughtStubProse(obeyed.prose)) {
+  if (obeyed.prose && isCompleteStoryPage(obeyed.prose) && !isDroughtStubProse(obeyed.prose)) {
     return {
       prose: obeyed.prose,
       path: obeyed.usedLastResort ? 'last-resort' : '13c',

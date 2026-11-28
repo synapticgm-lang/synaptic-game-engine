@@ -365,16 +365,16 @@ export function applyGovernanceToProse(
   const report = validateEntityReferences(prose, context);
   let out = prose;
 
-  // T10B — never commit the raw ENGINE RESULT sheet as the book; same receipt→sentence form as last-resort.
+  // T10B — never commit the raw ENGINE RESULT sheet as the book; convert or drop (Travel: is STATUS-only).
   {
     const engineRaw = (state.completedEvent?.engineResult ?? '').replace(/\s+/g, ' ').trim();
     const body = out.replace(/\s+/g, ' ').trim();
     if (engineRaw && body === engineRaw) {
       const pc = (state.character?.name ?? '').trim() || undefined;
       const plain = writerEngineResult(body, pc);
-      if (plain && plain !== body) {
+      if (plain !== body) {
         out = plain;
-        notes.push('Engine fact sheet → writer form');
+        notes.push(plain ? 'Engine fact sheet → writer form' : 'Engine STATUS-only fact dropped from book');
       }
     }
   }

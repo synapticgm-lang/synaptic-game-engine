@@ -16,7 +16,7 @@ import type {
   OpeningHookTypedData,
 } from '@/data/campaigns/types';
 import { openingHookHasTypedData } from '@/data/campaigns/types';
-import { hashSeed, keyedRng, type Rng } from './seededRng';
+import { createHashRng, hashSeed, type Rng } from './seededRng';
 import { genderForPersonName, NAME_HONORIFIC, pickPersonName, type PersonGender } from './personNames';
 import { campaignCanonicalHubNames, campaignHubLabels } from './outdoorHubs';
 import { applyPresenceFacts } from './presentAuthority';
@@ -224,7 +224,9 @@ function mintOpeningInstanceFromTypedData(
     catalogById?: Record<string, string>;
   }
 ): OpeningInstance {
-  const rng = keyedRng(seedKey);
+  // Same stream townsfolk uses (createHashRng): keyedRng/hashUnit clusters given+family
+  // pairs across nearby seeds (H8 live repeats: Cutha Coyne, Nell Hask, Agna Fenwick).
+  const rng = createHashRng(seedKey);
   const genre = inferGenre(opts?.bibleId, opts?.engineMode);
   const taken = takenFromHubs(opts?.bibleId);
   const placeKind = placeKindFromData(hook.place.kind);
@@ -325,7 +327,7 @@ function mintAlonePlace(
   seedKey: string,
   opts?: { bibleId?: string; engineMode?: string }
 ): OpeningInstance {
-  const rng = keyedRng(seedKey);
+  const rng = createHashRng(seedKey);
   const taken = takenFromHubs(opts?.bibleId);
   const placeKind = 'a named place';
   const placeName = mintPlaceName(rng, placeKind, taken, seedKey);

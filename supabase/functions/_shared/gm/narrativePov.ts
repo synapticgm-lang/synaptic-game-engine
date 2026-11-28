@@ -51,14 +51,23 @@ function cap(s: string): string {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
 
+/** Proper names get a capital; article role labels ("the newcomer") stay as written for mid-sentence use. */
+function storyLabel(name: string): string {
+  return /^(?:the|a|an)\s+/i.test(name) ? name : cap(name);
+}
+
 /** True when story prose follows the PC in third person (hybrid or full third). */
 export function narratesPcInThirdPerson(pov: PcPov): boolean {
   return pov.perspective === 'hybrid' || pov.perspective === 'third-person';
 }
 
-/** Subject used for the PC in a story sentence: "Jax" / "You" / "I". */
+/** Subject used for the PC in a story sentence: "Jax" / "the newcomer" / "You" / "I". */
 export function pcStorySubject(pov: PcPov): string {
-  if (narratesPcInThirdPerson(pov)) return cap(pov.name);
+  if (narratesPcInThirdPerson(pov)) {
+    // Article labels stay lowercase so mid-sentence paint is "the newcomer", not "Nobody The newcomer".
+    // Sentence-start capitalisation is the writer's (or capitalizeSentenceStarts after paint).
+    return storyLabel(pov.name);
+  }
   return pov.perspective === 'first-person' ? 'I' : 'You';
 }
 
@@ -69,7 +78,7 @@ export function pcStorySubject(pov: PcPov): string {
 export function povExample(pov: PcPov, lines: { second: string; third: string; first?: string }): string {
   if (narratesPcInThirdPerson(pov)) {
     return lines.third
-      .replace(/\{N\}/g, cap(pov.name))
+      .replace(/\{N\}/g, storyLabel(pov.name))
       .replace(/\{He\}/g, cap(pov.he))
       .replace(/\{His\}/g, cap(pov.his))
       .replace(/\{he\}/g, pov.he)
@@ -82,7 +91,8 @@ export function povExample(pov: PcPov, lines: { second: string; third: string; f
 
 /** The PERSPECTIVE rule for the writer system prompt. */
 export function formatPerspectiveRule(pov: PcPov): string {
-  const n = cap(pov.name);
+  // Quote article labels as written so the writer does not copy "The newcomer" mid-sentence.
+  const n = storyLabel(pov.name);
   const pr = `${pov.he}/${pov.him}/${pov.his}`;
   const unnamed = pov.named
     ? ''

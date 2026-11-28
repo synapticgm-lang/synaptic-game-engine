@@ -13,13 +13,18 @@ export function isNameTitleWord(word: string): boolean {
   return NAME_HONORIFIC.test(`${word.trim()} `);
 }
 
+/** Original folk / trade names for engine-minted people (not from any licensed setting). */
 const GIVEN = [
   'Wat', 'Hobb', 'Edda', 'Maud', 'Piers', 'Tilde', 'Osric', 'Nell', 'Bertil', 'Agna', 'Col', 'Ysolde',
   'Garth', 'Rosel', 'Dunn', 'Idra', 'Hale', 'Merrit', 'Sefa', 'Brannoc', 'Oda', 'Lisle', 'Wenna', 'Cutha',
+  'Alden', 'Bryn', 'Cedric', 'Dara', 'Elric', 'Faye', 'Gareth', 'Heleda', 'Ivor', 'Jora', 'Kellan', 'Liora',
+  'Merek', 'Nessa', 'Orin', 'Peta', 'Quin', 'Rhea', 'Sorrel', 'Tamsin', 'Una', 'Vesper', 'Wymark', 'Zora',
 ];
 const FAMILY = [
   'Pike', 'Thatch', 'Crane', 'Barrow', 'Dunmore', 'Hask', 'Wyle', 'Fenwick', 'Marl', 'Sallow', 'Cotter',
   'Rudd', 'Brack', 'Hollin', 'Tew', 'Aske', 'Merrow', 'Coyne',
+  'Ashford', 'Birch', 'Cinder', 'Dale', 'Elder', 'Frost', 'Gable', 'Hart', 'Ingram', 'Jessop',
+  'Kestrel', 'Linden', 'Moss', 'Nettle', 'Oakley', 'Perrin', 'Quill', 'Rowan', 'Stone', 'Underhill',
 ];
 
 
@@ -31,10 +36,15 @@ const GIVEN_GENDER: Record<string, PersonGender> = {
   garth: 'male', dunn: 'male', merrit: 'male', brannoc: 'male', cutha: 'male', hale: 'male',
   edda: 'female', maud: 'female', tilde: 'female', nell: 'female', agna: 'female', ysolde: 'female',
   rosel: 'female', idra: 'female', sefa: 'female', oda: 'female', lisle: 'female', wenna: 'female',
+  alden: 'male', bryn: 'male', cedric: 'male', elric: 'male', gareth: 'male', ivor: 'male',
+  kellan: 'male', merek: 'male', orin: 'male', quin: 'male', wymark: 'male',
+  dara: 'female', faye: 'female', heleda: 'female', jora: 'female', liora: 'female', nessa: 'female',
+  peta: 'female', rhea: 'female', sorrel: 'female', tamsin: 'female', una: 'female', vesper: 'female',
+  zora: 'female',
   jonas: 'male', theo: 'male', luc: 'male', kenan: 'male', rafi: 'male', marc: 'male',
   priya: 'female', mara: 'female', nina: 'female', asha: 'female', ivy: 'female', sofi: 'female',
   kade: 'male', jori: 'male', torin: 'male', pax: 'male',
-  rin: 'female', nyx: 'female', vela: 'female', tamsin: 'female', yara: 'female',
+  rin: 'female', nyx: 'female', vela: 'female', yara: 'female',
   sable: 'female', ilex: 'male', nim: 'female',
 };
 

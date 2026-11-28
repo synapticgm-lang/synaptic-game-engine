@@ -88,12 +88,13 @@ export function writerTravelFact(receipt: string): string | null {
 }
 
 /**
- * Plain Travel: → writer form, then every other receipt label the same way. Not inside "Extended Travel:" (q31-L4).
+ * Ledger receipts → book sentences (or drop). Travel: stays STATUS-only; do not convert into
+ * road/time book lines (fixV; parity with src/game/travelJourney.ts). Not inside "Extended Travel:" (q31-L4).
  * `subject` is the PC display name for Must-narrate → third-person past (T10R).
  * T10AJ — ledger labels convert (or drop) BEFORE cue convert (parity with src/game/travelJourney.ts).
  */
 export function writerEngineResult(fact: string, subject?: string): string {
-  let travel = (fact ?? '').replace(/(?<![A-Za-z])Travel: .*?\.(?=\s+[A-Z]|\s*$)/g, (m) => writerTravelFact(m) ?? m);
+  let travel = fact ?? '';
   // T10U — death beat is the death sentence only (no Check failure / Extended Travel chrome /
   // stray push-on travel sentence mixed into the book). SRD 5.2.1 Exhaustion 6 = death.
   if (/\bYou are dead\./i.test(travel)) {

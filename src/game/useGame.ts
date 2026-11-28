@@ -437,7 +437,7 @@ import { encounterOriginPlace } from './locationName';
 import { clampLeakedOpeningQuests, extractNamedPlaces, harvestPlayText, isGenericMapPlace, mapAnchorName, newlyRevealedQuests, questsLockedDuringOpening, revealLocalStarterQuest, resumeMainQuestFocus, revealQuestsFromBanks, syncQuestsFromPlay, applyBiomeSaneQuestSites, revealQuestsFromHubLinks } from './questPlay';
 import { hookCtxFromState, withMatchedLitRpgSpine } from '@/data/quests/litrpgMainSpines';
 import { inferItemType } from './salvage';
-import { initializeDungeon, moveToNode, isDoorLockedFor, exitDungeon as engineExitDungeon, resolvePlayAreaMap, listInteriorExitsFromHere, applyGraphExitTravel } from './mapEngine';
+import { initializeDungeon, moveToNode, isDoorLockedFor, exitDungeon as engineExitDungeon, resolvePlayAreaMap, listInteriorExitsFromHere, applyGraphExitTravel, dungeonHereLabel } from './mapEngine';
 import { skillRanksOf } from './skillRanks';
 import { grantLevelSkills, skillGateBlockedLine } from './skillGates';
 import type { Toast } from '@/components/ToastStack';
@@ -1851,7 +1851,7 @@ export function useGame() {
     }
     const node = currentDungeonNode(updatedDungeon);
     const placeName = node
-      ? `${updatedDungeon.dungeonName} — ${node.name}`
+      ? dungeonHereLabel(updatedDungeon.dungeonName, node.name)
       : previous.currentLocation;
     const locMem = advanceLocationMemory(previous, placeName);
     const sheet = mergeSheetWithNode(

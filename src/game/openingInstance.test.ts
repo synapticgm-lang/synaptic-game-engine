@@ -127,6 +127,35 @@ describe('openingInstance (brief 03 typed mint)', () => {
     expect(a1.cast[0]!.name).not.toBe(b.cast[0]!.name);
   });
 
+  it('20 game seeds keep the same bible cast slots mostly distinct (no name in more than 2 of 20)', () => {
+    const gateHook: OpeningHookTypedData & OpeningBeatCard = {
+      place: { id: 'cursed-keep-greyhollow-gate-after-dark', kind: 'gate' },
+      cast: [
+        { id: 'cursed-keep-cast-militia-1', role: 'militia', pronouns: 'they/them', durability: 'passer' },
+        { id: 'cursed-keep-cast-militia-2', role: 'militia', pronouns: 'they/them', durability: 'passer' },
+      ],
+      offer: { items: [] },
+      rite: { steps: [{ id: 'cursed-keep-rite-name', label: 'Give a name' }] },
+      beatOrder: ['arrive', 'panel'],
+      location: 'Greyhollow gate after dark',
+    };
+    const snap = snapshotFromPickedHook(gateHook);
+    const counts = new Map<string, number>();
+    for (let i = 0; i < 20; i++) {
+      const inst = mintOpeningInstance(snap, `game-seed-${i}|cursed-keep|opening-instance`, {
+        bibleId: 'cursed-keep',
+        engineMode: 'dnd',
+      });
+      expect(inst.cast).toHaveLength(2);
+      for (const member of inst.cast) {
+        expect(member.name).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/);
+        counts.set(member.name, (counts.get(member.name) ?? 0) + 1);
+      }
+    }
+    const overused = [...counts.entries()].filter(([, n]) => n > 2);
+    expect(overused).toEqual([]);
+  });
+
   it('salt-road-heist opening NPC gets a proper minted name (not role-only)', () => {
     const enforcerHook: OpeningHookTypedData & OpeningBeatCard = {
       place: { id: 'salt-road-heist-a-salt-road-waystation', kind: 'road' },
