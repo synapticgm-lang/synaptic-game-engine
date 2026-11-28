@@ -8,6 +8,7 @@ import {
   formatPcNameClashRail,
   formatPlayerPronounRail,
   isUnwrittenLiveOpening,
+  legalOpeningActionIds,
   openingChoiceCount,
 } from './openingWriterNotes';
 import { openingRiteWriterOffer } from './openingRiteFacts';
@@ -139,12 +140,7 @@ export function formatOpeningRequest(req: OpeningRequest): string {
   const offer = req.offerSummary
     ? `THE OFFER must be unmistakable in the prose: ${req.offerSummary}`
     : '';
-  const legalIds = [
-    ...req.offerChips.map((c) => `opening:${c.kind}`),
-    ...req.cast.map((c) => `person:name:${(c.name.split(/\s+/)[0] ?? '').toLowerCase()}:talk`),
-    'scene:look',
-    'scene:wait',
-  ].filter(Boolean);
+  const legalIds = legalOpeningActionIds({ offerChips: req.offerChips, cast: req.cast });
   const optionHint =
     `options: exactly ${n} objects { actionId, label }. actionId MUST be one of: ${legalIds.join(', ')}. `
     + `Word the label yourself; keep the offer clear when actionId is opening:accept or opening:refuse.`;

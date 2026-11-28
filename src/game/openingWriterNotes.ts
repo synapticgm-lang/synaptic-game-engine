@@ -4,7 +4,7 @@
  */
 import type { GameState } from './types';
 import { isCampaignHubToken } from './outdoorHubs';
-import { genderNoun, isNameTitleWord } from './personNames';
+import { genderNoun, isNameTitleWord, NAME_HONORIFIC } from './personNames';
 import { pcPov } from './narrativePov';
 import { openingRiteWriterOffer } from './openingRiteFacts';
 
@@ -12,6 +12,31 @@ export const STORYTELLER_RETRY_MESSAGE = "The storyteller didn't answer — Try 
 export const STORYTELLER_RETRY_CHIP = 'Try again';
 /** Sole pad on a writer-miss page (brief 05 / #82). Lives here so count owners can import without pulling liveOpening. */
 export const failedOpeningPads = [STORYTELLER_RETRY_CHIP];
+
+/**
+ * Brief 12 — one talk-action id token for opening cast.
+ * Same given-name rule as openingInstance.givenNameOf (honorific stripped); lives here so
+ * openingRequest / page-1 rails stay off the openingInstance import graph.
+ */
+export function openingPersonTalkActionId(name: string): string {
+  const raw = (name ?? '').replace(NAME_HONORIFIC, '').trim();
+  const parts = raw.split(/\s+/).filter(Boolean);
+  const given = (parts[0] || raw || name).toLowerCase();
+  return `person:name:${given}:talk`;
+}
+
+/** Legal opening action ids for the page-1 writer — must match liveOpening.legalOpeningOptions. */
+export function legalOpeningActionIds(args: {
+  offerChips: Array<{ kind: string }>;
+  cast: Array<{ name: string }>;
+}): string[] {
+  return [
+    ...args.offerChips.map((c) => `opening:${c.kind}`),
+    ...args.cast.filter((c) => c.name).map((c) => openingPersonTalkActionId(c.name)),
+    'scene:look',
+    'scene:wait',
+  ].filter(Boolean);
+}
 
 /**
  * Miss page owns its ActionBar (brief 05 / #82 / #74 setupOwns pattern).
@@ -115,12 +140,7 @@ export function formatOpeningPage1Rail(state: GameState): string {
   const retiredNames = distinctiveRetiredNames(inst.retiredNames);
   const retired = retiredNames.length ? `Do not use retired catalog names: ${retiredNames.slice(0, 24).join(', ')}.` : '';
   const offer = inst.offerSummary ? `THE OFFER must be unmistakable in the prose: ${inst.offerSummary}` : '';
-  const legalIds = [
-    ...inst.offerChips.map((c) => `opening:${c.kind}`),
-    ...inst.cast.map((c) => `person:name:${(c.name.split(/\s+/)[0] ?? '').toLowerCase()}:talk`),
-    'scene:look',
-    'scene:wait',
-  ].filter(Boolean);
+  const legalIds = legalOpeningActionIds({ offerChips: inst.offerChips, cast: inst.cast });
   const optionHint =
     `options: exactly ${n} objects { actionId, label }. actionId MUST be one of: ${legalIds.join(', ')}. `
     + `Word the label yourself; keep the offer clear when actionId is opening:accept or opening:refuse.`;

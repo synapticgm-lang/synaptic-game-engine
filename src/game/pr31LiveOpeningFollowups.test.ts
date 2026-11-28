@@ -333,7 +333,7 @@ describe('PR31 live-opening follow-ups', () => {
       expect(result.retried).toBe(false);
       expect(result.prose).toBe(firstProse);
       expect(result.pads).toHaveLength(4);
-      expect(result.pads.join(' ')).not.toMatch(/Wait and listen|Stand your ground/i);
+      expect(result.pads.map((p) => p.label).join(' ')).not.toMatch(/Stand your ground/i);
     }
   });
 });

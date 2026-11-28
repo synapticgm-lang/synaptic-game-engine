@@ -13,12 +13,20 @@ import {
   shapePlayerOptionsAsRecords,
 } from './playerOptions';
 import {
+  applySuccessfulLiveOpening,
   bindOpeningOptions,
   legalOpeningOptions,
   shapeOpeningPads,
+  writeLiveOpening,
 } from './liveOpening';
 import { attachOpeningInstance, type OpeningHookSnapshot } from './openingInstance';
-import type { GameState, LogEntry, PlayerOption } from './types';
+import {
+  legalOpeningActionIds,
+  openingPersonTalkActionId,
+} from './openingWriterNotes';
+import type { GameState, LogEntry, PlayerOption, Settings } from './types';
+
+const settings = { contentMode: 'adult' } as Settings;
 
 const OPENING_HOOK: OpeningHookSnapshot = {
   place: { id: '12-ash-trail', kind: 'trail' },
@@ -127,5 +135,58 @@ describe('brief 12 options carry actionId + writer label', () => {
     // No prose-regex invent (crates / loft / loading dock).
     const pads = shapeOpeningPads(state, 'Crates stack by the loft on the loading dock.', writerWording);
     expect(pads.some((p) => /crates|loft|loading dock/i.test(p))).toBe(false);
+  });
+
+  it('talk action ids strip honorifics and match the page-1 legal id list', () => {
+    const base = {
+      ...createInitialState('The Summoned Pact', 'litrpg'),
+      seed: '12-honorific',
+      campaignBibleId: 'summoned-pact',
+    };
+    const state = attachOpeningInstance(base, OPENING_HOOK, OPENING_HOOK.page1);
+    const oren = { ...state };
+    const inst = oren.openingEstablishment!.instance!;
+    inst.cast = [
+      { id: '12-oren', name: 'Brother Oren', role: 'priest', gender: 'male', pronouns: 'he/him', durability: 'durable' },
+    ];
+    const talkId = openingPersonTalkActionId('Brother Oren');
+    expect(talkId).toBe('person:name:oren:talk');
+    expect(talkId).not.toBe('person:name:brother:talk');
+
+    const legal = legalOpeningOptions(oren);
+    expect(legal.some((o) => o.actionId === talkId)).toBe(true);
+
+    const prompted = legalOpeningActionIds({ offerChips: inst.offerChips, cast: inst.cast });
+    expect(prompted).toContain(talkId);
+    expect(prompted).not.toContain('person:name:brother:talk');
+  });
+
+  it('writeLiveOpening keeps writer accept wording through applySuccessfulLiveOpening', async () => {
+    const base = {
+      ...createInitialState('The Summoned Pact', 'litrpg'),
+      seed: '12-roundtrip',
+      campaignBibleId: 'summoned-pact',
+    };
+    const state = attachOpeningInstance(base, OPENING_HOOK, OPENING_HOOK.page1);
+    const legal = legalOpeningOptions(state);
+    const accept = legal.find((o) => o.actionId === 'opening:accept');
+    expect(accept).toBeTruthy();
+    const custom = 'Step in and take the work';
+    const prose = 'Heat rises off the ash. Brother Oren waits with a waterskin and a scarf.';
+    const raw = JSON.stringify({
+      prose,
+      options: [{ actionId: 'opening:accept', label: custom }, { actionId: 'opening:refuse', label: 'I keep what I brought' }],
+      journalTitle: 'Ash trail answer',
+    });
+    const result = await writeLiveOpening(state, settings, {
+      writer: async () => raw,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.pads.some((p) => p.actionId === 'opening:accept' && p.label === custom)).toBe(true);
+
+    const committed = applySuccessfulLiveOpening(state, result.prose, { pads: result.pads });
+    expect(committed.offeredPad?.chips?.some((c) => c.actionId === 'opening:accept' && c.label === custom)).toBe(true);
+    expect(committed.choices).toContain(custom);
   });
 });

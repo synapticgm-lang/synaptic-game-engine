@@ -13,6 +13,7 @@ import {
   formatOpeningWriterNotes,
   isStorytellerRetryPage,
   openingChoiceCount,
+  openingPersonTalkActionId,
   openingProseLeaksStructuredJson,
   readOpeningStructuredOutput,
   retiredNameNeedles,
@@ -45,7 +46,8 @@ export interface LiveOpeningSuccess {
   ok: true;
   prose: string;
   retried: boolean;
-  pads: string[];
+  /** Bound { actionId, label } pairs — action ids must survive into applySuccessfulLiveOpening. */
+  pads: PlayerOption[];
   journal: DerivedOpeningJournal;
   rite: DerivedOpeningRite;
 }
@@ -322,8 +324,7 @@ export function legalOpeningOptions(state: GameState): PlayerOption[] {
   }
   for (const member of inst?.cast ?? []) {
     if (!member.name) continue;
-    const id = `name:${givenNameOf(member.name).toLowerCase()}`;
-    push(`person:${id}:talk`, askPadFor(member.name, '', state));
+    push(openingPersonTalkActionId(member.name), askPadFor(member.name, '', state));
   }
   if (inst?.placeName) push('scene:look', `Look around ${inst.placeName}`);
   push('scene:wait', 'Wait and listen');
@@ -692,8 +693,8 @@ function withFallbackPadsAndTitle(
   prose: string
 ): OpeningDraft {
   let next: OpeningDraft = { ...draft, prose };
-  // Brief 12 — bind writer options to legal action ids; never invent phrase fallback pads.
-  next = { ...next, options: shapeOpeningPads(state, prose, next.options) };
+  // Brief 12 — keep bound { actionId, label } (not labels alone) so commit can re-bind by id.
+  next = { ...next, options: bindOpeningOptions(state, next.options) };
   if (validateOpeningJournalTitle(state, next.journalTitle).length) {
     next = { ...next, journalTitle: deriveOpeningJournal(state, prose).title };
   }
@@ -731,7 +732,7 @@ export async function writeLiveOpening(
     ok: true,
     prose: draft.prose,
     retried: false,
-    pads: draft.options.map((o) => (typeof o === 'string' ? o : o.label)),
+    pads: bindOpeningOptions(state, draft.options),
     journal: deriveOpeningJournal(state, draft.prose, draft.journalTitle),
     rite: deriveOpeningRite(state, draft.prose),
   };

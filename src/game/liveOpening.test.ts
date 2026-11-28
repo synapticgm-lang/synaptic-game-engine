@@ -418,7 +418,7 @@ describe('liveOpening', () => {
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.prose).toBe(prose);
-        expect(result.pads).toEqual(options);
+        expect(result.pads.map((p) => p.label)).toEqual(options);
         expect(result.journal.title).toBe(title);
         expect(sanitizeOpeningNarration(prose)).toBe(prose);
         expect(ensureSystemReceipt(state, sanitizeOpeningNarration(prose))).toBe(prose);
@@ -481,7 +481,7 @@ describe('liveOpening', () => {
       expect(result.prose).toBe(prose);
       assertNoKeyText(result.prose);
       expect(result.pads).toHaveLength(4);
-      expect(result.pads.filter((p) => /^(look|study)\b/i.test(p)).length).toBeLessThanOrEqual(1);
+      expect(result.pads.filter((p) => /^(look|study)\b/i.test(p.label)).length).toBeLessThanOrEqual(1);
     }
   });
 
@@ -498,7 +498,8 @@ describe('liveOpening', () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.retried).toBe(false);
-      expect(result.pads).toEqual(options);
+      expect(result.pads.map((p) => p.label)).toEqual(options);
+      expect(result.pads.every((p) => !!p.actionId)).toBe(true);
       expect(result.journal.title).toBe(title);
     }
   });

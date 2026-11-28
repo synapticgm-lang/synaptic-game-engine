@@ -228,7 +228,7 @@ describe('Opening false rejects (typed / locked instance)', () => {
       // Brief 04 — journal title comes from typed beats / minted names, not the writer string.
       expect(result.journal.title).toBe(deriveOpeningJournal(state).title);
       expect(result.pads.length).toBeGreaterThan(0);
-      expect(result.pads.every((p) => typeof p === 'string' && p.trim())).toBe(true);
+      expect(result.pads.every((p) => typeof p === 'object' && !!p.actionId && !!p.label.trim())).toBe(true);
     }
   });
 });
