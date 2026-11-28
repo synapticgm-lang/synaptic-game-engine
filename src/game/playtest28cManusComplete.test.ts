@@ -102,7 +102,7 @@ describe('playtest28c — Manus complete ranked backlog', () => {
     expect(notes.some((n) => /Legal edges|Encounter lock|graph pads/i.test(n))).toBe(true);
   });
 
-  it('B043 liveness gates force skirmish by T8 LitRPG', () => {
+  it('B043 liveness gates no longer force skirmish by T8 (brief 18)', () => {
     const state = createInitialState(undefined, 'litrpg');
     state.campaignBibleId = 'summoned-pact';
     state.turn = 8;
@@ -112,19 +112,18 @@ describe('playtest28c — Manus complete ranked backlog', () => {
     };
     const committed = new Set(state.arcDirector!.committedBeatIds!);
     const forced = forceLivenessBeat(state, committed);
-    expect(forced?.id).toBe('sp-beat-skirmish');
+    expect(forced).toBeNull();
     const arc = runArcDirectorBeforeGm(state, 'Look around');
-    expect(arc.beatCommitted).toBe(true);
-    expect(arc.beatId).toMatch(/skirmish/);
+    expect(arc.beatId ?? '').not.toMatch(/skirmish/);
   });
 
-  it('B043 PYOA crisis gate by T12', () => {
+  it('B043 PYOA crisis gate by T12 removed (brief 18)', () => {
     const state = createInitialState(undefined, 'pyoa');
     state.campaignBibleId = 'thornferry-road';
     state.turn = 12;
     state.openingEstablishment = { ...state.openingEstablishment!, complete: true };
     const forced = forceLivenessBeat(state, new Set());
-    expect(forced?.id).toBe('pyoa-beat-crisis');
+    expect(forced).toBeNull();
   });
 
   it('B022–B025 PYOA branch ledger exhausts Millstone Charter', () => {

@@ -248,12 +248,11 @@ describe('T10DIR dry-run fate harness reaches director (no paid AI)', () => {
       aiAgentMode: 'default',
       dryRun: true,
     });
-    // Dry-run previously returned before planSceneThreads — must now reach the director.
+    // Brief 18 — stall / turn-count Nudge is gone; dry-run must still finish without throwing.
+    expect(result.state).toBeTruthy();
     expect(
-      !!(result.state.sceneFacts?.stallWorldFact
-        || (result.state.directorPlan && result.state.directorPlan.need !== 'none')
-        || (result.telemetry.systemLog ?? []).some((l) => /Stall pressure|Nudge:/i.test(l))),
-    ).toBe(true);
+      (result.telemetry.systemLog ?? []).join(' '),
+    ).not.toMatch(/Nudge skipped.*OPT-5/);
     const pad = result.state.offeredPad?.choices ?? result.state.choices ?? [];
     for (const chip of pad) {
       const dest = travelDestFromChip(chip);

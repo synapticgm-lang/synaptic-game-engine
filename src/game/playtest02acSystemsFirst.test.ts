@@ -66,8 +66,8 @@ describe('02ac stamps + Free writer + Mid OFF', () => {
 });
 
 describe('Phase 1: ArcDirector + combat receipts', () => {
-  it('shouldSpawnCombat is true at T8 with no prior combat', () => {
-    expect(shouldSpawnCombat(systemsState({ turn: 8 }))).toBe(true);
+  it('shouldSpawnCombat is false at T8 without a seek-fight line (brief 18: no drought cadence)', () => {
+    expect(shouldSpawnCombat(systemsState({ turn: 8 }))).toBe(false);
   });
 
   it('shouldSpawnCombat is false when the player is traveling away', () => {
@@ -76,7 +76,7 @@ describe('Phase 1: ArcDirector + combat receipts', () => {
     expect(travel.systemReceipts.some((r) => /Encounter:/i.test(r))).toBe(false);
   });
 
-  it('shouldSpawnCombat is false at T7', () => {
+  it('shouldSpawnCombat stays false at T7 without a seek-fight line', () => {
     expect(
       shouldSpawnCombat(
         systemsState({ turn: 7, arcDirector: { turnsSinceCombatReceipt: 7 } })
@@ -122,18 +122,12 @@ describe('Phase 1: ArcDirector + combat receipts', () => {
     expect(selectCombatBeat(systemsState({ turn: 8 }))).toBe('sp-beat-skirmish');
   });
 
-  it('runArcDirectorBeforeGm commits combat at T8: an off-page foe is threat building, not an Encounter', () => {
+  it('runArcDirectorBeforeGm does not force combat at T8 on Look around (brief 18)', () => {
     const result = runArcDirectorBeforeGm(systemsState(), 'Look around');
-    expect(result.beatCommitted).toBe(true);
-    const parked = !!result.state.sceneFacts?.pendingEncounter;
-    expect(result.systemReceipts.some((r) => (parked ? /^Threat building:/ : /^Encounter:/).test(r))).toBe(true);
-    // 28a — the Arc Director no longer pays XP; milestone XP is paid after the text commits (sandboxXp).
+    expect(result.systemReceipts.some((r) => /^Encounter:/i.test(r))).toBe(false);
+    expect(result.state.sceneFacts?.pendingEncounter).toBeFalsy();
     expect(result.xpAwards.length).toBe(0);
     expect(FAST_XP_AWARDS.combatTrash).toBeGreaterThan(0);
-    const receipts = formatArcStatusReceipts(result).join('\n');
-    if (parked) expect(receipts).not.toMatch(/Encounter:/i);
-    else expect(receipts).toMatch(/Encounter:/i);
-    expect(receipts).not.toMatch(/XP Gained/);
   });
 });
 
@@ -159,9 +153,9 @@ describe('Phase 2: Beat Registry', () => {
     expect(contract.proseHints?.length).toBeGreaterThan(0);
   });
 
-  it('ArcDirector picks the registry skirmish, not an LLM invent', () => {
+  it('ArcDirector does not force the registry skirmish on Look around (brief 18)', () => {
     const result = runArcDirectorBeforeGm(systemsState(), 'Look around');
-    expect(result.beatId).toMatch(/sp-beat-skirmish/);
+    expect(result.beatId ?? '').not.toMatch(/sp-beat-skirmish/);
   });
 });
 
