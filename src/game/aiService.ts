@@ -10,7 +10,6 @@ import {
   isGmProxyAvailable,
   isGmProxyRequired,
 } from './gmProxy';
-import type { WriterRequest } from './masterPrompt';
 import { gmProxyTimeoutMsForState } from './errorRepairWarden';
 import { effectiveWriterTier } from './testLab';
 import { logApiLatency } from '../services/telemetryService';
@@ -34,8 +33,8 @@ function rejectHanGmResult(result: GmResult): GmResult {
 
 /**
  * Resolve narrative generation.
- * Prefer the Supabase `gm-turn` edge proxy (brief 17: client sends a typed writer request).
- * Direct assembly is DEV / explicit VITE_ALLOW_CLIENT_GM only (tree-shaken from prod otherwise).
+ * Prefer the Supabase `gm-turn` edge proxy (prompts stay server-side).
+ * Client-side assembly is DEV / explicit VITE_ALLOW_CLIENT_GM only (tree-shaken from prod otherwise).
  * Fate autoplay `--writer flash-lite` forces client direct so edge Free clamp cannot rewrite the model.
  */
 export async function callGm(
@@ -45,9 +44,7 @@ export async function callGm(
   activeLoreCards: LoreCard[] = [],
   onRetry?: (attempt: number, delayMs: number) => void,
   signal?: AbortSignal,
-  timeoutMs?: number,
-  /** Brief 17 — resolveTurn writerRequest stage; proxy builds one when omitted. */
-  writerRequest?: WriterRequest
+  timeoutMs?: number
 ): Promise<GmResult> {
   assertNoLiveAiTurnForUmbra(state, 'callGm');
 
@@ -83,7 +80,6 @@ export async function callGm(
         mode: 'turn',
         state,
         playerInput,
-        writerRequest,
         settings,
         activeLoreCards,
         onRetry,

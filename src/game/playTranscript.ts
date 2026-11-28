@@ -3,9 +3,10 @@ import {
   inventsPresenceOnEmptyScene,
   normalizeStoryCorpus,
   engineChips,
-  assembleEnginePads,
+  padChoicesToCount,
   sanitizeChoiceLabel,
-  stampOfferedChipChecks, boundEngineChip } from './choicePipeline';
+  stampOfferedChipChecks,
+} from './choicePipeline';
 import { recordReplayHash } from './replayHash';
 import {
   affordancesCoverGenerics,
@@ -197,15 +198,15 @@ function compileOfferedChoices(rawState: GameState): string[] {
   const deduped = Array.from(new Set(compiled.choices.map((c) => c.trim()).filter(Boolean)))
     .filter((c) => !starveCoverCombat || !isCombatFamilyPad(c));
   const legal = final(deduped);
-  // OPT-1 item 4: when affordances cover, do not first-come slice(0,4) — assembleEnginePads merges by kind.
+  // OPT-1 item 4: when affordances cover, do not first-come slice(0,4) — padChoicesToCount merges by kind.
   if (affordancesCoverGenerics(state)) {
     const paddedAff = final(
-      assembleEnginePads(legal, state, storyProse).filter((c) => !starveCoverCombat || !isCombatFamilyPad(c))
+      padChoicesToCount(legal, state, storyProse, 3).filter((c) => !starveCoverCombat || !isCombatFamilyPad(c))
     );
     if (paddedAff.length) return paddedAff;
   }
   const padded = final(
-    assembleEnginePads(legal, state, storyProse).filter((c) => !starveCoverCombat || !isCombatFamilyPad(c))
+    padChoicesToCount(legal, state, storyProse, 3).filter((c) => !starveCoverCombat || !isCombatFamilyPad(c))
   );
   if (padded.length) return padded;
   return final(['Look around', 'Wait and listen']);
@@ -253,16 +254,6 @@ export function commitOfferedPad(state: GameState, gmEntryId?: string, storyPros
       slotCategory = chip.slotCategory;
       entityId = chip.entityId;
       break;
-    }
-    // Brief 12 — writer wording that shares an engine action id keeps that id (not label:…).
-    if (!actionId) {
-      const bound = boundEngineChip(label, state, storyProse);
-      if (bound?.action) {
-        actionId = bound.action;
-        kind = bound.kind || kind;
-        if (bound.slotCategory) slotCategory = bound.slotCategory;
-        if (bound.entityId) entityId = bound.entityId;
-      }
     }
     for (let a = 0; a < aff.length; a++) {
       const row = aff[a]!;

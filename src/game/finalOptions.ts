@@ -4,13 +4,14 @@
  * Setup chips (class / stats / reward box / origin / tabletop creation) never enter this list.
  */
 import type { AttributeKey, EngineMode, GameState } from './types';
+import { isFourSlotLegal } from './fourSlotPads';
 import { allocateAffordanceSlots, collectSceneAffordances, isFreeInputChip } from './sceneAffordances';
 import { rewardBoxPad } from './rules/achievements';
 import { STAT_SYSTEM_CHOICE_CHIP, statChip, statPointPad } from './rules/abilityPoints';
 import { CLASS_QUICK_START_CHIP, classChip, classOfferPad } from './rules/characterClass';
 import { originPad } from './rules/rpgOrigin';
 import { creationChips, tabletopCreationPending } from './tabletop/creationFlow';
-import { closedUniverseFallbacks, excludedPadFamilies, isLeaveFamilyPad, isTravelPad } from './padUniverse';
+import { closedUniverseFallbacks, excludedPadFamilies } from './padUniverse';
 import { isJourneyUnderway, journeyPads } from './travelJourney';
 import { failedOpeningPads, isStorytellerRetryPage } from './openingWriterNotes';
 
@@ -25,14 +26,6 @@ export type FinalOptionsException = 'none';
 
 export function sceneOptionCount(mode: EngineMode | undefined): number {
   return mode === 'dnd' ? 3 : 4;
-}
-
-/** Refill may not re-birth Travel/Leave after starve (02i/02w) — same gate as isFourSlotLegal's excluded families. */
-function refillLegal(state: GameState, label: string): boolean {
-  const excluded = excludedPadFamilies(state);
-  if (excluded.has('travel') && isTravelPad(label)) return false;
-  if (excluded.has('leave') && isLeaveFamilyPad(label)) return false;
-  return true;
 }
 
 /** Labels that belong on the setup / System row, not the scene pad. */
@@ -69,8 +62,8 @@ export function isSetupOption(state: GameState, label: string): boolean {
 /**
  * Final scene options shown to the player for this turn.
  * Draws only from the candidate list plus actions the engine already knows
- * (journey pads, then affordances). Refill candidates must pass the closed-universe
- * Travel/Leave starve gate — never re-birth those families after seal.
+ * (journey pads, then affordances). Refill candidates must pass {@link isFourSlotLegal}
+ * (same excludedPadFamilies gate as seal — never re-birth Travel/Leave after starve).
  * No filler-label pool, streak cap, or cooldown.
  */
 export function finalSceneOptions(state: GameState, candidates: string[]): string[] {
@@ -88,7 +81,7 @@ export function finalSceneOptions(state: GameState, candidates: string[]): strin
     if (!label || isFreeInputChip(label)) return;
     const low = label.toLowerCase();
     if (setup.has(low) || seen.has(low)) return;
-    if (requireLegal && !refillLegal(state, label)) return;
+    if (requireLegal && !isFourSlotLegal(state, label)) return;
     seen.add(low);
     out.push(label);
   };
@@ -109,14 +102,6 @@ export function finalSceneOptions(state: GameState, candidates: string[]): strin
   // Stored-pad path never runs choicePipeline's closed-universe refill; use the same source here.
   if (out.length < n) {
     for (const c of closedUniverseFallbacks(state, excludedPadFamilies(state))) {
-      push(c, true);
-      if (out.length >= n) break;
-    }
-  }
-
-  // Always-legal scene verbs (no invented people/places) so the mode count is exact.
-  if (out.length < n) {
-    for (const c of ['Look around', 'Wait', 'Search the area', 'Inspect the immediate surroundings']) {
       push(c, true);
       if (out.length >= n) break;
     }

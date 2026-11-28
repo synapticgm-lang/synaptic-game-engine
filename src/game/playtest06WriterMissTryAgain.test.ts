@@ -3,7 +3,7 @@
  * no canned last-resort painters; Try again re-sends the same act.
  * Review follow-up: all three drivers (useGame / liveDrive / fate) use one owner.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   bookBodyAfterWriterMiss,
   buildCompletedEventPacket,
@@ -18,7 +18,14 @@ import {
   STORYTELLER_RETRY_MESSAGE,
 } from './liveOpening';
 import { emptySceneFacts } from './sceneFacts';
-import type { GameState } from './types';
+import type { GameState, Settings } from './types';
+import { mulberry32 } from './fatePick';
+
+vi.mock('./aiService', () => ({
+  callGm: vi.fn(async () => ({ text: '', systemLog: [], failKind: 'empty' as const, transportRetries: 0 })),
+  callGmCheck: vi.fn(async () => ({})),
+  callGmRepair: vi.fn(async () => ({ text: '' })),
+}));
 
 function storyState(over: Partial<GameState> = {}): GameState {
   const base = createInitialState('The Summoned Pact', 'litrpg');
@@ -110,6 +117,27 @@ describe('brief 06 slice 3 — writer miss → honest Try again', () => {
     expect(page.state.pendingWriterRetry).toBeNull();
   });
 
-  // Brief 16 — fateAutoplay no longer re-wires the turn; writer-miss ownership is
-  // resolveTurn (covered above via buildFailedStorytellerPage + live path).
+  it('fateAutoplay writer miss yields Try again page and no state advance', async () => {
+    const { headlessFateTurn } = await import('./fateAutoplay');
+    const prior = storyState({ turn: 3 });
+    const settings = {
+      subscriptionTier: 'free',
+      contentMode: 'adult',
+    } as Settings;
+    const result = await headlessFateTurn(prior, settings, mulberry32(42), {
+      bibleId: 'summoned-pact',
+      personalityId: 'cold-registrar',
+      seed: 42,
+      mode: 'first-pad',
+      aiAgentMode: 'storyfollower',
+      dryRun: false,
+      playerInputOverride: 'Look around',
+    });
+    expect(result.state.turn).toBe(3);
+    expect(result.state.pendingWriterRetry?.act).toBe('Look around');
+    expect(result.telemetry.gmText).toBe(STORYTELLER_RETRY_MESSAGE);
+    expect(result.telemetry.offeredChoices).toEqual([STORYTELLER_RETRY_CHIP]);
+    const lastGm = [...(result.state.log ?? [])].reverse().find((e) => e.role === 'gm');
+    expect(lastGm?.content).toBe(STORYTELLER_RETRY_MESSAGE);
+  });
 });

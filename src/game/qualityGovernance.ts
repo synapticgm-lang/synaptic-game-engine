@@ -19,8 +19,6 @@ import { detectHookContradiction, resolveHookLock } from './hookLock';
 import { buildArcDirectorSnapshotLines, applyArcDirectorCommit } from './arcDirector';
 import { compileChoices } from './choiceCompiler';
 import { closedUniverseFallbacks, excludedPadFamilies, isExcludedPadLabel } from './padUniverse';
-import { finalSceneOptions } from './finalOptions';
-import { isFreeInputChip } from './sceneAffordances';
 import { formatPressureClockSnippet } from './pressureClock';
 import { hasActiveObjectives, initProgressGovernor, updateProgressGovernor } from './forwardProgressGovernor';
 import {
@@ -623,18 +621,10 @@ export function filterGovernanceChoices(
   }
 
   filtered = filtered.filter((c) => !isExcludedPadLabel(c, excludedPadFamilies(state)));
-  // 02i — never re-merge raw Travel/Leave from the pre-compile list when empty
-  if (!filtered.length) {
-    filtered = closedUniverseFallbacks(state, excludedPadFamilies(state));
-  }
-  // Live path assigns this list after assembleEnginePads; recycle/exclude can go short.
-  // One count owner: finalOptions (free-input stays after the scene 4/4/3).
-  const free = filtered.filter((c) => isFreeInputChip(c));
-  const scene = finalSceneOptions(
-    state,
-    filtered.filter((c) => !isFreeInputChip(c)),
-  );
-  return { choices: [...scene, ...free], notes };
+  if (filtered.length) return { choices: filtered, notes };
+  // 02i — never re-merge raw Travel/Leave from the pre-compile list
+  const universe = closedUniverseFallbacks(state, excludedPadFamilies(state));
+  return { choices: universe.slice(0, 3), notes };
 }
 
 export interface GovernanceCommitResult {

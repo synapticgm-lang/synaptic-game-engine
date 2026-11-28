@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   filterChoicesToTurnFacts,
   inventsPresenceOnEmptyScene,
-  assembleEnginePads,
+  padChoicesToCount,
   sanitizeChoiceLabel,
   sceneSafeFallbacks,
 } from './choicePipeline';
@@ -88,7 +88,7 @@ What do you do?`;
     const panel = filterChoicesToTurnFacts(['Check the blue panel'], story, propped);
     expect(panel.kept.some((c) => /blue panel/i.test(c))).toBe(true);
 
-    const padded = assembleEnginePads(['Check the blue panel'], state, story);
+    const padded = padChoicesToCount(['Check the blue panel'], state, story, 3);
     expect(padded.every((c) => !/voices|crowd|speaker|emblem/i.test(c))).toBe(true);
     expect(padded.length).toBeGreaterThanOrEqual(2);
 

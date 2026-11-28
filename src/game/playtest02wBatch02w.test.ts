@@ -1,6 +1,6 @@
 /**
  * Batch 02w — Lock A leftover: starve at emission, not after refill.
- * 02i filtered Travel/Leave; stallInterrupt / assembleEnginePads / spine still
+ * 02i filtered Travel/Leave; stallInterrupt / padChoicesToCount / spine still
  * could birth the family. Mid writer OFF. No live GM call.
  */
 import { publicStampIdentityHolds, readPublicStampIdentity } from './publicStampFiles';
@@ -10,7 +10,7 @@ import { BUILD_STAMP } from './runManifest';
 import { STAGNATION_MID_WRITER_ENABLED } from './writerPolicy';
 import { compileChoices } from './choiceCompiler';
 import { enumerateLegalEdges } from './choiceEdge';
-import { assembleEnginePads } from './choicePipeline';
+import { padChoicesToCount } from './choicePipeline';
 import { outdoorHubTravelChoices } from './outdoorHubs';
 import { excludedPadFamilies, isLeaveFamilyPad, isTravelPad } from './padUniverse';
 import { createInitialState } from './defaults';
@@ -131,20 +131,21 @@ describe('Batch 02w — closed pad universe leftover', () => {
     assertClosedPad(compiled.choices);
   });
 
-  it('assembleEnginePads does not re-add Travel when starved', () => {
+  it('padChoicesToCount does not re-add Travel when starved', () => {
     const state = travelYoYoState();
-    const padded = assembleEnginePads(
+    const padded = padChoicesToCount(
       ['Ask about the rain', 'Inspect the battlement'],
       state,
       'The sergeant waits on the battlement.',
-            'Travel toward West Wall'
+      3,
+      'Travel toward West Wall'
     );
     assertClosedPad(padded);
   });
 
   it('empty pad uses scene-grounded fallbacks, never Travel/Leave', () => {
     const state = travelYoYoState();
-    const padded = assembleEnginePads([], state, 'The wall looms in the rain.', '');
+    const padded = padChoicesToCount([], state, 'The wall looms in the rain.', 3, '');
     assertClosedPad(padded);
   });
 

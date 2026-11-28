@@ -8,10 +8,9 @@ import { CLASS_QUICK_START_CHIP, classChip } from './rules/characterClass';
 import { STAT_SYSTEM_CHOICE_CHIP, statChip } from './rules/abilityPoints';
 import { beginTabletopCreation, creationChips, tabletopCreationPending } from './tabletop/creationFlow';
 import { commitOfferedPad, resolveOfferedChoices } from './playTranscript';
-import { allocateAffordanceSlots, collectSceneAffordances, isFreeInputChip } from './sceneAffordances';
+import { allocateAffordanceSlots, collectSceneAffordances } from './sceneAffordances';
 import { normalizeSearchTarget } from './searchContinuity';
 import { journeyPads } from './travelJourney';
-import { filterGovernanceChoices } from './qualityGovernance';
 import type { AttributeKey, EngineMode, GameState } from './types';
 
 /** Labels finalSceneOptions may legally draw from for membership checks (no phrase matching). */
@@ -47,32 +46,6 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
     expect(sceneOptionCount('litrpg')).toBe(4);
     expect(sceneOptionCount('rpg')).toBe(4);
     expect(sceneOptionCount('dnd')).toBe(3);
-  });
-
-  /** Property: for any mode + any candidate list length, finalSceneOptions length is exactly 4/4/3. */
-  it.each<[EngineMode, number]>([
-    ['litrpg', 4],
-    ['rpg', 4],
-    ['dnd', 3],
-  ])('property %s: any candidate length → exactly %i options', (mode, n) => {
-    const state = base(mode);
-    state.discoveredLocations = ['sp-hub-lowmarket', 'sp-hub-west-wall', 'sr-hub-nesscroft'];
-    state.sceneFacts = { ...emptySceneFacts(state.turn ?? 5), present: [] };
-    const pools = [
-      [],
-      ['Look around'],
-      ['Look around', 'Wait'],
-      ['Look around', 'Wait', 'Search the area'],
-      ['Look around', 'Wait', 'Search the area', 'Leave the scene', 'Travel toward West Wall'],
-      Array.from({ length: 12 }, (_, i) => `Inspect the crate mark ${i}`),
-    ];
-    for (const candidates of pools) {
-      const scene = finalSceneOptions(state, candidates);
-      expect(scene, `candidates=${candidates.length}`).toHaveLength(n);
-      for (const label of scene) {
-        expect(isSetupOption(state, label), label).toBe(false);
-      }
-    }
   });
 
   it.each<[EngineMode, number]>([
@@ -288,24 +261,6 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
       offeredPad: null,
     });
     expect(committed.choices ?? []).toHaveLength(4);
-  });
-
-  it.each<[EngineMode, number]>([
-    ['litrpg', 4],
-    ['rpg', 4],
-    ['dnd', 3],
-  ])('%s: filterGovernanceChoices empty-fallback still ends at exactly %i scene options', (mode, n) => {
-    // Live useGame/fate assign gov.choices after assembleEnginePads; empty fallback
-    // used to slice closedUniverse without finalOptions and could leave 1 chip.
-    const state = base(mode);
-    state.sceneFacts = { ...emptySceneFacts(state.turn ?? 5), present: [] };
-    state.discoveredLocations = ['sp-hub-lowmarket', 'sp-hub-west-wall', 'sr-hub-nesscroft'];
-    const { choices } = filterGovernanceChoices(state, [], '');
-    const scene = choices.filter((c) => !isFreeInputChip(c));
-    expect(scene).toHaveLength(n);
-    for (const label of scene) {
-      expect(isSetupOption(state, label), label).toBe(false);
-    }
   });
 
   it.each<[EngineMode, number]>([

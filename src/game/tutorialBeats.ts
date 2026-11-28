@@ -110,7 +110,10 @@ export function advanceTutorialBeats(
     progress = { ...progress, fullStatusUnlocked: true };
   }
 
-  // Brief 18 — no turn-20 soft unlock; full status comes from rest / boss / level-up only.
+  // Soft unlock full sheet by turn 20 even if rest skipped
+  if (!progress.fullStatusUnlocked && opts.turn >= 20) {
+    progress = { ...progress, fullStatusUnlocked: true };
+  }
 
   return { progress, systemNotes: notes };
 }

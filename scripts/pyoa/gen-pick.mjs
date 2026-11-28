@@ -71,7 +71,7 @@ async function call(prompt, tag) {
     writeFileSync(join(DIR, 'raw', `${tag}.txt`), reply);
     if (/something went wrong|having a hard time fulfilling/i.test(reply) && !/@@/.test(reply)) { log('STOP refusal/error: ' + reply.slice(0, 100).replace(/\s+/g, ' ')); status('refusal/error'); process.exit(5); }
     return reply;
-  } catch (e) { log(`STOP ${e.kind || 'error'}: ${e.message}`); status(`${e.kind || 'error'}: ${e.message}`); if (e instanceof GeminiStop) process.exit(3); else process.exit(4); }
+  } catch (e) { log(`STOP ${e.kind || 'error'}: ${e.message}`); status(`${e.kind || 'error'}: ${e.message}`); process.exit(e instanceof GeminiStop ? 3 : 4); }
 }
 
 // ---------- outline (scene seeds)

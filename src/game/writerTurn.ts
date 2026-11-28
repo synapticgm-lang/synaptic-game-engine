@@ -4,15 +4,7 @@ import { openingCastFacts } from './npcSheet';
 import type { GameState } from './types';
 import { givePcTheirQuote, stripUnauthorizedNpcSpeech, type PlayerIntent } from './intentParser';
 import type { CompletedEventPacket, TokenUseRef } from './completedEventPacket';
-import {
-  isLastGmReprint,
-  isUnaskedCombatClose,
-  resolveActionIdFromState,
-  TABLETOP_BEAT_WORDS,
-  tokenUseMatchesClass,
-  verbFromActionId,
-  type LedgerRef,
-} from './completedEventPacket';
+import { classifyVerb, isLastGmReprint, isUnaskedCombatClose, TABLETOP_BEAT_WORDS, tokenUseMatchesClass, type LedgerRef } from './completedEventPacket';
 import { acceptTokenOrLedgerStory, alreadySaidLines, isCompleteStoryPage, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, type DroppedLine, type SpokenLine, type TokenAcceptPath } from './tokenProse';
 import { polishMentions } from './mentionVariety';
 import { isTalkTurn, unresolvedActionReason } from './actionResolution';
@@ -184,8 +176,7 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
         continue;
       }
       const moving = stemHit(lead, 'walk') || stemHit(lead, 'travel') || stemHit(lead, 'head') || stemHit(lead, 'move');
-      const speaking = stemHit(lead, 'talk') || stemHit(lead, 'speak') || stemHit(lead, 'say') || stemHit(lead, 'shout')
-        || stemHit(lead, 'travel') || stemHit(lead, 'leave') || stemHit(lead, 'walk');
+      const speaking = stemHit(lead, 'talk') || stemHit(lead, 'speak') || stemHit(lead, 'say') || stemHit(lead, 'shout') || classifyVerb(lead) === 'spoke' || classifyVerb(lead) === 'traveled' || classifyVerb(lead) === 'left';
       const rescued = deadNow && (stemHit(lead, 'wake') || stemHit(lead, 'stand') || stemHit(lead, 'rescue'));
       const micro =
         stemHit(lead, 'lick')
@@ -1058,8 +1049,7 @@ export function normalizeCommittedProse(prose: string, check: DraftCheck, packet
     const isMove = moveSentenceCheck(
       check.playerInput,
       refs,
-      check.state.journey?.to ?? check.state.currentLocation,
-      check.state,
+      check.state.journey?.to ?? check.state.currentLocation
     );
     const eventHits = (sentence: string) => {
       const verb = actionVerb(check.playerInput);
@@ -1104,12 +1094,7 @@ export function thisTurnsEventCheck(
   check: Pick<DraftCheck, 'state' | 'playerInput'>,
   refs: LedgerRef[] = refEnumOf(check.state)
 ): (sentence: string) => boolean {
-  const move = moveSentenceCheck(
-    check.playerInput,
-    refs,
-    check.state.journey?.to ?? check.state.currentLocation,
-    check.state,
-  );
+  const move = moveSentenceCheck(check.playerInput, refs, check.state.journey?.to ?? check.state.currentLocation);
   const action = playerActionSentenceCheck(check.playerInput, check.state.character?.name);
   return (s) => move(s) || action(s);
 }
@@ -1126,12 +1111,9 @@ export function playerActionSentenceCheck(playerInput: string, pcName?: string |
 export function moveSentenceCheck(
   playerInput: string,
   refs: LedgerRef[],
-  destination?: string | null,
-  state?: GameState | null,
+  destination?: string | null
 ): (sentence: string) => boolean {
-  // Brief 14 — gate on action-id verb (traveled/left), not an English phrase list.
-  const actionId = state ? resolveActionIdFromState(state, playerInput) : null;
-  const verb = verbFromActionId(actionId ?? playerInput);
+  const verb = classifyVerb(playerInput);
   if (verb !== 'traveled' && verb !== 'left') return () => false;
   const bare = (p: string) => p.replace(/^(?:the|a|an)\s+/i, '').trim().toLowerCase();
   const places = [...new Set(

@@ -1,6 +1,6 @@
 /**
  * Batch 02i — closed pad universe (Lock A only).
- * Starve at enumeration: choiceEdge / legalEdges / assembleEnginePads
+ * Starve at enumeration: choiceEdge / legalEdges / padChoicesToCount
  * must not re-birth Travel / Leave after treadmill.
  * Mid writer OFF.
  */
@@ -11,7 +11,7 @@ import { BUILD_STAMP } from './runManifest';
 import { STAGNATION_MID_WRITER_ENABLED } from './writerPolicy';
 import { compileChoices } from './choiceCompiler';
 import { enumerateLegalEdges } from './choiceEdge';
-import { assembleEnginePads } from './choicePipeline';
+import { padChoicesToCount } from './choicePipeline';
 import { excludedPadFamilies, isLeaveFamilyPad, isTravelPad } from './padUniverse';
 import { createInitialState } from './defaults';
 import { emptySceneFacts } from './sceneFacts';
@@ -106,7 +106,7 @@ describe('Batch 02i — closed pad universe', () => {
     expect(edges.some((e) => isLeaveFamilyPad(e.label))).toBe(false);
   });
 
-  it('compile + assembleEnginePads stay closed after West Wall ↔ Lowmarket', () => {
+  it('compile + padChoicesToCount stay closed after West Wall ↔ Lowmarket', () => {
     const state = travelYoYoState();
     const compiled = compileChoices(
       state,
@@ -123,11 +123,12 @@ describe('Batch 02i — closed pad universe', () => {
     assertClosedPad(compiled.choices);
     expect(compiled.choices.some((c) => /sergeant|ask|stake|inspect|talk/i.test(c))).toBe(true);
 
-    const padded = assembleEnginePads(
+    const padded = padChoicesToCount(
       compiled.choices,
       state,
       'The sergeant waits on the battlement.',
-            'Travel toward West Wall'
+      3,
+      'Travel toward West Wall'
     );
     assertClosedPad(padded);
   });
@@ -142,11 +143,12 @@ describe('Batch 02i — closed pad universe', () => {
     );
     assertClosedPad(compiled.choices);
 
-    const padded = assembleEnginePads(
+    const padded = padChoicesToCount(
       ['Travel toward Lowmarket', 'Travel toward West Wall', 'Leave through the nearest exit'],
       state,
       'Rain on the wall. The sergeant watches.',
-            'Travel toward West Wall'
+      3,
+      'Travel toward West Wall'
     );
     assertClosedPad(padded);
   });
@@ -170,11 +172,12 @@ describe('Batch 02i — closed pad universe', () => {
     );
     assertClosedPad(compiled.choices);
 
-    const padded = assembleEnginePads(
+    const padded = padChoicesToCount(
       compiled.choices,
       state,
       'The mill stands behind you in the rain.',
-            'Walk away with consequence'
+      3,
+      'Walk away with consequence'
     );
     assertClosedPad(padded);
   });

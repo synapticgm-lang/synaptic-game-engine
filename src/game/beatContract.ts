@@ -343,16 +343,34 @@ export function selectDueBeat(state: GameState, committed: Set<string>): BeatCon
   return null;
 }
 
-/** Brief 18 — combat drought pressure removed; fights come from story or player choice only. */
+/** Force encounter beat when combat drought exceeds threshold. */
 export function forcedEncounterBeat(
   state: GameState,
   turnsSinceCombat: number,
   committed?: Set<string>
 ): BeatContract | null {
-  void state;
-  void turnsSinceCombat;
-  void committed;
-  return null;
+  const mode = state.engineMode;
+  if (mode !== 'litrpg' && mode !== 'dnd') return null;
+  if (state.activeEncounter) return null;
+  if (turnsSinceCombat < 15) return null;
+  const prefix = resolveBiblePrefix(state);
+  const skirmishId = prefix === 'summoned-pact' ? 'sp-beat-skirmish' : prefix === 'cursed-keep' ? 'ck-beat-hostility' : null;
+  if (!skirmishId) return null;
+  if (committed?.has(skirmishId)) {
+    // Repeat pressure — synthetic encounter mandate without re-committing once beat
+    return {
+      id: `${skirmishId}-repeat`,
+      biblePrefix: prefix,
+      kind: 'encounter',
+      minTurn: 15,
+      once: false,
+      summary: 'Combat drought pressure encounter',
+      mandate: 'ARC BEAT (combat drought): A second hub threat forces a fight or costly escape — combat round required.',
+      spawnEncounter: true,
+      xpChunk: 15,
+    };
+  }
+  return contractById(skirmishId) ?? null;
 }
 
 export function engineAllowsCombat(state: GameState): boolean {

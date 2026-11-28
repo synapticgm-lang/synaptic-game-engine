@@ -25,7 +25,7 @@ import {
 import {
   assemblePacketStitch,
   buildCompletedEventPacket,
-  resolveVerbFromState,
+  classifyVerb,
 } from './completedEventPacket';
 import { stitchOpeningContinue } from './openingStitch';
 import {
@@ -103,7 +103,7 @@ describe('playtest12d — grain-ship talk + catalog seeds', () => {
     expect(playerAskedWhyPulled(GRAIN)).toBe(true);
     expect(hallTalkAsksStayLeave(GRAIN)).toBe(true);
     expect(isHallTalkPlayerLine(GRAIN)).toBe(true);
-    expect(resolveVerbFromState(grainShip(), GRAIN)).toBe('spoke');
+    expect(classifyVerb(GRAIN)).toBe('spoke');
     expect(isSilentReceiptAction(GRAIN)).toBe(false);
     expect(shouldStitchOpeningContinue(grainShip(), GRAIN)).toBe(false);
     expect(

@@ -8,7 +8,6 @@ import {
   formatPcNameClashRail,
   formatPlayerPronounRail,
   isUnwrittenLiveOpening,
-  legalOpeningActionIds,
   openingChoiceCount,
 } from './openingWriterNotes';
 import { openingRiteWriterOffer } from './openingRiteFacts';
@@ -140,10 +139,9 @@ export function formatOpeningRequest(req: OpeningRequest): string {
   const offer = req.offerSummary
     ? `THE OFFER must be unmistakable in the prose: ${req.offerSummary}`
     : '';
-  const legalIds = legalOpeningActionIds({ offerChips: req.offerChips, cast: req.cast });
-  const optionHint =
-    `options: exactly ${n} objects { actionId, label }. actionId MUST be one of: ${legalIds.join(', ')}. `
-    + `Word the label yourself; keep the offer clear when actionId is opening:accept or opening:refuse.`;
+  const optionHint = req.offerChips.length
+    ? `options: exactly ${n} distinct concrete action labels that follow from the prose. Name the actual offer where there is one. Prefer when they still follow: ${req.offerChips.map((c) => c.label).join('; ')}.`
+    : `options: exactly ${n} distinct concrete action labels that follow from the prose.`;
   const near = req.nearbyLandmark
     ? `The scene may sit near ${req.nearbyLandmark}, which is still on the map (for example "on the road toward ${req.nearbyLandmark}"). The opening takes place at ${req.placeName}, not at a retired catalog place.`
     : '';
@@ -178,7 +176,7 @@ export function formatOpeningRequest(req: OpeningRequest): string {
       ? `Offer item labels (refs for accept chips): ${req.offerItemNotes.join(', ')}`
       : '',
     req.offerChips.length
-      ? `Legal offer chips (match actionId opening:accept / opening:refuse; word the label yourself):\n${req.offerChips.map((c, i) => `  ${i + 1}. ${c.label} — ${c.note}`).join('\n')}`
+      ? `Concrete offer chips (use these labels when they still follow from your prose):\n${req.offerChips.map((c, i) => `  ${i + 1}. ${c.label} — ${c.note}`).join('\n')}`
       : '',
     retired,
     'Return a JSON object with keys prose, options, and journalTitle. No markdown fences.',

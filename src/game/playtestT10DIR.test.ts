@@ -95,7 +95,7 @@ describe('T10DIR director', () => {
     expect(otStall(s)).toBe(true);
   });
 
-  it('stall counter alone does not inject a world development (brief 18)', () => {
+  it('stall injects a concrete world development (engine fact)', () => {
     const s = base({
       turn: 12,
       circling: { stale: {}, lastProgressTurn: 10 },
@@ -103,10 +103,11 @@ describe('T10DIR director', () => {
     });
     expect(stallPressureActive(s)).toBe(true);
     const { state, plan, receipts } = planDirector(s);
-    expect(plan.need).toBe('none');
-    expect(plan.development).toBeUndefined();
-    expect(receipts).toEqual([]);
-    expect(state.sceneFacts?.stallWorldFact ?? '').toBe('');
+    expect(plan.need).not.toBe('none');
+    expect(receipts.length + (plan.development?.fact ? 1 : 0)).toBeGreaterThan(0);
+    expect(state.directorPlan?.turn).toBe(12);
+    expect(state.sceneThreadPlan?.plannedTurn).toBe(12);
+    // Injection itself is recorded; lastProgressTurn is NOT advanced by writeDirectorNudge.
     expect(state.circling?.lastProgressTurn).toBe(10);
   });
 
@@ -247,11 +248,12 @@ describe('T10DIR dry-run fate harness reaches director (no paid AI)', () => {
       aiAgentMode: 'default',
       dryRun: true,
     });
-    // Brief 18 — stall / turn-count Nudge is gone; dry-run must still finish without throwing.
-    expect(result.state).toBeTruthy();
+    // Dry-run previously returned before planSceneThreads — must now reach the director.
     expect(
-      (result.telemetry.systemLog ?? []).join(' '),
-    ).not.toMatch(/Nudge skipped.*OPT-5/);
+      !!(result.state.sceneFacts?.stallWorldFact
+        || (result.state.directorPlan && result.state.directorPlan.need !== 'none')
+        || (result.telemetry.systemLog ?? []).some((l) => /Stall pressure|Nudge:/i.test(l))),
+    ).toBe(true);
     const pad = result.state.offeredPad?.choices ?? result.state.choices ?? [];
     for (const chip of pad) {
       const dest = travelDestFromChip(chip);
@@ -339,17 +341,17 @@ describe('T10DIR offline 30-turn first-chip policy (no paid AI)', () => {
       } else {
         noProgress += 1;
       }
-      // Brief 18 — a long no-progress window must not force a director inject from the stall counter.
+      // No LOOP-STOP-style 5-turn window without a director response once stalled.
       if (noProgress >= 5) {
-        const stalled = planDirector({
+        expect(stallPressureActive(s) ? (s.directorPlan?.need !== 'none' || (s.sceneFacts?.stallWorldFact ?? '').length > 0) : true).toBe(true);
+        // Force a director beat so the window cannot persist without ownership.
+        const forced = planDirector({
           ...s,
           progressGovernor: { turnsSinceProgress: STALL_N, lastProgressTurn: t - STALL_N, recentDeltas: [] },
           circling: { ...(s.circling ?? { stale: {}, lastProgressTurn: t - STALL_N }), lastProgressTurn: t - STALL_N },
         });
-        expect(stalled.plan.need).toBe('none');
-        expect(stalled.receipts).toEqual([]);
-        expect(stalled.state.sceneFacts?.stallWorldFact ?? '').toBe('');
-        s = stalled.state;
+        expect(forced.plan.need !== 'none' || forced.receipts.length > 0).toBe(true);
+        s = forced.state;
         noProgress = STALL_N;
       }
     }
@@ -446,12 +448,26 @@ describe('T10DIR2 stall development commits engine progress (evidence rebuild)',
     });
     expect(stallPressureActive(before)).toBe(true);
     const { state, plan } = planDirector(before, { playerInput: 'Use Holy Water (Flask)' });
-    // Brief 18 — stall counter does not commit quest/social or Must-narrate inject.
-    expect(plan.need).toBe('none');
-    expect(plan.development).toBeUndefined();
-    expect(state.sceneFacts?.stallWorldFact ?? '').toBe('');
-    expect(turnProgress(before, state, []).progressed).toBe(false);
-    // Chip policy still never travels to the current Keep Gate.
+    const fact = plan.development?.fact ?? state.sceneFacts?.stallWorldFact ?? '';
+    expect(fact).toMatch(/^Must narrate:/i);
+    expect(fact).not.toMatch(/open thread brought forward/i);
+    expect(fact).toMatch(/Silas|Keep Gate|charge|Examine the keep gate/i);
+    // No stock "Stall pressure:" label-only path.
+    expect(fact).not.toMatch(/^Stall pressure:/i);
+    // T10RC3 — director self-writes are not player progress; quest/place unlocks still count.
+    const p = turnProgress(before, state, []);
+    if (p.progressed) {
+      expect(p.reasons.some((r) => r === 'quest' || r === 'place' || r === 'fight')).toBe(true);
+      expect(p.reasons).not.toEqual(['social']);
+    }
+    // Stall still seats a visible face or parks an engine threat the chips can resolve.
+    expect(
+      peopleHere(state).length > 0
+      || !!state.sceneFacts?.pendingEncounter
+      || !!state.activeEncounter
+      || (plan.chips?.length ?? 0) > 0,
+    ).toBe(true);
+    // Chip to thread place/NPC — never travel to current Keep Gate.
     const chips = applyDirectorChipPolicy(state, [
       ...(plan.chips?.map((c) => c.label) ?? []),
       'Travel toward Keep Gate',
@@ -461,6 +477,22 @@ describe('T10DIR2 stall development commits engine progress (evidence rebuild)',
     for (const c of chips) {
       const dest = travelDestFromChip(c);
       if (dest) expect(dest.toLowerCase()).not.toBe('keep gate');
+    }
+    // Second stall must not repeat same kind+target.
+    const again = planDirector({
+      ...state,
+      turn: 59,
+      circling: { stale: {}, lastProgressTurn: 54 },
+      progressGovernor: { turnsSinceProgress: 5, lastProgressTurn: 54, recentDeltas: [] },
+      sceneThreadPlan: undefined,
+      directorPlan: undefined,
+    });
+    if (again.plan.development && plan.development) {
+      const sameKind = again.plan.development.kind === plan.development.kind;
+      const sameTarget =
+        (again.plan.development.npcId && again.plan.development.npcId === plan.development.npcId)
+        || (again.plan.development.placeId && again.plan.development.placeId === plan.development.placeId);
+      expect(!(sameKind && sameTarget)).toBe(true);
     }
   });
 
@@ -511,11 +543,14 @@ describe('T10DIR2 stall development commits engine progress (evidence rebuild)',
       ],
     });
     const { state, plan } = planDirector(before, { playerInput: 'Turn back toward Consul Caravan Camp' });
-    // Brief 18 — stall counter does not force a Must-narrate / seat / threat inject.
-    expect(plan.need).toBe('none');
-    expect(plan.development).toBeUndefined();
-    expect(state.sceneFacts?.stallWorldFact ?? '').toBe('');
-    expect(turnProgress(before, state, []).progressed).toBe(false);
+    const fact = plan.development?.fact ?? state.sceneFacts?.stallWorldFact ?? '';
+    expect(fact).toMatch(/^Must narrate:/i);
+    expect(fact).toMatch(/Ysolde|Caravan|Harbor|Watch the caravan/i);
+    // T10RC3 — stall commit is real; player progress is quest/place/fight, not director social churn.
+    const p = turnProgress(before, state, []);
+    if (p.progressed) {
+      expect(p.reasons.some((r) => r === 'quest' || r === 'place' || r === 'fight')).toBe(true);
+    }
     expect(peopleHere(state).length).toBeGreaterThan(0);
     const recent = [
       'Travel toward Salt Road Waystation',
@@ -681,14 +716,23 @@ describe('T10RC3 Director progress + Face the threat (Waystation T288–T301 reb
     expect(p2.progressed).toBe(false);
   });
 
-  it('stall under pressure does not seat or park a threat from the counter (brief 18)', () => {
+  it('stall under pressure seats someone visible and parks an engine threat Face can resolve', () => {
     const before = waystationStalled();
     expect(stallPressureActive(before)).toBe(true);
     const { state, plan } = planDirector(before, { playerInput: 'Inspect the waystation' });
-    expect(plan.need).toBe('none');
-    expect(plan.development).toBeUndefined();
-    expect(state.sceneFacts?.pendingEncounter).toBeFalsy();
-    expect((plan.chips ?? []).some((c) => /Face the threat/i.test(c.label))).toBe(false);
+    expect(peopleHere(state).length).toBeGreaterThan(0);
+    const face = (plan.chips ?? []).find((c) => /Face the threat/i.test(c.label));
+    if (plan.need === 'threat') {
+      expect(face).toBeTruthy();
+      expect(state.sceneFacts?.pendingEncounter || state.activeEncounter).toBeTruthy();
+      const fought = resolveEngineFight(state, 'Face the threat');
+      expect(fought).not.toBeNull();
+      expect(fought!.state.activeEncounter || fought!.receipts.join(' ')).toBeTruthy();
+    } else {
+      // No Face chip when there is no engine threat — next-step still resolves (Answer / Travel).
+      expect(face).toBeUndefined();
+      expect((plan.chips ?? []).length).toBeGreaterThan(0);
+    }
   });
 
   it('Face the threat is absent when need=threat but no engine foe is parked', () => {

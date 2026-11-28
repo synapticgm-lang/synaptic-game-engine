@@ -3,7 +3,7 @@
  * production builds with VITE_ALLOW_CLIENT_GM !== 'true' tree-shake this module out.
  */
 // Master Prompt v2.0 - Hierarchical architecture (docs/MASTER-PROMPT-ARCHITECTURE.md)
-import { assembleWriterSystemPrompt, buildContextPrompt } from './masterPrompt';
+import { buildFactLeafSystemPrompt, buildContextPrompt } from './masterPrompt';
 import { sentenceRepairSystemPrompt } from './narrativePov';
 import { CLAUSE_CHECK_SYS } from './clauseCheckPrompt';
 import type { GameState, Settings, LoreCard } from './types';
@@ -419,6 +419,20 @@ async function dispatchLlm(
   return withRetry(() => callOpenRouter(prompt, systemPrompt, apiKey, model, settings.baseUrl, tokenSchema), onRetry);
 }
 
+function assembleSystemPrompt(state: GameState, settings: Settings, activeLoreCards: LoreCard[]): string {
+  let systemPrompt = buildFactLeafSystemPrompt(state, settings, activeLoreCards);
+  if (settings.mapTriggerMode === 'immersive') {
+    systemPrompt += `\n\n[MAP SYSTEM MODE: IMMERSIVE]\n- Focus on narrative immersion.\n- Output XML map tags (<dungeon-load>, <hex-move>, <map-floor-change>) ONLY when entering brand new regions, major landmarks, or changing floors. Avoid tag output for micro-steps within the same room.`;
+  } else {
+    systemPrompt += `\n\n[MAP SYSTEM MODE: TACTICAL]\n- Output precise XML map tags (<hex-move>, <map-floor-change>, <dungeon-load>) whenever physical coordinates or active room nodes change.`;
+  }
+  const activeAnchors = activeLoreCards.filter((c) => c.visualAnchor).map((c) => `${c.name}: ${c.visualAnchor}`);
+  if (activeAnchors.length > 0) {
+    systemPrompt += `\n\n[IMAGE GENERATION RULE]\nWhen creating a [CINEMATIC SCENE PROMPT], if any of the following entities are in the scene, you MUST append their exact visual description to the prompt:\n${activeAnchors.join('\n')}`;
+  }
+  return systemPrompt;
+}
+
 /** Lap 13 — sentence repair on the direct path: plain prose, no Token Prose schema. */
 export async function callRepairDirect(state: GameState, request: string, settings: Settings): Promise<string> {
   const system = sentenceRepairSystemPrompt(state.character, settings.perspective);
@@ -445,7 +459,7 @@ export async function callGmDirect(
   activeLoreCards: LoreCard[] = [],
   onRetry?: (attempt: number, delayMs: number) => void
 ): Promise<GmResult> {
-  const systemPrompt = assembleWriterSystemPrompt(state, settings, activeLoreCards);
+  const systemPrompt = assembleSystemPrompt(state, settings, activeLoreCards);
   const prompt = buildContextPrompt(state, playerInput, activeLoreCards, settings.perspective);
   const openingPage = isUnwrittenLiveOpening(state);
   const tokenSchema = openingPage ? OPENING_PAGE_JSON_SCHEMA : tokenBeatSchemaFor(state);

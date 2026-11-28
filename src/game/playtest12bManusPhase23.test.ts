@@ -97,13 +97,12 @@ describe('Phase 2: encounter catalog', () => {
     expect(LITRPG_ENCOUNTERS.length).toBeGreaterThanOrEqual(16);
     expect(allCatalogEncounters().every((s) => s.id && s.foeName)).toBe(true);
     const state = openedPact();
-    expect(shouldSpawnCombat(state)).toBe(false);
-    expect(shouldSpawnCombat(state, 'Look for a fight')).toBe(true);
+    expect(shouldSpawnCombat(state)).toBe(true);
     const seed = selectCatalogEncounter(state);
     expect(seed).toBeTruthy();
     expect(isCatalogFoeName(seed!.foeName, 'litrpg')).toBe(true);
     expect(droughtSkirmishTable(state)).toContain(seed!.foeName);
-    const result = runArcDirectorBeforeGm(state, 'Look for a fight');
+    const result = runArcDirectorBeforeGm(state, 'Look around');
     const encounterName =
       result.state.activeEncounter?.name ?? result.state.sceneFacts?.pendingEncounter?.name;
     expect(encounterName).toBeTruthy();

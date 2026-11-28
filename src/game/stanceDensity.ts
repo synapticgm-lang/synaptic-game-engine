@@ -5,7 +5,6 @@ import { listInteriorExitsFromHere } from './mapEngine';
 import { excludedPadFamilies } from './padUniverse';
 import { isMetNpc, presentNpcRecords } from './npcRecords';
 import { hasOpenAsk } from './questGiver';
-import { openingChoiceCountOf } from './openingWriterNotes';
 
 /**
  * Opportunity density: non-lethal beats should offer stance, not three look-arounds.
@@ -278,7 +277,7 @@ export function applyPathDensity(
   state: GameState,
   storyProse = ''
 ): string[] {
-  if (isOpeningCoverTurn(state) || isCombatLockedTurn(state)) return choices.slice(0, openingChoiceCountOf(state.engineMode));
+  if (isOpeningCoverTurn(state) || isCombatLockedTurn(state)) return choices.slice(0, 4);
 
   const kept = [...choices];
   const alone = isAloneScene(state, storyProse);
@@ -292,7 +291,7 @@ export function applyPathDensity(
   if (!buckets.has('solitary')) needed.push('solitary');
 
   for (const key of needed) {
-    if (kept.length >= openingChoiceCountOf(state.engineMode)) break;
+    if (kept.length >= 4) break;
     const extra = fallbacks[key];
     if (!kept.some((c) => c.toLowerCase() === extra.toLowerCase())) {
       kept.push(extra);
@@ -300,14 +299,14 @@ export function applyPathDensity(
     }
   }
 
-  if (hasCompanions && kept.length < openingChoiceCountOf(state.engineMode) && state.engineMode !== 'pyoa') {
+  if (hasCompanions && kept.length < 4 && state.engineMode !== 'pyoa') {
     const synergy = pathFallbacks(state, false).diplomatic;
     if (!kept.some((c) => c.toLowerCase() === synergy.toLowerCase())) {
       kept.push(synergy);
     }
   }
 
-  return kept.slice(0, openingChoiceCountOf(state.engineMode));
+  return kept.slice(0, 4);
 }
 
 /**
@@ -322,8 +321,8 @@ export function applyStanceDensity(
   lastPlayerAction = ''
 ): string[] {
   const cleaned = Array.from(new Set(choices.map((c) => c.trim()).filter(Boolean)));
-  if (isOpeningCoverTurn(state)) return cleaned.slice(0, openingChoiceCountOf(state.engineMode));
-  if (isCombatLockedTurn(state)) return cleaned.slice(0, openingChoiceCountOf(state.engineMode));
+  if (isOpeningCoverTurn(state)) return cleaned.slice(0, 4);
+  if (isCombatLockedTurn(state)) return cleaned.slice(0, 4);
 
   const conversation = isConversationBeat(state, storyProse, lastPlayerAction);
   let lookCount = 0;
@@ -340,7 +339,7 @@ export function applyStanceDensity(
 
   if (state.engineMode === 'pyoa') {
     // Authored forks only for stance; still allow Physical/Tool/Cautious path pads.
-    return applyPathDensity(kept.slice(0, openingChoiceCountOf(state.engineMode)), state, storyProse);
+    return applyPathDensity(kept.slice(0, 4), state, storyProse);
   }
 
   const present = someonePresent(state, storyProse) || conversation;
@@ -365,11 +364,11 @@ export function applyStanceDensity(
   // Typical non-lethal beat: at least two stance colours, not a look-around stack.
   const stanceCount = ['kind', 'hard', 'curious', 'walkaway'].filter((b) => buckets.has(b as StanceBucket)).length;
   if (!conversation && stanceCount >= 2 && needed.length === 0) {
-    return applyPathDensity(kept.slice(0, openingChoiceCountOf(state.engineMode)), state, storyProse);
+    return applyPathDensity(kept.slice(0, 4), state, storyProse);
   }
 
   for (const key of needed) {
-    if (kept.length >= openingChoiceCountOf(state.engineMode)) break;
+    if (kept.length >= 4) break;
     // Alone invent gate: do not pad social kind/curious/hard that invents people.
     if (alone && (key === 'kind' || key === 'curious' || key === 'hard')) continue;
     const extra = fallbacks[key];
@@ -384,5 +383,5 @@ export function applyStanceDensity(
     if (nonLook.length >= 1) kept = nonLook;
   }
 
-  return applyPathDensity(kept.slice(0, openingChoiceCountOf(state.engineMode)), state, storyProse);
+  return applyPathDensity(kept.slice(0, 4), state, storyProse);
 }

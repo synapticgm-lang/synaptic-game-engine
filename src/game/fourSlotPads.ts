@@ -31,7 +31,6 @@ import { gatherModeOk, huntModeOk } from './wildlifeActions';
 import { isCrowdOnlyTalkPad, speakablePresentPeople } from './chromeAuthority';
 import { peopleHere } from './scenePresence';
 import { openingOfferPads } from './openingEstablishment';
-import { openingChoiceCountOf } from './openingWriterNotes';
 import { hubsForBibleId } from './outdoorHubs';
 import { originPad } from './rules/rpgOrigin';
 import { isDying } from './tabletop/roundFight';
@@ -507,9 +506,11 @@ export function classifyFourSlot(state: GameState, label: string): FourSlotId | 
   return null;
 }
 
+const GENERIC_FILLER_PAD = /^(?:look around|wait and listen|wait|search the area|travel toward\b|leave the scene)/i;
+
 /**
  * While the opening offer is still open, its accept / refuse choices hold slots: they replace
- * the last non-offer pads. The pad count stays the same. No filler-label phrase pool.
+ * generic fillers (Look around / Wait / travel) first, then the last pads. The pad count stays the same.
  */
 export function keepOpeningOfferInSlots(state: GameState, pads: string[]): string[] {
   const offer = openingOfferPads(state);
@@ -520,9 +521,17 @@ export function keepOpeningOfferInSlots(state: GameState, pads: string[]): strin
     if (has(label)) continue;
     let at = -1;
     for (let i = out.length - 1; i >= 0; i--) {
-      if (!offer.some((o) => low(o) === low(out[i]!))) {
+      if (GENERIC_FILLER_PAD.test(out[i]!) && !offer.some((o) => low(o) === low(out[i]!))) {
         at = i;
         break;
+      }
+    }
+    if (at < 0) {
+      for (let i = out.length - 1; i >= 0; i--) {
+        if (!offer.some((o) => low(o) === low(out[i]!))) {
+          at = i;
+          break;
+        }
       }
     }
     if (at < 0) break;
@@ -547,7 +556,7 @@ export function fourSlotAssignments(
 ): FourSlotPick[] {
   const out: FourSlotPick[] = [];
   const engine = fourSlotEngineLabels(pads);
-  for (let i = 0; i < engine.length && i < openingChoiceCountOf(state.engineMode); i++) {
+  for (let i = 0; i < engine.length && i < 4; i++) {
     const label = engine[i]!;
     const slot = classifyFourSlot(state, label) ?? FOUR_SLOT_ORDER[i]!;
     out.push({ slot, label });

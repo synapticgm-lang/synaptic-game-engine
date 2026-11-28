@@ -4,22 +4,23 @@
  */
 import type { GameState } from './types.ts';
 import { isCampaignHubToken } from './outdoorHubs.ts';
-import { genderNoun, isNameTitleWord, NAME_HONORIFIC } from './personNames.ts';
+import { genderNoun, isNameTitleWord } from './personNames.ts';
 import { pcPov } from './narrativePov.ts';
 import { openingRiteWriterOffer } from './openingRiteFacts.ts';
+
 export const STORYTELLER_RETRY_MESSAGE = "The storyteller didn't answer — Try again";
 export const STORYTELLER_RETRY_CHIP = 'Try again';
-/** Sole pad on a writer-miss page (brief 05 / #82). */
+/** Sole pad on a writer-miss page (brief 05 / #82). Lives here so count owners can import without pulling liveOpening. */
 export const failedOpeningPads = [STORYTELLER_RETRY_CHIP];
 
 /**
  * Miss page owns its ActionBar (brief 05 / #82 / #74 setupOwns pattern).
- * Kept here (not imported from finalOptions) so the edge twin of this module
- * does not pull the full finalOptions graph. finalOptions has its own copy of the check.
+ * Structural: pending retry act, retry chip kinds, or opening sceneWriteError — not label text.
  */
 export function isStorytellerRetryPage(state: GameState): boolean {
   if (state.pendingWriterRetry?.act) return true;
-  for (const chip of state.offeredPad?.chips ?? []) {
+  const kinds = state.offeredPad?.chips ?? [];
+  for (const chip of kinds) {
     if (chip.kind === 'story-retry' || chip.kind === 'opening-retry') return true;
   }
   const oe = state.openingEstablishment;
@@ -27,40 +28,8 @@ export function isStorytellerRetryPage(state: GameState): boolean {
   return false;
 }
 
-/**
- * Brief 12 — one talk-action id token for opening cast.
- * Same given-name rule as openingInstance.givenNameOf (honorific stripped); lives here so
- * openingRequest / page-1 rails stay off the openingInstance import graph.
- */
-export function openingPersonTalkActionId(name: string): string {
-  const raw = (name ?? '').replace(NAME_HONORIFIC, '').trim();
-  const parts = raw.split(/\s+/).filter(Boolean);
-  const given = (parts[0] || raw || name).toLowerCase();
-  return `person:name:${given}:talk`;
-}
-
-/** Legal opening action ids for the page-1 writer — must match liveOpening.legalOpeningOptions. */
-export function legalOpeningActionIds(args: {
-  offerChips: Array<{ kind: string }>;
-  cast: Array<{ name: string }>;
-}): string[] {
-  return [
-    ...args.offerChips.map((c) => `opening:${c.kind}`),
-    ...args.cast.filter((c) => c.name).map((c) => openingPersonTalkActionId(c.name)),
-    'scene:look',
-    'scene:wait',
-  ].filter(Boolean);
-}
-
-/**
- * Scene option count for opening rails.
- * Must match finalOptions.sceneOptionCount. This module cannot import finalOptions
- * (edge twin graph). Brief 41 moves the number into the mode profile.
- * Written as if/return (not a ternary) so the acceptance search finds the count ternary only in finalOptions.ts.
- */
 export function openingChoiceCountOf(engineMode: GameState['engineMode'] | undefined): number {
-  if (engineMode === 'dnd') return 3;
-  return 4;
+  return engineMode === 'dnd' ? 3 : 4;
 }
 
 export function openingChoiceCount(state: GameState): number {
@@ -146,10 +115,9 @@ export function formatOpeningPage1Rail(state: GameState): string {
   const retiredNames = distinctiveRetiredNames(inst.retiredNames);
   const retired = retiredNames.length ? `Do not use retired catalog names: ${retiredNames.slice(0, 24).join(', ')}.` : '';
   const offer = inst.offerSummary ? `THE OFFER must be unmistakable in the prose: ${inst.offerSummary}` : '';
-  const legalIds = legalOpeningActionIds({ offerChips: inst.offerChips, cast: inst.cast });
-  const optionHint =
-    `options: exactly ${n} objects { actionId, label }. actionId MUST be one of: ${legalIds.join(', ')}. `
-    + `Word the label yourself; keep the offer clear when actionId is opening:accept or opening:refuse.`;
+  const optionHint = inst.offerChips.length
+    ? `options: exactly ${n} distinct concrete action labels that follow from the prose. Name the actual offer where there is one. Prefer when they still follow: ${inst.offerChips.map((c) => c.label).join('; ')}.`
+    : `options: exactly ${n} distinct concrete action labels that follow from the prose.`;
   const near = inst.nearbyLandmark
     ? `The scene may sit near ${inst.nearbyLandmark}, which is still on the map (for example "on the road toward ${inst.nearbyLandmark}"). The opening takes place at ${inst.placeName}, not at a retired catalog place.`
     : '';
@@ -288,23 +256,7 @@ export const OPENING_PAGE_JSON_SCHEMA: Record<string, unknown> = {
   additionalProperties: false,
   properties: {
     prose: { type: 'string' },
-    options: {
-      type: 'array',
-      items: {
-        anyOf: [
-          { type: 'string' },
-          {
-            type: 'object',
-            additionalProperties: false,
-            properties: {
-              actionId: { type: 'string' },
-              label: { type: 'string' },
-            },
-            required: ['actionId', 'label'],
-          },
-        ],
-      },
-    },
+    options: { type: 'array', items: { type: 'string' } },
     journalTitle: { type: 'string' },
   },
   required: ['prose', 'options', 'journalTitle'],
@@ -312,8 +264,7 @@ export const OPENING_PAGE_JSON_SCHEMA: Record<string, unknown> = {
 
 export interface OpeningStructuredOutput {
   prose: string;
-  /** Brief 12 — string labels or { actionId, label } against legal opening ids. */
-  options: Array<string | { actionId: string; label: string }>;
+  options: string[];
   journalTitle: string;
 }
 
@@ -523,22 +474,9 @@ function fieldsFromObject(obj: Record<string, unknown>): OpeningStructuredOutput
   if (typeof obj.prose !== 'string') return null;
   const prose = obj.prose.replace(/\s+/g, ' ').trim();
   if (!prose) return null;
-  const options: OpeningStructuredOutput['options'] = [];
-  if (Array.isArray(obj.options)) {
-    for (const raw of obj.options) {
-      if (typeof raw === 'string') {
-        const label = raw.replace(/\s+/g, ' ').trim();
-        if (label) options.push(label);
-        continue;
-      }
-      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-        const rec = raw as Record<string, unknown>;
-        const actionId = typeof rec.actionId === 'string' ? rec.actionId.trim() : '';
-        const label = typeof rec.label === 'string' ? rec.label.replace(/\s+/g, ' ').trim() : '';
-        if (actionId && label) options.push({ actionId, label });
-      }
-    }
-  }
+  const options = Array.isArray(obj.options)
+    ? obj.options.map((s) => String(s ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean)
+    : [];
   const journalTitle = typeof obj.journalTitle === 'string' ? obj.journalTitle.replace(/\s+/g, ' ').trim() : '';
   return { prose, options, journalTitle };
 }

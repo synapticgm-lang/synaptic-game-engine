@@ -87,7 +87,6 @@ import {
   isTravelPad,
   shouldStarveTravelPads,
 } from './padUniverse';
-import { finalSceneOptions } from './finalOptions';
 import { isClosedScenePersonPad } from './closedScenePerson';
 import { craftProgressionPolicy, isCraftStarvedPad } from './craftBookCompiler';
 import { isObjectPersonPad, ledgerSlotPeople } from './slotGlue';
@@ -416,6 +415,7 @@ const HUB_BEAT_CAPS: Record<HubGateType, number> = {
   quest: 999,    // Quest interactions unlimited
   travel: 999,   // Travel unlimited
 };
+const LITRPG_HUB_EXIT_DEADLINE = 50; // LitRPG must leave hub by turn 50 if loitering
 const FAMILY_LIMIT = 3;
 const FAMILY_WINDOW = 50;
 const FAMILY_COOLDOWN = 8;
@@ -545,9 +545,23 @@ export function recordHubBeat(
     },
   };
 }
-/** Brief 18 — hub exit is never forced by a turn / loiter counter. */
+/** B024 — Check if LitRPG hub exit deadline exceeded */
 export function shouldForceLitrpgHubExit(state: GameState): boolean {
-  void state;
+  if (state.engineMode !== 'litrpg') return false;
+  const hub = matchHub(hubsForBibleId(state.campaignBibleId), state.currentLocation);
+  if (!hub) return false;
+  const records = state.arcDirector?.hubBeatRecords ?? [];
+  const hubRecords = records.filter(r => r.hubId === hub.id);
+  if (!hubRecords.length) return false;
+  // Count non-travel beats
+  const loiterBeats = hubRecords.filter(r =>
+    r.gateType === 'loiter' || r.gateType === 'vendor'
+  );
+  const totalLoiter = loiterBeats.reduce((sum, r) => sum + r.count, 0);
+  // Force exit if too much loitering
+  if (totalLoiter >= 4 && state.turn >= LITRPG_HUB_EXIT_DEADLINE) {
+    return true;
+  }
   return false;
 }
 /** Gate disposition matrix (B024) — reject/transform hub gate travel loops. */
@@ -1221,8 +1235,8 @@ export function compileChoices(
   const topicForce =
     !!npc && shouldForceNpcStageAdvance(state, npc);
   const preFiltered = (filtered.length
-    ? filtered.filter((c) => !isExcludedPadLabel(c, excluded))
-    : closedUniverseFallbacks(state, excluded)
+    ? filtered.filter((c) => !isExcludedPadLabel(c, excluded)).slice(0, 6)
+    : closedUniverseFallbacks(state, excluded).slice(0, 3)
   ).filter((c) => {
     if (isLastKillTalkPad(c, lastKill)) {
       notes.push(`08d corpse social cull: ${c.slice(0, 36)}`);
@@ -1279,7 +1293,7 @@ export function compileChoices(
         'Leave the scene',
         'Inspect the immediate surroundings',
       ].filter((p) => !isExcludedPadLabel(p, excluded));
-      finalChoices = [...forcePads, ...finalChoices];
+      finalChoices = [...forcePads, ...finalChoices].slice(0, 6);
       notes.push('08d post-CLEAR force Leave/Loot');
     }
   }
@@ -1287,7 +1301,7 @@ export function compileChoices(
     const force = closedUniverseFallbacks(state, excluded).filter(
       (c) => !/\b(ask|talk|speak|listen|press|offer)\b/i.test(c)
     );
-    finalChoices = [...force.slice(0, 2), ...finalChoices];
+    finalChoices = [...force.slice(0, 2), ...finalChoices].slice(0, 6);
     notes.push('08d topic-exhaust force Leave/Travel/Inspect');
   }
   if (
@@ -1339,7 +1353,7 @@ export function compileChoices(
     for (const pad of tagTriggerPads(state)) {
       if (isExcludedPadLabel(pad, excluded)) continue;
       if (!finalChoices.some((c) => c.toLowerCase() === pad.toLowerCase())) {
-        finalChoices = [pad, ...finalChoices];
+        finalChoices = [pad, ...finalChoices].slice(0, 6);
         notes.push(`Tag trigger pad: ${pad.slice(0, 40)}`);
       }
     }
@@ -1433,6 +1447,7 @@ export function compileChoices(
           finalChoices = [move!, ...finalChoices];
           notes.push('OPEN7B: pin move-on first');
         }
+        finalChoices = finalChoices.slice(0, 6);
       }
     }
   }
@@ -1444,13 +1459,6 @@ export function compileChoices(
       notes.push('Opening Rite chip pinned first');
     }
   }
-  // One count owner: finalOptions (free-input stays after scene pads).
-  const free = finalChoices.filter((c) => isFreeInputChip(c));
-  const scene = finalSceneOptions(
-    state,
-    finalChoices.filter((c) => !isFreeInputChip(c)),
-  );
-  finalChoices = [...scene, ...free];
   // Batch Y Milestone 1 — Y-2: Generate intent enums for SNAPSHOT context
   const intentEnums = finalChoices.map((c) => inferIntent(c));
   return {
@@ -1477,7 +1485,7 @@ function keepNamedTalkChip(state: GameState, choices: string[], offerable: (chip
   );
   const next = people.find((p) => offerable(p.label));
   if (hasNamed || !next) return kept.length === choices.length ? choices : kept;
-  return [...kept.slice(0, 1), next.label, ...kept.slice(1)];
+  return [...kept.slice(0, 1), next.label, ...kept.slice(1)].slice(0, 6);
 }
 export function playerInputGateBlock(
   state: GameState,

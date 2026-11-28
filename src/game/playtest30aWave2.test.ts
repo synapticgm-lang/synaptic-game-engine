@@ -147,7 +147,7 @@ describe('Wave 2 B024 — Hub beat caps', () => {
     expect(isHubBeatCapped(state, 'harbor-quay', 'loiter')).toBe(true);
   });
 
-  it('never forces LitRPG hub exit from a turn / loiter counter (brief 18)', () => {
+  it('forces LitRPG hub exit after loiter threshold', () => {
     let state = initGameState('summoned-pact', 'litrpg');
     state.engineMode = 'litrpg';
     state.currentLocation = 'Harbor Quay';
@@ -162,7 +162,7 @@ describe('Wave 2 B024 — Hub beat caps', () => {
     state.turn = 53;
     state = recordHubBeat(state, 'sp-hub-harbor', 'loiter');
     
-    expect(shouldForceLitrpgHubExit(state)).toBe(false);
+    expect(shouldForceLitrpgHubExit(state)).toBe(true);
   });
 
   it('does not force exit for non-LitRPG modes', () => {

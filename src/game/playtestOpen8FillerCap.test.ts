@@ -14,7 +14,7 @@ import {
   isFillerNoProgressChip,
   rankChoices,
 } from './choiceRanking';
-import { enforceFillerFamilyCap, assembleEnginePads } from './choicePipeline';
+import { enforceFillerFamilyCap, padChoicesToCount } from './choicePipeline';
 import type { GameState } from './types';
 
 const RUN_7401 =
@@ -81,7 +81,7 @@ function replayMaxFamily(path: string, mode: 'litrpg' | 'rpg'): { max: number; f
     };
     const offered = row.offeredChoices ?? [];
     const ranked = rankChoices(state, offered).choices;
-    const padded = assembleEnginePads(ranked, state, `At ${loc}.`, offered[0] ?? '');
+    const padded = padChoicesToCount(ranked, state, `At ${loc}.`, 3, offered[0] ?? '');
     // Injection paths: journey Study, Open boxes, Check/Look, free-input restore.
     const injected = Array.from(
       new Set([

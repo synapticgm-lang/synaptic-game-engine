@@ -58,7 +58,8 @@ describe('28x fresh way on', () => {
     expect(r.choices.some((c) => c.includes(hubs[0]!.name))).toBe(true);
   });
 
-  it('nudgeIfStuck never fires from a stall counter (brief 18)', () => {
+  it('a nudge line already fired this save does not fire again', () => {
+    // q39-T1b: no generic sensory pool — seed a quest fact source; fired lines stay unique.
     let s = {
       ...createInitialState('Ria', 'litrpg'),
       turn: 10,
@@ -103,6 +104,8 @@ describe('28x fresh way on', () => {
       lines.push(...r.receipts);
       s = { ...r.state, turn: (s.turn ?? 0) + 3, circling: { ...r.state.circling!, lastProgressTurn: s.turn ?? 0 } };
     }
-    expect(lines).toEqual([]);
+    expect(lines.length).toBeGreaterThan(0);
+    expect(new Set(lines).size).toBe(lines.length);
+    expect(lines.join(' ')).not.toMatch(/noise close by|edge of your sight|new smell/i);
   });
 });

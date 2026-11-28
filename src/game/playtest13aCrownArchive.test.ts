@@ -17,8 +17,8 @@ import { emptySceneFacts } from './sceneFacts';
 import {
   assemblePacketStitch,
   buildCompletedEventPacket,
+  classifyVerb,
   isDroughtStubProse,
-  resolveVerbFromState,
 } from './completedEventPacket';
 import {
   isOpeningCardActLine,
@@ -99,8 +99,7 @@ describe('playtest13a — Crown archive', () => {
 
   it('sign / read / outline the page is a spoken card act, not Silent settle', () => {
     expect(isOpeningCardActLine(SIGN_READ)).toBe(true);
-    // Brief 14 — verb from action id / hall-talk helpers, not a phrase list.
-    expect(resolveVerbFromState(crown(), SIGN_READ)).toBe('spoke');
+    expect(classifyVerb(SIGN_READ)).toBe('spoke');
     expect(isSilentReceiptAction(SIGN_READ)).toBe(false);
     expect(shouldUseSilentMudTurn({
       subscriptionTier: 'free',

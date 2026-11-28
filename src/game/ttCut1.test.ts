@@ -80,8 +80,8 @@ describe('(b) a quest step names a place by its one real name', () => {
   });
 });
 
-describe('(c) stall nudge removed (brief 18)', () => {
-  it('nudgeIfStuck returns no hub-mention receipts', () => {
+describe('(c) the hub-mention nudge follows the first-sight rule', () => {
+  it('a place mentioned from afar is its name, with no card text', () => {
     const s = tabletop({
       currentLocation: 'Keep Gate',
       places: [],
@@ -89,7 +89,10 @@ describe('(c) stall nudge removed (brief 18)', () => {
       npcMemories: [{ npcId: 'dain-holt', npcName: 'Dain Holt', location: 'Keep Gate' }],
       circling: { stale: {}, lastProgressTurn: 0, nudgeCursor: 3 },
     } as unknown as Partial<GameState>);
-    expect(nudgeIfStuck(s).receipts).toEqual([]);
+    const line = nudgeIfStuck(s).receipts[0] ?? '';
+    expect(line).toMatch(/^Nudge: Dain Holt mentions /);
+    expect(line).not.toContain('Last coach stop');
+    expect(line.split(' mentions ')[1]).not.toContain(':');
   });
 });
 

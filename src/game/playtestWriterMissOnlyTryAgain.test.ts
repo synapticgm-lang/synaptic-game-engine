@@ -2,7 +2,7 @@
  * Live fault after #82 (RPG salt-road-heist T2): writer-miss page painted
  * Try again padded beside 3 scene options. Miss page must own the bar alone.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createInitialState } from './defaults';
 import {
   actionBarSceneActions,
@@ -19,7 +19,14 @@ import {
 } from './liveOpening';
 import { resolveOfferedChoices } from './playTranscript';
 import { emptySceneFacts } from './sceneFacts';
-import type { EngineMode, GameState } from './types';
+import type { EngineMode, GameState, Settings } from './types';
+import { mulberry32 } from './fatePick';
+
+vi.mock('./aiService', () => ({
+  callGm: vi.fn(async () => ({ text: '', systemLog: [], failKind: 'empty' as const, transportRetries: 0 })),
+  callGmCheck: vi.fn(async () => ({})),
+  callGmRepair: vi.fn(async () => ({ text: '' })),
+}));
 
 const SCENE4 = [
   'Talk to Piers Barrow',
@@ -125,5 +132,25 @@ describe('writer-miss page offers only Try again (not padded beside scene option
     expect(scene).not.toContain(STORYTELLER_RETRY_CHIP);
   });
 
-  // Brief 16 — fateAutoplay shares resolveTurn; pad ownership is finalSceneOptions above.
+  it('fateAutoplay writer miss: offered choices stay exactly [Try again]', async () => {
+    const { headlessFateTurn } = await import('./fateAutoplay');
+    const prior = rpgStoryState({ turn: 2 });
+    const settings = {
+      subscriptionTier: 'free',
+      contentMode: 'adult',
+    } as Settings;
+    const result = await headlessFateTurn(prior, settings, mulberry32(7), {
+      bibleId: 'salt-road-heist',
+      personalityId: 'friendly-guide',
+      seed: 7,
+      mode: 'first-pad',
+      aiAgentMode: 'storyfollower',
+      dryRun: false,
+      playerInputOverride: 'Ask Piers what he wants',
+    });
+    expect(result.state.pendingWriterRetry?.act).toBe('Ask Piers what he wants');
+    expect(result.telemetry.offeredChoices).toEqual([STORYTELLER_RETRY_CHIP]);
+    expect(resolveOfferedChoices(result.state)).toEqual([STORYTELLER_RETRY_CHIP]);
+    expect(isStorytellerRetryPage(result.state)).toBe(true);
+  });
 });

@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
 import { compileOpeningCard, openingCastNote } from './openingEstablishment';
-import { buildCompletedEventPacket, compileRefEnum, verbFromActionId } from './completedEventPacket';
+import { buildCompletedEventPacket, classifyVerb, compileRefEnum } from './completedEventPacket';
 import { applyTabletopQuestTurn, placeTabletopStepPeople, tabletopStepChip } from './tabletopQuestProgress';
 import { peopleHere } from './chipLegality';
 import { TABLETOP_MAIN_SPINES, tabletopSpineGiver, tabletopSpineToStarterQuest } from '../data/quests/tabletopMainSpines';
@@ -185,9 +185,8 @@ describe('tt-fix-5 kit: worn kit reaches the writer only on a turn that uses it'
 });
 
 describe('tt-fix-5 PC agency: the writer does not play the PC', () => {
-  it('a wait action id is waited, not inspected (brief 14)', () => {
-    expect(verbFromActionId('INTENT_WAIT|')).toBe('waited');
-    expect(verbFromActionId('INTENT_LOOK_AROUND|')).toBe('inspected');
+  it('a wait is a wait, not an inspection', () => {
+    expect(classifyVerb('Wait and watch')).toBe('waited');
   });
 
   it('the PC gets no words on a pick that is not speech', () => {

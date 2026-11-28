@@ -16,7 +16,7 @@ import {
   isCameraRelativePad,
 } from './mapEngine';
 import { compileChoices } from './choiceCompiler';
-import { assembleEnginePads } from './choicePipeline';
+import { padChoicesToCount } from './choicePipeline';
 import { classifyBeatCommit, missingPointerCardSlot, repairRejectedBeat } from './beatCommitGate';
 import {
   canAttachLiveFight,
@@ -104,7 +104,12 @@ describe('playtest31mNextBatch', () => {
     expect(compiled.choices.join(' ')).not.toMatch(/\b(go left|on your right|camera-left)\b/i);
     expect(isCameraRelativePad('Go left through the door')).toBe(true);
 
-    const padded = assembleEnginePads(['Go left through the door', 'Search the ruin carefully'], state, 'The entry is quiet.');
+    const padded = padChoicesToCount(
+      ['Go left through the door', 'Search the ruin carefully'],
+      state,
+      'The entry is quiet.',
+      3
+    );
     expect(padded.join(' ')).not.toMatch(/\bgo left\b/i);
   });
 
