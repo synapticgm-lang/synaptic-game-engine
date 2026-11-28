@@ -213,11 +213,13 @@ function sameTravelPlace(
   return !!pa && !!pb && pa.id === pb.id;
 }
 
-/** Place named after " at " on Pursue / Get bearings chips (slot after at, not a prose word list). */
-function placeNamedAfterAt(input: string): string | null {
-  const m = (input ?? '').replace(/\s+/g, ' ').trim().match(/\bat\s+(.+)$/i);
-  const name = m?.[1]?.replace(/[.!?]+$/, '').trim() ?? '';
-  return name.length >= 2 ? name : null;
+/**
+ * True when the action names this known place. The place string comes from journey / exit
+ * typed fields (j.from, j.to, origin) — not extracted by parsing label grammar.
+ */
+function actionNamesPlace(input: string, place: string): boolean {
+  const needle = tidy(place).toLowerCase();
+  return needle.length >= 2 && tidy(input).toLowerCase().includes(needle);
 }
 
 function turnBackAlong(state: GameState, j: TravelJourney): TravelCommit {
@@ -2358,15 +2360,16 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
     }
     // Turn back before onward: a "Turn back toward {from}" chip must never step forward
     // when typedHub also resolves (live Turn back still narrated the forward destination).
-    const atPlace = placeNamedAfterAt(input);
-    const atOrigin =
-      !!atPlace
-      && (sameTravelPlace(state, atPlace, j.from) || sameTravelPlace(state, atPlace, journeyOrigin(state)));
-    const atDest = !!atPlace && sameTravelPlace(state, atPlace, j.to);
-    if (TURN_BACK.test(input) || namedFrom || atOrigin || isLeaveSceneAction(input)) {
+    // Destinations come from journey typed from/to (and typedHub), not label grammar parses.
+    const targetsOrigin =
+      !!namedFrom
+      || actionNamesPlace(input, j.from)
+      || (!!origin && actionNamesPlace(input, origin));
+    const targetsDest = !!namedTo || actionNamesPlace(input, j.to);
+    if (TURN_BACK.test(input) || targetsOrigin || isLeaveSceneAction(input)) {
       return turnBackAlong(state, j);
     }
-    const onward = WALK_ON.test(input) || namedTo || atDest || chip === 'travel on' || chip === 'push on';
+    const onward = WALK_ON.test(input) || targetsDest || chip === 'travel on' || chip === 'push on';
     if (chip === 'camp' && !laneBlocked(j.encounter)) return makeCamp(state, j);
     if (chip === 'guide' || chip === 'lookout' || chip === 'forager') return takeJob(state, j, chip);
     if (onward && laneBlocked(j.encounter)) {
@@ -2389,17 +2392,6 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
     if (named) {
       const road = `the ${j.ground.toLowerCase()} between ${j.from} and ${j.to}`;
       return goTo({ ...state, journey: null }, j.from, named.name, road);
-    }
-    // Pursue / bearings chip naming another known place while underway: leave this stretch for it.
-    if (atPlace) {
-      const destName =
-        matchHub(hubsForBibleId(state.campaignBibleId), atPlace)?.name
-        ?? resolvePlace(state.places, atPlace)?.name
-        ?? null;
-      if (destName && !sameTravelPlace(state, destName, j.to)) {
-        const road = `the ${j.ground.toLowerCase()} between ${j.from} and ${j.to}`;
-        return goTo({ ...state, journey: null }, j.from, destName, road);
-      }
     }
     const slot = timeOfDayForHour(currentHour(state));
     const where = `Travel: still on the ${j.ground.toLowerCase()} between ${j.from} and ${j.to} (${slot})`;

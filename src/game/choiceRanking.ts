@@ -412,14 +412,22 @@ export function recordCirclingTurn(state: GameState, playerInput: string, receip
   );
   const tried = { ...(mem.tried ?? {}), [key]: trimmed };
   const priorPlaces = mem.recentPlaces ?? [];
-  const turnedBack =
-    moved && priorPlaces.length >= 2 && priorPlaces[priorPlaces.length - 2] === key
-    && (state.turn ?? 0) - (mem.movedTurn ?? -99) <= SHORT_RETURN_TURNS;
   const recentPlaces = moved || !mem.lastLocation
     ? [...priorPlaces.filter((p) => p !== key), key].slice(-RECENT_PLACES)
     : priorPlaces;
   const recentFamilies = [...(mem.recentFamilies ?? []), fam].slice(-3);
   const offRoad = moved && isRoadLabel(mem.lastLocation);
+  // Road → stretch origin is a turn-back even when recentPlaces never held A→B→A
+  // (underway HERE is a road label; short return via TURN_BACK / commitTravel).
+  const stretchFrom = (before?.journey?.from ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const returnedToStretchOrigin = offRoad && !!stretchFrom && key === stretchFrom;
+  const turnedBack =
+    moved && (
+      returnedToStretchOrigin
+      || (priorPlaces.length >= 2
+        && priorPlaces[priorPlaces.length - 2] === key
+        && (state.turn ?? 0) - (mem.movedTurn ?? -99) <= SHORT_RETURN_TURNS)
+    );
   const left = offRoad
     ? before?.journey?.from || mem.lastLeg?.split('>')[0] || mem.prevPlace
     : mem.lastLocation;

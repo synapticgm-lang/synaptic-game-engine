@@ -1245,11 +1245,11 @@ const TALK_STAYS = ' A talk, ask or offer with no move is valid play: answer it 
  */
 export function movementFact(state: GameState, playerAction?: string): string {
   const stay = playerAction && TALK_ACTION.test(playerAction) ? TALK_STAYS : '';
-  const line = movementLine(state, stay, playerAction);
+  const line = movementLine(state, stay);
   const beat = travelBeatFact(state);
   return beat ? (line ? `${line} ${beat}` : beat) : line;
 }
-function movementLine(state: GameState, stay: string, playerAction?: string): string {
+function movementLine(state: GameState, stay: string): string {
   const here = (state.currentLocation ?? '').replace(/\s+/g, ' ').trim();
   if (!here) return '';
   const c = state.circling;
@@ -1265,10 +1265,8 @@ function movementLine(state: GameState, stay: string, playerAction?: string): st
   if (spot && !movedNow) return spot;
   const prev = c?.prevPlace?.replace(/\s+/g, ' ').trim() ?? '';
   const from = prev && !isRoadLabel(prev) && prev.toLowerCase() !== here.toLowerCase() ? prev : '';
-  // Turn back chip arrived: face the origin in the packet even when shortReturnTurn did not fire
-  // (road → origin arrivals often miss the recentPlaces shape that sets that flag).
-  const turnedBackAct = /^(?:turn back|go back|head back)\b/i.test((playerAction ?? '').trim());
-  if (movedNow && (c?.shortReturnTurn === state.turn || turnedBackAct)) {
+  // Turn-back packet line: owned by shortReturnTurn (choiceRanking), not a second label phrase match.
+  if (movedNow && c?.shortReturnTurn === state.turn) {
     // 29z9j — short turn-back is a return to the same scene, not a new arrival.
     // T10AR — Free writer took "same scene" as license for null-delta ("nothing changed" /
     // "no one stepped forward" / "no new place picked out"; s9601 T160/T165). Keep return-not-
