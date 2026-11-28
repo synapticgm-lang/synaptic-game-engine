@@ -416,7 +416,6 @@ const HUB_BEAT_CAPS: Record<HubGateType, number> = {
   quest: 999,    // Quest interactions unlimited
   travel: 999,   // Travel unlimited
 };
-const LITRPG_HUB_EXIT_DEADLINE = 50; // LitRPG must leave hub by turn 50 if loitering
 const FAMILY_LIMIT = 3;
 const FAMILY_WINDOW = 50;
 const FAMILY_COOLDOWN = 8;
@@ -546,23 +545,9 @@ export function recordHubBeat(
     },
   };
 }
-/** B024 — Check if LitRPG hub exit deadline exceeded */
+/** Brief 18 — hub exit is never forced by a turn / loiter counter. */
 export function shouldForceLitrpgHubExit(state: GameState): boolean {
-  if (state.engineMode !== 'litrpg') return false;
-  const hub = matchHub(hubsForBibleId(state.campaignBibleId), state.currentLocation);
-  if (!hub) return false;
-  const records = state.arcDirector?.hubBeatRecords ?? [];
-  const hubRecords = records.filter(r => r.hubId === hub.id);
-  if (!hubRecords.length) return false;
-  // Count non-travel beats
-  const loiterBeats = hubRecords.filter(r =>
-    r.gateType === 'loiter' || r.gateType === 'vendor'
-  );
-  const totalLoiter = loiterBeats.reduce((sum, r) => sum + r.count, 0);
-  // Force exit if too much loitering
-  if (totalLoiter >= 4 && state.turn >= LITRPG_HUB_EXIT_DEADLINE) {
-    return true;
-  }
+  void state;
   return false;
 }
 /** Gate disposition matrix (B024) — reject/transform hub gate travel loops. */

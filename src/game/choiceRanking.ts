@@ -16,7 +16,7 @@
  * - a nudge line already fired this save never fires again unchanged.
  */
 import type { CirclingMemory, GameState, QuestObjective } from './types';
-import { hubsForBibleId, matchHub, outdoorHubTravelChoices, placeFirstSight, questTravelSite } from './outdoorHubs';
+import { hubsForBibleId, matchHub, outdoorHubTravelChoices, questTravelSite } from './outdoorHubs';
 import { isMetNpc, presentNpcRecords } from './npcRecords';
 import { engineAllowsCombat } from './beatContract';
 import { isRoadLabel } from './travelJourney';
@@ -29,7 +29,6 @@ import { storyRpgDecisionChip } from './storyRpgProgress';
 import { tabletopStepAnchor, tabletopStepChip } from './tabletopQuestProgress';
 import { mainSpineQuest } from './questPlay';
 import { stallPressureActive } from './openThreads';
-import { directorNudgeIfStuck } from './director';
 import { STALL_N } from './directorConstants';
 import {
   isOutdoorWildsPlace,
@@ -58,7 +57,6 @@ export type { CirclingMemory } from './types';
 
 const REST_TURNS = 4;
 /** @deprecated T10DIR — stall/nudge threshold lives on director.STALL_N; kept for local stuck helpers. */
-const STUCK_TURNS = STALL_N;
 
 // T10Q4 — same-turn Face auto-resolve DEFEAT is progress (Fight: VICTORY already was; DEFEAT was the LOOP STOP gap).
 const PROGRESS_RECEIPT = /^(?:XP Gained|Loot:|Gold Gained|Quest|Fight: (?:VICTORY|DEFEAT)|Parley check:.*success|Dungeon: (?:you moved|you opened|you found|search of .*you found (?!nothing))|Dungeon: .* is cleared|Nudge:|.+ pulls away)/i;
@@ -490,11 +488,10 @@ export function turnsWithoutProgress(state: GameState): number {
 }
 
 /**
- * T10DIR — anti-circling nudge routes through the Director (sole progression owner).
- * Deleted: "Nudge skipped: no engine-fact nudge; OPT-5 stall uses the scene planner" dead end.
+ * Brief 18 — no stall / turn-count nudge. Kept as a no-op so resolveTurn still has one entry.
  */
 export function nudgeIfStuck(state: GameState): { state: GameState; receipts: string[]; notes: string[] } {
-  return directorNudgeIfStuck(state);
+  return { state, receipts: [], notes: [] };
 }
 
 function travelDest(chip: string): string | null {
@@ -1149,29 +1146,7 @@ export function rankChoices(state: GameState, choices: string[]): { choices: str
         }
       }
     }
-    // XP-D1 OPEN4 — Look for a fight on drought; OPEN5 hands over to Hunt when wilds are in reach.
-    // OPEN7 — Seek Fight also withheld during death cooldown.
-    const sinceCombat = state.arcDirector?.turnsSinceCombatReceipt;
-    const alreadySeek = list.some((c) => isSeekFightChip(c) || isHuntChip(c));
-    const drought = typeof sinceCombat === 'number' && sinceCombat >= 8;
-    if (openingDone && canSeekFight(state) && drought && !alreadySeek && !huntReady && !hurt) {
-      const fillerIdx = list.findIndex(
-        (c) => isFillerNoProgressChip(c) || (LOITER.has(actionFamily(c)) && !movesOn(state, c, story))
-      );
-      const progressIdx = list.findIndex((c) => movesOn(state, c, story) && !isSeekFightChip(c));
-      const exitIdx = exit ? list.findIndex((c) => c.toLowerCase() === exit.toLowerCase()) : -1;
-      if (fillerIdx >= 0 && fillerIdx !== progressIdx && fillerIdx !== exitIdx) {
-        list = list.map((c, i) => (i === fillerIdx ? SEEK_FIGHT_CHIP : c));
-        notes.push('Threat chip: Look for a fight (replaced filler/social)');
-      } else if (!list.some((c) => movesOn(state, c, story))) {
-        list = [SEEK_FIGHT_CHIP, ...list];
-        notes.push('Threat chip: Look for a fight');
-      } else {
-        const insertAt = Math.max(1, Math.min(list.length, (progressIdx >= 0 ? progressIdx : exitIdx) + 1));
-        list = [...list.slice(0, insertAt), SEEK_FIGHT_CHIP, ...list.slice(insertAt)];
-        notes.push('Threat chip: Look for a fight (beside progress)');
-      }
-    }
+    // Brief 18 — never inject Seek Fight from a drought / turn counter.
   }
   if (list.some((c) => movesOn(state, c, story))) {
     const dropped = list.filter((c) => isRevisitChip(state, c) && !(story && c.toLowerCase() === story.toLowerCase()));

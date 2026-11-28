@@ -35,7 +35,7 @@ import { canonicalTravelDest } from './placeRegistry';
 import { exitNpc, seat } from './presentAuthority';
 import { applyPressureAgendaAdvance, tickPressureClock } from './pressureClock';
 import { ensureQuestFloor } from './questGenerator';
-import { isMetNpc, presentNpcRecords } from './npcRecords';
+import { presentNpcRecords } from './npcRecords';
 import { isTravelPad, travelPadBlocked } from './padUniverse';
 import { pushOnChoiceSet } from './rules/pushOnChoice';
 import { CAMP_CHIP } from './rules/travelDay';
@@ -593,7 +593,7 @@ function commitStallDevelopment(
       };
     }
     const detail = thread
-      ? `${goal} will not wait at ${threatWhere}`
+      ? `${goal} presses on at ${threatWhere}`
       : pickThreatFact(working, threatWhere).replace(/^Threat(?:\s+at[^:]*)?:\s*/i, '');
     working = applyPlaceEngineEvent(working, {
       placeId: threatWhere,
@@ -759,7 +759,7 @@ function stallDepartPresentNpc(state: GameState, turn: number, playerInput = '')
 function pickThreatFact(state: GameState, hereName: string): string {
   const tags = genreTags(state);
   if (tags.includes('undead') || tags.includes('keep')) {
-    return `Threat at ${hereName}: something stirs beyond the next door — the keep will not wait.`;
+    return `Threat at ${hereName}: something stirs beyond the next door — the keep presses closer.`;
   }
   if (tags.includes('road') || tags.includes('caravan')) {
     return `Threat on the road at ${hereName}: riders or a rival crew closes distance.`;
@@ -1691,214 +1691,14 @@ export function writeDirectorNudge(
 }
 
 /**
- * Anti-circling entry (moved byte-for-byte from choiceRanking.nudgeIfStuck).
- * Old sources first (dungeon → unmet person → open quest step → hub mention by a person here
- * with placeFirstSight / firedNudges / nudgeCursor rotation). Lead / director development
- * ONLY when every old source is exhausted — never replaces them. No "Nudge skipped … OPT-5" dead end.
+ * Brief 18 — stall / turn-count nudges removed. Export kept for callers; always a no-op.
  */
 export function directorNudgeIfStuck(state: GameState): {
   state: GameState;
   receipts: string[];
   notes: string[];
 } {
-  const mem = state.circling;
-  if (!mem || state.activeEncounter) return { state, receipts: [], notes: [] };
-  // Nobody gets word to a PC lying unconscious at 0 HP.
-  if (state.deathSaves || (state.character?.hp ?? 1) <= 0) return { state, receipts: [], notes: [] };
-  if (state.engineMode === 'pyoa') return { state, receipts: [], notes: [] };
-
-  const turn = state.turn ?? 0;
-  if (turnsWithoutProgressLocal(state) < STALL_N) return { state, receipts: [], notes: [] };
-  if (mem.nudgedTurn != null && turn - mem.nudgedTurn < STALL_N) {
-    return { state, receipts: [], notes: [] };
-  }
-
-  const notes: string[] = [];
-  const fired = new Set([...(mem.firedNudges ?? []), ...(mem.lastNudge ? [mem.lastNudge] : [])]);
-  // 28l — sources rotate (room → person → quest → hub). Hub = person-present mention + first-sight.
-  const sourceCount = 4;
-  const start = (mem.nudgeCursor ?? 0) % sourceCount;
-  let line = '';
-  let used = start;
-  for (let i = 0; i < sourceCount && !line; i++) {
-    const idx = (start + i) % sourceCount;
-    let candidate = '';
-    if (idx === 0) {
-      const d = state.activeDungeon;
-      if (d) {
-        let node: (typeof d.nodes)[number] | undefined;
-        for (let n = 0; n < d.nodes.length; n++) {
-          if (d.nodes[n]!.id === d.currentNodeId) {
-            node = d.nodes[n];
-            break;
-          }
-        }
-        const conns = node?.connections ?? [];
-        for (let c = 0; c < conns.length; c++) {
-          let nextNode: (typeof d.nodes)[number] | undefined;
-          for (let n = 0; n < d.nodes.length; n++) {
-            if (d.nodes[n]!.id === conns[c]) {
-              nextNode = d.nodes[n];
-              break;
-            }
-          }
-          if (nextNode && !d.visitedNodeIds.includes(nextNode.id)) {
-            candidate = `Nudge: a sound carries from ${nextNode.name}.`;
-            break;
-          }
-        }
-      }
-    } else if (idx === 1) {
-      const people = presentNpcRecords(state);
-      for (let p = 0; p < people.length; p++) {
-        if (!isMetNpc(people[p]!)) {
-          candidate = `Nudge: ${people[p]!.npcName} comes over to you.`;
-          break;
-        }
-      }
-    } else if (idx === 2) {
-      const quests = state.quests ?? [];
-      for (let q = 0; q < quests.length; q++) {
-        const quest = quests[q]!;
-        if (quest.status !== 'active' || !quest.revealed) continue;
-        const objs = quest.objectives ?? [];
-        for (let o = 0; o < objs.length; o++) {
-          const obj = objs[o]!;
-          if (obj.completed || obj.optional) continue;
-          let desc = obj.description;
-          while (desc.endsWith('.') || desc.endsWith('!') || desc.endsWith('?')) {
-            desc = desc.slice(0, -1);
-          }
-          candidate = `Nudge: word reaches you about ${quest.name}: ${desc}.`;
-          break;
-        }
-        if (candidate) break;
-      }
-    } else {
-      const hubs = hubsForBibleId(state.campaignBibleId);
-      const here = matchHub(hubs, state.currentLocation);
-      const visited = new Set<string>();
-      const placeRows = state.places ?? [];
-      for (let p = 0; p < placeRows.length; p++) {
-        if (placeRows[p]!.lastVisitedTurn != null) {
-          visited.add(placeRows[p]!.name.toLowerCase());
-        }
-      }
-      let pick: (typeof hubs)[number] | undefined;
-      for (let h = 0; h < hubs.length; h++) {
-        const hub = hubs[h]!;
-        if (hub.id === here?.id || visited.has(hub.name.toLowerCase())) continue;
-        let already = false;
-        for (const f of fired) {
-          if (f.includes(hub.name)) {
-            already = true;
-            break;
-          }
-        }
-        if (!already) {
-          pick = hub;
-          break;
-        }
-        if (!pick) pick = hub;
-      }
-      const sight = pick ? placeFirstSight(state, pick.name) : '';
-      let sightClean = sight;
-      while (sightClean.endsWith('.') || sightClean.endsWith('!') || sightClean.endsWith('?')) {
-        sightClean = sightClean.slice(0, -1);
-      }
-      const speaker = presentNpcRecords(state)[0]?.npcName;
-      if (pick && speaker) {
-        candidate = `Nudge: ${speaker} mentions ${pick.name}${sightClean ? `: ${sightClean}` : ''}.`;
-      }
-    }
-    if (candidate && !fired.has(candidate)) {
-      line = candidate;
-      used = idx;
-    }
-  }
-
-  if (!line) {
-    // Former "Nudge skipped: no engine-fact nudge; OPT-5 stall uses the scene planner" dead end:
-    // ONLY now may the director inject a lead/development (engine-fact wording, not stock Lead:).
-    const lead = pickLeadFact(state);
-    if (lead && !fired.has(lead.fact)) {
-      const nextCursor = (used + 1) % sourceCount;
-      return {
-        state: writeDirectorNudge(state, lead.fact, nextCursor),
-        receipts: [lead.fact],
-        notes: [...notes, 'Director lead after old nudge sources exhausted'],
-      };
-    }
-    const forced = planDirector({
-      ...state,
-      progressGovernor: {
-        ...(state.progressGovernor ?? { lastProgressTurn: 0, recentDeltas: [], turnsSinceProgress: STALL_N }),
-        turnsSinceProgress: STALL_N,
-      },
-    });
-    if (forced.receipts.length || forced.plan.development?.fact) {
-      const fact = forced.plan.development?.fact ?? forced.receipts[0]!;
-      return {
-        state: writeDirectorNudge(forced.state, fact, (used + 1) % sourceCount, { countsAsProgress: false }),
-        receipts: forced.receipts.length ? forced.receipts : [fact],
-        notes: [...notes, ...forced.notes, 'Director forced development (old nudge sources exhausted)'],
-      };
-    }
-    // TRAINLOOP5 — "no development available" is never a legal outcome. Open an exit lead.
-    const exit = pickExitLead(state) ?? pickLeadFact(state);
-    const fact =
-      exit?.fact
-      ?? `Nudge: a way opens out of ${placeNameOf(state) || 'here'}.`;
-    const turnNow = state.turn ?? 0;
-    let next = writeDirectorNudge(state, fact, (used + 1) % sourceCount, { countsAsProgress: false });
-    const placeId = exit?.placeId;
-    if (placeId) {
-      const disc = new Set(next.discoveredLocations ?? []);
-      if (!disc.has(placeId)) {
-        next = { ...next, discoveredLocations: [...(next.discoveredLocations ?? []), placeId] };
-      }
-      next = {
-        ...next,
-        places: (next.places ?? []).map((p) => {
-          const n = (p.name ?? '').trim().toLowerCase();
-          const id = (p.id ?? '').toLowerCase();
-          if (n !== placeId.toLowerCase() && id !== placeId.toLowerCase()) return p;
-          if (p.arcStatus !== 'closed' && p.closed !== true) return p;
-          return { ...p, arcStatus: 'open' as const, closed: false };
-        }),
-      };
-    }
-    const leaveLabel = placeId
-      ? `Travel toward ${canonicalTravelDest(next, placeId) ?? placeId}`
-      : 'Leave the scene';
-    const plan: DirectorPlan = {
-      need: 'travel',
-      development: {
-        kind: 'lead',
-        fact: asMustNarrateFact(fact),
-        placeId,
-      },
-      chips: [{ label: leaveLabel, reason: 'director-forced-exit' }],
-      turn: turnNow,
-    };
-    next = writeDirectorPlan(next, plan, {
-      plannedTurn: turnNow,
-      forwardIds: [`stall-exit:${turnNow}`],
-      stallKind: 'situation',
-      stallEventId: `stall-exit-${turnNow}`,
-    });
-    return {
-      state: next,
-      receipts: [fact],
-      notes: [...notes, 'Director forced exit after development sources exhausted'],
-    };
-  }
-
-  return {
-    state: writeDirectorNudge(state, line, (used + 1) % sourceCount),
-    receipts: [line],
-    notes,
-  };
+  return { state, receipts: [], notes: [] };
 }
 
 /** Cap fight chips at 4 (SRD action economy — one action; pads stay small). */
