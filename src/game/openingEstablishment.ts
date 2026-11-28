@@ -1114,18 +1114,6 @@ export function hallTalkAsksWho(raw: string): boolean {
     || /\bwhat'?s yours\b|\bwhat(?:'s| is) your(?:s| name)\b/i.test(t)
   );
 }
-/** Player takes the opening bargain / offered kit — not a look-around. */
-export function isAcceptOfferLine(raw: string): boolean {
-  const t = (raw ?? '').replace(/\s+/g, ' ').trim();
-  if (!t) return false;
-  return (
-    /\b(?:i )?(?:agree|accept)\b/i.test(t)
-    || /\bi(?:'ll| will) (?:work|help|take|do)\b/i.test(t)
-    || /\bgive me the (?:kit|lamp|tabard|gloves|work)\b/i.test(t)
-    || /\byes to the work\b/i.test(t)
-    || /\btake the (?:deal|kit|offer|work|lamp)\b/i.test(t)
-  );
-}
 /** Bare name / "my name is X" / Give-your-name chip — not name-plus-a-question. */
 export function isOpeningNameGiveLine(raw: string): boolean {
   const t = (raw ?? '').replace(/\s+/g, ' ').trim();

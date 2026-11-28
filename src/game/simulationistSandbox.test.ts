@@ -5,7 +5,6 @@ import { repairSaveSchema } from './saveMigration';
 import { CURRENT_SAVE_REPAIR_REVISION } from './dungeonMobLedger';
 import { padChoicesToCount, inventsPresenceOnEmptyScene } from './choicePipeline';
 import { applyPathDensity, classifyPath } from './stanceDensity';
-import { formatChoiceTierModeDna } from './choiceTierRules';
 import { formatFluidProseRailsForPrompt } from './fluidProseRails';
 import { buildSystemPrompt } from './masterPrompt';
 import type { GameState } from './types';
@@ -127,13 +126,6 @@ describe('Simulationist Sandbox', () => {
 });
 
 describe('Engine Mode DNA', () => {
-  it('choice DNA differs per engineMode', () => {
-    expect(formatChoiceTierModeDna('litrpg')).toMatch(/Direct \/ Physical/);
-    expect(formatChoiceTierModeDna('dnd')).toMatch(/Investigate/);
-    expect(formatChoiceTierModeDna('rpg')).toMatch(/Moral \/ Faction/);
-    expect(formatChoiceTierModeDna('pyoa')).toMatch(/Tool \/ Inventory/);
-  });
-
   it('fluid prose diction differs per engineMode', () => {
     expect(formatFluidProseRailsForPrompt('litrpg')).toMatch(/impartial physics/i);
     expect(formatFluidProseRailsForPrompt('dnd')).toMatch(/fail forward/i);
@@ -141,12 +133,13 @@ describe('Engine Mode DNA', () => {
     expect(formatFluidProseRailsForPrompt('pyoa')).toMatch(/gamebook narrator/i);
   });
 
-  it('buildSystemPrompt injects mode DNA for each engine', () => {
+  it('buildSystemPrompt injects mode DNA for each engine (no CHOICE_TIER rules)', () => {
     const settings = createDefaultSettings();
     for (const mode of ['litrpg', 'dnd', 'rpg', 'pyoa'] as const) {
       const prompt = buildSystemPrompt(createInitialState('DNA', mode), settings, []);
       expect(prompt).toMatch(/ENGINE MODE DNA/);
-      expect(prompt).toMatch(/ENGINE CHOICE DNA/);
+      expect(prompt).toMatch(/OPTIONS BY LEGAL ACTION ID/);
+      expect(prompt).not.toMatch(/4-TIER CHOICE PIPELINE/);
     }
     expect(buildSystemPrompt(createInitialState('A', 'litrpg'), settings, [])).toMatch(/Impartial physics/);
     expect(buildSystemPrompt(createInitialState('B', 'dnd'), settings, [])).toMatch(/Fail forward/);

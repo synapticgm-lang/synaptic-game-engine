@@ -7,7 +7,6 @@ import { createInitialState } from './defaults';
 import { attachOpeningInstance, type OpeningHookSnapshot } from './openingInstance';
 import { applySuccessfulLiveOpening, validateOpeningOptions } from './liveOpening';
 import { applyOpeningOfferChoice, isOfferRefuseLine } from './openingOffer';
-import { isAcceptOfferLine } from './openingEstablishment';
 import { classifyOpeningOfferInput, openingOfferPadIdentityMatch } from './openingOfferRecognize';
 import type { GameState } from './types';
 
@@ -123,30 +122,22 @@ function keepState(): GameState {
 }
 
 describe('opening offer chip recognition (live 11 Nov 2026 drafts)', () => {
-  it('still recognises classic take-the-kit / accept lines without a state', () => {
-    expect(isAcceptOfferLine('Take the kit')).toBe(true);
-    expect(isAcceptOfferLine('I accept')).toBe(true);
-    expect(isAcceptOfferLine('Walk with Wenna Coyne for water and the scarf')).toBe(false);
-    expect(isOfferRefuseLine('I refuse the offer')).toBe(true);
-  });
 
-  it('tags the live Cinderwake pads and accepts the short "Walk with Wenna for water" chip', () => {
+  it('keeps writer wording on legal opening action ids (brief 12)', () => {
     const opened = applySuccessfulLiveOpening(cinderState(), CINDER_PROSE, {
-      pads: CINDER_PADS,
+      pads: [
+        { actionId: 'opening:accept', label: 'Walk with Wenna for water' },
+        { actionId: 'opening:refuse', label: 'Keep your own kit' },
+      ],
       journalTitle: 'The Prints on Nairnvale Trail',
     });
-    const kinds = opened.openingEstablishment?.offerPadKinds ?? [];
-    expect(kinds.find((p) => p.label === CINDER_PADS[0])?.kind).toBe('accept');
-    expect(kinds.find((p) => p.label === CINDER_PADS[1])?.kind).toBe('accept');
-    expect(kinds.some((p) => /Ask what the prints/i.test(p.label) && p.kind === 'accept')).toBe(false);
+    const chips = opened.offeredPad?.chips ?? [];
+    expect(chips.find((c) => c.actionId === 'opening:accept')?.label).toBe('Walk with Wenna for water');
+    expect(chips.find((c) => c.actionId === 'opening:refuse')?.label).toBe('Keep your own kit');
+    expect(opened.choices).toContain('Walk with Wenna for water');
 
-    expect(classifyOpeningOfferInput(opened, 'Walk with Wenna Coyne for water and the scarf')).toBe('accept');
     expect(classifyOpeningOfferInput(opened, 'Walk with Wenna for water')).toBe('accept');
-    expect(classifyOpeningOfferInput(opened, 'Stay for Lisle Merrow and take her hunt for the brand-iron')).toBe('accept');
-    expect(classifyOpeningOfferInput(opened, "I'll walk with Wenna Coyne")).toBe('accept');
-    expect(classifyOpeningOfferInput(opened, 'Ask what the prints were tracking')).toBe('none');
     expect(classifyOpeningOfferInput(opened, 'Keep your own kit')).toBe('refuse');
-    expect(classifyOpeningOfferInput(opened, 'Keep your own Earth kit and stay with both of them')).toBe('refuse');
 
     const taken = applyOpeningOfferChoice(opened, 'Walk with Wenna for water');
     expect(taken.receipts.join('\n')).toMatch(/Offer accepted/i);
@@ -157,32 +148,14 @@ describe('opening offer chip recognition (live 11 Nov 2026 drafts)', () => {
     expect(refused.state.openingEstablishment?.offerTaken).toBe('refused');
   });
 
-  it('does not treat Head, Show, or Greyhollow Inn as missing option names', () => {
+  it('validateOpeningOptions no longer scrapes proper names from option labels (brief 12)', () => {
     const state = keepState();
-    const draft1 = [
+    const draft = [
       'Head for the lit door of Greyhollow Inn',
       'Ask Bertil what he knows about the treeline',
       'Keep your kit close and take the gatehouse side of the lane',
     ];
-    expect(validateOpeningOptions(state, KEEP_PROSE_DRAFT1, draft1).join('\n')).not.toMatch(
-      /option names (?:Head|Show|Greyhollow Inn)/i,
-    );
-
-    const draft2 = [
-      'Ask why the bar and not the woods',
-      'Walk with Bertil to the Greyhollow Inn',
-      'Show him the keep road behind you',
-    ];
-    const errors2 = validateOpeningOptions(state, KEEP_PROSE_DRAFT2, draft2);
-    expect(errors2.join('\n')).not.toMatch(/option names (?:Head|Show|Greyhollow Inn)/i);
-
-    // A locked person who is not in the prose must still fail.
-    const missingPerson = validateOpeningOptions(state, KEEP_PROSE_DRAFT2, [
-      'Walk with Wenna Coyne for water and the scarf',
-      'Ask Bertil about the deal',
-      'Keep your own kit',
-    ]);
-    expect(missingPerson.join('\n')).toMatch(/option names Wenna Coyne/i);
+    expect(validateOpeningOptions(state, KEEP_PROSE_DRAFT1, draft).join('\n')).not.toMatch(/option names /i);
   });
 
   it('does not treat ordinary take/follow/help lines or "keep your kit close" as offer choices', () => {

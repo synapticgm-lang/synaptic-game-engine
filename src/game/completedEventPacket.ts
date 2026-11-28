@@ -71,7 +71,6 @@ import {
   hallTalkTopic,
   hallTopicAlreadyAnswered,
   isNameTelegramProse,
-  isAcceptOfferLine,
   isOpeningNameGiveLine,
   lockedOpeningPcName,
   openingNameLockSpokenBeat,

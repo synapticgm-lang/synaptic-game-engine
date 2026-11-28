@@ -1,33 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
 import { attachOpeningInstance, mintOpeningInstance, type OpeningHookSnapshot } from './openingInstance';
-import {
-  applySuccessfulLiveOpening,
-  fallbackOpeningPads,
-  mentionsName,
-  mentionsPlaceName,
-  mockLiveOpeningProse,
-  shapeOpeningPads,
-  STORYTELLER_RETRY_MESSAGE,
-  validateOpeningJournalTitle,
-  validateOpeningOptions,
-  writeLiveOpening,
-} from './liveOpening';
+import { applySuccessfulLiveOpening, shapeOpeningPads, mentionsName, mentionsPlaceName, mockLiveOpeningProse, STORYTELLER_RETRY_MESSAGE, validateOpeningJournalTitle, validateOpeningOptions, writeLiveOpening } from './liveOpening';
 import { proseForSpeech } from './useVoice';
 import {
   closeUnbalancedBraces,
   formatLaterTurnNameRail,
-  formatOpeningPage1Rail,
   openingProseLeaksStructuredJson,
   readOpeningStructuredOutput,
   rewriteOpeningMarkup,
 } from './openingWriterNotes';
 import { ensureSystemReceipt, sanitizeOpeningNarration } from './openingEstablishment';
 import { campaignCanonicalHubNames } from './outdoorHubs';
-import { genderForPersonName } from './personNames';
+import { buildOpeningRequest, formatOpeningRequest } from './openingRequest';
 import type { GameState, Settings } from './types';
 
 const cinder: OpeningHookSnapshot = {
+  place: { id: 'pr31-cinder-trail', kind: 'trail' },
+  cast: [
+    { id: 'pr31-cast-oren', role: 'priest', pronouns: 'he/him', durability: 'durable' },
+    { id: 'pr31-cast-kessa', role: 'tracker', pronouns: 'she/her', durability: 'durable' },
+  ],
+  offer: {
+    items: [
+      { id: 'pr31-water', label: 'waterskin', carryable: true },
+      { id: 'pr31-scarf', label: 'scarf', carryable: true },
+      { id: 'pr31-brand', label: 'brand-iron', carryable: true },
+    ],
+  },
+  rite: { steps: [{ id: 'pr31-rite-name', label: 'Give a name' }] },
+  beatOrder: ['wake', 'offer'],
   location: 'the ash-heat of Cinderwake Trail',
   whoHere: 'Brother Oren and tracker Kessa Cinder, already mid-pursuit',
   openingOffer:
@@ -215,13 +217,17 @@ describe('PR31 live-opening follow-ups', () => {
     expect(inst.cast.some((c) => c.gender === 'male')).toBe(true);
     expect(inst.cast.some((c) => c.gender === 'female')).toBe(true);
     expect(inst.cast.every((c) => c.gender === 'male' || c.gender === 'female')).toBe(true);
-    const rail = formatOpeningPage1Rail(state);
+    // Brief 05 — page-1 rail lives on the opening request, not formatOpeningPage1Rail.
+    const req = buildOpeningRequest(state);
+    expect(req).not.toBeNull();
+    const rail = formatOpeningRequest(req!);
     for (const member of inst.cast) {
+      const noun = member.gender === 'female' ? 'woman' : 'man';
       expect(rail).toContain(member.name);
-      expect(rail).toMatch(new RegExp(`${member.name} — ${member.gender === 'female' ? 'woman' : 'man'}`));
-      expect(genderForPersonName(member.name)).toBe(member.gender);
+      expect(rail).toMatch(new RegExp(`${member.name} — ${noun}`));
     }
-    expect(formatOpeningPage1Rail(state)).toMatch(/he\/him\/his/i);
+    expect(rail).toMatch(/he\/him|she\/her/i);
+    expect(rail).toMatch(/actionId/);
   });
 
   it('requires the full minted place name or a distinctive token, never a generic suffix alone', () => {
@@ -300,7 +306,7 @@ describe('PR31 live-opening follow-ups', () => {
     expect(rail).toMatch(/still on the map/i);
   });
 
-  it('commits the first structured draft with fallback pads when options are bad — no second writer call', async () => {
+  it('commits the first structured draft with legal opening pads when options are bad — no second writer call', async () => {
     const state = game('litrpg', 'pr31-retry');
     const inst = state.openingEstablishment!.instance!;
     const firstProse =
@@ -329,27 +335,5 @@ describe('PR31 live-opening follow-ups', () => {
       expect(result.pads).toHaveLength(4);
       expect(result.pads.join(' ')).not.toMatch(/Wait and listen|Stand your ground/i);
     }
-  });
-
-  it('builds fallback pads from the prose (crates, loft, crew) instead of only generic fillers', () => {
-    const warehouse: OpeningHookSnapshot = {
-      location: 'a warehouse loft',
-      whoHere: 'the crew',
-      pressingNeed: 'First move is yours.',
-    };
-    const state = attachOpeningInstance(
-      { ...createInitialState('Salt Road Heist', 'rpg'), seed: 'pr31-pads', campaignBibleId: 'salt-road-heist' },
-      warehouse
-    );
-    const place = state.openingEstablishment!.instance!.placeName;
-    const prose =
-      `The newcomer stood at the lip of the loft. ${place} stretched out below the loading dock doors, ` +
-      'one wide room of crates and rope. The crew was already there. They had been waiting long enough to stop talking.';
-    const pads = fallbackOpeningPads(state, prose);
-    expect(pads.length).toBe(4);
-    expect(pads.some((p) => /crate|loft|crew|loading dock|warehouse/i.test(p))).toBe(true);
-    // Generic last-resort pads should not fill the whole set when the prose has concrete nouns.
-    const generic = pads.filter((p) => /Wait and listen|Stand your ground/i.test(p));
-    expect(generic.length).toBeLessThan(2);
   });
 });

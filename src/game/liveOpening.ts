@@ -2,10 +2,10 @@
  * Live AI opening (non-PYOA): commit structured writer output, derive journal/rite,
  * shape concrete offer chips, never fall back to authored page 1.
  * Fail only on throw / empty / unparseable / leaked JSON structure — no prose quality gates.
+ * Brief 12 — opening options are legal action ids + writer wording (no phrase fallback pads).
  */
-import type { GameState, LogEntry, Quest, Settings } from './types';
+import type { GameState, LogEntry, PlayerOption, Quest, Settings } from './types';
 import { openingInstanceOf, givenNameOf, escapeRe } from './openingInstance';
-import { isCampaignHubToken } from './outdoorHubs';
 import { tagOpeningOfferPads } from './openingOfferRecognize';
 import { beginTabletopCreation } from './tabletop/creationFlow';
 import {
@@ -141,12 +141,6 @@ function lockedPlaceFor(state: GameState, name: string): string | undefined {
   return undefined;
 }
 
-function mentionsOpeningName(state: GameState, text: string, name: string): boolean {
-  const place = lockedPlaceFor(state, name);
-  if (place) return mentionsPlaceName(text, place);
-  return mentionsName(text, name);
-}
-
 /** Deterministic mock used in unit tests so CI never hits the network. */
 export function mockLiveOpeningProse(state: GameState): string {
   const inst = openingInstanceOf(state);
@@ -173,65 +167,13 @@ export function mockLiveOpeningProse(state: GameState): string {
     .join(' ');
 }
 
-/**
- * Accept chips follow prose when every offer-item label from typed data that the chip names
- * also appears in the prose (brief 05 — refs/ids, not PAD_ITEM_NOUNS word lists).
- * With no typed offer items, accept chips are not preferred from English alone.
- */
-function chipFollowsProse(
-  state: GameState,
-  label: string,
-  prose: string,
-  kind?: 'accept' | 'refuse' | 'alt'
-): boolean {
-  if (kind === 'refuse') return true;
-  const notes = (openingInstanceOf(state)?.offerItemNotes ?? [])
-    .map((n) => (n ?? '').replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
-  if (!notes.length) return false;
-  const named = notes.filter((note) => new RegExp(`\\b${escapeRe(note)}\\b`, 'i').test(label));
-  if (!named.length) return true;
-  return named.every((note) => new RegExp(`\\b${escapeRe(note)}\\b`, 'i').test(prose));
-}
-
-const OPTION_STOP = new Set([
-  'the', 'a', 'an', 'and', 'or', 'to', 'for', 'from', 'with', 'your', 'you', 'own', 'about', 'what',
-  'around', 'first', 'into', 'onto', 'over', 'under', 'this', 'that', 'their', 'them', 'then',
-]);
-
-const INSPECT_VERBS = /^(look|study|inspect|examine|search|scout)\b/i;
-
-function optionContentWords(label: string): string[] {
-  return (label ?? '')
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length >= 3 && !OPTION_STOP.has(w));
-}
-
-/** True when two pads are the same action or share too many normalised content words. */
+/** Exact normalised label match only — no content-word / inspect-verb phrase scrapers (brief 12). */
 export function optionsAreNearDuplicates(a: string, b: string): boolean {
   const ta = (a ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
   const tb = (b ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
-  if (!ta || !tb) return false;
-  if (ta === tb) return true;
-  const wa = optionContentWords(ta);
-  const wb = optionContentWords(tb);
-  if (!wa.length || !wb.length) return false;
-  const sb = new Set(wb);
-  const inter = wa.filter((w) => sb.has(w));
-  const union = new Set([...wa, ...wb]);
-  if (inter.length / union.size >= 0.45) return true;
-  if (inter.length >= 2 && inter.length / Math.min(new Set(wa).size, new Set(wb).size) >= 0.7) return true;
-  if (INSPECT_VERBS.test(ta) && INSPECT_VERBS.test(tb)) {
-    const drop = /^(look|study|inspect|examine|search|scout|around|immediate|ground)$/;
-    const pa = wa.filter((w) => !drop.test(w));
-    const pb = wb.filter((w) => !drop.test(w));
-    if (!pa.length || !pb.length) return true;
-    if (pa.some((w) => pb.includes(w))) return true;
-  }
-  return false;
+  return !!ta && !!tb && ta === tb;
 }
+
 /**
  * Pronouns for a minted opening person — from cast data only (brief 03 / H8).
  * Prose is never scraped for he/she.
@@ -283,33 +225,6 @@ function knownOpeningNames(state: GameState): string[] {
   ].filter(Boolean) as string[];
 }
 
-function optionNameMayMissProse(state: GameState, name: string): boolean {
-  if (isCampaignHubToken(name, state.campaignBibleId)) return true;
-  const landmark = openingInstanceOf(state)?.nearbyLandmark?.trim();
-  if (!landmark) return false;
-  return mentionsPlaceName(name, landmark) || mentionsName(name, landmark) || mentionsPlaceName(landmark, name);
-}
-
-function properNamesInOption(label: string, state: GameState): string[] {
-  const known = knownOpeningNames(state);
-  const found: string[] = [];
-  for (const n of known) {
-    if (mentionsOpeningName(state, label, n) && !found.some((f) => f.toLowerCase() === n.toLowerCase())) found.push(n);
-  }
-  const leadingVerb = /^(Ask|Walk|Take|Hear|Keep|Look|Wait|Stand|Watch|Study|Accept|Refuse|Give|Offer|Stay|Step|Tell|Say|Cross|Join|Check|Speak|Head|Show|Go|Come|Follow|Leave|Enter|Open|Bring|Find|Call|Listen|Hold|Run|Hide|Move|Turn|Point)\s+/i;
-  const spans = label.match(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b/g) ?? [];
-  for (const raw of spans) {
-    const span = raw.replace(leadingVerb, '').trim();
-    if (!span) continue;
-    if (INSPECT_VERBS.test(span)) continue;
-    if (/^(Ask|Walk|Take|Hear|Keep|Look|Wait|Stand|Watch|Study|Accept|Refuse|Give|Offer|Stay|Step|Tell|Say|Cross|Join|Check|Speak|Head|Show|Go|Come|Follow|Leave|Enter|Open|Bring|Find|Call|Listen|Hold|Run|Hide|Move|Turn|Point)$/i.test(span)) continue;
-    if (span.split(/\s+/).every((w) => INSPECT_VERBS.test(w))) continue;
-    if (found.some((f) => f.toLowerCase() === span.toLowerCase() || f.toLowerCase().includes(span.toLowerCase()))) continue;
-    found.push(span);
-  }
-  return found;
-}
-
 export function validateOpeningOptions(state: GameState, prose: string, options: string[]): string[] {
   const errors: string[] = [];
   const n = openingChoiceCount(state);
@@ -329,11 +244,6 @@ export function validateOpeningOptions(state: GameState, prose: string, options:
       const needles = retiredNameNeedles(r);
       if (needles.some((w) => new RegExp(`\\b${escapeRe(w)}\\b`, 'i').test(label))) {
         errors.push(`retired name ${r} in option: ${label}`);
-      }
-    }
-    for (const name of properNamesInOption(label, state)) {
-      if (!mentionsOpeningName(state, prose, name) && !optionNameMayMissProse(state, name)) {
-        errors.push(`option names ${name}, which is not in the prose`);
       }
     }
     errors.push(...optionPronounErrors(label, prose, names, state));
@@ -395,77 +305,76 @@ function isCommaSeparatedProperNounList(title: string, state: GameState): boolea
   return parts.every((p) => isLockedTitlePart(state, p));
 }
 
-
-
-/** Deterministic pads: distinct verbs, no pronouns, no look/study duplicates. */
-export function fallbackOpeningPads(state: GameState, prose: string): string[] {
-  const n = openingChoiceCount(state);
+/** Legal opening actions from typed offer chips + cast talk + look/wait — not prose regex invent. */
+export function legalOpeningOptions(state: GameState): PlayerOption[] {
   const inst = openingInstanceOf(state);
-  const labels: string[] = [];
-  const push = (label: string | undefined) => {
-    const t = (label ?? '').replace(/\s+/g, ' ').trim();
-    if (!t) return;
-    if (labels.some((x) => optionsAreNearDuplicates(x, t))) return;
-    if ((inst?.retiredNames ?? []).some((r) => retiredNameNeedles(r).some((w) => new RegExp(`\\b${escapeRe(w)}\\b`, 'i').test(t)))) return;
-    const names = properNamesInOption(t, state);
-    if (names.some((nm) => !mentionsOpeningName(state, prose, nm) && !optionNameMayMissProse(state, nm))) return;
-    if (optionPronounErrors(t, prose, knownOpeningNames(state), state).length) return;
-    labels.push(t);
+  const out: PlayerOption[] = [];
+  const seen = new Set<string>();
+  const push = (actionId: string, label: string) => {
+    const id = (actionId ?? '').trim();
+    const lab = (label ?? '').replace(/\s+/g, ' ').trim();
+    if (!id || !lab || seen.has(id)) return;
+    seen.add(id);
+    out.push({ actionId: id, label: lab });
   };
-  const chips = inst?.offerChips ?? [];
-  const refuse = chips.filter((c) => c.kind === 'refuse');
-  const acceptFollow = chips.filter((c) => c.kind !== 'refuse' && chipFollowsProse(state, c.label, prose, c.kind));
-  for (const c of refuse) {
-    if (labels.length >= n) break;
-    push(c.label);
-  }
-  // Prefer pads derived from the committed prose over accept chips that name an unseen item.
-  for (const scenePad of padsFromOpeningProse(prose)) {
-    if (labels.length >= n) break;
-    push(scenePad);
-  }
-  for (const c of acceptFollow) {
-    if (labels.length >= n) break;
-    push(c.label);
+  for (const c of inst?.offerChips ?? []) {
+    push(`opening:${c.kind}`, c.label);
   }
   for (const member of inst?.cast ?? []) {
-    if (labels.length >= n) break;
-    if (!mentionsName(prose, member.name)) continue;
-    push(askPadFor(member.name, prose, state));
+    if (!member.name) continue;
+    const id = `name:${givenNameOf(member.name).toLowerCase()}`;
+    push(`person:${id}:talk`, askPadFor(member.name, '', state));
   }
-  if (inst?.placeName && labels.length < n && mentionsName(prose, inst.placeName)) {
-    push(`Look around ${inst.placeName}`);
-  }
-  const fillers = ['Watch the road', 'Keep your own kit', 'Take a slow breath', 'Wait and listen', 'Stand your ground'];
-  for (const f of fillers) {
-    if (labels.length >= n) break;
-    push(f);
-  }
-  return labels.slice(0, n);
-}
-
-function padsFromOpeningProse(prose: string): string[] {
-  const text = prose ?? '';
-  const pairs: Array<[RegExp, string]> = [
-    [/\bcrates?\b/i, 'Check the crates'],
-    [/\bloft\b/i, 'Step down from the loft'],
-    [/\bloading dock\b/i, 'Cross the loading dock'],
-    [/\bthe crew\b/i, 'Join the waiting crew'],
-    [/\bprints?\b/i, 'Study the prints more closely'],
-    [/\bwaterskin\b/i, 'Ask about the waterskin'],
-    [/\bscarf\b/i, 'Ask about the pilgrim scarf'],
-    [/\bbrand-?iron\b/i, 'Ask about the brand-iron'],
-    [/\bwarehouse\b/i, 'Walk the warehouse floor'],
-  ];
-  const out: string[] = [];
-  for (const [re, label] of pairs) {
-    if (re.test(text) && !out.includes(label)) out.push(label);
-  }
+  if (inst?.placeName) push('scene:look', `Look around ${inst.placeName}`);
+  push('scene:wait', 'Wait and listen');
   return out;
 }
 
-export function shapeOpeningPads(state: GameState, prose: string): string[] {
-  return fallbackOpeningPads(state, prose);
+/**
+ * Bind writer options (actionId+label or bare labels) onto legal opening action ids.
+ * Keeps writer wording when the id is legal; fills remaining slots from typed legal options.
+ */
+export function bindOpeningOptions(
+  state: GameState,
+  writer: Array<PlayerOption | string> = [],
+): PlayerOption[] {
+  const legal = legalOpeningOptions(state);
+  const byId = new Map(legal.map((o) => [o.actionId, o]));
+  const byLabel = new Map(legal.map((o) => [o.label.trim().toLowerCase(), o]));
+  const used = new Set<string>();
+  const out: PlayerOption[] = [];
+  for (const raw of writer) {
+    if (typeof raw === 'string') {
+      const label = raw.replace(/\s+/g, ' ').trim();
+      if (!label) continue;
+      const hit = byLabel.get(label.toLowerCase());
+      if (!hit || used.has(hit.actionId)) continue;
+      used.add(hit.actionId);
+      out.push({ actionId: hit.actionId, label });
+      continue;
+    }
+    const actionId = (raw.actionId ?? '').trim();
+    const label = (raw.label ?? '').replace(/\s+/g, ' ').trim();
+    if (!actionId || !label || !byId.has(actionId) || used.has(actionId)) continue;
+    used.add(actionId);
+    out.push({ actionId, label });
+  }
+  for (const o of legal) {
+    if (used.has(o.actionId)) continue;
+    used.add(o.actionId);
+    out.push(o);
+  }
+  const n = openingChoiceCount(state);
+  return out.slice(0, n);
+}
+
+/** Shape opening pads from writer options against legal action ids — no phrase fallback invent. */
+export function shapeOpeningPads(
+  state: GameState,
+  _prose: string,
+  writer: Array<PlayerOption | string> = [],
+): string[] {
+  return bindOpeningOptions(state, writer).map((o) => o.label);
 }
 
 /** Pad wording uses cast pronouns when known; otherwise a neutral ask. */
@@ -706,14 +615,20 @@ export function isStorytellerRetryChip(input: string): boolean {
 export function applySuccessfulLiveOpening(
   state: GameState,
   prose: string,
-  extras?: { pads?: string[]; journalTitle?: string }
+  extras?: { pads?: Array<string | PlayerOption>; journalTitle?: string }
 ): GameState {
   // parse (caller) → rewrite markup → leak gate
   const clean = rewriteOpeningMarkup(prose, state.engineMode).trim();
   if (isBlankOpeningProse(clean) || openingProseLeaksStructuredJson(clean)) {
     return applyFailedLiveOpening(state);
   }
-  const pads = extras?.pads?.length ? extras.pads : shapeOpeningPads(state, clean);
+  const bound = bindOpeningOptions(state, extras?.pads ?? []);
+  const pads = bound.map((o) => o.label);
+  const chips = bound.map((o) => ({
+    label: o.label,
+    actionId: o.actionId,
+    kind: o.actionId.startsWith('opening:') ? 'opening' : 'compiled',
+  }));
   // Quest text from typed beats + minted names only — ignore writer journalTitle / prose.
   const journal = derivedJournalQuest(state);
   const privateSpineId = state.openingEstablishment?.privateSpineId;
@@ -722,12 +637,13 @@ export function applySuccessfulLiveOpening(
   if (idx >= 0) quests[idx] = journal;
   else quests.unshift(journal);
   const visible = quests.map((q) => hideCatalogStarter(q, privateSpineId));
+  const turn = state.turn ?? 0;
   return {
     ...state,
     currentLocation: openingInstanceOf(state)?.placeName || state.currentLocation,
     quests: visible,
     choices: pads,
-    offeredPad: null,
+    offeredPad: { turn, choices: pads, chips },
     openingEstablishment: {
       ...(state.openingEstablishment ?? { pending: [], answers: {}, complete: true }),
       sceneWritten: true,
@@ -738,7 +654,7 @@ export function applySuccessfulLiveOpening(
   };
 }
 
-type OpeningDraft = { prose: string; options: string[]; journalTitle: string; structured: boolean };
+type OpeningDraft = { prose: string; options: Array<string | PlayerOption>; journalTitle: string; structured: boolean };
 
 function draftFromWriterRaw(raw: string): OpeningDraft {
   const parsed = readOpeningStructuredOutput(raw);
@@ -752,7 +668,7 @@ export function mockLiveOpeningStructuredReply(state: GameState): string {
   const prose = mockLiveOpeningProse(state);
   return JSON.stringify({
     prose,
-    options: fallbackOpeningPads(state, prose),
+    options: shapeOpeningPads(state, prose),
     journalTitle: deriveOpeningJournal(state, prose).title,
   });
 }
@@ -776,9 +692,8 @@ function withFallbackPadsAndTitle(
   prose: string
 ): OpeningDraft {
   let next: OpeningDraft = { ...draft, prose };
-  if (validateOpeningOptions(state, prose, next.options).length) {
-    next = { ...next, options: fallbackOpeningPads(state, prose) };
-  }
+  // Brief 12 — bind writer options to legal action ids; never invent phrase fallback pads.
+  next = { ...next, options: shapeOpeningPads(state, prose, next.options) };
   if (validateOpeningJournalTitle(state, next.journalTitle).length) {
     next = { ...next, journalTitle: deriveOpeningJournal(state, prose).title };
   }
@@ -816,7 +731,7 @@ export async function writeLiveOpening(
     ok: true,
     prose: draft.prose,
     retried: false,
-    pads: draft.options,
+    pads: draft.options.map((o) => (typeof o === 'string' ? o : o.label)),
     journal: deriveOpeningJournal(state, draft.prose, draft.journalTitle),
     rite: deriveOpeningRite(state, draft.prose),
   };

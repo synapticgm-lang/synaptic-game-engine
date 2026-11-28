@@ -298,7 +298,9 @@ describe('liveOpening', () => {
     const inst = state.openingEstablishment!.instance!;
     const prose = `${inst.placeName} is a warehouse loft that already has a name. The crew is here, none of them sitting. First move is yours — the plan, the cut, or the walk. You keep your own kit if you refuse.`;
     const pads = shapeOpeningPads(state, prose);
-    expect(pads).toHaveLength(4);
+    // Brief 12 — no filler pool to force 4; alone/no-offer legal set is look + wait.
+    expect(pads.length).toBeGreaterThanOrEqual(2);
+    expect(pads.length).toBeLessThanOrEqual(4);
     for (let i = 0; i < pads.length; i++) {
       for (let j = i + 1; j < pads.length; j++) {
         expect(optionsAreNearDuplicates(pads[i]!, pads[j]!)).toBe(false);
@@ -306,6 +308,7 @@ describe('liveOpening', () => {
     }
     expect(pads.filter((p) => /^(look|study)\b/i.test(p)).length).toBeLessThanOrEqual(1);
     expect(pads.some((p) => /Look around first/i.test(p) && pads.some((q) => /Look around /i.test(q) && q !== p))).toBe(false);
+    expect(pads.some((p) => /Check the crates|Step down from the loft|Cross the loading dock/i.test(p))).toBe(false);
     expect(inst.alone).toBe(true);
     expect(inst.cast).toHaveLength(0);
     const chrome = formatOpeningCardChrome(state);
@@ -567,7 +570,9 @@ describe('liveOpening', () => {
     expect(next.offeredPad?.choices).toEqual([STORYTELLER_RETRY_CHIP]);
     const good = applySuccessfulLiveOpening(state, mockLiveOpeningProse(state));
     expect(good.openingEstablishment?.sceneWritten).toBe(true);
-    expect(good.offeredPad).toBeNull();
+    // Brief 12 — successful opening stamps legal actionId + label chips.
+    expect(good.offeredPad?.chips?.length).toBeGreaterThan(0);
+    expect(good.offeredPad?.chips?.every((c) => c.actionId && c.label)).toBe(true);
   });
 
   it('fails closed on unquoted values, unquoted keys, typographic tails, arrays, and alternate keys', async () => {
