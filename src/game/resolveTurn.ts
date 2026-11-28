@@ -181,6 +181,9 @@ import {
 import {
   runFastForward,
 } from './fastForward';
+
+/** Single allowance for Skip-ahead (brief 16 / D2). Was copied as `maxTurns: 6` in three places. */
+export const FAST_FORWARD_MAX_TURNS = 6;
 import {
   composeFreeMudTurn,
   formatMicroFlavorPrompt,
@@ -252,11 +255,13 @@ import {
   withLitrpgSystemWindow,
 } from './litrpgSystemWindow';
 import {
+  applySuccessfulLiveOpening,
   buildFailedStorytellerPage,
   isBlankOpeningProse,
   isStorytellerRetryChip,
   openingProseLeaksStructuredJson,
   STORYTELLER_RETRY_MESSAGE,
+  writeLiveOpening,
 } from './liveOpening';
 import {
   applyLocalityWarden,
@@ -356,6 +361,7 @@ import {
 import {
   classifyOpeningContinue,
   compactTrafficGist,
+  formatOpeningCardChrome,
   openingInventBudgetZero,
 } from './openingPointerCard';
 import {
@@ -592,6 +598,7 @@ import {
   appendSystemNotices,
 } from './systemNoticeInbox';
 import {
+  beginTabletopCreation,
   stepTabletopCreation,
   tabletopCreationPending,
 } from './tabletop/creationFlow';
@@ -610,6 +617,7 @@ import {
 } from './talkEnvelope';
 import {
   effectiveWriterTier,
+  enableAutoplayTestLab,
   hasUnlimitedTextCapacity,
 } from './testLab';
 import {
@@ -665,6 +673,7 @@ import type {
   RollRecord,
   Item,
   Quest,
+  Settings,
 } from './types';
 import {
   placeVessel,
@@ -794,11 +803,21 @@ interface VideoGenJob {
 }
 
 /**
- * Ports from useGame. Indexed signature keeps the moved body compiling;
- * sendAction only passes the fields listed in the thin caller.
+ * Ports from useGame / headless drivers. Indexed signature keeps the moved body compiling;
+ * sendAction and resolveTurnHeadless pass the fields they need.
  */
 export interface LiveTurnHost {
   [key: string]: any;
+  /** Brief 16 — autoplay dry-run / stress stub; live play leaves this unset. */
+  callGmOverride?: (
+    state: GameState,
+    payload: string,
+    settings: Settings,
+    loreCards?: unknown[],
+    onRateLimit?: (attempt: number, delayMs: number) => void,
+    signal?: AbortSignal,
+    timeoutMs?: number,
+  ) => Promise<GmResult>;
 }
 
 function uid(): string {
@@ -885,6 +904,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
     offerMemorableAdIfCapHit,
     paintLiveOpeningPage,
     extractChoicesFromText,
+    callGmOverride,
   } = host;
     if (!input.trim()) return;
     // Training capture: the player's original line / button, before any rewriting (data only).
@@ -1956,7 +1976,9 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
       }
       const hereBeforeMove = liveCurrent.currentLocation ?? '';
       const skipTo = sanitizedInput.match(/^skip ahead to\s+(.+?)\.?$/i)?.[1]?.trim();
-      const fast = !dyingTurn && skipTo ? runFastForward(liveCurrent, { destination: skipTo, maxTurns: 6 }) : null;
+      const fast = !dyingTurn && skipTo
+        ? runFastForward(liveCurrent, { destination: skipTo, maxTurns: FAST_FORWARD_MAX_TURNS })
+        : null;
       const fastMoved = !!(fast && !fast.refused);
       if (fastMoved && fast) {
         liveCurrent = fast.state;
@@ -2137,13 +2159,14 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         setRetryStatus(`Rate limited — retry ${attempt}/4 in ${Math.round(delayMs / 1000)}s…`);
       };
       const callGmDurable = async (payload: string): Promise<GmResult> => {
+        const gmCall = callGmOverride ?? callGm;
         let lastErr: unknown;
         for (let attempt = 0; attempt <= TURN_TRANSPORT_MAX_AUTO_RETRIES; attempt++) {
           if (turnAbort.signal.aborted) {
             throw lastErr instanceof Error ? lastErr : new Error('aborted');
           }
           try {
-            return await callGm(
+            return await gmCall(
               liveCurrent,
               payload,
               settingsRef.current,
@@ -4263,4 +4286,198 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       // (timers already fired; finally did not idle). Textarea stayed locked until reload.
       setTurnPhase((phase) => (phase === 'reading' || phase === 'resolving' ? 'idle' : phase));
     }
+}
+
+type HeadlessTurnOpts = {
+  /** Stress / offline: stub writer, no OpenRouter (brief 16 runner hook). */
+  dryRun?: boolean;
+  /** Optional live-opening writer override (tests / live-drive). */
+  liveOpeningWriter?: import('./liveOpening').LiveOpeningWriter;
+};
+
+function applyStateUpdate(
+  current: GameState | null,
+  next: GameState | null | ((prev: GameState | null) => GameState | null),
+): GameState | null {
+  return typeof next === 'function' ? next(current) : next;
+}
+
+async function paintHeadlessOpeningPage(
+  state: GameState,
+  settings: Settings,
+  writer?: import('./liveOpening').LiveOpeningWriter,
+): Promise<{ state: GameState; prose: string; failed: boolean; unlocks: Quest[] }> {
+  const result = await writeLiveOpening(
+    state,
+    settings,
+    writer ? { writer } : undefined,
+  );
+  if (!result.ok) {
+    const page = buildFailedStorytellerPage(state);
+    return { state: page.state, prose: page.prose, failed: true, unlocks: [] };
+  }
+  let prose = stripChoiceList(result.prose);
+  prose = ensureSystemReceipt(state, sanitizeOpeningNarration(prose));
+  prose = enforcePerspective(prose, settings, state.character.name);
+  if (settings.contentMode === 'kid') prose = filterKidModeText(prose);
+  if (isBlankOpeningProse(prose) || openingProseLeaksStructuredJson(prose)) {
+    const page = buildFailedStorytellerPage(state);
+    return { state: page.state, prose: page.prose, failed: true, unlocks: [] };
+  }
+  const applied = applySuccessfulLiveOpening(state, prose, { pads: result.pads });
+  const turn = (state.turn ?? 0) + 1;
+  const unlocks = newlyRevealedQuests(state.quests ?? [], applied.quests ?? []);
+  const gmBase: LogEntry = {
+    id: uid(),
+    turn: state.turn,
+    role: 'gm',
+    content: prose,
+    timestamp: Date.now(),
+    systemLog: [
+      formatOpeningCardChrome(applied),
+      ...litrpgOpeningSystemPing(applied),
+      ...unlocks.map((q) => `Quest Unlocked: ${q.name}`),
+    ],
+  };
+  const gm = withLitrpgSystemWindow(
+    withOfferedChoices(gmBase, {
+      ...applied,
+      choices: applied.choices,
+      log: [...(applied.log ?? []), gmBase],
+    }),
+    applied,
+  );
+  const seeded = seedOpeningSceneFacts({ ...applied, turn });
+  const sceneFacts = applyCommittedNarrative({ ...applied, sceneFacts: seeded, turn }, prose, turn);
+  const prior = (applied.log ?? []).filter((e) => e.content !== STORYTELLER_RETRY_MESSAGE);
+  const committed = beginTabletopCreation(
+    placeQuestGivers({
+      ...applied,
+      turn,
+      sceneFacts,
+      log: [...prior, gm],
+      choices: applied.choices,
+      pendingGeneratedOpening: false,
+      lastUpdated: Date.now(),
+    }),
+  );
+  return { state: committed, prose, failed: false, unlocks };
+}
+
+/**
+ * Headless host for autoplay / live-drive (brief 16). Same resolveTurn as live play;
+ * UI ports are no-ops and capacity is unlocked for the process.
+ */
+export function createHeadlessTurnHost(
+  initial: GameState,
+  settings: Settings,
+  opts?: HeadlessTurnOpts,
+): LiveTurnHost {
+  const stateRef: { current: GameState | null } = { current: initial };
+  const settingsRef: { current: Settings } = { current: settings };
+  let turnPhase: string = 'idle';
+  const turnInFlightRef = { current: false };
+  const turnAbortRef: { current: AbortController | null } = { current: null };
+  const snapshotRef: { current: GameState | null } = { current: null };
+  const lastInputRef = { current: '' };
+  const phaseTimersRef: { current: ReturnType<typeof setTimeout>[] } = { current: [] };
+  const postCommitTurnEffectsRef: { current: unknown[] } = { current: [] };
+  const comicModeRef = { current: false };
+  const narrativeModeRef = { current: 'classic' };
+  const lastComicBeatKeyRef: { current: string | null } = { current: null };
+  const pendingEffectsRef: { current: unknown[] } = { current: [] };
+  const noop = () => {};
+  const setState = (next: GameState | null | ((prev: GameState | null) => GameState | null)) => {
+    stateRef.current = applyStateUpdate(stateRef.current, next);
+  };
+  const host: LiveTurnHost = {
+    stateRef,
+    setState,
+    settingsRef,
+    settings,
+    busy: false,
+    turnPhase,
+    streamingReveal: null,
+    turnInFlightRef,
+    turnAbortRef,
+    snapshotRef,
+    lastInputRef,
+    phaseTimersRef,
+    postCommitTurnEffectsRef,
+    comicModeRef,
+    narrativeModeRef,
+    lastComicBeatKeyRef,
+    pendingEffectsRef,
+    setBusy: noop,
+    setError: noop,
+    setErrorKind: noop,
+    setShowLoadingOverlay: noop,
+    setRetryStatus: noop,
+    setTurnPhase: (next: string | ((prev: string) => string)) => {
+      turnPhase = typeof next === 'function' ? next(turnPhase) : next;
+      host.turnPhase = turnPhase;
+    },
+    setStreamingReveal: noop,
+    setCanRewind: noop,
+    setLastInput: (v: string) => {
+      lastInputRef.current = v;
+    },
+    setRestoreDraft: noop,
+    setPostCommitTurnEpoch: noop,
+    setUnlockedQuests: noop,
+    setFailedQuests: noop,
+    setOutOfTurnsAdOffer: noop,
+    addToast: noop,
+    pinBlockedDraft: noop,
+    persist: async () => {},
+    voice: { primeTts: noop, speak: noop, speakSequence: noop },
+    resetTurnUi: noop,
+    keepSentLineOnFail: noop,
+    hydratePlayFromLog: noop,
+    clearPhaseTimers: () => {
+      for (const t of phaseTimersRef.current) clearTimeout(t);
+      phaseTimersRef.current = [];
+    },
+    startStreamingReveal: noop,
+    enqueueImageGen: noop,
+    offerMemorableAdIfCapHit: noop,
+    paintLiveOpeningPage: (s: GameState, st: Settings) =>
+      paintHeadlessOpeningPage(s, st, opts?.liveOpeningWriter),
+    extractChoicesFromText: () => [] as string[],
+  };
+  if (opts?.dryRun) {
+    host.callGmOverride = async (state) => {
+      const here = (state.currentLocation ?? 'here').trim() || 'here';
+      const need = state.directorPlan?.need ?? 'none';
+      const stallNote = (state.sceneFacts?.stallWorldFact ?? '').trim();
+      const nextTurn = (state.turn ?? 0) + 1;
+      const text =
+        `T${nextTurn} at ${here}, you acted. The scene held (${need}).`
+        + (stallNote ? ` ${stallNote}` : '');
+      return {
+        text,
+        systemLog: ['Dry run — stub writer, no GM call'],
+      };
+    };
+  }
+  return host;
+}
+
+/**
+ * One headless turn through the same resolveTurn live play uses (brief 16 / D1).
+ */
+export async function resolveTurnHeadless(
+  state: GameState,
+  settings: Settings,
+  input: string,
+  opts?: HeadlessTurnOpts,
+): Promise<GameState> {
+  enableAutoplayTestLab(
+    settings.subscriptionTier === 'mid' || settings.subscriptionTier === 'high'
+      ? settings.subscriptionTier
+      : 'free',
+  );
+  const host = createHeadlessTurnHost(state, settings, opts);
+  await resolveTurn(host, input);
+  return host.stateRef.current ?? state;
 }
