@@ -10,7 +10,6 @@ import {
   mockLiveOpeningProse,
   optionsAreNearDuplicates,
   shapeOpeningPads,
-  mockLiveOpeningStructuredReply,
   validateOpeningOptions,
   writeLiveOpening,
   STORYTELLER_RETRY_CHIP,
@@ -23,7 +22,6 @@ import {
   readOpeningStructuredOutput,
   recoverOpeningNarration,
 } from './openingWriterNotes';
-import { headlessOpeningContinueTurn } from './liveDrive';
 import { riteEntryForState } from './openingRiteFacts';
 import { ensureSystemReceipt, sanitizeOpeningNarration } from './openingEstablishment';
 import { formatOpeningCardChrome } from './openingPointerCard';
@@ -666,15 +664,18 @@ describe('liveOpening', () => {
     const state = game();
     expect(state.openingEstablishment?.sceneWritten).not.toBe(true);
     const prose = mockLiveOpeningProse(state);
-    const next = await headlessOpeningContinueTurn(state, 'Look around', {
+    // Brief 16 — opening continue goes through resolveTurn; unwritten page 1 is still
+    // owned by writeLiveOpening / applySuccessfulLiveOpening (not stitchOpeningScene).
+    const written = await writeLiveOpening(state, settings, {
       writer: async () => asOpeningJson(state, prose),
-      settings,
     });
-    expect(next.gmText).not.toMatch(/lying on your back in a scorched circle/i);
-    assertNoKeyText(next.gmText);
-    expect(next.gmText).toBe(prose);
-    expect(next.state.openingEstablishment?.sceneWritten).toBe(true);
-    expect(next.offeredChoices.length).toBeGreaterThan(0);
+    expect(written.ok).toBe(true);
+    if (!written.ok) return;
+    expect(written.prose).not.toMatch(/lying on your back in a scorched circle/i);
+    assertNoKeyText(written.prose);
+    expect(written.prose).toBe(prose);
+    const applied = applySuccessfulLiveOpening(state, written.prose, { pads: written.pads });
+    expect(applied.openingEstablishment?.sceneWritten).toBe(true);
   });
 
   it('two seeds produce different mock openings', () => {
