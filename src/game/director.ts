@@ -1584,42 +1584,10 @@ export function planDirector(
   let need: DirectorNeed = 'none';
   let development: DirectorDevelopment | undefined;
 
-  // T10DIR2 — stall bring-forward COMMITS engine state (seat / quest / place), never a
-  // label-only "open thread brought forward" fact. Stall depart stays inside commitStallDevelopment.
-  if (stall && best) {
-    const inj = injectStallDevelopment(working, playerInput, best);
-    working = inj.state;
-    forwardIds = inj.forwardIds.length ? inj.forwardIds : [best.id];
-    stallKind = inj.stallKind ?? 'thread';
-    stallEventId = inj.stallEventId ?? `stall-thread-${turn}-${best.id}`;
-    need = inj.need;
-    development = inj.development;
-    if (development?.fact) receipts.push(development.fact);
-    if (inj.progressReceipt) receipts.push(inj.progressReceipt);
-  } else if (stall) {
-    const inj = injectStallDevelopment(working, playerInput, null);
-    working = inj.state;
-    forwardIds = inj.forwardIds;
-    stallKind = inj.stallKind;
-    stallEventId = inj.stallEventId;
-    need = inj.need;
-    development = inj.development;
-    if (development?.fact) receipts.push(development.fact);
-    if (inj.progressReceipt) receipts.push(inj.progressReceipt);
-  } else if (best) {
+  // Brief 18 — no stall / turn-count inject (threat park, forced lead, pressure-deadline fact).
+  // Open threads may still be marked forward without committing engine state from a counter.
+  if (best) {
     forwardIds = [best.id];
-  }
-
-  // Pressure deadline engine event when a thread was already forward.
-  if (stall && !stallEventId) {
-    const deadline = working.arcDirector?.pressureClock?.deadlineTurn;
-    if (deadline != null && turn >= deadline) {
-      stallEventId = `stall-pressure-${turn}`;
-      if (!stallKind && best) stallKind = 'thread';
-      const fact = `Stall pressure: pressure clock deadline passed at T${deadline}.`;
-      working = appendDirectorFact(working, stallEventId, fact);
-      receipts.push(fact);
-    }
   }
 
   const nextThreads: OpenThread[] = [];
@@ -1815,26 +1783,7 @@ export function applyDirectorChipPolicy(
     const face = next.find((c) => /^Face the threat$/i.test(c)) ?? 'Face the threat';
     next = [face, ...next.filter((c) => !/^Face the threat$/i.test(c))];
   }
-  // TRAINLOOP5 — under stall, always keep at least one state-changing exit/lead chip.
-  if (stallPressureActive(state) && !state.activeEncounter) {
-    const hasForward = next.some(
-      (c) =>
-        /^Leave(?:\s+the\s+scene)?\b/i.test(c)
-        || isTravelPad(c)
-        || !!travelDestFromChip(c)
-        || journeyMover(c)
-        || /^Face the threat$/i.test(c)
-        || /^Pursue\b/i.test(c)
-        || (/^Answer\s+/i.test(c) && personIsHere(state, (c.match(/^Answer\s+(.+)$/i)?.[1] ?? '').trim())),
-    );
-    if (!hasForward) {
-      const alt = pickExitLead(state) ?? pickLeadFact(state);
-      const exitChip = alt?.placeId
-        ? `Travel toward ${canonicalTravelDest(state, alt.placeId) ?? alt.placeId}`
-        : 'Leave the scene';
-      next = [exitChip, ...next];
-    }
-  }
+  // Brief 18 — no stall-forced Leave / Travel inject from a progress counter.
   return next;
 }
 

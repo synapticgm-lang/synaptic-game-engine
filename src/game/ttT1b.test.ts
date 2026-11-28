@@ -96,8 +96,10 @@ describe('q39-T1b OPT-5 stalls', () => {
       };
       expect(stallPressureActive(s)).toBe(true);
       s = planSceneThreads(s);
-      expect(s.sceneThreadPlan?.stallKind).toBe('thread');
-      expect(s.sceneThreadPlan?.stallEventId).toBeTruthy();
+      // Brief 18 — stall counter does not stamp stallKind / stallEventId; open quest thread may still forward.
+      expect(s.sceneThreadPlan?.stallKind).toBeUndefined();
+      expect(s.sceneThreadPlan?.stallEventId).toBeUndefined();
+      expect(s.sceneFacts?.stallWorldFact ?? '').toBe('');
       const chip = forwardThreadAffordance(s);
       expect(chip?.actionId).toMatch(/^thread:/);
       expect(chip?.label.toLowerCase()).toContain('hunt the bandit leader');
@@ -115,13 +117,11 @@ describe('q39-T1b OPT-5 stalls', () => {
         },
         progressGovernor: s.progressGovernor,
       });
-      const joined = nudge.receipts.join(' ');
-      expect(joined).not.toMatch(/noise close by|edge of your sight|new smell/i);
-      expect(joined).not.toMatch(/^Nudge: a (noise|draft|something)/i);
+      expect(nudge.receipts).toEqual([]);
     }
   });
 
-  it('OPT5-2: expired pressure clock fires an engine event within one turn', () => {
+  it('OPT5-2: expired pressure clock does not force an engine event (brief 18)', () => {
     let s = {
       ...base('rpg'),
       quests: [],
@@ -143,17 +143,11 @@ describe('q39-T1b OPT-5 stalls', () => {
     } as unknown as GameState;
     expect(stallPressureActive(s)).toBe(true);
     s = planSceneThreads(s);
-    expect(s.sceneThreadPlan?.stallEventId || s.sceneFacts?.agendaWorldFact || s.sceneFacts?.stallWorldFact).toBeTruthy();
+    expect(s.sceneThreadPlan?.stallEventId).toBeUndefined();
+    expect(s.sceneFacts?.stallWorldFact ?? '').toBe('');
+    expect(s.sceneFacts?.agendaWorldFact ?? '').toBe('');
     const texts = (s.timeline ?? []).map((f) => f.text).join(' ');
-    expect(
-      texts.includes('agenda')
-        || texts.includes('Stall pressure')
-        || (s.sceneFacts?.agendaWorldFact ?? '').length > 0
-        || (s.sceneFacts?.stallWorldFact ?? '').length > 0,
-    ).toBe(true);
-    if (s.sceneThreadPlan?.stallKind === 'agenda' || s.sceneThreadPlan?.stallKind === 'situation') {
-      expect(forwardThreadAffordance(s)?.actionId).toMatch(/^stall:/);
-    }
+    expect(texts).not.toMatch(/Stall pressure/i);
   });
 
   it('OPT5-3: clearing sets place cleared; closed place is not an exit until reopened', () => {
