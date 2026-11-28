@@ -170,6 +170,65 @@ function journeyOrigin(state: Pick<GameState, 'journey' | 'places' | 'currentLoc
   const here = tidy(state.currentLocation);
   return isRoadLabel(here) ? '' : here;
 }
+
+const HERE_NEST = /\s+[—–]\s+/;
+
+/**
+ * Place the party travels from: a hub leaf under a nested "Parent — Hub" street HERE,
+ * else the dungeon title / room place, else the raw HERE label.
+ * Live fault: hub arrivals nested as Parent — Hub so the next Travel left HERE unchanged.
+ */
+function travelHerePlace(
+  state: Pick<GameState, 'currentLocation' | 'campaignBibleId' | 'places' | 'activeDungeon' | 'journey'>
+): string {
+  const raw = tidy(state.currentLocation);
+  if (!raw || isRoadLabel(raw)) return journeyOrigin(state);
+  const parts = raw.split(HERE_NEST);
+  if (parts.length >= 2) {
+    const leaf = (parts[parts.length - 1] ?? '').trim();
+    const hub = matchHub(hubsForBibleId(state.campaignBibleId), leaf);
+    if (hub) return hub.name;
+    const known = resolvePlace(state.places, leaf);
+    if (known && !known.closed && known.arcStatus !== 'closed') return known.name;
+  }
+  return dungeonRoomPlace(state, raw) ?? raw;
+}
+
+/** Same place by hub / place-record id, not substring includes (those stuck Travel at a nested HERE). */
+function sameTravelPlace(
+  state: Pick<GameState, 'campaignBibleId' | 'places'>,
+  a: string,
+  b: string
+): boolean {
+  const left = tidy(a);
+  const right = tidy(b);
+  if (!left || !right) return false;
+  if (left.toLowerCase() === right.toLowerCase()) return true;
+  const hubs = hubsForBibleId(state.campaignBibleId);
+  const ha = matchHub(hubs, left);
+  const hb = matchHub(hubs, right);
+  if (ha && hb && ha.id === hb.id) return true;
+  const pa = resolvePlace(state.places, left);
+  const pb = resolvePlace(state.places, right);
+  return !!pa && !!pb && pa.id === pb.id;
+}
+
+/** Place named after " at " on Pursue / Get bearings chips (slot after at, not a prose word list). */
+function placeNamedAfterAt(input: string): string | null {
+  const m = (input ?? '').replace(/\s+/g, ' ').trim().match(/\bat\s+(.+)$/i);
+  const name = m?.[1]?.replace(/[.!?]+$/, '').trim() ?? '';
+  return name.length >= 2 ? name : null;
+}
+
+function turnBackAlong(state: GameState, j: TravelJourney): TravelCommit {
+  const back: TravelJourney = {
+    ...j,
+    from: j.to,
+    to: j.from,
+    legsDone: j.legsTotal - j.legsDone,
+  };
+  return stepAlong({ ...state, journey: back }, back);
+}
 /** Hours per leg on each kind of ground. A short step inside a place is STEP_HOURS. */
 const LEG_HOURS: Record<JourneyTerrain, number> = {
   streets: 0.5,
@@ -2297,7 +2356,17 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
         return { ...out, pushOnSlot };
       }
     }
-    const onward = WALK_ON.test(input) || namedTo || chip === 'travel on' || chip === 'push on';
+    // Turn back before onward: a "Turn back toward {from}" chip must never step forward
+    // when typedHub also resolves (live Turn back still narrated the forward destination).
+    const atPlace = placeNamedAfterAt(input);
+    const atOrigin =
+      !!atPlace
+      && (sameTravelPlace(state, atPlace, j.from) || sameTravelPlace(state, atPlace, journeyOrigin(state)));
+    const atDest = !!atPlace && sameTravelPlace(state, atPlace, j.to);
+    if (TURN_BACK.test(input) || namedFrom || atOrigin || isLeaveSceneAction(input)) {
+      return turnBackAlong(state, j);
+    }
+    const onward = WALK_ON.test(input) || namedTo || atDest || chip === 'travel on' || chip === 'push on';
     if (chip === 'camp' && !laneBlocked(j.encounter)) return makeCamp(state, j);
     if (chip === 'guide' || chip === 'lookout' || chip === 'forager') return takeJob(state, j, chip);
     if (onward && laneBlocked(j.encounter)) {
@@ -2317,18 +2386,20 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
       const out = stepAlong(state, j);
       return pushOnSlot ? { ...out, pushOnSlot } : out;
     }
-    if (TURN_BACK.test(input) || namedFrom || isLeaveSceneAction(input)) {
-      const back: TravelJourney = {
-        ...j,
-        from: j.to,
-        to: j.from,
-        legsDone: j.legsTotal - j.legsDone,
-      };
-      return stepAlong({ ...state, journey: back }, back);
-    }
     if (named) {
       const road = `the ${j.ground.toLowerCase()} between ${j.from} and ${j.to}`;
       return goTo({ ...state, journey: null }, j.from, named.name, road);
+    }
+    // Pursue / bearings chip naming another known place while underway: leave this stretch for it.
+    if (atPlace) {
+      const destName =
+        matchHub(hubsForBibleId(state.campaignBibleId), atPlace)?.name
+        ?? resolvePlace(state.places, atPlace)?.name
+        ?? null;
+      if (destName && !sameTravelPlace(state, destName, j.to)) {
+        const road = `the ${j.ground.toLowerCase()} between ${j.from} and ${j.to}`;
+        return goTo({ ...state, journey: null }, j.from, destName, road);
+      }
     }
     const slot = timeOfDayForHour(currentHour(state));
     const where = `Travel: still on the ${j.ground.toLowerCase()} between ${j.from} and ${j.to} (${slot})`;
@@ -2417,13 +2488,19 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
     return spendExplorationOnRoad(state, j);
   }
   const parkedOnRoad = isRoadLabel(state.currentLocation);
-  const here = parkedOnRoad
-    ? journeyOrigin(state)
-    : dungeonRoomPlace(state, state.currentLocation) ?? tidy(state.currentLocation);
-  const hub = typedHub(input, state.campaignBibleId);
+  const here = parkedOnRoad ? journeyOrigin(state) : travelHerePlace(state);
+  // Un-nest Parent — Hub so the next Travel does not stay stuck on a street nest (fixW).
+  const nestFixed =
+    !parkedOnRoad
+    && here
+    && tidy(state.currentLocation).toLowerCase() !== here.toLowerCase()
+    && HERE_NEST.test(tidy(state.currentLocation))
+      ? { ...state, currentLocation: here, journey: null }
+      : state;
+  const hub = typedHub(input, nestFixed.campaignBibleId);
   // FORDCAMP sibling — hubless story-place exits (Village Moot from Overgrown Station) are on the
   // place record, not the hub bank. Resolve them before within-place spots so Travel toward X moves.
-  const placeDest = !hub && here ? storyPlaceTravelDest(state, input, here) : null;
+  const placeDest = !hub && here ? storyPlaceTravelDest(nestFixed, input, here) : null;
   // OPEN9 — typed dest label even when storyPlaceTravelDest nulls same-place (so already-here answers).
   const typedDestLabel =
     input
@@ -2433,30 +2510,20 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
       .trim() ?? null;
   const spot =
     !hub && !placeDest && here && !parkedOnRoad
-      ? withinPlaceSpot(input, state.sceneFacts?.lastBeat ?? '')
+      ? withinPlaceSpot(input, nestFixed.sceneFacts?.lastBeat ?? '')
       : null;
-  if (spot) return moveWithinPlace(state, input, spot);
+  if (spot) return moveWithinPlace(nestFixed, input, spot);
   const dest =
-    hub?.name ?? placeDest ?? (isLeaveSceneAction(input) ? leaveDestination(state, here) : null);
-  if (parkedOnRoad && dest && here && dest.toLowerCase() === here.toLowerCase()) {
-    return arrive(state, dest, STEP_HOURS, here);
+    hub?.name ?? placeDest ?? (isLeaveSceneAction(input) ? leaveDestination(nestFixed, here) : null);
+  if (parkedOnRoad && dest && here && sameTravelPlace(nestFixed, dest, here)) {
+    return arrive(nestFixed, dest, STEP_HOURS, here);
   }
   // OPEN9 — stale Travel-to-HERE: engine answers deterministically (no writer cue to ignore).
-  // Inline bare-place compare (avoid placeRegistry import cycle with this file).
-  // storyPlaceTravelDest returns null when typed dest === HERE; still answer from typedDestLabel.
-  const bare = (s: string) =>
-    s.replace(/\s+/g, ' ').trim().toLowerCase().replace(/^(?:the|a|an)\s+/, '');
+  // Same place by hub/place id only — substring includes() left Travel stuck on nested HERE.
   const alreadyCandidate = dest || typedDestLabel;
-  const destIsHere =
-    !!alreadyCandidate
-    && !!here
-    && (() => {
-      const h = bare(here);
-      const d = bare(alreadyCandidate);
-      return !!h && !!d && (h === d || h.includes(d) || d.includes(h));
-    })();
+  const destIsHere = !!alreadyCandidate && !!here && sameTravelPlace(nestFixed, alreadyCandidate, here);
   if (alreadyCandidate && destIsHere) {
-    const cleared = state.journey ? { ...state, journey: null } : state;
+    const cleared = nestFixed.journey ? { ...nestFixed, journey: null } : nestFixed;
     return {
       state: cleared,
       handled: true,
@@ -2467,9 +2534,9 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
     };
   }
   if (!dest) {
-    return unchanged(state.journey ? { ...state, journey: null } : state);
+    return unchanged(nestFixed.journey ? { ...nestFixed, journey: null } : nestFixed);
   }
-  const moved = goTo({ ...state, journey: null }, here, dest);
+  const moved = goTo({ ...nestFixed, journey: null }, here, dest);
   const facts = moved.state.sceneFacts;
   return moved.handled && facts?.hereSpot
     ? { ...moved, state: { ...moved.state, sceneFacts: { ...facts, hereSpot: undefined } } }

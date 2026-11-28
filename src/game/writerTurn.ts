@@ -614,7 +614,11 @@ export function withMoveDestination(state: GameState, prose: string): string {
   // ("Avice reached X. Avice" after stitch removal left only the fragment).
   if (!isCompleteStoryPage(body)) return prose;
   const j = state.journey;
-  const underway = !!j && j.legsDone < j.legsTotal;
+  // Trip arrival / turn-back this turn: always paint HERE, never a stale forward journey.to
+  // (live Turn back arrived at origin while the stamp still said "toward {forward}").
+  const arrivalThisTurn =
+    c.tripArrivalTurn === state.turn || c.shortReturnTurn === state.turn;
+  const underway = !!j && j.legsDone < j.legsTotal && !arrivalThisTurn;
   const dest = (underway ? j!.to : state.currentLocation ?? '').replace(/\s+/g, ' ').trim();
   if (!dest || isRoadLabel(dest)) return prose;
   const low = body.toLowerCase();
