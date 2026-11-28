@@ -33,7 +33,7 @@ import { peopleHere } from './scenePresence.ts';
 import { isBookForbiddenLedgerLine } from './ledgerToProse.ts';
 import { TALK_VERB } from './intentParser.ts';
 import { emptySceneFacts } from './sceneFacts.ts';
-import { isExplorableDungeon, isInteriorMap, isStreetMap } from './placeAuthority.ts';
+import { isExplorableDungeon, isInteriorMap } from './placeAuthority.ts';
 import {
   isDeadFoeReopenedAsLiving,
   matchesLastKillName,
@@ -524,13 +524,11 @@ function locationLabel(state: GameState): string {
   if (trip) return trip;
   const fromCover = (state.openingEstablishment?.answers?.where ?? '').trim();
   // Street-map hub pins must never become "Hub in Parent" (fixV). Room "X in Y" is for
-  // interior / explorable dungeon keys only.
-  let hereRaw = cleanPlaceLabel(playerFacingLocation(state) || String(state.currentLocation ?? '') || '');
+  // interior / explorable dungeon keys only — withhold dungeonName off floor plans so
+  // proseRoomPlace does not rewrite Parent — Hub. Nested street HERE is owned by
+  // applyGraphExitTravel (no second label scrub here).
+  const hereRaw = cleanPlaceLabel(playerFacingLocation(state) || String(state.currentLocation ?? '') || '');
   const floorPlan = isInteriorMap(state.activeDungeon) || isExplorableDungeon(state.activeDungeon);
-  if (!floorPlan || isStreetMap(state.activeDungeon)) {
-    const leaf = hereRaw.split(/\s+[—–]\s+/).pop()?.trim();
-    if (leaf && leaf !== hereRaw) hereRaw = leaf;
-  }
   const live = proseRoomPlace(hereRaw, floorPlan ? state.activeDungeon?.dungeonName : undefined);
   const raw = !isGenericHereLabel(live) ? live : fromCover || live;
   if (raw && raw.length <= 48 && !/^alone\b/i.test(raw) && !/,/.test(raw) && !isGenericHereLabel(raw)) {
