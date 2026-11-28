@@ -117,7 +117,7 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [x] **14** [Clicks and typed text resolve to action and item ids, not phrases](14-p3-clicks-and-typed-text-to-ids.md) — Phase 3, part C — *gated: John's yes*
 - [x] **15** [Extract one resolveTurn with typed stages; live play calls it](15-r9-resolveturn-live.md) — R9 (own phase, alongside Phase 3), part A
 - [x] **16** [Autoplay and live-drive call the same resolveTurn](16-r9-autoplay-livedrive-share-turn.md) — R9, part B
-- [ ] **17** [Client sends gm-turn a small typed writer request, not the whole save](17-r9-small-writer-request.md) — R9, part C — *gated: John's yes*
+- [x] **17** [Client sends gm-turn a small typed writer request, not the whole save](17-r9-small-writer-request.md) — R9, part C — *gated: John's yes*
 - [ ] **39** [Edge twins: generated only, no hand stubs, drift fails the build](39-dedup-edge-twins-generated-only.md) — De-dup (after R9 part C) — *gated: John's yes*
 - [ ] **18** [Delete count-based forced events](18-p4-remove-turn-timers.md) — Phase 4, part A
 - [ ] **19** [Repeated options stay on screen, ranked lower; remove the 5-turn cooldown and streak caps](19-p4-repeats-ranked-lower-no-cooldown.md) — Phase 4, part B (John's 27 Nov decision)
