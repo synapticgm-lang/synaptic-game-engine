@@ -19,6 +19,9 @@ import {
   callGmRepair,
   type GmResult,
 } from './aiService';
+import { buildWriterRequest, type WriterRequest } from './masterPrompt';
+import { isUnwrittenLiveOpening, OPENING_PAGE_JSON_SCHEMA } from './openingWriterNotes';
+import { tokenBeatSchemaFor } from './tokenBeatSchema';
 import {
   commitTalkStageAfterTurn,
   runArcDirectorBeforeGm,
@@ -817,6 +820,7 @@ export interface LiveTurnHost {
     onRateLimit?: (attempt: number, delayMs: number) => void,
     signal?: AbortSignal,
     timeoutMs?: number,
+    writerRequest?: WriterRequest,
   ) => Promise<GmResult>;
 }
 
@@ -2160,6 +2164,16 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       };
       const callGmDurable = async (payload: string): Promise<GmResult> => {
         const gmCall = callGmOverride ?? callGm;
+        // Brief 17 — writerRequest stage: build the typed request once; never send the full save.
+        const openingPage = isUnwrittenLiveOpening(liveCurrent);
+        const tokenSchema = openingPage ? OPENING_PAGE_JSON_SCHEMA : tokenBeatSchemaFor(liveCurrent);
+        const writerRequest = buildWriterRequest(
+          liveCurrent,
+          payload,
+          settingsRef.current,
+          activeLoreCards,
+          tokenSchema,
+        );
         let lastErr: unknown;
         for (let attempt = 0; attempt <= TURN_TRANSPORT_MAX_AUTO_RETRIES; attempt++) {
           if (turnAbort.signal.aborted) {
@@ -2174,6 +2188,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
               rateLimitStatus,
               turnAbort.signal,
               gmTimeoutMs,
+              writerRequest,
             );
           } catch (err) {
             lastErr = err;
