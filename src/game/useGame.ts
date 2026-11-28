@@ -112,7 +112,7 @@ import { resolvePanelBudget } from './panelBudget';
 import { buildVisualConsistencyBlock } from './visualConsistency';
 import { playerFacingImageFailLine, prepareKidSafeImagePrompt } from './visualCanon';
 import { fallbackSuggestionForState, findUnsupportedItemClaims, isSuggestionValidForState } from './suggestionValidation';
-import { isChoiceGroundedInTurn, normalizeStoryCorpus, padChoicesToCount, resolvePipelineChoices, sceneSafeFallbacks } from './choicePipeline';
+import { isChoiceGroundedInTurn, normalizeStoryCorpus, assembleEnginePads, resolvePipelineChoices, sceneSafeFallbacks } from './choicePipeline';
 import { shapeLiveTurnPad } from './playerOptions';
 import { sanitizeNarrativeMechanics, ensureTurnProse, ensureDamageNarration, ensureEncounterNarration, ensureXpNarration, stripUnearnedXpProse, stripResidualMechanicTags } from './narrativeSanitize';
 import { runWarden, sanitizeExtractedCharacterUpdates } from './warden';
@@ -3717,14 +3717,13 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
           withInProseOffers.unshift(offer);
         }
       }
-      let finalChoices = padChoicesToCount(
+      let finalChoices = assembleEnginePads(
         withInProseOffers.length > 0
           ? withInProseOffers
           : sceneSafeFallbacks(suggestionState, normalizeStoryCorpus(cleanText), sanitizedInput),
         suggestionState,
         normalizeStoryCorpus(cleanText),
-        3,
-        sanitizedInput
+                sanitizedInput
       );
       {
         const govChoices = filterGovernanceChoices(suggestionState, finalChoices, sanitizedInput);

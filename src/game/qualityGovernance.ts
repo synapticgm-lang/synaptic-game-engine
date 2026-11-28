@@ -19,6 +19,7 @@ import { detectHookContradiction, resolveHookLock } from './hookLock';
 import { buildArcDirectorSnapshotLines, applyArcDirectorCommit } from './arcDirector';
 import { compileChoices } from './choiceCompiler';
 import { closedUniverseFallbacks, excludedPadFamilies, isExcludedPadLabel } from './padUniverse';
+import { openingChoiceCountOf } from './openingWriterNotes';
 import { formatPressureClockSnippet } from './pressureClock';
 import { hasActiveObjectives, initProgressGovernor, updateProgressGovernor } from './forwardProgressGovernor';
 import {
@@ -624,7 +625,7 @@ export function filterGovernanceChoices(
   if (filtered.length) return { choices: filtered, notes };
   // 02i — never re-merge raw Travel/Leave from the pre-compile list
   const universe = closedUniverseFallbacks(state, excludedPadFamilies(state));
-  return { choices: universe.slice(0, 3), notes };
+  return { choices: universe.slice(0, openingChoiceCountOf(state.engineMode)), notes };
 }
 
 export interface GovernanceCommitResult {

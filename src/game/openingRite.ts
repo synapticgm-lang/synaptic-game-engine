@@ -350,6 +350,7 @@ export function applyOpeningRiteTurn(
   return { state: next, receipts: [] };
 }
 
+/** LitRPG-only rite (see file header) — always the LitRPG scene count from finalOptions. */
 const RITE_SCENE_SLOTS = 4;
 const isFreeInputPad = (c: string) => /^(?:say something|do something else)\b/i.test((c ?? '').trim());
 

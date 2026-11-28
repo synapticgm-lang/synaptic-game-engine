@@ -22,6 +22,7 @@ import { engineAllowsCombat } from './beatContract';
 import { isRoadLabel } from './travelJourney';
 import { giverIsHere, isTalkStageObjective, talkStageGiver } from './questGiver';
 import { hallTopicAlreadyAnswered } from './openingEstablishment';
+import { openingChoiceCountOf } from './openingWriterNotes';
 import { travelChipMoves } from './chipLegality';
 import { objectiveOpensInterior } from './enterInterior';
 import { storyRpgDecisionChip } from './storyRpgProgress';
@@ -897,7 +898,6 @@ export function applyAutoPlayerStallRules(
   return { pick, rule: null };
 }
 
-const SHOWN_CHIPS = 4;
 /** Only a dungeon card offers this chip, so its presence means the player is inside one. */
 const CARD_EXIT = /^head back to the exit$/i;
 
@@ -1202,8 +1202,9 @@ export function rankChoices(state: GameState, choices: string[]): { choices: str
     }
     kept.push(c);
   }
-  // Never rest below three chips — but do not re-admit an exact no-progress repeat
+  // Do not rest below the mode pad count — but do not re-admit an exact no-progress repeat
   // (inventory Use / search / System trail), scene-blocked filler, or offer-capped filler.
+  const floor = openingChoiceCountOf(state.engineMode);
   const sceneKeyNow = fillerSceneKey(state);
   const fillerBlocked =
     mem?.fillerBlockSceneKey && mem.fillerBlockSceneKey === sceneKeyNow
@@ -1211,12 +1212,12 @@ export function rankChoices(state: GameState, choices: string[]): { choices: str
       : null;
   const isBlockedFiller = (c: string) =>
     !!fillerBlocked?.has(actionFamily(c)) || fillerOfferExhausted(state, c);
-  while (kept.length < 3 && kept.length < list.length) {
+  while (kept.length < floor && kept.length < list.length) {
     const back = list.find((c) => !kept.includes(c) && triedAgo(state, c) == null && !isBlockedFiller(c));
     if (!back) break;
     kept.push(back);
   }
-  while (kept.length < 3 && kept.length < list.length) {
+  while (kept.length < floor && kept.length < list.length) {
     const back = list.find((c) => !kept.includes(c) && !isBlockedFiller(c));
     if (!back) break;
     kept.push(back);
@@ -1230,9 +1231,9 @@ export function rankChoices(state: GameState, choices: string[]): { choices: str
       const dest = travelDest(c);
       return dest && samePlace(dest.toLowerCase(), prev) && !/^go back to\b/i.test(c) ? `Go back to ${dest}` : c;
     });
-  // The offered list shows four chips; inside a dungeon card its way out is always one of them (ranked last of the four).
+  // Inside a dungeon card its way out stays among the mode's shown chips (ranked last of that set).
   const exitAt = ranked.findIndex((c) => CARD_EXIT.test(c));
-  if (exitAt > SHOWN_CHIPS - 1) ranked.splice(SHOWN_CHIPS - 1, 0, ...ranked.splice(exitAt, 1));
+  if (exitAt > floor - 1) ranked.splice(floor - 1, 0, ...ranked.splice(exitAt, 1));
   // XP-D1 A2 — pin starter/quest step (or travel-to-it) into the top 3 for LitRPG / Story RPG.
   const pinned = pinStoryChipInTop(state, ranked, 2);
   if (pinned.join('|') !== ranked.join('|')) notes.push('Quest step chip pinned top-3');

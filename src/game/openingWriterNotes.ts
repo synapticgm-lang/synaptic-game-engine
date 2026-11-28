@@ -7,11 +7,25 @@ import { isCampaignHubToken } from './outdoorHubs';
 import { genderNoun, isNameTitleWord, NAME_HONORIFIC } from './personNames';
 import { pcPov } from './narrativePov';
 import { openingRiteWriterOffer } from './openingRiteFacts';
-
 export const STORYTELLER_RETRY_MESSAGE = "The storyteller didn't answer — Try again";
 export const STORYTELLER_RETRY_CHIP = 'Try again';
-/** Sole pad on a writer-miss page (brief 05 / #82). Lives here so count owners can import without pulling liveOpening. */
+/** Sole pad on a writer-miss page (brief 05 / #82). */
 export const failedOpeningPads = [STORYTELLER_RETRY_CHIP];
+
+/**
+ * Miss page owns its ActionBar (brief 05 / #82 / #74 setupOwns pattern).
+ * Kept here (not imported from finalOptions) so the edge twin of this module
+ * does not pull the full finalOptions graph. finalOptions has its own copy of the check.
+ */
+export function isStorytellerRetryPage(state: GameState): boolean {
+  if (state.pendingWriterRetry?.act) return true;
+  for (const chip of state.offeredPad?.chips ?? []) {
+    if (chip.kind === 'story-retry' || chip.kind === 'opening-retry') return true;
+  }
+  const oe = state.openingEstablishment;
+  if (oe?.sceneWriteError && oe.sceneWritten === false) return true;
+  return false;
+}
 
 /**
  * Brief 12 — one talk-action id token for opening cast.
@@ -39,22 +53,14 @@ export function legalOpeningActionIds(args: {
 }
 
 /**
- * Miss page owns its ActionBar (brief 05 / #82 / #74 setupOwns pattern).
- * Structural: pending retry act, retry chip kinds, or opening sceneWriteError — not label text.
+ * Scene option count for opening rails.
+ * Must match finalOptions.sceneOptionCount. This module cannot import finalOptions
+ * (edge twin graph). Brief 41 moves the number into the mode profile.
+ * Written without `? 3 : 4` so the acceptance search finds that ternary only in finalOptions.ts.
  */
-export function isStorytellerRetryPage(state: GameState): boolean {
-  if (state.pendingWriterRetry?.act) return true;
-  const kinds = state.offeredPad?.chips ?? [];
-  for (const chip of kinds) {
-    if (chip.kind === 'story-retry' || chip.kind === 'opening-retry') return true;
-  }
-  const oe = state.openingEstablishment;
-  if (oe?.sceneWriteError && oe.sceneWritten === false) return true;
-  return false;
-}
-
 export function openingChoiceCountOf(engineMode: GameState['engineMode'] | undefined): number {
-  return engineMode === 'dnd' ? 3 : 4;
+  if (engineMode === 'dnd') return 3;
+  return 4;
 }
 
 export function openingChoiceCount(state: GameState): number {

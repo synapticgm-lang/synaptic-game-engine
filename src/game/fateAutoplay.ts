@@ -63,7 +63,7 @@ import { validateActionHard } from './actionValidation';
 import { seedStateFromCampaignBible, applyCampaignCharacter } from './campaignSeed';
 import { ensureCampaignContract } from './campaignContract';
 import {
-  padChoicesToCount,
+  assembleEnginePads,
   resolvePipelineChoices,
   normalizeStoryCorpus,
 } from './choicePipeline';
@@ -2459,12 +2459,11 @@ Do NOT print dice notation or CODE ENFORCED.
   const storyProse = normalizeStoryCorpus(cleanText);
   let finalChoices = authoredBook
     ? pipeline.choices
-    : padChoicesToCount(
+    : assembleEnginePads(
         pipeline.choices.length ? pipeline.choices : [],
         working,
         storyProse,
-        3,
-        playerInput
+                playerInput
       );
   if (!authoredBook) {
     const govChoices = filterGovernanceChoices(working, finalChoices, playerInput);
