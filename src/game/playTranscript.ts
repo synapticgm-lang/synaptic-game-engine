@@ -5,8 +5,7 @@ import {
   engineChips,
   padChoicesToCount,
   sanitizeChoiceLabel,
-  stampOfferedChipChecks,
-} from './choicePipeline';
+  stampOfferedChipChecks, boundEngineChip } from './choicePipeline';
 import { recordReplayHash } from './replayHash';
 import {
   affordancesCoverGenerics,
@@ -254,6 +253,16 @@ export function commitOfferedPad(state: GameState, gmEntryId?: string, storyPros
       slotCategory = chip.slotCategory;
       entityId = chip.entityId;
       break;
+    }
+    // Brief 12 — writer wording that shares an engine action id keeps that id (not label:…).
+    if (!actionId) {
+      const bound = boundEngineChip(label, state, storyProse);
+      if (bound?.action) {
+        actionId = bound.action;
+        kind = bound.kind || kind;
+        if (bound.slotCategory) slotCategory = bound.slotCategory;
+        if (bound.entityId) entityId = bound.entityId;
+      }
     }
     for (let a = 0; a < aff.length; a++) {
       const row = aff[a]!;

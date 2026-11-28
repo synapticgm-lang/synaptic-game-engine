@@ -9,7 +9,6 @@ import {
 } from './suggestionValidation';
 import { logger } from './logger';
 import { getTierDefinition } from './subscriptionTiers';
-import { CHOICE_TIER_PROMPT_RULES, formatChoiceTierModeDna } from './choiceTierRules';
 import { applyStanceDensity, classifyPath, classifyStance, isCombatLockedTurn, stanceFallbacks } from './stanceDensity';
 import { outdoorHubTravelChoices } from './outdoorHubs';
 import { atMappedHubAfterOpening, hubArrivalChoicePads } from './hubEncounters';
@@ -980,75 +979,6 @@ function restoreHarvestedOffers(rawChoices: string[], kept: string[]): string[] 
   return merged;
 }
 
-function buildTierContext(state: GameState, loreCards: LoreCard[], storyProse: string): string {
-  const t1 = [
-    `Location: ${playerFacingLocation(state)}`,
-    `Gold: ${state.gold ?? 0}`,
-    `Companions: ${(state.companions ?? []).map((c) => c.name).join(', ') || 'none'}`,
-    `Encounter: ${state.activeEncounter?.name ?? 'none'}`,
-    `Dungeon: ${state.activeDungeon?.dungeonName ?? 'none'}`,
-    `Inventory: ${state.inventory.map((i) => i.name).join(', ') || 'empty'}`,
-  ].join('\n');
-
-  const t2 =
-    loreCards.length > 0
-      ? loreCards.map((c) => `[${c.type}] ${c.name}: ${c.summary}`).join('\n')
-      : '(no active info cards)';
-
-  const t4facts = (state.timeline ?? [])
-    .slice(-8)
-    .map((f) => `T${f.turn}: ${f.text}`)
-    .join('\n') || '(none)';
-
-  const t4 = state.log
-    .slice(-2)
-    .map((l) => `${l.role.toUpperCase()}: ${l.content.slice(0, 400)}`)
-    .join('\n') || '(none)';
-
-  return `=== TIER 1: GROUND-TRUTH STATE ===
-${t1}
-
-=== TIER 2: ACTIVE INFO / LORE CARDS ===
-${t2}
-
-=== TIER 3: CURRENT TURN STORY PROSE (AUTHORITATIVE FOR CHOICES) ===
-${storyProse || '(empty)'}
-
-=== TIER 4: FACTUAL TIMELINE + MACRO ===
-${t4facts}
-
-Recent beats:
-${t4}`;
-}
-
-const CHOICE_TIER_SYSTEM = `You are the CHOICE GENERATION TIER (Tier 3) of a 4-tier RPG pipeline.
-
-You receive:
-- Tier 1 ground-truth state
-- Tier 2 active info/lore cards
-- Tier 3 the CURRENT TURN's story prose (already written — do not rewrite it)
-- Tier 4 brief macro context
-
-Your ONLY job: output 3 or 4 numbered player choices.
-
-STRICT RULES:
-1. Inspect Tier 3 story prose first. Every choice MUST be an immediate reaction to facts explicitly present there.
-2. If an environmental event (tremor, alarm, explosion, flood, blackout, cave-in, war horn, etc.) is NOT in the Tier 3 prose, you MUST NOT mention it in any choice.
-3. If no creature/enemy/threat is established in Tier 3 prose AND Encounter is "none", do NOT offer hide/sneak/ambush/attack/fight/engage/assess-enemy choices.
-4. Do not invent NPCs, locations, items, creatures, or plot jumps absent from Tier 1–3. Info cards (Tier 2) may inform tone/identity but cannot invent a new crisis.
-5. NEVER name a weapon (shortsword, dagger, bow, etc.) unless that exact item appears in Tier 1 Inventory.
-6. NEVER name a unique object/interactable (altar, chest, terminal, etc.) unless it appears in Tier 3 prose, Location interactables, or Tier 1 state.
-7. NEVER offer locked or level-gated System features. If something is greyed out, it is not a choice.
-8. NEVER name cities, hubs, outposts, or survivor camps the player has not visited.
-9. Choices must be actionable and scene-local (observe, talk, move carefully, use carried gear, react to the last beat).
-10. STANCE DENSITY: On non-lethal beats, do NOT emit three look-around / wait / inspect-surroundings options. Prefer a mix of kind/help, hard/refuse, talk/ask, and walk-away when combat is not locking them in. Combat-locked turns stay fight moves.
-11. CONVERSATION: If the player is talking with a named person (elder, court, priest), choices MUST continue that conversation (ask/answer/refuse/walk away). Never emit "Inspect the immediate surroundings" as the only real option.
-12. Output ONLY a numbered list like:
-1. ...
-2. ...
-3. ...
-No narrative, no preamble, no tags. Always output 3 or 4 choices.`;
-
 export async function callSmallModel(
   settings: Settings,
   systemPrompt: string,
@@ -1157,27 +1087,21 @@ export async function callSmallModel(
   return run();
 }
 
-async function regenerateChoices(
+/** Brief 12 — no choice-tier model rewrite. Refill from legal engine chips only. */
+function regenerateChoices(
   state: GameState,
-  loreCards: LoreCard[],
+  _loreCards: LoreCard[],
   storyProse: string,
-  settings: Settings,
-  rejectedSummary: string
-): Promise<string[]> {
-  const userPrompt = `${buildTierContext(state, loreCards, storyProse)}
-
-REJECTED PRIOR OPTIONS (do not repeat these premises):
-${rejectedSummary || '(none)'}
-
-Generate 3-4 grounded choices now.`;
-
-  const raw = await callSmallModel(
-    settings,
-    `${CHOICE_TIER_SYSTEM}\n\n${formatChoiceTierModeDna(state.engineMode)}\n\n${CHOICE_TIER_PROMPT_RULES}`,
-    userPrompt,
-    'chip_gapfill'
-  );
-  return extractChoiceLines(raw);
+  _settings: Settings,
+  _rejectedSummary: string
+): string[] {
+  void _loreCards;
+  void _settings;
+  void _rejectedSummary;
+  return engineChips(state, storyProse)
+    .filter((c) => c.kind !== 'free-input')
+    .map((c) => c.label)
+    .filter(Boolean);
 }
 
 /** Scene-local fallbacks used by the pipeline and ActionBar when GM choices fail. */
@@ -1663,8 +1587,14 @@ export async function resolvePipelineChoices(params: {
 
   const firstPass = filterChoicesToTurnFacts(rawChoices, storyProse, state, loreCards);
   const firstKept = restoreHarvestedOffers(rawChoices, firstPass.kept);
+  // Brief 12 — keep writer wording that binds to a legal action id.
+  const { bindWriterOptions } = await import('./playerOptions');
+  const boundWriter = bindWriterOptions(state, firstKept, storyProse).map((o) => o.label);
   // Apply choice deduplication
-  const dedupedFirstKept = deduplicateChoicesAcrossRecentTurns(firstKept, state);
+  const dedupedFirstKept = deduplicateChoicesAcrossRecentTurns(
+    boundWriter.length ? boundWriter : firstKept,
+    state,
+  );
   // Two grounded options are enough — pad locally instead of another model call.
   if (dedupedFirstKept.length >= 2 || rawChoices.some((c) => looksLikeChoiceOffer(c))) {
     return {
@@ -1686,7 +1616,7 @@ export async function resolvePipelineChoices(params: {
   });
 
   try {
-    const regenerated = await regenerateChoices(state, loreCards, storyProse, settings, rejectedSummary);
+    const regenerated = regenerateChoices(state, loreCards, storyProse, settings, rejectedSummary);
     const secondPass = filterChoicesToTurnFacts(regenerated, storyProse, state, loreCards);
     const merged = padChoicesToCount(
       restoreHarvestedOffers(
@@ -1726,4 +1656,3 @@ export async function resolvePipelineChoices(params: {
   };
 }
 
-export { CHOICE_TIER_PROMPT_RULES, formatChoiceTierModeDna } from './choiceTierRules';
