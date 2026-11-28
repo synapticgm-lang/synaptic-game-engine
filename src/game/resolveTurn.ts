@@ -4302,7 +4302,11 @@ function applyStateUpdate(
   return typeof next === 'function' ? next(current) : next;
 }
 
-async function paintHeadlessOpeningPage(
+/**
+ * Single live-opening paint for useGame and headless hosts (brief 16 review).
+ * Optional writer is for tests / live-drive; live play leaves it unset.
+ */
+export async function paintLiveOpeningPage(
   state: GameState,
   settings: Settings,
   writer?: import('./liveOpening').LiveOpeningWriter,
@@ -4317,6 +4321,7 @@ async function paintHeadlessOpeningPage(
     return { state: page.state, prose: page.prose, failed: true, unlocks: [] };
   }
   let prose = stripChoiceList(result.prose);
+  // parse (writeLiveOpening) → rewrite markup → leak gate
   prose = ensureSystemReceipt(state, sanitizeOpeningNarration(prose));
   prose = enforcePerspective(prose, settings, state.character.name);
   if (settings.contentMode === 'kid') prose = filterKidModeText(prose);
@@ -4324,6 +4329,7 @@ async function paintHeadlessOpeningPage(
     const page = buildFailedStorytellerPage(state);
     return { state: page.state, prose: page.prose, failed: true, unlocks: [] };
   }
+  // Scene quest is built from typed beats inside applySuccessfulLiveOpening — do not pass writer titles.
   const applied = applySuccessfulLiveOpening(state, prose, { pads: result.pads });
   const turn = (state.turn ?? 0) + 1;
   const unlocks = newlyRevealedQuests(state.quests ?? [], applied.quests ?? []);
@@ -4442,7 +4448,7 @@ export function createHeadlessTurnHost(
     enqueueImageGen: noop,
     offerMemorableAdIfCapHit: noop,
     paintLiveOpeningPage: (s: GameState, st: Settings) =>
-      paintHeadlessOpeningPage(s, st, opts?.liveOpeningWriter),
+      paintLiveOpeningPage(s, st, opts?.liveOpeningWriter),
     extractChoicesFromText: () => [] as string[],
   };
   if (opts?.dryRun) {

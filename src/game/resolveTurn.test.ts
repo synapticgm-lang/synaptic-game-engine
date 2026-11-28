@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   FAST_FORWARD_MAX_TURNS,
+  paintLiveOpeningPage,
   RESOLVE_TURN_STAGES,
   resolveTurn,
   resolveTurnHeadless,
@@ -35,9 +36,14 @@ describe('resolveTurn stage wiring (brief 15–16)', () => {
     ]);
   });
 
-  it('exports resolveTurn and resolveTurnHeadless', () => {
+  it('exports resolveTurn, resolveTurnHeadless and one paintLiveOpeningPage', () => {
     expect(typeof resolveTurn).toBe('function');
     expect(typeof resolveTurnHeadless).toBe('function');
+    expect(typeof paintLiveOpeningPage).toBe('function');
+    const useGame = readFileSync(resolve(ROOT, 'src/game/useGame.ts'), 'utf8');
+    expect(useGame).toMatch(/paintLiveOpeningPage/);
+    expect(useGame).toMatch(/from '\.\/resolveTurn'/);
+    expect(useGame).not.toMatch(/async function paintLiveOpeningPage/);
   });
 
   it('maxTurns allowance lives once on resolveTurn', () => {

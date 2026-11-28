@@ -1,4 +1,4 @@
-import { resolveTurn, type LiveTurnHost } from './resolveTurn';
+import { paintLiveOpeningPage, resolveTurn, type LiveTurnHost } from './resolveTurn';
 import { placeVessel, stampPlaceVessel } from './vesselPlace';
 import { useCallbackRef } from './useCallbackRef';
 import {
@@ -140,12 +140,9 @@ import { seedHookLockFromPickedHook } from './hookLock';
 import { applyOpeningContract, ensureStarterLookCharacter, stitchOpeningScene } from './openingStitch';
 import { attachOpeningInstance, snapshotFromPickedHook } from './openingInstance';
 import {
-  writeLiveOpening,
-  applySuccessfulLiveOpening,
   buildFailedStorytellerPage,
   isBlankOpeningProse,
   openingProseLeaksStructuredJson,
-  STORYTELLER_RETRY_MESSAGE,
 } from './liveOpening';
 import { compilePointerCardSlots, formatOpeningCardChrome } from './openingPointerCard';
 
@@ -467,65 +464,6 @@ export function extractChoicesFromText(text: string, state?: GameState, storyPro
   }
   return validatedChoices;
 }
-async function paintLiveOpeningPage(
-  state: GameState,
-  settings: Settings
-): Promise<{ state: GameState; prose: string; failed: boolean; unlocks: Quest[] }> {
-  const result = await writeLiveOpening(state, settings);
-  if (!result.ok) {
-    const page = buildFailedStorytellerPage(state);
-    return { state: page.state, prose: page.prose, failed: true, unlocks: [] };
-  }
-  let prose = stripChoiceList(result.prose);
-  // parse (writeLiveOpening) → rewrite markup → leak gate
-  prose = ensureSystemReceipt(state, sanitizeOpeningNarration(prose));
-  prose = enforcePerspective(prose, settings, state.character.name);
-  if (settings.contentMode === 'kid') prose = filterKidModeText(prose);
-  if (isBlankOpeningProse(prose) || openingProseLeaksStructuredJson(prose)) {
-    const page = buildFailedStorytellerPage(state);
-    return { state: page.state, prose: page.prose, failed: true, unlocks: [] };
-  }
-  // Scene quest is built from typed beats inside applySuccessfulLiveOpening — do not pass writer titles.
-  const applied = applySuccessfulLiveOpening(state, prose, { pads: result.pads });
-  const turn = (state.turn ?? 0) + 1;
-  const unlocks = newlyRevealedQuests(state.quests ?? [], applied.quests ?? []);
-  const gmBase: LogEntry = {
-    id: uid(),
-    turn: state.turn,
-    role: 'gm',
-    content: prose,
-    timestamp: Date.now(),
-    systemLog: [
-      formatOpeningCardChrome(applied),
-      ...litrpgOpeningSystemPing(applied),
-      ...unlocks.map((q) => `Quest Unlocked: ${q.name}`),
-    ],
-  };
-  const gm = withLitrpgSystemWindow(
-    withOfferedChoices(gmBase, {
-      ...applied,
-      choices: applied.choices,
-      log: [...(applied.log ?? []), gmBase],
-    }),
-    applied
-  );
-  const seeded = seedOpeningSceneFacts({ ...applied, turn });
-  const sceneFacts = applyCommittedNarrative({ ...applied, sceneFacts: seeded, turn }, prose, turn);
-  const prior = (applied.log ?? []).filter((e) => e.content !== STORYTELLER_RETRY_MESSAGE);
-  const committed = beginTabletopCreation(
-    placeQuestGivers({
-      ...applied,
-      turn,
-      sceneFacts,
-      log: [...prior, gm],
-      choices: applied.choices,
-      pendingGeneratedOpening: false,
-      lastUpdated: Date.now(),
-    })
-  );
-  return { state: committed, prose, failed: false, unlocks };
-}
-
 export type SyncPhase = 'idle' | 'syncing';
 export type BootPhase = 'welcome' | 'auth' | 'setup' | 'hub' | 'syncing' | 'ready';
 export function useGame() {
