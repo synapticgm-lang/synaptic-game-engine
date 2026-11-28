@@ -4,7 +4,7 @@ import { addItem, canAddItem } from './inventory';
 import { carryLine, fitCarry } from './rules/encumbrance';
 import { carriedCoinLb } from './rules/coins';
 import { deriveTabletopSheet } from './tabletop/characterBuild';
-import { initializeDungeon, isDoorLockedFor, moveToNode, exitDungeon } from './mapEngine';
+import { initializeDungeon, isDoorLockedFor, moveToNode, exitDungeon, dungeonHereLabel } from './mapEngine';
 import { skillRanksOf } from './skillRanks';
 import { lockedContainerBlocksGain } from './skillGates';
 import type { MapTier } from './types';
@@ -246,7 +246,7 @@ export function applyStructuralEvents(
       const node = currentDungeonNode(moved);
       const locMem = advanceLocationMemory(
         next,
-        node ? `${moved.dungeonName} — ${node.name}` : next.currentLocation
+        node ? dungeonHereLabel(moved.dungeonName, node.name) : next.currentLocation
       );
       next = {
         ...next,
