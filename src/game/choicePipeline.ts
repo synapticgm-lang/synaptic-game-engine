@@ -64,7 +64,7 @@ import {
   isHuntChip,
   isSeekFightChip,
 } from './choiceRanking';
-import { finalSceneOptions } from './finalOptions';
+import { finalSceneOptions, sceneOptionCount } from './finalOptions';
 
 /**
  * 4-tier narrative pipeline (authoritative ordering for choice generation):
@@ -1230,7 +1230,7 @@ export function sceneSafeFallbacks(
   const ordered: string[] = [];
   for (const key of ['direct', 'diplomatic', 'solitary', 'other'] as const) {
     for (const opt of byPath[key]) {
-      if (ordered.length >= 4) break;
+      if (ordered.length >= sceneOptionCount(state.engineMode)) break;
       if (inventsPresenceOnEmptyScene(opt, state, storyProse)) continue;
       ordered.push(opt);
     }
@@ -1238,10 +1238,10 @@ export function sceneSafeFallbacks(
   // The floor plan's own way out is the move on an alone interior; the spread cap must not drop it.
   const exitLabel = mappedExit ? sanitizeChoiceLabel(mappedExit) : '';
   if (exitLabel && !ordered.includes(exitLabel)) {
-    if (ordered.length >= 4) ordered[3] = exitLabel;
+    if (ordered.length >= sceneOptionCount(state.engineMode)) ordered[sceneOptionCount(state.engineMode) - 1] = exitLabel;
     else ordered.push(exitLabel);
   }
-  return ordered.slice(0, 4);
+  return ordered.slice(0, sceneOptionCount(state.engineMode));
 }
 
 /**
@@ -1280,13 +1280,13 @@ function deduplicateChoicesAcrossRecentTurns(
   });
 }
 
-export function padChoicesToCount(
+export function assembleEnginePads(
   choices: string[],
   state: GameState,
   storyProse = '',
-  min = 3,
   lastPlayerAction = ''
 ): string[] {
+  const n = sceneOptionCount(state.engineMode);
   const excluded = excludedPadFamilies(state);
   let merged = Array.from(
     new Set(
@@ -1313,18 +1313,18 @@ export function padChoicesToCount(
   }
   // Act-4: resume main when off-spine — 02i: not if travel is excluded
   const resumeChoice = resumeMainTravelChoice(state, merged);
-  if (resumeChoice && merged.length < 4 && !isExcludedPadLabel(resumeChoice, excluded)) {
+  if (resumeChoice && merged.length < n && !isExcludedPadLabel(resumeChoice, excluded)) {
     if (!inventsPresenceOnEmptyScene(resumeChoice, state, storyProse)) {
       if (!merged.some((c) => c.toLowerCase() === resumeChoice.toLowerCase())) merged.push(resumeChoice);
     }
   }
   for (const cardPad of settlementQuestCardChoices(state, 1)) {
-    if (merged.length >= 4) break;
+    if (merged.length >= n) break;
     if (!merged.some((c) => c.toLowerCase() === cardPad.toLowerCase())) merged.push(cardPad);
   }
   // Act-4: hub arrival beat pads
   for (const hubPad of hubArrivalChoicePads(state, 2)) {
-    if (merged.length >= 4) break;
+    if (merged.length >= n) break;
     if (isExcludedPadLabel(hubPad, excluded) || isClosedScenePersonPad(hubPad, state) || isObjectPersonPad(hubPad, ledgerSlotPeople(state))) continue;
     if (inventsPresenceOnEmptyScene(hubPad, state, storyProse)) continue;
     if (!merged.some((c) => c.toLowerCase() === hubPad.toLowerCase())) merged.push(hubPad);
@@ -1332,7 +1332,7 @@ export function padChoicesToCount(
   // Outdoor hub travel pads (Act-3) — only if the universe still allows Travel.
   if (!excluded.has('travel')) {
     for (const hubChoice of outdoorHubTravelChoices(state, 2)) {
-      if (merged.length >= 4) break;
+      if (merged.length >= n) break;
       if (isExcludedPadLabel(hubChoice, excluded)) continue;
       if (inventsPresenceOnEmptyScene(hubChoice, state, storyProse)) continue;
       const target = travelChipTarget(hubChoice)?.toLowerCase();
@@ -1342,7 +1342,7 @@ export function padChoicesToCount(
       }
     }
   }
-  if (merged.length < min) {
+  if (merged.length < n) {
     // First fallback pass: collect grounded choices from sceneSafeFallbacks
     const fallbacksRaw = sceneSafeFallbacks(state, storyProse, lastPlayerAction);
     const fallbacks: string[] = [];
@@ -1352,7 +1352,7 @@ export function padChoicesToCount(
     }
     let fallbacksAdded = 0;
     for (const extra of fallbacks) {
-      if (merged.length >= min) break;
+      if (merged.length >= n) break;
       if (fallbacksAdded >= fallbacks.length) break;
       if (!isChoiceGroundedInTurn(extra, storyProse, state)) continue;
       let dup = false;
@@ -1367,9 +1367,9 @@ export function padChoicesToCount(
         fallbacksAdded++;
       }
     }
-    if (merged.length < min && fallbacksAdded < fallbacks.length) {
+    if (merged.length < n && fallbacksAdded < fallbacks.length) {
       for (const extra of fallbacks) {
-        if (merged.length >= min) break;
+        if (merged.length >= n) break;
         if (inventsPresenceOnEmptyScene(extra, state, storyProse)) continue;
         let dup = false;
         for (let j = 0; j < merged.length; j++) {
@@ -1383,7 +1383,7 @@ export function padChoicesToCount(
     }
   }
   if (merged.length === 0) {
-    console.warn('[padChoicesToCount] All choices filtered - adding closed-universe fallback');
+    console.warn('[assembleEnginePads] All choices filtered - adding closed-universe fallback');
     merged.push(...closedUniverseFallbacks(state, excluded));
   }
   const keptMerged: string[] = [];
@@ -1400,7 +1400,7 @@ export function padChoicesToCount(
   let roadOwnsPad = false;
   if (!affordancesCoverGenerics(state)) {
     // Stance/path density may invent labels; keep only engine-backed chips (dead-chip contract).
-    const densed = applyStanceDensity(merged.slice(0, 4), state, storyProse, lastPlayerAction);
+    const densed = applyStanceDensity(merged, state, storyProse, lastPlayerAction);
     const legal: string[] = [];
     for (let i = 0; i < densed.length; i++) {
       const label = densed[i]!;
@@ -1408,7 +1408,7 @@ export function padChoicesToCount(
     }
     cappedEnd = legal;
     if (!cappedEnd.length) {
-      for (let i = 0; i < merged.length && cappedEnd.length < 4; i++) {
+      for (let i = 0; i < merged.length && cappedEnd.length < n; i++) {
         const label = sanitizeChoiceLabel(merged[i]!);
         if (label && isLegalEnginePad(label, state, storyProse)) cappedEnd.push(label);
       }
@@ -1480,7 +1480,7 @@ export function padChoicesToCount(
         if (!label || isFreeInputChip(label) || isWildsEngineChip(label)) continue;
         if (applyFillerCap && fillerOfferExhausted(state, label)) continue;
         if (!isLegalEnginePad(label, state, storyProse)) continue;
-        if (out.length >= 5) break;
+        if (out.length >= n + 1) break;
         pushUnique(out, seen, label);
       }
       cappedEnd = out;
@@ -1512,6 +1512,14 @@ export function padChoicesToCount(
   cappedEnd = sealPadUniverse(cappedEnd, state, excluded);
   // One count owner: finalOptions (exactly 4 LitRPG/RPG, 3 tabletop). No four-slot filler layer.
   cappedEnd = finalSceneOptions(state, cappedEnd);
+  // Free-input stays after the scene count (ActionBar hides them; Fate/engine chips keep Say/Do).
+  if (!roadOwnsPad) {
+    for (const free of [FREE_INPUT_SAY, FREE_INPUT_DO]) {
+      const label = sanitizeChoiceLabel(free);
+      if (!label) continue;
+      if (!cappedEnd.some((c) => c.toLowerCase() === label.toLowerCase())) cappedEnd.push(label);
+    }
+  }
   return cappedEnd;
 }
 
@@ -1598,7 +1606,7 @@ export async function resolvePipelineChoices(params: {
   // Two grounded options are enough — pad locally instead of another model call.
   if (dedupedFirstKept.length >= 2 || rawChoices.some((c) => looksLikeChoiceOffer(c))) {
     return {
-      choices: padChoicesToCount(dedupedFirstKept, state, storyProse, 3, lastPlayerAction),
+      choices: assembleEnginePads(dedupedFirstKept, state, storyProse, lastPlayerAction),
       regenerated: false,
       rejectedCount: firstPass.rejected.length,
     };
@@ -1618,15 +1626,14 @@ export async function resolvePipelineChoices(params: {
   try {
     const regenerated = regenerateChoices(state, loreCards, storyProse, settings, rejectedSummary);
     const secondPass = filterChoicesToTurnFacts(regenerated, storyProse, state, loreCards);
-    const merged = padChoicesToCount(
+    const merged = assembleEnginePads(
       restoreHarvestedOffers(
         rawChoices,
         Array.from(new Set([...secondPass.kept, ...firstPass.kept]))
       ),
       state,
       storyProse,
-      3,
-      lastPlayerAction
+            lastPlayerAction
     );
     if (merged.length >= 2) {
       return {
@@ -1642,12 +1649,11 @@ export async function resolvePipelineChoices(params: {
   }
 
   const fallbacks = sceneSafeFallbacks(state, storyProse, lastPlayerAction);
-  const merged = padChoicesToCount(
+  const merged = assembleEnginePads(
     restoreHarvestedOffers(rawChoices, Array.from(new Set([...firstPass.kept, ...fallbacks]))),
     state,
     storyProse,
-    3,
-    lastPlayerAction
+        lastPlayerAction
   );
   return {
     choices: merged,

@@ -48,6 +48,32 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
     expect(sceneOptionCount('dnd')).toBe(3);
   });
 
+  /** Property: for any mode + any candidate list length, finalSceneOptions length is exactly 4/4/3. */
+  it.each<[EngineMode, number]>([
+    ['litrpg', 4],
+    ['rpg', 4],
+    ['dnd', 3],
+  ])('property %s: any candidate length → exactly %i options', (mode, n) => {
+    const state = base(mode);
+    state.discoveredLocations = ['sp-hub-lowmarket', 'sp-hub-west-wall', 'sr-hub-nesscroft'];
+    state.sceneFacts = { ...emptySceneFacts(state.turn ?? 5), present: [] };
+    const pools = [
+      [],
+      ['Look around'],
+      ['Look around', 'Wait'],
+      ['Look around', 'Wait', 'Search the area'],
+      ['Look around', 'Wait', 'Search the area', 'Leave the scene', 'Travel toward West Wall'],
+      Array.from({ length: 12 }, (_, i) => `Inspect the crate mark ${i}`),
+    ];
+    for (const candidates of pools) {
+      const scene = finalSceneOptions(state, candidates);
+      expect(scene, `candidates=${candidates.length}`).toHaveLength(n);
+      for (const label of scene) {
+        expect(isSetupOption(state, label), label).toBe(false);
+      }
+    }
+  });
+
   it.each<[EngineMode, number]>([
     ['litrpg', 4],
     ['rpg', 4],
