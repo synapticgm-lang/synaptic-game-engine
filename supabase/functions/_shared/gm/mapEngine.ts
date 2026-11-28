@@ -638,8 +638,9 @@ function usableInteriorHere(name: string): boolean {
   return true;
 }
 
+/** Room label for harvest into a building plan — not a separate hub/place (Sump Court, Waystation). */
 function usableInteriorRoom(name: string): boolean {
-  return usableInteriorHere(name) && (isInteriorRoomName(name) || isInteriorPlace(name));
+  return usableInteriorHere(name) && isInteriorRoomName(name);
 }
 
 const MAX_ROOM_LABEL = 28;
@@ -1486,7 +1487,10 @@ export function dungeonHereLabel(dungeonName: string | undefined, nodeName: stri
   return `${title} — ${room}`;
 }
 
-/** Commit a legal graph-exit pad onto the dungeon node + HERE before the writer. */
+/**
+ * Commit a legal floor-plan exit onto the dungeon node + HERE before the writer.
+ * Street-map hub pins are other places (commitTravel owns them) — never nest as "Here — Hub".
+ */
 export function applyGraphExitTravel<T extends {
   activeDungeon?: ActiveDungeonState | null;
   currentLocation?: string;
@@ -1494,10 +1498,12 @@ export function applyGraphExitTravel<T extends {
   character?: Pick<Character, 'level' | 'skills'>;
 }>(state: T, raw: string): T {
   if (state.activeEncounter) return state;
-  const hit = matchGraphExitPad(state.activeDungeon, raw);
-  if (!hit || !state.activeDungeon) return state;
-  const updatedDungeon = moveToNode(state.activeDungeon, hit.nodeId, skillRanksOf(state.character));
-  if (updatedDungeon.currentNodeId === state.activeDungeon.currentNodeId) return state;
+  const dungeon = state.activeDungeon;
+  if (!dungeon || isStreetMap(dungeon)) return state;
+  const hit = matchGraphExitPad(dungeon, raw);
+  if (!hit) return state;
+  const updatedDungeon = moveToNode(dungeon, hit.nodeId, skillRanksOf(state.character));
+  if (updatedDungeon.currentNodeId === dungeon.currentNodeId) return state;
   const node = updatedDungeon.nodes.find((n) => n.id === updatedDungeon.currentNodeId);
   const placeName = node ? dungeonHereLabel(updatedDungeon.dungeonName, node.name) : hit.name;
   const facts = (state as { sceneFacts?: { roomProps?: PlaceProp[] } }).sceneFacts;

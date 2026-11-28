@@ -1068,13 +1068,16 @@ export function writerTravelFact(receipt: string): string | null {
   return dest ? `Arrived at ${dest}.${time}` : null;
 }
 /**
- * Plain Travel: → writer form, then every other receipt label the same way. Not inside "Extended Travel:" (q31-L4).
+ * Ledger receipts → book sentences (or drop). Travel: stays STATUS-only (`isBookForbiddenLedgerLine`);
+ * do not convert it into road/time book lines ("On the back streets…. It is now afternoon.") — those
+ * were painted as the page when the writer echoed ENGINE RESULT (fixV). Movement still lives on
+ * Moved-this-turn / withMoveDestination. Not inside "Extended Travel:" (q31-L4).
  * `subject` is the PC display name for Must-narrate → third-person past (T10R).
  * T10AJ — ledger labels convert (or drop) BEFORE cue convert so "Dungeon room:" never pastes when
  * Must narrate is also on the fact (cue path used to skip the dungeon converters).
  */
 export function writerEngineResult(fact: string, subject?: string): string {
-  let travel = (fact ?? '').replace(/(?<![A-Za-z])Travel: .*?\.(?=\s+[A-Z]|\s*$)/g, (m) => writerTravelFact(m) ?? m);
+  let travel = fact ?? '';
   // T10U — death beat is the death sentence only (no Check failure / Extended Travel chrome /
   // stray push-on travel sentence mixed into the book). SRD 5.2.1 Exhaustion 6 = death.
   if (/\bYou are dead\./i.test(travel)) {
