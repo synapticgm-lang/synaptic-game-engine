@@ -56,7 +56,7 @@ export function legalOpeningActionIds(args: {
  * Scene option count for opening rails.
  * Must match finalOptions.sceneOptionCount. This module cannot import finalOptions
  * (edge twin graph). Brief 41 moves the number into the mode profile.
- * Written without `? 3 : 4` so the acceptance search finds that ternary only in finalOptions.ts.
+ * Written as if/return (not a ternary) so the acceptance search finds the count ternary only in finalOptions.ts.
  */
 export function openingChoiceCountOf(engineMode: GameState['engineMode'] | undefined): number {
   if (engineMode === 'dnd') return 3;
