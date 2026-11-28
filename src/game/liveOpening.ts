@@ -6,7 +6,6 @@
  */
 import type { GameState, LogEntry, PlayerOption, Quest, Settings } from './types';
 import { openingInstanceOf, givenNameOf, escapeRe } from './openingInstance';
-import { tagOpeningOfferPads } from './openingOfferRecognize';
 import { beginTabletopCreation } from './tabletop/creationFlow';
 import {
   failedOpeningPads,
@@ -650,7 +649,13 @@ export function applySuccessfulLiveOpening(
       sceneWritten: true,
       sceneWriteError: undefined,
       sceneProse: clean,
-      offerPadKinds: tagOpeningOfferPads(state, pads),
+      // Brief 14 — kinds come from chip action ids, not a phrase recogniser.
+      offerPadKinds: chips
+        .filter((c) => c.actionId === 'opening:accept' || c.actionId === 'opening:refuse')
+        .map((c) => ({
+          label: c.label,
+          kind: (c.actionId === 'opening:accept' ? 'accept' : 'refuse') as 'accept' | 'refuse',
+        })),
     },
   };
 }
