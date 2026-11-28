@@ -1,10 +1,8 @@
-import { registerWriterIntroductions } from './writerIntroductions';
-import { applyCollectedFacts, collectTurnTimelineFacts, leavePlaceVisit, tag } from './timeline';
+
+
 /**
- * Headless Fate autoplay — Seedable Fate's Pick + GM path with wardens.
- * Ship A: mirrors client commit (callGm → runWarden → structural → choices → prose)
- * without React UI / memorable art / comic jobs.
- *
+ * Headless Fate autoplay — seedable Fate's Pick + New Game setup.
+ * Brief 16: each turn is resolveTurnHeadless (same resolveTurn as live play).
  * Capacity: enableAutoplayTestLab() so Free week-cap never stops the run.
  */
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -15,42 +13,29 @@ import {
   actionFamily,
   chipProgressScore,
   chipProgressWeights,
-  creditCommittedProgress,
-  creditFillerOffers,
-  nudgeIfStuck,
-  recordCirclingTurn,
   storyChip,
   turnProgress,
 } from './choiceRanking';
-import { applyRememberedThreatPick, parkedThreatHere } from './placeThreats';
-import { applyPlayPhaseAfterHp, deathQuestReceipt } from './playPhase';
-import { carryDeathSaves } from './rules/death';
-import { pathToFileURL } from 'node:url';
-import { buildContextPrompt as buildClientContextPrompt } from './systemPrompt';
+import { applyRememberedThreatPick } from './placeThreats';
+
+
+
+
 import {
   getCampaignBibleById,
   getCampaignBiblesByEngineMode,
   formatCampaignStoryName,
-  isNsfwCampaign,
   type CampaignBible,
 } from '@/data/campaigns';
-import { callGm, callGmCheck, callGmRepair } from './aiService';
-import { renderRepairRequest } from './gmSideRequests';
-import { beginGmCaptureTurn, describeCapturedInput } from './gmCaptureContext';
+
+
 import {
-  captureTurnEngineFacts,
-  repairParentExtra,
   setTrainLogFileAppend,
   setTrainLogSession,
-  withTrainLogJob,
 } from './trainLog';
-import {
-  clauseCheckerVerdicts,
-  type ClauseCheckRecord,
-} from './clauseCheck';
-import { applyFactGate, isUnsureFactCheckEnabled, makeUnsureFactChecker } from './factGate';
-import { fileKeptRoomProps } from './roomProps';
-import { narratesPcInThirdPerson, pcPov } from './narrativePov';
+
+
+
 import {
   enableAutoplayWriter,
   getAutoplayWriterOverride,
@@ -58,16 +43,12 @@ import {
   type AutoplayWriterKind,
 } from './autoplayWriter';
 import { rowProvenance, TRAINING_SEATS, type RowProvenance, type TrainingSeat } from './modelIds';
-import { buildResolutionUserPayload, isUnresolvedActionNarrative, unresolvedActionReason } from './actionResolution';
-import { validateActionHard } from './actionValidation';
+
+
 import { seedStateFromCampaignBible, applyCampaignCharacter } from './campaignSeed';
 import { ensureCampaignContract } from './campaignContract';
-import {
-  padChoicesToCount,
-  resolvePipelineChoices,
-  normalizeStoryCorpus,
-} from './choicePipeline';
-import { postFilterGmOutput } from './contentPostFilter';
+
+
 import { FREE_INPUT_DO, FREE_INPUT_SAY } from './sceneAffordances';
 import {
   consecutiveTravelFamilyPicks,
@@ -80,16 +61,7 @@ import { isCrowdFillerToken, speakablePresentPeople } from './chromeAuthority';
 import { createDefaultSettings, createInitialState, fitKitToHousing } from './defaults';
 /** AI agent goal modes for guided autoplay. */
 export type AiAgentMode = 'default' | 'maxlevel' | 'storyfollower' | 'completionist';
-import {
-  classifyTurnFailure,
-  gmProxyTimeoutMsForState,
-  isDnsResolutionFailure,
-  shouldAutoRetryTurn,
-  TURN_TRANSPORT_DNS_PAUSE_MS,
-  TURN_TRANSPORT_MAX_AUTO_RETRIES,
-  transportRetryBackoffMs,
-} from './errorRepairWarden';
-import { applyFactLocks } from './factLocks';
+
 import { fatePickPool, mulberry32, pickWeightedChoice, type Rng } from './fatePick';
 import { systemPromptPad } from './rules/abilityPoints';
 import { classOfferPad } from './rules/characterClass';
@@ -108,21 +80,15 @@ import {
   type SystemPersonalityId,
 } from './gmVoiceProfile';
 import { withUpdatedHookArc } from './hookArc';
-import { mediatePlayerInput } from './inputMediation';
+
 import { readWellbeing } from './wellbeing';
-import { groundPlayerAction, parsePlayerIntent } from './intentParser';
+
+
+
+
+
 import {
-  buildTurnLog,
-  diceRollsFromReceipts,
-  sliceState as sliceStateForTurnLog,
-} from './turnLog';
-import { debugLogger } from './debugLogger';
-import { scanAndScrubLeaks } from './leakScanner';
-import { ensureTurnProse, stripResidualMechanicTags } from './narrativeSanitize';
-import {
-  applyOpeningAnswer,
   ensureSealedOpeningBag,
-  isAloneArrivalOpening,
   isAloneArrivalPick,
   pendingRequiredCovers,
   resolveOpeningHookPick,
@@ -130,23 +96,14 @@ import {
   resolveOpeningPrompts,
   resolveOpeningRegistrar,
   seedCoverAnswers,
-  shouldStitchOpeningContinue,
-  hallTalkTopics,
 } from './openingEstablishment';
-import { headlessOpeningContinueTurn } from './liveDrive';
-import {
-  buildFailedStorytellerPage,
-  isStorytellerRetryChip,
-  STORYTELLER_RETRY_MESSAGE,
-} from './liveOpening';
+
 import { applyCommittedNarrative, seedOpeningSceneFacts } from './sceneFacts';
 import { seedHookLockFromPickedHook } from './hookLock';
-import { enforceCameraOnProse, enforceCameraOnState, resolveNextLocation } from './travelAuthority';
-import { syncSheetToMovedHere } from './locationMemory';
+
+
 import { applyOpeningContract, ensureStarterLookCharacter, stitchOpeningScene } from './openingStitch';
 import {
-  authoredPageText,
-  authoredStartPage,
   ensurePyoaSpine,
   initUmbraSpine,
   isAuthoredPyoaBook,
@@ -156,112 +113,70 @@ import { seedStoryPlaces } from './storyDataBoundary';
 import {
   seedOutdoorHubPlaces,
   hubsForBible,
-  matchHub,
-  hubsForBibleId,
   hubLinkedQuestCount,
 } from './outdoorHubs';
-import { applyWriterNewPlaces, ensurePlaceOnMap, newPlacesFromWriterPayload } from './placeRegistry';
-import { openTalkQuestCard, spokenLines } from './settlementQuestCards';
-import { resolveHubArrival, hubBeatAwardKey } from './hubEncounters';
-import { applyPresenceFacts, applyPresentTrimOnTravel } from './presentAuthority';
-import { placeQuestGivers, presentNpcRecords, seedOpeningCastLocations } from './npcRecords';
+import { ensurePlaceOnMap } from './placeRegistry';
+
+
+
+import {
+  placeQuestGivers,
+  seedOpeningCastLocations,
+} from './npcRecords';
 import { starterArrival } from './questGiver';
-import {
-  clearVignetteOnHubLeave,
-  hubBeatContactIfPresent,
-  openVignetteFromHubBeat,
-} from './vignetteLock';
+
 import { seedWorldMapPlaces } from './worldMapAuthority';
-import { maybeRevealFromLocation } from './worldAtlas';
-import { harvestNarrativePeople, scrubInventedGeography } from './narrativeHarvest';
-import { applySocialLedgerTurn } from './npcMemory';
-import { advanceSceneLedger, stampSceneLedger } from './sceneLedger';
-import { maybeAutoCloseDungeon } from './dungeonLifecycle';
+
+
+
+
+
+
+
 import {
-  extractUpdates,
-  parseActionTags,
-  stripActionTags,
-  stripChoiceList,
-  eventsToQuestUpdates,
-} from './parser';
-import { scrubOfficialPlaceholder } from './narrativeScrub';
-import { countTurnReceipts, countRunReceipts, type ReceiptCounts } from './receiptTelemetry';
+  countRunReceipts,
+  type ReceiptCounts,
+} from './receiptTelemetry';
 import type { RunManifest } from './runManifest';
 import { BUILD_ID, BUILD_STAMP } from './runManifest';
-import { applySandboxXpAwards } from './sandboxXp';
-import {
-  appendSystemNotices,
-  checkSystemOffered,
-  openSystemNotices,
-  unopenedSystemNotices,
-} from './systemNoticeInbox';
-import { usesSystemNoticeChip } from './systemNotice';
-import { applyCharacterXpGain, characterXpGainBetween } from './characterXp';
-import {
-  applyGovernanceCommit,
-  applyGovernanceToProse,
-  filterGovernanceChoices,
-  processMetaInput,
-} from './qualityGovernance';
-import { writerWordsGuard } from './writerWords';
-import {
-  commitTalkStageAfterTurn,
-  runArcDirectorBeforeGm,
-  formatArcDirectorMandateBlock,
-  formatArcStatusReceipts,
-  preserveArcQuestProgress,
-  xpGainVoiceAside,
-  type ArcDirectorResult,
-} from './arcDirector';
-import { applyQuestAddProposals, ensureQuestFloor } from './questGenerator';
-import { planSceneThreads } from './openThreads';
-import { applyHostilePresentLeave } from './npcMemory';
-import { carryLimitOn, resolveInspirationReroll, withHouseRules } from './rules/houseRules';
-import { bookBodyAfterWriterMiss, handedRefs, isDroughtStubProse, isLastGmReprint, isUnaskedCombatClose, ledgerActionStitch, pageWhenClauseWithheld, readerFlags } from './completedEventPacket';
-import { prepareWriterInputWithTownsfolk } from './townsfolk';
-import { applyGraphExitTravel } from './mapEngine';
-import { maybeEnterInteriorDungeon } from './enterInterior';
-import { advanceDungeonCard } from './dungeonCard';
-import { tokenLineVerdicts } from './tokenProse';
-import { runWriterTurnWithFightRetry, sealPostWriterProse, writerTurnIssues, type WriterTurnRetryResult } from './writerTurn';
-import { drainWriterRawIssues, drainWriterUsage } from './gmProxy';
+
+
+
+import { characterXpGainBetween } from './characterXp';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 import {
   classifyResponsePath,
-  formatTalkWriterFacing,
   tallyResponsePaths,
   type ResponsePath,
   type WriterOutcome,
 } from './talkEnvelope';
+
+
+
 import {
-  composeFreeMudTurn,
-  formatMicroFlavorPrompt,
-  mudDisplayBody,
-  shouldSkipMicroFlavor,
-  shouldUseSilentMudTurn,
-  type FreeMudTurn,
-} from './freeMudPresentation';
-import {
-  applyCombatClearTag,
-  consumeTagTriggerOnInput,
-} from './tagTrigger';
-import { applyOpeningOfferChoice } from './openingOffer';
-import {
-  applyOpeningRiteTurn,
   ensureOpeningRite,
   openingRiteAcceptChip,
   pickQuestProfileChoice,
 } from './openingRite';
-import { beatCommitFromReceipts, validateProseAgainstBeat } from './beatCommit';
-import {
-  attachSealedManifest,
-  buildSealedManifest,
-  formatSealedManifestBlock,
-  clearEngineRecoveryStreak,
-} from './sealedManifest';
+
+
 import { hashCanonicalState } from './replayHash';
-import { commitTurnRecord } from './stateTx';
 import { validateEvalRun, type EvalHarnessResult } from './evalHarness';
-import { playerInputGateBlock } from './choiceCompiler';
+
 import {
   isGatherPad,
   isHuntPad,
@@ -269,46 +184,44 @@ import {
   isOutdoorRestPad,
   SEEK_FIGHT_CHIP,
 } from './rules/wildlifeConfig';
-import { equipFromInput } from './gearEquip';
+
 
 /** Chip-pick profile: random (default), quest (pinned rite / A2 chip), hunt-gather (XP-D1 OPEN5 wilds loop). */
 export type FatePlayerProfile = 'random' | 'quest' | 'hunt-gather';
-import { filterSystemLogForEngine, reconcileXpStatusLines } from './systemLog';
-import { beatFingerprint, isSameBeat, isNearClone, buildBeatNoveltyRetryBlock, beatSimilarity } from './beatFingerprint';
+
 import {
-  playerAsksRepeat,
-  playerAsksContinuation,
-  recentGmBeatTexts,
-  shouldRetryUnaskedCollage,
-} from './semanticLoopDetector';
-import { enforcePerspective } from './perspectiveWarden';
-import { buildPlayTranscript, buildStoryReviewExport, buildNarrationOnlyStoryExport, commitOfferedTurn, resolveOfferedChoices, withOfferedChoices } from './playTranscript';
-import { dropAbsentListenerChips, peopleHere } from './chipLegality';
+  beatFingerprint,
+  beatSimilarity,
+} from './beatFingerprint';
+
+
+import {
+  buildPlayTranscript,
+  buildStoryReviewExport,
+  buildNarrationOnlyStoryExport,
+  resolveOfferedChoices,
+  withOfferedChoices,
+} from './playTranscript';
+import { peopleHere } from './chipLegality';
 import { withLitrpgSystemWindow } from './litrpgSystemWindow';
-import { scrubFalseArrivalWhenHere } from './proseWarden';
-import { ensureEncounterSpawnPreface } from './combatAuthority';
-import { engineResultFact } from './engineResult';
-import { applyStoryRpgTurn, romanceAllowed, stepOriginCreation } from './storyRpgProgress';
-import { originPad } from './rules/rpgOrigin';
-import { applyTabletopQuestTurn } from './tabletopQuestProgress';
+
+
+
+
+
+
 import { isDying } from './tabletop/roundFight';
-import { roundCombatChips } from './tabletop/combatChips';
-import { resolveEngineFight } from './engineFight';
-import { runTurnSpine } from './turnSpine';
-import { resolveShopChip } from './shopChips';
-import { runFastForward } from './fastForward';
+
+
+
+
+
 import { shapeLiveTurnPad } from './playerOptions';
-import { encounterBlocksTravel, settleParleyAfterProse } from './encounterTerminalFsm';
-import { classifyBeatCommit, isBlockedPaint, notesForCommittedBody, repairRejectedBeat, sentenceRejectedInDraft } from './beatCommitGate';
-import { scrubOneCameraFight } from './oneCameraFight';
-import {
-  chipWouldMarch,
-  commitTravel,
-  pinClockTimeOfDay,
-  roadDeathBookProse,
-  travelEngineLines,
-  travelOutcome,
-} from './travelJourney';
+import { resolveTurnHeadless } from './resolveTurn';
+
+
+
+import { chipWouldMarch } from './travelJourney';
 import {
   AUTO_CAMP_EXHAUSTION,
   autoplayMayConfirmPushOn,
@@ -319,19 +232,13 @@ import {
 import { readabilityGatePass } from './readabilityGate';
 import { checkPlayerTurn, type TurnCheck, type TurnCheckKind } from './turnCheck';
 import { checkTurnInvariants, type InvariantViolation } from './invariants/turnInvariants';
-import { grantLevelSkills } from './skillGates';
-import { compactTrafficGist } from './openingPointerCard';
-import {
-  syncQuestsFromPlay,
-  questsLockedDuringOpening,
-  revealQuestsFromHubLinks,
-  applyBiomeSaneQuestSites,
-  revealLocalStarterQuest,
-} from './questPlay';
+
+
+import { revealLocalStarterQuest } from './questPlay';
 import { hookCtxFromState, withMatchedLitRpgSpine } from '@/data/quests/litrpgMainSpines';
-import { touchPlaceVisit } from './places';
-import { buildTurnMandate } from './sceneFocus';
-import { applyStructuralEvents } from './structuralEvents';
+
+
+
 import {
   disableAutoplayTestLab,
   enableAutoplayTestLab,
@@ -339,11 +246,11 @@ import {
 } from './testLab';
 import type { EngineMode, GameState, LogEntry, Settings } from './types';
 export type { EngineMode };
-import { runWarden } from './warden';
+
 import { emptyWorldLedger } from './worldSim';
 import { storyStartTextTurnsForTier } from './capacityLedger';
 import { setActiveSubscriptionTier } from './subscriptionTiers';
-import { storyHasBody } from './parser';
+
 export type FateMode = 'fate' | 'first-pad';
 export type FateAutoplayCliOpts = {
   turns: number;
@@ -714,8 +621,6 @@ export function matrixBudgetLines(turnsPerRun: number, comboCount?: number): str
   for (const c of full) {
     byMode.set(c.engineMode, (byMode.get(c.engineMode) ?? 0) + 1);
   }
-  const minMin = Math.round((n * turnsPerRun * 45) / 60);
-  const maxMin = Math.round((n * turnsPerRun * 75) / 60);
   const runs12hOptimistic = Math.floor((12 * 60) / Math.max(1, (turnsPerRun * 45) / 60));
   const runs12hPessimistic = Math.floor((12 * 60) / Math.max(1, (turnsPerRun * 75) / 60));
   const m40 = buildBalancedMatrix40();
@@ -724,7 +629,7 @@ export function matrixBudgetLines(turnsPerRun: number, comboCount?: number): str
   return [
     `Full Launch cartesian: ${full.length} combos (mode × premade × narrator; blank skipped).`,
     ...[...byMode.entries()].map(([m, c]) => `  - ${m}: ${c}`),
-    `At N=${turnsPerRun}: full cartesian ≈ ${Math.round((full.length * turnsPerRun * 45) / 60)}–${Math.round((full.length * turnsPerRun * 75) / 60)} min.`,
+    `At N=${turnsPerRun}: full cartesian ≈ ${Math.round((n * turnsPerRun * 45) / 60)}–${Math.round((n * turnsPerRun * 75) / 60)} min.`,
     `Balanced matrix-40: ${m40.combos.length} runs → ≈ ${m40Min}–${m40Max} min (~${(m40Min / 60).toFixed(1)}–${(m40Max / 60).toFixed(1)} h) at 45–75s/turn.`,
     `12h sequential ≈ ${runs12hPessimistic}–${runs12hOptimistic} runs of N=${turnsPerRun}.`,
     ...m40.notes.map((line) => `  note: ${line}`),
@@ -1321,88 +1226,10 @@ function pickChipAvoidingLethalRepeat(
 }
 function isFreeInputish(c: string): boolean {
   return /^(?:say something|do something else)/i.test((c ?? '').trim());
-}const writerPromptSink: { dir?: string; turn: number } = { turn: 0 };
-async function saveWriterPrompt(state: GameState, payload: string): Promise<void> {
-  if (!writerPromptSink.dir) return;
-  let body: string;
-  try {
-    const edgePath = pathToFileURL(
-      join(process.cwd(), 'supabase', 'functions', '_shared', 'gm', 'masterPrompt.ts')
-    ).href;
-    const edge = (await import(/* @vite-ignore */ edgePath)) as {
-      buildContextPrompt: (s: GameState, input: string, lore: unknown[]) => string;
-    };
-    body = `# source: edge _shared/gm\n${edge.buildContextPrompt(state, payload, [])}`;
-  } catch {
-    body = `# source: client (edge import failed)\n${buildClientContextPrompt(state, payload, [])}`;
-  }
-  const nn = String(writerPromptSink.turn).padStart(2, '0');
-  writeFileSync(join(writerPromptSink.dir, `turn-${nn}.txt`), body + '\n');
 }
-/** 28l — writer HTTP calls and time spent in them, reset at the start of each headless turn. */
-const writerCallMeter = { calls: 0, ms: 0 };
-async function callGmWithRetries(
-  state: GameState,
-  payload: string,
-  settings: Settings
-): Promise<{
-  text: string;
-  systemLog: string[];
-  transportRetries: number;
-  failKind?: string;
-  dnsFailure?: boolean;
-}> {
-  let lastErr: unknown;
-  let transportRetries = 0;
-  let sawDns = false;
-  const timeoutMs = gmProxyTimeoutMsForState(state, {
-    writerTier: settings.subscriptionTier === 'mid' || settings.subscriptionTier === 'high'
-      ? settings.subscriptionTier
-      : 'free',
-  });
-  for (let attempt = 0; attempt <= TURN_TRANSPORT_MAX_AUTO_RETRIES; attempt++) {
-    const callStarted = Date.now();
-    writerCallMeter.calls += 1;
-    try {
-      await saveWriterPrompt(state, payload);
-      const result = await callGm(state, payload, settings, [], undefined, undefined, timeoutMs).finally(() => {
-        writerCallMeter.ms += Date.now() - callStarted;
-      });
-      return {
-        text: result.text ?? '',
-        systemLog: result.systemLog ?? [],
-        transportRetries,
-      };
-    } catch (err) {
-      lastErr = err;
-      const kind = classifyTurnFailure(err);
-      if (isDnsResolutionFailure(err)) sawDns = true;
-      if (!shouldAutoRetryTurn(kind) || attempt >= TURN_TRANSPORT_MAX_AUTO_RETRIES) {
-        return {
-          text: '',
-          systemLog: [],
-          transportRetries,
-          failKind: kind,
-          dnsFailure: sawDns || isDnsResolutionFailure(err),
-        };
-      }
-      transportRetries = attempt + 1;
-      const pauseMs = isDnsResolutionFailure(err)
-        ? TURN_TRANSPORT_DNS_PAUSE_MS
-        : transportRetryBackoffMs(attempt, kind);
-      await new Promise((r) => setTimeout(r, pauseMs));
-    }
-  }
-  return {
-    text: '',
-    systemLog: [],
-    transportRetries,
-    failKind: classifyTurnFailure(lastErr),
-    dnsFailure: sawDns || isDnsResolutionFailure(lastErr),
-  };
-}
+const writerPromptSink: { dir?: string; turn: number } = { turn: 0 };
 /**
- * One headless turn: Fate pick → callGm → runWarden → structural → choice pad → prose wardens.
+ * One headless turn: Fate pick (input driver) then the shared resolveTurn (brief 16 / D1).
  */
 export async function headlessFateTurn(
   state: GameState,
@@ -1421,25 +1248,12 @@ export async function headlessFateTurn(
   }
 ): Promise<{ state: GameState; telemetry: TurnTelemetry }> {
   const started = Date.now();
-  const priorStateForGear: GameState = {
-    ...state,
-    inventory: (state.inventory ?? []).map((item) => ({ ...item })),
-  };
   const startedAt = new Date(started).toISOString();
-  writerCallMeter.calls = 0;
-  writerCallMeter.ms = 0;
-  drainWriterRawIssues();
-  drainWriterUsage();
-  // M1 — state slice before the turn mutates (TurnLog.diff).
-  const turnLogBefore = sliceStateForTurnLog(state);
-  // q45-OCD3: record the pad the player saw this turn (not the post-commit next pad).
   const offeredPadAtStart = state.offeredPad;
-  const offeredChipsAtStart = offeredPadAtStart?.chips;
   const sceneOffered = shapeLiveTurnPad(
     state,
     offeredPadAtStart?.choices?.length ? offeredPadAtStart.choices : resolveOfferedChoices(state),
   );
-  // Setup chips stay on the System row (not the scene pad); pick from systemPromptPad when open.
   const offered = fatePickPool(sceneOffered, systemPromptPad(state, classOfferPad(state))?.chips);
   const fatePick =
     meta.playerInputOverride?.trim()
@@ -1461,1532 +1275,19 @@ export async function headlessFateTurn(
               )
             ).pick
           ).pick;
-  let playerInput = fatePick;
-  // Brief 06 — Try again after a story writer miss re-sends the same act once (click-only).
-  if (isStorytellerRetryChip(playerInput) && state.pendingWriterRetry?.act) {
-    const act = state.pendingWriterRetry.act;
-    state = {
-      ...state,
-      pendingWriterRetry: null,
-      log: (state.log ?? []).filter((e) => e.content !== STORYTELLER_RETRY_MESSAGE),
-    };
-    playerInput = act;
-  }
-  let repairNote: string | undefined;
-  const mediated = mediatePlayerInput(playerInput);
-  if (mediated.action === 'block') {
-    playerInput = 'Look around';
-    repairNote = 'input_blocked→Look around';
-  } else {
-    playerInput = mediated.text;
-  }
-  const displayLine = playerInput;
-  // Training capture: automated run — the picked line and the pad it came from (data only).
-  // turnNo null: the engine may advance state.turn before the writer call; one headless turn runs at a time.
-  beginGmCaptureTurn({ turnNo: null, input: describeCapturedInput(fatePick, state, true), resolvedAction: playerInput });
-  const lastGm = [...state.log].reverse().find((e) => e.role === 'gm')?.content ?? '';
-  const hard = validateActionHard(playerInput, state, lastGm);
-  // T10O — free text is never rejected: keep the typed line even when the hard gate notes a miss.
-  // Live useGame still shows a repair banner for true missing USE; Fate must not collapse to Look around
-  // (that painted done: observe and erased kick / nail / map / speech). Soft rewrite still applies.
-  if (!hard.valid) {
-    if (hard.rewritten && hard.rewritten !== playerInput) {
-      playerInput = hard.rewritten;
-      repairNote = (repairNote ? `${repairNote}; ` : '') + `hard_gate_rewrite→${playerInput}`;
-    } else {
-      repairNote =
-        (repairNote ? `${repairNote}; ` : '')
-        + `hard_gate_kept (${(hard.violations[0] ?? 'unsupported').slice(0, 80)})`;
-    }
-  }
-  // A chip no longer on the pad is not the action the writer is told. The engine still runs the
-  // resolved line; the packet's PLAYER line is the grounded action (gm-facing would put the chip back).
-  const onPad = offered.some((c) => c.trim().toLowerCase() === playerInput.trim().toLowerCase());
-  let writerAction = playerInput;
-  if (!onPad && (parsePlayerIntent(playerInput, state).kind === 'attack' || parsePlayerIntent(playerInput, state).kind === 'search' || parsePlayerIntent(playerInput, state).kind === 'use_item')) {
-    const grounded = groundPlayerAction(playerInput, state);
-    if (grounded.rewritten && grounded.text && grounded.text !== playerInput) {
-      writerAction = grounded.text;
-      repairNote = (repairNote ? `${repairNote}; ` : '') + 'stale_chip';
-    }
-  }
-  // 17g — page 1 / unlocked-name covers stitch. After sceneWritten + locked name, writer owns
-  // hall / Look / Wait / inspect. First already-told who/want/refuse still stitches.
-  if (shouldStitchOpeningContinue(state, playerInput)) {
-    const next = await headlessOpeningContinueTurn(state, playerInput);
-    const ended = Date.now();
-    return {
-      state: next.state,
-      telemetry: {
-        turn: next.state.turn,
-        startedAt,
-        endedAt: new Date(ended).toISOString(),
-        durationMs: ended - started,
-        bibleId: meta.bibleId,
-        engineMode: state.engineMode,
-        personalityId: meta.personalityId,
-        seed: meta.seed,
-        fatePick,
-        offeredChoices: next.offeredChoices,
-        offeredChoiceIds: next.offeredChoices.map((_, i) => `choice-${next.state.turn}-${i}`),
-        playerInput,
-        gmText: next.gmText,
-        systemLog: [],
-        questUnlocks: [],
-        itemsEquipped: [],
-        itemsUsed: [],
-        loopFlags: { officialCount: 0, atmosphereRepeat: false, strangerCount: 0 },
-        transportRetries: 0,
-        repairNote: (repairNote ? `${repairNote}; ` : '') + 'hall_talk_stitch',
-        responsePath: classifyResponsePath({
-          state,
-          playerInput,
-          subscriptionTier: settings.subscriptionTier,
-        }),
-      },
-    };
-  }
-  // T10W — origin chip / named pick holds the clock (session-zero). Free text continues below.
-  {
-    const originStep = stepOriginCreation(state, playerInput);
-    if (originStep) {
-      // FOURSLOT2 — snapshot the origin pad the player actually saw (not the post-settle scene pad).
-      const seenOriginPad = originPad(state) ?? offered;
-      const nextState = commitOfferedTurn({ ...originStep.state, offeredPad: null });
-      const ended = Date.now();
-      return {
-        state: nextState,
-        telemetry: {
-          turn: nextState.turn,
-          startedAt,
-          endedAt: new Date(ended).toISOString(),
-          durationMs: ended - started,
-          bibleId: meta.bibleId,
-          engineMode: state.engineMode,
-          personalityId: meta.personalityId,
-          seed: meta.seed,
-          fatePick,
-          offeredChoices: seenOriginPad,
-          offeredChoiceIds: seenOriginPad.map((_, i) => `choice-${nextState.turn}-${i}`),
-          playerInput,
-          gmText: originStep.receipts.join('\n'),
-          systemLog: originStep.receipts,
-          questUnlocks: [],
-          itemsEquipped: [],
-          itemsUsed: [],
-          loopFlags: { officialCount: 0, atmosphereRepeat: false, strangerCount: 0 },
-          transportRetries: 0,
-          repairNote: (repairNote ? `${repairNote}; ` : '') + 'origin_creation_step',
-          responsePath: classifyResponsePath({
-            state,
-            playerInput,
-            subscriptionTier: settings.subscriptionTier,
-          }),
-        },
-      };
-    }
-  }
-  if (state.openingEstablishment && !meta.dryRun) {
-    const stepped = await applyOpeningAnswer(state, playerInput);
-    state = { ...stepped.state, pendingGeneratedOpening: false };
-  }
-  const govInputState = processMetaInput(state, playerInput).state;
-  let arcState = withHouseRules(govInputState, settings);
-  const gate = playerInputGateBlock(arcState, playerInput);
-  arcState = gate.state;
-  // XP-D1 OPEN5 — typed "I put on / equip X" obeys the equip level rule (same owner as live useGame).
-  {
-    const equip = equipFromInput(arcState, playerInput);
-    if (equip?.ok) arcState = equip.state;
-    else if (equip?.blockedLine) repairNote = `${repairNote ? `${repairNote}; ` : ''}Gear: ${equip.blockedLine}`;
-  }
-  // q76b / q77c — dry-run / stress: stub writer; fights + typed go through engine (not the writer).
-  // Death saves stay on the usesRoundCombat path inside resolveEngineFight (main behaviour).
-  if (meta.dryRun) {
-    let arcStatusReceipts: string[] = [];
-    let engineFact = '';
-    const dyingTurn = isDying(govInputState);
-    const hereBeforeMove = arcState.currentLocation ?? '';
-    let fightHandled = false;
-    // T10RC3 — pending/parked Director threats must resolve (Face the threat), not only live activeEncounter.
-    if (
-      dyingTurn
-      || arcState.activeEncounter
-      || !!arcState.sceneFacts?.pendingEncounter
-      || !!arcState.pendingFirstFight
-      || !!parkedThreatHere(arcState)
-    ) {
-      const fight = resolveEngineFight(arcState, playerInput);
-      if (fight) {
-        fightHandled = true;
-        arcState = fight.state;
-        arcStatusReceipts = [...arcStatusReceipts, ...fight.receipts];
-        engineFact = fight.facts || engineFact;
-      }
-    }
-    // Typed free text: engine handling or visible refusal. Skip when the fight resolver already answered.
-    // While dying after a fight answer, still record speech events (talk/protest) for the writer slot.
-    if (!fightHandled) {
-      // M3 — same spine as live / full Fate (never rejects free text).
-      const typed = runTurnSpine(arcState, playerInput);
-      arcState = typed.state;
-      for (let i = 0; i < typed.receipts.length; i++) {
-        const line = typed.receipts[i]!;
-        if (line && !arcStatusReceipts.includes(line)) arcStatusReceipts.push(line);
-      }
-      if (typed.engineResult) engineFact = typed.engineResult;
-    } else if (dyingTurn || isDying(arcState)) {
-      const intent = parsePlayerIntent(playerInput, arcState);
-      if (intent.kind === 'talk' || intent.kind === 'refuse') {
-        const typed = runTurnSpine(arcState, playerInput);
-        arcState = typed.state;
-        for (let i = 0; i < typed.receipts.length; i++) {
-          const line = typed.receipts[i]!;
-          if (line && !arcStatusReceipts.includes(line)) arcStatusReceipts.push(line);
-        }
-      }
-    }
-    if (arcState.openingEstablishment?.complete) {
-      const arc = runArcDirectorBeforeGm(arcState, playerInput);
-      arcState = arc.state;
-      for (const line of formatArcStatusReceipts(arc)) {
-        if (line && !arcStatusReceipts.includes(line)) arcStatusReceipts.push(line);
-      }
-    }
-    {
-      const offerTurn = applyOpeningOfferChoice(arcState, playerInput);
-      arcState = offerTurn.state;
-      for (const line of offerTurn.receipts) {
-        if (line && !arcStatusReceipts.includes(line)) arcStatusReceipts.push(line);
-      }
-      const riteTurn = applyOpeningRiteTurn(arcState, playerInput);
-      arcState = riteTurn.state;
-      for (const line of riteTurn.receipts) {
-        if (line && !arcStatusReceipts.includes(line)) arcStatusReceipts.push(line);
-      }
-    }
-    const skipTo = playerInput.match(/^skip ahead to\s+(.+?)\.?$/i)?.[1]?.trim();
-    const fast = !dyingTurn && !isDying(arcState) && skipTo
-      ? runFastForward(arcState, { destination: skipTo, maxTurns: 6 })
-      : null;
-    const fastMoved = !!(fast && !fast.refused);
-    if (fastMoved && fast) {
-      arcState = fast.state;
-      for (const line of fast.receipts) {
-        if (line && !arcStatusReceipts.includes(line)) arcStatusReceipts.push(line);
-      }
-    }
-    const graphMoved = dyingTurn || isDying(arcState) || fastMoved ? arcState : applyGraphExitTravel(arcState, playerInput);
-    const travelCommit = dyingTurn || isDying(arcState) || fastMoved || graphMoved !== arcState ? null : commitTravel(arcState, playerInput);
-    arcState = travelCommit?.state ?? graphMoved;
-    if (travelCommit?.receipt) arcStatusReceipts = [...arcStatusReceipts, travelCommit.receipt, ...(travelCommit.extra ?? [])];
-    arcState = syncSheetToMovedHere(arcState, state.currentLocation);
-    if (!dyingTurn && !isDying(arcState)) {
-      arcState = maybeEnterInteriorDungeon(arcState, playerInput);
-      const dungeonTurn = advanceDungeonCard(arcState, playerInput, arcStatusReceipts);
-      arcState = dungeonTurn.state;
-      for (const line of dungeonTurn.receipts) {
-        if (line && !arcStatusReceipts.includes(line)) arcStatusReceipts.push(line);
-      }
-      const storyTurn = applyStoryRpgTurn(arcState, playerInput, { romance: romanceAllowed(settings) });
-      arcState = storyTurn.state;
-      for (const line of storyTurn.receipts) {
-        if (line && !arcStatusReceipts.includes(line)) arcStatusReceipts.push(line);
-      }
-      const tabletopTurn = applyTabletopQuestTurn(arcState, playerInput, hereBeforeMove);
-      arcState = tabletopTurn.state;
-      for (const line of [...tabletopTurn.receipts, ...(tabletopTurn.facts ?? [])]) {
-        if (line && !arcStatusReceipts.includes(line)) arcStatusReceipts.push(line);
-      }
-      const shopTurn = resolveShopChip(arcState, playerInput);
-      if (shopTurn) {
-        arcState = shopTurn.state;
-        for (const line of [...shopTurn.receipts, ...shopTurn.facts]) {
-          if (line && !arcStatusReceipts.includes(line)) arcStatusReceipts.push(line);
-        }
-      }
-    }
-    if (arcState.currentLocation && arcState.currentLocation !== hereBeforeMove) {
-      arcState = applyPresentTrimOnTravel(arcState, hereBeforeMove, arcState.currentLocation);
-      arcState = ensurePlaceOnMap(arcState, arcState.currentLocation, hereBeforeMove);
-    }
-    // T10DIR-fix — dry-run must reach the director (planSceneThreads / nudgeIfStuck), not skip past it.
-    // Same owners as the live path below; stub writer still paints the beat (no paid AI).
-    if (arcState.openingEstablishment?.complete !== false) {
-      arcState = planSceneThreads(arcState, playerInput);
-      if (arcState.sceneFacts?.stallWorldFact) {
-        const sw = arcState.sceneFacts.stallWorldFact;
-        if (!arcStatusReceipts.includes(sw)) arcStatusReceipts = [...arcStatusReceipts, sw];
-      }
-      if (arcState.sceneFacts?.stallProgressReceipt) {
-        const sp = arcState.sceneFacts.stallProgressReceipt;
-        if (!arcStatusReceipts.includes(sp)) arcStatusReceipts = [...arcStatusReceipts, sp];
-        arcState = {
-          ...arcState,
-          sceneFacts: { ...arcState.sceneFacts, stallProgressReceipt: undefined },
-        };
-      }
-    }
-    arcState = recordCirclingTurn(arcState, playerInput, arcStatusReceipts, state);
-    {
-      const nudge = nudgeIfStuck(arcState);
-      arcState = nudge.state;
-      arcStatusReceipts = [...arcStatusReceipts, ...nudge.receipts];
-    }
-    const nextTurn = state.turn + 1;
-    arcState = applyPlayPhaseAfterHp(arcState, arcState.character?.hp ?? 0, nextTurn);
-    // Visible engine answer for stress typed-answered: put fact in systemLog (not a partial completedEvent).
-    if (engineFact && !arcStatusReceipts.some((r) => r === engineFact)) {
-      arcStatusReceipts = [...arcStatusReceipts, engineFact];
-    }
-    const here = (arcState.currentLocation ?? 'here').trim() || 'here';
-    const who = peopleHere(arcState)[0];
-    const act = String(displayLine ?? '').trim() || 'Look around';
-    const stallNote = (arcState.sceneFacts?.stallWorldFact ?? '').trim();
-    // Include turn + need so the LOOP STOP same-GM-line rule does not fire on the dry stub
-    // (T10DIR-fix asserts the 5-turn no-progress rule, not stub-line identity).
-    const need = arcState.directorPlan?.need ?? 'none';
-    const stubGm = who
-      ? `T${nextTurn} at ${here}, you ${act}. The scene held (${need}). ${who} answered from where they stood.${stallNote ? ` ${stallNote}` : ''}`
-      : `T${nextTurn} at ${here}, you ${act}. The scene held (${need}).${stallNote ? ` ${stallNote}` : ''}`;
-    const playerEntry: LogEntry = { id: uid(), turn: state.turn, role: 'player', content: displayLine, timestamp: Date.now() };
-    const gmBase: LogEntry = {
-      id: uid(), turn: nextTurn, role: 'gm', content: stubGm, timestamp: Date.now(),
-      systemLog: ['Dry run — stub writer, no GM call', ...arcStatusReceipts].slice(0, 12),
-    };
-    const prevLog = arcState.log ?? state.log;
-    // Director chip policy (travel-to-here / ping-pong / prefer plan chips) on the next pad.
-    const { applyDirectorChipPolicy, travelDestFromChip } = await import('./director');
-    let nextChoices = applyDirectorChipPolicy(arcState, resolveOfferedChoices(arcState), {
-      recentChips: (arcState.log ?? [])
-        .filter((e) => e.role === 'player')
-        .slice(-6)
-        .map((e) => String(e.content ?? '')),
-      inFight: !!arcState.activeEncounter,
-    });
-    // When a stall development is live, put a concrete next-step chip first so first-pad
-    // can act before LOOP STOP (T10RC3: injection alone is not progress).
-    // T10RC5 — Face engages parked foes; mid-round Attack owns the pad; dying → death saves.
-    {
-      const { engineThreatHere, facesThreatChipAllowed } = await import('./director');
-      const dying = isDying(arcState);
-      const faceOk = facesThreatChipAllowed(arcState);
-      const threat = !dying && !!engineThreatHere(arcState);
-      const recent = (arcState.circling?.recentPlaces ?? []).map((p) =>
-        p.replace(/\s+/g, ' ').trim().toLowerCase(),
-      );
-      const travelChip = threat
-        ? undefined
-        : (arcState.directorPlan?.chips ?? []).find((c) => travelDestFromChip(c.label));
-      const dest = travelChip ? travelDestFromChip(travelChip.label) : null;
-      const destKey = (dest ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
-      const bounce = !!destKey && recent.some((p) => p === destKey || p.includes(destKey) || destKey.includes(p));
-      const actChip = (arcState.directorPlan?.chips ?? []).find((c) =>
-        /^(?:Accept|Answer|Face|Follow up)/i.test(c.label),
-      );
-      const planChip = dying || (threat && !faceOk)
-        ? undefined
-        : faceOk
-          ? (actChip || (arcState.directorPlan?.chips ?? []).find((c) => /^Face the threat$/i.test(c.label)))
-          : ((!bounce && travelChip) || actChip || travelChip);
-      if (planChip && (arcState.sceneFacts?.stallWorldFact || (arcState.directorPlan?.need ?? 'none') !== 'none')) {
-        nextChoices = [planChip.label, ...nextChoices.filter((c) => c !== planChip.label)];
-      }
-      if (dying || !faceOk) {
-        nextChoices = nextChoices.filter((c) => !/^Face the threat$/i.test(c));
-      } else if (faceOk) {
-        const face = nextChoices.find((c) => /^Face the threat$/i.test(c)) ?? 'Face the threat';
-        nextChoices = [face, ...nextChoices.filter((c) => !/^Face the threat$/i.test(c) && !travelDestFromChip(c))];
-      }
-      // Mid-round / dying: legal fight chips must lead (Face strip must not leave an empty pad).
-      // Pads are for the NEXT turn — refresh pcEconomy so Action chips are not empty after this round spent them.
-      if (dying || (arcState.activeEncounter && arcState.roundCombat)) {
-        const rc = arcState.roundCombat;
-        const padState = rc
-          ? {
-              ...arcState,
-              roundCombat: {
-                ...rc,
-                pcEconomy: {
-                  actionAvailable: true,
-                  bonusAvailable: true,
-                  movementFt: rc.pcEconomy?.movementFt ?? 30,
-                  reactionAvailable: true,
-                },
-              },
-            }
-          : arcState;
-        let round = roundCombatChips(padState) ?? [];
-        if (dying && !round.some((c) => /stabilis/i.test(c))) {
-          const who =
-            peopleHere(arcState)[0]
-            || (arcState.npcMemories ?? []).find((m) => (m.npcName ?? '').trim())?.npcName
-            || null;
-          if (who) round = [`Ask ${who} to stabilise you`, ...round];
-        }
-        if (round.length) {
-          const rest = nextChoices.filter((c) => !round.includes(c) && !/^Face the threat$/i.test(c));
-          // T10RC5 — ally stabilise before Fight for breath (first-pad survival on tabletop).
-          const stab = dying ? round.find((c) => /stabilis/i.test(c)) : undefined;
-          const ordered = stab ? [stab, ...round.filter((c) => c !== stab)] : round;
-          nextChoices = [...ordered, ...rest];
-        }
-      }
-      // T10RC5 — dnd first-pad: when stalling without progress, prefer non-bounce Travel
-      // (Inn↔Church yo-yo is not movedOn progress → LOOP STOP).
-      const stuck = Math.max(0, (arcState.turn ?? 0) - (arcState.circling?.lastProgressTurn ?? 0));
-      if (arcState.engineMode === 'dnd' && stuck >= 2 && !isDying(arcState) && !arcState.activeEncounter) {
-        let recent = (arcState.circling?.recentPlaces ?? []).map((p) =>
-          p.replace(/\s+/g, ' ').trim().toLowerCase(),
-        );
-        const isFresh = (c: string) => {
-          const d = travelDestFromChip(c);
-          if (!d) return false;
-          const key = d.replace(/\s+/g, ' ').trim().toLowerCase();
-          return !recent.some((p) => p === key || p.includes(key) || key.includes(p));
-        };
-        let travel = nextChoices.find(isFresh);
-        // All hubs already recent — shrink the bounce window so the next Travel can count as movedOn.
-        if (!travel && (arcState.circling?.recentPlaces?.length ?? 0) > 1) {
-          const here = (arcState.currentLocation ?? '').replace(/\s+/g, ' ').trim();
-          arcState = {
-            ...arcState,
-            circling: {
-              ...arcState.circling!,
-              recentPlaces: here ? [here] : (arcState.circling!.recentPlaces ?? []).slice(-1),
-            },
-          };
-          recent = (arcState.circling?.recentPlaces ?? []).map((p) =>
-            p.replace(/\s+/g, ' ').trim().toLowerCase(),
-          );
-          travel = nextChoices.find(isFresh) ?? nextChoices.find((c) => travelDestFromChip(c));
-        } else if (!travel) {
-          travel = nextChoices.find((c) => travelDestFromChip(c));
-        }
-        if (travel) nextChoices = [travel, ...nextChoices.filter((c) => c !== travel)];
-      }
-    }
-    nextChoices = shapeLiveTurnPad(arcState, nextChoices);
-    const midBase: GameState = { ...arcState, turn: nextTurn, log: [...prevLog, playerEntry, gmBase] };
-    const gm: LogEntry = { ...gmBase, offeredChoices: nextChoices };
-    // Same pad commit as live play (useGame): stamp chips, four-slot, replay hash.
-    const next = commitOfferedTurn({
-      ...midBase,
-      log: [...prevLog, playerEntry, gm],
-      choices: nextChoices,
-    }, gm.id);
-    const ended = Date.now();
-    const choiceIds: string[] = [];
-    for (let i = 0; i < offered.length; i++) choiceIds.push(`choice-${next.turn}-${i}`);
-    return {
-      state: next,
-      telemetry: {
-        turn: next.turn, startedAt, endedAt: new Date(ended).toISOString(), durationMs: ended - started,
-        bibleId: meta.bibleId, engineMode: state.engineMode, personalityId: meta.personalityId, seed: meta.seed,
-        fatePick, offeredChoices: offered, offeredChoiceIds: choiceIds, playerInput, gmText: stubGm,
-        systemLog: gm.systemLog ?? [], questUnlocks: [], itemsEquipped: [], itemsUsed: [],
-        loopFlags: { officialCount: 0, atmosphereRepeat: false, strangerCount: 0 },
-        transportRetries: 0, repairNote, dryRun: true,
-        responsePath: classifyResponsePath({ state, playerInput, subscriptionTier: settings.subscriptionTier }),
-      },
-    };
-  }
-  let arcBlock = '';
-  let arcStatusReceipts: string[] = [];
-  let arcResult: ArcDirectorResult | undefined;
-  let sealedManifestBlock = '';
-  if (arcState.openingEstablishment?.complete) {
-    const arc = runArcDirectorBeforeGm(arcState, playerInput);
-    arcResult = arc;
-    arcState = arc.state;
-    arcBlock = formatArcDirectorMandateBlock(arc);
-    arcStatusReceipts = formatArcStatusReceipts(arc);
-    const manifest = buildSealedManifest(arcState, playerInput, arc);
-    arcState = attachSealedManifest(arcState, manifest);
-    sealedManifestBlock = formatSealedManifestBlock(manifest);
-    // OPT-2 — fill open-quest floor from the record before the writer.
-    {
-      const floor = ensureQuestFloor(arcState);
-      arcState = floor.state;
-      if (floor.notes.length) arcStatusReceipts = [...arcStatusReceipts, ...floor.notes];
-    }
-    // TT-T1 — open-thread list + bring at least one forward into this scene.
-    arcState = planSceneThreads(arcState, playerInput);
-    if (arcState.sceneFacts?.stallWorldFact) {
-      const sw = arcState.sceneFacts.stallWorldFact;
-      if (!arcStatusReceipts.includes(sw)) arcStatusReceipts = [...arcStatusReceipts, sw];
-    }
-    if (arcState.sceneFacts?.stallProgressReceipt) {
-      const sp = arcState.sceneFacts.stallProgressReceipt;
-      if (!arcStatusReceipts.includes(sp)) arcStatusReceipts = [...arcStatusReceipts, sp];
-      arcState = {
-        ...arcState,
-        sceneFacts: { ...arcState.sceneFacts, stallProgressReceipt: undefined },
-      };
-    }
-  }
-  // 08c Tag & Trigger — consume claim pad before packet/writer.
-  {
-    const claimed = consumeTagTriggerOnInput(arcState, playerInput);
-    if (claimed.receipt) {
-      arcState = claimed.state;
-      arcStatusReceipts = [...arcStatusReceipts, claimed.receipt];
-    }
-  }
-  const offerTurn = applyOpeningOfferChoice(arcState, playerInput);
-  arcState = offerTurn.state;
-  arcStatusReceipts = [...arcStatusReceipts, ...offerTurn.receipts];
-  {
-    const riteTurn = applyOpeningRiteTurn(arcState, playerInput);
-    arcState = riteTurn.state;
-    arcStatusReceipts = [...arcStatusReceipts, ...riteTurn.receipts];
-  }
-  const arcXp = (arcResult?.xpAwards ?? []).reduce((n, a) => n + (a.amount ?? 0), 0);
-  const dyingTurn = isDying(govInputState);
-  const hereBeforeMove = arcState.currentLocation ?? '';
-  const skipTo = playerInput.match(/^skip ahead to\s+(.+?)\.?$/i)?.[1]?.trim();
-  const fast = !dyingTurn && skipTo ? runFastForward(arcState, { destination: skipTo, maxTurns: 6 }) : null;
-  const fastMoved = !!(fast && !fast.refused);
-  if (fastMoved && fast) {
-    arcState = fast.state;
-    arcStatusReceipts = [...arcStatusReceipts, ...fast.receipts];
-  }
-  const graphMoved = dyingTurn || fastMoved ? arcState : applyGraphExitTravel(arcState, playerInput);
-  const travelCommit = dyingTurn || fastMoved || graphMoved !== arcState ? null : commitTravel(arcState, playerInput);
-  arcState = travelCommit?.state ?? graphMoved;
-  if (travelCommit?.receipt) arcStatusReceipts = [...arcStatusReceipts, travelCommit.receipt, ...(travelCommit.extra ?? [])];
-  arcState = syncSheetToMovedHere(arcState, state.currentLocation);
-  // 28g — harness parity with useGame: 'Enter …' at a dungeon site opens the interior dungeon.
-  if (!dyingTurn) arcState = maybeEnterInteriorDungeon(arcState, playerInput);
-  // 28i — dungeon card turn: room facts, room actions (move/search/open), foes, loot, dungeon XP.
-  const dungeonTurn = dyingTurn
-    ? { state: arcState, receipts: [] as string[] }
-    : advanceDungeonCard(arcState, playerInput, arcResult?.systemReceipts ?? []);
-  arcState = dungeonTurn.state;
-  arcStatusReceipts = [...arcStatusReceipts, ...dungeonTurn.receipts];
-  const storyTurn = dyingTurn
-    ? { state: arcState, receipts: [] as string[] }
-    : applyStoryRpgTurn(arcState, playerInput, { romance: romanceAllowed(settings) });
-  arcState = storyTurn.state;
-  arcStatusReceipts = [...arcStatusReceipts, ...storyTurn.receipts];
-  const tabletopTurn = dyingTurn
-    ? { state: arcState, receipts: [] as string[] }
-    : applyTabletopQuestTurn(arcState, playerInput, state.currentLocation ?? '');
-  arcState = tabletopTurn.state;
-  arcStatusReceipts = [...arcStatusReceipts, ...tabletopTurn.receipts];
-  // TT-H1: Inspiration reroll chip (CheckResultRecord die).
-  const inspirationTurn = resolveInspirationReroll(arcState, playerInput);
-  if (inspirationTurn) {
-    arcState = inspirationTurn.state;
-    arcStatusReceipts = [...arcStatusReceipts, ...inspirationTurn.receipts];
-  }
-  // OPT-6: headless resolves shop chips through the same resolveShopChip as live play.
-  const shopTurn = dyingTurn ? null : resolveShopChip(arcState, playerInput);
-  if (shopTurn) {
-    arcState = shopTurn.state;
-    arcStatusReceipts = [...arcStatusReceipts, ...shopTurn.receipts];
-  }
-  // 28j — anti-circling: record this turn, then a nudge from engine facts after 3 turns with no progress.
-  arcState = recordCirclingTurn(arcState, playerInput, [...(arcResult?.systemReceipts ?? []), ...arcStatusReceipts], state);
-  const nudge = nudgeIfStuck(arcState);
-  arcState = nudge.state;
-  const circlingRecorded = arcState;
-  arcStatusReceipts = [...arcStatusReceipts, ...nudge.receipts];
-  for (const n of nudge.notes) console.info(`[anti-circling] ${n}`);
-  if (arcState.currentLocation && arcState.currentLocation !== hereBeforeMove) {
-    arcState = applyPresentTrimOnTravel(arcState, hereBeforeMove, arcState.currentLocation);
-    // q50-MAP2 — arrival at a place with no record (or seed stub without exits).
-    arcState = ensurePlaceOnMap(arcState, arcState.currentLocation, hereBeforeMove);
-  }
-  // M3 — one turn spine (read → resolve with economy → commit) shared with live useGame.
-  const spine = runTurnSpine(arcState, playerInput);
-  arcState = spine.state;
-  const typedRead = spine;
-  for (let i = 0; i < spine.receipts.length; i++) {
-    const line = spine.receipts[i]!;
-    if (line && !arcStatusReceipts.includes(line)) arcStatusReceipts.push(line);
-  }
-  // 28g — the engine's resolved result for this action is a required fact for the writer and the warden.
-  const engineFact = engineResultFact([
-    ...(arcResult?.systemReceipts ?? []),
-    ...(arcResult?.fightFacts ? [arcResult.fightFacts] : []),
-    ...offerTurn.receipts,
-    ...dungeonTurn.receipts,
-    ...storyTurn.receipts,
-    ...(tabletopTurn.facts ?? []),
-    ...(shopTurn?.facts ?? []),
-    ...nudge.receipts,
-    ...(travelCommit ? travelEngineLines(travelCommit) : []),
-    ...(spine.engineResult ? [spine.engineResult] : []),
-  ], arcState.engineMode);
-  const readerStepResults = spine.readerStepResults.map((s) => ({
-    tried: s.tried,
-    done: s.done,
-    reason: s.reason,
-  }));
-  const preparedEvent = prepareWriterInputWithTownsfolk(arcState, writerAction, {
-    xp: arcXp,
-    engineResult: engineFact,
-    readerStepResults: readerStepResults.length ? readerStepResults : undefined,
-    travel: travelOutcome(travelCommit, hereBeforeMove, arcState),
-    reader: readerFlags(settings),
-    priorState: priorStateForGear,
-  });
-  arcState = preparedEvent.state;
-  const frozenEngineFacts = captureTurnEngineFacts(arcState);
-  const useMud = shouldUseSilentMudTurn({
-    subscriptionTier: settings.subscriptionTier,
-    openingComplete: arcState.openingEstablishment?.complete === true,
-    playerInput,
-  });
-  let mudTurn: FreeMudTurn | null = null;
-  const intent = parsePlayerIntent(playerInput, state);
-  const turnMandate = buildTurnMandate(playerInput, intent, state, playerInput);
-  const deterministicBlock = `
---- DETERMINISTIC GAME ENGINE STATE (MANDATORY) ---
-Character: ${state.character.name} (Lvl ${state.character.level})
-HP: ${state.character.hp}/${state.character.maxHp}
-Location: ${state.currentLocation}
-OUTCOME FOR THIS ACTION: Narrate consequences of the player action. Story first.
-Do NOT print dice notation or CODE ENFORCED.
--------------------------------------------------
-`;
-  const silentMud = useMud && shouldSkipMicroFlavor();
-  const payload = useMud
-    ? (silentMud ? '' : formatMicroFlavorPrompt(preparedEvent.packet))
-    : formatTalkWriterFacing(preparedEvent.packet, arcState, { perspective: settings.perspective });
-  // 08d Silent Engine — receipts only; never call DeepSeek for micro-flavor.
-  const authoredBook = isAuthoredPyoaBook(arcState.campaignBibleId);
-  const authoredBeat = authoredBook
-    ? (authoredPageText(arcState) || authoredStartPage()).trim()
-    : '';
-  const gmResult = authoredBook
-    ? { text: authoredBeat, systemLog: [] as string[], transportRetries: 0 }
-    : silentMud
-      ? { text: '', systemLog: [] as string[], transportRetries: 0 }
-      : await callGmWithRetries(arcState, payload, settings);
-  let error: string | undefined;
-  let gmText = gmResult.text;
-  // q50-MAP2 — structured newPlaces only (never prose). Validate + register before accept.
-  arcState = applyWriterNewPlaces(arcState, newPlacesFromWriterPayload(gmResult.text));
-  let gmSystemLog = gmResult.systemLog ?? [];
-  let transportRetries = gmResult.transportRetries;
-  let renderFallbackUsed = false;
-  const writerRawHead = gmText.replace(/\s+/g, ' ').trim().slice(0, 600) || undefined;
-  const tokenVerdicts = arcState.completedEvent && gmText.trim()
-    ? tokenLineVerdicts(gmText, arcState, arcState.completedEvent)
-    : undefined;
-  // 29z8 — one writer pass: the first draft is the beat; code checks are logged, never re-asked.
-  let writerTurn: WriterTurnRetryResult | null = null;
-  let clauseCheckRecords: ClauseCheckRecord[] = [];
-  const stageTrace: { stage: string; text: string }[] = [];
-  const traceStage = (stage: string, text: string) => {
-    if (stageTrace[stageTrace.length - 1]?.text !== text) stageTrace.push({ stage, text });
-  };
-  const writerPacket = arcState.completedEvent ?? preparedEvent.packet;
-  if (!useMud && !authoredBook && writerPacket) {
-    writerTurn = await runWriterTurnWithFightRetry({
-      firstRaw: gmResult.text,
-      packet: writerPacket,
-      check: { state: arcState, playerInput, intent, engineFact, previousGm: '' },
-      rewrite: async (problem) => {
-        return withTrainLogJob(
-          'rewrite',
-          async () => {
-            const again = await callGmWithRetries(arcState, `${payload}\n\n${problem}`, settings);
-            transportRetries += again.transportRetries;
-            return again.text;
-          },
-          { engine_facts: frozenEngineFacts, engine_facts_provenance: 'packet' }
-        );
-      },
-      repair: async (request) => {
-        const started = Date.now();
-        writerCallMeter.calls += 1;
-        const requestText = renderRepairRequest(request);
-        const draftMatch = requestText.match(/Sentence:\s*"([\s\S]*?)"\n/);
-        const flagMatch = requestText.match(/Problem:\s*(.+)/);
-        const factMatch = requestText.match(/Engine fact:\s*([\s\S]*)$/);
-        try {
-          return await withTrainLogJob(
-            'repair',
-            async () => callGmRepair(arcState, request, settings),
-            repairParentExtra({
-              engine_facts: frozenEngineFacts,
-              engine_facts_provenance: 'packet',
-              draft: draftMatch?.[1] ?? null,
-              flagged_error: flagMatch?.[1]?.trim() ?? null,
-              correct_fact: factMatch?.[1]?.trim() ?? null,
-              repair_pass: 1,
-            })
-          );
-        } finally {
-          writerCallMeter.ms += Date.now() - started;
-        }
-      },
-    });
-    for (const r of writerTurn.repairs ?? []) {
-      if (r.bug) console.warn(`[writer] sentence repair bug — ${r.bug}: "${r.sentence.slice(0, 120)}"`);
-    }
-    if (writerTurn.answerRepair?.bug) console.warn(`[writer] answer repair bug — ${writerTurn.answerRepair.bug}`);
-    if (writerTurn.fightRetry) console.info(`[writer] settled fight left out — ${writerTurn.fightRetry}`);
-    if (writerTurn.draftRetry) console.info(`[writer] blocking draft — ${writerTurn.draftRetry}`);
-    traceStage('render', writerTurn.firstDraft);
-    if (writerTurn.fightDraft) traceStage(writerTurn.draftRetry ? 'draft-rewrite' : 'fight-rewrite', writerTurn.fightDraft);
-    traceStage('finishCommittedProse+spoken', writerTurn.prose);
-    gmText = writerTurn.prose;
-    if (writerTurn.combatLog) gmSystemLog = [...gmSystemLog, writerTurn.combatLog];
-    if ((writerTurn.path === 'json' || writerTurn.path === 'json-partial') && writerTurn.refs?.length && arcState.completedEvent) {
-      arcState = {
-        ...arcState,
-        completedEvent: { ...arcState.completedEvent, tokenRefs: writerTurn.refs },
-      };
-    }
-    // Code verdicts decide every span. A model runs only for UNSURE, and only when SGM_UNSURE_FACT_CHECK=on.
-    {
-      const sheet = arcState.completedEvent?.factSheet ?? writerPacket.factSheet;
-      const draft = gmText;
-      if (sheet && draft.trim()) {
-        const unsureOn = isUnsureFactCheckEnabled();
-        const gate = await applyFactGate({
-          prose: draft,
-          sheet,
-          pcName: arcState.character?.name,
-          allowNames: writerPacket.allowlist,
-          recentProse: recentGmBeatTexts(arcState),
-          thirdPerson: narratesPcInThirdPerson(pcPov(arcState.character, settings.perspective)),
-          factCheckEnabled: false,
-          unsureCheckEnabled: unsureOn,
-          unsureCheck: unsureOn
-            ? makeUnsureFactChecker(sheet, (payload) => callGmCheck(arcState, payload, settings))
-            : undefined,
-        });
-        if (gate.objectNotes.length) arcState = fileKeptRoomProps(arcState, gate.objectNotes);
-        if (gate.withheld) {
-          // Brief 06 — clause withhold is empty (no canned page); miss stays empty for honest fail.
-          gmText = pageWhenClauseWithheld(arcState, writerPacket, playerInput);
-          clauseCheckRecords = [];
-          renderFallbackUsed = !!gmText.trim();
-        } else {
-          gmText = sealPostWriterProse(arcState, gate.prose, playerInput).prose;
-          clauseCheckRecords = [];
-        }
-      }
-    }
-  }
-  if (useMud) {
-    // Free MUD: receipt is primary; Silent Engine never invents a flavor quote.
-    mudTurn = composeFreeMudTurn(preparedEvent.packet, {
-      arcReceipts: arcStatusReceipts,
-      flavorRaw: silentMud ? '' : gmResult.text,
-      gold: arcState.gold,
-      silent: silentMud,
-    });
-    arcState = applyCombatClearTag(arcState, preparedEvent.packet);
-    gmText = mudTurn.content.trim() || mudDisplayBody(mudTurn);
-    gmSystemLog = [...mudTurn.receiptLines];
-    if (!silentMud && (gmResult.failKind === 'auth' || gmResult.dnsFailure)) {
-      error = `GM empty/fail (${gmResult.dnsFailure ? 'network_dns' : gmResult.failKind ?? 'empty'})`;
-    }
-    arcState = clearEngineRecoveryStreak(arcState);
-  }
-  {
-    const lastGmRow = [...(arcState.log ?? [])].reverse().find((e) => e.role === 'gm')?.content ?? '';
-    if (!useMud && !gmText.trim()) {
-      const painted = bookBodyAfterWriterMiss(arcState, preparedEvent.packet, playerInput, gmText);
-      if (painted.prose && !isDroughtStubProse(painted.prose) && !isLastGmReprint(painted.prose, lastGmRow)) {
-        gmText = painted.prose;
-        if (painted.status) gmSystemLog = [...gmSystemLog, painted.status];
-      }
-    }
-    // T10AQ — Exhaustion-6 / road death: the book page is the death sentence (roll + why), never a CAST beat.
-    const deathPage = roadDeathBookProse(arcState);
-    if (!useMud && deathPage && !/\bYou are dead\./i.test(gmText)) {
-      gmText = deathPage;
-      renderFallbackUsed = true;
-    }
-  }
-  // Brief 06 / H11 — writer miss → one owner Try again page (no sealed deterministic fallback).
-  // 08c Free MUD: receipt-only turns are valid — never hard-fail on empty flavor.
-  if (!useMud && !gmText.trim()) {
-    const failLabel = gmResult.dnsFailure
-      ? 'network_dns'
-      : gmResult.failKind === 'rate_limit'
-        ? 'rate_limit'
-        : gmResult.failKind
-          ? gmResult.failKind
-          : 'empty';
-    error = `GM empty/fail (${failLabel})`;
-    const page = buildFailedStorytellerPage(state, { pendingAct: playerInput });
-    const ended = Date.now();
-    return {
-      state: page.state,
-      telemetry: {
-        turn: page.state.turn,
-        startedAt,
-        endedAt: new Date(ended).toISOString(),
-        durationMs: ended - started,
-        bibleId: meta.bibleId,
-        engineMode: state.engineMode,
-        personalityId: meta.personalityId,
-        seed: meta.seed,
-        fatePick,
-        offeredChoices: page.offeredChoices,
-        offeredChoiceIds: page.offeredChoices.map((_, i) => `choice-${page.state.turn}-${i}`),
-        playerInput,
-        gmText: page.prose,
-        systemLog: [...gmSystemLog, 'Writer miss — honest Try again (no state advance)'],
-        questUnlocks: [],
-        itemsEquipped: [],
-        itemsUsed: [],
-        loopFlags: { officialCount: 0, atmosphereRepeat: false, strangerCount: 0 },
-        error,
-        failKind: gmResult.dnsFailure
-          ? 'network_dns'
-          : gmResult.failKind ?? 'empty',
-        transportRetries,
-        dnsFailure: gmResult.dnsFailure === true,
-        renderFallbackUsed: false,
-        responsePath: classifyResponsePath({
-          state: page.state,
-          playerInput,
-          subscriptionTier: settings.subscriptionTier,
-        }),
-      },
-    };
-  }
-  arcState = clearEngineRecoveryStreak(arcState);
-  const askedRepeat = playerAsksRepeat(playerInput);
-  let usedPacketStitch = false;
-  const tokenPath: string | undefined = writerTurn?.path;
-  const retryTokenVerdicts: string[] | undefined = undefined;
-  let rejectedWriterText: string | undefined;
-  let rejectedReason: string | undefined;
-  if (writerTurn?.repairs?.length) {
-    rejectedWriterText = writerTurn.repairs.map((r) => r.sentence).join(' ').replace(/\s+/g, ' ').trim().slice(0, 300) || undefined;
-    rejectedReason = [...new Set(writerTurn.repairs.map((r) => r.flag))].join(' | ').slice(0, 300);
-  }
-  let blockedPaintReason: string | undefined;
-  const words = writerWordsGuard(
-    !!writerTurn && !renderFallbackUsed && gmText === writerTurn.prose,
-    (s, draft) => sentenceRejectedInDraft(arcState, s, draft, playerInput)
-  );
-  const rawEvents = parseActionTags(gmText);
-  const warden = await runWarden(arcState, rawEvents, gmText, playerInput, intent, lastGm, engineFact);
-  // OPT-2 — writer quest-add binds to a generated quest or is dropped (`unbound quest`).
-  const questAddGate = applyQuestAddProposals(warden.events, arcState);
-  arcState = questAddGate.state;
-  if (questAddGate.notes.length) arcStatusReceipts = [...arcStatusReceipts, ...questAddGate.notes];
-  const events = questAddGate.events;
-  const narrativeSource = useMud ? gmText : words.step('runWarden', gmText, warden.scrubbedNarrative ?? gmText);
-  traceStage('runWarden', narrativeSource);
-  const structural = applyStructuralEvents(arcState, events, {
-    strictEncumbrance: carryLimitOn(arcState, settings),
-    playerInput,
-  });
-  let working = structural.state;
-  // T10AK — engine seal outside writerWordsGuard: destination + spoken reply after warden drops.
-  const sealedAfterWarden = useMud
-    ? { prose: narrativeSource }
-    : sealPostWriterProse(working, narrativeSource, playerInput);
-  if (!useMud && writerTurn) {
-    writerTurn = { ...writerTurn, prose: sealedAfterWarden.prose, spoken: sealedAfterWarden.spoken ?? writerTurn.spoken };
-  }
-  let cleanText = words.step(
-    'stripTags+choiceList',
-    sealedAfterWarden.prose,
-    stripResidualMechanicTags(stripChoiceList(stripActionTags(sealedAfterWarden.prose)))
-  );
-  traceStage('stripTags+choiceList', cleanText);
-  cleanText = postFilterGmOutput(cleanText, settings, {
-    nsfw: isNsfwCampaign(getCampaignBibleById(meta.bibleId)),
-  });
-  traceStage('postFilterGmOutput', cleanText);
-  cleanText = words.step('ensureTurnProse', cleanText, ensureTurnProse(cleanText, playerInput));
-  traceStage('ensureTurnProse', cleanText);
-  cleanText = words.step('applyFactLocks', cleanText, applyFactLocks(state, cleanText, playerInput));
-  traceStage('applyFactLocks', cleanText);
-  cleanText = words.step('enforcePerspective', cleanText, enforcePerspective(cleanText, settings, state.character.name));
-  traceStage('enforcePerspective', cleanText);
-  if (arcResult?.beatCommitted) {
-    validateProseAgainstBeat(
-      beatCommitFromReceipts({
-        type: arcResult.systemReceipts.some((r) => /^Encounter:/i.test(r))
-          ? 'combat'
-          : 'quest_stage',
-        receipts: arcResult.systemReceipts,
-        xpAwards: arcResult.xpAwards,
-      }),
-      cleanText
-    );
-  }
-  // M4 — proseWarden retired on Fate path; clause check already ran after the writer.
-  traceStage('clauseCheck', cleanText);
-  {
-    const prefaced = ensureEncounterSpawnPreface(working, cleanText);
-    cleanText = words.step('ensureEncounterSpawnPreface', cleanText, prefaced.prose);
-    traceStage('ensureEncounterSpawnPreface', cleanText);
-    working = prefaced.state;
-    arcStatusReceipts = [...arcStatusReceipts, ...prefaced.receipts];
-  }
-  let blockedPaint = isBlockedPaint(warden.notes, state, cleanText);
-  {
-    const settled = settleParleyAfterProse(working, cleanText, playerInput);
-    working = settled.state;
-    if (settled.xpAward && settled.xpAward.amount > 0 && !blockedPaint) {
-      const leveled = applyCharacterXpGain(working.character, settled.xpAward.amount);
-      working = {
-        ...working,
-        character: leveled.character,
-        systemLog: [
-          ...(working.systemLog ?? []),
-          ...settled.receipts,
-          `XP Gained: ${settled.xpAward.amount} (${settled.xpAward.reason})`,
-        ],
-      };
-    } else if (settled.receipts.length) {
-      working = {
-        ...working,
-        systemLog: [...(working.systemLog ?? []), ...settled.receipts],
-      };
-    }
-  }
-  cleanText = words.step('scrubOfficialPlaceholder', cleanText, scrubOfficialPlaceholder(cleanText, working));
-  traceStage('scrubOfficialPlaceholder', cleanText);
-  cleanText = words.step('scrubInventedGeography', cleanText, scrubInventedGeography(cleanText, working));
-  traceStage('scrubInventedGeography', cleanText);
-  const harvested = harvestNarrativePeople(working, cleanText, state.turn + 1, {
-    refs: writerTurn && (writerTurn.path === 'json' || writerTurn.path === 'json-partial') ? writerTurn.refs : undefined,
-    refEnum: writerPacket?.refEnum,
-  });
-  working = harvested.state;
-  working = {
-    ...working,
-    sceneFacts: applyCommittedNarrative(working, cleanText, state.turn + 1),
-  };
-  working = maybeRevealFromLocation(working, working.currentLocation);
-  working = maybeAutoCloseDungeon(working);
-  const leak = scanAndScrubLeaks(cleanText);
-  if (leak.notes.length) cleanText = words.step('scanAndScrubLeaks', cleanText, leak.clean);
-  traceStage('scanAndScrubLeaks', cleanText);
-  {
-    const govProse = applyGovernanceToProse(working, cleanText, playerInput);
-    cleanText = words.step('applyGovernanceToProse', cleanText, govProse.prose);
-    traceStage('applyGovernanceToProse', cleanText);
-    if (govProse.notes.length) warden.notes.push(...notesForCommittedBody(govProse.notes, cleanText === govProse.prose));
-  }
-  // 28l — a flagged beat stays the writer's prose (the one revision already ran); the flag only withholds XP.
-  if (blockedPaint || isBlockedPaint(warden.notes, state, cleanText)) {
-    blockedPaintReason = warden.notes.find((n) => /Narrative does not resolve|Collage reject|Commit gate/i.test(n)) ?? 'blocked paint';
-    if (!cleanText.trim()) {
-      cleanText = ledgerActionStitch(working, playerInput);
-      usedPacketStitch = true;
-      traceStage('ledgerActionStitch', cleanText);
-    }
-    blockedPaint = true;
-  }
-  const updates = extractUpdates(working, narrativeSource);
-  if (updates.character) {
-    const { xp: _x, xpToNext: _n, level: _l, hp: _h, maxHp: _mh, ...safeChar } = updates.character as Record<string, unknown>;
-    void _x; void _n; void _l; void _h; void _mh;
-    working = {
-      ...working,
-      character: { ...working.character, ...safeChar } as typeof working.character,
-    };
-  }
-  if (updates.currentLocation) {
-    working = {
-      ...working,
-      currentLocation: resolveNextLocation(working, { proposed: updates.currentLocation }),
-    };
-  }
-  // 29u — travel committed HERE before the writer (ground between, or the arrival); prose never moves it.
-  const fromLoc = state.currentLocation;
-  if (travelCommit?.handled && travelCommit.state.currentLocation) {
-    const here = resolveNextLocation(working, {
-      travelCommit,
-      proposed: travelCommit.state.currentLocation,
-    });
-    const hereBefore = working.currentLocation ?? fromLoc ?? '';
-    working = {
-      ...working,
-      currentLocation: here,
-      journey: travelCommit.state.journey ?? null,
-      worldHour: travelCommit.state.worldHour,
-      worldDay: travelCommit.state.worldDay,
-      roadDay: travelCommit.state.roadDay,
-      lastLongRestAt: travelCommit.state.lastLongRestAt,
-      daysWithoutFood: travelCommit.state.daysWithoutFood,
-      // T10AQ — Exhaustion-6 / road death must keep character from the travel commit.
-      character: travelCommit.state.character ?? working.character,
-      travelBeat: travelCommit.state.travelBeat ?? working.travelBeat,
-      sceneFacts: pinClockTimeOfDay(working.sceneFacts, travelCommit.state),
-      places: travelCommit.arrived
-        ? touchPlaceVisit(working.places ?? state.places ?? [], here, state.turn + 1, working)
-        : working.places,
-    };
-    // T10SM1 — deathSaves only via death.ts (carry from travel commit that already wrote through commitDeath).
-    working = carryDeathSaves(working, travelCommit.state);
-    if (hereBefore !== here) working = applyPresentTrimOnTravel(working, hereBefore, here);
-    working = syncSheetToMovedHere(working, fromLoc);
-  }
-  working = enforceCameraOnState(working, playerInput);
-  cleanText = words.step('enforceCameraOnProse', cleanText, enforceCameraOnProse(cleanText, working, playerInput, fromLoc));
-  traceStage('enforceCameraOnProse', cleanText);
-  cleanText = words.step('scrubOneCameraFight', cleanText, scrubOneCameraFight(cleanText, working, playerInput));
-  traceStage('scrubOneCameraFight', cleanText);
-  // 02g — prepend can land after the warden; strip mill / already-here arrivals once more.
-  cleanText = words.step(
-    'scrubFalseArrivalWhenHere',
-    cleanText,
-    scrubFalseArrivalWhenHere(cleanText, working.currentLocation, [], false, fromLoc)
-  );
-  traceStage('scrubFalseArrivalWhenHere', cleanText);
-  if (words.notes.length) warden.notes.push(...words.notes);
-  const pipeline = authoredBook
-    ? {
-        choices: spineChoiceLabels(ensurePyoaSpine(working)),
-        regenerated: false,
-        rejectedCount: 0,
-      }
-    : await resolvePipelineChoices({
-        gmText: narrativeSource,
-        state: working,
-        loreCards: [],
-        settings,
-        lastPlayerAction: playerInput,
-      });
-  const storyProse = normalizeStoryCorpus(cleanText);
-  let finalChoices = authoredBook
-    ? pipeline.choices
-    : padChoicesToCount(
-        pipeline.choices.length ? pipeline.choices : [],
-        working,
-        storyProse,
-        3,
-        playerInput
-      );
-  if (!authoredBook) {
-    const govChoices = filterGovernanceChoices(working, finalChoices, playerInput);
-    finalChoices = govChoices.choices;
-    if (govChoices.notes.length) warden.notes.push(...govChoices.notes);
-  } else {
-    const book = authoredPageText(working) || authoredBeat;
-    if (book) cleanText = book;
-    finalChoices = spineChoiceLabels(ensurePyoaSpine(working));
-  }
-  const nextTurn = state.turn + 1;
-  const questsBefore = [...(state.quests ?? [])];
-  let updatedQuests = preserveArcQuestProgress(
-    arcState.quests,
-    syncQuestsFromPlay(
-      eventsToQuestUpdates(events, working.quests ?? [], nextTurn),
-      gmSystemLog,
-      `${playerInput}\n${cleanText}\n${working.currentLocation ?? ''}\n${(working.sceneFacts?.present ?? []).join(' ')}`,
-      { locked: questsLockedDuringOpening(state) }
-    )
-  );
-  {
-    const heard = commitTalkStageAfterTurn(
-      { ...working, quests: updatedQuests, arcDirector: arcState.arcDirector, runManifest: arcState.runManifest },
-      writerTurn?.speech,
-      nextTurn,
-      playerInput
-    );
-    if (heard.receipts.length) {
-      updatedQuests = heard.state.quests ?? updatedQuests;
-      arcState = { ...arcState, arcDirector: heard.state.arcDirector, runManifest: heard.state.runManifest };
-      working = { ...working, stateTxLog: heard.state.stateTxLog };
-      arcStatusReceipts = [...arcStatusReceipts, ...heard.receipts];
-    }
-  }
-  // 29e — hub linkedQuestIds reveal on travel / location change (parity with useGame)
-  {
-    const traveled = travelCommit?.arrived === true;
-    const justArrived =
-      !!working.currentLocation &&
-      !!state.currentLocation &&
-      working.currentLocation !== state.currentLocation;
-    if (traveled || justArrived) {
-      working = applyPresentTrimOnTravel(
-        working,
-        state.currentLocation ?? '',
-        working.currentLocation ?? ''
-      );
-      const arrival = resolveHubArrival(
-        {
-          ...working,
-          places: working.places ?? state.places,
-          sandboxAwardKeys: working.sandboxAwardKeys ?? state.sandboxAwardKeys,
-        },
-        working.currentLocation
-      );
-      if (arrival) {
-        const keys = [...(working.sandboxAwardKeys ?? state.sandboxAwardKeys ?? [])];
-        const visitIdx = keys.filter((k) => k.startsWith('hub-beat:' + arrival.hub.id + ':')).length;
-        const beatKey = hubBeatAwardKey(arrival.hub.id, 'v' + String(visitIdx), nextTurn);
-        if (!keys.includes(beatKey)) {
-          keys.push(beatKey);
-          const linkIds = [
-            ...(arrival.hub.linkedQuestIds ?? []),
-            ...(arrival.beat.revealQuestId ? [arrival.beat.revealQuestId] : []),
-          ];
-          updatedQuests = revealQuestsFromHubLinks(
-            updatedQuests,
-            linkIds,
-            arrival.hub.name
-          );
-          updatedQuests = applyBiomeSaneQuestSites(working, updatedQuests);
-          let sceneFacts = working.sceneFacts;
-          if (/^(social|vendor)$/i.test(arrival.beat.kind) && sceneFacts) {
-            const openVignette = openVignetteFromHubBeat({
-              hubId: arrival.hub.id,
-              hubName: arrival.hub.name,
-              beatId: arrival.beat.id,
-              kind: arrival.beat.kind,
-              contactName: hubBeatContactIfPresent(
-                [...(sceneFacts.present ?? []), ...presentNpcRecords(working).map((m) => m.npcName)],
-                arrival.beat.contactName
-              ),
-              pressure: arrival.beat.pressure,
-              turn: nextTurn,
-              prev: sceneFacts.openVignette,
-            });
-            if (openVignette) sceneFacts = { ...sceneFacts, openVignette };
-          }
-          sceneFacts =
-            clearVignetteOnHubLeave(
-              sceneFacts,
-              state.currentLocation,
-              working.currentLocation,
-              (name) => matchHub(hubsForBibleId(meta.bibleId), name)?.id ?? null
-            ) ?? sceneFacts;
-          working = { ...working, sandboxAwardKeys: keys, sceneFacts };
-        }
-      }
-    }
-  }
-  updatedQuests = applyBiomeSaneQuestSites(working, updatedQuests);
-  // Code-owned sandbox XP (hub discover / NPC meet / landmark / quest) — was missing in headless.
-  const sandboxXp = applySandboxXpAwards(
-    {
-      ...working,
-      sandboxAwardKeys: working.sandboxAwardKeys ?? state.sandboxAwardKeys,
-      arcDirector: arcState.arcDirector,
-    },
-    {
-      playerAction: playerInput,
-      locationName: working.currentLocation,
-      previousLocationName: state.currentLocation,
-      questsBefore,
-      questsAfter: updatedQuests,
-      events,
-      encounterCleared: !!(state.activeEncounter && !working.activeEncounter),
-      endedEncounter: state.activeEncounter ?? null,
-      enemyKilled:
-        !!(state.activeEncounter && !working.activeEncounter)
-        && ((state.arcDirector?.encounterClearedReceipts ?? []).some(
-          (r) =>
-            r.name === state.activeEncounter?.name
-            && r.turn >= nextTurn - 2
-            && (r.outcome === 'victory' || r.outcome === 'parleyResolved')
-        )
-          || state.sceneFacts?.lastKill?.outcome === 'victory'),
-      turn: nextTurn,
-    }
-  );
-  let character = working.character;
-  let levelNotes: string[] = [];
-  const sandboxNotes = [...sandboxXp.notes, ...sandboxXp.lootNotes];
-  const sandboxNoticeNotes = [...(sandboxXp.noticeNotes ?? sandboxXp.notes), ...sandboxXp.lootNotes];
-  if (sandboxXp.items.length) working = { ...working, inventory: [...(working.inventory ?? []), ...sandboxXp.items] };
-  const sandboxKeys = sandboxXp.awardKeys;
-  if (sandboxXp.xp > 0) {
-    const leveled = applyCharacterXpGain(character, sandboxXp.xp, working.engineMode, working.systemHousing);
-    character = leveled.character;
-    levelNotes = leveled.notes;
-  }
-  working = applySocialLedgerTurn({
-    state: {
-      ...working,
-      character,
-      places: sandboxXp.places ?? working.places,
-      sandboxAwardKeys: sandboxKeys,
-      quests: updatedQuests,
-    },
-    playerAction: playerInput,
-    gainedItemNames: [],
-    questsBefore,
-    questsAfter: updatedQuests,
-    turn: nextTurn,
-    talkTopics: hallTalkTopics(playerInput),
-    gmText: cleanText,
-    speechLines: writerTurn?.speech,
-    metNames: harvested.people,
-  });
-  working = {
-    ...working,
-    character,
-    places: sandboxXp.places ?? working.places,
-    sandboxAwardKeys: sandboxKeys,
-    quests: updatedQuests,
-    // 29a — prefer working (may be null after terminal clear); only fall back if working omitted encounter
-    activeEncounter:
-      'activeEncounter' in working
-        ? (working.activeEncounter ?? null)
-        : (arcState.activeEncounter ?? null),
-    arcDirector: sandboxXp.npcRelationships
-      ? { ...arcState.arcDirector, npcRelationships: sandboxXp.npcRelationships }
-      : arcState.arcDirector,
-    runManifest: arcState.runManifest,
-  };
-  {
-    const xpVoice = xpGainVoiceAside(working, sandboxXp.xp);
-    working = xpVoice.state;
-    if (xpVoice.line) sandboxNotes.push(xpVoice.line);
-  }
-  {
-    const talkCard = openTalkQuestCard(working, spokenLines(cleanText), nextTurn);
-    if (talkCard.card) working = { ...working, places: talkCard.places };
-  }
-  if (arcState.sceneFacts?.worldTags?.length) {
-    working = applyPresenceFacts(working, {
-      updatedTurn: nextTurn,
-      worldTags: Array.from(
-        new Set([...(working.sceneFacts?.worldTags ?? []), ...arcState.sceneFacts.worldTags])
-      ),
-    });
-  }
-  // Track recent choices for live-style dedupe (agent + pipeline).
-  const recentChoices = [
-    ...(state.recentChoices ?? []),
-    { turn: nextTurn, choices: finalChoices },
-  ].slice(-10);
-  let filteredSystemLog = filterSystemLogForEngine(
-    useMud && mudTurn
-      ? [...mudTurn.receiptLines, ...arcStatusReceipts, ...sandboxNotes, ...levelNotes]
-      : [...gmSystemLog, ...arcStatusReceipts],
-    state.engineMode
-  );
-  if (!useMud) {
-    filteredSystemLog = reconcileXpStatusLines(filteredSystemLog, [
-      ...arcStatusReceipts,
-      ...sandboxNotes,
-      ...levelNotes,
-    ]);
-    if (sandboxXp.lootNotes.length) filteredSystemLog = [...filteredSystemLog, ...filterSystemLogForEngine(sandboxXp.lootNotes, state.engineMode)];
-  } else {
-    // Dedupe receipt lines while keeping order
-    const seen = new Set<string>();
-    filteredSystemLog = filteredSystemLog.filter((l) => {
-      const k = l.toLowerCase();
-      if (seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    });
-  }
-  const questUnlocks = updatedQuests
-    .filter((q) => {
-      const before = questsBefore.find((b) => b.id === q.id);
-      return q.revealed === true && before?.revealed !== true;
-    })
-    .map((q) => q.name);
-  const mudBody = useMud && mudTurn
-    ? mudTurn.content.trim() || mudDisplayBody(mudTurn)
-    : cleanText;
-  const fp = beatFingerprint(mudBody || filteredSystemLog.join(' '));
-  const writerIssues = useMud || authoredBook
-    ? []
-    : writerTurnIssues(drainWriterRawIssues(), [...warden.notes, ...(writerTurn?.remaining ?? [])]);
-  const writerUsage = drainWriterUsage();
-  const playerEntry: LogEntry = {
-    id: uid(),
-    turn: state.turn,
-    role: 'player',
-    content: displayLine,
-    timestamp: Date.now(),
-  };
-  const gmBase: LogEntry = {
-    id: uid(),
-    turn: nextTurn,
-    role: 'gm',
-    content: mudBody,
-    timestamp: Date.now(),
-    systemLog: filteredSystemLog,
-    snapshotGist: compactTrafficGist({ ...working, turn: nextTurn }),
-    ...(writerIssues.length ? { writerIssues } : {}),
-    ...(warden.notes.length ? { wardenNotes: [...warden.notes] } : {}),
-    ...(writerUsage ? { writerUsage } : {}),
-    ...(useMud && mudTurn
-      ? {
-          presentation: 'mud-receipt' as const,
-          flavorQuote: mudTurn.flavorQuote || undefined,
-        }
-      : {}),
-  };
-  const committedLog = [...state.log, playerEntry, gmBase];
-  finalChoices = dropAbsentListenerChips({ ...working, log: committedLog }, finalChoices, mudBody);
-  const mid: GameState = {
-    ...working,
-    turn: nextTurn,
-    quests: updatedQuests,
-    choices: finalChoices,
-    recentChoices,
-    recentBeatFingerprints: [...(state.recentBeatFingerprints ?? []), fp].slice(-12),
-    log: committedLog,
-  };
-  const gm = withLitrpgSystemWindow(withOfferedChoices(gmBase, mid), working, playerInput);
-  const next: GameState = {
-    ...mid,
-    log: [...state.log, playerEntry, gm],
-    choices: gm.offeredChoices ?? finalChoices,
-    lastUpdated: Date.now(),
-  };
-  let governed = next;
-  {
-    const govCommit = applyGovernanceCommit(state, next, playerInput);
-    governed = { ...next, ...govCommit.patches };
-    if (govCommit.xpAward && govCommit.xpAward.amount > 0 && !blockedPaint) {
-      const leveled = applyCharacterXpGain(governed.character, govCommit.xpAward.amount);
-      governed = { ...governed, character: leveled.character };
-    }
-  }
-  governed = creditCommittedProgress(circlingRecorded, governed, playerInput);
-  {
-    const granted = grantLevelSkills(governed, state.character?.level ?? 1);
-    governed = granted.state;
-    if (granted.receipts.length) {
-      filteredSystemLog = [...filteredSystemLog, ...granted.receipts];
-      const log = [...(governed.log ?? [])];
-      const last = log[log.length - 1];
-      if (last?.role === 'gm') log[log.length - 1] = { ...last, systemLog: [...(last.systemLog ?? []), ...granted.receipts] };
-      governed = { ...governed, log };
-    }
-  }
-  // XP-D1 OPEN3 — stack Check System notices (STATUS + hidden XP notes); may open as a free action.
-  let checkSystemOpened = false;
-  let checkSystemWasOffered = false;
-  let unopenedBeforeOpen = 0;
-  if (usesSystemNoticeChip(state.engineMode)) {
-    governed = appendSystemNotices(
-      governed,
-      [...filteredSystemLog, ...arcStatusReceipts, ...sandboxNoticeNotes, ...levelNotes],
-      state.engineMode
-    );
-    unopenedBeforeOpen = unopenedSystemNotices(governed);
-    checkSystemWasOffered = checkSystemOffered(governed);
-    if (checkSystemWasOffered) {
-      // Harmless free action: costs no turn and no writer call.
-      governed = openSystemNotices(governed);
-      checkSystemOpened = true;
-    }
-  }
-  if (typeof governed.character?.hp === 'number') {
-    // Same end-of-run rule as live play (useGame): LitRPG/RPG lifeline; tabletop death ends the run.
-    const hp = governed.character.hp;
-    governed = applyPlayPhaseAfterHp(governed, hp, nextTurn);
-    const extra = [...(governed.lifelineReceipts ?? [])];
-    governed = { ...governed, lifelineReceipts: undefined };
-    const receipt = (governed.character?.hp ?? 0) <= 0 ? deathQuestReceipt(governed) : null;
-    if (receipt) extra.push(receipt);
-    if (extra.length) {
-      for (const line of extra) {
-        if (!filteredSystemLog.includes(line)) filteredSystemLog = [...filteredSystemLog, line];
-      }
-      const log = [...(governed.log ?? [])];
-      const last = log[log.length - 1];
-      if (last?.role === 'gm') log[log.length - 1] = { ...last, systemLog: [...(last.systemLog ?? []), ...extra] };
-      governed = { ...governed, log };
-    }
-  }
-  {
-    const record = commitTurnRecord(state, governed, filteredSystemLog, { why: `Player: ${playerInput.slice(0, 120)}` });
-    governed = advanceSceneLedger(state, record.state);
-    governed = stampSceneLedger(governed, mudBody, handedRefs(governed));
-    governed = registerWriterIntroductions(governed, mudBody);
-    if (record.lines.length) {
-      filteredSystemLog = [...filteredSystemLog, ...record.lines];
-      const log = [...(governed.log ?? [])];
-      const last = log[log.length - 1];
-      if (last?.role === 'gm') log[log.length - 1] = { ...last, systemLog: [...(last.systemLog ?? []), ...record.lines] };
-      governed = { ...governed, log };
-    }
-  }
-  // q72: same per-turn timeline collector as useGame (both runtime paths).
-  {
-    const gainedNames: string[] = [];
-    for (const it of governed.inventory ?? []) {
-      if (!(state.inventory ?? []).some((x) => x.id === it.id || x.name === it.name)) gainedNames.push(it.name);
-    }
-    const turnFacts = collectTurnTimelineFacts({
-      turn: nextTurn,
-      playerAction: playerInput,
-      stateBefore: state,
-      stateAfter: {
-        currentLocation: governed.currentLocation,
-        activeEncounter: governed.activeEncounter,
-        activeDungeon: governed.activeDungeon,
-        character: governed.character,
-        quests: governed.quests,
-      },
-      events: [],
-      systemLog: filteredSystemLog,
-      newItemNames: gainedNames,
-      wardenNotes: warden.notes,
-    });
-    let timelineState = { ...governed, turn: nextTurn };
-    if (governed.currentLocation && governed.currentLocation !== state.currentLocation) {
-      timelineState = leavePlaceVisit({ ...timelineState, currentLocation: state.currentLocation });
-      timelineState = { ...timelineState, currentLocation: governed.currentLocation };
-    }
-    timelineState = applyCollectedFacts(timelineState, turnFacts);
-    if (writerTurn?.spoken?.status === 'added' && writerTurn.spoken.line && writerTurn.spoken.speaker) {
-      const spk = writerTurn.spoken.speaker;
-      timelineState = tag(
-        timelineState,
-        'said',
-        'said',
-        { id: `person:${spk.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, name: spk },
-        writerTurn.spoken.line.slice(0, 120)
-      );
-    }
-    governed = {
-      ...governed,
-      timeline: timelineState.timeline,
-      entityRecords: timelineState.entityRecords,
-      placeVisitLog: timelineState.placeVisitLog,
-      places: timelineState.places ?? governed.places,
-      npcMemories: timelineState.npcMemories ?? governed.npcMemories,
-    };
-    // T10Z — hard handling of someone present: they pull away (scene must respond).
-    const hostileLeave = applyHostilePresentLeave(governed, playerInput);
-    governed = hostileLeave.state;
-    for (const r of hostileLeave.receipts) {
-      if (r && !filteredSystemLog.includes(r)) filteredSystemLog.push(r);
-    }
-  }
-  // OPEN8 — final filler cap after every injection path, then credit so the next turn holds ≤2.
-  {
-    const { enforceFillerFamilyCap } = await import('./choicePipeline');
-    finalChoices = enforceFillerFamilyCap(finalChoices, governed);
-    governed = { ...governed, choices: finalChoices };
-  }
-  governed = creditFillerOffers(governed, finalChoices);
-  if (!authoredBook) {
-    finalChoices = shapeLiveTurnPad(governed, finalChoices);
-    governed = { ...governed, choices: finalChoices };
-  }
-  // q43-OCD: same shared pad commit as useGame (pad → stamp → replay hash). Writes recentOfferedActions
-  // so LitRPG/RPG cooldown and tabletop 08:41 repeat suppression work in fate-autoplay.
-  governed = commitOfferedTurn({ ...governed, choices: finalChoices }, gm.id);
-  const responsePath = classifyResponsePath({
-    state: arcState,
-    playerInput,
-    subscriptionTier: settings.subscriptionTier,
-  });
-  const writerOutcome: WriterOutcome | undefined =
-    responsePath !== 'E'
-      ? undefined
-      : renderFallbackUsed || usedPacketStitch
-        ? 'fallback'
-        : 'accepted';
+
+  const next = await resolveTurnHeadless(state, settings, fatePick, { dryRun: meta.dryRun });
   const ended = Date.now();
-  const receiptCounts = countTurnReceipts(governed, nextTurn);
-  const stampedGm = [...(governed.log ?? [])].reverse().find((e) => e?.role === 'gm');
-  const offeredChips = offeredChipsAtStart ?? offeredPadAtStart?.chips;
-  // M1 — full TurnLog on telemetry (fate turns.jsonl) + client debug ring.
-  const sheetForLog =
-    governed.completedEvent?.factSheet ?? preparedEvent.packet.factSheet;
-  const turnLog = sheetForLog
-    ? buildTurnLog({
-        turn: nextTurn,
-        input: playerInput,
-        parsedIntent: {
-          kind: intent.kind,
-          label: intent.label,
-          steps: (typedRead.intentRead?.steps ?? []).map((s) => ({
-            action: s.action,
-            target: s.target,
-            addressee: s.addressee,
-            topic: s.topic,
-            say: s.say,
-            destination: s.destination,
-            tone: s.tone,
-            dealKind: s.deal?.kind ?? null,
-            unplacedMove: s.unplacedMove,
-          })),
-          addressees: (typedRead.intentRead?.steps ?? [])
-            .map((s) => s.addressee)
-            .filter((x): x is string => !!x),
-          claims: typedRead.intentRead?.claims ?? [],
-          systemText: typedRead.intentRead?.systemText ?? [],
-          stepResults: readerStepResults,
-        },
-        engineBeats: [
-          preparedEvent.packet.outcome,
-          ...readerStepResults.map((s) => (s.done ? `done: ${s.tried}` : `not done: ${s.tried} (${s.reason})`)),
-          ...(engineFact ? engineFact.split('\n').filter(Boolean) : []),
-          // M7 — companion own-acts (refuse / disagree / stay) on the TurnLog.
-          ...((governed.companionOwnActs ?? preparedEvent.state.companionOwnActs ?? []).map((a) => a.detail)),
-        ].filter(Boolean),
-        diceRolls: diceRollsFromReceipts([
-          ...filteredSystemLog,
-          ...(arcStatusReceipts ?? []),
-          ...(engineFact ? [engineFact] : []),
-        ]),
-        stateBefore: turnLogBefore,
-        stateAfter: sliceStateForTurnLog(governed),
-        factSheet: sheetForLog,
-        includeFactSheet: true,
-        nudges: governed.personaNudges ?? preparedEvent.state.personaNudges,
-        ai: [
-          {
-            role: 'writer',
-            model: writerUsage?.modelId ?? undefined,
-            tokensIn: writerUsage?.tokensIn ?? undefined,
-            tokensOut: writerUsage?.tokensOut ?? undefined,
-            costUsd: writerUsage?.costUsd ?? null,
-            latencyMs: writerCallMeter.ms || undefined,
-          },
-        ],
-        checkerVerdicts: [
-          ...(warden.notes ?? []).map((n) => ({
-            checker: 'warden',
-            verdict: /reject|block|fail/i.test(n) ? ('fail' as const) : ('pass' as const),
-            detail: n.slice(0, 160),
-          })),
-          ...(writerTurn?.problems ?? []).map((p) => ({
-            checker: 'writerTurn',
-            verdict: 'repair' as const,
-            detail: String(p).slice(0, 160),
-          })),
-          ...clauseCheckerVerdicts(clauseCheckRecords),
-        ],
-        clauseChecks: clauseCheckRecords.length ? clauseCheckRecords : undefined,
-        finalProse: mudBody,
-        chipsOffered: offered,
-        latencyMs: ended - started,
-        startedAt,
-        endedAt: new Date(ended).toISOString(),
-      })
-    : undefined;
-  if (turnLog) {
-    try {
-      debugLogger.record('TURN_START', 'turnLog', {
-        turn: turnLog.turn,
-        factSheetHash: turnLog.factSheetHash,
-        latencyMs: turnLog.latencyMs,
-        ai: turnLog.ai,
-        engineBeats: turnLog.engineBeats,
-      });
-    } catch {
-      /* Node / headless may lack localStorage — telemetry still on turns.jsonl */
-    }
-  }
+  const lastGm = [...(next.log ?? [])].reverse().find((e) => e.role === 'gm');
+  const lastPlayer = [...(next.log ?? [])].reverse().find((e) => e.role === 'player');
+  const playerInput = (lastPlayer?.content ?? fatePick).trim() || fatePick;
+  const gmText = lastGm?.content ?? '';
+  const systemLog = lastGm?.systemLog ?? [];
+
   return {
-    state: governed,
+    state: next,
     telemetry: {
-      turn: nextTurn,
+      turn: next.turn,
       startedAt,
       endedAt: new Date(ended).toISOString(),
       durationMs: ended - started,
@@ -2996,77 +1297,31 @@ Do NOT print dice notation or CODE ENFORCED.
       seed: meta.seed,
       fatePick,
       offeredChoices: offered,
-      offeredChoiceIds: offered.map((_, i) => `choice-${nextTurn}-${i}`),
-      offeredChips,
+      offeredChoiceIds: offered.map((_, i) => 'choice-' + next.turn + '-' + i),
       playerInput,
-      gmText: mudBody,
-      snapshotGist: compactTrafficGist(governed),
-      systemLog: filteredSystemLog,
-      questUnlocks,
+      gmText,
+      systemLog,
+      questUnlocks: extractQuestUnlocksFromTurn(state, next),
       itemsEquipped: extractEquippedItems(state, next),
       itemsUsed: extractUsedItems(state, next),
-      xpGained: characterXpGainBetween(state.character, governed.character, state.engineMode),
-      level: governed.character?.level,
-      characterXp: governed.character?.xp,
-      xpToNext: governed.character?.xpToNext,
-      hp: governed.character?.hp,
-      maxHp: governed.character?.maxHp,
-      checkSystemOffered: checkSystemWasOffered,
-      checkSystemOpened,
-      unopenedSystemNotices: unopenedBeforeOpen,
-      placeCards: (governed.places ?? [])
-        .filter((p) => p.cardBuiltTurn != null)
-        .map((p) => ({ name: p.name, cardBuiltTurn: p.cardBuiltTurn, description: p.description, exits: p.exits })),
-      loopFlags: detectLoopFlags(mudBody, state),
-      error,
-      failKind: gmResult.failKind,
-      transportRetries,
-      dnsFailure: gmResult.dnsFailure === true,
-      repairNote,
-      receiptCounts,
-      arcStatusReceipts,
-      sealedManifestHash: arcState.sealedManifest?.beatEffectsHash,
-      replayHash: hashCanonicalState(governed),
-      renderFallbackUsed,
-      presentation: useMud ? 'mud-receipt' : 'standard',
-      location: governed.currentLocation,
-      flavorQuote: mudTurn?.flavorQuote || undefined,
-      receiptLines: mudTurn?.receiptLines,
-      responsePath,
-      writerOutcome,
-      rejectedWriterText,
-      rejectedReason,
-      sentenceRepairs: writerTurn?.repairs?.length ? writerTurn.repairs : undefined,
-      answerRepair: writerTurn?.answerRepair,
-      fightRetry: writerTurn?.fightRetry,
-      draftRetry: writerTurn?.draftRetry,
-      outcomeShown: writerTurn?.outcomeShown,
-      blockedPaintReason,
-      engineFact: engineFact || undefined,
-      openQuests: (arcState.quests ?? [])
-        .filter((q) => q.status === 'active' && q.revealed)
-        .map((q) => ({ title: q.name, step: (q.objectives ?? []).find((o) => !o.completed && !o.optional)?.description ?? '' })),
-      writerRawHead,
-      writerRaw: gmResult.text || undefined,
-      stageTrace: stageTrace.length ? stageTrace : undefined,
-      tokenVerdicts,
-      tokenPath,
-      retryTokenVerdicts,
-      writerCalls: writerCallMeter.calls,
-      writerMs: writerCallMeter.ms,
-      draftProblems: writerTurn?.problems.length ? writerTurn.problems : undefined,
-      spokenLine:
-        writerTurn?.spoken?.status === 'added' || writerTurn?.spoken?.status === 'no-line'
-          ? writerTurn.spoken
-          : undefined,
-      stitchedLine: renderFallbackUsed || usedPacketStitch,
-      writerIssues: writerIssues.length ? writerIssues : undefined,
-      wardenNotes: warden.notes.length ? [...warden.notes] : undefined,
-      writerUsage: writerUsage ?? undefined,
-      turnLog,
+      loopFlags: detectLoopFlags(gmText, state),
+      transportRetries: 0,
+      dryRun: meta.dryRun || undefined,
+      responsePath: classifyResponsePath({
+        state,
+        playerInput,
+        subscriptionTier: settings.subscriptionTier,
+      }),
+      hp: next.character?.hp,
+      maxHp: next.character?.maxHp,
+      level: next.character?.level,
+      characterXp: next.character?.xp,
+      xpToNext: next.character?.xpToNext,
+      xpGained: characterXpGainBetween(state.character, next.character, state.engineMode),
     },
   };
 }
+
 /** JSON that cannot throw on cycles (CAST/state leaks) or kill a T50 write. */
 function safeJsonLine(value: unknown, pretty = false): string {
   const seen = new WeakSet<object>();

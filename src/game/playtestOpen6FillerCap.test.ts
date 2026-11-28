@@ -12,7 +12,7 @@ import {
   isFillerNoProgressChip,
   rankChoices,
 } from './choiceRanking';
-import { padChoicesToCount } from './choicePipeline';
+import { assembleEnginePads } from './choicePipeline';
 import type { GameState } from './types';
 
 const OPEN4 = resolve(__dirname, '../__tests__/fixtures/xp-open4-chipstreams');
@@ -62,7 +62,7 @@ function maxSameStateFamilyRun(rows: Row[]): number {
       if (!isFillerNoProgressChip(c)) return true;
       return !fillerOfferExhausted(state, c);
     });
-    const padded = padChoicesToCount(shown, state, `At ${row.location}.`, 3, row.offeredChoices?.[0] ?? '');
+    const padded = assembleEnginePads(shown, state, `At ${row.location}.`, row.offeredChoices?.[0] ?? '');
     const famsThisTurn = new Set(
       padded.filter((c) => isFillerNoProgressChip(c)).map((c) => actionFamily(c))
     );
@@ -120,12 +120,11 @@ describe('OPEN6 filler family cap ≤2', () => {
     state = creditFillerOffers(state, [a]);
     state = creditFillerOffers(state, [b]);
     expect(fillerOfferExhausted(state, 'Analyze Osric Marl')).toBe(true);
-    const padded = padChoicesToCount(
+    const padded = assembleEnginePads(
       [a, b, 'Look around', 'Travel toward Contract Hall'],
       state,
       'Hobb waits in the alley.',
-      3,
-      'Look around'
+            'Look around'
     );
     expect(padded.some((c) => /^analyze\b/i.test(c) || /^read\b/i.test(c))).toBe(false);
   });

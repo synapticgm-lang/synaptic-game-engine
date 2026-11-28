@@ -11,7 +11,6 @@ import {
   contractById,
   contractsForState,
   engineAllowsCombat,
-  forcedEncounterBeat,
   resolveBiblePrefix,
   resolveTurnJob,
   selectDueBeat,
@@ -71,9 +70,8 @@ import {
   lockPyoaBranchOnCrisis,
   exhaustDelayPads,
 } from './pyoaBranchLedger';
-import { countPlayerIntentStreak, countLoiterFamilyStreak } from './beatFingerprint';
 import { pickStatusVoiceLine } from './voiceCadenceSystem';
-import { hasDurableDeltaByT12, forceFreeT12DurableDelta, recordT12HookReceipt } from './freeT12Hook';
+import { recordT12HookReceipt } from './freeT12Hook';
 import { autoFightSpawnPreface, markPendingSpawnPreface } from './combatAuthority';
 import { resolveEngineFight } from './engineFight';
 import {
@@ -85,7 +83,6 @@ import {
 } from './wildlifeActions';
 import { ensureWildsReady } from './wilds';
 import { levelUpGearNotices } from './gearEquip';
-import { houseRulesOf, scaledCadence } from './rules/houseRules';
 import { parkedThreatHere, pendingThreatHere, syncPlaceThreat } from './placeThreats';
 import { commitTravel, isJourneyUnderway } from './travelJourney';
 import { applyGraphExitTravel } from './mapEngine';
@@ -403,6 +400,7 @@ function talkingWithSomeoneHere(state: GameState, playerInput: string): boolean 
   );
 }
 
+/** True only when the player asks for a fight — never from a turn / drought counter (brief 18). */
 export function shouldSpawnCombat(state: GameState, playerInput = ''): boolean {
   if (typeof state.ambushGraceUntilTurn === 'number' && state.turn < state.ambushGraceUntilTurn) return false;
   if (playerTurnsMomentDown(state, playerInput)) return false;
@@ -413,18 +411,9 @@ export function shouldSpawnCombat(state: GameState, playerInput = ''): boolean {
   if (isEncounterOnCooldown(state, state.sceneFacts?.lastKill?.name ?? '')) return false;
   const lastKillTurn = state.sceneFacts?.lastKill?.turn;
   if (typeof lastKillTurn === 'number' && state.turn - lastKillTurn <= 1) return false;
-  if (isSeekFightChip(playerInput)) return true;
+  if (!isSeekFightChip(playerInput)) return false;
   if (talkingWithSomeoneHere(state, playerInput)) return false;
-  const turnsSinceLast = state.arcDirector?.turnsSinceCombatReceipt ?? state.turn;
-  const mode = state.engineMode;
-  const freq = houseRulesOf(state).combatFrequency;
-  if (mode === 'rpg') return turnsSinceLast >= scaledCadence(state.turn < 25 ? 15 : 20, freq);
-  if (mode === 'pyoa') return false;
-  if (state.turn < 25) {
-    const cadence = mode === 'dnd' ? 12 : 8;
-    return turnsSinceLast >= scaledCadence(cadence, freq);
-  }
-  return turnsSinceLast >= scaledCadence(mode === 'dnd' ? 15 : 12, freq);
+  return true;
 }
 
 export function selectCombatBeat(state: GameState): string | null {
@@ -472,7 +461,7 @@ function resolveCombatContract(state: GameState, committed: Set<string>): BeatCo
   if (template) return buildBeatContractFromTemplate(template, state);
   const existing = contractById(beatId);
   if (existing && existing.once && committed.has(existing.id)) {
-    return forcedEncounterBeat(state, 15, committed);
+    return null;
   }
   return existing ?? null;
 }
@@ -531,80 +520,13 @@ function completeQuestObjective(
   });
 }
 
-function hasCombatReceipt(state: GameState): boolean {
-  if (state.activeEncounter) return true;
-  return (state.stateTxLog ?? []).some(
-    (t) => t.kind === 'combat' || /^Encounter:/i.test(t.summary)
-  );
-}
-
-function hasCrisisReceipt(state: GameState): boolean {
-  const committed = state.arcDirector?.committedBeatIds ?? [];
-  if (committed.some((id) => id.includes('crisis'))) return true;
-  return (state.stateTxLog ?? []).some((t) => /crisis|fork|branch lock/i.test(t.summary));
-}
-
-function hasLeverageReceipt(state: GameState): boolean {
-  const committed = state.arcDirector?.committedBeatIds ?? [];
-  if (committed.some((id) => /leverage|demand|consequence/i.test(id))) return true;
-  return (state.stateTxLog ?? []).some((t) => /leverage|demand|vigil|heat|consequence/i.test(t.summary));
-}
-
-/** Soft-threat open without resolution — RPG/PYOA pressure that never lands. */
-function softThreatOverdue(state: GameState): boolean {
-  const opened = state.arcDirector?.softThreatOpenedTurn;
-  if (opened == null) return false;
-  return state.turn - opened >= 6 && !state.activeEncounter;
-}
-
-/** B043 — enforce combat/crisis/leverage receipts by T8/T15/T12 (not just telemetry). */
+/** Brief 18 — no turn-count forced crisis / leverage / skirmish. Kept as a no-op export for callers. */
 export function forceLivenessBeat(
   state: GameState,
   committed: Set<string>
 ): BeatContract | null {
-  const turn = state.turn;
-  const mode = state.engineMode;
-
-  if (mode === 'pyoa' && turn >= 12 && !hasCrisisReceipt(state) && !committed.has('pyoa-beat-crisis')) {
-    return contractById('pyoa-beat-crisis') ?? null;
-  }
-
-  // 29d — RPG soft world: force leverage/demand by T12 (Gemini soft Salt Road)
-  if (mode === 'rpg' && turn >= 12 && !hasLeverageReceipt(state)) {
-    return (
-      contractById('rpg-beat-leverage') ??
-      contractById('rpg-beat-demand') ??
-      contractById('rpg-beat-consequence') ??
-      null
-    );
-  }
-
-  // 29d — soft-threat timer: open pressure without terminal after 6 turns
-  if (softThreatOverdue(state) && (mode === 'rpg' || mode === 'pyoa')) {
-    if (mode === 'pyoa') {
-      return contractById('pyoa-beat-branch') ?? contractById('pyoa-beat-crisis') ?? null;
-    }
-    return (
-      contractById('rpg-beat-consequence') ??
-      contractById('rpg-beat-leverage') ??
-      null
-    );
-  }
-
-  if (!engineAllowsCombat(state) || hasCombatReceipt(state)) return null;
-
-  const prefix = resolveBiblePrefix(state);
-  const skirmishId =
-    prefix === 'summoned-pact'
-      ? 'sp-beat-skirmish'
-      : prefix === 'cursed-keep'
-        ? 'ck-beat-hostility'
-        : null;
-
-  if (turn >= 8 && turn < 15 && skirmishId && !committed.has(skirmishId)) {
-    return contractById(skirmishId) ?? null;
-  }
-
+  void state;
+  void committed;
   return null;
 }
 
@@ -1043,9 +965,8 @@ export function runArcDirectorBeforeGm(
   }
 
   const committed = committedSet(working);
+  // Counter kept for telemetry / STATUS; never used to force a fight (brief 18).
   const turnsSinceCombat = working.arcDirector?.turnsSinceCombatReceipt ?? working.turn;
-  const intentStreak = countPlayerIntentStreak(working);
-  const loiterStreak = countLoiterFamilyStreak(working);
 
   // WS-2 Wave C: Check NPC lifecycle turnover (before GM)
   working = seedPresentNpcLifecycles(working, presentNpcRecords(working));
@@ -1086,51 +1007,8 @@ export function runArcDirectorBeforeGm(
     }
   }
 
+  // Brief 18 — no Free-T12 / loiter-streak / combat-drought forced beats. Story or player choice only.
   let contract = selectDueBeat(working, committed);
-  // 29b — Free T12 durable delta (runtime, not eval-only)
-  if (working.turn >= 12 && !hasDurableDeltaByT12(working)) {
-    const t12 = forceFreeT12DurableDelta(working, committed);
-    if (t12) {
-      contract = t12;
-      mandates.push('FREE T12 HOOK: Durable delta required this beat (quest stage / clear / branch / level).');
-      working = {
-        ...working,
-        arcDirector: { ...working.arcDirector, freeT12Forced: true },
-      };
-    }
-  }
-  // 29b/29c — hard interrupt: same-action streak ≥5 OR loiter family (travel ping-pong / Wait) ≥4
-  const forceLoiterInterrupt =
-    (intentStreak.count >= 5 && intentStreak.key !== 'empty') ||
-    (loiterStreak.count >= 4 && loiterStreak.key === 'loiter');
-  if (forceLoiterInterrupt && !working.activeEncounter) {
-    const interrupt =
-      forceLivenessBeat(working, committed) ??
-      forcedEncounterBeat(working, Math.max(turnsSinceCombat, 15), committed) ??
-      forceFreeT12DurableDelta(working, committed) ??
-      (working.engineMode === 'rpg'
-        ? contractById('rpg-beat-leverage') ?? selectDueBeat(working, committed)
-        : working.engineMode === 'pyoa'
-          ? contractById('pyoa-beat-crisis') ?? selectDueBeat(working, committed)
-          : null);
-    if (interrupt) {
-      contract = interrupt;
-      mandates.push(
-        `LOITER INTERRUPT (${intentStreak.key}×${intentStreak.count} / loiter×${loiterStreak.count}): Force consequence beat — no hub ping-pong.`
-      );
-    }
-  }
-  if (!contract || contract.kind === 'pressure') {
-    contract =
-      forceLivenessBeat(working, committed) ??
-      forcedEncounterBeat(working, turnsSinceCombat, committed) ??
-      contract;
-  } else if (!hasCombatReceipt(working) && working.turn >= 15) {
-    contract =
-      forcedEncounterBeat(working, turnsSinceCombat, committed) ??
-      forceLivenessBeat(working, committed) ??
-      contract;
-  }
 
   let forceDroughtSpawn = false;
   if (
@@ -1384,12 +1262,6 @@ export function buildArcDirectorSnapshotLines(state: GameState): string[] {
     if (!job || !m.toLowerCase().includes(job.slice(0, 24).toLowerCase())) {
       lines.push(m);
     }
-  }
-  const forced = forcedEncounterBeat(state, ad?.turnsSinceCombatReceipt ?? state.turn, new Set(ad?.committedBeatIds ?? []));
-  if (forced && !(ad?.committedBeatIds ?? []).includes(forced.id)) {
-    lines.push(
-      `Encounter pressure: ${forced.summary} due (turns since combat: ${ad?.turnsSinceCombatReceipt ?? '?'})`
-    );
   }
   return lines;
 }

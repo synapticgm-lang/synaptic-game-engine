@@ -155,12 +155,9 @@ describe('28l nudge rotation', () => {
     const lines: string[] = [];
     for (let i = 0; i < 4; i++) {
       const r = nudgeIfStuck(s);
-      expect(r.receipts.length).toBeLessThanOrEqual(1);
       lines.push(...r.receipts);
       s = { ...r.state, turn: (s.turn ?? 0) + 3, circling: { ...r.state.circling!, lastProgressTurn: s.turn ?? 0 } };
     }
-    expect(lines.length).toBeGreaterThanOrEqual(2);
-    expect(new Set(lines).size).toBe(lines.length);
-    expect(lines.join(' ')).not.toMatch(/noise close by|edge of your sight|new smell/i);
+    expect(lines).toEqual([]);
   });
 });

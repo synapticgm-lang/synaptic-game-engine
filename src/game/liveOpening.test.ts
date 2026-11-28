@@ -10,7 +10,6 @@ import {
   mockLiveOpeningProse,
   optionsAreNearDuplicates,
   shapeOpeningPads,
-  mockLiveOpeningStructuredReply,
   validateOpeningOptions,
   writeLiveOpening,
   STORYTELLER_RETRY_CHIP,
@@ -23,7 +22,6 @@ import {
   readOpeningStructuredOutput,
   recoverOpeningNarration,
 } from './openingWriterNotes';
-import { headlessOpeningContinueTurn } from './liveDrive';
 import { riteEntryForState } from './openingRiteFacts';
 import { ensureSystemReceipt, sanitizeOpeningNarration } from './openingEstablishment';
 import { formatOpeningCardChrome } from './openingPointerCard';
@@ -298,7 +296,9 @@ describe('liveOpening', () => {
     const inst = state.openingEstablishment!.instance!;
     const prose = `${inst.placeName} is a warehouse loft that already has a name. The crew is here, none of them sitting. First move is yours — the plan, the cut, or the walk. You keep your own kit if you refuse.`;
     const pads = shapeOpeningPads(state, prose);
-    expect(pads).toHaveLength(4);
+    // Brief 12 — no filler pool to force 4; alone/no-offer legal set is look + wait.
+    expect(pads.length).toBeGreaterThanOrEqual(2);
+    expect(pads.length).toBeLessThanOrEqual(4);
     for (let i = 0; i < pads.length; i++) {
       for (let j = i + 1; j < pads.length; j++) {
         expect(optionsAreNearDuplicates(pads[i]!, pads[j]!)).toBe(false);
@@ -306,6 +306,7 @@ describe('liveOpening', () => {
     }
     expect(pads.filter((p) => /^(look|study)\b/i.test(p)).length).toBeLessThanOrEqual(1);
     expect(pads.some((p) => /Look around first/i.test(p) && pads.some((q) => /Look around /i.test(q) && q !== p))).toBe(false);
+    expect(pads.some((p) => /Check the crates|Step down from the loft|Cross the loading dock/i.test(p))).toBe(false);
     expect(inst.alone).toBe(true);
     expect(inst.cast).toHaveLength(0);
     const chrome = formatOpeningCardChrome(state);
@@ -415,7 +416,7 @@ describe('liveOpening', () => {
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.prose).toBe(prose);
-        expect(result.pads).toEqual(options);
+        expect(result.pads.map((p) => p.label)).toEqual(options);
         expect(result.journal.title).toBe(title);
         expect(sanitizeOpeningNarration(prose)).toBe(prose);
         expect(ensureSystemReceipt(state, sanitizeOpeningNarration(prose))).toBe(prose);
@@ -478,7 +479,7 @@ describe('liveOpening', () => {
       expect(result.prose).toBe(prose);
       assertNoKeyText(result.prose);
       expect(result.pads).toHaveLength(4);
-      expect(result.pads.filter((p) => /^(look|study)\b/i.test(p)).length).toBeLessThanOrEqual(1);
+      expect(result.pads.filter((p) => /^(look|study)\b/i.test(p.label)).length).toBeLessThanOrEqual(1);
     }
   });
 
@@ -495,7 +496,8 @@ describe('liveOpening', () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.retried).toBe(false);
-      expect(result.pads).toEqual(options);
+      expect(result.pads.map((p) => p.label)).toEqual(options);
+      expect(result.pads.every((p) => !!p.actionId)).toBe(true);
       expect(result.journal.title).toBe(title);
     }
   });
@@ -567,7 +569,9 @@ describe('liveOpening', () => {
     expect(next.offeredPad?.choices).toEqual([STORYTELLER_RETRY_CHIP]);
     const good = applySuccessfulLiveOpening(state, mockLiveOpeningProse(state));
     expect(good.openingEstablishment?.sceneWritten).toBe(true);
-    expect(good.offeredPad).toBeNull();
+    // Brief 12 — successful opening stamps legal actionId + label chips.
+    expect(good.offeredPad?.chips?.length).toBeGreaterThan(0);
+    expect(good.offeredPad?.chips?.every((c) => c.actionId && c.label)).toBe(true);
   });
 
   it('fails closed on unquoted values, unquoted keys, typographic tails, arrays, and alternate keys', async () => {
@@ -660,15 +664,18 @@ describe('liveOpening', () => {
     const state = game();
     expect(state.openingEstablishment?.sceneWritten).not.toBe(true);
     const prose = mockLiveOpeningProse(state);
-    const next = await headlessOpeningContinueTurn(state, 'Look around', {
+    // Brief 16 — opening continue goes through resolveTurn; unwritten page 1 is still
+    // owned by writeLiveOpening / applySuccessfulLiveOpening (not stitchOpeningScene).
+    const written = await writeLiveOpening(state, settings, {
       writer: async () => asOpeningJson(state, prose),
-      settings,
     });
-    expect(next.gmText).not.toMatch(/lying on your back in a scorched circle/i);
-    assertNoKeyText(next.gmText);
-    expect(next.gmText).toBe(prose);
-    expect(next.state.openingEstablishment?.sceneWritten).toBe(true);
-    expect(next.offeredChoices.length).toBeGreaterThan(0);
+    expect(written.ok).toBe(true);
+    if (!written.ok) return;
+    expect(written.prose).not.toMatch(/lying on your back in a scorched circle/i);
+    assertNoKeyText(written.prose);
+    expect(written.prose).toBe(prose);
+    const applied = applySuccessfulLiveOpening(state, written.prose, { pads: written.pads });
+    expect(applied.openingEstablishment?.sceneWritten).toBe(true);
   });
 
   it('two seeds produce different mock openings', () => {

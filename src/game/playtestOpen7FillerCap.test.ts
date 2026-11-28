@@ -12,7 +12,7 @@ import {
   isFillerNoProgressChip,
   rankChoices,
 } from './choiceRanking';
-import { enforceFillerFamilyCap, padChoicesToCount } from './choicePipeline';
+import { enforceFillerFamilyCap, assembleEnginePads } from './choicePipeline';
 import type { GameState } from './types';
 
 const OPEN4 = resolve(__dirname, '../__tests__/fixtures/xp-open4-chipstreams');
@@ -73,7 +73,7 @@ function maxSameStateFamilyRun(rows: Row[], withJourney = false): number {
       if (!isFillerNoProgressChip(c)) return true;
       return !fillerOfferExhausted(state, c);
     });
-    const padded = padChoicesToCount(shown, state, `At ${row.location}.`, 3, row.offeredChoices?.[0] ?? '');
+    const padded = assembleEnginePads(shown, state, `At ${row.location}.`, row.offeredChoices?.[0] ?? '');
     // Also force-include any journey-style filler that was on the live offer (Study the signs)
     // then run the final cap — mirrors roadOwnsPad + enforceFillerFamilyCap.
     const withLive = enforceFillerFamilyCap(

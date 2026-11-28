@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 /** Draft gated detour pages for Umbra through Gemini web (resumable). node scripts/pyoa/gen-detours.mjs [--max N] */
 import { readFileSync, writeFileSync, existsSync, mkdirSync, appendFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
@@ -57,7 +57,7 @@ for (const b of batches) {
   for (let a = 0; a < 2 && missing.length; a++) {
     log(`ask ${b.id} items=${missing.length} attempt=${a}`);
     let reply;
-    try { reply = await ask(prompt(b.track, missing), { fresh: true }); } catch (e) { log(`STOP ${e.kind || 'error'}: ${e.message}`); process.exit(e instanceof GeminiStop ? 3 : 4); }
+    try { reply = await ask(prompt(b.track, missing), { fresh: true }); } catch (e) { log(`STOP ${e.kind || 'error'}: ${e.message}`); if (e instanceof GeminiStop) process.exit(3); else process.exit(4); }
     calls++;
     writeFileSync(join(DIR, 'raw', `${b.id}.a${a}.txt`), reply);
     if (/something went wrong|having a hard time fulfilling/i.test(reply) && !/@@PAGE/.test(reply)) { log('STOP refusal/error: ' + reply.slice(0, 100).replace(/\s+/g, ' ')); process.exit(5); }

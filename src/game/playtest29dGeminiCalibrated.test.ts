@@ -68,15 +68,15 @@ describe('playtest29d — Gemini-calibrated prompt diet + soft stakes', () => {
     expect(out).not.toMatch(/Victory is assured/i);
   });
 
-  it('RPG forceLivenessBeat selects leverage by T12 when soft', () => {
+  it('RPG forceLivenessBeat does not force leverage by T12 (brief 18)', () => {
     const state = createInitialState(undefined, 'rpg');
     state.turn = 12;
     state.openingEstablishment = { complete: true } as never;
     const beat = forceLivenessBeat(state, new Set());
-    expect(beat?.id).toMatch(/rpg-beat-(leverage|demand|consequence)/);
+    expect(beat).toBeNull();
   });
 
-  it('soft-threat overdue forces consequence after 6 turns', () => {
+  it('soft-threat overdue does not force consequence after 6 turns (brief 18)', () => {
     const state = createInitialState(undefined, 'rpg');
     state.turn = 20;
     state.openingEstablishment = { complete: true } as never;
@@ -85,7 +85,7 @@ describe('playtest29d — Gemini-calibrated prompt diet + soft stakes', () => {
       committedBeatIds: ['rpg-beat-leverage'],
     };
     const beat = forceLivenessBeat(state, new Set(['rpg-beat-leverage']));
-    expect(beat?.id).toMatch(/rpg-beat-(consequence|leverage)/);
+    expect(beat).toBeNull();
   });
 
   it('ArcDirector opens softThreatOpenedTurn on leverage commit path', () => {

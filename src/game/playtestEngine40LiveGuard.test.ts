@@ -11,6 +11,7 @@ import { resolveEngineFight } from './engineFight';
 import { buildNewGameState } from './fateAutoplay';
 import { applyPlayPhaseAfterHp } from './playPhase';
 import { applyShapedLivePad, shapeLiveTurnPad } from './playerOptions';
+import { sceneOptionCount } from './finalOptions';
 import { commitOfferedTurn } from './playTranscript';
 import { fightHpFromResult, hpAfterFight } from './recoveryRules';
 import { ORIGIN_QUICK_START_CHIP, originPad } from './rules/rpgOrigin';
@@ -234,7 +235,7 @@ describe('engine40 live-path option guard', () => {
 
   it("'Face the threat' and 'Buy …' survive the cap in dnd, litrpg and rpg", () => {
     for (const mode of ['dnd', 'litrpg', 'rpg'] as EngineMode[]) {
-      const cap = mode === 'dnd' ? 3 : 4;
+      const cap = sceneOptionCount(mode);
       const base = mode === 'dnd' ? dnd() : mode === 'rpg' ? rpg() : lit();
       const location = mode === 'dnd' ? 'Market Square' : mode === 'rpg' ? 'Safehouse Alley' : 'Lowmarket';
       const state: GameState = {
