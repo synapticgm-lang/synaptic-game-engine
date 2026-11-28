@@ -112,7 +112,7 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [x] **09** [Credits page lists every source, including Transformers.js](09-credits-page-complete.md) — Side track (credits)
 - [ ] **10** [Close draft PR #27 without merging](10-close-draft-pr-27.md) — Housekeeping (GitHub step, not Cursor) — *not Cursor*
 - [ ] **11** [Terms: no-extraction line for bought assets](11-terms-no-extraction-line.md) — Legal copy (small) — *gated: John's yes*
-- [ ] **12** [Options carry a legal engine action id; the writer words them](12-p3-options-on-action-ids.md) — Phase 3, part A — *gated: John's yes*
+- [x] **12** [Options carry a legal engine action id; the writer words them](12-p3-options-on-action-ids.md) — Phase 3, part A — *gated: John's yes*
 - [ ] **13** [One final function returns exactly 4 / 4 / 3 options](13-p3-one-433-function.md) — Phase 3, part B — *gated: John's yes*
 - [ ] **14** [Clicks and typed text resolve to action and item ids, not phrases](14-p3-clicks-and-typed-text-to-ids.md) — Phase 3, part C — *gated: John's yes*
 - [ ] **15** [Extract one resolveTurn with typed stages; live play calls it](15-r9-resolveturn-live.md) — R9 (own phase, alongside Phase 3), part A

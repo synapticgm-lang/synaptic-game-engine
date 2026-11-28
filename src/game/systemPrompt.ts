@@ -1,6 +1,5 @@
 import type { GameState, Settings, LoreCard, GmStrictness } from './types';
 import { resolvePanelBudget } from './panelBudget';
-import { CHOICE_TIER_PROMPT_RULES, formatChoiceTierModeDna } from './choiceTierRules';
 import { ADULT_MODE_RULES, KID_MODE_RULES, NSFW_CAMPAIGN_RULES } from './contentModeRules';
 import { campaignIsNsfw } from './campaignNsfw';
 import { formatWriterFacingPacket } from './beatContract';
@@ -89,7 +88,12 @@ ${WORLD_STATE_INTEGRITY_RULES}
 
 ${TONE_AND_CHOICE_RULES}
 
-${CHOICE_TIER_PROMPT_RULES}
+CRITICAL RULE: OPTIONS BY LEGAL ACTION ID (HIGHEST PRIORITY)
+* The engine supplies the legal action ids for this beat. Every numbered option MUST be one of those ids.
+* Word each option yourself — keep concrete, scene-local wording — but do not invent an action the engine did not list.
+* Prefer the writer's wording over a canned engine label when both share the same action id.
+* Always emit 3 or 4 options as a numbered list at the end of the turn. Never put the option list in the story body.
+
 
 1. GUIDE BOOK vs SCENE FOCUS (ALL ENGINE MODES — BINDING)
 - Guide Book / campaign premise / quest log = BACKGROUND CONSTRAINTS (tone, endgame, what exists in the world). They are NOT a turn script.
@@ -344,9 +348,7 @@ export function buildSystemPrompt(state: GameState, settings: Settings, _activeL
     resolveVoiceIdForState(state, settings.gmVoiceProfileId),
     { engineMode: state.engineMode, kidMode },
   );
-  const choiceModeDna = formatChoiceTierModeDna(state.engineMode);
-
-  return `${BASE_PROMPT}\n\n${choiceModeDna}\n\n${voiceRail}\n\n${modeRules}\n\n${playerRules}\n\n${contentRules}\n\n${narrativePreferenceRules}`.trim();
+  return `${BASE_PROMPT}\n\n${voiceRail}\n\n${modeRules}\n\n${playerRules}\n\n${contentRules}\n\n${narrativePreferenceRules}`.trim();
 }
 
 const ACTION_TAG_INSTRUCTIONS = `

@@ -115,9 +115,15 @@ export function formatOpeningPage1Rail(state: GameState): string {
   const retiredNames = distinctiveRetiredNames(inst.retiredNames);
   const retired = retiredNames.length ? `Do not use retired catalog names: ${retiredNames.slice(0, 24).join(', ')}.` : '';
   const offer = inst.offerSummary ? `THE OFFER must be unmistakable in the prose: ${inst.offerSummary}` : '';
-  const optionHint = inst.offerChips.length
-    ? `options: exactly ${n} distinct concrete action labels that follow from the prose. Name the actual offer where there is one. Prefer when they still follow: ${inst.offerChips.map((c) => c.label).join('; ')}.`
-    : `options: exactly ${n} distinct concrete action labels that follow from the prose.`;
+  const legalIds = [
+    ...inst.offerChips.map((c) => `opening:${c.kind}`),
+    ...inst.cast.map((c) => `person:name:${(c.name.split(/\s+/)[0] ?? '').toLowerCase()}:talk`),
+    'scene:look',
+    'scene:wait',
+  ].filter(Boolean);
+  const optionHint =
+    `options: exactly ${n} objects { actionId, label }. actionId MUST be one of: ${legalIds.join(', ')}. `
+    + `Word the label yourself; keep the offer clear when actionId is opening:accept or opening:refuse.`;
   const near = inst.nearbyLandmark
     ? `The scene may sit near ${inst.nearbyLandmark}, which is still on the map (for example "on the road toward ${inst.nearbyLandmark}"). The opening takes place at ${inst.placeName}, not at a retired catalog place.`
     : '';
@@ -256,7 +262,23 @@ export const OPENING_PAGE_JSON_SCHEMA: Record<string, unknown> = {
   additionalProperties: false,
   properties: {
     prose: { type: 'string' },
-    options: { type: 'array', items: { type: 'string' } },
+    options: {
+      type: 'array',
+      items: {
+        anyOf: [
+          { type: 'string' },
+          {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              actionId: { type: 'string' },
+              label: { type: 'string' },
+            },
+            required: ['actionId', 'label'],
+          },
+        ],
+      },
+    },
     journalTitle: { type: 'string' },
   },
   required: ['prose', 'options', 'journalTitle'],
@@ -264,7 +286,8 @@ export const OPENING_PAGE_JSON_SCHEMA: Record<string, unknown> = {
 
 export interface OpeningStructuredOutput {
   prose: string;
-  options: string[];
+  /** Brief 12 — string labels or { actionId, label } against legal opening ids. */
+  options: Array<string | { actionId: string; label: string }>;
   journalTitle: string;
 }
 
@@ -474,9 +497,22 @@ function fieldsFromObject(obj: Record<string, unknown>): OpeningStructuredOutput
   if (typeof obj.prose !== 'string') return null;
   const prose = obj.prose.replace(/\s+/g, ' ').trim();
   if (!prose) return null;
-  const options = Array.isArray(obj.options)
-    ? obj.options.map((s) => String(s ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean)
-    : [];
+  const options: OpeningStructuredOutput['options'] = [];
+  if (Array.isArray(obj.options)) {
+    for (const raw of obj.options) {
+      if (typeof raw === 'string') {
+        const label = raw.replace(/\s+/g, ' ').trim();
+        if (label) options.push(label);
+        continue;
+      }
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        const rec = raw as Record<string, unknown>;
+        const actionId = typeof rec.actionId === 'string' ? rec.actionId.trim() : '';
+        const label = typeof rec.label === 'string' ? rec.label.replace(/\s+/g, ' ').trim() : '';
+        if (actionId && label) options.push({ actionId, label });
+      }
+    }
+  }
   const journalTitle = typeof obj.journalTitle === 'string' ? obj.journalTitle.replace(/\s+/g, ' ').trim() : '';
   return { prose, options, journalTitle };
 }

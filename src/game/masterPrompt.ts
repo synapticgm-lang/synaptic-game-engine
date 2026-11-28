@@ -11,7 +11,6 @@
  */
 
 import type { GameState, Settings, LoreCard } from './types';
-import { formatChoiceTierModeDna } from './choiceTierRules';
 import { formatGmVoiceForPrompt, resolveVoiceIdForState } from './gmVoiceProfile';
 import { formatMaturityRules } from './maturity';
 import { KID_MODE_RULES, ADULT_MODE_RULES, NSFW_CAMPAIGN_RULES } from './contentModeRules';
@@ -417,16 +416,13 @@ CHOICES (section 5) must NEVER offer:
   ✗ Events not in this turn's prose
   ✗ Three flavors of "look around"
 
-【 CHOICE TIER VALIDATION 】
+【 OPTIONS BY LEGAL ACTION ID 】
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Before emitting choices, validate:
-  ☑ Is this in THIS turn's narrative? (not upcoming events)
-  ☑ Does player have required items? (check inventory)
-  ☑ Is this NPC present? (check active state)
-  ☑ Can player afford this? (check gold)
-  ☑ Is this grounded in current location?
-  
-If NO to any → DO NOT offer that choice.
+CRITICAL RULE: OPTIONS BY LEGAL ACTION ID (HIGHEST PRIORITY)
+* The engine supplies the legal action ids for this beat. Every numbered option MUST be one of those ids.
+* Word each option yourself — keep concrete, scene-local wording — but do not invent an action the engine did not list.
+* Prefer the writer's wording over a canned engine label when both share the same action id.
+* Always emit 3 or 4 options as a numbered list at the end of the turn. Never put the option list in the story body.
 `;
 
 /**
@@ -535,7 +531,6 @@ export function buildMasterPrompt(
     { engineMode: state.engineMode, kidMode }
   );
 
-  const choiceDna = factLeaf ? '' : formatChoiceTierModeDna(state.engineMode);
   const playerRules = [
     state.engineMode === 'dnd' ? formatCustomTabletopRulesForPrompt(state.customTabletopRules, kidMode) : '',
     formatSessionZeroForPrompt(state.sessionZero),
@@ -566,8 +561,6 @@ ${factLeaf ? '' : turnStructureFor(state.engineMode)}
 ${factLeaf ? '' : storyExamplesInPov(OUTPUT_FORMATTING, pov)}
 
 ${voiceRail}
-${factLeaf ? '' : choiceDna}
-
 ${playerRules}
 
 ${contentRules}
