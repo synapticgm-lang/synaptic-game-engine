@@ -4,7 +4,7 @@ import {
   isOfferOnlyUnansweredBeat,
   isUnresolvedActionNarrative,
 } from './actionResolution';
-import { padChoicesToCount } from './choicePipeline';
+import { assembleEnginePads } from './choicePipeline';
 import { createInitialState } from './defaults';
 import { extractChoiceLines, looksLikeChoiceOffer, stripChoiceList } from './parser';
 import { applyStanceDensity } from './stanceDensity';
@@ -78,12 +78,11 @@ describe('conversation beat — not look-around only', () => {
     ];
     const story = 'The elder watches you. His voice is dry as parchment.';
     const lastAsk = "What do you mean by a fractured energy signature?";
-    const chips = padChoicesToCount(
+    const chips = assembleEnginePads(
       ['Inspect the immediate surroundings'],
       state,
       story,
-      3,
-      lastAsk
+            lastAsk
     );
     const inspectOnly =
       chips.length === 1 && /inspect the immediate surroundings/i.test(chips[0] ?? '');

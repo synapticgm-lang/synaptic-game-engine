@@ -1785,7 +1785,7 @@ export interface LogEntry {
   splashImagePrompt?: string;
   /**
    * Post-pipeline choice labels the player actually saw after this GM beat
-   * (ActionBar pad: filterInventedContextChoices / padChoicesToCount / opening chips).
+   * (ActionBar pad: filterInventedContextChoices / assembleEnginePads / opening chips).
    * Absent on older saves — transcript omits the Options section.
    */
   offeredChoices?: string[];

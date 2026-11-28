@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createInitialState } from './defaults';
-import { engineChips, padChoicesToCount } from './choicePipeline';
+import { engineChips, assembleEnginePads } from './choicePipeline';
 import { enumerateLegalEdges } from './choiceEdge';
 import { presentNpcForPads } from './npcTopicFsm';
 import { checkChipKinds, CHIP_RESOLVERS } from './chipCheck';
@@ -194,7 +194,7 @@ describe('q37-C1b free-input + repeat + cuts', () => {
     expect(present).toContain('Maud Pike');
     expect(present.length).toBe(2);
 
-    const padded = padChoicesToCount(['Talk to Scout'], s, 'The camp is quiet.', 3);
+    const padded = assembleEnginePads(['Talk to Scout'], s, 'The camp is quiet.');
     expect(padded).toContain(FREE_INPUT_SAY);
     expect(padded).toContain(FREE_INPUT_DO);
   });
@@ -238,7 +238,7 @@ describe('q37-C1b free-input + repeat + cuts', () => {
         presentNpcIds: [],
       },
     };
-    const pads = padChoicesToCount(
+    const pads = assembleEnginePads(
       [
         'Wait and watch',
         'Scout the exit',
@@ -249,8 +249,7 @@ describe('q37-C1b free-input + repeat + cuts', () => {
       ],
       rpg,
       'the alley by the door is quiet',
-      3,
-    );
+          );
     expect(pads).toContain(FREE_INPUT_SAY);
     expect(pads).toContain(FREE_INPUT_DO);
     expect(pads.some((p) => /Use the situation as leverage/i.test(p))).toBe(false);

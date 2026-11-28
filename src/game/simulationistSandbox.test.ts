@@ -3,7 +3,7 @@ import { createInitialState, createDefaultSettings } from './defaults';
 import { emptyWorldLedger } from './worldSim';
 import { repairSaveSchema } from './saveMigration';
 import { CURRENT_SAVE_REPAIR_REVISION } from './dungeonMobLedger';
-import { padChoicesToCount, inventsPresenceOnEmptyScene } from './choicePipeline';
+import { assembleEnginePads, inventsPresenceOnEmptyScene } from './choicePipeline';
 import { applyPathDensity, classifyPath } from './stanceDensity';
 import { formatFluidProseRailsForPrompt } from './fluidProseRails';
 import { buildSystemPrompt } from './masterPrompt';
@@ -65,7 +65,7 @@ describe('Simulationist Sandbox', () => {
       companions: [],
     });
     const story = 'Dust hangs in the broken light. Nothing moves.';
-    const padded = padChoicesToCount(['Search the rubble'], state, story, 3);
+    const padded = assembleEnginePads(['Search the rubble'], state, story);
     expect(padded.length).toBeGreaterThanOrEqual(3);
     for (const c of padded) {
       expect(inventsPresenceOnEmptyScene(c, state, story)).toBe(false);

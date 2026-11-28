@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 /**
  * Draft Umbra "payoff" text inserts through the Gemini web app (resumable).
  *   node scripts/pyoa/gen-variants.mjs [--max N] [--only substr]
@@ -109,7 +109,7 @@ for (const g of groups) {
       reply = await ask(prompt, { fresh: true });
     } catch (e) {
       log(`STOP ${e.kind || 'error'}: ${e.message}`);
-      process.exit(e instanceof GeminiStop ? 3 : 4);
+      if (e instanceof GeminiStop) process.exit(3); else process.exit(4);
     }
     calls++;
     writeFileSync(join(DIR, 'raw', `${g.id}.a${attempt}.txt`), reply);
