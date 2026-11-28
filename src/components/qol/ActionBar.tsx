@@ -86,11 +86,14 @@ export function ActionBar({ state, busy, onAction, engineMode, hidden = false }:
   );
 
   const handleFatesPick = () => {
-    onAction(pickFateChoice(fatePickPool(
+    const label = pickFateChoice(fatePickPool(
       actions,
       systemPrompt?.chips ?? (creationRow.length ? creationRow : null),
       pageOwnsAlone
-    )));
+    ));
+    // Brief 14 — Fate's Pick sends the action id when the scene chip has one.
+    const chip = (state.offeredPad?.chips ?? []).find((c) => c.label === label);
+    onAction(chip?.actionId || label);
   };
 
   if (hidden || (actions.length === 0 && !systemPrompt && !party && !recruits.length && !origins && !creationRow.length && !contacts.length && !romance)) return null;
@@ -159,16 +162,21 @@ export function ActionBar({ state, busy, onAction, engineMode, hidden = false }:
       )}
       {mainActions.length > 0 && (
       <div className="flex flex-col gap-1.5 sm:flex-wrap sm:flex-row sm:items-stretch">
-      {mainActions.map((action, idx) => (
+      {mainActions.map((action, idx) => {
+        // Brief 14 — scene clicks send the chip action id; the button still shows the writer label.
+        const chip = (state.offeredPad?.chips ?? []).find((c) => c.label === action);
+        const send = chip?.actionId || action;
+        return (
         <button
           key={idx}
           disabled={busy}
-          onClick={() => onAction(action)}
+          onClick={() => onAction(send)}
           className="sgm-choice-btn flex min-h-[44px] w-full items-center gap-1 rounded-lg border border-amber-500/50 bg-slate-900/90 px-3 py-2 text-left text-xs font-medium text-slate-100 backdrop-blur-md transition-all hover:bg-amber-600 hover:text-white hover:border-amber-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-slate-900/90 disabled:hover:text-slate-100 sm:min-h-[36px] sm:w-auto sm:rounded-full sm:px-2.5 sm:py-1.5"
         >
           {action}
         </button>
-      ))}
+        );
+      })}
       {openingCover ? null : (
       <button
         disabled={busy || actions.length === 0}

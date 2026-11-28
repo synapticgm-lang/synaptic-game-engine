@@ -4,7 +4,7 @@ import { openingCastFacts } from './npcSheet';
 import type { GameState } from './types';
 import { givePcTheirQuote, stripUnauthorizedNpcSpeech, type PlayerIntent } from './intentParser';
 import type { CompletedEventPacket, TokenUseRef } from './completedEventPacket';
-import { classifyVerb, isLastGmReprint, isUnaskedCombatClose, TABLETOP_BEAT_WORDS, tokenUseMatchesClass, type LedgerRef } from './completedEventPacket';
+import { isLastGmReprint, isUnaskedCombatClose, TABLETOP_BEAT_WORDS, tokenUseMatchesClass, type LedgerRef } from './completedEventPacket';
 import { acceptTokenOrLedgerStory, alreadySaidLines, isCompleteStoryPage, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, type DroppedLine, type SpokenLine, type TokenAcceptPath } from './tokenProse';
 import { polishMentions } from './mentionVariety';
 import { isTalkTurn, unresolvedActionReason } from './actionResolution';
@@ -176,7 +176,8 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
         continue;
       }
       const moving = stemHit(lead, 'walk') || stemHit(lead, 'travel') || stemHit(lead, 'head') || stemHit(lead, 'move');
-      const speaking = stemHit(lead, 'talk') || stemHit(lead, 'speak') || stemHit(lead, 'say') || stemHit(lead, 'shout') || classifyVerb(lead) === 'spoke' || classifyVerb(lead) === 'traveled' || classifyVerb(lead) === 'left';
+      const speaking = stemHit(lead, 'talk') || stemHit(lead, 'speak') || stemHit(lead, 'say') || stemHit(lead, 'shout')
+        || stemHit(lead, 'travel') || stemHit(lead, 'leave') || stemHit(lead, 'walk');
       const rescued = deadNow && (stemHit(lead, 'wake') || stemHit(lead, 'stand') || stemHit(lead, 'rescue'));
       const micro =
         stemHit(lead, 'lick')
@@ -1113,8 +1114,7 @@ export function moveSentenceCheck(
   refs: LedgerRef[],
   destination?: string | null
 ): (sentence: string) => boolean {
-  const verb = classifyVerb(playerInput);
-  if (verb !== 'traveled' && verb !== 'left') return () => false;
+  // Brief 14 — no phrase verb list; travel checks use place refs / destination only.
   const bare = (p: string) => p.replace(/^(?:the|a|an)\s+/i, '').trim().toLowerCase();
   const places = [...new Set(
     refs
@@ -1123,6 +1123,7 @@ export function moveSentenceCheck(
       .filter((p) => p.length > 2)
   )];
   const dest = bare(destination ?? '');
+  if (!dest && places.length < 2) return () => false;
   const goingTo = dest.length > 2 && places.includes(dest) ? dest : '';
   return (sentence) => {
     const s = sentence.toLowerCase();

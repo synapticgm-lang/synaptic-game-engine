@@ -31,7 +31,6 @@ import { isJourneyUnderway, isRoadLabel, isTripHere, meetingMoveBase, roadMeetin
 import { hasWriterCueChrome } from './writerCueLines.ts';
 import { peopleHere } from './scenePresence.ts';
 import { isBookForbiddenLedgerLine } from './ledgerToProse.ts';
-import { TALK_VERB } from './intentParser.ts';
 import { emptySceneFacts } from './sceneFacts.ts';
 import { isExplorableDungeon, isInteriorMap } from './placeAuthority.ts';
 import {
@@ -94,7 +93,6 @@ import {
   countSameHallTopicRepeats,
   openingCastNote,
 } from './openingEstablishment.ts';
-import { classifyOpeningOfferInput } from './openingOfferRecognize.ts';
 import {
   stateForRiteWriter,
   openingRiteRefuseWriterFact,
@@ -127,6 +125,11 @@ export interface CompletedEventPacket {
   actor: string;
   /** 28n — PC name + gender so the writer prompt can follow the PC in third person. */
   pc?: { name: string | null; gender: string | null };
+  /**
+   * Brief 14 — legal engine action id when the click or typed line matched the offered list.
+   * Verb is derived from this id, never from an English phrase list.
+   */
+  actionId?: string;
   verb: string;
   target?: string;
   outcome: EventOutcome;
@@ -338,48 +341,112 @@ function lastPlayerAction(state: GameState, playerInput?: string): string {
 }
 /** TT31 — a tabletop beat is a short table description: at most this many words (asked in the packet, cut on commit). */
 export const TABLETOP_BEAT_WORDS = 100;
-export function classifyVerb(input: string): string {
-  const t = (input ?? '').replace(/\s+/g, ' ').trim();
-  if (/\b(attack|fight|strike|engage|press the attack|slash|stab|punch)\b/i.test(t)) return 'attacked';
-  if (/\b(flee|run away|escape|retreat)\b/i.test(t)) return 'fled';
-  if (/\b(parley|negotiate|talk (?:it|them) down)\b/i.test(t)) return 'parleyed';
-  if (/\b(travel|go to|head (?:to|for|toward)|return to|enter)\b/i.test(t)) return 'traveled';
+
+/**
+ * Brief 14 — map a legal engine action id to the packet's past-tense verb slot.
+ * No English phrase scan of the player's line.
+ */
+export function verbFromActionId(actionId: string | null | undefined): string {
+  const id = (actionId ?? '').trim();
+  if (!id) return 'acted';
+  if (id === 'opening:accept' || id === 'opening:refuse') return 'spoke';
+  const head = (id.split('|')[0] ?? id).trim();
+  const kind = (head.split(':')[0] ?? head).trim();
+  if (kind === 'INTENT_ATTACK' || kind === 'fight' || kind === 'first-fight') return 'attacked';
+  if (kind === 'INTENT_FLEE') return 'fled';
+  if (kind === 'INTENT_PARLEY') return 'parleyed';
   if (
-    /\b(leave the scene|leave through|walk away)\b/i.test(t)
-    && !hallTalkAsksStayLeave(t)
-    && !playerAskedWhyPulled(t)
-    && !isHallTalkPlayerLine(t)
+    kind === 'INTENT_TRAVEL_NORTH'
+    || kind === 'INTENT_TRAVEL_SOUTH'
+    || kind === 'INTENT_TRAVEL_EAST'
+    || kind === 'INTENT_TRAVEL_WEST'
+    || kind === 'INTENT_TRAVEL_UP'
+    || kind === 'INTENT_TRAVEL_DOWN'
+    || kind === 'INTENT_TRAVEL_HUB'
+    || kind === 'INTENT_ENTER'
+    || kind === 'travel'
   ) {
-    return 'left';
+    return 'traveled';
   }
-  if (/\b(leave|exit)\b/i.test(t) && !hallTalkAsksStayLeave(t) && !isHallTalkPlayerLine(t) && !playerAskedWhyPulled(t)) {
-    return 'left';
+  if (kind === 'INTENT_LEAVE' || kind === 'INTENT_EXIT') return 'left';
+  if (
+    kind === 'INTENT_TALK'
+    || kind === 'INTENT_ASK'
+    || kind === 'INTENT_LISTEN'
+    || kind === 'INTENT_PRESS'
+    || kind === 'INTENT_DEMAND'
+    || kind === 'INTENT_GREET'
+    || kind === 'INTENT_INTRODUCE'
+    || kind === 'INTENT_ASK_WHERE'
+    || kind === 'INTENT_ASK_WHO'
+    || kind === 'INTENT_PROTEST'
+    || kind === 'INTENT_GIVE_NAME'
+    || kind === 'free-input'
+  ) {
+    return 'spoke';
   }
+  if (
+    kind === 'INTENT_INSPECT'
+    || kind === 'INTENT_LOOK_AROUND'
+    || kind === 'INTENT_EXAMINE_ROOM'
+    || kind === 'INTENT_SCOUT'
+    || kind === 'INTENT_SEARCH'
+    || kind === 'INTENT_INSPECT_CHEST'
+    || kind === 'INTENT_INSPECT_CRATE'
+    || kind === 'INTENT_INSPECT_DOOR'
+    || kind === 'INTENT_INSPECT_PANEL'
+    || kind === 'INTENT_STATUS'
+  ) {
+    return 'inspected';
+  }
+  if (kind === 'INTENT_WAIT' || kind === 'INTENT_REST') return 'waited';
+  if (kind === 'dying' && id.includes('potion')) return 'used';
+  if (kind === 'label') return 'acted';
+  return 'acted';
+}
+
+/**
+ * Brief 14 — resolve a click (action id) or typed line against the engine's offered chips.
+ * Exact label match against that list only — no synonym / phrase recogniser.
+ */
+export function resolveActionIdFromState(state: GameState, input: string): string | null {
+  const t = (input ?? '').replace(/\s+/g, ' ').trim();
+  if (!t) return null;
+  const chips = state.offeredPad?.chips ?? [];
+  const byId = chips.find((c) => (c.actionId ?? '') === t);
+  if (byId?.actionId) return byId.actionId;
+  const low = t.toLowerCase();
+  const byLabel = chips.find((c) => (c.label ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low);
+  if (byLabel?.actionId) return byLabel.actionId;
+  return null;
+}
+
+/** Brief 14 — item id from inventory when the typed line names a consumable on the bag list. */
+export function resolveItemIdFromState(state: GameState, input: string): string | null {
+  const clause = (input ?? '').toLowerCase();
+  if (!clause) return null;
+  const hit = (state.inventory ?? []).find((it) => {
+    const name = (it.name ?? '').trim();
+    if (!name || (it.quantity ?? 1) <= 0) return false;
+    if (it.itemType !== 'consumable') return false;
+    return clause.includes(name.toLowerCase());
+  });
+  return hit?.id ?? null;
+}
+
+/** Packet / loiter helper: verb from the resolved action id (hall-talk lines stay spoken via isHallTalkPlayerLine). */
+export function resolveVerbFromState(state: GameState, input: string): string {
+  const actionId = resolveActionIdFromState(state, input);
+  if (actionId) return verbFromActionId(actionId);
+  const t = (input ?? '').replace(/\s+/g, ' ').trim();
   if (
     isHallTalkPlayerLine(t)
     || playerAskedWhyPulled(t)
     || hallTalkAsksStayLeave(t)
     || isOpeningCardActLine(t)
-    || /\b(ask|talk|speak|tell|say|press for|listen|you summoned me|get back home|to earth|cargo run)\b/i.test(t)
-    || TALK_VERB.test(t)
   ) {
     return 'spoke';
   }
-  if (
-    /\b(where am(?: i)?|where are we|where is this|what(?:'s| is) going on|who (?:is|are|asks)|what'?s yours|ask what they want|what they want|what do you want|why should i|why .*(?:name|here|summon))\b/i.test(
-      t
-    )
-  ) {
-    return 'spoke';
-  }
-  if (/\b(loot|search the (?:body|corpse)|take from)\b/i.test(t)) return 'looted';
-  if (/\b(use|drink|eat|equip|wield|draw)\b/i.test(t)) return 'used';
-  // The line's first verb is the act: "Wait and watch" is a wait, not an inspection.
-  if (/^(?:wait|rest|stay|hold still|hold position)\b/i.test(t)) return 'waited';
-  if (/\b(inspect|examine|look around|search|scout|check|study|watch|analyze|read)\b/i.test(t)) {
-    return 'inspected';
-  }
-  if (/\b(wait|rest|stay|hold)\b/i.test(t)) return 'waited';
   return 'acted';
 }
 const INTENT_REMAINDER =
@@ -422,7 +489,7 @@ function matchLedgerNoun(
 }
 function extractTarget(input: string, state: GameState): string | undefined {
   const t = (input ?? '').trim();
-  const verb = classifyVerb(t);
+  const verb = resolveVerbFromState(state, t);
   const allowCorpse =
     verb === 'looted' || verb === 'inspected' || /\b(body|corpse|loot)\b/i.test(t);
   const named = t.match(
@@ -981,8 +1048,8 @@ export function pageOpeners(state: GameState, action: string): string[] {
   return [...new Set(recordedBeatOpeners(beats))];
 }
 export type LoiterStreakFamily = 'inspect' | 'wait' | null;
-export function classifyLoiterFamily(input: string): LoiterStreakFamily {
-  const verb = classifyVerb(input);
+export function classifyLoiterFamily(state: GameState, input: string): LoiterStreakFamily {
+  const verb = resolveVerbFromState(state, input);
   if (verb === 'inspected') return 'inspect';
   if (verb === 'waited') return 'wait';
   return null;
@@ -1001,8 +1068,8 @@ export function nextLoiterStreaks(
   const here = hereKey(state);
   const prevHere = (state.sceneFacts?.loiterHere ?? '').trim().toLowerCase();
   const action = lastPlayerAction(state, playerInput);
-  const verb = classifyVerb(action);
-  const fam = classifyLoiterFamily(action);
+  const verb = resolveVerbFromState(state, action);
+  const fam = classifyLoiterFamily(state, action);
   const combat = !!state.activeEncounter;
   const leftScene =
     verb === 'traveled'
@@ -1057,7 +1124,8 @@ export function buildCompletedEventPacket(
   const riteOffer = openingRiteWriterOffer(state);
   state = stateForRiteWriter(state);
   const action = lastPlayerAction(state, playerInput);
-  const verb = classifyVerb(action);
+  const actionId = resolveActionIdFromState(state, action) ?? undefined;
+  const verb = resolveVerbFromState(state, action);
   const target = extractTarget(action, state);
   const location = locationLabel(state);
   const kill = state.sceneFacts?.lastKill;
@@ -1132,6 +1200,7 @@ export function buildCompletedEventPacket(
     turn: state.turn,
     actor: 'you',
     pc: { name: state.character?.name ?? null, gender: state.character?.gender ?? null },
+    actionId,
     verb,
     target,
     outcome,

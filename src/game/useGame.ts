@@ -2321,14 +2321,20 @@ export function useGame() {
         addToast(soft.diegeticMessage, 'info');
       }
     }
-    const contentSanitized = playerVisibleActionText(rewriteSource, mode);
+    // Brief 14 — a scene click arrives as actionId; the bubble shows the writer label.
+    const clickChip = (current.offeredPad?.chips ?? []).find((c) => c.actionId === input.trim());
+    const contentSanitized = playerVisibleActionText(clickChip?.label ?? rewriteSource, mode);
     const lastGmForGround = current.log.filter((l) => l.role === 'gm').pop()?.content ?? '';
     const storyProseForGround = normalizeStoryCorpus(lastGmForGround);
     const openingPending = isOpeningEstablishmentPending(current);
-    const grounded = openingPending
+    const grounded = clickChip
+      ? { text: contentSanitized, intent: parsePlayerIntent(contentSanitized, current), rewritten: false, notes: [] as string[] }
+      : openingPending
       ? { text: contentSanitized, intent: parsePlayerIntent(contentSanitized, current), rewritten: false, notes: [] as string[] }
       : groundPlayerAction(contentSanitized, current, storyProseForGround);
-    sanitizedInput = gmFacingPlayerAction(contentSanitized, grounded);
+    // Engine keeps the action id on click; typed free text stays the typed line (resolved later by lists).
+    sanitizedInput = clickChip?.actionId
+      ?? gmFacingPlayerAction(contentSanitized, grounded);
     // TT-C1 item 4: free-input chip opens the box; typed text later uses the same checkForAction path.
     if (isFreeInputChip(sanitizedInput) || isFreeInputChip(contentSanitized)) {
       const kind = (sanitizedInput === FREE_INPUT_SAY || contentSanitized === FREE_INPUT_SAY) ? 'say' : 'do';
