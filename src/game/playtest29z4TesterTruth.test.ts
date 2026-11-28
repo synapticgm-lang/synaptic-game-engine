@@ -240,10 +240,15 @@ describe('29z4 — game: names, kit and here', () => {
     expect(beat('They walked in @t3 still damp from the rain.')).toMatch(/in their clothes/);
   });
 
-  it('a salvaged line that starts on a painted label starts with a capital', () => {
+  it('salvage keeps closed lines only; an unclosed mid-cut text field is not painted', () => {
     const refs: LedgerRef[] = [{ tok: 't2', id: 'cast:the-innkeep', display: 'the innkeep', klass: 'person' }];
-    const raw = '{"refs":[{"tok":"t2","id":"cast:the-innkeep","use":"actor"}],"lines":[{"fn":"react","text":"The room paid Jax no mind."},{"fn":"action","text":"@t2 wiped the bar"';
-    expect(salvageTokenJsonProse(raw, refs)).toMatch(/no mind\. The innkeep wiped/);
+    const cut =
+      '{"refs":[{"tok":"t2","id":"cast:the-innkeep","use":"actor"}],"lines":[{"fn":"react","text":"The room paid Jax no mind."},{"fn":"action","text":"@t2 wiped the bar';
+    // Unclosed second field is a writer miss scrap — only the closed first line is kept.
+    expect(salvageTokenJsonProse(cut, refs)).toBe('The room paid Jax no mind.');
+    const closed =
+      '{"refs":[{"tok":"t2","id":"cast:the-innkeep","use":"actor"}],"lines":[{"fn":"react","text":"The room paid Jax no mind."},{"fn":"action","text":"@t2 wiped the bar."}]}';
+    expect(salvageTokenJsonProse(closed, refs)).toMatch(/no mind\. The innkeep wiped/);
   });
 
   it('"here" is the place just entered, not the old location sheet', () => {

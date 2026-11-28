@@ -16,6 +16,7 @@ import {
 import {
   acceptTokenOrLedgerStory,
   classifyTokenLine,
+  isCompleteStoryPage,
   lineHasMidSentenceCapital,
   lineHasUnboundAnimate,
   parseTokenBeat,
@@ -187,19 +188,19 @@ describe('playtest14a — token prose', () => {
     expect(classifyTokenLine(beat!.lines[0], beat!, packet.refEnum).reason).toBe('capital');
   });
 
-  it('unparseable JSON uses 13c, never Dust-hung', () => {
+  it('unparseable JSON is an empty miss (no Dust-hung, no canned last-resort page)', () => {
     const state = crown();
     const packet = buildCompletedEventPacket(state, SIGN_READ);
     const accepted = acceptTokenOrLedgerStory(
       '{ this is not token prose at all',
       state,
-      packet
+      packet,
+      { noLedgerFallback: true },
     );
-    expect(accepted.path).toMatch(/13c|last-resort/);
+    expect(accepted.path).toBe('last-resort');
+    expect(accepted.prose).toBe('');
     expect(accepted.prose).not.toMatch(DROUGHT);
     expect(isDroughtStubProse(accepted.prose)).toBe(false);
-    expect(accepted.prose.length).toBeGreaterThan(40);
-    expect(accepted.prose).not.toMatch(/@t\d+/);
 
     const invented = acceptTokenOrLedgerStory(
       'Archivist Lene Quill answered. High Chanter Orel Vane stood behind you, arms folded.',
@@ -209,5 +210,6 @@ describe('playtest14a — token prose', () => {
     expect(invented.path).toBe('13c');
     expect(invented.prose).not.toMatch(/Orel Vane/i);
     expect(invented.prose).not.toMatch(DROUGHT);
+    expect(isCompleteStoryPage(invented.prose) || invented.prose === '').toBe(true);
   });
 });
