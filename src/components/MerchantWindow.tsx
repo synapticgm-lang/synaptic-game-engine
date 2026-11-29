@@ -43,6 +43,13 @@ export function MerchantWindow({ isOpen, onClose, state, onStateChange, onToast 
   }, [state]);
   const merchant = useMemo(() => merchantHere(state), [state]);
   const canBuy = state.engineMode !== 'dnd' || !!merchant;
+  const isSalvageMode = !merchant && state.engineMode !== 'dnd';
+  const headerTitle = merchant ? merchant.npcName : isSalvageMode ? 'Salvage' : 'Merchant';
+  const headerSub = merchant
+    ? `Trading with ${merchant.npcName}. Prices are today's shelf.`
+    : isSalvageMode
+      ? 'System conversion of surplus goods. Available anywhere.'
+      : 'Find a merchant at this place to buy or sell.';
 
   if (!isOpen) return null;
 
@@ -95,13 +102,17 @@ export function MerchantWindow({ isOpen, onClose, state, onStateChange, onToast 
       <div className="sgm-turn-frame sgm-info-panel relative flex h-[100dvh] w-full max-w-4xl flex-col overflow-hidden shadow-2xl sm:h-[85vh] sm:rounded-xl sm:border">
         <div className="sgm-turn-frame-bar h-1 w-full shrink-0" />
 
-        {/* Header */}
+        {/* Header — title follows real merchant / salvage state (no hard-coded “no vendor”). */}
         <div className="flex shrink-0 items-center justify-between px-4 py-3 border-b border-slate-800/80 bg-black/20">
           <div className="flex items-center gap-2 min-w-0">
-            <Recycle size={20} className="sgm-info-accent shrink-0" />
+            {isSalvageMode ? (
+              <Recycle size={20} className="sgm-info-accent shrink-0" />
+            ) : (
+              <ShoppingCart size={20} className="sgm-info-accent shrink-0" />
+            )}
             <div className="min-w-0">
-              <h2 className="sgm-info-heading text-lg font-bold">Salvage</h2>
-              <p className="text-[11px] text-slate-500 leading-snug">System conversion of surplus goods. Available anywhere. No vendor present.</p>
+              <h2 className="sgm-info-heading text-lg font-bold">{headerTitle}</h2>
+              <p className="text-[11px] text-slate-500 leading-snug">{headerSub}</p>
             </div>
             <span className="sgm-coin-chip text-sm text-slate-400 ml-2 shrink-0">
               <Coins size={14} className="sgm-coin-icon" />
@@ -269,11 +280,21 @@ export function MerchantWindow({ isOpen, onClose, state, onStateChange, onToast 
                           <div className="flex items-center gap-2 ml-2">
                             {isConfirming ? (
                               <div className="flex gap-1">
-                                <button onClick={() => handleSalvage(item)} className="px-2 py-1 text-xs rounded bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">Confirm</button>
+                                <button
+                                  onClick={() => handleSalvage(item)}
+                                  disabled={!check.ok}
+                                  className="px-2 py-1 text-xs rounded bg-emerald-600 hover:bg-emerald-500 text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                                >
+                                  Confirm
+                                </button>
                                 <button onClick={() => setConfirmSalvageId(null)} className="px-2 py-1 text-xs rounded bg-slate-700 hover:bg-slate-600 text-slate-300 transition-colors">Cancel</button>
                               </div>
                             ) : (
-                              <button onClick={() => setConfirmSalvageId(item.id)} className="px-2 py-1 text-xs rounded bg-slate-700 hover:bg-slate-600 text-slate-300 transition-colors flex items-center gap-1">
+                              <button
+                                onClick={() => setConfirmSalvageId(item.id)}
+                                disabled={!check.ok}
+                                className="px-2 py-1 text-xs rounded bg-slate-700 hover:bg-slate-600 text-slate-300 transition-colors flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
+                              >
                                 <Recycle size={12} /> Salvage
                               </button>
                             )}

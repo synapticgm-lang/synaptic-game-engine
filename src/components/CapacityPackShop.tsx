@@ -19,6 +19,7 @@ import {
 } from '@/game/rewardedAds';
 import { MAX_MEMORABLE_ADS_PER_DAY, MAX_MEMORABLE_ADS_PER_WEEK } from '@/game/capacityLedger';
 import { ParentPurchaseGate, requestParentPurchaseApproval } from './ParentPurchaseGate';
+import { formatCurrency } from '@/lib/formatCurrency';
 
 function packBalances(ledger: CapacityLedger) {
   return {
@@ -265,7 +266,7 @@ function CapacityPackCard({
         <p className="text-[11px] leading-snug text-slate-400">{pack.blurb}</p>
         <div className="flex items-center justify-between gap-2 pt-1">
           <div className="text-sm font-medium text-cyan-300">
-            £{pack.priceGbp.toFixed(2)} · ${pack.priceUsd.toFixed(2)}
+            {formatCurrency(pack.priceGbp)}
           </div>
           <button
             type="button"

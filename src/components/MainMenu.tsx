@@ -33,6 +33,7 @@ import {
 import { ensureTestCosmeticUnlock, isOwned } from '@/game/cosmeticEntitlements';
 import { LegalLinks } from './LegalLinks';
 import { PlayerProfilePanel } from './PlayerProfilePanel';
+import { shopCatalogPrice } from '@/lib/formatCurrency';
 import {
   applySettingsCosmetics,
   applyUiThemeToDocument,
@@ -401,7 +402,7 @@ function ThemesTab({
   };
 
   return (
-    <div className="flex w-full flex-col gap-4 pb-8">
+    <div className="flex w-full flex-col gap-4 pb-24">
       <div className="sticky top-0 z-20 -mx-1 space-y-2 border-b border-slate-800 bg-slate-950/95 px-1 pb-2 backdrop-blur">
         <ThemePreviewBar
           theme={selectedTheme}
@@ -895,7 +896,7 @@ function FeaturedSetBanner({
     >
       <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-200/90">
         <span>Featured set</span>
-        <span>{owned ? (theme.free ? 'Included' : 'Owned') : `${theme.priceGbp} · ${theme.priceUsd}`}</span>
+        <span>{owned ? (theme.free ? 'Included' : 'Owned') : shopCatalogPrice(theme.priceGbp, theme.priceUsd)}</span>
       </div>
       <div className="flex items-center gap-3 px-3 py-2.5">
         {p && <ThemeChip item={theme} size={40} />}
@@ -960,7 +961,7 @@ function ShopCard({ item, onBuy }: { item: ShopItem; onBuy?: () => void }) {
       <div className="mt-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <div className="text-sm font-medium text-cyan-300">
-            {item.free ? 'Free' : `${item.priceGbp} · ${item.priceUsd}`}
+            {item.free ? 'Free' : shopCatalogPrice(item.priceGbp, item.priceUsd)}
           </div>
           {item.slot === 'voice' && <HearButton item={item} />}
         </div>
@@ -1190,8 +1191,8 @@ function SetCard({
         {theme.free
           ? 'Free set'
           : showParts
-            ? `Set bundle ${theme.priceGbp} · ${theme.priceUsd}`
-            : `${theme.priceGbp} · ${theme.priceUsd}`}
+            ? `Set bundle ${shopCatalogPrice(theme.priceGbp, theme.priceUsd)}`
+            : shopCatalogPrice(theme.priceGbp, theme.priceUsd)}
         {showParts && (
           <span className="ml-1 text-slate-500">— theme, font, dice, voice, and frame</span>
         )}
@@ -1309,7 +1310,7 @@ function SelectCard({
   diceItem,
   themeItem,
   frameItem,
-  voiceItem,
+  voiceItem: _voiceItem,
 }: {
   selected: boolean;
   title: string;
@@ -1323,6 +1324,7 @@ function SelectCard({
   frameItem?: ShopItem;
   voiceItem?: ShopItem;
 }) {
+  void _voiceItem;
   return (
     <button
       type="button"

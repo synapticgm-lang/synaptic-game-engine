@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
-import { X, Save, BookText, Volume2, Mic, Dice5, Shield, Lock, Baby, Gauge, Download, Upload, KeyRound, Eye, EyeOff, RefreshCw, Check, Loader2, Image as ImageIcon, Trash2, ZoomIn, Scale, Home, Zap, CircleSlash, Sparkles, Grid3x3, MessageSquareMore, Palette, Layers, Dot, MessageCircle, Map as MapIcon, Eye as EyeIcon, BarChart3, Clock, ScrollText, BookOpen, Swords, Mail, UserRound, FlaskConical, List, Accessibility, Type, HelpCircle } from 'lucide-react';
+import { X, Save, BookText, Volume2, Dice5, Shield, Lock, Baby, Gauge, Download, Upload, KeyRound, Eye, EyeOff, RefreshCw, Check, Loader2, Image as ImageIcon, Trash2, ZoomIn, Scale, Home, Zap, CircleSlash, Sparkles, Grid3x3, MessageSquareMore, Palette, Layers, Dot, MessageCircle, Map as MapIcon, Eye as EyeIcon, BarChart3, ScrollText, BookOpen, Swords, Mail, UserRound, FlaskConical, List, Accessibility, Type, HelpCircle } from 'lucide-react';
 import { TEXT_SCALE_STEPS, normalizeTextScale, applyAccessibilityToDocument } from '@/game/accessibility';
-import type { Settings, DiceAnimationMode, ContentMode, GmStrictness, KeyStatus, PostLoginBehavior, BgMode, ColorVariant, PanelFrequency, PanelBorderIntensity, MapTriggerMode, FogRevealThreshold, StatVerbosity, StatFrequency, GameState, NarrativePerspective, ViolenceLevel, CursingLevel, ComicLayoutMode, ComicReadingDirection, SaveSlotInfo, EngineMode } from '@/game/types';
+import type { Settings, DiceAnimationMode, ContentMode, GmStrictness, KeyStatus, PostLoginBehavior, BgMode, ColorVariant, PanelFrequency, PanelBorderIntensity, MapTriggerMode, FogRevealThreshold, StatVerbosity, GameState, NarrativePerspective, ViolenceLevel, CursingLevel, ComicLayoutMode, ComicReadingDirection, SaveSlotInfo, EngineMode } from '@/game/types';
 import { ART_STYLE_PRESETS } from '@/game/types';
 import { validateApiKey } from '@/game/apiValidation';
 import { CampaignSettings } from './CampaignSettings';
@@ -41,6 +41,7 @@ import { GmFeedbackReview } from './admin/GmFeedbackReview';
 import { pickSpeechVoice, primeTts, sortSpeechVoices, speakTtsNow, stopAllSpeech } from '@/game/useVoice';
 import { displayAdventurerName } from '@/game/pcNameAuthority';
 import { formatStoryStartedLabel } from '@/data/campaigns';
+import { ModalTabStrip, useModalShell } from './useModalShell';
 
 interface Props {
   settings: Settings;
@@ -77,14 +78,15 @@ interface Props {
 type SettingsTab = 'general' | 'accessibility' | 'narrative' | 'mechanics' | 'visuals';
 
 const SETTINGS_TABS: Array<{ id: SettingsTab; label: string }> = [
-  { id: 'general', label: 'General / Core' },
+  { id: 'general', label: 'General' },
   { id: 'accessibility', label: 'Accessibility' },
-  { id: 'narrative', label: 'Narrative & Tone' },
-  { id: 'mechanics', label: 'Mechanics & Stats' },
+  { id: 'narrative', label: 'Narrative' },
+  { id: 'mechanics', label: 'Mechanics' },
   { id: 'visuals', label: 'Visuals' },
 ];
 
 export function SettingsModal({ settings, storyName, engineMode, gameState, onSave, onCampaignStrictness, onSaveCustomTabletopRules, onMemorableEnabledMidCampaign, onStoryNameChange, onSetContentMode, onVerifyPin, onExport, onDownloadTranscript, onImport, localSlot, cloudSlots, currentSaveId, onDeleteSave, onDeleteExtraSaves, onDeleteAllSaves, onClose, currentBgUrl, supportUserId = null, googleSignedIn = false, accountEmail = null }: Props) {
+  const { shellRef, dialogProps, titleId } = useModalShell({ onClose, titleId: 'settings-modal-title' });
   // The running game's strictness is the one the engine reads; the card edits that.
   const [draft, setDraft] = useState<Settings>(() =>
     gameState?.gmStrictness ? { ...settings, gmStrictness: gameState.gmStrictness } : settings
@@ -266,42 +268,31 @@ export function SettingsModal({ settings, storyName, engineMode, gameState, onSa
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={onClose}>
+    <div
+      ref={shellRef}
+      {...dialogProps}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+      onClick={onClose}
+    >
       <div
-        className="sgm-modal-shell sgm-turn-frame sgm-info-panel relative flex min-h-0 max-h-[min(90vh,100dvh)] w-full max-w-md flex-col overflow-hidden rounded-xl border border-crimson-700/50 bg-slate-900 shadow-2xl shadow-crimson-900/20"
+        className="sgm-modal-shell sgm-turn-frame sgm-info-panel relative flex min-h-0 max-h-[min(90vh,100dvh)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-crimson-700/50 bg-slate-900 shadow-2xl shadow-crimson-900/20"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sgm-turn-frame-bar h-1 w-full shrink-0" />
         {/* Sticky Header */}
         <div className="sgm-frame-header flex shrink-0 items-center justify-between border-b border-slate-700 bg-slate-900 px-5 py-4">
-          <h2 className="sgm-info-heading font-serif text-lg text-slate-100">Settings</h2>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-200 transition-colors">
+          <h2 id={titleId} className="sgm-info-heading font-serif text-lg text-slate-100">Settings</h2>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-200 transition-colors" data-modal-initial-focus>
             <X size={20} />
           </button>
         </div>
 
-        <nav
+        <ModalTabStrip
           aria-label="Settings categories"
-          className="flex shrink-0 gap-1 overflow-x-auto border-b border-slate-700 bg-slate-950/60 px-3 py-2"
-          role="tablist"
-        >
-          {SETTINGS_TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`shrink-0 rounded-md px-3 py-2 text-xs font-medium transition-colors ${
-                activeTab === tab.id
-                  ? 'bg-crimson-600 text-white'
-                  : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-              }`}
-              aria-selected={activeTab === tab.id}
-              role="tab"
-            >
-              {tab.label}
-            </button>
-          ))}
-        </nav>
+          tabs={SETTINGS_TABS}
+          activeId={activeTab}
+          onChange={(id) => setActiveTab(id as SettingsTab)}
+        />
 
         {/* Scrollable Body */}
         <div className="sgm-modal-body flex-1 space-y-5 px-6 py-4">

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
+import { AutoSaveIndicator, type AutoSaveIndicatorProps } from './AutoSaveIndicator';
 
 export interface Toast {
   id: string;
@@ -10,14 +11,20 @@ export interface Toast {
 interface Props {
   toasts: Toast[];
   onDismiss: (id: string) => void;
+  /** Same corner stack as toasts — never a second fixed overlay. */
+  saveStatus?: AutoSaveIndicatorProps['status'];
 }
 
-export function ToastStack({ toasts, onDismiss }: Props) {
+export function ToastStack({ toasts, onDismiss, saveStatus = 'idle' }: Props) {
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex flex-col gap-2">
+    <div
+      className="pointer-events-none fixed bottom-4 right-4 z-50 flex max-w-[min(24rem,calc(100vw-2rem))] flex-col items-end gap-2"
+      data-testid="toast-stack"
+    >
       {toasts.map((t) => (
         <ToastItem key={t.id} toast={t} onDismiss={onDismiss} />
       ))}
+      <AutoSaveIndicator status={saveStatus} />
     </div>
   );
 }

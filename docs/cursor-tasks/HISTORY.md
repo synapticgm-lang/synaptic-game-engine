@@ -213,6 +213,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
   - The pasted sheet keeps only 6 picks.
   - Tabletop XP is unfinished.
 - **Pattern:** setup was mixed into the story loop. Briefs 21, 22, 32 and 33 move it first.
+- **29 Nov 2026 batch #95 live (d8a0c919, gm-turn 424):** the live driver reported 0 turns, opening never painted (`story=0 chips=0 menu=true modal=true`) in all three modes. A real player was not blocked: the New Game modal showed `2 · Character / Origin` with Quick start, name chips, and Begin Journey enabled. The driver clicked Continue on the previous wizard step and then waited for page 1, never completing Character Setup. Fix is in the live driver (`nextNewGameWizardClick`): complete that step as a player would (Quick start, then the game starts). No game-code revert.
 
 ### H16. Quests (evidence thin)
 - **Examples:**

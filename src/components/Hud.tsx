@@ -51,6 +51,8 @@ export function Hud({ state, settings, onSettings, onToggleLeft, onToggleRight, 
   const ledger = loadCapacityLedger();
   const unlimitedText = hasUnlimitedTextCapacity();
   const founderLab = isFounderPlayAccount() && unlimitedText;
+  /** Debug, build id and Test Lab chrome — staff / founder only (existing staff check). */
+  const showStaffChrome = isFounderPlayAccount();
   const tier = (
     unlimitedText
       ? effectiveWriterTier(settings.subscriptionTier)
@@ -116,16 +118,20 @@ export function Hud({ state, settings, onSettings, onToggleLeft, onToggleRight, 
         >
           {setName}
         </button>
-        <span className="shrink-0 whitespace-nowrap font-mono text-[9px] text-rose-300/80 sm:hidden" title={HUD_BUILD_TITLE}>
-          {HUD_BUILD_ID}
-        </span>
-        <span
-          className="hidden shrink-0 whitespace-nowrap font-mono text-[10px] text-rose-300/90 sm:inline sm:text-[11px]"
-          title={HUD_BUILD_TITLE}
-        >
-          {HUD_BUILD_ID}
-        </span>
-        {lastSavedTurn != null && (
+        {showStaffChrome && (
+          <span className="shrink-0 whitespace-nowrap font-mono text-[9px] text-rose-300/80 sm:hidden" title={HUD_BUILD_TITLE}>
+            {HUD_BUILD_ID}
+          </span>
+        )}
+        {showStaffChrome && (
+          <span
+            className="hidden shrink-0 whitespace-nowrap font-mono text-[10px] text-rose-300/90 sm:inline sm:text-[11px]"
+            title={HUD_BUILD_TITLE}
+          >
+            {HUD_BUILD_ID}
+          </span>
+        )}
+        {showStaffChrome && lastSavedTurn != null && (
           <span className="hidden shrink-0 font-mono text-[10px] text-slate-500 sm:inline" title="Last committed turn saved on this device">
             T{lastSavedTurn} saved
           </span>
@@ -158,14 +164,16 @@ export function Hud({ state, settings, onSettings, onToggleLeft, onToggleRight, 
           </button>
         ) : null}
         <div className="ml-auto flex shrink-0 items-center gap-1 md:hidden">
-          <button
-            onClick={handleBugClick}
-            title={`${HUD_BUILD_TITLE}${lastSavedTurn != null ? ` · last saved T${lastSavedTurn}` : ''}`}
-            className="flex items-center justify-center rounded border border-rose-800 bg-rose-950/60 p-1.5 text-rose-400 transition-colors hover:bg-rose-900"
-            aria-label={`Debug ${HUD_BUILD_STAMP}`}
-          >
-            <Bug size={14} />
-          </button>
+          {showStaffChrome && (
+            <button
+              onClick={handleBugClick}
+              title={`${HUD_BUILD_TITLE}${lastSavedTurn != null ? ` · last saved T${lastSavedTurn}` : ''}`}
+              className="flex items-center justify-center rounded border border-rose-800 bg-rose-950/60 p-1.5 text-rose-400 transition-colors hover:bg-rose-900"
+              aria-label={`Debug ${HUD_BUILD_STAMP}`}
+            >
+              <Bug size={14} />
+            </button>
+          )}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="flex items-center justify-center rounded border border-slate-700 bg-slate-900 p-1.5 text-slate-300"
@@ -241,13 +249,15 @@ export function Hud({ state, settings, onSettings, onToggleLeft, onToggleRight, 
       {/* Desktop icon tray */}
       <div className="hidden w-auto shrink-0 items-center justify-end gap-2 sm:w-1/4 md:flex">
         <div className="flex items-center gap-2">
-          <button
-            onClick={handleBugClick}
-            title={`${HUD_BUILD_TITLE}${lastSavedTurn != null ? ` · last saved T${lastSavedTurn}` : ''}`}
-            className="p-2 bg-rose-950/60 border border-rose-800 text-rose-400 rounded hover:bg-rose-900 transition-colors flex items-center gap-1 text-[11px] font-mono"
-          >
-            <Bug size={14} /> Debug {HUD_BUILD_STAMP}
-          </button>
+          {showStaffChrome && (
+            <button
+              onClick={handleBugClick}
+              title={`${HUD_BUILD_TITLE}${lastSavedTurn != null ? ` · last saved T${lastSavedTurn}` : ''}`}
+              className="p-2 bg-rose-950/60 border border-rose-800 text-rose-400 rounded hover:bg-rose-900 transition-colors flex items-center gap-1 text-[11px] font-mono"
+            >
+              <Bug size={14} /> Debug {HUD_BUILD_STAMP}
+            </button>
+          )}
           {/* The side drawers are pinned open from lg up; below that these open them. */}
           <button onClick={onToggleLeft} title="World, squad and quests" className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded text-slate-300 transition-colors lg:hidden">
             <Globe2 size={15} />
