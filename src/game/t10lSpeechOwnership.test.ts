@@ -107,7 +107,7 @@ describe('T10L fragment / You-said / chip (s3003 T7–T8, s3002 T9)', () => {
     expect(leaked).toMatch(/You said/);
   });
 
-  it('chip label Talk to the salt-burners is never NPC dialogue', () => {
+  it('brief 26: unauthorized speech drops by speaker id, not chip-label echo', () => {
     const line = 'Talk to the salt-burners';
     const prose =
       'Jax turned to face salt-burners in the middle of Pellane War Camp and said what they had come to say. The salt-burners said, "Talk to the salt-burners." One of the salt-burners looks Jax up and down and says nothing yet.';
@@ -118,10 +118,17 @@ describe('T10L fragment / You-said / chip (s3003 T7–T8, s3002 T9)', () => {
       items: [],
     });
     expect(read.steps.every((st) => !st.say)).toBe(true);
-    const out = stripUnauthorizedNpcSpeech(prose, line, 'Jax');
-    expect(out).not.toMatch(/said,\s*"Talk to the salt-burners\."/i);
-    const normalized = normalizeCommittedProse(prose, checkOf(base('litrpg'), line));
-    expect(normalized).not.toMatch(/said,\s*"Talk to the salt-burners\."/i);
+    // No present speaker ids / empty scene → invented NPC quote drops.
+    const empty =
+      'Speech event: you address the empty scene. No one present to answer (empty scene).';
+    expect(stripUnauthorizedNpcSpeech(prose, line, 'Jax', empty, [])).not.toMatch(
+      /said,\s*"Talk to the salt-burners\."/i,
+    );
+    // Seated speaker id keeps the line — no word-overlap / chip-echo filter.
+    const seated = stripUnauthorizedNpcSpeech(prose, line, 'Jax', '', [
+      { id: 'salt-burners', name: 'the salt-burners' },
+    ]);
+    expect(seated).toMatch(/said,\s*"Talk to the salt-burners\."/i);
   });
 });
 

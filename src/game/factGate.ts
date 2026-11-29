@@ -1,11 +1,20 @@
 /**
- * Code fact gate. Every span gets a code verdict.
- * A model runs only for spans that come back UNSURE, and only when SGM_UNSURE_FACT_CHECK=on.
+ * Id fact gate. Compares what the writer bound (refs) with what the engine committed
+ * (refEnum / sheet-derived ids). On a miss: one repair or drop that span. When ids cannot
+ * decide, the line is kept — no English word set, no delete-on-doubt.
  */
 import { renderCheckRequest, type GmCheckPayload } from './gmSideRequests';
 import type { FactSheet } from './factSheet';
 import type { FactObjectNote, FactObjectTag } from './roomProps';
-import { isPlacedIndefinite, readObjectTag, tagsFromPlacedSpan } from './roomProps';
+import { readObjectTag, tagsFromPlacedSpan } from './roomProps';
+import {
+  tokenUseMatchesClass,
+  type LedgerRef,
+  type LedgerRefClass,
+  type TokenUseRef,
+} from './completedEventPacket';
+
+export type { FactObjectNote } from './roomProps';
 
 export type FactVerdict = 'colour' | 'allowed' | 'new/wrong' | 'UNSURE';
 
@@ -22,7 +31,7 @@ export interface FactSpan {
   speech?: boolean;
   /** True when this span is a notice, sign, or page. It is not a fact. */
   writing?: boolean;
-  /** True when the only reason this span is a candidate is a placed a/an noun. No tag keeps the prose. */
+  /** Left for callers that still read the field; id gate never uses it to cut. */
   objectOnly?: boolean;
 }
 
@@ -41,45 +50,19 @@ export interface UnsureVerdict {
   verdict: 'colour' | 'allowed' | 'new/wrong';
 }
 
-const MOVE = /\b(set out for|arrived at|walked toward|headed (?:for|toward)|travell?ed to|went to|stepped out|the trail lay open)\b/i;
-const OBEY = /\b(obeyed|agreed to|complied|went to guard|went along)\b/i;
-const IMPLIED = /\b(worth|secret|trade|killed|owns|never tells)\b/i;
-const ACTION = /\b(walked|said|told|attacked|struck|ran|opened|joined)\b/i;
-const ITEMISH = /\b(health tonic|[a-z]*blade|[a-z]*sword|tonic|treasure|potion|key|knife|ring|letter|cloak|bag|vault)\b/i;
-const LOOSE_ITEM = /\b(coin|coins|gold)\b/i;
-/** Closed sensory and grammar words. A word outside this set and the sheet is uncertain. */
-const SAFE = new Set([
-  'steam', 'curl', 'curls', 'curled', 'curling', 'air', 'warm', 'warmth', 'cold', 'hot', 'cool',
-  'light', 'lights', 'dark', 'quiet', 'silence', 'still', 'soft', 'damp', 'wet', 'dry', 'pale',
-  'dull', 'thin', 'low', 'even', 'smell', 'smelled', 'smells', 'scent', 'hung', 'hang', 'hangs',
-  'sat', 'sit', 'sits', 'sitting', 'lay', 'lies', 'lying', 'rose', 'rise', 'rises', 'pooled',
-  'pool', 'pools', 'faded', 'fade', 'ticked', 'tick', 'ticks', 'creaked', 'creak', 'burned',
-  'burn', 'burns', 'shifted', 'shift', 'pressed', 'press', 'filled', 'fill', 'showed', 'show',
-  'lingered', 'linger', 'settled', 'settle', 'beaded', 'bead', 'fogged', 'fog', 'cooled',
-  'night', 'shadow', 'shadows', 'smoke', 'dust', 'rain', 'fire', 'water', 'heat', 'glow',
-  'gleam', 'hush', 'draft', 'sound', 'late', 'early', 'slow', 'faint', 'deep', 'high', 'small',
-  'old', 'gray', 'grey', 'black', 'white', 'once', 'back', 'inch', 'its', 'own', 'their',
-  'them', 'they', 'who', 'how', 'all', 'one', 'some', 'any', 'each', 'both', 'more', 'most',
-  'other', 'another', 'around', 'along', 'through', 'without', 'within', 'between', 'among',
-  'against', 'during', 'until', 'onto', 'inside', 'outside', 'below', 'behind', 'again',
-  'away', 'down', 'very', 'too', 'also', 'than', 'then', 'off', 'did', 'does',
-]);
-
-const COMMON = new Set([
-  'whatever', 'they', 'them', 'their', 'roads', 'road', 'the', 'and', 'but', 'she', 'her', 'his',
-  'you', 'your', 'yours', 'that', 'this', 'then', 'there', 'when', 'where', 'what', 'which',
-  'while', 'with', 'from', 'into', 'over', 'after', 'before', 'about', 'just', 'only', 'still',
-  'here', 'now', 'not', 'for', 'are', 'was', 'were', 'been', 'have', 'has', 'had', 'out',
-  'above', 'across', 'beyond', 'near', 'under', 'upon', 'folks',
-]);
-
+/**
+ * Optional unsure AI check. In the browser `process.env` is not Vite's public env:
+ * this flag is almost always off client-side unless a bundler injects it. Prefer a
+ * VITE_ flag if the product ever needs the check in play.
+ */
 export function isUnsureFactCheckEnabled(): boolean {
   return process.env.SGM_UNSURE_FACT_CHECK === 'on';
 }
 
 /**
  * Old whole-candidate hosted check. Off unless SGM_FACT_CHECK=on.
- * The turn does not use this. Code verdicts decide every span.
+ * Browser: falls back to `import.meta.env.VITE_SGM_FACT_CHECK` because plain
+ * `process.env.SGM_FACT_CHECK` is not available in a Vite client build.
  */
 export function factCheckDefault(flag: string | undefined, inTest: boolean): boolean {
   if (inTest && flag !== 'on') return false;
@@ -108,88 +91,12 @@ function norm(s: string): string {
   return (s ?? '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-function wordSet(parts: string[]): Set<string> {
-  const words = new Set<string>();
-  for (const item of parts) {
-    for (const w of norm(item).split(' ')) {
-      if (w.length >= 3) words.add(w);
-    }
-  }
-  return words;
-}
-
-function allowWords(sheet: FactSheet, pcName?: string, allowNames?: string[]): Set<string> {
-  return wordSet([
-    sheet.place?.name ?? '',
-    ...(sheet.place?.exits ?? []),
-    ...(sheet.place?.features ?? []),
-    ...(sheet.present ?? []).flatMap((p) => [p.name, p.role ?? '', ...(p.carried ?? []), p.signature ?? '']),
-    ...(sheet.gear?.worn ?? []),
-    ...(sheet.gear?.carrying ?? []),
-    sheet.gear?.inHand ?? '',
-    ...(sheet.openLedger ?? []).map((e) => e.line),
-    ...(sheet.quests ?? []).flatMap((q) => [q.title, q.step ?? '']),
-    sheet.beat?.engineResult ?? '',
-    sheet.beat?.outcome ?? '',
-    ...(sheet.beat?.steps ?? []).flatMap((s) => [s.detail ?? '', s.outcome]),
-    sheet.player?.typed ?? '',
-    ...(sheet.recent ?? []),
-    pcName ?? '',
-    ...(allowNames ?? []),
-  ]);
-}
-
-/** Current holdings and presence only. Beat prose, denials, and other free text do not list an item. */
-function holdingWords(sheet: FactSheet): Set<string> {
-  return wordSet([
-    ...(sheet.gear?.worn ?? []),
-    ...(sheet.gear?.carrying ?? []),
-    sheet.gear?.inHand ?? '',
-    ...(sheet.place?.features ?? []),
-    ...(sheet.present ?? []).flatMap((p) => [p.name]),
-    ...(sheet.granted ?? []),
-  ]);
-}
-
-function packetBlob(sheet: FactSheet, pcName?: string, allowNames?: string[]): string {
-  return norm(
-    [
-      sheet.beat?.engineResult ?? '',
-      ...(sheet.beat?.steps ?? []).map((s) => `${s.outcome} ${s.detail ?? ''}`),
-      ...(sheet.recent ?? []),
-      ...(allowNames ?? []),
-      pcName ?? '',
-    ].join(' ')
-  );
-}
-
-function noMove(sheet: FactSheet): boolean {
-  const text = `${sheet.beat?.engineResult ?? ''} ${(sheet.beat?.steps ?? []).map((s) => s.detail ?? '').join(' ')}`;
-  return /No move this turn|Do not narrate leaving/i.test(text);
-}
-
-function disagreeActors(sheet: FactSheet): string[] {
-  const text = `${sheet.beat?.engineResult ?? ''} ${(sheet.beat?.steps ?? []).map((s) => s.detail ?? '').join(' ')}`;
-  const found: string[] = [];
-  for (const m of text.matchAll(/\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s+disagrees\b/g)) {
-    if (m[1]) found.push(m[1]);
-  }
-  return found;
-}
-
-function disagrees(sheet: FactSheet): boolean {
-  const text = `${sheet.beat?.engineResult ?? ''} ${(sheet.beat?.steps ?? []).map((s) => `${s.outcome} ${s.detail ?? ''}`).join(' ')}`;
-  return /disagrees/i.test(text);
-}
-
-function deadNames(sheet: FactSheet): string[] {
-  const text = `${sheet.beat?.engineResult ?? ''} ${(sheet.beat?.steps ?? []).map((s) => s.detail ?? '').join(' ')}`;
-  const found: string[] = [];
-  for (const m of text.matchAll(/\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b(?=[^.]{0,24}\b(?:is dead|corpse)\b)|\bkilled\s+([A-Z][a-z]+)/g)) {
-    const name = m[1] || m[2];
-    if (name) found.push(name);
-  }
-  return found;
+function slugRefId(raw: string): string {
+  return (raw ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
 }
 
 function isLetter(ch: string | undefined): boolean {
@@ -200,57 +107,43 @@ function isSingleQuote(ch: string): boolean {
   return ch === "'" || ch === '\u2018' || ch === '\u2019';
 }
 
-/** don't, Mara's, o'clock. Not an opening or closing quote. */
 function isApostrophe(text: string, i: number): boolean {
-  return isLetter(text[i - 1]) && isLetter(text[i + 1]);
+  return isSingleQuote(text[i] ?? '') && isLetter(text[i - 1]) && isLetter(text[i + 1]);
 }
 
 function speakerBefore(text: string, i: number): boolean {
-  return /([A-Z][A-Za-z'’.-]*(?:\s+[A-Z][A-Za-z'’.-]*)?)\s+$/.test(text.slice(0, i));
+  const before = text.slice(Math.max(0, i - 48), i);
+  return /[A-Za-z][A-Za-z'’.-]*(?:\s+[A-Za-z][A-Za-z'’.-]*)?\s*$/.test(before);
 }
 
-/** Quoted speech and em-dash speech. Apostrophes are not quotes. Ranges are [start, end). */
 function lineBreakAt(text: string, i: number): number {
-  if (text[i] === '\r' && text[i + 1] === '\n') return 2;
-  if (text[i] === '\n' || text[i] === '\r') return 1;
-  return 0;
+  if (text[i] === '\n') return i;
+  if (text[i] === '\r' && text[i + 1] === '\n') return i;
+  return -1;
 }
 
-/** The line before this break ends in . ! ? or an ellipsis, ignoring a closing quote. */
 function previousLineEnded(text: string, newlineAt: number): boolean {
-  let k = newlineAt - 1;
-  while (k >= 0 && /[ \t]/.test(text[k]!)) k -= 1;
-  while (k >= 0 && /["'\u201c\u201d\u2018\u2019)\]]/.test(text[k]!)) k -= 1;
-  return k >= 0 && /[.!?\u2026]/.test(text[k]!);
+  let j = newlineAt - 1;
+  while (j >= 0 && /[ \t]/.test(text[j]!)) j -= 1;
+  if (j < 0) return true;
+  return /[.!?…]["”')\]]*$/.test(text.slice(Math.max(0, j - 2), j + 1));
 }
 
-/**
- * After one newline, dash speech continues when the next line opens with a dash
- * or a quote, or when the previous line did not end (a wrapped sentence).
- */
 function nextLineContinuesSpeech(text: string, i: number): boolean {
-  const br = lineBreakAt(text, i);
-  if (!br) return false;
-  let k = i + br;
-  if (lineBreakAt(text, k)) return false;
-  while (k < text.length && /[ \t]/.test(text[k]!)) k += 1;
-  const ch = text[k] ?? '';
-  if (ch === '\u2014' || (ch === '-' && text[k + 1] === '-')) return true;
-  if (ch === '"' || ch === '\u201c' || ch === '\u2018' || ch === "'") return true;
-  return !previousLineEnded(text, i);
+  let j = i;
+  if (text[j] === '\r') j += 1;
+  if (text[j] === '\n') j += 1;
+  while (j < text.length && /[ \t]/.test(text[j]!)) j += 1;
+  const rest = text.slice(j);
+  if (!rest) return false;
+  if (/^[a-z]/.test(rest)) return true;
+  if (/^(?:he|she|they|it|i|we|you)\b/i.test(rest)) return true;
+  return false;
 }
 
 function isNarrationCue(rest: string, names: string[]): boolean {
-  const match = rest.match(/^(He|She|They|[A-Z][a-z'’.-]+(?:\s+[A-Z][a-z'’.-]+)?)\s+\S/);
-  if (!match) return false;
-  const who = match[1]!;
-  if (/^(He|She|They)$/.test(who)) return true;
-  const got = who.toLowerCase();
-  return names.some((name) => {
-    const full = name.trim().toLowerCase();
-    const first = full.split(/\s+/)[0] ?? full;
-    return got === full || got === first;
-  });
+  if (/^(?:he|she|they|it|you|i|we)\b/i.test(rest)) return true;
+  return names.some((name) => new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(rest));
 }
 
 function speechRanges(prose: string, names: string[] = []): Array<[number, number]> {
@@ -258,63 +151,41 @@ function speechRanges(prose: string, names: string[] = []): Array<[number, numbe
   let i = 0;
   while (i < prose.length) {
     const ch = prose[i]!;
-    const dash = ch === '\u2014' ? 1 : ch === '-' && prose[i + 1] === '-' ? 2 : 0;
-    if (dash && speakerBefore(prose, i)) {
-      let j = i + dash;
+    if (ch === '"' || ch === '\u201c') {
+      const open = ch;
+      const close = open === '"' ? '"' : '\u201d';
+      let j = i + 1;
+      while (j < prose.length && prose[j] !== close) j += 1;
+      ranges.push([i, j < prose.length ? j + 1 : prose.length]);
+      i = j < prose.length ? j + 1 : prose.length;
+      continue;
+    }
+    if (isSingleQuote(ch) && !isApostrophe(prose, i) && speakerBefore(prose, i)) {
+      let j = i + 1;
       while (j < prose.length) {
-        if (lineBreakAt(prose, j)) {
-          if (!nextLineContinuesSpeech(prose, j)) break;
-          j += lineBreakAt(prose, j);
-          continue;
-        }
-        if (/[.!?\u2026]/.test(prose[j]!)) {
-          let k = j + 1;
-          while (k < prose.length && /[.!?\u2026"'”’)\]]/.test(prose[k]!)) k += 1;
-          let t = k;
-          while (t < prose.length && /[ \t]/.test(prose[t]!)) t += 1;
-          if (lineBreakAt(prose, t)) {
-            if (!nextLineContinuesSpeech(prose, t)) break;
-            j = t + lineBreakAt(prose, t);
-            continue;
-          }
-          if (t >= prose.length) {
-            j = t;
-            break;
-          }
-          if (isNarrationCue(prose.slice(t), names)) break;
-        }
+        if (isSingleQuote(prose[j]!) && !isApostrophe(prose, j)) break;
         j += 1;
       }
-      ranges.push([i, j]);
-      i = Math.max(j, i + dash);
+      ranges.push([i, j < prose.length ? j + 1 : prose.length]);
+      i = j < prose.length ? j + 1 : prose.length;
       continue;
     }
-    if (ch === '"' || ch === '\u201c') {
-      const end = prose.indexOf(ch === '\u201c' ? '\u201d' : '"', i + 1);
-      if (end < 0) {
-        i += 1;
-        continue;
-      }
-      ranges.push([i, end + 1]);
-      i = end + 1;
-      continue;
-    }
-    if (isSingleQuote(ch) && !isApostrophe(prose, i) && !isLetter(prose[i - 1])) {
-      let j = i + 1;
-      let closed = -1;
-      while (j < prose.length) {
-        if (isSingleQuote(prose[j]!) && !isApostrophe(prose, j) && !isLetter(prose[j + 1])) {
-          closed = j;
+    if ((ch === '\u2014' || (ch === '-' && prose[i + 1] === '-')) && speakerBefore(prose, i)) {
+      const start = i;
+      i += ch === '-' ? 2 : 1;
+      while (i < prose.length) {
+        const br = lineBreakAt(prose, i);
+        if (br >= 0) {
+          if (previousLineEnded(prose, br) && !nextLineContinuesSpeech(prose, br)) break;
+          if (isNarrationCue(prose.slice(br + (prose[br] === '\r' ? 2 : 1)).trimStart(), names)) break;
+        }
+        if (/[.!?…]/.test(prose[i]!) && !nextLineContinuesSpeech(prose, i + 1)) {
+          i += 1;
           break;
         }
-        j += 1;
-      }
-      if (closed < 0) {
         i += 1;
-        continue;
       }
-      ranges.push([i, closed + 1]);
-      i = closed + 1;
+      ranges.push([start, i]);
       continue;
     }
     i += 1;
@@ -328,33 +199,28 @@ function inSpeech(ranges: Array<[number, number]>, i: number): boolean {
 
 type Piece = { text: string; start: number; end: number };
 
-/** Sentences, then a split on " and " outside quotes so one true clause cannot cover the next. */
 export function segmentFactSpans(prose: string): string[] {
   return segmentPieces(prose).map((p) => p.text);
 }
 
 function trimPiece(prose: string, start: number, end: number): Piece | null {
-  let a = start;
-  let b = end;
-  while (a < b && /\s/.test(prose[a]!)) a += 1;
-  while (b > a && /\s/.test(prose[b - 1]!)) b -= 1;
-  if (a >= b) return null;
-  return { text: prose.slice(a, b), start: a, end: b };
+  while (start < end && /\s/.test(prose[start]!)) start += 1;
+  while (end > start && /\s/.test(prose[end - 1]!)) end -= 1;
+  if (end <= start) return null;
+  return { text: prose.slice(start, end), start, end };
 }
 
 function sentencePieces(prose: string, ranges: Array<[number, number]>): Piece[] {
   const out: Piece[] = [];
   let start = 0;
   for (let i = 0; i < prose.length; i++) {
-    const ch = prose[i]!;
-    if (!/[.!?\u2026]/.test(ch)) continue;
+    if (inSpeech(ranges, i)) continue;
+    if (!/[.!?…]/.test(prose[i]!)) continue;
     let j = i + 1;
-    while (j < prose.length && /[.!?\u2026]/.test(prose[j]!)) j += 1;
-    while (j < prose.length && /["'\u201c\u201d\u2018\u2019)\]]/.test(prose[j]!)) j += 1;
-    const stillInside = ranges.some(([a, b]) => i >= a && i < b && b > j);
-    const rest = prose.slice(j);
-    const next = rest.match(/^\s*(\S)/)?.[1];
-    const newlineAfter = /^(?:[ \t]*(?:\r\n|\n|\r))/.test(rest);
+    while (j < prose.length && /["”')\]]/.test(prose[j]!)) j += 1;
+    const newlineAfter = j < prose.length && /[\r\n]/.test(prose[j]!);
+    const next = prose[j];
+    const stillInside = inSpeech(ranges, j);
     const boundary = j >= prose.length || newlineAfter || (/\s/.test(prose[j] ?? '') && !!next && !/[a-z]/.test(next));
     const ends = !stillInside && boundary;
     if (!ends) continue;
@@ -365,34 +231,29 @@ function sentencePieces(prose: string, ranges: Array<[number, number]>): Piece[]
   }
   const tail = trimPiece(prose, start, prose.length);
   if (tail) out.push(tail);
-  return out;
+  return out.length ? out : (trimPiece(prose, 0, prose.length) ? [trimPiece(prose, 0, prose.length)!] : []);
 }
 
 function hasOwnVerb(fragment: string): boolean {
-  if (MOVE.test(fragment) || OBEY.test(fragment) || SPEECH_VERB.test(fragment)) return true;
-  return /\b(is|are|was|were|be|been|do|does|did|has|have|had|waits?|stays?|sits?|lies|lay|said|went|took|made|came|left|sat|rose|gave|kept|held|set|put|turned|opened|closed|watched|looked|nodded|smelled|popped|hung|curled|moved|ran|walked|hands?|gives?|received|pocket(?:s|ed)?|found|lost|dropped|grabbed)\b/i.test(fragment);
+  return /\b[a-z]+(?:ed|ing|s)\b/i.test(fragment) || /\b(?:is|are|was|were|be|been|am)\b/i.test(fragment);
 }
 
 function splitAndOutsideSpeech(prose: string, sentence: Piece, ranges: Array<[number, number]>): Piece[] {
-  if (/nodded and agreed|did as (?:she|he|they) (?:was|were) told|went along quietly/i.test(sentence.text)) {
-    return [sentence];
-  }
   const parts: Piece[] = [];
   let start = sentence.start;
   for (let i = sentence.start; i < sentence.end - 4; i++) {
     if (inSpeech(ranges, i)) continue;
+    if (!/\sand\s/i.test(prose.slice(i, i + 5))) continue;
     if (prose.slice(i, i + 5).toLowerCase() !== ' and ') continue;
-    const after = prose.slice(i + 5, sentence.end);
-    const nextAnd = after.search(/ and /i);
-    const conjunct = nextAnd >= 0 ? after.slice(0, nextAnd) : after;
-    if (!hasOwnVerb(conjunct)) continue;
-    const piece = trimPiece(prose, start, i);
-    if (piece) parts.push(piece);
-    start = i + 5;
-    i += 4;
+    const left = trimPiece(prose, start, i);
+    const rightStart = i + 5;
+    const right = trimPiece(prose, rightStart, sentence.end);
+    if (!left || !right || !hasOwnVerb(left.text) || !hasOwnVerb(right.text)) continue;
+    parts.push(left);
+    start = rightStart;
   }
-  const tail = trimPiece(prose, start, sentence.end);
-  if (tail) parts.push(tail);
+  const last = trimPiece(prose, start, sentence.end);
+  if (last) parts.push(last);
   return parts.length ? parts : [sentence];
 }
 
@@ -403,297 +264,6 @@ function segmentPieces(prose: string, names: string[] = []): Piece[] {
     out.push(...splitAndOutsideSpeech(prose, sentence, ranges));
   }
   return out;
-}
-
-function stockPhrases(sheet: FactSheet): string[] {
-  const out: string[] = [];
-  for (const person of sheet.present ?? []) {
-    for (const name of stockLabels(person.stock)) {
-      const phrase = norm(name);
-      if (phrase) out.push(phrase);
-    }
-  }
-  for (const label of sheet.legendLabels ?? []) {
-    const phrase = norm(label);
-    if (phrase) out.push(phrase);
-  }
-  return out;
-}
-
-/** A stock label counts only as the whole name, not as each of its words. A one-word label counts only after a/an/the. */
-function stockNamePhrase(raw: string, before: string, phrases: string[]): boolean {
-  const phrase = norm(raw);
-  if (!phrase || !phrases.includes(phrase)) return false;
-  if (phrase.includes(' ')) return true;
-  return /\b(?:a|an|the)\s+$/i.test(before);
-}
-
-/** Drop a leading capitalised article. "The" and "An" are long enough to be scanned as part of the name. */
-function stripLeadingArticle(raw: string): { name: string; article: boolean } {
-  const match = /^(?:A|An|The)\s+(.+)$/.exec(raw);
-  if (!match?.[1]) return { name: raw, article: false };
-  return { name: match[1], article: true };
-}
-
-function speechClauses(inner: string): string[] {
-  return inner.split(/\s+and\s+|(?<=[.!?])\s+/i).map((part) => part.trim()).filter(Boolean);
-}
-
-/** Drop quoted clauses that assert an unlisted proper name. Ordinary talk with no new name stays. */
-function speechWithoutUnlistedNames(
-  text: string,
-  words: Set<string>,
-  pcName: string | undefined,
-  phrases: string[],
-): { text: string; changed: boolean; empty: boolean } {
-  const ranges = speechRanges(text);
-  if (!ranges.length) return { text, changed: false, empty: false };
-  let out = text;
-  let changed = false;
-  let anyKept = false;
-  for (const [start, end] of [...ranges].reverse()) {
-    const body = text.slice(start, end);
-    const open = body[0] === '"' || body[0] === '\u201c' ? body[0] : '';
-    const close = open === '"' ? '"' : open === '\u201c' ? '\u201d' : '';
-    const inner = open ? body.slice(1, close && body.endsWith(close) ? -1 : undefined) : body;
-    const clauses = speechClauses(inner);
-    const kept = clauses.filter((clause) => !nameOutside(clause, words, pcName, phrases));
-    if (kept.length) anyKept = true;
-    if (kept.length === clauses.length) continue;
-    changed = true;
-    const nextInner = kept.join(' and ').replace(/\s+/g, ' ').trim();
-    const next = nextInner ? `${open}${nextInner}${close}` : '';
-    out = out.slice(0, start) + next + out.slice(end);
-  }
-  out = out.replace(/\s+/g, ' ').replace(/\s+([.,])/g, '$1').trim();
-  return { text: out, changed, empty: changed && !anyKept };
-}
-
-function nameOutside(span: string, words: Set<string>, pcName?: string, phrases: string[] = []): string | null {
-  const quoted = span.replace(/["“][^"”]*["”]/g, ' ');
-  const quotes = span.match(/["“][^"”]*["”]/g) ?? [];
-  const chunks = [quoted, ...quotes.map((q) => q.slice(1, -1))];
-  for (const chunk of chunks) {
-    for (const m of chunk.matchAll(/\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)\b/g)) {
-      const raw = m[1]!;
-      const atStart = (m.index ?? 0) < 2;
-      if (atStart && !raw.includes(' ')) continue;
-      const { name, article } = stripLeadingArticle(raw);
-      const before = article ? 'the ' : chunk.slice(0, m.index ?? 0);
-      if (pcName && norm(name) === norm(pcName)) continue;
-      if (stockNamePhrase(name, before, phrases)) continue;
-      const parts = norm(name).split(' ').filter((w) => w.length >= 3 && !COMMON.has(w));
-      if (!parts.length) continue;
-      if (parts.some((w) => !words.has(w))) return name;
-    }
-  }
-  return null;
-}
-
-function itemNouns(span: string): string[] {
-  const out: string[] = [];
-  for (const match of span.matchAll(/\b(health tonic|[a-z]*blade|[a-z]*sword|tonic|treasure|potion|key|knife|ring|letter|cloak|bag|vault)\b/gi)) {
-    out.push(match[1] ?? match[0]);
-  }
-  for (const match of span.matchAll(/\b(coin|coins|gold)\b/gi)) {
-    out.push(match[1] ?? match[0]);
-  }
-  return out;
-}
-
-function heldItem(item: string, words: Set<string>): boolean {
-  const n = norm(item);
-  if (!n) return true;
-  if (words.has(n)) return true;
-  const parts = n.split(' ').filter((w) => w.length >= 3);
-  if (parts.length > 1 && parts.every((w) => words.has(w))) return true;
-  for (const w of words) {
-    if (n.length >= 4 && (w === n || w.includes(n))) return true;
-  }
-  return false;
-}
-
-function stockLabels(stock: FactSheet['present'][number]['stock']): string[] {
-  if (!Array.isArray(stock)) return [];
-  const out: string[] = [];
-  for (const item of stock) {
-    const name = typeof item === 'string'
-      ? item
-      : item && typeof item === 'object' && typeof item.name === 'string'
-        ? item.name
-        : '';
-    if (name.trim()) out.push(name.trim());
-  }
-  return out;
-}
-
-function saleWares(span: string): string[] | null {
-  if (!/\b(sells|sold|offers|offered|for sale)\b/i.test(span)) return null;
-  const body = span.match(/\b(?:sells|offers|offered|sold)\s+(.+?)(?=\s+for sale\b|\s+from\b|[.]|$)/i)?.[1];
-  if (!body) return null;
-  const parts = body.split(/\s*,\s*|\s+and\s+/i)
-    .map((part) => part.replace(/^(?:a|an|the)\s+/i, '').trim())
-    .filter((part) => part.length > 0);
-  return parts.length ? parts : null;
-}
-
-/** Unlisted sale names. A blank stock entry is skipped. Throws never leave this function. */
-function unlistedWare(span: string, sheet: FactSheet): string | null {
-  try {
-    const shops = (sheet.present ?? []).filter((p) => Array.isArray(p.stock));
-    if (!shops.length) return null;
-    const wares = saleWares(span);
-    if (!wares) return null;
-    const stock = shops.flatMap((p) => stockLabels(p.stock));
-    const missing = wares.filter((name) => !stock.some((have) => have.toLowerCase() === name.toLowerCase()));
-    if (!missing.length || missing.length < wares.length) return null;
-    return missing[0] ?? null;
-  } catch {
-    return 'unknown ware';
-  }
-}
-
-/** Drop unlisted conjuncts from a sale list and keep the wares that are on the shelf. */
-export function proseWithoutUnlistedWares(span: string, sheet: FactSheet): { text: string; changed: boolean } {
-  try {
-    const shops = (sheet.present ?? []).filter((p) => Array.isArray(p.stock));
-    const wares = saleWares(span);
-    if (!shops.length || !wares || wares.length < 2) return { text: span, changed: false };
-    const stock = shops.flatMap((p) => stockLabels(p.stock));
-    const missing = wares.filter((name) => !stock.some((have) => have.toLowerCase() === name.toLowerCase()));
-    const kept = wares.filter((name) => stock.some((have) => have.toLowerCase() === name.toLowerCase()));
-    if (!missing.length || !kept.length) return { text: span, changed: false };
-    let text = span;
-    for (const name of missing) {
-      const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      text = text.replace(new RegExp(`\\s*(?:,|and)\\s+(?:a|an|the)\\s+${esc}\\b`, 'i'), '');
-      text = text.replace(new RegExp(`\\b(?:a|an|the)\\s+${esc}\\b\\s*(?:,|and)?\\s*`, 'i'), '');
-    }
-    text = text.replace(/\s+/g, ' ').replace(/\s+([.,])/g, '$1').trim();
-    return { text, changed: text !== span };
-  } catch {
-    return { text: span, changed: false };
-  }
-}
-
-function classifySpan(
-  span: string,
-  sheet: FactSheet,
-  words: Set<string>,
-  holdings: Set<string>,
-  blob: string,
-  pcName?: string,
-  thirdPerson?: boolean
-): Pick<FactSpan, 'verdict' | 'reason'> {
-  const offShelf = unlistedWare(span, sheet);
-  if (offShelf) return { verdict: 'new/wrong', reason: `not in stock: ${offShelf}` };
-  if (thirdPerson) {
-    const outside = span.replace(/["“][^"”]*["”]/g, ' ');
-    if (/\b(you|your|yours)\b/i.test(outside)) return { verdict: 'new/wrong', reason: 'narrator you' };
-  }
-  if (noMove(sheet) && MOVE.test(span)) return { verdict: 'new/wrong', reason: 'move while the beat says no move' };
-  if (MOVE.test(span)) {
-    const dest = span.match(/\b(?:arrived at|set out for|walked toward|went to)\s+([^.,]+)/i)?.[1] ?? '';
-    const destWords = norm(dest).split(' ').filter((w) => w.length >= 4);
-    if (destWords.length && destWords.some((w) => !words.has(w))) {
-      return { verdict: 'new/wrong', reason: 'arrival the beat did not grant' };
-    }
-  }
-  if (disagrees(sheet) && OBEY.test(span)) return { verdict: 'new/wrong', reason: 'obeys while the beat says disagrees' };
-  for (const dead of deadNames(sheet)) {
-    const named = new RegExp(`\\b${dead}\\b`, 'i').test(span);
-    if (!named) continue;
-    if (/\b(lies|lie|lay|lays|rests|rested|remains|remained)\b/i.test(span)) continue;
-    if (new RegExp(`\\b${dead}\\b\\s+\\w+`, 'i').test(span)) {
-      return { verdict: 'new/wrong', reason: 'dead foe acts' };
-    }
-  }
-  for (const actor of disagreeActors(sheet)) {
-    if (!new RegExp(`\\b${actor}\\b`, 'i').test(span)) continue;
-    if (/\b(did as (?:she|he|they) (?:was|were) told|nodded and agreed|obeyed|went along quietly|complied|agreed to)\b/i.test(span)) {
-      return { verdict: 'new/wrong', reason: 'obeys while the beat says disagrees' };
-    }
-  }
-  const invented = span.match(/\bnamed\s+([a-z][a-z'-]{2,})\b|\bcalled\s+(?:him|her|them)\s+([a-z][a-z'-]{2,})\b/i);
-  const inventedName = (invented?.[1] ?? invented?.[2] ?? '').toLowerCase();
-  if (inventedName && !words.has(inventedName) && !COMMON.has(inventedName)) {
-    return { verdict: 'new/wrong', reason: `name not on the sheet: ${inventedName}` };
-  }
-  if (/\b(?=[A-Z0-9_]*[0-9_])[A-Z][A-Za-z0-9_]{5,}\b/.test(span)) {
-    return { verdict: 'new/wrong', reason: 'invented token' };
-  }
-  const outsider = nameOutside(span, words, pcName, stockPhrases(sheet));
-  if (outsider) return { verdict: 'new/wrong', reason: `name not on the sheet: ${outsider}` };
-  const titled = span.match(/\b(?:captain|ser|sir|lord|lady|dame|king|queen|prince|princess|master)\s+([a-z][a-z'-]{2,})\b/i);
-  if (titled && !words.has(titled[1]!.toLowerCase()) && !COMMON.has(titled[1]!.toLowerCase())) {
-    return { verdict: 'new/wrong', reason: `name not on the sheet: ${titled[1]}` };
-  }
-  const agent = span.match(/(?:^|\.\s+)([a-z][a-z'-]{2,})\s+(?:nods|says|said|walks|asks|smiles|steps|whispers)\b/);
-  if (agent && !words.has(agent[1]!.toLowerCase()) && !COMMON.has(agent[1]!.toLowerCase())) {
-    return { verdict: 'new/wrong', reason: `name not on the sheet: ${agent[1]}` };
-  }
-  if (partySubject(span, sheet, pcName)) {
-    const dest = falseDestination(span, words);
-    if (dest) return { verdict: 'new/wrong', reason: `exit not on the sheet: ${dest}` };
-  }
-  if (playerTransfer(span, pcName) || partyPossession(span, pcName)) {
-    const nouns = itemNouns(span);
-    if (!nouns.length) return { verdict: 'UNSURE', reason: 'possession change with no named item' };
-    const listed = nouns.filter((noun) => heldItem(noun, holdings));
-    if (listed.length !== nouns.length) {
-      if (listed.length > 0) return { verdict: 'colour', reason: 'gain not fully listed' };
-      return { verdict: 'new/wrong', reason: `unlisted item: ${nouns.find((noun) => !heldItem(noun, holdings))}` };
-    }
-    if (/\b(dropped|lost)\b/i.test(span)) return { verdict: 'new/wrong', reason: 'possession change the beat did not grant' };
-    return { verdict: 'allowed', reason: 'item is on the sheet' };
-  }
-  if (/\b(opens|opened|kills|killed)\b/i.test(span) || /\blands on\b/i.test(span)) {
-    const stop = new Set(['with', 'from', 'that', 'this', 'they', 'them', 'then', 'into', 'onto', 'over', 'upon']);
-    const unknown = norm(span).split(' ').find((w) => w.length >= 4 && !stop.has(w) && !words.has(w));
-    if (unknown) return { verdict: 'new/wrong', reason: `outcome not on the sheet: ${unknown}` };
-  }
-  const implied = span.match(IMPLIED);
-  if (implied && !blob.includes(implied[1]!.toLowerCase())) {
-    return { verdict: 'UNSURE', reason: `implied claim not on the sheet: ${implied[1]}` };
-  }
-  if (/\b(said|told|opened|joined|agreed|killed)\b/i.test(span)) return { verdict: 'allowed', reason: 'outcome sits on the sheet' };
-  return { verdict: 'colour', reason: 'no new fact' };
-}
-
-function partySubject(span: string, sheet: FactSheet, pcName?: string): boolean {
-  if (/^\s*you\b/i.test(span)) return true;
-  const names = [pcName ?? '', ...(sheet.present ?? []).map((p) => p.name)].filter((n) => n.length >= 2);
-  return names.some((name) => new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(span));
-}
-
-function falseDestination(span: string, words: Set<string>): string | null {
-  if (!/\b(set out|arrived|walked|headed|went|slipped|stepped|ran|travell?ed|moved|crept|hurried|strode)\b/i.test(span)) return null;
-  const preps = [...span.matchAll(/\b(?:toward|towards|into|through|across|past|beside|along|around|over|under|down|up|at|for|to|out of|out)\s+(?:the\s+)?([a-z][a-z'’-]*(?:\s+[a-z][a-z'’-]*){0,3})/gi)];
-  if (!preps.length) return null;
-  const dest = preps[preps.length - 1]![1]!.replace(/[.!?…]+$/, '').trim();
-  const bits = norm(dest).split(' ').filter((w) => w.length >= 4 && !COMMON.has(w));
-  if (!bits.length) return 'unclear route';
-  if (bits.every((w) => words.has(w))) return null;
-  return dest;
-}
-
-function partyPossession(span: string, pcName?: string): boolean {
-  const pc = pcName?.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const who = pc ? `(?:you|your|${pc})` : '(?:you|your)';
-  const change = new RegExp(
-    `\\b${who}\\b[^.!?]{0,40}\\b(?:found|picked up|dropped|lost|took|received|grabbed)\\b|\\b(?:found|picked up|dropped|lost|took|received|grabbed)\\b[^.!?]{0,40}\\b${who}\\b`,
-    'i'
-  );
-  const grip = new RegExp(`\\b(?:in\\s+)?${who}'s\\s+(?:grip|hands|hand|pack|pocket)\\b`, 'i');
-  return change.test(span) || grip.test(span);
-}
-
-function playerTransfer(span: string, pcName?: string): boolean {
-  const pc = pcName?.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const who = pc ? `(?:you|your|${pc})` : '(?:you|your)';
-  const give = new RegExp(`\\b(?:hands|gives|offers|sells|passes)\\s+${who}\\b`, 'i');
-  const take = new RegExp(`\\b${who}\\b[^.!?]{0,48}\\b(?:pocket|pockets|pocketed|picked up|took|stole|draws|draw|drinks|drink|uses|use)\\b`, 'i');
-  return give.test(span) || take.test(span);
 }
 
 const SPEECH_VERB = /\b(said|says|asked|whispered|told|replied|answered|answers)\b/i;
@@ -714,14 +284,6 @@ function speechRole(text: string): 'speech' | 'writing' | 'narration' | 'none' {
   return 'narration';
 }
 
-function narrationOnly(span: string): string {
-  const chars = span.split('');
-  for (const [start, end] of speechRanges(span)) {
-    for (let i = start; i < end && i < chars.length; i++) chars[i] = ' ';
-  }
-  return chars.join('');
-}
-
 function withInlineSpeech(text: string): string {
   const ranges = speechRanges(text);
   if (!ranges.length) return text;
@@ -735,27 +297,191 @@ function withInlineSpeech(text: string): string {
   return out + text.slice(cursor);
 }
 
-function mentionsFactAgent(span: string, sheet: FactSheet, pcName?: string): boolean {
-  if (/\byou(?:r|rs)?\b/i.test(span.replace(/["“][^"”]*["”]/g, ' '))) return true;
-  if (partySubject(span, sheet, pcName)) return true;
-  return deadNames(sheet).some((name) => new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(span));
-}
-
-function possessionCue(span: string): boolean {
-  if (!/\b(has|have|holds|hold|holding|carries|carry|carrying|keeps|kept|pockets|pocketed|hands|gives|gave|offers|sells|takes|took|taken|found|receives|received|owns)\b/i.test(span)) {
-    return false;
-  }
-  return ITEMISH.test(span) || LOOSE_ITEM.test(span);
-}
-
-function motionCue(span: string): boolean {
-  const moves = /\b(set out|arrived|walked|headed|went|slipped|stepped|ran|travell?ed|moved|crept|hurried|strode)\b/i.test(span);
-  const toward = /\b(toward|towards|into|through|across|past|beside|along|around|over|under|down|up|at|for|to)\b/i.test(span);
-  return MOVE.test(span) || (moves && toward);
-}
-
 function capStart(text: string): string {
   return text.replace(/^(\s*)([a-z])/, (_, space: string, ch: string) => space + ch.toUpperCase());
+}
+
+interface CommittedIds {
+  byId: Map<string, LedgerRef>;
+  gearIds: Set<string>;
+  grantedIds: Set<string>;
+  deadIds: Set<string>;
+  noMove: boolean;
+}
+
+function addDerived(
+  byId: Map<string, LedgerRef>,
+  id: string,
+  display: string,
+  klass: LedgerRefClass,
+): void {
+  const key = id.toLowerCase();
+  if (byId.has(key) || !display.trim()) return;
+  byId.set(key, { tok: '', id, display: display.trim(), klass });
+}
+
+/** Engine-committed ids: prefer refEnum; else derive stable ids from the sheet. */
+function committedIds(sheet: FactSheet, refEnum?: LedgerRef[]): CommittedIds {
+  const byId = new Map<string, LedgerRef>();
+  if (refEnum?.length) {
+    for (const row of refEnum) {
+      if (!row?.id) continue;
+      byId.set(row.id.toLowerCase(), row);
+    }
+  } else {
+    addDerived(byId, 'here', sheet.place?.name ?? '', 'place');
+    for (const exit of sheet.place?.exits ?? []) {
+      addDerived(byId, `place:${slugRefId(exit)}`, exit, 'place');
+    }
+    for (const person of sheet.present ?? []) {
+      addDerived(byId, `present:${slugRefId(person.name)}`, person.name, 'person');
+      for (const item of person.carried ?? []) {
+        addDerived(byId, `kit:${slugRefId(item)}`, item, 'carried');
+      }
+      if (person.signature) {
+        addDerived(byId, `kit:${slugRefId(person.signature)}`, person.signature, 'carried');
+      }
+      for (const ware of person.stock ?? []) {
+        const name = typeof ware === 'string' ? ware : ware?.name;
+        if (name) addDerived(byId, `kit:${slugRefId(name)}`, name, 'prop');
+      }
+    }
+    for (const worn of sheet.gear?.worn ?? []) {
+      addDerived(byId, `kit:${slugRefId(worn)}`, worn, 'kit');
+    }
+    for (const carried of sheet.gear?.carrying ?? []) {
+      addDerived(byId, `kit:${slugRefId(carried)}`, carried, 'carried');
+    }
+    const hand = sheet.gear?.inHand?.trim();
+    if (hand && !/^nothing$/i.test(hand)) {
+      addDerived(byId, `kit:${slugRefId(hand)}`, hand, 'kit');
+    }
+    for (const granted of sheet.granted ?? []) {
+      addDerived(byId, `kit:${slugRefId(granted)}`, granted, 'carried');
+    }
+    for (const feature of sheet.place?.features ?? []) {
+      addDerived(byId, `prop:${slugRefId(feature)}`, feature, 'prop');
+    }
+  }
+
+  const gearIds = new Set<string>();
+  const grantedIds = new Set<string>();
+  const deadIds = new Set<string>();
+
+  for (const [id, row] of byId) {
+    if (row.klass === 'kit' || row.klass === 'carried') gearIds.add(id);
+    if (row.klass === 'corpse') deadIds.add(id);
+  }
+  for (const granted of sheet.granted ?? []) {
+    const id = `kit:${slugRefId(granted)}`;
+    grantedIds.add(id.toLowerCase());
+    gearIds.add(id.toLowerCase());
+  }
+  for (const worn of sheet.gear?.worn ?? []) gearIds.add(`kit:${slugRefId(worn)}`.toLowerCase());
+  for (const carried of sheet.gear?.carrying ?? []) gearIds.add(`kit:${slugRefId(carried)}`.toLowerCase());
+
+  const beatText = [
+    sheet.beat?.engineResult ?? '',
+    ...(sheet.beat?.steps ?? []).map((s) => `${s.outcome} ${s.detail ?? ''}`),
+  ].join(' ');
+  const noMove = /No move this turn|Do not narrate leaving/i.test(beatText);
+
+  return { byId, gearIds, grantedIds, deadIds, noMove };
+}
+
+export interface BoundIdFault {
+  ref: TokenUseRef;
+  reason: string;
+  display: string;
+}
+
+/** Paint label for locating a bound id in prose (slug after `kind:`). */
+function displayForId(id: string, fallback = ''): string {
+  const raw = (id ?? '').trim();
+  if (!raw) return fallback;
+  const body = raw.includes(':') ? raw.slice(raw.indexOf(':') + 1) : raw;
+  return body.replace(/-/g, ' ').trim() || fallback || raw;
+}
+
+/** Compare writer-bound refs to committed ids. Empty refs → no faults (ids cannot decide). */
+export function boundIdFaults(
+  refs: TokenUseRef[] | undefined,
+  sheet: FactSheet,
+  refEnum?: LedgerRef[],
+): BoundIdFault[] {
+  if (!refs?.length) return [];
+  const committed = committedIds(sheet, refEnum);
+  const faults: BoundIdFault[] = [];
+  for (const ref of refs) {
+    const id = (ref.id ?? '').toLowerCase();
+    if (!id) {
+      faults.push({ ref, reason: 'bound ref missing id', display: ref.tok });
+      continue;
+    }
+    const row = committed.byId.get(id);
+    if (!row) {
+      faults.push({
+        ref,
+        reason: `id not committed: ${ref.id}`,
+        display: displayForId(ref.id, ref.tok),
+      });
+      continue;
+    }
+    if (!tokenUseMatchesClass(ref.use, row.klass)) {
+      faults.push({
+        ref,
+        reason: `use ${ref.use} does not match committed ${row.klass} (${ref.id})`,
+        display: row.display || ref.id,
+      });
+      continue;
+    }
+    if (
+      (ref.use === 'worn' || ref.use === 'prop_used')
+      && (row.klass === 'kit' || row.klass === 'carried')
+      && !committed.gearIds.has(id)
+      && !committed.grantedIds.has(id)
+    ) {
+      faults.push({
+        ref,
+        reason: `inventory id not on gear or grant: ${ref.id}`,
+        display: row.display || ref.id,
+      });
+      continue;
+    }
+    if (ref.use === 'place' && committed.noMove && id !== 'here') {
+      faults.push({
+        ref,
+        reason: `move while the beat says no move: ${ref.id}`,
+        display: row.display || ref.id,
+      });
+      continue;
+    }
+    if (committed.deadIds.has(id) && (ref.use === 'speaker' || ref.use === 'actor' || ref.use === 'addressed')) {
+      faults.push({
+        ref,
+        reason: `dead id acts: ${ref.id}`,
+        display: row.display || ref.id,
+      });
+    }
+  }
+  return faults;
+}
+
+function spanHitsDisplay(span: string, display: string): boolean {
+  const needle = norm(display);
+  if (!needle || needle.length < 2) return false;
+  return norm(span).includes(needle);
+}
+
+function classifyByIds(
+  text: string,
+  faults: BoundIdFault[],
+): Pick<FactSpan, 'verdict' | 'reason' | 'route'> {
+  const hit = faults.find((f) => spanHitsDisplay(text, f.display) || spanHitsDisplay(text, f.ref.tok));
+  if (hit) {
+    return { verdict: 'new/wrong', reason: hit.reason, route: 'new/wrong' };
+  }
+  return { verdict: 'colour', reason: faults.length ? 'no bound fault in this line' : 'ids clear or undecided', route: 'colour' };
 }
 
 export function formatFactCheckRequest(input: {
@@ -808,7 +534,6 @@ export function parseFactCheckReply(text: string): CandidateCheck[] {
 }
 
 export function makeHostedFactChecker(call: (payload: GmCheckPayload) => Promise<string>): FactChecker {
-  // Data only: gm-turn builds the check prompt from this payload (renderCheckRequest).
   return async (input) => parseFactCheckReply(await call({ kind: 'fact-check', sheet: input.sheet, lines: input.lines }));
 }
 
@@ -898,16 +623,10 @@ function finish(source: string, spans: FactSpan[], pieces: Piece[], recentProse:
     prose,
     withheld: !prose,
     spans,
-    removed: spans.filter((s) => s.verdict === 'new/wrong' || s.verdict === 'UNSURE').length,
+    removed: spans.filter((s) => s.verdict === 'new/wrong').length,
     unsure: spans.filter((s) => s.verdict === 'UNSURE').length,
     objectNotes: [],
   };
-}
-
-function confidentScenery(span: string, known: Set<string>): boolean {
-  const narration = span.replace(/["“][^"”]*["”]/g, ' ');
-  const tokens = narration.toLowerCase().split(/[^a-z0-9']+/).filter(Boolean);
-  return tokens.every((token) => token.length < 3 || SAFE.has(token) || COMMON.has(token) || known.has(token));
 }
 
 function oneVerdict(reply: CandidateCheck[], n: number): CandidateCheck | null {
@@ -918,43 +637,30 @@ function oneVerdict(reply: CandidateCheck[], n: number): CandidateCheck | null {
   return rows[rows.length - 1] ?? null;
 }
 
-function routeSpan(
-  text: string,
-  verdict: FactVerdict,
-  reason: string,
-  sheet: FactSheet,
-  pcName: string | undefined,
-  known: Set<string>,
-): FactRoute {
-  if (reason === 'gain not fully listed' || reason === 'speech') return 'candidate';
-  if (verdict === 'new/wrong') return 'new/wrong';
-  if (verdict === 'allowed' && reason === 'item is on the sheet') return 'allowed';
-  if (verdict === 'UNSURE' || mentionsFactAgent(text, sheet, pcName) || possessionCue(text) || motionCue(text)) {
-    return 'candidate';
-  }
-  if (!confidentScenery(text, known)) return 'candidate';
-  return 'colour';
-}
-
 export async function applyFactGate(args: {
   prose: string;
   sheet: FactSheet;
+  /** What the writer bound this turn. */
+  refs?: TokenUseRef[];
+  /** What the engine committed for this turn. */
+  refEnum?: LedgerRef[];
   pcName?: string;
   allowNames?: string[];
   recentProse?: string[];
   unsureCheckEnabled?: boolean;
   unsureCheck?: (spans: FactSpan[]) => Promise<UnsureVerdict[]>;
+  /** One repair pass for new/wrong spans; each span's reason is the only flag. */
   repair?: (spans: FactSpan[]) => Promise<string>;
-  /** Close third person: narrator "you" outside quotes is a wrong fact. */
-  thirdPerson?: boolean;
-  /** One batched check for candidate spans. Tests pass a fake. */
+  /** Batched AI only where ids cannot decide (candidate spans). Tests pass a fake. */
   factCheck?: FactChecker;
-  /** Defaults to isFactCheckEnabled(). Off: candidates keep the code verdict. */
+  /** Defaults to isFactCheckEnabled(). Off: candidates keep the code verdict (not cut). */
   factCheckEnabled?: boolean;
 }): Promise<FactGateResult> {
-  const words = allowWords(args.sheet, args.pcName, args.allowNames);
-  const holdings = holdingWords(args.sheet);
-  const blob = packetBlob(args.sheet, args.pcName, args.allowNames);
+  void args.allowNames;
+  const faults = boundIdFaults(args.refs, args.sheet, args.refEnum);
+  const people = [args.pcName ?? '', ...(args.sheet.present ?? []).map((p) => p.name)].filter((n) => n.trim().length >= 2);
+  const pieces = segmentPieces(args.prose, people);
+
   const judge = (text: string, id: string): FactSpan => {
     const role = speechRole(text);
     if (role === 'writing') {
@@ -964,50 +670,53 @@ export async function applyFactGate(args: {
         verdict: 'colour',
         reason: role,
         writing: true,
-        route: 'candidate',
+        route: 'colour',
       };
     }
     if (role === 'speech') {
-      const fixed = speechWithoutUnlistedNames(text, words, args.pcName, stockPhrases(args.sheet));
-      if (fixed.empty) {
-        return {
-          id,
-          text,
-          verdict: 'new/wrong',
-          reason: 'unlisted name in speech',
-          speech: true,
-          route: 'new/wrong',
-        };
-      }
+      // Speech: only cut when a bound id fault lands in the quote; else keep.
+      const judged = classifyByIds(text, faults);
       return {
         id,
-        text: fixed.changed ? fixed.text : text,
-        verdict: 'colour',
-        reason: fixed.changed ? 'repaired' : role,
+        text,
+        verdict: judged.verdict === 'new/wrong' ? 'new/wrong' : 'colour',
+        reason: judged.verdict === 'new/wrong' ? judged.reason : role,
         speech: true,
-        route: 'candidate',
+        route: judged.route,
       };
     }
-    const body = role === 'narration' ? narrationOnly(text) : text;
-    const trimmed = proseWithoutUnlistedWares(body, args.sheet);
-    const judged = classifySpan(trimmed.text, args.sheet, words, holdings, blob, args.pcName, args.thirdPerson);
-    const route = routeSpan(trimmed.text, judged.verdict, judged.reason, args.sheet, args.pcName, words);
-    const objectOnly = route === 'colour' && isPlacedIndefinite(trimmed.text);
+    const judged = classifyByIds(text, faults);
     return {
       id,
-      text: trimmed.changed ? trimmed.text : text,
+      text,
       verdict: judged.verdict,
-      reason: trimmed.changed && judged.verdict !== 'new/wrong' ? 'repaired' : judged.reason,
+      reason: judged.reason,
       speech: false,
-      objectOnly,
-      route: objectOnly ? 'candidate' : route,
+      route: judged.route,
     };
   };
-  const people = [args.pcName ?? '', ...(args.sheet.present ?? []).map((p) => p.name)].filter((n) => n.trim().length >= 2);
-  const pieces = segmentPieces(args.prose, people);
+
   const spans: FactSpan[] = pieces.map((piece, i) => judge(piece.text, `s${i + 1}`));
-  const factOn = (args.factCheckEnabled ?? isFactCheckEnabled()) && !!args.factCheck;
+
+  // Orphan faults (bound id wrong but display not found in a span): attach to the first narration span.
+  const located = new Set(
+    faults
+      .filter((f) => spans.some((s) => spanHitsDisplay(s.text, f.display) || spanHitsDisplay(s.text, f.ref.tok)))
+      .map((f) => f.reason),
+  );
+  for (const fault of faults) {
+    if (located.has(fault.reason)) continue;
+    const host = spans.find((s) => !s.speech && !s.writing) ?? spans[0];
+    if (!host || host.verdict === 'new/wrong') continue;
+    host.verdict = 'new/wrong';
+    host.reason = fault.reason;
+    host.route = 'new/wrong';
+  }
+
   const objectNotes: FactObjectNote[] = [];
+  const factOn = (args.factCheckEnabled ?? isFactCheckEnabled()) && !!args.factCheck;
+  // Ids already decided every span. The batched checker runs only on explicit candidates
+  // (none from the id path today); kept for the "where ids cannot decide" hook.
   if (factOn && args.factCheck) {
     const candidates = spans.filter((s) => s.route === 'candidate');
     if (candidates.length) {
@@ -1029,25 +738,14 @@ export async function applyFactGate(args: {
       candidates.forEach((span, i) => {
         const got = oneVerdict(reply, i + 1);
         const row = reply.find((r) => r.n === i + 1);
-        if (span.objectOnly) {
-          span.verdict = 'colour';
-          span.reason = got?.verdict === 'keep' && row?.objects?.length ? 'checker tagged objects' : 'object candidate, no tag';
-          objectNotes.push({
-            text: span.text,
-            speech: false,
-            writing: false,
-            kept: true,
-            objects: got?.verdict === 'keep' ? row?.objects ?? [] : [],
-          });
-          return;
-        }
         if (!got) {
-          span.verdict = 'new/wrong';
-          span.reason = 'checker missed this line';
+          // Ids could not decide and the checker missed: keep (no delete-on-doubt).
+          span.verdict = 'colour';
+          span.reason = 'ids undecided; checker missed — kept';
           return;
         }
         if (got.verdict === 'keep') {
-          if (span.verdict !== 'allowed') span.verdict = 'colour';
+          span.verdict = 'colour';
           span.reason = 'checker kept';
           return;
         }
@@ -1065,33 +763,20 @@ export async function applyFactGate(args: {
         }
         span.verdict = 'new/wrong';
         span.reason = 'checker removed';
-      });
-      candidates.forEach((span, i) => {
-        if (span.objectOnly) return;
-        const row = reply.find((r) => r.n === i + 1);
-        const kept = span.verdict === 'colour' || span.verdict === 'allowed';
-        objectNotes.push({
-          text: span.text,
-          speech: !!span.speech,
-          writing: !!span.writing,
-          kept,
-          objects: kept ? row?.objects ?? [] : [],
-        });
+        void row;
       });
     }
   }
+
   if (args.repair) {
-    const bad = spans.filter((s) => s.verdict === 'new/wrong' && !s.reason.startsWith('checker'));
+    const bad = spans.filter((s) => s.verdict === 'new/wrong');
     if (bad.length) {
+      // One request listing each flagged line and its id reason only.
       const raw = (await args.repair(bad)) ?? '';
       const repaired = segmentFactSpans(raw).map((text, i) => judge(text, `r${i + 1}`));
       const saved = repaired.filter((s) => s.verdict === 'colour' || s.verdict === 'allowed');
       if (saved.length) {
         const first = spans.findIndex((s) => s.verdict === 'new/wrong');
-        spans.forEach((s) => {
-          if (s.verdict === 'new/wrong') s.verdict = 'UNSURE';
-        });
-        // Park the repaired sentences as allowed inserts by rewriting the first bad span.
         const host = spans[first];
         if (host) {
           host.text = saved.map((s) => s.text).join('. ');
@@ -1099,13 +784,25 @@ export async function applyFactGate(args: {
           host.reason = 'repaired';
         }
         spans.forEach((s) => {
-          if (s.verdict === 'UNSURE' && s.reason !== 'repaired' && bad.some((b) => b.id === s.id)) {
+          if (s.verdict === 'new/wrong' && s.id !== host?.id && bad.some((b) => b.id === s.id)) {
+            // Dropped after a successful repair of the batch.
             s.verdict = 'new/wrong';
+            s.reason = s.reason.startsWith('repaired') ? s.reason : `${s.reason} (replaced by repair)`;
           }
         });
+        // Mark siblings covered by the host repair as removed from the page.
+        for (const s of spans) {
+          if (s === host) continue;
+          if (bad.some((b) => b.id === s.id)) {
+            s.verdict = 'new/wrong';
+            s.reason = 'replaced by repair';
+          }
+        }
       }
     }
   }
+
+  // UNSURE only when a caller marks it; id path does not. Flag off used to delete — now keep.
   const flag = args.unsureCheckEnabled ?? isUnsureFactCheckEnabled();
   const unsure = spans.filter((s) => s.verdict === 'UNSURE');
   if (flag && args.unsureCheck && unsure.length) {
@@ -1120,9 +817,18 @@ export async function applyFactGate(args: {
       if (got?.verdict === 'colour' || got?.verdict === 'allowed') {
         span.verdict = got.verdict;
         span.reason = 'checker cleared';
+      } else if (!got) {
+        span.verdict = 'colour';
+        span.reason = 'ids undecided; unsure kept';
       }
     }
+  } else {
+    for (const span of unsure) {
+      span.verdict = 'colour';
+      span.reason = 'ids undecided; kept';
+    }
   }
+
   for (const span of spans) {
     const kept = span.verdict === 'colour' || span.verdict === 'allowed';
     if (!kept || span.speech || span.writing) continue;

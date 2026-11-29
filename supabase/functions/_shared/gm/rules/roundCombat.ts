@@ -285,6 +285,8 @@ interface Ctx {
   freeCast?: boolean;
   freeCastUsed?: boolean;
   featuresUsed: { rage?: boolean; innateSorcery?: boolean; layOnHands?: number };
+  /** Living foe id the PC's attack / cast aims at (falls back to the first living foe). */
+  targetId?: string;
   /** Once-a-turn flags for the PC's current turn (incl. TT-X1 action economy). */
   turn: {
     attacked?: boolean;
@@ -297,6 +299,17 @@ interface Ctx {
     bonusUsed?: boolean;
     reactionUsed?: boolean;
   };
+}
+
+/** Preferred living foe for a PC attack this turn. */
+function pcTarget(ctx: Ctx): RoundFoeState | undefined {
+  const live = liveFoes(ctx);
+  if (!live.length) return undefined;
+  if (ctx.targetId) {
+    const hit = live.find((f) => f.id === ctx.targetId);
+    if (hit) return hit;
+  }
+  return live[0];
 }
 
 /** Optional table rules the round obeys (from the player's house rules). */
@@ -949,7 +962,7 @@ const weaponStrike = (w: PcWeapon, smite?: Strike['smite']): Strike => ({
 /** Monk Martial Arts: a bonus Unarmed Strike after the Attack action. */
 function bonusStrike(ctx: Ctx) {
   const b = ctx.pc.bonusStrike;
-  const target = liveFoes(ctx)[0];
+  const target = pcTarget(ctx);
   if (!b || !target || ctx.outcome !== 'ongoing') return;
   ctx.turn.bonusUsed = true;
   strike(ctx, target, { name: b.name, toHit: b.toHit, dice: b.dice, mod: b.mod, type: b.type, ranged: false, spell: false, cantrip: false });
@@ -1110,7 +1123,7 @@ function pcTurn(ctx: Ctx, action: RoundAction) {
     return;
   }
   useFeatures(ctx, action);
-  const target = liveFoes(ctx)[0];
+  const target = pcTarget(ctx);
   switch (action) {
     case 'attack':
       ctx.turn.actionUsed = true;
@@ -1320,6 +1333,8 @@ export function playRound(input: {
   features?: RoundFeatures;
   /** A class feature pays for the cast (no slot). */
   freeCast?: boolean;
+  /** Living foe id the PC aims at (brief 23). Falls back to the first living foe. */
+  targetId?: string;
 }): RoundResult {
   const ctx: Ctx = {
     pc: input.pc,
@@ -1337,6 +1352,7 @@ export function playRound(input: {
     features: input.features ?? {},
     freeCast: input.freeCast,
     featuresUsed: {},
+    ...(input.targetId ? { targetId: input.targetId } : {}),
     turn: {},
   };
   const order = [

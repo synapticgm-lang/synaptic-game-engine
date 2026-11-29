@@ -8,9 +8,9 @@ import { hidesPart } from './systemHousing';
 import { classDisplayName } from './rules/characterClass';
 import { unspentStatPoints } from './rules/abilityPoints';
 import { namedSkillViews, type NamedSkillView } from './rules/librarySkills';
+import { visibleAttributes } from './visibleAttributes';
 import type { AttributeKey, GameState, Rarity } from './types';
 
-const ATTRIBUTE_KEYS: AttributeKey[] = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
 const RARITY_ORDER: Rarity[] = ['Legendary', 'Epic', 'Rare', 'Uncommon', 'Common'];
 
 export interface ProgressPanel {
@@ -30,8 +30,8 @@ export interface ProgressPanel {
 export function progressPanel(state: GameState): ProgressPanel {
   const c = state.character;
   const housing = state.systemHousing;
-  const attributes = ATTRIBUTE_KEYS
-    .map((key) => ({ key, value: c?.attributes?.[key] }))
+  // Same selector as Status / Show stats — only numbered rows for the Progress grid.
+  const attributes = visibleAttributes(state)
     .filter((a): a is { key: AttributeKey; value: number } => typeof a.value === 'number');
   const ranks = skillRanksOf(c);
   const skills = hidesPart(housing, 'skills')

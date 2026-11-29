@@ -671,6 +671,8 @@ export default function App() {
             state={state}
             settings={game.settings}
             initialTab={characterInitialTab}
+            onStateChange={(newState) => game.updateGameState(newState)}
+            onToast={game.addToast}
           />
         </Suspense>
       )}

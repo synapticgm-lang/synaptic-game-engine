@@ -125,10 +125,10 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [x] **20** [Look, wait, rest, refuse and plain travel never roll](20-p4-no-dice-on-plain-actions.md) — Phase 4, part C
 - [x] **21** [Tabletop: build or import the character before page 1](21-p5-tabletop-character-first.md) — Phase 5, part A
 - [x] **22** [Keep the whole pasted sheet; features, spells and XP to SRD 5.2 as written](22-p5-full-sheet-srd-xp-spells.md) — Phase 5, part B
-- [ ] **23** [Tabletop target choice in fights](23-p5-target-choice.md) — Phase 5, part C
-- [ ] **24** [One character window with equip and unequip in all three modes](24-p5-one-character-window-gear.md) — Phase 5, part D (can start any time)
-- [ ] **25** [Fact checker compares what the writer bound with what the engine committed](25-p6-fact-check-by-ids.md) — Phase 6, part A — *gated: John's yes*
-- [ ] **26** [Speech and quotes carry speaker and quote ids](26-p6-speech-and-quote-ids.md) — Phase 6, part B — *gated: John's yes*
+- [x] **23** [Tabletop target choice in fights](23-p5-target-choice.md) — Phase 5, part C
+- [x] **24** [One character window with equip and unequip in all three modes](24-p5-one-character-window-gear.md) — Phase 5, part D (can start any time)
+- [x] **25** [Fact checker compares what the writer bound with what the engine committed](25-p6-fact-check-by-ids.md) — Phase 6, part A — *gated: John's yes*
+- [x] **26** [Speech and quotes carry speaker and quote ids](26-p6-speech-and-quote-ids.md) — Phase 6, part B — *gated: John's yes*
 - [ ] **40** [One writer packet built once per turn from committed state](40-dedup-one-writer-packet.md) — De-dup (after Phase 6) — *gated: John's yes*
 - [ ] **42** [One people store keyed by NPC id](42-dedup-one-people-store.md) — De-dup (after brief 40) — *gated: John's yes*
 - [ ] **43** [One place store keyed by place id](43-dedup-one-place-store.md) — De-dup (before brief 31) — *gated: John's yes*

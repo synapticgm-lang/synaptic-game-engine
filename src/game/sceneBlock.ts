@@ -134,7 +134,7 @@ function callbackWords(text: string): string[] {
   return text.toLowerCase().replace(/[^a-z0-9']+/g, ' ').split(/\s+/).filter(Boolean);
 }
 
-/** This turn repeats the first four complete words of an earlier line. */
+/** This turn repeats the first four complete words of an earlier line (player-line recall only). */
 export function matchesOpeningWords(playerInput: string, earlier: string): boolean {
   const ask = callbackWords(playerInput ?? '');
   const words = callbackWords(earlier ?? '');
@@ -155,6 +155,35 @@ function hasWordRun(hay: string[], needle: string[]): boolean {
     if (same) return true;
   }
   return false;
+}
+
+/** Stable quote id on the turn / said record (brief 26). One source — never a second quote store. */
+export function mintQuoteId(speakerKey: string, turn: number, seq: number): string {
+  const slug = (speakerKey || 'speaker').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'speaker';
+  return `q:${slug}:t${turn}:${seq}`;
+}
+
+/** Quote ids referenced in player input or action text (`q:…`). */
+export function quoteIdsInText(text: string): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const m of (text ?? '').matchAll(/\bq:([a-z0-9]+(?:-[a-z0-9]+)*:t\d+:\d+)\b/gi)) {
+    const id = `q:${m[1]}`.toLowerCase();
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+/** Fill a missing quoteId on a legacy said row (same mint shape as new writes). */
+export function ensureSaidQuoteId(
+  row: { quoteId?: string; topic: string; turn: number; line: string },
+  speakerKey: string,
+  seq: number,
+): { quoteId: string; topic: string; turn: number; line: string } {
+  const quoteId = (row.quoteId ?? '').trim() || mintQuoteId(speakerKey, row.turn, seq);
+  return { quoteId, topic: row.topic, turn: row.turn, line: row.line };
 }
 
 /**
@@ -181,33 +210,32 @@ function scenePresentPeople(state: GameState): Array<{ id: string; name: string 
 }
 
 /**
- * A stored quote the last-three SAID lines no longer show, when this turn's own words
- * repeat its first four complete words at least eight turns later. At most two lines,
- * and only from people present in the scene. A named person is kept ahead of an unnamed one.
+ * Recalled quotes by quote id (not first-four-words). Ids come from player input / action text.
+ * Skips quotes still in the last-three SAID window and quotes younger than eight turns.
+ * At most two lines, only from people present.
  */
 export function recalledSaidLines(state: GameState, playerInput: string): string[] {
   const turn = state.turn ?? 0;
-  const ask = callbackWords(playerInput ?? '');
-  if (!ask.length) return [];
+  const want = quoteIdsInText(playerInput ?? '');
+  if (!want.length) return [];
+  const wantSet = new Set(want.map((id) => id.toLowerCase()));
   const here = new Set(scenePresentPeople(state).map((p) => p.name.toLowerCase()));
-  const hits: { line: string; named: boolean }[] = [];
+  const byId = new Map<string, string>();
   for (const m of state.npcMemories ?? []) {
     if (!here.has(m.npcName.toLowerCase())) continue;
-    const said = (m.said ?? []).filter((s, i, all) => all.findIndex((o) => o.line === s.line) === i);
+    const key = (m.npcId || m.npcName).toLowerCase();
+    const said = (m.said ?? [])
+      .map((s, i) => ensureSaidQuoteId(s, key, i))
+      .filter((s, i, all) => all.findIndex((o) => o.line === s.line) === i);
     const shown = new Set(said.slice(-3).map((s) => s.line));
-    const named = hasWordRun(ask, callbackWords(m.npcName));
     for (const s of said) {
       if (shown.has(s.line) || turn - s.turn < 8) continue;
-      if (!matchesOpeningWords(playerInput ?? '', s.line)) continue;
+      if (!wantSet.has(s.quoteId.toLowerCase())) continue;
       const quote = s.line.replace(WS, ' ').trim();
-      hits.push({
-        named,
-        line: `RECALLED: ${m.npcName} already said (${s.topic}, T${s.turn}): "${quote}"`,
-      });
+      byId.set(s.quoteId.toLowerCase(), `RECALLED: ${m.npcName} [${s.quoteId}] already said (${s.topic}, T${s.turn}): "${quote}"`);
     }
   }
-  hits.sort((a, b) => Number(b.named) - Number(a.named));
-  return hits.slice(0, 2).map((hit) => hit.line);
+  return want.map((id) => byId.get(id.toLowerCase())).filter((line): line is string => !!line).slice(0, 2);
 }
 
 export function formatSceneBlock(state: GameState): string {
@@ -252,8 +280,14 @@ export function formatSceneBlock(state: GameState): string {
   const said: string[] = [];
   for (const p of present) {
     const m = (state.npcMemories ?? []).find((n) => n.npcId === p.id || n.npcName.toLowerCase() === p.name.toLowerCase());
-    const told = (m?.said ?? []).filter((s, i, all) => all.findIndex((o) => o.line === s.line) === i).slice(-3);
-    for (const s of told) said.push(`${p.name} already said (${s.topic}, T${s.turn}): "${s.line}"`);
+    const key = (m?.npcId || p.id || p.name).toLowerCase();
+    const told = (m?.said ?? [])
+      .map((s, i) => ensureSaidQuoteId(s, key, i))
+      .filter((s, i, all) => all.findIndex((o) => o.line === s.line) === i)
+      .slice(-3);
+    for (const s of told) {
+      said.push(`${p.name} [${s.quoteId}] already said (${s.topic}, T${s.turn}): "${s.line}"`);
+    }
   }
   for (const f of [...(state.placeVisitLog?.events ?? []), ...(state.timeline ?? [])].slice(-20)) {
     if (f.kind !== 'said' || !f.name || !f.detail) continue;

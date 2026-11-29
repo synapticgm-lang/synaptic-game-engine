@@ -630,7 +630,7 @@ export function CenterPanel({ state, busy, turnPhase = 'idle', streamingReveal =
           )}
           {state.activeEncounter && (
             <div className="mb-2">
-              <EnemyTargetFrame encounter={state.activeEncounter} />
+              <EnemyTargetFrame encounter={state.activeEncounter} foes={state.roundCombat?.foes} />
             </div>
           )}
           <div className="mb-2 flex flex-wrap items-center gap-1 text-slate-500">

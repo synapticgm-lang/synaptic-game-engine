@@ -93,13 +93,22 @@ describe('Play-through points (12 Nov)', () => {
     expect(keepOpeningOfferInSlots(taken, pads)).toEqual(pads);
   });
 
-  it('4. an NPC answer that opens with similar words survives; only a near-exact echo drops; no stub left', () => {
+  it('4. seated speaker keeps their line by id; absent speaker drops; dangling quote heals', () => {
     const prose = 'Jax asked Brannoc Tew what he wanted. Brannoc said, "What I want from you is nothing. I ask for nothing." He waited.';
     const fact = 'NPC reaction slot open for the crew.';
-    const out = stripUnauthorizedNpcSpeech(prose, 'Ask what they want from me', 'Jax', fact, ['Brannoc Tew']);
+    const out = stripUnauthorizedNpcSpeech(prose, 'Ask what they want from me', 'Jax', fact, [
+      { id: 'brannoc', name: 'Brannoc Tew' },
+    ]);
     expect(out).toContain('I ask for nothing.');
-    const echo = stripUnauthorizedNpcSpeech('Brannoc said, "Ask what they want from me." He waited.', 'Ask what they want from me', 'Jax', '', ['Brannoc Tew']);
-    expect(echo).not.toContain('Ask what they want from me');
+    // Brief 26: no word-overlap echo filter — a seated speaker's line stays.
+    const echo = stripUnauthorizedNpcSpeech(
+      'Brannoc said, "Ask what they want from me." He waited.',
+      'Ask what they want from me',
+      'Jax',
+      '',
+      [{ id: 'brannoc', name: 'Brannoc Tew' }],
+    );
+    expect(echo).toContain('Ask what they want from me');
     expect(healDanglingQuoteOpen('Brannoc said, ". I ask for nothing." Brannoc waits.')).toBe('Brannoc said, "I ask for nothing." Brannoc waits.');
     expect(healDanglingQuoteOpen('"Hold." He waits.')).toBe('"Hold." He waits.');
   });

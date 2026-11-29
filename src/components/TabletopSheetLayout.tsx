@@ -1,5 +1,7 @@
+import type { Item } from '@/game/types';
 import type { DerivedSheet } from '@/game/tabletop/characterBuild';
 import { ABILITY_KEYS, abilityMod, fmtMod } from '@/game/tabletop/characterBuild';
+import { WORN_DISPLAY_SLOTS, wornGearInSlot, wornSlotLabel } from '@/game/wornGearDisplay';
 
 const ABILITY_NAME: Record<string, string> = {
   STR: 'Strength', DEX: 'Dexterity', CON: 'Constitution', INT: 'Intelligence', WIS: 'Wisdom', CHA: 'Charisma',
@@ -16,6 +18,7 @@ export function TabletopSheetLayout({
   hp,
   hpMethod,
   kit,
+  inventory,
   concentration,
   footer,
 }: {
@@ -25,9 +28,18 @@ export function TabletopSheetLayout({
   hp?: number;
   hpMethod?: 'fixed' | 'roll';
   kit?: string[];
+  /** When set, worn gear lines use the one display mapper (Body → Chest). */
+  inventory?: Item[];
   concentration?: string | null;
   footer?: React.ReactNode;
 }) {
+  const wornLines =
+    inventory != null
+      ? WORN_DISPLAY_SLOTS.map((slot) => {
+          const item = wornGearInSlot(inventory, slot);
+          return item ? `${wornSlotLabel(slot)}: ${item.name}` : null;
+        }).filter((line): line is string => !!line)
+      : [];
   return (
     <div className="space-y-3 text-sm" data-testid="tabletop-sheet-layout">
       <div className="sgm-sheet-box-strong flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-3 py-2">
@@ -83,6 +95,7 @@ export function TabletopSheetLayout({
           <Block title="Species traits" lines={sheet.traits} />
           <Block title="Languages" lines={[sheet.languages.join(', ')]} />
           {kit && kit.length > 0 && <Block title="Equipment" lines={[kit.join(', ')]} />}
+          {wornLines.length > 0 && <Block title="Worn" lines={wornLines} />}
         </div>
       </div>
 

@@ -1,8 +1,9 @@
 /**
- * XP-D1 OPEN5 — the one engine owner for putting gear on (LitRPG / Story RPG).
+ * XP-D1 OPEN5 — the one engine owner for putting gear on or taking it off.
  * Every equip goes through equipItem → rules/equipLevel.equipBlockReason:
  * a too-high item changes nothing and costs no turn; unlevelled items are always wearable.
- * Tabletop (dnd) and PYOA never reach this file's rules (typed equips stay with the writer there).
+ * UI taps call equipItem / unequipItem in LitRPG, RPG and tabletop.
+ * Typed "I put on X" (equipFromInput) still only runs where modeUsesEquipLevel is true.
  */
 import type { GameState, Item } from './types';
 import { EQUIP_LEVEL_MARGIN, equipBlockReason, modeUsesEquipLevel } from './rules/equipLevel';
@@ -22,7 +23,7 @@ export interface EquipResult {
   line?: string;
 }
 
-/** Wear one inventory item. Same-slot gear goes back to the bag. */
+/** Wear one inventory item. Same-slot gear goes back to the bag. Works in LitRPG, RPG and tabletop. */
 export function equipItem(state: GameState, itemId: string): EquipResult {
   const item = (state.inventory ?? []).find((i) => i.id === itemId);
   if (!item || !isWearable(item)) return { state, ok: false };
@@ -35,6 +36,14 @@ export function equipItem(state: GameState, itemId: string): EquipResult {
     return i;
   });
   return { state: { ...state, inventory }, ok: true, line: `Equipped ${item.name}` };
+}
+
+/** Take one worn item off. Slot stays on the item so a later tap can re-equip it. */
+export function unequipItem(state: GameState, itemId: string): EquipResult {
+  const item = (state.inventory ?? []).find((i) => i.id === itemId);
+  if (!item?.equipped) return { state, ok: false };
+  const inventory = (state.inventory ?? []).map((i) => (i.id === itemId ? { ...i, equipped: false } : i));
+  return { state: { ...state, inventory }, ok: true, line: `Unequipped ${item.name}` };
 }
 
 const EQUIP_VERB = /^(?:i\s+)?(?:(?:now|then|quickly|carefully)\s+)?(?:put\s+on|equip|wield|wear|don|strap\s+on|swap\s+to|switch\s+to)\s+(.+?)[.!]*$/i;

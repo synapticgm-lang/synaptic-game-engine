@@ -110,7 +110,7 @@ describe('Gap 1 — every quoted line lands in said', () => {
   it('Tekk Reed\'s said line is the quote in the next sentence, not the stage direction', () => {
     const gm = 'Tekk Reed did not move from the water\'s edge, but he spoke without turning his head. "Watch needs eyes, not boasts."';
     const out = recordSpokenTopics([person('Tekk Reed')], ['Tekk Reed'], ['who'], gm, 2);
-    expect(out[0]!.said).toEqual([{ topic: 'who', turn: 2, line: 'Watch needs eyes, not boasts.' }]);
+    expect(out[0]!.said).toEqual([{ quoteId: 'q:tekk-reed:t2:0', topic: 'who', turn: 2, line: 'Watch needs eyes, not boasts.' }]);
   });
 });
 
@@ -123,16 +123,18 @@ describe('Gap 1 — a callback eight turns later still reaches the writer', () =
       'Nobody leaves the glass by the way they came.',
       'Watch needs eyes, not boasts.',
     ];
+    const olderId = 'q:ilyra-fen:t3:0';
+    const tooSoonId = 'q:ilyra-fen:t4:1';
     const state = base({
       turn: 11,
       npcMemories: [{
         ...person('Ilyra Fen'),
         said: [
-          { topic: 'other', turn: 3, line: older },
-          { topic: 'other', turn: 4, line: tooSoon },
-          { topic: 'other', turn: 5, line: recent[0]! },
-          { topic: 'other', turn: 7, line: recent[1]! },
-          { topic: 'other', turn: 9, line: recent[2]! },
+          { quoteId: olderId, topic: 'other', turn: 3, line: older },
+          { quoteId: tooSoonId, topic: 'other', turn: 4, line: tooSoon },
+          { quoteId: 'q:ilyra-fen:t5:2', topic: 'other', turn: 5, line: recent[0]! },
+          { quoteId: 'q:ilyra-fen:t7:3', topic: 'other', turn: 7, line: recent[1]! },
+          { quoteId: 'q:ilyra-fen:t9:4', topic: 'other', turn: 9, line: recent[2]! },
         ],
       }],
       sceneFacts: { present: ['Ilyra Fen'] } as GameState['sceneFacts'],
@@ -146,7 +148,7 @@ describe('Gap 1 — a callback eight turns later still reaches the writer', () =
     expect(quiet).toContain(recent[2]!);
 
     const callback = formatWriterFacingEvent(
-      buildCompletedEventPacket(state, 'You said the March keeps what falls into it, and bring the blue lantern down the stair'),
+      buildCompletedEventPacket(state, `Remind me ${olderId} and ${tooSoonId}`),
     );
     expect(callback).toContain(older);
     expect(callback).toContain('T3');

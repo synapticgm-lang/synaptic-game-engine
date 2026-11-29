@@ -32,7 +32,7 @@ import { lootHeirloomOf } from './heirlooms';
 import { hidesPart } from './systemHousing';
 import { classifyRoundAction, isDying, resolveDeathSaveTurn, resolveRoundFight, usesRoundCombat } from './tabletop/roundFight';
 import { isFightCast } from './tabletop/spellCasting';
-import { USE_SOMETHING_CHIP } from './tabletop/combatChips';
+import { livingFightFoes, USE_SOMETHING_CHIP } from './tabletop/combatChips';
 import { afterFightCompanion, combatCompanion } from './rules/companions';
 import {
   firstFightGateActive,
@@ -69,6 +69,46 @@ function facesLiveFoe(input: string, enc: { name?: string } | null | undefined):
 /** T10RC3 — Director "Face the threat" engages a parked/live engine foe (same attack open). */
 function facesDirectorThreatChip(input: string): boolean {
   return /^face the threat$/i.test(meetingMoveBase(input).trim());
+}
+
+/**
+ * Target id on a fight action id: `fight:foe:<targetId>:<verb>`.
+ * The middle segment is a round-combat foe id (`f1`) or a foe/encounter name.
+ */
+export function parseFightActionTargetId(input: string): string | null {
+  const s = (input ?? '').trim();
+  if (!s.toLowerCase().startsWith('fight:foe:')) return null;
+  const rest = s.slice('fight:foe:'.length);
+  const lastColon = rest.lastIndexOf(':');
+  if (lastColon <= 0) return null;
+  const id = rest.slice(0, lastColon).trim();
+  return id || null;
+}
+
+/**
+ * Which living foe an attack input aims at: action-id target, else a named foe in the
+ * typed line (living ledger names only), else the first living foe. Null when no round foes are up.
+ * Chip clicks stamp the id in `fight:foe:<id>:attack` via combatChips.roundFightEngineAction —
+ * this name match is the free-text fallback only.
+ */
+export function resolveFightTargetId(state: Pick<GameState, 'roundCombat'>, input: string): string | null {
+  const foes = livingFightFoes(state);
+  if (!foes.length) return null;
+  const fromId = parseFightActionTargetId(input);
+  if (fromId) {
+    const byId = foes.find((f) => f.id === fromId);
+    if (byId) return byId.id;
+    const key = fromId.toLowerCase();
+    const byName = foes.find((f) => f.name.toLowerCase() === key);
+    if (byName) return byName.id;
+  }
+  const low = (input ?? '').toLowerCase();
+  const named = [...foes].sort((a, b) => b.name.length - a.name.length);
+  for (let i = 0; i < named.length; i++) {
+    const n = named[i]!.name.trim().toLowerCase();
+    if (n && low.includes(n)) return named[i]!.id;
+  }
+  return foes[0]!.id;
 }
 
 export interface EngineFightResult {

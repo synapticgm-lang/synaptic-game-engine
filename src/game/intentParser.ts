@@ -707,47 +707,66 @@ export function givePcTheirQuote(prose: string, playerInput: string, pcName?: st
   return next;
 }
 
+/** A seated speaker identified by id (brief 26). Names alone are accepted for older call sites. */
+export type PresentSpeaker = { id: string; name: string };
+
+function normalizePresentSpeakers(present: Array<string | PresentSpeaker>): PresentSpeaker[] {
+  const out: PresentSpeaker[] = [];
+  const seen = new Set<string>();
+  for (const row of present) {
+    const name = typeof row === 'string' ? row : row.name;
+    const id = typeof row === 'string'
+      ? `present:${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+      : row.id;
+    const key = (id || name).toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ id: id || key, name });
+  }
+  return out;
+}
+
 /**
- * T10L — drop NPC-attributed lines that are not theirs to say:
- * chip/menu label echoed as dialogue, a fragment lifted from the player's own text, or speech
- * when the engine opened no reaction slot / opened it for someone else.
- * SRD 5.2.1 Communicating — the speaker owns their words; NPCs do not speak the player's line
- * (Wizards of the Coast SRD 5.2.1, CC BY 4.0).
+ * Drop NPC-attributed lines whose speaker id is not seated (or not the open reaction slot).
+ * Brief 26: no word-overlap / chip-echo phrase filter — speaker id decides.
+ * SRD 5.2.1 Communicating — the speaker owns their words (Wizards of the Coast SRD 5.2.1, CC BY 4.0).
  */
 export function stripUnauthorizedNpcSpeech(
   prose: string,
   playerInput: string,
   pcName?: string | null,
   engineFact?: string,
-  /** People actually in the scene: their answers are never cut for a slot mismatch. */
-  present: string[] = [],
+  /** People actually in the scene (name and/or speaker id). */
+  present: Array<string | PresentSpeaker> = [],
 ): string {
   const text = (prose ?? '').replace(/\s+/g, ' ').trim();
   if (!text) return prose ?? '';
-  const action = foldSpeech(playerInput);
-  const presentFold = present.map((p) => foldSpeech(p)).filter((p) => p.length >= 3);
+  const seated = normalizePresentSpeakers(present);
+  const presentFold = seated.map((p) => foldSpeech(p.name)).filter((p) => p.length >= 3);
+  const presentIds = new Set(seated.map((p) => p.id.toLowerCase()).filter(Boolean));
+  const speakerIdOf = (speaker: string): string | null => {
+    const sp = foldSpeech(speaker);
+    if (sp.length < 2) return null;
+    const hit = seated.find((p) => {
+      const n = foldSpeech(p.name);
+      return n === sp || n.startsWith(`${sp} `) || n.includes(` ${sp}`) || sp.includes(n) || p.id.toLowerCase() === sp;
+    });
+    return hit?.id.toLowerCase() ?? null;
+  };
   const isPresent = (speaker: string) => {
+    const id = speakerIdOf(speaker);
+    if (id && presentIds.has(id)) return true;
     const sp = foldSpeech(speaker);
     return sp.length >= 3 && presentFold.some((p) => p === sp || p.startsWith(`${sp} `) || p.includes(` ${sp}`) || sp.includes(p));
-  };
-  const words = (s: string) => s.split(/[^a-z']+/).filter((w) => w.length >= 2);
-  // Near-exact echo: the quote is (almost) the player's whole line, not one that just starts alike.
-  const nearEcho = (q: string, a: string) => {
-    const qw = words(q);
-    const aw = words(a);
-    if (!qw.length || !aw.length) return false;
-    const as = new Set(aw);
-    const shared = qw.filter((w) => as.has(w)).length;
-    return shared / qw.length >= 0.85 && shared / aw.length >= 0.85;
   };
   const pcSaid = foldSpeech(extractPlayerQuotedSay(playerInput) ?? '');
   const pcFirst = pcFirstOf(pcName);
   const fact = engineFact ?? '';
   const noSlot = /No one present to answer/i.test(fact);
   const slotWho = fact.match(/NPC reaction slot open for\s+([^.]+)/i)?.[1]?.trim() ?? null;
+  const slotId = slotWho ? speakerIdOf(slotWho) : null;
   const slotFold = slotWho ? foldSpeech(slotWho) : '';
 
-  const bare = (t: string) => foldSpeech(t).replace(/[.,;:!?]+$/g, '');
   // T10V — a crowd / "people here" slot is not a single speaker: any person may answer.
   // Empty-scene "No one present" still drops invented NPC quotes; absence for a named miss does too.
   const slotIsCrowd =
@@ -756,30 +775,27 @@ export function stripUnauthorizedNpcSpeech(
       || /^(?:the\s+)?people here$/i.test(slotWho)
       || /^(?:the\s+)?people who pulled you$/i.test(slotWho));
   const emptySceneAbsence = noSlot && /empty scene/i.test(fact);
-  const drop = (speaker: string, quote: string): boolean => {
+  const drop = (speaker: string): boolean => {
     if (isPcSpeaker(speaker, pcFirst)) return false;
-    const q = bare(quote);
-    if (q.length < 4) return false;
-    // Chip / menu label spoken back as dialogue.
-    if (action.length >= 4 && (bare(action) === q || q === bare(action))) return true;
-    // Near-exact echo of the player's own line (not their deliberate quoted say — that goes to
-    // givePcTheirQuote). An answer that merely opens with similar words ("What I want…") stays.
-    if (!pcSaid && q.length >= 6 && nearEcho(q, bare(action))) return true;
-    // A person who is really here answering is never cut for slot bookkeeping.
+    // Seated speaker id: keep (no content echo filter).
     if (isPresent(speaker)) return false;
     if (emptySceneAbsence) return true;
     if (noSlot && !slotIsCrowd) {
-      // Named addressee absent: drop only that person's invented line, keep other present speakers.
       const sp = foldSpeech(speaker);
       const absent = fact.match(/Speech event:\s*you address\s+([^.]+)/i)?.[1]?.trim() ?? '';
       if (absent) {
         const af = foldSpeech(absent);
+        const absentId = speakerIdOf(absent);
+        const spId = speakerIdOf(speaker);
+        if (absentId && spId && absentId === spId) return true;
         if (sp === af || af.includes(sp) || sp.includes(af)) return true;
         return false;
       }
       return true;
     }
-    if (slotFold && !slotIsCrowd) {
+    if ((slotId || slotFold) && !slotIsCrowd) {
+      const spId = speakerIdOf(speaker);
+      if (slotId && spId) return spId !== slotId;
       const sp = foldSpeech(speaker);
       if (sp !== slotFold && !slotFold.includes(sp) && !sp.includes(slotFold)) return true;
     }
@@ -787,11 +803,11 @@ export function stripUnauthorizedNpcSpeech(
   };
 
   let next = text;
-  next = next.replace(NPC_SAID_QUOTE, (full, speaker: string, _verb: string, _punct: string, _o: string, quote: string) =>
-    drop(speaker, quote) ? '' : full,
+  next = next.replace(NPC_SAID_QUOTE, (full, speaker: string) =>
+    drop(speaker) ? '' : full,
   );
-  next = next.replace(TRAILING_SAID_QUOTE, (full, _o: string, quote: string, _c: string, speaker: string) =>
-    drop(speaker, quote) ? '' : full,
+  next = next.replace(TRAILING_SAID_QUOTE, (full, _o: string, _quote: string, _c: string, speaker: string) =>
+    drop(speaker) ? '' : full,
   );
   // T10O — after a quote is stripped, collapse double stops and drop empty speech shells
   // ("Jax … spoke.." / "said what they had come to say" with no remaining quote).

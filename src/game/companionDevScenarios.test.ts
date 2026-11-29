@@ -15,7 +15,7 @@ import {
   recruitedCompanions,
   settleCompanions,
 } from './rules/companions';
-import { recalledSaidLines } from './sceneBlock';
+import { mintQuoteId, recalledSaidLines } from './sceneBlock';
 import { buildCompletedEventPacket } from './completedEventPacket';
 import { prepareWriterInputWithTownsfolk } from './townsfolk';
 import type { GameState, LogEntry, NpcMemory } from './types';
@@ -220,10 +220,8 @@ describe('development scenarios: one legal companion', () => {
     expect(quiet.writerFacing).not.toContain(older);
     expect(quiet.writerFacing).toContain(later[2]);
 
-    const callback = prepareWriterInputWithTownsfolk(
-      state,
-      'You said the March keeps what falls into it, and bring the blue lantern down the stair',
-    );
+    const olderId = state.npcMemories!.find((m) => m.npcName === 'Ilyra Fen')!.said!.find((s) => s.line === older)!.quoteId;
+    const callback = prepareWriterInputWithTownsfolk(state, `Remind me ${olderId}`);
     expect(callback.writerFacing).toContain(older);
     expect(callback.writerFacing).toContain('T3');
     expect(callback.writerFacing).not.toContain(tooSoon);
@@ -231,21 +229,22 @@ describe('development scenarios: one legal companion', () => {
 });
 
 function saidRow(name: string, line: string, turn: number, over: Partial<NpcMemory> = {}): NpcMemory {
+  const id = name.toLowerCase().replace(/\s+/g, '-');
   return {
     ...person(name, 'guide'),
     location: PLACE,
     said: [
-      { topic: 'other', turn, line },
-      { topic: 'other', turn: turn + 6, line: 'One newer line about the door.' },
-      { topic: 'other', turn: turn + 7, line: 'Two newer line about the lamp.' },
-      { topic: 'other', turn: turn + 8, line: 'Three newer line about the stair.' },
+      { quoteId: mintQuoteId(id, turn, 0), topic: 'other', turn, line },
+      { quoteId: mintQuoteId(id, turn + 6, 1), topic: 'other', turn: turn + 6, line: 'One newer line about the door.' },
+      { quoteId: mintQuoteId(id, turn + 7, 2), topic: 'other', turn: turn + 7, line: 'Two newer line about the lamp.' },
+      { quoteId: mintQuoteId(id, turn + 8, 3), topic: 'other', turn: turn + 8, line: 'Three newer line about the stair.' },
     ],
     ...over,
   };
 }
 
-describe('development scenarios: quote callback boundaries', () => {
-  it('matches four complete words after punctuation, and rejects a longer fourth word, a short quote, and a three-word prefix', () => {
+describe('development scenarios: quote callback by id (brief 26)', () => {
+  it('recalls by quote id and ignores word-prefix matches', () => {
     const quote = 'The March keeps what falls into it.';
     const punctuated = 'No, I will not open it tonight.';
     const state = begun('rpg');
@@ -256,50 +255,46 @@ describe('development scenarios: quote callback boundaries', () => {
       saidRow('Mara', 'Stop now please', 3),
     ];
     state.sceneFacts = { ...state.sceneFacts!, present: ['Ilyra Fen', 'Sefa Crane', 'Mara'] };
+    const ilyraId = mintQuoteId('ilyra-fen', 3, 0);
+    const sefaId = mintQuoteId('sefa-crane', 4, 0);
 
-    const prefix = recalledSaidLines(state, 'The March keeps whatever the rain brings');
-    expect(prefix.join('\n')).not.toContain(quote);
+    expect(recalledSaidLines(state, 'The March keeps whatever the rain brings').join('\n')).not.toContain(quote);
+    expect(recalledSaidLines(state, 'Stop now please').join('\n')).not.toContain('Stop now');
 
-    const short = recalledSaidLines(state, 'Stop now please');
-    expect(short.join('\n')).not.toContain('Stop now');
-
-    const three = recalledSaidLines(state, 'The March keeps');
-    expect(three.join('\n')).not.toContain(quote);
-
-    const exact = recalledSaidLines(state, 'You said the March keeps what falls into it');
-    expect(exact.join('\n')).toContain('RECALLED: Ilyra Fen already said (other, T3): "The March keeps what falls into it."');
+    const exact = recalledSaidLines(state, `About ${ilyraId}`);
+    expect(exact.join('\n')).toContain(`RECALLED: Ilyra Fen [${ilyraId}] already said (other, T3): "${quote}"`);
     expect(exact.join('\n')).not.toContain('Sefa Crane');
 
-    const commas = recalledSaidLines(state, 'No, I will not open the door');
-    expect(commas.join('\n')).toContain('RECALLED: Sefa Crane already said (other, T4): "No, I will not open it tonight."');
+    const commas = recalledSaidLines(state, sefaId);
+    expect(commas.join('\n')).toContain(`RECALLED: Sefa Crane [${sefaId}] already said (other, T4): "${punctuated}"`);
   });
 
   it('age 7 stays out, age 8 returns, and a quote still inside the last three said lines is not repeated', () => {
     const aged = 'The March keeps what falls into it.';
     const stillShown = 'Count seven never eight tonight please.';
+    const agedId = mintQuoteId('ilyra-fen', 3, 0);
+    const lanternId = mintQuoteId('ilyra-fen', 4, 1);
+    const shownId = mintQuoteId('ilyra-fen', 9, 4);
     const state = begun('rpg');
     state.turn = 11;
     state.npcMemories = [{
       ...person('Ilyra Fen', 'guide'),
       said: [
-        { topic: 'other', turn: 3, line: aged },
-        { topic: 'other', turn: 4, line: 'Bring the blue lantern down the stair.' },
-        { topic: 'other', turn: 5, line: 'One filler about the west road.' },
-        { topic: 'other', turn: 7, line: 'Two filler about the west road.' },
-        { topic: 'other', turn: 9, line: stillShown },
+        { quoteId: agedId, topic: 'other', turn: 3, line: aged },
+        { quoteId: lanternId, topic: 'other', turn: 4, line: 'Bring the blue lantern down the stair.' },
+        { quoteId: mintQuoteId('ilyra-fen', 5, 2), topic: 'other', turn: 5, line: 'One filler about the west road.' },
+        { quoteId: mintQuoteId('ilyra-fen', 7, 3), topic: 'other', turn: 7, line: 'Two filler about the west road.' },
+        { quoteId: shownId, topic: 'other', turn: 9, line: stillShown },
       ],
     }];
     state.sceneFacts = { ...state.sceneFacts!, present: ['Ilyra Fen'] };
-    const lines = recalledSaidLines(
-      state,
-      'the March keeps what falls, bring the blue lantern down, and count seven never eight',
-    ).join('\n');
+    const lines = recalledSaidLines(state, `${agedId} ${lanternId} ${shownId}`).join('\n');
     expect(lines).toContain(aged);
     expect(lines).not.toContain('Bring the blue lantern');
     expect(lines).not.toContain(stillShown);
   });
 
-  it('keeps at most two present speakers, prefers the person named this turn, and does not spend a slot on someone who left', () => {
+  it('keeps at most two present speakers and does not spend a slot on someone who left', () => {
     const wren = 'The vault key is under the third stair.';
     const ilyra = 'The March keeps what falls into it.';
     const sefa = 'Count the lamps along the west wall.';
@@ -312,8 +307,10 @@ describe('development scenarios: quote callback boundaries', () => {
       saidRow('Ilyra Fen', ilyra, 4),
     ];
     state.sceneFacts = { ...state.sceneFacts!, present: ['Sefa Crane', 'Ilyra Fen'] };
-    const ask = 'Ilyra Fen said the March keeps what falls, the vault key is under, and count the lamps along';
-    const lines = recalledSaidLines(state, ask);
+    const ilyraId = mintQuoteId('ilyra-fen', 4, 0);
+    const sefaId = mintQuoteId('sefa-crane', 4, 0);
+    const wrenId = mintQuoteId('wren-holt', 4, 0);
+    const lines = recalledSaidLines(state, `${ilyraId} ${wrenId} ${sefaId}`);
     expect(lines).toHaveLength(2);
     expect(lines[0]).toContain('Ilyra Fen');
     expect(lines[0]).toContain(ilyra);
@@ -323,6 +320,7 @@ describe('development scenarios: quote callback boundaries', () => {
 
   it('a blank current line does not treat an older player log line as this turn\'s callback', () => {
     const quote = 'The March keeps what falls into it.';
+    const quoteId = mintQuoteId('ilyra-fen', 3, 0);
     const state = begun('rpg');
     state.turn = 12;
     state.npcMemories = [saidRow('Ilyra Fen', quote, 3)];
@@ -331,7 +329,7 @@ describe('development scenarios: quote callback boundaries', () => {
     const blank = buildCompletedEventPacket(state, '');
     expect(blank.sceneBlock ?? '').not.toContain('RECALLED:');
     expect(blank.sceneBlock ?? '').not.toContain(quote);
-    const typed = buildCompletedEventPacket(state, 'the March keeps what falls into it');
+    const typed = buildCompletedEventPacket(state, `About ${quoteId}`);
     expect(typed.sceneBlock ?? '').toContain('RECALLED: Ilyra Fen');
   });
 
@@ -394,9 +392,10 @@ describe('development scenarios: quote callback boundaries', () => {
     state.turn = 12;
     state.npcMemories = [saidRow('Ilyra Fen', 'The March keeps what\nfalls into it.', 3)];
     state.sceneFacts = { ...state.sceneFacts!, present: ['Ilyra Fen'] };
-    const lines = recalledSaidLines(state, 'the March keeps what falls');
+    const quoteId = mintQuoteId('ilyra-fen', 3, 0);
+    const lines = recalledSaidLines(state, quoteId);
     expect(lines).toEqual([
-      'RECALLED: Ilyra Fen already said (other, T3): "The March keeps what falls into it."',
+      `RECALLED: Ilyra Fen [${quoteId}] already said (other, T3): "The March keeps what falls into it."`,
     ]);
   });
 });
