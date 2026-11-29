@@ -11,11 +11,14 @@ export type FeatureUse = 'rage' | 'layOnHands' | 'innateSorcery' | 'favoredEnemy
 
 const atLevel = (level: number, table: number[]) => table[Math.min(table.length, Math.max(1, level)) - 1];
 
-/** Uses (or the pool, for Lay On Hands) of each feature at a level; 0 = the class does not have it yet. */
+/** Uses (or the pool, for Lay On Hands) of each feature at a level; 0 = the class does not have it yet. SRD 5.2.1 through 20. */
 export function featureMax(classId: TabletopClassId, level: number, use: FeatureUse): number {
   switch (use) {
-    case 'rage': return classId === 'barbarian' ? atLevel(level, [2, 2, 3, 3, 3]) : 0;
-    case 'layOnHands': return classId === 'paladin' ? 5 * Math.max(1, level) : 0;
+    case 'rage':
+      return classId === 'barbarian'
+        ? atLevel(level, [2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6])
+        : 0;
+    case 'layOnHands': return classId === 'paladin' ? 5 * Math.max(1, Math.min(20, level)) : 0;
     case 'innateSorcery': return classId === 'sorcerer' ? 2 : 0;
     case 'favoredEnemy': return classId === 'ranger' ? 2 : 0;
     case 'paladinSmite': return classId === 'paladin' && level >= 2 ? 1 : 0;
@@ -35,14 +38,23 @@ export function spendFeature<C extends Pick<Character, 'srd' | 'level' | 'featur
   return { ...c, featureUses: { ...(c.featureUses ?? {}), [use]: (c.featureUses?.[use] ?? 0) + spent } };
 }
 
-/** Rage Damage: +2 at levels 1–8. */
+/** Rage Damage bonus by level (SRD 5.2.1): +2 (1–8), +3 (9–15), +4 (16–20). */
+export function rageDamage(level: number): number {
+  const l = Math.max(1, Math.min(20, Math.floor(level || 1)));
+  if (l >= 16) return 4;
+  if (l >= 9) return 3;
+  return 2;
+}
+
+/** @deprecated Prefer rageDamage(level). Kept as the level-1–8 value. */
 export const RAGE_DAMAGE = 2;
 
-/** Weapon Mastery: how many weapons' mastery properties the class uses. */
+/** Weapon Mastery: how many weapons' mastery properties the class uses (SRD 5.2.1). */
 export function masteryCount(classId: TabletopClassId, level: number): number {
+  const l = Math.max(1, level || 1);
   switch (classId) {
-    case 'barbarian': return level >= 4 ? 3 : 2;
-    case 'fighter': return level >= 4 ? 4 : 3;
+    case 'barbarian': return l >= 4 ? 3 : 2;
+    case 'fighter': return l >= 10 ? 5 : l >= 4 ? 4 : 3;
     case 'paladin':
     case 'ranger':
     case 'rogue': return 2;
