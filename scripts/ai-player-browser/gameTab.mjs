@@ -4,6 +4,7 @@
  */
 import { clearInputCover, coverAtInput } from './overlay.mjs';
 import { setupAdvanced } from './setupStep.mjs';
+import { nextNewGameWizardClick } from './newGameWizard.mjs';
 
 const BIBLES = {
   'summoned-pact': { mode: 'LitRPG', title: 'The Summoned Pact', chipsOnly: false },
@@ -468,11 +469,27 @@ export async function startPremade(page, bibleId) {
   if (!picked) throw new Error(`Premade card missing: ${spec.title}`);
   await sleep(350);
   const modal = '.sgm-modal-shell';
-  const began = await clickText(page, 'Begin Journey', { timeoutMs: 1500, exact: true, root: modal })
-    || await clickText(page, 'Continue', { timeoutMs: 4000, exact: true, root: modal });
-  if (!began) throw new Error('Modal Continue / Begin Journey not found (refusing Continue Journey on the hub)');
-  await sleep(400);
-  await clickText(page, 'Someone new this time', { timeoutMs: 2500, root: modal });
+  // Brief 32: Character Setup is its own wizard step. Complete it as a player would
+  // (Quick start / Continue / Begin Journey). Do not stop after the first Continue.
+  let finished = false;
+  for (let i = 0; i < 8; i += 1) {
+    const modalText = await page.evaluate(() => document.querySelector('.sgm-modal-shell')?.innerText || '');
+    if (!modalText.trim()) { finished = true; break; }
+    const action = nextNewGameWizardClick(modalText);
+    if (!action) break;
+    const hit = await clickText(page, action, { timeoutMs: 4000, exact: true, root: modal });
+    console.log('AI_PLAYER wizard:', action);
+    if (!hit) throw new Error('New Game wizard: ' + action + ' not found on the modal');
+    await sleep(500);
+    const still = await page.evaluate(() => document.querySelector('.sgm-modal-shell')?.innerText || '');
+    if (!still.trim()) { finished = true; break; }
+  }
+  if (!finished) {
+    const left = await page.evaluate(() => document.querySelector('.sgm-modal-shell')?.innerText || '');
+    if (left.trim()) {
+      throw new Error('New Game wizard still open after Character Setup (opening not started)');
+    }
+  }
 }
 
 /** CenterPanel toolbar â€” only mounted while `state.activeEncounter` is live. */
