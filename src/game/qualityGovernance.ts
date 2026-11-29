@@ -48,11 +48,9 @@ import {
   rewriteInvalidReferences,
 } from './typedEntityValidator';
 import {
-  filterCooldownChoices,
   checkDiversityContract,
   getDiversityContract,
   buildChoiceProfiles,
-  type OptionCooldown,
 } from './optionDiversityContract';
 import {
   buildQuestSchema,
@@ -127,7 +125,8 @@ import {
 export interface QualityGovernanceState {
   turnsSinceLastEncounter?: number;
   metaRecoveryTurn?: number;
-  optionCooldowns?: Record<string, OptionCooldown>;
+  /** @deprecated H3 — removed; old saves may still carry the key; never read for pad removal. */
+  optionCooldowns?: Record<string, unknown>;
   discoveryLedger?: Record<string, DiscoveryRecord>;
   noveltyBudget?: {
     recentSentences: Record<string, number>;
@@ -139,10 +138,6 @@ export interface QualityGovernanceState {
 
 function qg(state: GameState): QualityGovernanceState {
   return state.qualityGovernance ?? {};
-}
-
-function cooldownMap(state: GameState): Map<string, OptionCooldown> {
-  return new Map(Object.entries(qg(state).optionCooldowns ?? {}));
 }
 
 function ledgerMap(state: GameState): Map<string, DiscoveryRecord> {
@@ -597,13 +592,8 @@ export function filterGovernanceChoices(
     return true;
   });
 
-  const cooldownResult = filterCooldownChoices(filtered, state.turn, cooldownMap(state));
-  if (cooldownResult.removed.length) {
-    notes.push(`Cooldown removed ${cooldownResult.removed.length} pad(s)`);
-  }
-  filtered = cooldownResult.filtered;
-
-  const compiled = compileChoices(state, filtered, Object.fromEntries(cooldownMap(state)), playerInput);
+  // H3 / John 27 Nov: no optionCooldowns filter — repeats stay and rank lower in finalSceneOptions.
+  const compiled = compileChoices(state, filtered, undefined, playerInput);
   if (compiled.notes.length) {
     notes.push(...compiled.notes);
   }

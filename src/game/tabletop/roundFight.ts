@@ -17,7 +17,7 @@ import { registerFightRoundRules } from '../fightRoundRules';
 import { advanceClock, isRoadFoe, settleRoadMeeting } from '../travelJourney';
 import { abilityMod, ARMOR_TABLE, deriveTabletopSheet, hasClassFeature, masteryFor, sneakAttackDice, tabletopArmorClass, WEAPON_DICE, weaponProficient } from './characterBuild';
 import { potionHealDice } from '../rules/magicItems';
-import { FEATURE_LABEL, featureLeft, featureMax, RAGE_DAMAGE, spendFeature, type FeatureUse } from '../rules/classFeatures';
+import { FEATURE_LABEL, featureLeft, featureMax, rageDamage as rageDamageBonus, spendFeature, type FeatureUse } from '../rules/classFeatures';
 import type { Rng } from '../rules/dice';
 import { turnRng } from '../seededRng';
 import { rollDice } from '../rules/dice';
@@ -106,7 +106,7 @@ export function pcCombatProfile(state: GameState, extraConditions: string[] = []
         .map((def) => ({ name: def.name, def, toHit: kit.attack, dc: kit.dc, mod: kit.mod, ...(agonizing && def.level === 0 && def.dice ? { damageMod: agonizing } : {}) }))
     : [];
   const cantripDef = cantrip ? SPELLS[cantrip] : undefined;
-  const rageDamage = hasClassFeature(state.character, /^Rage$/) ? RAGE_DAMAGE : undefined;
+  const rageDamage = hasClassFeature(state.character, /^Rage$/) ? rageDamageBonus(state.character.level || 1) : undefined;
   const armored = (state.inventory ?? []).some((i) => i.equipped && ARMOR_TABLE[i.name]);
   const sideCompanion = sidekickOf(state);
   const sidekick = sideCompanion ? sidekickProfile(sideCompanion, state.character.level || 1) : null;

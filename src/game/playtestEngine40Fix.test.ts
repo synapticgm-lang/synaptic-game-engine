@@ -6,7 +6,7 @@ import { createInitialState } from './defaults';
 import { hpAfterFight } from './recoveryRules';
 import { applyCharacterXpGain } from './characterXp';
 import { applyPlayPhaseAfterHp } from './playPhase';
-import { describeIntentStep } from './intentParser';
+import { describeIntentStep, parsePlayerIntent } from './intentParser';
 import { buildClauseWriterFact } from './writerCueLines';
 import { resolveCheckContext } from './checkMath';
 import { formatTabletopSheet } from './tabletop/characterBuild';
@@ -63,11 +63,18 @@ describe('engine40 talk lines and checks', () => {
     expect(fact).not.toMatch(/Speech event/i);
   });
 
-  it('who-are-you uses Charisma, not the STR save', () => {
+  it('who-are-you is talk (Charisma dialogue), not a General / STR fall-through', () => {
     const state = lit();
-    const ctx = resolveCheckContext(state, { kind: 'other', label: 'Who are you', targets: [] }, 'Who are you');
+    const intent = parsePlayerIntent('Who are you', state);
+    expect(intent.kind).toBe('talk');
+    const ctx = resolveCheckContext(state, intent, 'Who are you');
     expect(ctx.attr).toBe('CHA');
+    expect(ctx.autoSucceed || ctx.dc <= 0).toBe(true);
     expect(ctx.label).not.toBe('General check');
+    // Brief 20 — forced "other" no longer invents a DC; plain free text skips the roll.
+    const plain = resolveCheckContext(state, { kind: 'other', label: 'Free action', targets: [] }, 'Who are you');
+    expect(plain.autoSucceed || plain.dc <= 0).toBe(true);
+    expect(plain.label).not.toBe('General check');
   });
 });
 

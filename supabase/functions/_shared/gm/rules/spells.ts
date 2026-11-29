@@ -31,7 +31,8 @@ export type SpellEffect =
 
 export interface SpellDef {
   name: string;
-  level: 0 | 1;
+  /** Spell level 0 (cantrip) through 9; bundled SRD data today ships 0–1 only. */
+  level: number;
   classes: TabletopClassId[];
   effect: SpellEffect;
   dice?: string;
@@ -125,14 +126,24 @@ const ENGINE_SPELLS: Record<string, EngineSpell> = {
   'Animal Friendship': { name: 'Animal Friendship', effect: 'utility', combat: false, outside: true, fact: 'you convince a beast that you mean it no harm' },
 };
 
-const SRD_SPELLS = SRD.spells as Record<string, { level: 0 | 1; classes: string[]; concentration: boolean }>;
+const SRD_SPELLS = SRD.spells as Record<string, { level: number; classes: string[]; concentration: boolean }>;
 
-/** Every spell the engine runs: its level, class lists and Concentration from the SRD data, the rest from the engine. */
+/** Every spell in the SRD data: engine effect when we have one, otherwise a utility stub. Level / classes / Concentration from the JSON only. */
 export const SPELLS: Record<string, SpellDef> = Object.fromEntries(
-  Object.entries(ENGINE_SPELLS).map(([name, spell]) => {
-    const srd = SRD_SPELLS[name]!;
-    const def: SpellDef = { ...spell, level: srd.level, classes: srd.classes as TabletopClassId[] };
-    return [name, srd.concentration ? { ...def, concentration: true } : def];
+  Object.entries(SRD_SPELLS).map(([name, srd]) => {
+    const engine = ENGINE_SPELLS[name];
+    const base: SpellDef = engine
+      ? { ...engine, level: srd.level, classes: srd.classes as TabletopClassId[] }
+      : {
+          name,
+          level: srd.level,
+          classes: srd.classes as TabletopClassId[],
+          effect: 'utility',
+          combat: false,
+          outside: true,
+          fact: `you cast ${name}`,
+        };
+    return [name, srd.concentration ? { ...base, concentration: true } : base];
   })
 );
 
@@ -160,25 +171,70 @@ const SPELL_ORDER: Partial<Record<TabletopClassId, string[]>> = {
 
 type CasterType = 'full' | 'half' | 'pact';
 
-/** SRD 5.2.1 class tables: the caster type, cantrips and prepared spells by level (index 0 = level 1). */
+/** SRD 5.2.1 class tables: the caster type, cantrips and prepared spells by level (index 0 = level 1, through 20). */
 const CASTER_TABLE: Partial<Record<TabletopClassId, { type: CasterType; ability: AttributeKey; cantrips: number[]; prepared: number[] }>> = {
-  bard: { type: 'full', ability: 'CHA', cantrips: [2, 2, 2, 3, 3], prepared: [4, 5, 6, 7, 9] },
-  cleric: { type: 'full', ability: 'WIS', cantrips: [3, 3, 3, 4, 4], prepared: [4, 5, 6, 7, 9] },
+  bard: {
+    type: 'full', ability: 'CHA',
+    cantrips: [2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+    prepared: [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22],
+  },
+  cleric: {
+    type: 'full', ability: 'WIS',
+    cantrips: [3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+    prepared: [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22],
+  },
   // Druid cantrips include the extra one from Primal Order (Magician).
-  druid: { type: 'full', ability: 'WIS', cantrips: [3, 3, 3, 4, 4], prepared: [4, 5, 6, 7, 9] },
-  paladin: { type: 'half', ability: 'CHA', cantrips: [0, 0, 0, 0, 0], prepared: [2, 3, 4, 5, 6] },
-  ranger: { type: 'half', ability: 'WIS', cantrips: [0, 0, 0, 0, 0], prepared: [2, 3, 4, 5, 6] },
-  sorcerer: { type: 'full', ability: 'CHA', cantrips: [4, 4, 4, 5, 5], prepared: [2, 4, 6, 7, 9] },
-  warlock: { type: 'pact', ability: 'CHA', cantrips: [2, 2, 2, 3, 3], prepared: [2, 3, 4, 5, 6] },
-  wizard: { type: 'full', ability: 'INT', cantrips: [3, 3, 3, 4, 4], prepared: [4, 5, 6, 7, 9] },
+  druid: {
+    type: 'full', ability: 'WIS',
+    cantrips: [3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+    prepared: [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22],
+  },
+  paladin: {
+    type: 'half', ability: 'CHA',
+    cantrips: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    prepared: [2, 3, 4, 5, 6, 6, 7, 7, 9, 9, 10, 10, 11, 11, 12, 12, 14, 14, 15, 15],
+  },
+  ranger: {
+    type: 'half', ability: 'WIS',
+    cantrips: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    prepared: [2, 3, 4, 5, 6, 6, 7, 7, 9, 9, 10, 10, 11, 11, 12, 12, 14, 14, 15, 15],
+  },
+  sorcerer: {
+    type: 'full', ability: 'CHA',
+    cantrips: [4, 4, 4, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6],
+    prepared: [2, 4, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22],
+  },
+  warlock: {
+    type: 'pact', ability: 'CHA',
+    cantrips: [2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+    prepared: [2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15],
+  },
+  wizard: {
+    type: 'full', ability: 'INT',
+    cantrips: [3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+    prepared: [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22],
+  },
 };
 
-/** Spell slots by character level (index 0 = level 1 slots). */
+/** Spell slots by character level (index 0 = level 1). SRD 5.2.1 full / half / Pact Magic through 20. */
 const SLOTS: Record<CasterType, number[][]> = {
-  full: [[2], [3], [4, 2], [4, 3], [4, 3, 2]],
-  half: [[2], [2], [3], [3], [4, 2]],
-  // Pact Magic: every slot is the Warlock's slot level (1st at levels 1–2, 2nd at 3–4, 3rd at 5).
-  pact: [[1], [2], [0, 2], [0, 2], [0, 0, 2]],
+  full: [
+    [2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2],
+    [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1],
+    [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1],
+    [4, 3, 3, 3, 3, 2, 2, 1, 1],
+  ],
+  half: [
+    [2], [2], [3], [3], [4, 2], [4, 2], [4, 3], [4, 3], [4, 3, 2], [4, 3, 2],
+    [4, 3, 3], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 2],
+    [4, 3, 3, 3, 1], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2],
+  ],
+  // Pact Magic: every slot is the Warlock's slot level (1st → 5th), count grows with level.
+  pact: [
+    [1], [2], [0, 2], [0, 2], [0, 0, 2], [0, 0, 2], [0, 0, 0, 2], [0, 0, 0, 2], [0, 0, 0, 0, 2], [0, 0, 0, 0, 2],
+    [0, 0, 0, 0, 3], [0, 0, 0, 0, 3], [0, 0, 0, 0, 3], [0, 0, 0, 0, 3], [0, 0, 0, 0, 3], [0, 0, 0, 0, 3],
+    [0, 0, 0, 0, 4], [0, 0, 0, 0, 4], [0, 0, 0, 0, 4], [0, 0, 0, 0, 4],
+  ],
 };
 
 /**
@@ -227,7 +283,7 @@ export interface CasterProgression {
 export function casterProgression(classId: TabletopClassId, level: number): CasterProgression | null {
   const row = CASTER_TABLE[classId];
   if (!row) return null;
-  const l = Math.max(1, Math.min(5, Math.floor(level || 1)));
+  const l = Math.max(1, Math.min(20, Math.floor(level || 1)));
   return {
     cantrips: row.cantrips[l - 1]!,
     prepared: row.prepared[l - 1]!,
@@ -243,8 +299,8 @@ export interface KnownSpells {
 }
 
 /**
- * The spells a caster has at `level`. Only level 1 spells exist in this engine, so a list runs out before the
- * SRD count at higher levels (Cleric 7, Wizard 8 in the book); higher slots cast them upcast.
+ * The spells a caster has at `level`. Bundled SRD data lists levels 0–1; higher slots upcast those spells.
+ * A pasted prepared / cantrip / spellbook list is kept when each name is on the class's SRD list.
  */
 export function knownSpells(sheet: Pick<TabletopSheet, 'classId' | 'spells'>, level: number): KnownSpells | null {
   const prog = casterProgression(sheet.classId, level);
@@ -252,10 +308,19 @@ export function knownSpells(sheet: Pick<TabletopSheet, 'classId' | 'spells'>, le
   const cantripPool = CANTRIP_ORDER[sheet.classId] ?? [];
   const pool = SPELL_ORDER[sheet.classId] ?? [];
   const chosen = sheet.spells;
-  const cantrips = (chosen?.cantrips?.length ? chosen.cantrips : cantripPool).slice(0, prog.cantrips);
-  const spellbook = sheet.classId === 'wizard' ? (chosen?.spellbook?.length ? chosen.spellbook : pool).slice(0, prog.spellbook) : [];
+  const classHas = (name: string, wantLevel?: number) => {
+    const def = SPELLS[name];
+    return !!def && def.classes.includes(sheet.classId) && (wantLevel == null || def.level === wantLevel);
+  };
+  const cantrips = (chosen?.cantrips?.length ? chosen.cantrips.filter((s) => classHas(s, 0)) : cantripPool).slice(0, prog.cantrips);
+  const spellbook = sheet.classId === 'wizard'
+    ? (chosen?.spellbook?.length ? chosen.spellbook.filter((s) => classHas(s)) : pool).slice(0, prog.spellbook)
+    : [];
   const from = sheet.classId === 'wizard' ? spellbook : pool;
-  const picked = (chosen?.prepared?.length ? chosen.prepared.filter((s) => from.includes(s)) : from).slice(0, prog.prepared);
+  const picked = (chosen?.prepared?.length
+    ? chosen.prepared.filter((s) => classHas(s) && (sheet.classId !== 'wizard' || from.includes(s)))
+    : from
+  ).slice(0, prog.prepared);
   const prepared = [...picked, ...alwaysPrepared(sheet.classId, level).filter((s) => !picked.includes(s))];
   return { cantrips, prepared, spellbook };
 }

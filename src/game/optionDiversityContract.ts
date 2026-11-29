@@ -195,66 +195,30 @@ export function canonicalizeOption(choice: string): string {
   const target = intent.action === 'generic' && intent.target === 'environment' ? targetKey(label) : intent.target;
   return `${intent.action}:${target}:${intent.purpose}`;
 }
+/**
+ * H3 / John 27 Nov: never withhold a legal option by turn count.
+ * Kept as a no-op so old callers compile; repeats rank lower in finalSceneOptions.
+ */
 export function isOnCooldown(
-  choice: string,
-  currentTurn: number,
-  cooldowns: Map<string, OptionCooldown>
+  _choice: string,
+  _currentTurn: number,
+  _cooldowns: Map<string, OptionCooldown>
 ): { onCooldown: boolean; turnsRemaining?: number; cooldown?: OptionCooldown } {
-  const cooldown = cooldowns.get(canonicalizeOption(choice));
-  if (!cooldown) return { onCooldown: false };
-  const turnsSinceLast = currentTurn - cooldown.lastOfferedTurn;
-  // The turn that wrote the offer is not itself cooled. commitOfferedTurn compiles the pad twice.
-  if (turnsSinceLast <= 0) return { onCooldown: false, cooldown };
-  if (turnsSinceLast < cooldown.cooldownTurns) {
-    return { onCooldown: true, turnsRemaining: cooldown.cooldownTurns - turnsSinceLast, cooldown };
-  }
-  return { onCooldown: false, cooldown };
+  return { onCooldown: false };
 }
+/** No-op: option cooldown maps are not updated (field removed from live governance). */
 export function updateCooldowns(
-  choices: string[],
-  currentTurn: number,
+  _choices: string[],
+  _currentTurn: number,
   cooldowns: Map<string, OptionCooldown>
 ): Map<string, OptionCooldown> {
-  const updated = new Map(cooldowns);
-  for (const choice of choices) {
-    const canonical = canonicalizeOption(choice);
-    const existing = updated.get(canonical);
-    if (existing) {
-      updated.set(canonical, {
-        ...existing,
-        lastOfferedTurn: currentTurn,
-        offerCount: existing.offerCount + 1,
-        cooldownTurns: existing.offerCount >= 3 ? Math.min(10, existing.cooldownTurns + 2) : existing.cooldownTurns,
-      });
-    } else {
-      const lower = choice.toLowerCase();
-      const base =
-        /\b(walk away|check (?:the|your) bag|wait|observe)\b/i.test(lower) ? 5
-        : /\b(listen|browse|inspect surroundings)\b/i.test(lower) ? 3
-        : 2;
-      updated.set(canonical, { canonical, lastOfferedTurn: currentTurn, offerCount: 1, cooldownTurns: base });
-    }
-  }
-  for (const [key, cooldown] of updated.entries()) {
-    if (currentTurn - cooldown.lastOfferedTurn > 50) updated.delete(key);
-  }
-  return updated;
+  return new Map(cooldowns);
 }
+/** Pass-through: never remove a choice for how recently it was offered. */
 export function filterCooldownChoices(
   choices: string[],
-  currentTurn: number,
-  cooldowns: Map<string, OptionCooldown>
+  _currentTurn: number,
+  _cooldowns: Map<string, OptionCooldown>
 ): { filtered: string[]; removed: Array<{ choice: string; reason: string }> } {
-  const filtered: string[] = [];
-  const removed: Array<{ choice: string; reason: string }> = [];
-  for (const choice of choices) {
-    const check = isOnCooldown(choice, currentTurn, cooldowns);
-    if (check.onCooldown) {
-      removed.push({
-        choice,
-        reason: `On cooldown: ${check.turnsRemaining} turns remaining (offered ${check.cooldown?.offerCount} times recently)`,
-      });
-    } else filtered.push(choice);
-  }
-  return { filtered, removed };
+  return { filtered: [...choices], removed: [] };
 }

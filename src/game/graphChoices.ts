@@ -186,19 +186,15 @@ export function enumerateLegalEdges(state: GameState): StateEdge[] {
   return edges.filter((e) => !isExcludedPadLabel(e.label, excluded));
 }
 
+/**
+ * H3 / John 27 Nov: never remove a legal edge for how often its type was offered.
+ * Pass-through; `cooldown` on StateEdge is unused for pad withholding (repeats rank lower).
+ */
 export function applySemanticCooldown(
   edges: StateEdge[],
-  history: ChoiceHistoryEntry[]
+  _history: ChoiceHistoryEntry[]
 ): StateEdge[] {
-  const currentTurn = history[history.length - 1]?.turn ?? 0;
-  const window = 5;
-  return edges.filter((edge) => {
-    if (edge.cooldown === 0) return true;
-    const recentUses = history.filter(
-      (h) => currentTurn - h.turn <= window && h.choiceType === edge.type
-    ).length;
-    return recentUses < edge.cooldown;
-  });
+  return [...edges];
 }
 
 export function edgesToChoiceLabels(edges: StateEdge[]): string[] {

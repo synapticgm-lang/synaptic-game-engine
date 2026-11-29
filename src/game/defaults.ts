@@ -6,6 +6,8 @@ import { emptyWorldLedger } from './worldSim';
 import { syncContainerOccupancy } from './inventory';
 import { fitKitToPocket, pocketOnlyKit, rollSystemHousing } from './systemHousing';
 import { lifelineFor } from './rules/death';
+import { dndXpToNext } from './xpRules';
+import { levelBar } from './rules/xpPace';
 
 /** Bump this to retire every older local/cloud/Drive save after a playtest wipe. */
 export const CURRENT_SAVE_VERSION = 2;
@@ -96,7 +98,7 @@ export function createInitialState(
       name: 'Unknown Survivor',
       level: 1,
       xp: 0,
-      xpToNext: engineMode === 'dnd' ? 300 : 150, // 28a — 5e level 2 at 300 XP (SRD 5.1)
+      xpToNext: engineMode === 'dnd' ? dndXpToNext(1) : levelBar(engineMode, 1),
       hp: 24,
       maxHp: 24,
       mp: 12,

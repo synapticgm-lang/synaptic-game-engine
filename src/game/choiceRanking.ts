@@ -55,7 +55,6 @@ import { peopleHere } from './scenePresence';
 
 export type { CirclingMemory } from './types';
 
-const REST_TURNS = 4;
 /** @deprecated T10DIR — stall/nudge threshold lives on director.STALL_N; kept for local stuck helpers. */
 
 // T10Q4 — same-turn Face auto-resolve DEFEAT is progress (Fight: VICTORY already was; DEFEAT was the LOOP STOP gap).
@@ -277,28 +276,24 @@ export function fillerOfferPlaceKey(state: GameState): string {
   return placeKey(state).replace(/^(?:the|a|an)\s+/, '');
 }
 
-const FILLER_OFFER_CAP = 2;
-
-/** Family key for offer-cap (OPEN5: rotating Read/Analyze labels must share one budget). */
+/** Family key for offer counts (tracking only — never blocks a pad; H3 / John 27 Nov). */
 function fillerOfferFamilyKey(chip: string): string {
   return `fam:${actionFamily(chip)}`;
 }
 
-/** Credit offered filler labels under the current place (call once per committed pad). */
+/**
+ * Credit offered filler labels under the current place (call once per committed pad).
+ * Counts feed ranking only — never block or drop a family from the pad.
+ */
 export function creditFillerOffers(state: GameState, offered: string[]): GameState {
   const mem = state.circling ?? { stale: {}, lastProgressTurn: state.turn ?? 0 };
   const placeOfferKey = fillerOfferPlaceKey(state);
-  const sceneKey = fillerSceneKey(state);
   let offerSceneKey = mem.fillerOfferSceneKey;
   let offerCounts = { ...(mem.fillerOfferCounts ?? {}) };
-  let fillerBlockedFamilies = [...(mem.fillerBlockedFamilies ?? [])];
-  let fillerBlockSceneKey = mem.fillerBlockSceneKey;
   // OPEN9 — reset offer counts only when the place changes (not NPC intro / quest micro-tick).
   if (offerSceneKey && offerSceneKey !== placeOfferKey) {
     offerSceneKey = placeOfferKey;
     offerCounts = {};
-    fillerBlockedFamilies = [];
-    fillerBlockSceneKey = undefined;
   }
   if (!offerSceneKey) offerSceneKey = placeOfferKey;
   for (const raw of offered) {
@@ -311,13 +306,6 @@ export function creditFillerOffers(state: GameState, offered: string[]): GameSta
     offerCounts[key] = (offerCounts[key] ?? 0) + 1;
     const famKey = fillerOfferFamilyKey(raw);
     offerCounts[famKey] = (offerCounts[famKey] ?? 0) + 1;
-    // OPEN5 — after 2 offers of any search/read/analyze/… family label, block the whole family
-    // (OPEN4 per-label cap missed when the compiler rotated "signs of the rumor/report/proof").
-    const fam = actionFamily(raw);
-    if ((offerCounts[famKey] ?? 0) >= FILLER_OFFER_CAP && !fillerBlockedFamilies.includes(fam)) {
-      fillerBlockedFamilies = [...fillerBlockedFamilies, fam];
-      fillerBlockSceneKey = sceneKey;
-    }
   }
   return {
     ...state,
@@ -325,8 +313,9 @@ export function creditFillerOffers(state: GameState, offered: string[]): GameSta
       ...mem,
       fillerOfferSceneKey: offerSceneKey,
       fillerOfferCounts: offerCounts,
-      fillerBlockedFamilies,
-      fillerBlockSceneKey,
+      // Cleared: offer-cap no longer starves families (H3).
+      fillerBlockedFamilies: [],
+      fillerBlockSceneKey: undefined,
     },
   };
 }
@@ -335,16 +324,12 @@ function isFreeInputChipLabel(chip: string): boolean {
   return /^(?:say something|do something else)/i.test((chip ?? '').trim());
 }
 
-/** True when this filler label (or its family) has already been offered FILLER_OFFER_CAP times at this place. */
-export function fillerOfferExhausted(state: GameState, chip: string): boolean {
-  if (!isFillerNoProgressChip(chip)) return false;
-  if (/^hunt the\b|^gather\b|^look for a fight$/i.test((chip ?? '').trim())) return false;
-  const mem = state.circling;
-  if (!mem?.fillerOfferSceneKey || mem.fillerOfferSceneKey !== fillerOfferPlaceKey(state)) return false;
-  const n = mem.fillerOfferCounts?.[actionKey(chip)] ?? 0;
-  if (n >= FILLER_OFFER_CAP) return true;
-  const famN = mem.fillerOfferCounts?.[fillerOfferFamilyKey(chip)] ?? 0;
-  return famN >= FILLER_OFFER_CAP;
+/**
+ * H3 / John 27 Nov: never exhaust a filler chip by offer count.
+ * Kept for callers; always false so repeats stay on the pad and rank lower.
+ */
+export function fillerOfferExhausted(_state: GameState, _chip: string): boolean {
+  return false;
 }
 
 const LOITER = new Set(['inspect', 'wait', 'look']);
@@ -430,29 +415,14 @@ export function recordCirclingTurn(state: GameState, playerInput: string, receip
   const left = offRoad
     ? before?.journey?.from || mem.lastLeg?.split('>')[0] || mem.prevPlace
     : mem.lastLocation;
-  // XP-D1 OPEN3/OPEN4 — dead Search/Read/… take blocks the filler family until a *meaningful* scene change.
-  // Meaningful = fillerSceneKey (no raw XP). OPEN9 — offer-cap resets only on place change.
-  const sceneKey = fillerSceneKey(state);
+  // H3 / John 27 Nov: never block filler families after a dead Search/Use — counts feed ranking only.
   const placeOfferKey = fillerOfferPlaceKey(state);
-  let fillerBlockSceneKey = mem.fillerBlockSceneKey;
-  let fillerBlockedFamilies = mem.fillerBlockedFamilies ?? [];
   let fillerOfferSceneKey = mem.fillerOfferSceneKey;
   let fillerOfferCounts = mem.fillerOfferCounts ?? {};
-  const meaningfulMoved = !fillerBlockSceneKey || fillerBlockSceneKey !== sceneKey;
   const offerPlaceMoved = !fillerOfferSceneKey || fillerOfferSceneKey !== placeOfferKey;
-  // Clear block-after-no-progress on meaningful scene change; offer counts only on place change.
-  if (fillerBlockSceneKey && meaningfulMoved) {
-    fillerBlockSceneKey = undefined;
-    fillerBlockedFamilies = [];
-  }
   if (fillerOfferSceneKey && offerPlaceMoved) {
     fillerOfferSceneKey = undefined;
     fillerOfferCounts = {};
-  }
-  if (!progressed && (fam === 'search' || fam === 'use')) {
-    fillerBlockSceneKey = sceneKey;
-    // Family-block Search/Read/Analyze/Open/Use. Inspect/Study use offer-count + tried rest (T10WARDEN2).
-    if (!fillerBlockedFamilies.includes(fam)) fillerBlockedFamilies = [...fillerBlockedFamilies, fam];
   }
   return {
     ...state,
@@ -472,8 +442,8 @@ export function recordCirclingTurn(state: GameState, playerInput: string, receip
       shortReturnTurn: turnedBack ? state.turn ?? 0 : moved ? undefined : mem.shortReturnTurn,
       openingPlace: mem.openingPlace ?? (state.circling ? undefined : here || undefined),
       lastDeadActResult: progressed ? undefined : (deadKey || mem.lastDeadActResult),
-      fillerBlockSceneKey,
-      fillerBlockedFamilies,
+      fillerBlockSceneKey: undefined,
+      fillerBlockedFamilies: [],
       fillerOfferSceneKey,
       fillerOfferCounts,
     },
@@ -658,14 +628,24 @@ export function chipProgressScore(state: GameState, chip: string): number {
   // T10WARDEN2 — same exact action that just yielded the same dead result ranks worse (pads only).
   const deadAct = (mem?.lastDeadActResult ?? '').split('|')[0] ?? '';
   const sameDead = !!deadAct && actionKey(chip) === deadAct ? 4 : 0;
-  const repeat = (triedAgo(state, chip) != null ? 5 : 0) + sameDead;
+  const offerN = mem?.fillerOfferCounts?.[actionKey(chip)] ?? 0;
+  const offerRepeat = offerN > 0 ? Math.min(4, offerN) : 0;
+  const repeat = (triedAgo(state, chip) != null ? 5 : 0) + sameDead + offerRepeat;
+  const deathCd =
+    typeof state.wildsHuntDeathCooldownUntilTurn === 'number'
+    && (state.turn ?? 0) < state.wildsHuntDeathCooldownUntilTurn;
+  const hurt = isHurtHp(state.character?.hp ?? 0, state.character?.maxHp ?? 0) || deathCd;
   if (story && lower === story.toLowerCase()) return repeat;
   // OPEN9 — Rest while hurt outranks everything except the quest step.
   if (
-    isHurtHp(state.character?.hp ?? 0, state.character?.maxHp ?? 0)
+    hurt
     && (isOutdoorRestPad(chip) || /^rest and bind your wounds\b/i.test(chip))
   ) {
     return 0 + repeat;
+  }
+  // H3 — Hunt / Seek stay legal while hurt / after defeat; rank them below Rest / recovery.
+  if (hurt && (isHuntChip(chip) || isSeekFightChip(chip))) {
+    return 10 + repeat;
   }
   // OPEN9 — Gather with live node stock beats aimless Walk / Travel (not Rest, not quest step).
   if (isGatherChip(chip) && hasNodeStock(state)) {
@@ -898,13 +878,11 @@ export function applyAutoPlayerStallRules(
 /** Only a dungeon card offers this chip, so its presence means the player is inside one. */
 const CARD_EXIT = /^head back to the exit$/i;
 
-/** Final chip order: move-the-story-on and new things first, stale loiter and tried repeats rested, "Go back" last. */
+/** Final chip order: move-the-story-on and new things first; repeats / loiter rank lower, never dropped (H3). */
 export function rankChoices(state: GameState, choices: string[]): { choices: string[]; notes: string[] } {
   const notes: string[] = [];
   if (state.activeEncounter || !choices.length) return { choices, notes };
   const mem = state.circling;
-  const key = placeKey(state);
-  const turn = state.turn ?? 0;
   const story = storyChip(state);
 
   let list = [...choices];
@@ -923,21 +901,7 @@ export function rankChoices(state: GameState, choices: string[]): { choices: str
     list = list.filter((c) => actionFamily(c) !== 'use');
     if (list.length < before) notes.push('Stall: dropped no-progress Use chips');
   }
-  // XP-D1 OPEN3/OPEN4 — drop Search/Read/… taken with no effect, or offered ≥2× this meaningful scene.
-  {
-    const sceneKey = fillerSceneKey(state);
-    const blocked =
-      mem?.fillerBlockSceneKey && mem.fillerBlockSceneKey === sceneKey
-        ? new Set(mem.fillerBlockedFamilies ?? [])
-        : null;
-    const before = list.length;
-    list = list.filter((c) => {
-      if (fillerOfferExhausted(state, c)) return false;
-      if (blocked && blocked.has(actionFamily(c))) return false;
-      return true;
-    });
-    if (list.length < before) notes.push('Scene: dropped no-progress / offer-capped filler');
-  }
+  // H3 / John 27 Nov: never drop Search/Read/… for offer count or family block — rank lower instead.
   const exit = wayOnChip(state, list, story);
   if (exit && !list.some((c) => c.toLowerCase() === exit.toLowerCase())) {
     list = [exit, ...list];
@@ -957,6 +921,7 @@ export function rankChoices(state: GameState, choices: string[]): { choices: str
     if (list.length < before) notes.push('OPEN7B: dropped Rest that would heal nothing');
   }
   // OPEN7B / OPEN9 — hurt anywhere (hubs, roads, wilds, quiet rooms): Rest when HP ≤ 50% and no fight.
+  // H3: Hunt/Seek stay on the pad (ranked lower via chipProgressScore); only crowd-only talk is dropped.
   // Tabletop / dnd / PYOA never take this path (modeOk). Leave still fills when no move-on exists.
   {
     const openingDone = state.openingEstablishment?.complete === true;
@@ -972,7 +937,7 @@ export function rankChoices(state: GameState, choices: string[]): { choices: str
       && !state.activeEncounter
       && !state.sceneFacts?.pendingEncounter
     ) {
-      list = list.filter((c) => !isHuntChip(c) && !isSeekFightChip(c) && !isCrowdOnlyTalkPad(c));
+      list = list.filter((c) => !isCrowdOnlyTalkPad(c));
       const restLegal = canOutdoorShortRest(state, OUTDOOR_REST_CHIP);
       if (
         restLegal
@@ -1018,16 +983,14 @@ export function rankChoices(state: GameState, choices: string[]): { choices: str
   }
   // XP-D1 OPEN5 — Hunt every outdoor turn (stock permitting); not drought-gated; not filler; never steals
   // quest-progress / Travel / Check System. When Hunt is available, drought Seek Fight hands over to it.
-  // OPEN7 — after a hunt defeat, do not push Hunt/Seek for HUNT_DEATH_COOLDOWN_TURNS; prefer recovery chips.
+  // H3 / John 27 Nov: when hurt (or after hunt defeat), Hunt/Seek stay legal and rank lower; Rest injects high.
   // OPEN7 — do not push Hunt when every live slot is gray to the player.
-  // OPEN7 addendum — at HP ≤ 50% (or death cooldown) withhold Hunt/Seek; offer Rest / Walk back high.
   {
     const openingDone = state.openingEstablishment?.complete === true;
     const outdoor = isOutdoorWildsPlace(state);
-    const turn = state.turn ?? 0;
     const deathCd =
       typeof state.wildsHuntDeathCooldownUntilTurn === 'number'
-      && turn < state.wildsHuntDeathCooldownUntilTurn;
+      && (state.turn ?? 0) < state.wildsHuntDeathCooldownUntilTurn;
     const hurt =
       isHurtHp(state.character?.hp ?? 0, state.character?.maxHp ?? 0) || deathCd;
     // Wilds pads: LitRPG + Story RPG may Gather; only LitRPG may Hunt (tabletop dnd / PYOA see neither).
@@ -1037,15 +1000,14 @@ export function rankChoices(state: GameState, choices: string[]): { choices: str
       && gatherModeOk(state)
       && !state.activeEncounter
       && !state.activeDungeon;
-    const canHunt = canWilds && huntModeOk(state) && !hurt;
+    const canHunt = canWilds && huntModeOk(state);
     let huntReady = false;
     if (canWilds) {
       let s = ensureGatherPouch(ensureRegionResources(ensureWilds(state)));
       const hasPayStock = wildsHasNonGrayStock(s);
       huntReady = canHunt && wildsHasStock(s) && hasPayStock;
       if (hurt) {
-        // Recovery chips: Rest / Make camp / Walk back — never Hunt or Seek Fight.
-        list = list.filter((c) => !isHuntChip(c) && !isSeekFightChip(c));
+        // Recovery chips: Rest / Make camp / Walk back — Hunt/Seek stay, ranked lower in chipProgressScore.
         // Gather only when safe (no live guard stock — ambush risk). Keep Gather when clear.
         const stock = wildsStockHere(s);
         const guardThreat = !!stock?.slots.some(
@@ -1080,11 +1042,12 @@ export function rankChoices(state: GameState, choices: string[]): { choices: str
             inject.push(walk.startsWith('Travel') ? walk : WALK_BACK_HUB_CHIP);
           }
           list = [...list.slice(0, insertAt), ...inject, ...list.slice(insertAt)];
-          notes.push(deathCd ? 'Wilds: recovery after defeat (no Hunt)' : 'Wilds: recovery while hurt (no Hunt)');
+          notes.push(deathCd ? 'Wilds: recovery after defeat (Hunt ranks lower)' : 'Wilds: recovery while hurt (Hunt ranks lower)');
         } else {
-          notes.push(deathCd ? 'Wilds: Hunt withheld (death cooldown)' : 'Wilds: Hunt withheld (hurt)');
+          notes.push(deathCd ? 'Wilds: Hunt ranks lower (after defeat)' : 'Wilds: Hunt ranks lower (hurt)');
         }
-      } else if (huntReady && !list.some((c) => isHuntChip(c))) {
+      }
+      if (huntReady && !list.some((c) => isHuntChip(c))) {
         // Least useful slot first: dead filler, then idle loiter, and only then a social chip.
         const isIdleLoiter = (c: string) => LOITER.has(actionFamily(c)) && !movesOn(state, c, story);
         let fillerIdx = list.findIndex((c) => isFillerNoProgressChip(c));
@@ -1156,47 +1119,9 @@ export function rankChoices(state: GameState, choices: string[]): { choices: str
     }
   }
 
-  const kept: string[] = [];
-  for (const c of list) {
-    const fam = actionFamily(c);
-    const last = mem?.stale?.[key]?.[fam];
-    if (LOITER.has(fam) && last != null && turn - last < REST_TURNS) {
-      notes.push(`Rested chip: ${c.slice(0, 32)}`);
-      continue;
-    }
-    const ago = triedAgo(state, c);
-    if (ago != null && ago < REST_TURNS && !(story && c.toLowerCase() === story.toLowerCase())) {
-      notes.push(`Rested repeat: ${c.slice(0, 32)}`);
-      continue;
-    }
-    // T10WARDEN2 — rest the exact action that just produced the same dead engine result.
-    const deadAct = (mem?.lastDeadActResult ?? '').split('|')[0] ?? '';
-    if (deadAct && actionKey(c) === deadAct && !(story && c.toLowerCase() === story.toLowerCase())) {
-      notes.push(`Rested same-result: ${c.slice(0, 32)}`);
-      continue;
-    }
-    kept.push(c);
-  }
-  // Do not rest below the mode pad count — but do not re-admit an exact no-progress repeat
-  // (inventory Use / search / System trail), scene-blocked filler, or offer-capped filler.
+  // H3 / John 27 Nov: keep every legal chip; repeats / same-result / loiter only rank lower.
+  const kept = [...list];
   const floor = openingChoiceCountOf(state.engineMode);
-  const sceneKeyNow = fillerSceneKey(state);
-  const fillerBlocked =
-    mem?.fillerBlockSceneKey && mem.fillerBlockSceneKey === sceneKeyNow
-      ? new Set(mem.fillerBlockedFamilies ?? [])
-      : null;
-  const isBlockedFiller = (c: string) =>
-    !!fillerBlocked?.has(actionFamily(c)) || fillerOfferExhausted(state, c);
-  while (kept.length < floor && kept.length < list.length) {
-    const back = list.find((c) => !kept.includes(c) && triedAgo(state, c) == null && !isBlockedFiller(c));
-    if (!back) break;
-    kept.push(back);
-  }
-  while (kept.length < floor && kept.length < list.length) {
-    const back = list.find((c) => !kept.includes(c) && !isBlockedFiller(c));
-    if (!back) break;
-    kept.push(back);
-  }
 
   const prev = (mem?.prevPlace ?? '').toLowerCase();
   const ranked = kept

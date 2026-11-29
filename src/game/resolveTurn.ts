@@ -601,9 +601,9 @@ import {
   appendSystemNotices,
 } from './systemNoticeInbox';
 import {
-  beginTabletopCreation,
   stepTabletopCreation,
   tabletopCreationPending,
+  tabletopSheetIsFinal,
 } from './tabletop/creationFlow';
 import {
   isDying,
@@ -952,6 +952,50 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
     if (tabletopCreationPending(current)) {
       // The table rules (stat method, starting level, sidekick) apply while the sheet is built.
       const built = stepTabletopCreation(withHouseRules(current, settingsRef.current), input);
+      // Brief 21 — after Begin play, write page 1 (sheet gear is on the opening request).
+      const finishedSheet =
+        tabletopCreationPending(current)
+        && !tabletopCreationPending(built)
+        && tabletopSheetIsFinal(built);
+      const wantsLivePage =
+        finishedSheet
+        && built.engineMode === 'dnd'
+        && built.openingEstablishment?.sceneWritten !== true
+        && (
+          !!built.pendingGeneratedOpening
+          || isUnwrittenLiveOpening(built)
+        )
+        && !isOpeningEstablishmentPending(built);
+      if (wantsLivePage) {
+        const painted = await paintLiveOpeningPage(built, settingsRef.current);
+        stateRef.current = painted.state;
+        setState(painted.state);
+        if (!painted.failed && settingsRef.current.ttsEnabled) {
+          const last = [...painted.state.log].reverse().find((e) => e.role === 'gm');
+          if (last) voice.speak(painted.prose, { entryId: last.id });
+        }
+        void persist(painted.state);
+        if (painted.unlocks.length) setUnlockedQuests(painted.unlocks);
+        setRestoreDraft(null);
+        return;
+      }
+      // Sheet closed but name/look covers still open: drop confirm chips, hand the pad to covers.
+      // Page 1 waits until covers complete (same paint path as other modes).
+      if (finishedSheet && isOpeningEstablishmentPending(built)) {
+        const pending = built.openingEstablishment?.pending ?? [];
+        const coverChoices = establishmentChoices(pending, built, settingsRef.current);
+        const handed: GameState = {
+          ...built,
+          choices: coverChoices,
+          offeredPad: { turn: built.turn ?? 0, choices: coverChoices },
+          pendingGeneratedOpening: true,
+        };
+        stateRef.current = handed;
+        setState(handed);
+        void persist(handed);
+        setRestoreDraft(null);
+        return;
+      }
       stateRef.current = built;
       setState(built);
       void persist(built);
@@ -4371,17 +4415,16 @@ export async function paintLiveOpeningPage(
   const seeded = seedOpeningSceneFacts({ ...applied, turn });
   const sceneFacts = applyCommittedNarrative({ ...applied, sceneFacts: seeded, turn }, prose, turn);
   const prior = (applied.log ?? []).filter((e) => e.content !== STORYTELLER_RETRY_MESSAGE);
-  const committed = beginTabletopCreation(
-    placeQuestGivers({
-      ...applied,
-      turn,
-      sceneFacts,
-      log: [...prior, gm],
-      choices: applied.choices,
-      pendingGeneratedOpening: false,
-      lastUpdated: Date.now(),
-    }),
-  );
+  // Brief 21 — sheet is already final before this paint; do not reopen creation after page 1.
+  const committed = placeQuestGivers({
+    ...applied,
+    turn,
+    sceneFacts,
+    log: [...prior, gm],
+    choices: applied.choices,
+    pendingGeneratedOpening: false,
+    lastUpdated: Date.now(),
+  });
   return { state: committed, prose, failed: false, unlocks };
 }
 

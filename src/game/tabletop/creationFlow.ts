@@ -57,6 +57,19 @@ export function tabletopCreationPending(state: Pick<GameState, 'engineMode' | 't
   return !!state && state.engineMode === 'dnd' && !!state.tabletopCreation && state.tabletopCreation.stage !== 'done';
 }
 
+/**
+ * Brief 21 — tabletop page 1 waits until the sheet is closed (Begin play / stage done).
+ * Other modes have no SRD sheet gate.
+ */
+export function tabletopSheetIsFinal(
+  state: Pick<GameState, 'engineMode' | 'character' | 'tabletopCreation'> | null | undefined,
+): boolean {
+  if (!state || state.engineMode !== 'dnd') return true;
+  if (!state.character?.srd) return false;
+  const stage = state.tabletopCreation?.stage;
+  return stage == null || stage === 'done';
+}
+
 function bookName(state: GameState): string {
   return state.campaignBibleId === 'cursed-keep' ? 'The inn book' : 'The register';
 }
@@ -157,8 +170,9 @@ function withPrompt(state: GameState, note?: string): GameState {
 }
 
 /**
- * Opens the creation page on a new tabletop save (after page 1). A sheet picked at session zero, else the
- * player's default saved sheet, goes straight to the confirm page (Start over still reaches every option).
+ * Opens the creation page on a new tabletop save (before page 1 — brief 21 / H15). A sheet picked at
+ * session zero, else the player's default saved sheet, goes straight to the confirm page (Start over
+ * still reaches every option). Page 1 is written only after Begin play.
  */
 export function beginTabletopCreation(state: GameState): GameState {
   if (state.engineMode !== 'dnd' || state.character.srd) return state;
@@ -201,12 +215,18 @@ function typedScoresProblem(method: AbilityMethod, scores: Attributes, picks: Ta
   return same ? null : `Use exactly these numbers: ${[...pool].sort((a, b) => b - a).join(', ')}.`;
 }
 
+/** Pasted / library level wins when present; otherwise the table's house-rules starting level (1–20). */
+function startingLevelFor(state: GameState, picks: TabletopPicks): number {
+  const fromPicks = typeof picks.level === 'number' && Number.isInteger(picks.level) ? picks.level : null;
+  const raw = fromPicks ?? houseRulesOf(state).startingLevel;
+  return Math.max(1, Math.min(20, Math.round(raw)));
+}
+
 /**
  * The table's starting level: the level-1 sheet climbs level by level through the same SRD level-up the game
  * uses later, taking the fixed Hit Die value each time (no HP dice before play).
  */
-function atStartingLevel(state: GameState): GameState {
-  const start = houseRulesOf(state).startingLevel;
+function atStartingLevel(state: GameState, start: number): GameState {
   if (start <= 1 || !state.character.srd) return state;
   const hpMethod = state.character.srd.hpMethod;
   let character: Character = { ...state.character, srd: { ...state.character.srd, hpMethod: 'fixed' } };
@@ -217,8 +237,9 @@ function atStartingLevel(state: GameState): GameState {
 
 function toConfirm(state: GameState, picks: TabletopPicks, note?: string, hpMethod?: 'fixed' | 'roll'): GameState {
   const sheet = resolveSheet(picks as Parameters<typeof resolveSheet>[0]);
-  const fromOne = houseRulesOf(state).startingLevel > 1 ? { ...state, character: { ...state.character, level: 1 } } : state;
-  const applied = atStartingLevel(applyTabletopSheet(fromOne, hpMethod ? { ...sheet, hpMethod } : sheet));
+  const start = startingLevelFor(state, picks);
+  const fromOne = start > 1 ? { ...state, character: { ...state.character, level: 1 } } : state;
+  const applied = atStartingLevel(applyTabletopSheet(fromOne, hpMethod ? { ...sheet, hpMethod } : sheet), start);
   return withPrompt({ ...applied, tabletopCreation: { ...state.tabletopCreation!, stage: 'confirm', picks } }, note);
 }
 
@@ -274,8 +295,10 @@ function finish(state: GameState): GameState {
     next = { ...next, character: { ...next.character, heroicInspiration: true } };
     lines.push('Heroic Inspiration: yours (Human, Resourceful).');
   }
+  // Drop confirm chips (Begin play / Start over). Covers or page 1 own the pad next.
   return {
     ...next,
+    choices: restore?.choices ?? [],
     log: [...next.log, systemRow(next, lines)],
     tabletopCreation: { ...next.tabletopCreation!, stage: 'done' },
     offeredPad: restore ?? null,

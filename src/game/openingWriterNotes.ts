@@ -274,7 +274,15 @@ export function formatLaterTurnNameRail(state: GameState): string {
 export function isUnwrittenLiveOpening(state: {
   engineMode?: GameState['engineMode'] | string;
   openingEstablishment?: { instance?: unknown; sceneWritten?: boolean } | null;
+  character?: { srd?: unknown } | null;
+  tabletopCreation?: { stage?: string } | null;
 }): boolean {
+  // Brief 21 — tabletop page 1 waits until the sheet is final (inline; no creationFlow import on edge).
+  if (state.engineMode === 'dnd') {
+    if (!state.character?.srd) return false;
+    const stage = state.tabletopCreation?.stage;
+    if (stage != null && stage !== 'done') return false;
+  }
   return (
     state.engineMode !== 'pyoa'
     && !!state.openingEstablishment?.instance

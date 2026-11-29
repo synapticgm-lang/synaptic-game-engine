@@ -70,7 +70,7 @@ export function houseRulesFromSettings(s: Partial<Settings> | null | undefined):
     worldBuilding: slider(s?.worldBuilding),
     rulesVersion: oneOf(s?.ttRulesVersion, ['srd-5.2.1', 'srd-5.1'] as const, 'srd-5.2.1'),
     statMethod: oneOf(s?.ttStatMethod, ['choose', 'point-buy', 'standard-array', '4d6'] as const, 'choose'),
-    startingLevel: typeof s?.ttStartingLevel === 'number' ? Math.max(1, Math.min(5, Math.round(s.ttStartingLevel))) : 1,
+    startingLevel: typeof s?.ttStartingLevel === 'number' ? Math.max(1, Math.min(20, Math.round(s.ttStartingLevel))) : 1,
     // SRD 5.2.1 as written: levels come from CR XP on the advancement table only.
     progression: 'xp',
     diceVisibility: oneOf(s?.ttDiceVisibility, ['open', 'hidden'] as const, 'open'),

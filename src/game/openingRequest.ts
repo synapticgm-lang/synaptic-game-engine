@@ -14,6 +14,8 @@ import {
 import { openingRiteWriterOffer } from './openingRiteFacts';
 import { genderNoun } from './personNames';
 import { resolvePerspective } from './narrativePov';
+import { classDef } from './tabletop/characterBuild';
+import { tabletopSheetIsFinal } from './tabletop/creationFlow';
 
 /** Local read — avoid importing openingInstance (keeps the edge twin graph small for brief 05). */
 function openingInstanceOf(state: GameState): OpeningInstance | undefined {
@@ -31,6 +33,10 @@ export interface OpeningRequestCastRef {
 export interface OpeningRequest {
   kind: 'opening-page-1';
   pcName: string;
+  /** Tabletop class display name when the sheet is final (brief 21). */
+  pcClass?: string;
+  /** Kit / inventory names from the final sheet — writer must not invent other gear (brief 21). */
+  pcGear: string[];
   placeId: string;
   placeName: string;
   placeKind: string;
@@ -53,6 +59,13 @@ export interface OpeningRequest {
   pronounRail: string;
   pcNameClashRail: string;
   riteOffer?: string;
+}
+
+/** Inventory labels for the opening request (qty when above 1). */
+function sheetGearLabels(state: GameState): string[] {
+  return (state.inventory ?? [])
+    .filter((i) => (i.name ?? '').trim())
+    .map((i) => ((i.quantity ?? 1) > 1 ? `${i.name} ×${i.quantity}` : i.name!));
 }
 
 function castIdFor(
@@ -81,6 +94,8 @@ export function buildOpeningRequest(
   perspective?: NarrativePerspective
 ): OpeningRequest | null {
   if (!isUnwrittenLiveOpening(state)) return null;
+  // Brief 21 — never send page 1 until the tabletop sheet is closed.
+  if (!tabletopSheetIsFinal(state)) return null;
   const inst = openingInstanceOf(state);
   if (!inst) return null;
   const pov = resolvePerspective(perspective);
@@ -91,9 +106,14 @@ export function buildOpeningRequest(
     gender: c.gender,
     pronouns: c.pronouns,
   }));
+  const srd = state.character?.srd;
+  const pcClass = srd ? classDef(srd.classId).name : undefined;
+  const pcGear = sheetGearLabels(state);
   return {
     kind: 'opening-page-1',
     pcName: (state.character?.name ?? '').replace(/\s+/g, ' ').trim() || 'Adventurer',
+    pcClass,
+    pcGear,
     placeId: placeIdFor(state),
     placeName: inst.placeName,
     placeKind: inst.placeKind,
@@ -161,7 +181,12 @@ export function formatOpeningRequest(req: OpeningRequest): string {
     req.pronounRail,
     req.pcNameClashRail,
     req.riteOffer ?? '',
-    `PC: ${req.pcName}`,
+    `PC: ${req.pcName}${req.pcClass ? ` (${req.pcClass})` : ''}`,
+    req.pcGear.length
+      ? `PC GEAR (only these items exist on the sheet — do not narrate other weapons, armour, or kit): ${req.pcGear.join(', ')}`
+      : req.pcClass
+        ? 'PC GEAR: none listed on the sheet — do not invent weapons, armour, or kit.'
+        : '',
     `PLACE id=${req.placeId}: ${req.placeName} (${req.placeKind}) — use this full name in the prose, not a generic word like trail or road.`,
     near,
     people,

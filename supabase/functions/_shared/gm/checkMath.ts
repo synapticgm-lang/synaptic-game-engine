@@ -114,7 +114,8 @@ const MATERIAL_AID_ASK =
   /\b(currency|gold|coin|coins|money|pay|lend|hire|guide|escort|gear|weapon|supplies|ration|rations)\b/i;
 
 export function isContestedSocialAction(intent: PlayerIntent, actionText: string): boolean {
-  if (intent.kind === 'refuse') return true;
+  // Brief 20 — refuse is a plain action id (no contested roll). Risk comes from contested talk verbs / material asks.
+  if (intent.kind === 'refuse') return false;
   const t = actionText.toLowerCase();
   if (CONTESTED_SOCIAL.test(t)) return true;
   return MATERIAL_AID_ASK.test(t) && /\b(give|can you|could you|would you|please|ask|request|need|want)\b/i.test(t);
@@ -165,11 +166,8 @@ function isPersonInsightRead(state: GameState, actionText: string): boolean {
 /** Pure check preview (no roll). Null when SRD says no roll. */
 export function checkForAction(state: GameState, intent: PlayerIntent, actionText: string): CheckSpec | null {
   const ctx = resolveCheckContext(state, intent, actionText);
+  // Brief 20 / VR1-2: plain action ids resolve with autoSucceed / dc 0 — no chip CheckSpec.
   if (ctx.autoSucceed || ctx.dc <= 0) return null;
-  // VR1-2: routine Perception look carries no chip CheckSpec (plain label, no roll tag).
-  // resolveCheckContext still returns the ladder DC so runPlayerCheck / exploration light+pace roll.
-  // SRD 5.2.1: chip tag only when the offered action is an uncertain check (WotC CC BY 4.0).
-  if (state.engineMode === 'dnd' && intent.kind === 'observe' && ctx.skill === 'perception') return null;
   return {
     kind: intent.kind === 'attack' ? 'attack' : intent.kind === 'flee' ? 'contest' : ctx.skill ? 'skill' : 'ability',
     ability: ctx.attr, skill: ctx.skill, dc: ctx.dc, dcShown: false, adv: 'normal',
@@ -307,13 +305,16 @@ export function resolveCheckContext(
       critFailHpRisk: 0,
     };
   }
-  if (intent.kind === 'talk' || intent.kind === 'refuse' || CONTESTED_SOCIAL.test(t)) {
+  if (intent.kind === 'refuse') {
+    return { label: 'Refuse / protest', attr: 'CHA', skill: 'persuasion', dc: 0, critFailHpRisk: 0, autoSucceed: true };
+  }
+  if (intent.kind === 'talk' || CONTESTED_SOCIAL.test(t)) {
     if (!isContestedSocialAction(intent, actionText)) {
       return { label: 'Dialogue', attr: 'CHA', skill: 'persuasion', dc: 0, critFailHpRisk: 0, autoSucceed: true };
     }
     return {
-      label: intent.kind === 'refuse' ? 'Refuse / protest' : 'Social', attr: 'CHA', skill: 'persuasion',
-      ...(intent.kind === 'refuse' ? taskDc(state, 'refuse') : taskDc(state, requestSize(actionText) === 'risky' ? 'social-risky' : 'social-minor')),
+      label: 'Social', attr: 'CHA', skill: 'persuasion',
+      ...taskDc(state, requestSize(actionText) === 'risky' ? 'social-risky' : 'social-minor'),
       critFailHpRisk: 0,
     };
   }
@@ -326,9 +327,12 @@ export function resolveCheckContext(
   if (intent.kind === 'attack') {
     return { label: 'Athletics / strike', attr: 'STR', skill: 'athletics', ...taskDc(state, 'strike'), critFailHpRisk: state.activeEncounter ? 2 : 0 };
   }
-  if (intent.kind === 'search' || intent.kind === 'observe') {
+  // Brief 20 — observe (look / wait-and-watch) never rolls; search id still does when uncertain.
+  if (intent.kind === 'observe') {
+    return { label: 'Look', attr: 'WIS', skill: 'perception', dc: 0, critFailHpRisk: 0, autoSucceed: true };
+  }
+  if (intent.kind === 'search') {
     const lookHard = /\b(search|inspect|examine|rummage|scout)\b/i.test(t);
-    // Perception / Investigation stay on the SRD ladder (light, pace, Darkvision). Chip CheckSpec is withheld in checkForAction (VR1-2).
     return {
       label: lookHard ? 'Investigation' : 'Perception', attr: lookHard ? 'INT' : 'WIS',
       skill: lookHard ? 'investigation' : 'perception', ...taskDc(state, lookHard ? 'search' : 'notice'),
@@ -337,45 +341,20 @@ export function resolveCheckContext(
   }
   const athletic = /\b(climb|jump|force|bash|lift)\b/i;
   if (intent.kind === 'move' || athletic.test(t)) {
-    if (state.engineMode === 'dnd' && intent.kind === 'move' && !athletic.test(t)) {
+    // Brief 20 — plain travel never rolls in any mode; only athletic risk (climb/jump/…) calls for a check.
+    if (intent.kind === 'move' && !athletic.test(t)) {
       return { label: 'Travel', attr: 'STR', skill: 'athletics', dc: 0, critFailHpRisk: 0, autoSucceed: true };
     }
     return { label: 'Athletics', attr: 'STR', skill: 'athletics', ...taskDc(state, 'athletics'), critFailHpRisk: 0 };
   }
   if (intent.kind === 'rest') {
-    return { label: 'Survival', attr: 'CON', skill: 'survival', ...taskDc(state, 'survival'), critFailHpRisk: 0 };
+    return { label: 'Rest', attr: 'CON', skill: 'survival', dc: 0, critFailHpRisk: 0, autoSucceed: true };
   }
   if (intent.kind === 'use_item' || /^use\b/i.test(t)) {
     return { label: 'Use item', attr: 'WIS', skill: 'insight', dc: 0, critFailHpRisk: 0, autoSucceed: true };
   }
-  if (/\b(who are you|what do you want|ask|answer|talk|tell|persuade|parley|follow up)\b/i.test(t)) {
-    return {
-      label: 'Persuasion',
-      attr: 'CHA',
-      skill: 'persuasion',
-      ...taskDc(state, 'social-minor'),
-      critFailHpRisk: 0,
-    };
-  }
-  if (/\b(review|examine|study|search|inspect|read)\b/i.test(t)) {
-    return {
-      label: 'Investigation',
-      attr: 'INT',
-      skill: 'investigation',
-      ...taskDc(state, 'search'),
-      critFailHpRisk: 0,
-    };
-  }
-  if (/\b(wait|listen|look)\b/i.test(t)) {
-    return {
-      label: 'Perception',
-      attr: 'WIS',
-      skill: 'perception',
-      ...taskDc(state, 'notice'),
-      critFailHpRisk: 0,
-    };
-  }
-  return { label: 'General check', attr: 'WIS', skill: 'insight', ...taskDc(state, 'notice'), critFailHpRisk: 0 };
+  // Brief 20 — no DC 15 / notice / general fall-through. Only IntentKinds above call for a check.
+  return { label: 'Plain action', attr: 'WIS', skill: 'insight', dc: 0, critFailHpRisk: 0, autoSucceed: true };
 }
 
 export function runPlayerCheck(

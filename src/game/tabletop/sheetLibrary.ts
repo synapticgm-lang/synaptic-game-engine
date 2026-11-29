@@ -15,17 +15,20 @@ import {
   CLASS_KITS,
   POINT_BUY_BUDGET,
   SPECIES,
+  SRD_SKILLS,
   STANDARD_ARRAY,
   pointBuyCost,
   rollTotal,
 } from './characterBuild';
 
+export type SavedSheetPicks = Required<Pick<TabletopPicks, 'classId' | 'speciesId' | 'backgroundId' | 'method' | 'baseScores' | 'kitId'>> &
+  Pick<TabletopPicks, 'rolls' | 'level' | 'skillProfs' | 'expertise' | 'languages' | 'originFeats' | 'spells'>;
+
 export interface SavedSheet {
   id: string;
   name: string;
   mode: 'dnd';
-  picks: Required<Pick<TabletopPicks, 'classId' | 'speciesId' | 'backgroundId' | 'method' | 'baseScores' | 'kitId'>> &
-    Pick<TabletopPicks, 'rolls'>;
+  picks: SavedSheetPicks;
   hpMethod?: 'fixed' | 'roll';
   savedAt: number;
 }
@@ -35,7 +38,34 @@ export type SheetCheck =
   | { ok: false; problems: string[] };
 
 const NAME_MAX = 40;
-const ENGINE_OWNED = ['hp', 'maxHp', 'ac', 'armorClass', 'level', 'xp', 'gold', 'skills', 'saves', 'proficiency', 'initiative', 'speed'];
+/** Derived numbers the engine owns. Level and skill/expertise picks stay on the sheet when pasted. */
+const ENGINE_OWNED = ['hp', 'maxHp', 'ac', 'armorClass', 'xp', 'gold', 'skills', 'saves', 'proficiency', 'initiative', 'speed'];
+const SRD_SKILL_NAMES = new Set<string>(SRD_SKILLS);
+
+function readStringList(v: unknown): string[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = v.map((x) => String(x ?? '').trim()).filter(Boolean);
+  return out.length ? out : undefined;
+}
+
+function readSkillList(v: unknown): string[] | undefined {
+  const list = readStringList(v)?.filter((s) => SRD_SKILL_NAMES.has(s));
+  return list?.length ? [...new Set(list)] : undefined;
+}
+
+function readSpells(v: unknown): TabletopPicks['spells'] | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const o = v as Record<string, unknown>;
+  const cantrips = readStringList(o.cantrips);
+  const prepared = readStringList(o.prepared);
+  const spellbook = readStringList(o.spellbook);
+  if (!cantrips && !prepared && !spellbook) return undefined;
+  return {
+    ...(cantrips ? { cantrips } : {}),
+    ...(prepared ? { prepared } : {}),
+    ...(spellbook ? { spellbook } : {}),
+  };
+}
 
 const norm = (s: unknown) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const byIdOrName = <T extends { id: string; name: string }>(list: T[], v: unknown): T | undefined =>
@@ -49,6 +79,7 @@ function newId(): string {
 export function sheetFromState(state: Pick<GameState, 'character'>, name?: string): SavedSheet | null {
   const s = state.character?.srd;
   if (!s) return null;
+  const level = state.character.level;
   return {
     id: newId(),
     name: (name ?? state.character.name ?? '').trim().slice(0, NAME_MAX) || 'Adventurer',
@@ -61,6 +92,12 @@ export function sheetFromState(state: Pick<GameState, 'character'>, name?: strin
       baseScores: { ...s.baseScores },
       kitId: s.kitId,
       ...(s.rolls ? { rolls: s.rolls } : {}),
+      ...(typeof level === 'number' && level >= 1 ? { level } : {}),
+      ...(s.skillProfs?.length ? { skillProfs: [...s.skillProfs] } : {}),
+      ...(s.expertise?.length ? { expertise: [...s.expertise] } : {}),
+      ...(s.languages?.length ? { languages: [...s.languages] } : {}),
+      ...(s.originFeats?.length ? { originFeats: [...s.originFeats] } : {}),
+      ...(s.spells ? { spells: { ...s.spells } } : {}),
     },
     ...(s.hpMethod ? { hpMethod: s.hpMethod } : {}),
     savedAt: Date.now(),
@@ -153,6 +190,18 @@ export function validateSheet(raw: unknown): SheetCheck {
   const dropped = ENGINE_OWNED.filter((k) => r[k] != null || picks[k] != null);
   if (dropped.length) corrections.push(`The engine works out ${dropped.join(', ')} from the SRD rules; the sheet's own numbers are not used.`);
 
+  const levelRaw = Number(picks.level ?? r.level);
+  const level = Number.isInteger(levelRaw) && levelRaw >= 1 && levelRaw <= 20 ? levelRaw : undefined;
+  if (picks.level != null || r.level != null) {
+    if (level == null) corrections.push('Starting level must be a whole number from 1 to 20; the table’s starting level is used instead.');
+  }
+
+  const skillProfs = readSkillList(picks.skillProfs ?? picks.skills ?? r.skillProfs);
+  const expertise = readSkillList(picks.expertise ?? r.expertise);
+  const languages = readStringList(picks.languages ?? r.languages);
+  const originFeats = readStringList(picks.originFeats ?? r.originFeats);
+  const spells = readSpells(picks.spells ?? r.spells);
+
   const nameRaw = String(r.name ?? picks.name ?? '').trim();
   if (nameRaw.length > NAME_MAX) corrections.push(`Name shortened to ${NAME_MAX} characters.`);
 
@@ -165,7 +214,21 @@ export function validateSheet(raw: unknown): SheetCheck {
       id: typeof r.id === 'string' && r.id.startsWith('sheet-') ? r.id : newId(),
       name: nameRaw.slice(0, NAME_MAX) || 'Adventurer',
       mode: 'dnd',
-      picks: { classId: cls!.id, speciesId: sp!.id, backgroundId: bg!.id, method: method!, baseScores: { ...scores }, kitId: kitId as SavedSheet['picks']['kitId'], ...(rolls ? { rolls } : {}) },
+      picks: {
+        classId: cls!.id,
+        speciesId: sp!.id,
+        backgroundId: bg!.id,
+        method: method!,
+        baseScores: { ...scores },
+        kitId: kitId as SavedSheet['picks']['kitId'],
+        ...(rolls ? { rolls } : {}),
+        ...(level != null ? { level } : {}),
+        ...(skillProfs ? { skillProfs } : {}),
+        ...(expertise ? { expertise } : {}),
+        ...(languages ? { languages } : {}),
+        ...(originFeats ? { originFeats } : {}),
+        ...(spells ? { spells } : {}),
+      },
       ...(hp === 'roll' || hp === 'fixed' ? { hpMethod: hp } : {}),
       savedAt: typeof r.savedAt === 'number' ? r.savedAt : Date.now(),
     },

@@ -202,17 +202,8 @@ export function enumerateLegalEdges(state: GameState): ChoiceEdge[] {
   const restEdge: ChoiceEdge | null = rest ? { id: 'rest', label: rest, kind: 'wait', risk: 'low' } : null;
 
   if (state.engineMode === 'litrpg') {
-    // 31i — Status at most once per 4 turns; never under drought/recovery pad spam
-    const mandate = state.arcDirector?.lastMandate ?? '';
-    const droughtPad =
-      /DROUGHT|STAGNATION|LOITER INTERRUPT/i.test(mandate) ||
-      (state.sceneFacts?.engineRecoveryStreak ?? 0) > 0;
-    const recentStatus = (state.recentChoices ?? [])
-      .slice(-4)
-      .some((r) => (r.choices ?? []).some((c) => /check status/i.test(c)));
-    if (!droughtPad && !recentStatus) {
-      edges.push({ id: 'litrpg-status', label: 'Check Status', kind: 'quest' });
-    }
+    // H3 / John 27 Nov: Check Status always legal — repeats rank lower, never withheld by offer count.
+    edges.push({ id: 'litrpg-status', label: 'Check Status', kind: 'quest' });
   }
   if (state.engineMode === 'dnd' && engineAllowsCombat(state) && !state.activeEncounter) {
     const step = tabletopStepChip(state);
@@ -271,14 +262,9 @@ export function enumerateLegalEdges(state: GameState): ChoiceEdge[] {
     });
   }
 
-  // 29c — drop Wait under loiter / when RPG leverage is due
-  // 31i — also drop Wait after engine recovery / drought (feeds same dead path)
-  const mandateNow = state.arcDirector?.lastMandate ?? '';
-  const skipWait =
-    (state.engineMode === 'pyoa' && isPyoaBranchLocked(state)) ||
-    mandateNow.includes('LOITER INTERRUPT') ||
-    /DROUGHT|STAGNATION/i.test(mandateNow) ||
-    (state.sceneFacts?.engineRecoveryStreak ?? 0) > 0;
+  // H3 / John 27 Nov: Wait stays — never withheld by recovery streak / loiter mandate counter.
+  // PYOA locked branch still skips Wait (branch lock, not a repeat cooldown).
+  const skipWait = state.engineMode === 'pyoa' && isPyoaBranchLocked(state);
   // OPT-1 item 4: default Wait deleted when affordances cover; PYOA spine Wait above is unchanged.
   if (!skipWait && !affordancesCoverGenerics(state)) {
     edges.push({ id: 'wait', label: 'Wait and watch', kind: 'wait', risk: 'low' });

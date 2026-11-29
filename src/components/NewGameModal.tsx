@@ -809,12 +809,17 @@ export function NewGameModal({ contentMode, onStart, onClose, settings, onSettin
                     </div>
                   )}
                   {engineMode === 'dnd' && settings && onSettingsChange && (
-                    <SessionZeroPanel
-                      settings={settings}
-                      onSettingsChange={(key, value) => onSettingsChange({ ...settings, [key]: value })}
-                      value={sessionZeroDraft}
-                      onChange={setSessionZeroDraft}
-                    />
+                    <>
+                      <p className="text-[10px] leading-snug text-slate-500">
+                        Build or import your character first. The opening page is written only after the sheet is final, so the story uses that class and gear.
+                      </p>
+                      <SessionZeroPanel
+                        settings={settings}
+                        onSettingsChange={(key, value) => onSettingsChange({ ...settings, [key]: value })}
+                        value={sessionZeroDraft}
+                        onChange={setSessionZeroDraft}
+                      />
+                    </>
                   )}
                   <div>
                     <label className="mb-1 block font-medium text-slate-300">

@@ -127,7 +127,7 @@ describe('OPEN7 hunt XP — no budget, gray-only zero', () => {
 });
 
 describe('OPEN7 death-farm cooldown', () => {
-  it('death then re-hunt inside cooldown pays 0 and offers no Hunt chip', () => {
+  it('death then re-hunt inside cooldown pays 0; Hunt chip stays ranked lower (H3)', () => {
     let state = ensureWildsReady(base({ turn: 20 }));
     expect(wildsHasStock(state)).toBe(true);
     state = {
@@ -146,8 +146,8 @@ describe('OPEN7 death-farm cooldown', () => {
       'Travel toward Contract Hall',
       HUNT_WILDS_CHIP,
     ]);
-    expect(ranked.choices.some((c) => isHuntChip(c))).toBe(false);
-    expect(ranked.notes.some((n) => /death cooldown|recovery after defeat/i.test(n))).toBe(true);
+    expect(ranked.choices.some((c) => isHuntChip(c))).toBe(true);
+    expect(ranked.notes.some((n) => /Hunt ranks lower|recovery after defeat|after defeat/i.test(n))).toBe(true);
   });
 
   it('after the cooldown Hunt pays again', () => {
