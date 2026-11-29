@@ -222,6 +222,31 @@ function actionNamesPlace(input: string, place: string): boolean {
   return needle.length >= 2 && tidy(input).toLowerCase().includes(needle);
 }
 
+/**
+ * Brief 14 click ids for travel / journey continue. Structural id shapes only — not free-text
+ * English. `exit:Dest:travel` must not be read as leave-the-scene (the path segment is "exit").
+ */
+type TravelActionId =
+  | { kind: 'to'; dest: string }
+  | { kind: 'onward' }
+  | { kind: 'turn-back' };
+
+function parseTravelActionId(raw: string): TravelActionId | null {
+  const t = tidy(raw);
+  if (!t) return null;
+  const exit = /^exit:(.+):travel$/i.exec(t);
+  if (exit?.[1]) return { kind: 'to', dest: tidy(exit[1]) };
+  const hub = /^INTENT_TRAVEL_HUB\|(.+)$/i.exec(t);
+  if (hub?.[1]) return { kind: 'to', dest: tidy(hub[1]) };
+  if (/^journey:onward$/i.test(t) || /^label:walk on$/i.test(t) || /^label:travel on$/i.test(t) || /^label:press on$/i.test(t)) {
+    return { kind: 'onward' };
+  }
+  if (/^journey:turn-back$/i.test(t) || /^label:turn back\b/i.test(t)) {
+    return { kind: 'turn-back' };
+  }
+  return null;
+}
+
 function turnBackAlong(state: GameState, j: TravelJourney): TravelCommit {
   const back: TravelJourney = {
     ...j,
@@ -2360,16 +2385,35 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
     }
     // Turn back before onward: a "Turn back toward {from}" chip must never step forward
     // when typedHub also resolves (live Turn back still narrated the forward destination).
-    // Destinations come from journey typed from/to (and typedHub), not label grammar parses.
+    // Destinations come from journey typed from/to (and typedHub / action ids), not label grammar.
+    const clickId = parseTravelActionId(input);
+    const idTargetsOrigin =
+      clickId?.kind === 'turn-back'
+      || (clickId?.kind === 'to'
+        && (sameTravelPlace(state, clickId.dest, j.from)
+          || (!!origin && sameTravelPlace(state, clickId.dest, origin))));
+    const idTargetsDest =
+      clickId?.kind === 'onward'
+      || (clickId?.kind === 'to' && sameTravelPlace(state, clickId.dest, j.to));
     const targetsOrigin =
-      !!namedFrom
-      || actionNamesPlace(input, j.from)
-      || (!!origin && actionNamesPlace(input, origin));
-    const targetsDest = !!namedTo || actionNamesPlace(input, j.to);
-    if (TURN_BACK.test(input) || targetsOrigin || isLeaveSceneAction(input)) {
+      idTargetsOrigin
+      || !!namedFrom
+      || (!clickId && actionNamesPlace(input, j.from))
+      || (!clickId && !!origin && actionNamesPlace(input, origin));
+    const targetsDest =
+      idTargetsDest
+      || !!namedTo
+      || (!clickId && actionNamesPlace(input, j.to));
+    // Free-text leave only — never treat exit:Dest:travel action ids as leave-scene.
+    if (TURN_BACK.test(input) || targetsOrigin || (!clickId && isLeaveSceneAction(input))) {
       return turnBackAlong(state, j);
     }
-    const onward = WALK_ON.test(input) || targetsDest || chip === 'travel on' || chip === 'push on';
+    const onward =
+      clickId?.kind === 'onward'
+      || WALK_ON.test(input)
+      || targetsDest
+      || chip === 'travel on'
+      || chip === 'push on';
     if (chip === 'camp' && !laneBlocked(j.encounter)) return makeCamp(state, j);
     if (chip === 'guide' || chip === 'lookout' || chip === 'forager') return takeJob(state, j, chip);
     if (onward && laneBlocked(j.encounter)) {
@@ -2388,6 +2432,10 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
       const pushOnSlot = chip === 'push on' ? timeOfDayForHour(currentHour(state)) : undefined;
       const out = stepAlong(state, j);
       return pushOnSlot ? { ...out, pushOnSlot } : out;
+    }
+    if (clickId?.kind === 'to') {
+      const road = `the ${j.ground.toLowerCase()} between ${j.from} and ${j.to}`;
+      return goTo({ ...state, journey: null }, j.from, clickId.dest, road);
     }
     if (named) {
       const road = `the ${j.ground.toLowerCase()} between ${j.from} and ${j.to}`;
@@ -2489,24 +2537,36 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
     && HERE_NEST.test(tidy(state.currentLocation))
       ? { ...state, currentLocation: here, journey: null }
       : state;
-  const hub = typedHub(input, nestFixed.campaignBibleId);
+  const clickId = parseTravelActionId(input);
+  if (clickId?.kind === 'onward' || clickId?.kind === 'turn-back') {
+    // Journey continue/turn-back ids only apply while underway (handled above).
+    return unchanged(nestFixed.journey ? { ...nestFixed, journey: null } : nestFixed);
+  }
+  const idDest = clickId?.kind === 'to' ? clickId.dest : null;
+  const hub = idDest ? matchHub(hubsForBibleId(nestFixed.campaignBibleId), idDest) : typedHub(input, nestFixed.campaignBibleId);
   // FORDCAMP sibling — hubless story-place exits (Village Moot from Overgrown Station) are on the
   // place record, not the hub bank. Resolve them before within-place spots so Travel toward X moves.
-  const placeDest = !hub && here ? storyPlaceTravelDest(nestFixed, input, here) : null;
+  const placeDest = !hub && !idDest && here ? storyPlaceTravelDest(nestFixed, input, here) : null;
   // OPEN9 — typed dest label even when storyPlaceTravelDest nulls same-place (so already-here answers).
   const typedDestLabel =
-    input
+    idDest
+    ?? input
       .match(TYPED_DESTINATION)?.[1]
       ?.replace(/[.!?]+$/, '')
       .replace(/,\s*but\b.*$/i, '')
-      .trim() ?? null;
+      .trim()
+    ?? null;
   const spot =
-    !hub && !placeDest && here && !parkedOnRoad
+    !hub && !placeDest && !idDest && here && !parkedOnRoad
       ? withinPlaceSpot(input, nestFixed.sceneFacts?.lastBeat ?? '')
       : null;
   if (spot) return moveWithinPlace(nestFixed, input, spot);
+  // Free-text leave only — exit:Dest:travel is a travel id, not leave-the-scene.
   const dest =
-    hub?.name ?? placeDest ?? (isLeaveSceneAction(input) ? leaveDestination(nestFixed, here) : null);
+    hub?.name
+    ?? idDest
+    ?? placeDest
+    ?? (!clickId && isLeaveSceneAction(input) ? leaveDestination(nestFixed, here) : null);
   if (parkedOnRoad && dest && here && sameTravelPlace(nestFixed, dest, here)) {
     return arrive(nestFixed, dest, STEP_HOURS, here);
   }

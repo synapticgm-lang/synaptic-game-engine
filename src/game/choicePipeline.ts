@@ -441,8 +441,9 @@ export function engineChipActionKey(label: string): string {
   if (!t) return '';
   const intent = inferIntent(t);
   if (intent === PlayerIntent.INTENT_OTHER) return '';
+  // toward/towards before to — otherwise "Travel toward X" yields dest "ward x".
   const dest =
-    t.match(/^(?:travel|talk|head|go|walk|return|make for|set out)\s+(?:to|toward|towards|for|into)?\s*(.+)$/i)?.[1]
+    t.match(/^(?:travel|talk|head|go|walk|return|make for|set out)\s+(?:toward|towards|to|for|into)?\s*(.+)$/i)?.[1]
       ?.toLowerCase()
       .replace(/^(?:the|a|an)\s+/, '')
       .trim() ?? '';
