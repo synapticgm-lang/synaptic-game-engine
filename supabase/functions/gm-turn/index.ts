@@ -65,6 +65,12 @@ function readTokenSchema(raw: unknown): Record<string, unknown> | undefined {
   return JSON.stringify(raw).length <= TOKEN_SCHEMA_MAX_CHARS ? (raw as Record<string, unknown>) : undefined;
 }
 
+/** Opening page JSON (journalTitle + options + prose) vs ordinary Token Prose — used only for schema name / n. */
+function isOpeningPageSchema(schema: Record<string, unknown> | undefined): boolean {
+  const req = schema?.required;
+  return Array.isArray(req) && req.includes('journalTitle') && req.includes('options') && req.includes('prose');
+}
+
 type EdgeWriterRequest = {
   systemPrompt: string;
   userPrompt: string;

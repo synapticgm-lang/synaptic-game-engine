@@ -25,21 +25,7 @@ export {
   openingRiteWriterOffer,
   riteEntryForState,
 } from './openingRiteFacts';
-
-/** Persist on the save — one rite per save; never pays twice. */
-export interface OpeningRiteState {
-  id: string;
-  done: boolean;
-  /** Player turns counted while the rite was open (1-based after each apply). */
-  turn: number;
-  forced?: boolean;
-  /** Scenario / quest title for System chrome. */
-  title?: string;
-  /** XP paid when completed (for System window). */
-  xpPaid?: number;
-  /** Turn number on the save when completed. */
-  completedAtTurn?: number;
-}
+export type { OpeningRiteState } from './openingRiteFacts';
 
 export type OpeningRiteClass = 'accept' | 'refuse' | 'none';
 

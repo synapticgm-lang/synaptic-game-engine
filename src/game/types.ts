@@ -1141,7 +1141,7 @@ export interface GameState {
   /**
    * XP-D1 OPEN — LitRPG one-step Opening Rite (accept → Level 2). Absent on non-LitRPG / old saves.
    */
-  openingRite?: import('./openingRite').OpeningRiteState;
+  openingRite?: import('./openingRiteFacts').OpeningRiteState;
   /** After the last establishment answer, generate the real opening scene once. */
   pendingGeneratedOpening?: boolean;
   /**
