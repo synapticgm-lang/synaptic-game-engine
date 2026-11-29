@@ -27,11 +27,12 @@ import { GENERATED_GIT_SHA } from './buildInfo.generated';
 import { parseGmTurnResponse } from './schemas';
 import { tokenBeatSchemaFor } from './tokenBeatSchema';
 import { isUnwrittenLiveOpening, OPENING_PAGE_JSON_SCHEMA } from './openingWriterNotes';
+import { buildWriterRequest, type WriterRequest } from './masterPrompt';
 
 /** Phase 0 — gm-turn accepts only these; it never returns call logs (no trainLog request). */
 export type GmProxyMode = 'turn' | 'repair' | 'check';
 
-/** Production should set VITE_REQUIRE_GM_PROXY=true so prompts never assemble in the browser. */
+/** Production should set VITE_REQUIRE_GM_PROXY=true so model calls go through gm-turn (brief 17: client sends a typed writer request). */
 export function isGmProxyRequired(): boolean {
   return import.meta.env.VITE_REQUIRE_GM_PROXY === 'true';
 }
@@ -137,6 +138,8 @@ export async function invokeGmProxy(params: {
   /** Phase 0 — repair / check send typed data; gm-turn builds the prompt (never caller text). */
   repair?: GmRepairPayload;
   check?: GmCheckPayload;
+  /** Brief 17 — turn mode: typed writer request; never the full save. */
+  writerRequest?: WriterRequest;
   settings: Settings;
   activeLoreCards?: LoreCard[];
   onRetry?: (attempt: number, delayMs: number) => void;
@@ -190,35 +193,60 @@ export async function invokeGmProxy(params: {
       buildStamp: BUILD_STAMP,
       gitSha: GENERATED_GIT_SHA,
     };
-    const body = {
-      mode: params.mode,
-      capture,
-      playerInput: params.playerInput,
-      ...(params.mode === 'repair' && params.repair ? { repair: params.repair } : {}),
-      ...(params.mode === 'check' && params.check ? { check: params.check } : {}),
-      state: params.state,
-      loreCards: params.activeLoreCards ?? [],
-      settings: {
-        contentMode: params.settings.contentMode,
-        mapTriggerMode: params.settings.mapTriggerMode,
-        aiProvider: 'openrouter',
-        customModelId: modelId,
-        subscriptionTier: tier,
-        // Phase 0 — no baseUrl: gm-turn always calls OpenRouter itself.
-        diceAnimation: params.settings.diceAnimation,
-        panelFrequency: params.settings.panelFrequency,
-        statVerbosity: params.settings.statVerbosity,
-        statFrequency: params.settings.statFrequency,
-        dndMode: params.settings.dndMode,
-        perspective: params.settings.perspective,
-      },
-      // BYOK passthrough — never logged server-side in responses
-      clientApiKey: pickClientApiKey(params.settings) || undefined,
-      // The turn's strict Token Prose schema (built with zod here; the edge only forwards the JSON).
-      tokenSchema: params.mode === 'turn'
-        ? (isUnwrittenLiveOpening(params.state) ? OPENING_PAGE_JSON_SCHEMA : tokenBeatSchemaFor(params.state))
-        : undefined,
+    const settingsBody = {
+      contentMode: params.settings.contentMode,
+      mapTriggerMode: params.settings.mapTriggerMode,
+      aiProvider: 'openrouter',
+      customModelId: modelId,
+      subscriptionTier: tier,
+      // Phase 0 — no baseUrl: gm-turn always calls OpenRouter itself.
+      diceAnimation: params.settings.diceAnimation,
+      panelFrequency: params.settings.panelFrequency,
+      statVerbosity: params.settings.statVerbosity,
+      statFrequency: params.settings.statFrequency,
+      dndMode: params.settings.dndMode,
+      perspective: params.settings.perspective,
     };
+    const clientApiKey = pickClientApiKey(params.settings) || undefined;
+    // Brief 17 — turn: typed writer request only (no full save / loreCards on the wire).
+    // Repair/check: slim character state for POV + typed payloads (Phase 0).
+    const openingPage = isUnwrittenLiveOpening(params.state);
+    const tokenSchema = openingPage ? OPENING_PAGE_JSON_SCHEMA : tokenBeatSchemaFor(params.state);
+    const writerRequest =
+      params.mode === 'turn'
+        ? (params.writerRequest
+          ?? buildWriterRequest(
+            params.state,
+            params.playerInput,
+            params.settings,
+            params.activeLoreCards ?? [],
+            tokenSchema
+          ))
+        : undefined;
+    if (writerRequest && !writerRequest.tokenSchema) {
+      writerRequest.tokenSchema = tokenSchema;
+    }
+    const body =
+      params.mode === 'turn'
+        ? {
+            mode: params.mode,
+            capture,
+            playerInput: params.playerInput,
+            writerRequest,
+            settings: settingsBody,
+            clientApiKey,
+          }
+        : {
+            mode: params.mode,
+            capture,
+            playerInput: params.playerInput,
+            ...(params.mode === 'repair' && params.repair ? { repair: params.repair } : {}),
+            ...(params.mode === 'check' && params.check ? { check: params.check } : {}),
+            // Character only — enough for sentenceRepairSystemPrompt; never the full save.
+            state: { character: params.state.character ?? null },
+            settings: settingsBody,
+            clientApiKey,
+          };
 
     if (isByokTierWithoutHostedKeys(params.settings) && !body.clientApiKey) {
       throw new Error(BYOK_TEXT_KEY_REQUIRED);

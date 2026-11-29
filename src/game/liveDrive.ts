@@ -1,42 +1,24 @@
 /**
  * Live Drive — typed opening on the real cover-continue path, then play.
  * Fate T50 auto-completes covers and only taps chips. This path does not.
+ * Turn commit goes through resolveTurn (brief 16 / D1).
  */
 
 import type { CampaignBible } from '@/data/campaigns';
 import { isWriterMonologueLeak, isTokenSaladLeak } from './beatCommitGate';
 import type { AiAgentMode } from './fateAutoplay';
 import {
-  applyHarvestedOpeningCovers,
-  applyOpeningAnswer,
-  coverContinuePads,
-  establishmentChoices,
   pendingRequiredCovers,
   resolveOpeningMode,
   resolveOpeningPrompts,
-  sanitizeOpeningNarration,
-  ensureSystemReceipt,
 } from './openingEstablishment';
 import { classifyOpeningContinue } from './openingPointerCard';
-import { applyOpeningContract, stitchOpeningContinue, stitchOpeningScene } from './openingStitch';
+import { applyOpeningContract } from './openingStitch';
 import { UNNAMED_ADVENTURER } from './pcNameAuthority';
-import { withOfferedChoices } from './playTranscript';
-import { withLitrpgSystemWindow } from './litrpgSystemWindow';
-import { enforcePerspective } from './perspectiveWarden';
-import { stripChoiceList } from './parser';
-import { applyCommittedNarrative, seedOpeningSceneFacts } from './sceneFacts';
-import {
-  applySuccessfulLiveOpening,
-  buildFailedStorytellerPage,
-  isBlankOpeningProse,
-  openingProseLeaksStructuredJson,
-  writeLiveOpening,
-  STORYTELLER_RETRY_MESSAGE,
-  type LiveOpeningWriter,
-} from './liveOpening';
-import { isUnwrittenLiveOpening } from './openingWriterNotes';
-import type { EngineMode, GameState, LogEntry, Settings } from './types';
-
+import { resolveTurnHeadless } from './resolveTurn';
+import type { LiveOpeningWriter } from './liveOpening';
+import { resolveOfferedChoices } from './playTranscript';
+import type { EngineMode, GameState, Settings } from './types';
 export type LiveDriveFlag = {
   code: string;
   severity: 'hard' | 'soft';
@@ -61,9 +43,6 @@ export type LiveDriveTurnRecord = {
 const GENERIC_PAD =
   /^(wait|look around|get (?:your )?bearings|leave(?: the scene)?|travel(?: to)?|inspect|talk|ask|attack|flee|loot|search|listen|offer|give|use|check status|keep (?:watch|moving)|stand (?:ground|still))\b/i;
 
-function uid(): string {
-  return globalThis.crypto?.randomUUID?.() ?? `ld-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-}
 
 export function reopenCoversForLiveDrive(state: GameState, bible: CampaignBible): GameState {
   const character = { ...state.character, name: UNNAMED_ADVENTURER };
@@ -208,14 +187,6 @@ export function pickLiveDriveLine(
   return liveDriveScriptedLines(persona, mode)[scriptedIndex];
 }
 
-function lockedName(state: GameState): string | null {
-  const fromAnswers = state.openingEstablishment?.answers?.name?.trim();
-  if (fromAnswers) return fromAnswers;
-  const n = state.character.name?.trim() ?? '';
-  if (!n || n === UNNAMED_ADVENTURER) return null;
-  return n;
-}
-
 function titleTokens(text: string): string[] {
   const out: string[] = [];
   const re = /\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)\b/g;
@@ -354,160 +325,24 @@ export function criticLiveDriveTurn(input: {
   return flags;
 }
 
-function failedHeadlessOpening(state: GameState): { state: GameState; gmText: string; offeredChoices: string[] } {
-  const page = buildFailedStorytellerPage(state);
-  return { state: page.state, gmText: page.prose, offeredChoices: page.offeredChoices };
-}
-
 export async function headlessOpeningContinueTurn(
   state: GameState,
   playerInput: string,
   deps?: { writer?: LiveOpeningWriter; settings?: Settings }
 ): Promise<{ state: GameState; gmText: string; offeredChoices: string[] }> {
-  const playerEntry: LogEntry = {
-    id: uid(),
-    turn: state.turn,
-    role: 'player',
-    content: playerInput,
-    timestamp: Date.now(),
-  };
-  const stepped = await applyOpeningAnswer(
-    { ...state, log: [...state.log, playerEntry] },
-    playerInput
-  );
-  const openingState = { ...stepped.state, pendingGeneratedOpening: false };
-  // Non-PYOA unwritten openings must never stitch authored page 1. Use the live
-  // writer path, or fail closed to "Try again".
-  if (isUnwrittenLiveOpening(openingState)) {
-    const settings = deps?.settings ?? ({ contentMode: 'adult' } as Settings);
-    let result;
-    try {
-      result = await writeLiveOpening(
-        openingState,
-        settings,
-        deps?.writer ? { writer: deps.writer } : undefined
-      );
-    } catch {
-      return failedHeadlessOpening(openingState);
-    }
-    if (
-      !result.ok
-      || isBlankOpeningProse(result.prose)
-      || openingProseLeaksStructuredJson(result.prose)
-    ) {
-      return failedHeadlessOpening(openingState);
-    }
-    let liveProse = stripChoiceList(result.prose);
-    liveProse = ensureSystemReceipt(openingState, sanitizeOpeningNarration(liveProse));
-    liveProse = enforcePerspective(liveProse, { perspective: 'second-person' }, openingState.character.name);
-    if (isBlankOpeningProse(liveProse) || openingProseLeaksStructuredJson(liveProse)) {
-      return failedHeadlessOpening(openingState);
-    }
-    const applied = applySuccessfulLiveOpening(openingState, liveProse, {
-      pads: result.pads,
-      journalTitle: result.journal.title,
-    });
-    if (!applied.openingEstablishment?.sceneWritten) {
-      return failedHeadlessOpening(openingState);
-    }
-    const openingTurn = openingState.turn + 1;
-    const gmBase: LogEntry = {
-      id: uid(),
-      turn: openingState.turn,
-      role: 'gm',
-      content: liveProse,
-      timestamp: Date.now(),
-      systemLog: [],
-    };
-    const openingGm = withLitrpgSystemWindow(
-      withOfferedChoices(gmBase, {
-        ...applied,
-        choices: applied.choices,
-        log: [...(applied.log ?? []), gmBase],
-      }),
-      applied,
-      playerInput
-    );
-    const seeded = seedOpeningSceneFacts({ ...applied, turn: openingTurn });
-    const sceneFacts = applyCommittedNarrative(
-      { ...applied, sceneFacts: seeded, turn: openingTurn },
-      liveProse,
-      openingTurn
-    );
-    return {
-      state: {
-        ...applied,
-        turn: openingTurn,
-        sceneFacts,
-        log: [...(applied.log ?? []).filter((e) => e.content !== STORYTELLER_RETRY_MESSAGE), openingGm],
-        choices: applied.choices,
-        pendingGeneratedOpening: false,
-        lastUpdated: Date.now(),
-      },
-      gmText: liveProse,
-      offeredChoices: openingGm.offeredChoices ?? applied.choices ?? [],
-    };
-  }
-  let openingText = openingState.openingEstablishment?.sceneWritten
-    ? stitchOpeningContinue(openingState, playerInput)
-    : stitchOpeningScene(openingState);
-  openingText = ensureSystemReceipt(openingState, sanitizeOpeningNarration(openingText));
-  // M4 — proseWarden retired; opening stitch is engine-authored (clause check is post-writer).
-  openingText = enforcePerspective(openingText, { perspective: 'second-person' }, openingState.character.name);
-  const cleanOpening = stripChoiceList(openingText);
-  if (isBlankOpeningProse(cleanOpening) || openingProseLeaksStructuredJson(cleanOpening)) {
-    return failedHeadlessOpening(openingState);
-  }
-  const harvested = openingState.openingEstablishment
-    ? applyHarvestedOpeningCovers(openingState.openingEstablishment, cleanOpening)
-    : openingState.openingEstablishment;
-  const pending = harvested?.pending ?? [];
-  let pads: string[] | undefined = pending.length
-    ? establishmentChoices(pending, openingState)
-    : undefined;
-  if (!pending.length || !pads?.length) {
-    pads = coverContinuePads({
-      ...openingState,
-      openingEstablishment: harvested ?? openingState.openingEstablishment,
-    });
-  }
-  const openingTurn = openingState.turn + 1;
-  const gmBase: LogEntry = {
-    id: uid(),
-    turn: openingState.turn,
-    role: 'gm',
-    content: cleanOpening,
-    timestamp: Date.now(),
-    systemLog: [],
-  };
-  const openingGm = withLitrpgSystemWindow(
-    withOfferedChoices(gmBase, {
-      ...openingState,
-      choices: pads,
-      openingEstablishment: harvested ? { ...harvested, sceneWritten: true } : harvested,
-      log: [...openingState.log, gmBase],
-    }),
-    openingState,
-    playerInput
-  );
-  const seeded = seedOpeningSceneFacts({ ...openingState, turn: openingTurn });
-  const sceneFacts = applyCommittedNarrative(
-    { ...openingState, sceneFacts: seeded, turn: openingTurn },
-    cleanOpening,
-    openingTurn
-  );
+  const settings = deps?.settings ?? ({ contentMode: 'adult' } as Settings);
+  const next = await resolveTurnHeadless(state, settings, playerInput, {
+    liveOpeningWriter: deps?.writer,
+  });
+  const lastGm = [...(next.log ?? [])].reverse().find((e) => e.role === 'gm');
+  const offeredChoices =
+    lastGm?.offeredChoices?.length
+      ? lastGm.offeredChoices
+      : resolveOfferedChoices(next);
   return {
-    state: {
-      ...openingState,
-      turn: openingTurn,
-      sceneFacts,
-      log: [...openingState.log, openingGm],
-      choices: pads,
-      openingEstablishment: harvested ? { ...harvested, sceneWritten: true } : harvested,
-      lastUpdated: Date.now(),
-    },
-    gmText: cleanOpening,
-    offeredChoices: openingGm.offeredChoices ?? pads ?? [],
+    state: next,
+    gmText: lastGm?.content ?? '',
+    offeredChoices,
   };
 }
 

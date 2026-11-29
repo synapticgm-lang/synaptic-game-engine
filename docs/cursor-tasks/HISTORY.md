@@ -216,6 +216,11 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
   - Side quests on a fixed 8-turn rotation are still in the code.
 - **Pattern:** quests derived from text and turn counts. Briefs 04 and 30 change this.
 
+### H17. Edge entry called a helper brief 17 had deleted
+- **Evidence:** 28 Nov 2026 live batch of briefs 12-18 (PR #89). `d3240570` ([17] gm-turn uses writerRequest) deleted `function isOpeningPageSchema` from `supabase/functions/gm-turn/index.ts` but left three call sites in `callOpenRouter`. Every turn threw `ReferenceError`, the edge returned 502, and the client showed Try again or an empty GM page. `check:gm-edge` stayed green (twins still matched). A Deno check of the entry file reports `TS2304 Cannot find name` for any missing identifier in `gm-turn/index.ts`.
+- **Why it came back:** the helper was dropped with the prompt-rebuild twins; nothing typechecked the edge entry for undefined names.
+- **Rule:** restore the missing definition at its owner (no retry or fallback). Gate: `npm run check:gm-turn` — Deno check of `gm-turn/index.ts`; any diagnostic in that file fails, not a list of names. Client-only `src/game/openingRite.ts` must not be type-queried from edge `types.ts`.
+
 ## Brief to ledger map
 
 | Brief | Ledger entries |
@@ -228,7 +233,8 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 | 12 | H1, H2, H10 |
 | 13 | H1, H3 |
 | 14 | H2 |
-| 15–17 | H11 |
+| 15–16 | H11 |
+| 17 | H11, H17 |
 | 18 | H14 |
 | 19 | H3, H1 |
 | 21–23 | H15 |

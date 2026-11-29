@@ -2,7 +2,7 @@
 
 import type { GameState } from './types';
 import { canonicalizeIntent } from './semanticLoopDetector';
-import { classifyVerb } from './completedEventPacket';
+import { resolveVerbFromState } from './completedEventPacket';
 import { isGiverName, talkStageGiver } from './questGiver';
 import { exactTypedName, fuzzyTypedPhrase } from './typedNameMatch';
 import { isOutOfTalkingRange } from './hereSpot';
@@ -153,7 +153,7 @@ export function recordNpcTopic(
   state: GameState,
   input: string
 ): { state: GameState; exhausted: boolean; npc?: string; topic?: string } {
-  const verb = classifyVerb(input);
+  const verb = resolveVerbFromState(state, input);
   if (verb !== 'spoke' && verb !== 'parleyed') return { state, exhausted: false };
   const npc = extractNpcFromInput(input, state);
   if (!npc) return { state, exhausted: false };

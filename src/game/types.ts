@@ -987,6 +987,15 @@ export interface OpeningCardRecord {
   /** The card's opening offer, when someone here hands over kit for an answer. */
   offer?: OpeningOfferRecord;
 }
+/**
+ * Brief 12 — every displayed option is a legal engine action id plus the writer's wording.
+ * Build on this actionId; do not add a second id field.
+ */
+export type PlayerOption = {
+  actionId: string;
+  label: string;
+};
+
 export interface GameState {
   /** Save generation. Clients reject anything below CURRENT_SAVE_VERSION. */
   version: number;
@@ -1027,9 +1036,7 @@ export interface GameState {
     /** VR1 — CheckSpec by plain label (UI tags); never rewrite choice strings. */
     checks?: Record<string, import('./checkMath').CheckSpec>;
     /** OPT1-8 — per-chip engine record (actionId / kind / cooldownReturn). */
-    chips?: Array<{
-      label: string;
-      actionId: string;
+    chips?: Array<PlayerOption & {
       kind: string;
       slotCategory?: 'move' | 'talk' | 'act' | 'scene';
       cooldownReturn?: boolean;
@@ -1134,7 +1141,7 @@ export interface GameState {
   /**
    * XP-D1 OPEN — LitRPG one-step Opening Rite (accept → Level 2). Absent on non-LitRPG / old saves.
    */
-  openingRite?: import('./openingRite').OpeningRiteState;
+  openingRite?: import('./openingRiteFacts').OpeningRiteState;
   /** After the last establishment answer, generate the real opening scene once. */
   pendingGeneratedOpening?: boolean;
   /**
@@ -1773,7 +1780,7 @@ export interface LogEntry {
   splashImagePrompt?: string;
   /**
    * Post-pipeline choice labels the player actually saw after this GM beat
-   * (ActionBar pad: filterInventedContextChoices / padChoicesToCount / opening chips).
+   * (ActionBar pad: filterInventedContextChoices / assembleEnginePads / opening chips).
    * Absent on older saves — transcript omits the Options section.
    */
   offeredChoices?: string[];
@@ -1788,9 +1795,7 @@ export interface LogEntry {
    * OPT-1 / OPT1-8 — engine offered-chip record (actionId + kind + cooldownReturn).
    * Labels stay plain; UI tags come from offeredChipChecks / CheckSpec.
    */
-  offeredChips?: Array<{
-    label: string;
-    actionId: string;
+  offeredChips?: Array<PlayerOption & {
     kind: string;
     slotCategory?: 'move' | 'talk' | 'act' | 'scene';
     cooldownReturn?: boolean;

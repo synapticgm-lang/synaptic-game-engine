@@ -174,7 +174,7 @@ describe('s75 N — wrong quest and the free quest XP', () => {
   });
 
   it('orient on a bearings search and a skirmish that only parks a foe: no xp_gain voice when nothing was paid', () => {
-    const cases: Array<{ state: GameState; input: string; beat: string }> = [
+    const cases: Array<{ state: GameState; input: string; beat: string | null }> = [
       {
         state: inTheHold({ turn: 3, arcDirector: { committedBeatIds: [], turnsSinceCombatReceipt: 0 } }),
         input: 'Search the area',
@@ -189,14 +189,16 @@ describe('s75 N — wrong quest and the free quest XP', () => {
           arcDirector: { committedBeatIds: ['sp-beat-orient', 'sp-beat-hear-reason'], turnsSinceCombatReceipt: 21 },
         }),
         input: 'Look around',
-        beat: 'sp-beat-skirmish',
+        // Brief 18 — drought no longer forces skirmish; Look around may commit a non-combat due beat or none.
+        beat: null,
       },
     ];
     for (const { state, input, beat } of cases) {
       const xpLine = pickStatusVoiceLine(state, 'xp_gain')?.line;
       expect(xpLine).toBeTruthy();
       const arc = runArcDirectorBeforeGm(state, input);
-      expect(arc.beatId).toBe(beat);
+      if (beat) expect(arc.beatId).toBe(beat);
+      else expect(arc.beatId ?? '').not.toMatch(/skirmish/);
       const paid = applySandboxXpAwards(arc.state, {
         playerAction: input,
         locationName: arc.state.currentLocation,

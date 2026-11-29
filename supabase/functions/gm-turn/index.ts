@@ -1,6 +1,5 @@
-import { buildFactLeafSystemPrompt, buildContextPrompt } from '../_shared/gm/masterPrompt.ts';
 import { freeWriterModelId, isPrivilegedPlayRequest } from '../_shared/playPrivileges.ts';
-import { resolvePerspective, sentenceRepairSystemPrompt } from '../_shared/gm/narrativePov.ts';
+import { sentenceRepairSystemPrompt } from '../_shared/gm/narrativePov.ts';
 import { readCheckPayload, readRepairPayload, renderCheckRequest, renderRepairRequest } from '../_shared/gm/gmSideRequests.ts';
 import {
   checkGmTurnCaller,
@@ -27,7 +26,6 @@ import {
   type ChatCompletionRead,
 } from '../_shared/gm/openRouterChat.ts';
 import { pinnedModel } from '../_shared/gm/modelIds.ts';
-import { isUnwrittenLiveOpening, OPENING_PAGE_JSON_SCHEMA } from '../_shared/gm/openingWriterNotes.ts';
 import { scheduleCapture } from '../_shared/trainingCapture.ts';
 import { buildCaptureRow, readClientCapture, type CaptureAttempt } from '../_shared/gm/trainingCaptureRow.ts';
 
@@ -44,37 +42,63 @@ type GmMode = 'turn' | 'repair' | 'check';
 interface GmRequestBody {
   mode?: GmMode;
   playerInput?: string;
+  /** Repair/check only — slim character bag; turn mode must not send a full save. */
   state?: Record<string, unknown>;
-  loreCards?: unknown[];
   settings?: Record<string, unknown>;
   clientApiKey?: string;
-  /** The turn's strict Token Prose schema, built by the client from the REF ENUM. */
-  tokenSchema?: Record<string, unknown>;
+  /** Brief 17 — turn mode: typed writer request (prompts built once on the client). */
+  writerRequest?: unknown;
   /** Phase 0 — mode 'repair' / 'check': typed data only; the prompt is built here. */
   repair?: unknown;
   check?: unknown;
   /** Training capture ids + the player's original input (data only; consent and rights are decided here). */
   capture?: unknown;
-  // Phase 0 — trainLog / baseUrl / aiProvider fields from older clients are ignored.
+  // Phase 0 — trainLog / baseUrl / aiProvider / loreCards / full-state turn fields from older clients are ignored.
 }
 
 /** A client schema is forwarded only when it is a plain object of sane size; otherwise the static schema stands. */
 const TOKEN_SCHEMA_MAX_CHARS = 64_000;
+const WRITER_PROMPT_MAX_CHARS = 200_000;
+
 function readTokenSchema(raw: unknown): Record<string, unknown> | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   return JSON.stringify(raw).length <= TOKEN_SCHEMA_MAX_CHARS ? (raw as Record<string, unknown>) : undefined;
 }
 
+/** Opening page JSON (journalTitle + options + prose) vs ordinary Token Prose — used only for schema name / n. */
 function isOpeningPageSchema(schema: Record<string, unknown> | undefined): boolean {
   const req = schema?.required;
   return Array.isArray(req) && req.includes('journalTitle') && req.includes('options') && req.includes('prose');
 }
 
-function schemaForTurn(state: Record<string, unknown> | undefined, rawSchema: unknown): Record<string, unknown> | undefined {
-  if (state && isUnwrittenLiveOpening(state as { engineMode?: string; openingEstablishment?: { instance?: unknown; sceneWritten?: boolean } | null })) {
-    return OPENING_PAGE_JSON_SCHEMA;
+type EdgeWriterRequest = {
+  systemPrompt: string;
+  userPrompt: string;
+  openingPage: boolean;
+  tokenSchema?: Record<string, unknown>;
+  capture: Record<string, unknown>;
+};
+
+/** Shape + size only — never trust client wording beyond forwarding to the model. */
+function readWriterRequest(raw: unknown): EdgeWriterRequest | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  if (r.kind !== 'writer-turn') return null;
+  if (typeof r.systemPrompt !== 'string' || typeof r.userPrompt !== 'string') return null;
+  if (r.systemPrompt.length > WRITER_PROMPT_MAX_CHARS || r.userPrompt.length > WRITER_PROMPT_MAX_CHARS) {
+    return null;
   }
-  return readTokenSchema(rawSchema);
+  const capture =
+    r.capture && typeof r.capture === 'object' && !Array.isArray(r.capture)
+      ? (r.capture as Record<string, unknown>)
+      : {};
+  return {
+    systemPrompt: r.systemPrompt,
+    userPrompt: r.userPrompt,
+    openingPage: r.openingPage === true,
+    tokenSchema: readTokenSchema(r.tokenSchema),
+    capture,
+  };
 }
 
 function jsonResponse(req: Request, body: Record<string, unknown>, status = 200, extraHeaders?: Record<string, string>) {
@@ -86,32 +110,6 @@ function jsonResponse(req: Request, body: Record<string, unknown>, status = 200,
       ...extraHeaders,
     },
   });
-}
-
-function assembleSystemPrompt(
-  state: Record<string, unknown>,
-  settings: Record<string, unknown>,
-  loreCards: unknown[]
-): string {
-  // deno-lint-ignore no-explicit-any
-  let systemPrompt = buildFactLeafSystemPrompt(state as any, settings as any, loreCards as any);
-  const mapMode = settings.mapTriggerMode === 'immersive' ? 'immersive' : 'tactical';
-  if (mapMode === 'immersive') {
-    systemPrompt += `\n\n[MAP SYSTEM MODE: IMMERSIVE]\n- Focus on narrative immersion.\n- Output XML map tags (<dungeon-load>, <hex-move>, <map-floor-change>) ONLY when entering brand new regions, major landmarks, or changing floors. Avoid tag output for micro-steps within the same room.`;
-  } else {
-    systemPrompt += `\n\n[MAP SYSTEM MODE: TACTICAL]\n- Output precise XML map tags (<hex-move>, <map-floor-change>, <dungeon-load>) whenever physical coordinates or active room nodes change.`;
-  }
-
-  const anchors = (loreCards as Array<{ name?: string; visualAnchor?: string }>)
-    .filter((c) => c?.visualAnchor)
-    .map((c) => `${c.name}: ${c.visualAnchor}`);
-  if (anchors.length > 0) {
-    systemPrompt += `\n\n[IMAGE GENERATION RULE]\nWhen creating a [CINEMATIC SCENE PROMPT], if any of the following entities are in the scene, you MUST append their exact visual description to the prompt:\n${anchors.join('\n')}`;
-  }
-  // q50-MAP2 — structured places only; never invent geography from prose. Always include newPlaces (use []).
-  systemPrompt +=
-    `\n\n[NEW PLACES]\nWhen you introduce a new reachable place this turn, put it in JSON field newPlaces: [{name, kind, exitsTo}] with exitsTo naming only known hubs. If none, newPlaces: []. Never rely on prose alone to register a place.`;
-  return systemPrompt;
 }
 
 /**
@@ -304,12 +302,8 @@ Deno.serve(async (req) => {
   // ("playerInput is required") and force the stitch fallback.
   const playerInput = (typeof body.playerInput === 'string' ? body.playerInput : '').trim()
     || '(opening)';
-  if (!body.state || typeof body.state !== 'object') {
-    return respond({ error: 'state is required' }, 400);
-  }
 
   const settings = body.settings ?? {};
-  const loreCards = Array.isArray(body.loreCards) ? body.loreCards : [];
   if (!privileged) {
     settings.subscriptionTier = 'free';
     settings.customModelId = freeWriterModelId();
@@ -331,39 +325,42 @@ Deno.serve(async (req) => {
 
   let systemPrompt: string;
   let userPrompt: string;
+  let openingPageNoRetry = false;
+  let turnTokenSchema: Record<string, unknown> | undefined;
+  /** Slim capture bag for turn mode (from writerRequest.capture); repair/check use slim state. */
+  let captureState: Record<string, unknown> = {};
   if (mode === 'repair') {
     // Phase 0 — typed repair data only; the request text is built here, never taken from the caller.
+    if (!body.state || typeof body.state !== 'object') {
+      return respond({ error: 'state is required' }, 400);
+    }
     const payload = readRepairPayload(body.repair);
     if (!payload) return respond({ error: 'repair payload is required' }, 400);
     // deno-lint-ignore no-explicit-any
     systemPrompt = sentenceRepairSystemPrompt((body.state as any).character, settings.perspective);
     userPrompt = renderRepairRequest(payload);
+    captureState = body.state;
   } else if (mode === 'check') {
     // Phase 0 — typed fact-check data only; the request text is built here.
+    if (!body.state || typeof body.state !== 'object') {
+      return respond({ error: 'state is required' }, 400);
+    }
     const payload = readCheckPayload(body.check);
     if (!payload) return respond({ error: 'check payload is required' }, 400);
     systemPrompt = CLAUSE_CHECK_SYS;
     userPrompt = renderCheckRequest(payload);
+    captureState = body.state;
   } else {
-    // Brief 05 — unwritten live opening uses openingRequest via buildContextPrompt (never completedEvent).
-    // deno-lint-ignore no-explicit-any
-    const openingPage = isUnwrittenLiveOpening(body.state as any);
-    // deno-lint-ignore no-explicit-any
-    if (!openingPage && !(body.state as any).completedEvent) {
-      console.warn(
-        '[gm-turn] state.completedEvent missing on a turn call — packet rebuilt on the edge'
-      );
+    // Brief 17 — client-built typed writer request; edge never rebuilds from a full save.
+    const writerRequest = readWriterRequest(body.writerRequest);
+    if (!writerRequest) {
+      return respond({ error: 'writerRequest is required' }, 400);
     }
-    systemPrompt = assembleSystemPrompt(body.state, settings, loreCards);
-    userPrompt = buildContextPrompt(
-      // deno-lint-ignore no-explicit-any
-      body.state as any,
-      openingPage ? '(opening)' : playerInput,
-      // deno-lint-ignore no-explicit-any
-      loreCards as any,
-      // deno-lint-ignore no-explicit-any
-      resolvePerspective(settings.perspective) as any
-    );
+    systemPrompt = writerRequest.systemPrompt;
+    userPrompt = writerRequest.userPrompt || (playerInput === '(opening)' ? '(opening)' : playerInput);
+    openingPageNoRetry = writerRequest.openingPage;
+    turnTokenSchema = writerRequest.tokenSchema;
+    captureState = writerRequest.capture;
   }
 
   // 28w — every model call that answered this turn, for per-turn token logging.
@@ -396,14 +393,13 @@ Deno.serve(async (req) => {
     typeof body.clientApiKey === 'string' && body.clientApiKey.trim() ? 'player' : 'server';
   const scheduleTurnCapture = (finalText: string, status: 'ok' | 'empty' | 'error' | 'rate_limited') => {
     if (!captureAttempts.length) return;
-    const state = body.state as Record<string, unknown>;
     const usage = turnUsage() ?? null;
     scheduleCapture(req, caller.userId ?? null, (basis, userId) =>
       buildCaptureRow({
         basis,
         userId,
         client: captureClient,
-        state,
+        state: captureState,
         attempts: captureAttempts,
         finalText,
         completionStatus: status,
@@ -437,7 +433,7 @@ Deno.serve(async (req) => {
       calledModel = modelName;
       return callOpenRouter(userPrompt, sys, apiKey, modelName, {
         tokenProse: mode === 'turn',
-        tokenSchema: mode === 'turn' ? schemaForTurn(body.state, body.tokenSchema) : undefined,
+        tokenSchema: mode === 'turn' ? turnTokenSchema : undefined,
         maxTokens,
         onSent: (b) => {
           sent.body = b;
@@ -492,8 +488,7 @@ Deno.serve(async (req) => {
 
     // 28l — empty / reasoning-only / cut-off: re-ask the SAME model once (never switch model).
     // Brief 05 / H6 — page 1 never gets that hidden re-ask; the client shows honest Try again.
-    // deno-lint-ignore no-explicit-any
-    const openingPageNoRetry = isUnwrittenLiveOpening(body.state as any);
+    // openingPageNoRetry comes from the typed writerRequest (brief 17).
     const first = await tryCall(systemPrompt, AI_MAX_OUTPUT_TOKENS);
     let best = first;
     if (first.issue && !openingPageNoRetry) {

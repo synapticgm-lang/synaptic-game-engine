@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 import { compileChoices } from './choiceCompiler';
-import { padChoicesToCount } from './choicePipeline';
+import { assembleEnginePads } from './choicePipeline';
 import { affordancesCoverGenerics } from './sceneAffordances';
 import { HUNT_WILDS_CHIP } from './choiceRanking';
 import type { GameState } from './types';
@@ -34,10 +34,10 @@ describe('OPEN6 root cause proof', () => {
     expect(affordancesCoverGenerics(state)).toBe(true);
   });
 
-  it('OPEN6 fix: padChoicesToCount keeps Hunt when affordances cover', () => {
+  it('OPEN6 fix: assembleEnginePads keeps Hunt when affordances cover', () => {
     const compiled = compileChoices(state, state.choices!);
     expect(compiled.choices.includes(HUNT_WILDS_CHIP)).toBe(true);
-    const padded = padChoicesToCount(compiled.choices, state, 'Jax stood in the alley.', 3, 'Look around');
+    const padded = assembleEnginePads(compiled.choices, state, 'Jax stood in the alley.', 'Look around');
     expect(padded.includes(HUNT_WILDS_CHIP), `padded=${JSON.stringify(padded.slice(0, 12))}`).toBe(true);
   });
 });

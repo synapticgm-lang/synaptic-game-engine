@@ -44,7 +44,7 @@ import { opensWithChoiceVerb } from './parser';
 import { classifyRoundAction } from './tabletop/roundActionClass';
 import { pickPcDesignation, pickPcGivenName } from './pcNamePicker';
 import { openingRiteOwnChips, pinOpeningRiteChip } from './openingRite';
-import { rewriteOpeningMarkup } from './openingWriterNotes';
+import { openingChoiceCountOf, rewriteOpeningMarkup } from './openingWriterNotes';
 const GENERIC_NAMES = /^(adventurer|survivor|unknown survivor|hero|wanderer|unknown)$/i;
 /**
  * Pack 12: Handle instant quick-response button clicks.
@@ -89,7 +89,9 @@ export function tryHandleQuickResponseButton(
     role: 'gm',
     content: gmResponse,
     timestamp: Date.now(),
-    ...(nextChoices?.length ? { offeredChoices: nextChoices.slice(0, 4) } : {}),
+    ...(nextChoices?.length
+      ? { offeredChoices: nextChoices.slice(0, openingChoiceCountOf(state.engineMode)) }
+      : {}),
   };
   // Apply answer to character state
   const nextState = applyKindToState(state, currentPrompt, answer);
@@ -285,7 +287,7 @@ export function establishmentChoices(
   const current = pending[0];
   if (!current) return [];
   // A question on screen gets answers to that question (typed text answers it too), as many as the mode's pad.
-  const cap = state?.engineMode === 'dnd' ? 3 : 4;
+  const cap = openingChoiceCountOf(state?.engineMode);
   // Pack 12: Use seed-varied quick-response buttons for kit/appearance/location
   if (openingFastSetupChipsEnabled(settings) && state && supportsQuickResponseButtons(current.kind)) {
     const quickButtons = pickQuickResponseButtons(state, current.kind);
@@ -1112,18 +1114,6 @@ export function hallTalkAsksWho(raw: string): boolean {
     || /\bwho (?:is it that )?asks\b/i.test(t)
     || /\bwho (?:is|are) [A-Za-z][A-Za-z'-]{1,20}\b/i.test(t)
     || /\bwhat'?s yours\b|\bwhat(?:'s| is) your(?:s| name)\b/i.test(t)
-  );
-}
-/** Player takes the opening bargain / offered kit — not a look-around. */
-export function isAcceptOfferLine(raw: string): boolean {
-  const t = (raw ?? '').replace(/\s+/g, ' ').trim();
-  if (!t) return false;
-  return (
-    /\b(?:i )?(?:agree|accept)\b/i.test(t)
-    || /\bi(?:'ll| will) (?:work|help|take|do)\b/i.test(t)
-    || /\bgive me the (?:kit|lamp|tabard|gloves|work)\b/i.test(t)
-    || /\byes to the work\b/i.test(t)
-    || /\btake the (?:deal|kit|offer|work|lamp)\b/i.test(t)
   );
 }
 /** Bare name / "my name is X" / Give-your-name chip — not name-plus-a-question. */
@@ -2309,11 +2299,11 @@ export function coverContinuePads(state: GameState, opts: { pinRite?: boolean } 
   }
   return finish(['Give your name', 'Refuse to give a name']);
 }
-/** The open card offer's accept / refuse chips lead; the cover pads fill the rest, three in all. */
+/** The open card offer's accept / refuse chips lead; the cover pads fill the rest to the mode count. */
 function withOfferPads(state: GameState, pads: string[]): string[] {
   const offer = openingOfferPads(state);
   if (!offer.length) return pads;
-  return [...offer, ...pads.filter((p) => !offer.includes(p))].slice(0, 3);
+  return [...offer, ...pads.filter((p) => !offer.includes(p))].slice(0, openingChoiceCountOf(state.engineMode));
 }
 export function formatPlayerCanon(state: GameState): string {
   const answers = state.openingEstablishment?.answers;
@@ -2718,7 +2708,7 @@ function liveCoverPads(state: GameState, pads: string[]): string[] {
   const fresh = (c: string) => !shouldStarveHallTopicPad(state, c) && !repeatsLastPlayerAction(state, c);
   const kept = pads.filter(fresh);
   const onlyPanel = kept.length === 1 && /\binspect the panel\b|\bsystem window\b|\bread the device\b|\blook inward\b|\bask the world\b|\bcheck your level\b|\breach into the pocket\b/i.test(kept[0] ?? '');
-  if (kept.length && !onlyPanel) return kept.slice(0, 3);
+  if (kept.length && !onlyPanel) return kept.slice(0, openingChoiceCountOf(state.engineMode));
   const refill = ['Look around', 'Search the area', 'Wait'].filter(fresh);
   if (
     isLitrpgSystemPanelMode(state)
@@ -3551,7 +3541,9 @@ export async function applyOpeningAnswer(
         style: next.style ?? 'inworld',
       }),
       timestamp: Date.now(),
-      ...(coverChoices.length ? { offeredChoices: coverChoices.slice(0, 4) } : {}),
+      ...(coverChoices.length
+        ? { offeredChoices: coverChoices.slice(0, openingChoiceCountOf(nextState.engineMode)) }
+        : {}),
     };
     return {
       generateOpening: false,
