@@ -10,7 +10,7 @@
  * Idea only from docs/orders/merge/proto/engine.mjs proposePlace — not a code copy.
  */
 import type { GameState, Quest } from './types';
-import type { TechLevel, WriterQuestProposal } from './writerContract';
+import type { TechLevel } from './writerContract';
 import { TECH_LEVELS } from './writerContract';
 
 /** Max new writer proposals accepted for one place during one visit. Hub jobs use questGenerator. */
@@ -113,17 +113,6 @@ function contradictsDecided(state: GameState, p: MidVisitProposal): string | nul
     }
   }
   return null;
-}
-
-export function proposalFromWriter(p: WriterQuestProposal): MidVisitProposal {
-  return {
-    kind: 'side',
-    title: p.title,
-    summary: p.summary,
-    techLevel: p.techLevel,
-    giver: p.giver,
-    place: p.place,
-  };
 }
 
 export function evaluateMidVisitProposal(state: GameState, proposal: MidVisitProposal): MidVisitDecision {

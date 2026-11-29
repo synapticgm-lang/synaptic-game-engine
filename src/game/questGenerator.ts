@@ -27,7 +27,7 @@ import { SRD_MONSTERS } from './rules/srdMonsters';
 import { DATASWORN_CREDIT, dataswornSituationOracleRows } from './dataswornCharacterSeeds';
 import { replayPreFeature } from './replaySeam';
 import { hubsForBibleId, matchHub } from './outdoorHubs';
-import type { WriterQuestProposal } from './writerContract';
+import type { WriterQuestProposal, WriterQuestStrategy } from './writerContract';
 import { QUEST_STRATEGIES } from './writerContract';
 
 /** Open-quest floor (default 1). Not a turn timer — hub jobs ignore this. */
@@ -40,7 +40,7 @@ export const LAZY_GM_SOURCE = {
   license: LAZY_GM_LICENSE,
 } as const;
 
-export type QuestStrategyId = 'deliver' | 'defeat' | 'recover' | 'investigate' | 'protect';
+export type QuestStrategyId = WriterQuestStrategy;
 
 export type LazyGmHookRow = {
   id: string;
@@ -354,9 +354,9 @@ function existingSideStrategies(state: GameState, place: string): Set<QuestStrat
     if (q.type === 'main' || q.status === 'failed') continue;
     const here = (q.location ?? '').trim().toLowerCase() === loc;
     const id = q.id ?? '';
-    if (!here && !id.includes('gen-hub-')) continue;
+    if (!here && !id.startsWith('gen-hub-')) continue;
     for (const s of QUEST_STRATEGIES) {
-      if (id.includes(`-${s}`) || (q.provenance ?? '').includes(`strategy ${s}`)) have.add(s);
+      if (id.startsWith('gen-hub-') && id.endsWith(`-${s}`)) have.add(s);
     }
   }
   return have;
@@ -509,13 +509,12 @@ export function applyQuestAddProposals(
   const unboundLog = (state.questGen?.unboundLog ?? []).slice();
 
   for (const p of proposals) {
-    const blob = `${p.title} ${p.summary} ${p.giver ?? ''}`.toLowerCase();
+    const title = p.title.trim().toLowerCase();
     let bound: Quest | null = null;
     for (let g = 0; g < generated.length; g++) {
       const q = generated[g]!;
       if (q.type === 'main') continue;
-      const giver = (q.giver ?? '').trim().toLowerCase();
-      if (giver && blob.includes(giver)) {
+      if (title && (q.name ?? '').trim().toLowerCase() === title) {
         bound = q;
         break;
       }
