@@ -119,6 +119,14 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [x] **16** [Autoplay and live-drive call the same resolveTurn](16-r9-autoplay-livedrive-share-turn.md) — R9, part B
 - [x] **17** [Client sends gm-turn a small typed writer request, not the whole save](17-r9-small-writer-request.md) — R9, part C — *gated: John's yes*
 - [ ] **39** [Edge twins: generated only, no hand stubs, drift fails the build](39-dedup-edge-twins-generated-only.md) — De-dup (after R9 part C) — *gated: John's yes*
+- [ ] **47** [The written beat honours the action and target that were just committed](47-p11-honour-the-picked-action.md) — LONG40 root-cause, part A (after 39; John 29 Nov: write these seven instead of reverting #96)
+- [ ] **48** [Next options come from the scene after the committed action, not a stale pad](48-p11-loops-from-stale-scene-state.md) — LONG40 root-cause, part B (after 47)
+- [ ] **49** [A new GM bubble is a new beat, not the last paragraph again](49-p11-no-repeated-paragraphs.md) — LONG40 root-cause, part C (after 47 and 48)
+- [ ] **50** [Story text is whole sentences; item and name slots are filled or dropped](50-p11-no-stitched-pads-or-empty-slots.md) — LONG40 root-cause, part D (after 47)
+- [ ] **51** [Search commits what was found (or that nothing was); the writer may only bind those ids](51-p11-search-commits-found-ids.md) — LONG40 root-cause, part E (after 47)
+- [ ] **52** [XP awards stay on the system log; do not inject "You gain N XP." into the story](52-p11-xp-stays-on-the-system-log.md) — LONG40 root-cause, part F
+- [ ] **53** [Ask chips use a player-facing topic from the agenda, not a raw want sentence](53-p11-ask-chips-use-a-player-facing-topic.md) — LONG40 root-cause, part G
+
 - [x] **18** [Delete count-based forced events](18-p4-remove-turn-timers.md) — Phase 4, part A
 - [x] **19** [Repeated options stay on screen, ranked lower; remove the 5-turn cooldown and streak caps](19-p4-repeats-ranked-lower-no-cooldown.md) — Phase 4, part B (John's 27 Nov decision)
 - [ ] **41** [Mode rules live in the mode profile, not in inline mode checks](41-dedup-mode-profile-one-source.md) — De-dup (after Phase 4)
@@ -147,6 +155,9 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [ ] **36** [Player opt-in screen for training capture, default OFF](36-player-opt-in-screen.md) — Before other players (training) — *gated: John's yes*
 - [ ] **37** [Phase 0 leftovers: server Gemini fallback, database metering, IP headers](37-phase0-leftovers.md) — Phase 0 leftovers — *gated: John's yes*
 - [ ] **38** [Paid 40-turn live AI-prose run in all three modes](38-paid-40x3-prose-run.md) — Leftover: verification (not Cursor) — *not Cursor* — *gated: John's yes*
+
+
+LONG40 root-cause briefs **47–53** were written 29 Nov 2026 after John's "write the seven root-cause briefs first instead" (do not revert PR #96). They sit after brief 39 in this checklist. They are numbered 47–53 because **40–46** are the existing de-dup briefs (most of those stay gated). The runner stays STOPPED until John says otherwise.
 
 ### Not briefed yet
 - Phase 11 (nightly real-site playthrough) and Phase 12 (comic mode). Their cost is unknown and they need John's go.
