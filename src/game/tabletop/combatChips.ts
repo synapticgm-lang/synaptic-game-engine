@@ -147,6 +147,21 @@ export function capFightChips(candidates: string[], cap = FIGHT_CHIP_CAP): strin
   return unique.sort((a, b) => fightChipPriority(a) - fightChipPriority(b)).slice(0, Math.max(0, cap));
 }
 
+/** Living round-combat foes (status names) the Attack chips can name. */
+function livingFoeTargets(state: Pick<GameState, 'roundCombat'>): Array<{ id: string; name: string }> {
+  return (state.roundCombat?.foes ?? []).filter((f) => f.hp > 0).map((f) => ({ id: f.id, name: f.name }));
+}
+
+/** One Attack chip per living foe when several are up; otherwise the usual weapon chip. */
+function attackChipsForTargets(state: GameState, weaponChip: string): string[] {
+  const foes = livingFoeTargets(state);
+  if (foes.length <= 1) return [weaponChip];
+  // Keep the weapon wording; name the foe so the action id can bind a target id.
+  return foes.map((f) =>
+    weaponChip.replace(/^Attack\b/i, `Attack ${f.name}`)
+  );
+}
+
 /**
  * Engine-legal fight actions available at the start of this round (economy fresh).
  * Does not include idle Wait — typed free text stays beside these buttons.
@@ -163,7 +178,7 @@ export function legalFightActionsThisRound(state: GameState): string[] {
   const bonusOk = eco?.bonusAvailable !== false;
   const out: string[] = [];
   if (actionOk) {
-    out.push(weaponChip);
+    out.push(...attackChipsForTargets(state, weaponChip));
     if (cantrip) out.push(`Cast ${cantrip}`);
     out.push(...spellRoundChips(state));
     // M6 — Flee folds into Disengage plus move (SRD: Disengage Action, then move your Speed).
@@ -193,24 +208,37 @@ function isRetreatChip(label: string): boolean {
 /**
  * Collapse a large legal set to the choice-count limit: Attack / Use something / Retreat
  * by default (limit 3). Remaining abilities stay reachable under Use something or free text.
+ * With several living foes, prefer distinct Attack chips (each carries a target id) and
+ * keep Disengage when there is room — never grow past `limit`.
  */
 export function collapseFightChips(legal: string[], limit: number): string[] {
   if (legal.length <= limit) return capFightChips(legal, limit);
+  const attacks = legal.filter(isAttackChip);
+  const retreat = legal.find((l) => /^disengage\b/i.test(l)) ?? legal.find(isRetreatChip);
+  if (attacks.length > 1) {
+    const out: string[] = [];
+    const reserve = retreat && limit >= 2 ? 1 : 0;
+    for (let i = 0; i < attacks.length; i++) {
+      if (out.length >= limit - reserve) break;
+      out.push(attacks[i]!);
+    }
+    if (retreat && out.length < limit) out.push(retreat);
+    if (out.length < limit) out.push(USE_SOMETHING_CHIP);
+    return out.slice(0, limit);
+  }
   if (limit <= 2) {
-    const attack = legal.find(isAttackChip);
-    const retreat = legal.find((l) => /^disengage\b/i.test(l)) ?? legal.find(isRetreatChip);
+    const attack = attacks[0];
     const out: string[] = [];
     if (attack) out.push(attack);
     if (retreat && out.length < limit) out.push(retreat);
     if (out.length < limit) out.push(USE_SOMETHING_CHIP);
     return out.slice(0, limit);
   }
-  const attack = legal.find(isAttackChip) ?? legal[0]!;
-  const retreat = legal.find((l) => /^disengage\b/i.test(l)) ?? RETREAT_CHIP;
+  const attack = attacks[0] ?? legal[0]!;
   const extras = legal.filter((l) => l !== attack && !isRetreatChip(l));
   if (extras.length === 0) return capFightChips(legal, limit);
   // Default triad (+ any room under a raised limit filled from priority).
-  const core = [attack, USE_SOMETHING_CHIP, retreat];
+  const core = [attack, USE_SOMETHING_CHIP, retreat ?? RETREAT_CHIP];
   if (limit <= 3) return core.slice(0, limit);
   const more = capFightChips(extras, limit - 3);
   return [...core, ...more].slice(0, limit);
@@ -251,15 +279,31 @@ export function stateForNextRoundFightPad(state: GameState): GameState {
   };
 }
 
+/** Foe id named in an Attack chip label, else the sole living foe, else the encounter name. */
+function attackTargetIdForLabel(state: GameState, label: string): string {
+  const foes = livingFoeTargets(state);
+  const low = label.trim().toLowerCase();
+  const named = [...foes].sort((a, b) => b.name.length - a.name.length);
+  for (let i = 0; i < named.length; i++) {
+    const n = named[i]!.name.trim().toLowerCase();
+    if (n && low.includes(n)) return named[i]!.id;
+  }
+  if (foes.length === 1) return foes[0]!.id;
+  return (state.activeEncounter?.name ?? 'foe').trim() || 'foe';
+}
+
 /**
  * Engine actionId for a tabletop round-fight chip so applyOptionCooldown's liveFight filter
  * keeps it (must start with `fight:` / slotKind fight — T10P / TRAINLOOP3).
+ * Attack chips carry the living foe id: `fight:foe:<targetId>:attack`.
  */
 export function roundFightEngineAction(state: GameState, label: string): string {
-  const foe = (state.activeEncounter?.name ?? 'foe').trim() || 'foe';
+  const encounter = (state.activeEncounter?.name ?? 'foe').trim() || 'foe';
   const low = label.trim().toLowerCase();
-  if (/^attack\b|^reckless\b/i.test(label)) return `fight:foe:${foe}:attack`;
-  if (/^disengage\b/i.test(label) || /^dodge$/i.test(label)) return `fight:foe:${foe}:flee`;
+  if (/^attack\b|^reckless\b/i.test(label)) {
+    return `fight:foe:${attackTargetIdForLabel(state, label)}:attack`;
+  }
+  if (/^disengage\b/i.test(label) || /^dodge$/i.test(label)) return `fight:foe:${encounter}:flee`;
   if (low === USE_SOMETHING_CHIP.toLowerCase()) return 'fight:round:use-menu';
   const slug = low.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'act';
   return `fight:round:${slug}`;

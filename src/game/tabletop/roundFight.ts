@@ -28,7 +28,7 @@ import { playRound, rollDeathSave, rollInitiative, type PcProfile, type PcSpell,
 import { atWillSpells, spendSlot, SPELLS } from '../rules/spells';
 import { casterKit, resolveCastRequest, slotsLine } from './spellCasting';
 import { buildCombatStatusBlock, combatFacts, deathSaveLine, presentCombatStatus } from '../rules/combatPresenter';
-import { payEncounterXp } from '../engineFight';
+import { payEncounterXp, resolveFightTargetId } from '../engineFight';
 import { ENCOUNTER_DIFFICULTY, houseRulesOf } from '../rules/houseRules';
 import {
   applyDeathSaveResult,
@@ -414,8 +414,10 @@ export function resolveRoundFight(
   }
   const solo = !!setup.combat.solo;
   const inspiration = working.character.heroicInspiration ? (house.rulesVersion === 'srd-5.1' ? 'advantage' as const : 'reroll' as const) : undefined;
+  const targetId = resolveFightTargetId({ roundCombat: setup.combat }, input) ?? undefined;
   let res: RoundResult = playRound({
     pc, combat: setup.combat, blocks: setup.blocks, action, rng, lead: setup.lead, spell, slotLevel,
+    ...(targetId ? { targetId } : {}),
     rules: {
       cleave: house.cleave,
       flanking: house.flanking,
