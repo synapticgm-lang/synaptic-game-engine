@@ -139,7 +139,7 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [ ] **29** [Model profiles, a per-save language setting, and a 30-scenario conformance set](29-p8-model-profiles-language.md) — Phase 8, part B — *gated: John's yes*
 - [x] **30** [Writer quest proposals reach the game; hubs offer several side jobs](30-p9-typed-proposals-hub-jobs.md) — Phase 9, part A — *gated: John's yes*
 - [ ] **31** [Places carry a kind and role; map template by kind; shops, recruiting and dungeons reachable](31-p9-places-by-kind-reach.md) — Phase 9, part B
-- [ ] **32** [One Character Setup page before turn 1 in every mode](32-p10-character-setup-page.md) — Phase 10, part A
+- [x] **32** [One Character Setup page before turn 1 in every mode](32-p10-character-setup-page.md) — Phase 10, part A
 - [ ] **33** [Remove setup-in-chat: stitched hall talk and name harvesting](33-p10-remove-chat-setup.md) — Phase 10, part B
 - [ ] **34** [Shared modal hook, tab strips that fit, staff chrome behind the staff check](34-ui-shared-modal-and-tabs.md) — Interface quick repairs (any time; avoid files in active briefs)
 - [ ] **35** [One toast stack, Themes Save bar, one currency formatter, honest merchant header](35-ui-toasts-themes-currency.md) — Interface quick repairs

@@ -59,6 +59,7 @@ export default function App() {
   const [showMapModal, setShowMapModal] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
   const [showGMLibrary, setShowGMLibrary] = useState(false);
+  const [libraryBibleId, setLibraryBibleId] = useState<string | undefined>(undefined);
   const [showAutoFightTip, setShowAutoFightTip] = useState(false);
   const [showPlayerLinesTip, setShowPlayerLinesTip] = useState(false);
   const [characterInitialTab, setCharacterInitialTab] = useState<'character' | 'sheet'>('character');
@@ -184,7 +185,10 @@ export default function App() {
             setUserInGame(true);
             game.continueGame();
           }}
-          onNewGame={() => game.setShowNewGame(true)}
+          onNewGame={() => {
+            setLibraryBibleId(undefined);
+            game.setShowNewGame(true);
+          }}
           onSettings={() => game.setShowSettings(true)}
           onOpenLibrary={() => setShowGMLibrary(true)}
           onSaveCosmetics={(patch) => game.updateSettings({ ...game.settings, ...patch })}
@@ -223,7 +227,11 @@ export default function App() {
                 setUserInGame(true);
                 game.startNewGame(...args);
               }}
-              onClose={() => game.setShowNewGame(false)}
+              onClose={() => {
+                setLibraryBibleId(undefined);
+                game.setShowNewGame(false);
+              }}
+              initialBibleId={libraryBibleId}
             />
           </Suspense>
         )}
@@ -233,7 +241,10 @@ export default function App() {
             contentMode={game.settings.contentMode}
             onClose={() => setShowGMLibrary(false)}
             onSelectCampaign={(_archetype, _engineMode, bibleId) => {
-              if (bibleId) game.applyCampaignBible(bibleId);
+              if (bibleId) {
+                setLibraryBibleId(bibleId);
+                game.setShowNewGame(true);
+              }
               setShowGMLibrary(false);
             }}
           />
@@ -274,7 +285,10 @@ export default function App() {
             setUserInGame(true);
             game.continueGame();
           }}
-          onNewGame={() => game.setShowNewGame(true)}
+          onNewGame={() => {
+            setLibraryBibleId(undefined);
+            game.setShowNewGame(true);
+          }}
           onSettings={() => game.setShowSettings(true)}
           onOpenLibrary={() => setShowGMLibrary(true)}
           onSaveCosmetics={(patch) => game.updateSettings({ ...game.settings, ...patch })}
@@ -313,7 +327,11 @@ export default function App() {
                 setUserInGame(true);
                 game.startNewGame(...args);
               }}
-              onClose={() => game.setShowNewGame(false)}
+              onClose={() => {
+                setLibraryBibleId(undefined);
+                game.setShowNewGame(false);
+              }}
+              initialBibleId={libraryBibleId}
             />
           </Suspense>
         )}
@@ -323,7 +341,10 @@ export default function App() {
             contentMode={game.settings.contentMode}
             onClose={() => setShowGMLibrary(false)}
             onSelectCampaign={(_archetype, _engineMode, bibleId) => {
-              if (bibleId) game.applyCampaignBible(bibleId);
+              if (bibleId) {
+                setLibraryBibleId(bibleId);
+                game.setShowNewGame(true);
+              }
               setShowGMLibrary(false);
             }}
           />
@@ -478,7 +499,10 @@ export default function App() {
             <EpitaphBar
               storyName={state.storyName}
               turn={state.turn}
-              onNewGame={() => game.setShowNewGame(true)}
+              onNewGame={() => {
+            setLibraryBibleId(undefined);
+            game.setShowNewGame(true);
+          }}
               onExport={async () => {
                 try {
                   const blob = await exportSessionToPdf(state, {
@@ -554,7 +578,11 @@ export default function App() {
             settings={game.settings}
             onSettingsChange={game.updateSettings}
             onStart={game.startNewGame}
-            onClose={() => game.setShowNewGame(false)}
+            onClose={() => {
+              setLibraryBibleId(undefined);
+              game.setShowNewGame(false);
+            }}
+            initialBibleId={libraryBibleId}
           />
         </Suspense>
       )}
@@ -658,7 +686,10 @@ export default function App() {
           contentMode={game.settings.contentMode}
           onClose={() => setShowGMLibrary(false)}
           onSelectCampaign={(_archetype, _engineMode, bibleId) => {
-            if (bibleId) game.applyCampaignBible(bibleId);
+            if (bibleId) {
+              setLibraryBibleId(bibleId);
+              game.setShowNewGame(true);
+            }
             setShowGMLibrary(false);
           }}
         />

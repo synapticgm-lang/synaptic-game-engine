@@ -396,7 +396,7 @@ function CampaignCarousel({
       <div className="mb-4 flex items-center justify-between">
         <div>
           <h3 className="font-serif text-sm font-semibold text-slate-200">Pre-Made Campaign Settings</h3>
-          <p className="text-[11px] text-slate-500">Choose a starting scenario to launch your adventure</p>
+          <p className="text-[11px] text-slate-500">Opens Character Setup with this story — before turn 1</p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -425,6 +425,8 @@ function CampaignCarousel({
           return (
             <button
               key={c.id}
+              type="button"
+              data-testid="gm-library-open-setup"
               onClick={() => onSelect(c)}
               className={`group flex flex-col overflow-hidden rounded-xl border border-slate-700 bg-gradient-to-b ${ACCENT_GRADIENT[c.accent]} text-left transition-all duration-200 ${ACCENT_RING[c.accent]} hover:shadow-lg`}
             >
