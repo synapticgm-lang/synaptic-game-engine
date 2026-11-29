@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
-import { checkForAction, intentCallsForCheck, resolveCheckContext, runPlayerCheck } from './checkMath';
+import { checkForAction, resolveCheckContext, runPlayerCheck } from './checkMath';
 import { parsePlayerIntent, type IntentKind } from './intentParser';
 import type { EngineMode, GameState } from './types';
 
@@ -57,19 +57,24 @@ describe('brief 20 plain actions never roll', () => {
   it('plain free-text other does not fall through to a DC 15 General check', () => {
     const s = state('litrpg');
     const intent = { kind: 'other' as const, label: 'Free action', targets: [] };
-    expect(intentCallsForCheck(intent)).toBe(false);
     const ctx = resolveCheckContext(s, intent, 'I stretch and stay put');
     expect(ctx.autoSucceed || ctx.dc <= 0).toBe(true);
     expect(ctx.dc).not.toBe(15);
     expect(runPlayerCheck(s, intent, 'I stretch and stay put').skippedRoll).toBe(true);
   });
 
-  it('intentCallsForCheck follows IntentKind risk, not wording', () => {
-    expect(intentCallsForCheck({ kind: 'observe', label: 'Look', targets: [] })).toBe(false);
-    expect(intentCallsForCheck({ kind: 'rest', label: 'Rest', targets: [] })).toBe(false);
-    expect(intentCallsForCheck({ kind: 'refuse', label: 'Refuse', targets: [] })).toBe(false);
-    expect(intentCallsForCheck({ kind: 'attack', label: 'Attack', targets: [] })).toBe(true);
-    expect(intentCallsForCheck({ kind: 'search', label: 'Search', targets: [] })).toBe(true);
+  it('IntentKind plain kinds skip the roll; attack / search still roll', () => {
+    const s = state('litrpg');
+    expect(runPlayerCheck(s, { kind: 'observe', label: 'Look', targets: [] }, 'Look around').skippedRoll).toBe(true);
+    expect(runPlayerCheck(s, { kind: 'rest', label: 'Rest', targets: [] }, 'Rest').skippedRoll).toBe(true);
+    expect(runPlayerCheck(s, { kind: 'refuse', label: 'Refuse', targets: [] }, 'I refuse').skippedRoll).toBe(true);
+    expect(runPlayerCheck(s, { kind: 'attack', label: 'Attack', targets: [] }, 'Attack the guard').skippedRoll).not.toBe(true);
+    expect(runPlayerCheck(s, { kind: 'search', label: 'Search', targets: [] }, 'Search the rubble').skippedRoll).not.toBe(true);
+  });
+
+  it('hold the door is not wait/observe', () => {
+    const s = state('litrpg');
+    expect(parsePlayerIntent('Hold the door', s).kind).not.toBe('observe');
   });
 });
 

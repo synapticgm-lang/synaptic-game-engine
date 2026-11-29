@@ -121,30 +121,6 @@ export function isContestedSocialAction(intent: PlayerIntent, actionText: string
   return MATERIAL_AID_ASK.test(t) && /\b(give|can you|could you|would you|please|ask|request|need|want)\b/i.test(t);
 }
 
-/**
- * Brief 20 — whether IntentKind (the rules action id) calls for a check.
- * Plain kinds never roll; wording does not invent a DC 15 fall-through.
- */
-export function intentCallsForCheck(intent: PlayerIntent): boolean {
-  switch (intent.kind) {
-    case 'observe':
-    case 'rest':
-    case 'refuse':
-    case 'use_item':
-    case 'other':
-      return false;
-    case 'move':
-    case 'talk':
-    case 'attack':
-    case 'cast':
-    case 'search':
-    case 'flee':
-      return true;
-    default:
-      return false;
-  }
-}
-
 function attrScore(state: GameState, key: AttributeKey): number {
   if (key === 'STR' && state.character.strength != null) return state.character.strength;
   return state.character.attributes?.[key] ?? 10;

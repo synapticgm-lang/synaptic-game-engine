@@ -145,8 +145,9 @@ const RULES: { kind: IntentKind; re: RegExp; label: string }[] = [
   { kind: 'observe', re: /\bread\s+[A-Z]/i, label: 'Insight' },
   { kind: 'observe', re: /\b(observ\w*|scan|listen|look|study|inspect|watch|assess|examin\w*)\b/i, label: 'Observe' },
   // Brief 20 — travel / wait are plain action ids (move / observe), not free-text "other".
+  // Wait only: bare "hold" must not steal "hold the door" / "hold him" into observe.
   { kind: 'move', re: /\b(go|move|walk|travel|sneak|climb|enter|leave|head|approach|edge toward)\b/i, label: 'Move' },
-  { kind: 'observe', re: /\b(wait|pause|hold|stand still)\b/i, label: 'Wait' },
+  { kind: 'observe', re: /\b(wait|pause|stand\s+still)\b/i, label: 'Wait' },
   { kind: 'rest', re: /\b(rest|sleep|camp|recover|bandage)\b/i, label: 'Rest' },
 ];
 
