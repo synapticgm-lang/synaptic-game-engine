@@ -137,7 +137,7 @@ describe('playtest12a — NPC memory first-meet', () => {
     expect(next.npcMemories?.[0]?.facts.some((f) => /Knows the player as Jax/i.test(f))).toBe(true);
   });
 
-  it('applyLedgerDeficit copies a new name onto existing memories', () => {
+  it('applyLedgerDeficit does not copy a chat name onto memories', () => {
     const state = greyhollow({
       character: { ...greyhollow().character, name: 'Unknown Survivor' },
       openingEstablishment: {
@@ -149,8 +149,8 @@ describe('playtest12a — NPC memory first-meet', () => {
       npcMemories: metAldous(1),
     });
     const next = applyLedgerDeficit(state, 'My name is Jax.');
-    expect(next.character.name).toMatch(/Jax/i);
-    expect(next.npcMemories?.[0]?.knownPlayerName).toBe('Jax');
+    expect(next.character.name).toBe('Unknown Survivor');
+    expect(next.npcMemories?.[0]?.knownPlayerName).toBeUndefined();
   });
 
   it('warden strips a second self-intro and keeps the rest of the beat', () => {

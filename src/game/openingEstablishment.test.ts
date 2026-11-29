@@ -1,17 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { OpeningPrompt } from '@/data/campaigns/types';
 import { createInitialState } from './defaults';
-import { RACE_NAME_BANKS } from '@/data/raceNameBanks';
-import { pickPcGivenName } from './pcNamePicker';
 import {
   applyHarvestedOpeningCovers,
   applyOpeningAnswer,
+  applyLedgerDeficit,
   coverContinuePads,
-  extractGivenName,
+  ensureStarterLookCharacter,
   establishmentChoices,
   harvestEarthOriginFromProse,
   isGiveNameCoverChip,
-  isLocationishOpeningUtterance,
   isNameCoverChip,
   isNameOriginKitCoverChoice,
   isOpeningSetupChipLabel,
@@ -52,40 +50,10 @@ function summonedNameCover(): GameState {
   };
 }
 
-describe('establishmentChoices — current cover only', () => {
+describe('establishmentChoices — location cover', () => {
   const fast = { fastSetupChips: true } as import('./types').Settings;
 
-  it('default name cover is Give / Refuse plus name answers (a full pad), never play pads', () => {
-    const chips = establishmentChoices(NAME_THEN_EARTH);
-    expect(chips.slice(0, 3)).toEqual(['Give your name', 'Refuse to give a name', 'Random designation']);
-    expect(chips).toHaveLength(4);
-    expect(RACE_NAME_BANKS.modern.given).toContain(chips[3]);
-    expect(establishmentChoices(NAME_THEN_EARTH, undefined, { fastSetupChips: false } as import('./types').Settings)).toEqual(chips);
-  });
-
-  it('the name button comes from the name list by the game seed: same game same name, names change across games', () => {
-    const forSeed = (seed: string) =>
-      establishmentChoices(NAME_THEN_EARTH, { ...createInitialState('Open', 'litrpg'), seed } as GameState)[3];
-    const seeds = Array.from({ length: 20 }, (_, i) => `game-${i}`);
-    const names = seeds.map(forSeed);
-    for (const [i, n] of names.entries()) {
-      expect(n).toBe(pickPcGivenName({ ...createInitialState('Open', 'litrpg'), seed: seeds[i] } as GameState));
-    }
-    expect(new Set(names).size).toBeGreaterThan(1);
-    for (const seed of seeds) expect(forSeed(seed)).toBe(forSeed(seed));
-  });
-
-  it('does not dump location/Earth-city chips onto a name ask', () => {
-    const chips = establishmentChoices(NAME_THEN_EARTH, undefined, fast);
-    const blob = chips.join(' | ').toLowerCase();
-    expect(blob).not.toMatch(/random place/);
-    expect(blob).not.toMatch(/earth city/);
-    expect(blob).not.toMatch(/city i actually know/);
-    expect(blob).not.toMatch(/i was at home/);
-    expect(chips.some((c) => /random designation/i.test(c))).toBe(true);
-  });
-
-  it('shows Earth-city chips only after the name cover is gone', () => {
+  it('shows Earth-city chips on the place question', () => {
     const chips = establishmentChoices(NAME_THEN_EARTH.slice(1), undefined, fast);
     const blob = chips.join(' | ').toLowerCase();
     expect(blob).toMatch(/earth city|random place/);
@@ -93,15 +61,14 @@ describe('establishmentChoices — current cover only', () => {
   });
 });
 
-describe('opening utterance — name cover vs location-talk', () => {
-  it.each(['somewhere on earth', 'on earth', 'a city I actually know'])(
+describe('opening utterance — name is not taken from chat', () => {
+  it.each(['somewhere on earth', 'on earth', 'a city I actually know', 'Sam', 'my name is Jax'])(
     'does not save %s as character.name',
     async (input) => {
-      expect(isLocationishOpeningUtterance(input)).toBe(true);
       const { state } = await applyOpeningAnswer(summonedNameCover(), input);
-      expect(state.character.name.toLowerCase()).not.toMatch(/somewhere|on earth|city i actually know|random earth/);
       expect(state.character.name).toBe('Unknown Survivor');
-      expect(state.openingEstablishment?.pending[0]?.kind).toBe('name');
+      expect(state.openingEstablishment?.answers?.name).toBeUndefined();
+      expect(state.openingEstablishment?.pending.some((p) => p.kind === 'name')).toBe(false);
     }
   );
 
@@ -110,34 +77,18 @@ describe('opening utterance — name cover vs location-talk', () => {
     expect(isOpeningSetupChipLabel('somewhere on earth')).toBe(false);
   });
 
-  it('still accepts a real given name on the name cover', async () => {
-    const { state } = await applyOpeningAnswer(summonedNameCover(), 'Sam');
-    expect(state.character.name).toBe('Sam');
-  });
-
-  it('locks Jax from a thought-line even when the same line searches the room', async () => {
-    expect(
-      extractGivenName("Think in your head 'why does it need to know my name is Jax' search the room")
-    ).toBe('Jax');
-    const { state, deferToPlay } = await applyOpeningAnswer(
+  it('a thought-line that mentions a name does not lock it', async () => {
+    const { state } = await applyOpeningAnswer(
       summonedNameCover(),
       "Think in your head 'why does it need to know my name is Jax' search the room you are in for anything of use or intel"
     );
-    expect(deferToPlay).toBeFalsy();
-    expect(state.character.name).toBe('Jax');
+    expect(state.character.name).toBe('Unknown Survivor');
   });
 
-  it('name + who/where acknowledges Jax and never re-asks for a name', async () => {
-    const { state } = await applyOpeningAnswer(
-      summonedNameCover(),
-      'my name is Jax who are you where am i'
-    );
-    expect(state.character.name).toBe('Jax');
-    const gm = [...state.log].reverse().find((e) => e.role === 'gm')?.content ?? '';
-    expect(gm).toMatch(/Jax/i);
-    expect(gm).not.toMatch(/They want a name/i);
-    expect(gm).toMatch(/Earth|summon/i);
-    expect(gm).toMatch(/where|circle|floor|here/i);
+  it('ledger deficit does not parse a name out of the typed line', () => {
+    const next = applyLedgerDeficit(summonedNameCover(), 'My name is Jax');
+    expect(next.character.name).toBe('Unknown Survivor');
+    expect(next.openingEstablishment?.answers?.name).toBeUndefined();
   });
 });
 
@@ -168,6 +119,9 @@ describe('mergePreferredProfileIntoOpening', () => {
     const { state: next, applied } = mergePreferredProfileIntoOpening(state, {
       preferredName: 'John',
       preferredGender: '',
+      classTitle: '',
+      appearance: '',
+      folk: '',
       updatedAt: 0,
       storiesStarted: 0,
       plateEvents: [],
@@ -175,7 +129,7 @@ describe('mergePreferredProfileIntoOpening', () => {
     });
     expect(applied).toBe(true);
     expect(next.character.name).toBe('John');
-    expect(next.openingEstablishment?.pending[0]?.kind).toBe('location');
+    expect(next.openingEstablishment?.pending.some((p) => p.kind === 'name')).toBe(false);
     expect(next.openingEstablishment?.answers?.name).toBe('John');
   });
 });
@@ -187,13 +141,16 @@ describe('opening player bubbles', () => {
   });
 
   it('logs resolved Earth place when Random Earth city chip is used', async () => {
-    let state = (await applyOpeningAnswer(summonedNameCover(), 'Sam')).state;
-    state = (await applyOpeningAnswer(state, 'Random Earth city')).state;
-    const playerLines = state.log.filter((e) => e.role === 'player').map((e) => e.content);
-    expect(playerLines).toContain('Sam');
-    expect(playerLines.some((l) => /peterborough|manchester|leeds|birmingham|sheffield|london/i.test(l))).toBe(
-      true
-    );
+    const start = {
+      ...summonedNameCover(),
+      openingEstablishment: {
+        ...summonedNameCover().openingEstablishment!,
+        pending: NAME_THEN_EARTH.slice(1),
+      },
+    };
+    const { state } = await applyOpeningAnswer(start, 'Random Earth city');
+    expect(state.openingEstablishment?.pending.some((p) => p.kind === 'location')).toBe(false);
+    expect(state.character.name).toBe('Unknown Survivor');
   });
 
   it('treats give-them-a-name chips as cover form, not inspect follow-up', () => {
@@ -206,10 +163,9 @@ describe('opening player bubbles', () => {
   it('defers inspect / look-around to play and never emits name-waiting prose', async () => {
     const result = await applyOpeningAnswer(summonedNameCover(), 'Inspect the immediate surroundings');
     expect(result.deferToPlay).toBe(true);
-    expect(result.generateOpening).toBe(false);
     const gm = [...result.state.log].reverse().find((e) => e.role === 'gm')?.content ?? '';
     expect(gm).not.toMatch(/They are still waiting for a name you will own/i);
-    expect(result.state.openingEstablishment?.pending[0]?.kind).toBe('name');
+    expect(result.state.openingEstablishment?.pending.some((p) => p.kind === 'name')).toBe(false);
     expect(result.state.character.name).toBe('Unknown Survivor');
   });
 
@@ -328,37 +284,31 @@ describe('name cover — refuse / give chip / no canned book page', () => {
     };
   }
 
-  it('refusing the name completes the step and proceeds to the live opening with no re-ask', async () => {
+  it('refusing a leftover name step does not keep a name question', async () => {
     const before = nameOnlyBeforeLive();
-    expect(before.log.filter((e) => e.role === 'gm')).toHaveLength(0);
-
     const result = await applyOpeningAnswer(before, 'Refuse to give a name');
-    expect(result.generateOpening).toBe(true);
-    expect(result.state.openingEstablishment?.complete).toBe(true);
-    expect(result.state.openingEstablishment?.pending).toEqual([]);
-    expect(result.state.openingEstablishment?.declinedFields).toContain('name');
+    expect(result.state.openingEstablishment?.pending.some((p) => p.kind === 'name')).toBe(false);
     expect(result.state.character.name).toBe('Unknown Survivor');
-
-    const gmBodies = result.state.log.filter((e) => e.role === 'gm').map((e) => e.content);
-    expect(gmBodies).toEqual([]);
-    expect(gmBodies.join('\n')).not.toMatch(/still waiting for a name/i);
-    expect(gmBodies.join('\n')).not.toMatch(/What name/i);
-
     const pads = coverContinuePads(result.state).join(' | ');
     expect(pads).not.toMatch(/Give your name/i);
     expect(pads).not.toMatch(/Refuse to give a name/i);
   });
 
-  it('Give your name with no typed text posts no GM line and keeps the name cover', async () => {
+  it('Give your name does not keep a name cover in the story', async () => {
     expect(isNameCoverChip('Give your name')).toBe(true);
     expect(isGiveNameCoverChip('Give your name')).toBe(true);
-    expect(isGiveNameCoverChip('Refuse to give a name')).toBe(false);
-
     const before = nameOnlyBeforeLive();
     const result = await applyOpeningAnswer(before, 'Give your name');
-    expect(result.generateOpening).toBe(false);
-    expect(result.state.openingEstablishment?.pending[0]?.kind).toBe('name');
-    expect(result.state.log.filter((e) => e.role === 'gm')).toHaveLength(0);
-    expect(result.state.log).toEqual(before.log);
+    expect(result.state.character.name).toBe('Unknown Survivor');
+    expect(result.state.openingEstablishment?.pending.some((p) => p.kind === 'name')).toBe(false);
+    expect(coverContinuePads(result.state).join(' | ')).not.toMatch(/Give your name/i);
+  });
+
+  it('an empty look becomes everyday street clothes', () => {
+    const c = ensureStarterLookCharacter({
+      ...createInitialState('x', 'litrpg').character,
+      appearance: '',
+    });
+    expect(c.appearance).toMatch(/everyday street clothes/i);
   });
 });

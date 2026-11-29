@@ -17,7 +17,6 @@ import {
   previewOpeningHook,
   resolveOpeningHookPick,
 } from './openingEstablishment';
-import { stitchOpeningScene } from './openingStitch';
 import type { OpeningBeatCard } from '@/data/campaigns/types';
 
 function uniqueLocations(bibleId: string): string[] {
@@ -89,21 +88,7 @@ describe('playtest12c — Manus Phase 4 hooks + preview', () => {
     expect(again?.location).toBe(pick!.location);
     expect(again?.page1).toBe(pick!.page1);
 
-    const stitched = stitchOpeningScene({
-      ...state,
-      campaignBibleId: 'summoned-pact',
-      currentLocation: pick!.location || state.currentLocation,
-      openingEstablishment: {
-        pending: [],
-        answers: {},
-        complete: false,
-        sceneWritten: true,
-        mode: 'weave',
-        pickedHook: pick!.text,
-        pickedHookFallback: pick!.page1 || pick!.fallback,
-        aloneArrival: false,
-      },
-    });
+    const stitched = pick!.page1 || pick!.fallback || pick!.text || '';
     expect(stitched).toMatch(new RegExp(preview!.firstLine.slice(0, 24).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
     expect(stitched).not.toMatch(/Narrate this completed event|SNAPSHOT|CRAFT/i);
   });

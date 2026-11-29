@@ -6,86 +6,50 @@
  * D Inspect the panel is LitRPG only.
  * Mid writer OFF. No SNAPSHOT/CRAFT.
  */
-import { publicStampIdentityHolds, readPublicStampIdentity } from './publicStampFiles';
-import { describe, expect, it } from 'vitest';
-import { HUD_BUILD_STAMP } from '../components/Hud';
-import { BUILD_STAMP } from './runManifest';
-import { STAGNATION_MID_WRITER_ENABLED } from './writerPolicy';
-import { createInitialState } from './defaults';
-import { emptySceneFacts } from './sceneFacts';
-import { applyErrorRepairs } from './errorRepairWarden';
-import { initEncounterTerminal } from './encounterTerminalFsm';
-import { compileGraphChoiceLabels } from './graphChoices';
-import { compileChoices, namedPropPadsFromBeat } from './choiceCompiler';
-import { resolveOfferedChoices } from './playTranscript';
-import { stitchOpeningContinue, stitchOpeningScene } from './openingStitch';
+import {
+  publicStampIdentityHolds,
+  readPublicStampIdentity,
+} from './publicStampFiles';
+import {
+  describe,
+  expect,
+  it,
+} from 'vitest';
+import {
+  HUD_BUILD_STAMP,
+} from '../components/Hud';
+import {
+  BUILD_STAMP,
+} from './runManifest';
+import {
+  STAGNATION_MID_WRITER_ENABLED,
+} from './writerPolicy';
+import {
+  createInitialState,
+} from './defaults';
+import {
+  emptySceneFacts,
+} from './sceneFacts';
+
+import {
+  initEncounterTerminal,
+} from './encounterTerminalFsm';
+import {
+  compileGraphChoiceLabels,
+} from './graphChoices';
+import {
+  compileChoices,
+  namedPropPadsFromBeat,
+} from './choiceCompiler';
+import {
+  resolveOfferedChoices,
+} from './playTranscript';
 import {
   coverContinuePads,
-  dropLockedNameCovers,
-  openingAlreadyToldLine,
   shouldStitchOpeningContinue,
   shouldStarveCombatPadsOnCover,
 } from './openingEstablishment';
 import type { GameState } from './types';
-
-const PAGE1_NAME_ASK =
-  'A bitter wind over wild-country ash snaps you awake. You are lying on cracked blocks in the stump of a watchtower. A blue panel hangs in the freeze. The panel waits on a name. What do you enter?';
-
-function litrpgNamed(over: Partial<GameState> = {}): GameState {
-  const base = createInitialState('The Summoned Pact', 'litrpg');
-  return {
-    ...base,
-    campaignBibleId: 'summoned-pact',
-    engineMode: 'litrpg',
-    turn: 3,
-    currentLocation: 'a ruined watchtower',
-    character: { ...base.character, name: 'Jax' },
-    openingEstablishment: {
-      pending: [],
-      answers: { where: 'a ruined watchtower', name: 'Jax' },
-      complete: true,
-      sceneWritten: true,
-      mode: 'weave',
-      aloneArrival: true,
-      pickedHookFallback: PAGE1_NAME_ASK,
-    },
-    sceneFacts: emptySceneFacts(3),
-    log: [
-      { id: 'g0', turn: 0, role: 'gm', content: PAGE1_NAME_ASK, timestamp: 0 },
-    ],
-    ...over,
-  };
-}
-
-function saltHire(over: Partial<GameState> = {}): GameState {
-  const base = createInitialState('Salt Road Heist', 'rpg');
-  const want =
-    'Vessa answers you. "I need a cutter who can walk the Salt Road and a name I can use."';
-  return {
-    ...base,
-    campaignBibleId: 'salt-road-heist',
-    engineMode: 'rpg',
-    turn: 4,
-    currentLocation: 'a Salt Road tavern hire',
-    character: { ...base.character, name: 'Jax' },
-    openingEstablishment: {
-      pending: [],
-      answers: { where: 'a Salt Road tavern hire', name: 'Jax' },
-      complete: true,
-      sceneWritten: true,
-      mode: 'weave',
-      aloneArrival: false,
-      pickedHook:
-        'Location: a Salt Road tavern hire\nWho is here / who summoned: Vessa\nWhy this happened: Vessa wants a cutter and a name she can use.',
-    },
-    sceneFacts: emptySceneFacts(4),
-    log: [
-      { id: 'p1', turn: 2, role: 'player', content: 'Ask what they want', timestamp: 2 },
-      { id: 'g1', turn: 2, role: 'gm', content: want, timestamp: 3 },
-    ],
-    ...over,
-  };
-}
 
 function nameCover(mode: GameState['engineMode'], bibleId: string, over: Partial<GameState> = {}): GameState {
   const base = createInitialState('Cover lock', mode);
@@ -127,56 +91,6 @@ describe('playtest17f — site-wide opening / pad locks', () => {
       versionBuild: BUILD_STAMP,
     });
     expect(STAGNATION_MID_WRITER_ENABLED).toBe(false);
-  });
-
-  it('locked name never reprints the page-1 name-ask', () => {
-    const state = litrpgNamed();
-    const page = stitchOpeningScene(state);
-    const cont = stitchOpeningContinue(state, 'Look around');
-    expect(page).not.toMatch(/What do you enter|The panel waits on a name|What name/i);
-    expect(cont).not.toMatch(/What do you enter|The panel waits on a name|They still want a name/i);
-    const leftover = {
-      ...state,
-      openingEstablishment: {
-        ...state.openingEstablishment!,
-        complete: false,
-        pending: [{ id: 'name', kind: 'name' as const, question: 'What name do they get from you?' }],
-      },
-    };
-    const repaired = applyErrorRepairs(leftover);
-    expect(repaired.state.openingEstablishment?.pending.some((p) => p.kind === 'name')).toBe(false);
-    expect(repaired.state.openingEstablishment?.complete).toBe(true);
-    const dropped = dropLockedNameCovers(leftover.openingEstablishment!, 'Jax');
-    expect(dropped.complete).toBe(true);
-    expect(dropped.pending).toEqual([]);
-  });
-
-  it('second want is already-told, not the same first stub; third leaves stitch', () => {
-    const fresh = saltHire({ log: [] });
-    const firstWant = stitchOpeningContinue(fresh, 'Ask what they want');
-    const afterFirst = saltHire({
-      log: [
-        { id: 'p1', turn: 2, role: 'player', content: 'Ask what they want', timestamp: 2 },
-        { id: 'g1', turn: 2, role: 'gm', content: firstWant, timestamp: 3 },
-      ],
-    });
-    const second = stitchOpeningContinue(afterFirst, 'Ask what they want');
-    expect(firstWant.length).toBeGreaterThan(12);
-    expect(second).toMatch(/already said it|already answered you/i);
-    expect(second).not.toBe(firstWant);
-    expect(second).toBe(openingAlreadyToldLine(afterFirst, 'want'));
-    // 29z7 — after page 1 the writer answers every hall line.
-    expect(shouldStitchOpeningContinue(afterFirst, 'Ask what they want')).toBe(false);
-
-    const third = saltHire({
-      log: [
-        { id: 'p1', turn: 2, role: 'player', content: 'Ask what they want', timestamp: 2 },
-        { id: 'g1', turn: 2, role: 'gm', content: firstWant, timestamp: 3 },
-        { id: 'p2', turn: 3, role: 'player', content: 'Ask what they want', timestamp: 4 },
-        { id: 'g2', turn: 3, role: 'gm', content: second, timestamp: 5 },
-      ],
-    });
-    expect(shouldStitchOpeningContinue(third, 'Ask what they want')).toBe(false);
   });
 
   it('combat pads are absent during a name cover', () => {

@@ -2,28 +2,46 @@
  * 2026-09-10f — Treaty tent: one-line lock was Silent + perpetual stitch.
  * Talk after covers must hit the writer. Receipt verbs stay Silent.
  */
-import { publicStampIdentityHolds, readPublicStampIdentity } from './publicStampFiles';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { HUD_BUILD_STAMP } from '../components/Hud';
-import { BUILD_STAMP } from './runManifest';
-import { STAGNATION_MID_WRITER_ENABLED } from './writerPolicy';
-import { createInitialState } from './defaults';
-import { emptySceneFacts } from './sceneFacts';
+import {
+  publicStampIdentityHolds,
+  readPublicStampIdentity,
+} from './publicStampFiles';
+import {
+  readFileSync,
+} from 'node:fs';
+import {
+  resolve,
+} from 'node:path';
+import {
+  describe,
+  expect,
+  it,
+} from 'vitest';
+import {
+  HUD_BUILD_STAMP,
+} from '../components/Hud';
+import {
+  BUILD_STAMP,
+} from './runManifest';
+import {
+  STAGNATION_MID_WRITER_ENABLED,
+} from './writerPolicy';
+import {
+  createInitialState,
+} from './defaults';
+import {
+  emptySceneFacts,
+} from './sceneFacts';
 import {
   coverContinuePads,
   hallTalkAsksWant,
   isOpeningHallTalkTurn,
-  openingCastLabel,
-  openingWantLine,
   shouldStitchOpeningContinue,
 } from './openingEstablishment';
 import {
   isSilentReceiptAction,
   shouldUseSilentMudTurn,
 } from './freeMudPresentation';
-import { stitchOpeningContinue } from './openingStitch';
 import {
   assemblePacketStitch,
   buildCompletedEventPacket,
@@ -110,9 +128,10 @@ describe('playtest10f — treaty tent one-line lock', () => {
     expect(STAGNATION_MID_WRITER_ENABLED).toBe(false);
   });
 
-  it('useGame stitches hall talk locally; fail path does not touch contentSanitized', () => {
-    expect(useGame).toContain('shouldStitchOpeningContinue');
-    expect(useGame).toContain('shouldUseSilentMudTurn');
+  it('the story loop does not stitch hall talk', () => {
+    const turn = readFileSync(resolve(__dirname, './resolveTurn.ts'), 'utf8');
+    expect(useGame).not.toContain('stitchOpeningContinue');
+    expect(turn).toContain('shouldUseSilentMudTurn');
     expect(useGame).not.toMatch(/await callOpeningGm\(/);
     expect(useGame).not.toMatch(/keepSentLineOnFail\(contentSanitized/);
   });
@@ -123,36 +142,7 @@ describe('playtest10f — treaty tent one-line lock', () => {
     expect(isOpeningHallTalkTurn(namedJax(), 'Ask what they want')).toBe(true);
     expect(shouldStitchOpeningContinue(namedJax(), 'Ask what they want')).toBe(false);
     expect(shouldStitchOpeningContinue(namedJax(), 'Where am whats going on')).toBe(false);
-    expect(shouldStitchOpeningContinue(treaty(), 'My name is Jax')).toBe(true);
-  });
-
-  it('cover name+where+going-on answers the card, not a telegram only', () => {
-    const text = stitchOpeningContinue(
-      treaty({
-        character: { ...treaty().character, name: 'Jax' },
-        openingEstablishment: {
-          ...treaty().openingEstablishment!,
-          answers: { ...treaty().openingEstablishment!.answers, name: 'Jax' },
-        },
-      }),
-      'My name is Jax where am.whats going on'
-    );
-    expect(text).toMatch(/You are/i);
-    expect(text).not.toBe('They have the name Jax.');
-    expect(text).toMatch(/treaty tent|Cinderflow/i);
-    expect(text).toMatch(/pause in the war|named as theirs/i);
-    expect(openingCastLabel(treaty())).toBe('the Pellane and Ash Court envoys');
-    expect(openingWantLine(treaty())).toMatch(/pause in the war/i);
-    expect(openingWantLine(treaty())).toMatch(/banner|seat at the table/i);
-  });
-
-  it('Who are you uses plural envoys, not “people who pulled you is”', () => {
-    const text = stitchOpeningContinue(namedJax(), 'Who are you');
-    expect(text).toMatch(/Pellane and Ash Court envoys answer you/);
-    // 29z4 — the envoys have no info sheet: no canned "we found you here" answer.
-    expect(text).not.toMatch(/We are the ones who found you here/);
-    expect(text).not.toMatch(/is the one asking|are the ones asking/i);
-    expect(text).not.toMatch(/people who pulled you is/i);
+    expect(shouldStitchOpeningContinue(treaty(), 'My name is Jax')).toBe(false);
   });
 
   it('talk after complete is not a Silent skip; Look around is not Silent skip either', () => {
@@ -191,11 +181,12 @@ describe('playtest10f — treaty tent one-line lock', () => {
       ],
     });
     const pads = coverContinuePads(asked);
-    // rootB — the card's open offer leads the pad until it is taken.
-    expect(pads.slice(0, 2)).toEqual(['Accept the offer', 'Refuse the offer']);
+    // Fixture has no typed offer record (brief 02). Pad is scene chips only — want already answered.
     expect(pads).toContain('Who are you');
     expect(pads).not.toContain('Ask what they want');
-    expect(pads.length).toBeLessThanOrEqual(3);
-    expect(coverContinuePads(asked).join(' ')).not.toMatch(/Lowmarket|Walk away|Press for leverage/i);
+    expect(pads.join(' ')).not.toMatch(/Give your name|Refuse to give a name/i);
+    expect(pads.length).toBeLessThanOrEqual(4);
+    expect(pads.join(' ')).not.toMatch(/Lowmarket|Walk away|Press for leverage/i);
   });
 });
+

@@ -3,7 +3,6 @@ import { ALL_CAMPAIGN_BIBLES } from '@/data/campaigns';
 import { summonedPact } from '@/data/campaigns/summonedPact';
 import { openingHookDeck, resolveOpeningHook, normalizeOpeningHookCard, isAloneArrivalPick, resolveOpeningPrompts } from './openingEstablishment';
 import { adaptStarterQuestsForArrival } from './questPlay';
-import { applyOpeningContract } from './openingStitch';
 
 describe('ready-made opening hook decks', () => {
   it('gives Summoned Pact more than the cathedral circle', () => {
@@ -59,17 +58,7 @@ describe('ready-made opening hook decks', () => {
     expect(aloneCard).toBeTruthy();
     const picked = normalizeOpeningHookCard(aloneCard!);
     expect(isAloneArrivalPick(picked)).toBe(true);
-    const styled = applyOpeningContract(
-      resolveOpeningPrompts(summonedPact, 'litrpg'),
-      summonedPact,
-      true,
-      'alone-seed'
-    );
-    const name = styled.find((p) => p.kind === 'name');
-    expect(name?.question).toMatch(/panel/i);
-    expect(name?.question).not.toMatch(/someone in the scene/i);
-    expect(name?.style).toBe('system');
-    expect(styled.some((p) => p.kind === 'location')).toBe(false);
+    expect(resolveOpeningPrompts(summonedPact, 'litrpg').some((p) => p.kind === 'name')).toBe(false);
   });
 
   it('adapts Circle’s Price when the arrival is alone', () => {

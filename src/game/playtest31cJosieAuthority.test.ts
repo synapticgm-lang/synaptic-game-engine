@@ -83,19 +83,18 @@ describe('playtest31c — Josie authority owners', () => {
     }).toEqual({
       line,
       defer: true,
-      gen: false,
-      complete: false,
-      pending: ['name'],
+      gen: true,
+      complete: true,
+      pending: [],
       name: 'Unknown Survivor',
     });
     const gm = [...result.state.log].reverse().find((e) => e.role === 'gm')?.content ?? '';
     expect(gm).not.toMatch(/They are still waiting for a name you will own/i);
   });
 
-  it('actual name give still locks the cover', async () => {
+  it('a typed name is not taken from chat', async () => {
     const result = await applyOpeningAnswer(summonedNameCover(), 'Josie');
-    expect(result.deferToPlay).toBeFalsy();
-    expect(result.state.character.name).toBe('Josie');
+    expect(result.state.character.name).toBe('Unknown Survivor');
   });
 
   it('does not snap outdoor camera to indoor Entry without travel', () => {

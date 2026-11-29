@@ -10,10 +10,7 @@ import { canHarvestAsNamedPerson } from './entityRegistry';
 import { npcRecordNames } from './npcRecords';
 import { newGameState } from './newGameTestState';
 import { rewriteChromeSpeakerTags } from './chromeAuthority';
-import { establishmentChoices } from './openingEstablishment';
-import { pickPcGivenName } from './pcNamePicker';
 import { resolveOfferedChoices } from './playTranscript';
-import { stitchOpeningContinue } from './openingStitch';
 import { compileGraphChoiceLabels } from './graphChoices';
 import { composeFreeMudTurn, mudDisplayBody } from './freeMudPresentation';
 import { buildCompletedEventPacket } from './completedEventPacket';
@@ -92,24 +89,13 @@ describe('playtest10a — live-drive source locks', () => {
     expect(kept).not.toMatch(/the work requires/i);
   });
 
-  it('pending name cover never compiles play pads', () => {
+  it('a pending name prompt is not the story pad', () => {
     const state = summoned();
-    // A full LitRPG pad of name answers: Give / Refuse, a random designation, a name.
-    const chips = establishmentChoices(state.openingEstablishment!.pending, state);
-    expect(chips.slice(0, 3)).toEqual(['Give your name', 'Refuse to give a name', 'Random designation']);
-    expect(chips).toHaveLength(4);
-    expect(chips[3]).toBe(pickPcGivenName(state));
     const pads = resolveOfferedChoices(state);
-    expect(pads).toEqual(chips);
+    expect(pads.join(' ')).not.toMatch(/Give your name|Refuse to give a name|Random designation/i);
     expect(pads.join(' ')).not.toMatch(/Check Status|Wait and watch|Inspect the panel/i);
   });
 
-  it('cover continue answers why-name without reprinting the opener', () => {
-    const text = stitchOpeningContinue(summoned(), 'Whats going on? My name why do you want that');
-    expect(text).toMatch(/panel wants a name|does not say why|still want a name|You are/i);
-    expect(text).not.toMatch(/blast shudders the flagstones|Two Scale priests/i);
-    expect(text).not.toMatch(/still on the table/i);
-  });
 
   it('live encounter pads are combat only', () => {
     const base = summoned({
@@ -141,7 +127,7 @@ describe('playtest10a — live-drive source locks', () => {
     expect(pads.some((p) => /inspect|wait and watch|take a stake|circle's price/i.test(p))).toBe(false);
   });
 
-  it('Silent display is authored stitch, not HERE/ACT/CAST dump', () => {
+  it('Silent display prefers packet stitch; empty stitch falls to receipts', () => {
     const state = summoned({
       openingEstablishment: { pending: [], answers: { name: 'Jax' }, complete: true },
       character: { ...summoned().character, name: 'Jax' },
@@ -151,9 +137,15 @@ describe('playtest10a — live-drive source locks', () => {
     expect(packet.witnesses.some((w) => /circle's price/i.test(w))).toBe(false);
     const turn = composeFreeMudTurn(packet, { silent: true, gold: 0 });
     const body = mudDisplayBody(turn);
-    expect(body).not.toMatch(/^HERE:/m);
-    expect(body).not.toMatch(/^CAST:/m);
-    expect(body.trim().split(/[.!?]/)[0]!.length).toBeGreaterThan(8);
     expect(turn.receiptLines.some((l) => /^HERE:/i.test(l))).toBe(true);
+    if (turn.content.trim()) {
+      expect(body).toBe(turn.content.trim());
+      expect(body).not.toMatch(/^HERE:/m);
+      expect(body).not.toMatch(/^CAST:/m);
+    } else {
+      // No authored Silent line for this verb — receipts are STATUS chrome, not opening hall stitch.
+      expect(body).toBe(turn.receiptLines.join('\n'));
+    }
   });
 });
+

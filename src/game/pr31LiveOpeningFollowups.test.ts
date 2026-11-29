@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
 import { attachOpeningInstance, mintOpeningInstance, type OpeningHookSnapshot } from './openingInstance';
-import { applySuccessfulLiveOpening, shapeOpeningPads, mentionsName, mentionsPlaceName, mockLiveOpeningProse, STORYTELLER_RETRY_MESSAGE, validateOpeningJournalTitle, validateOpeningOptions, writeLiveOpening } from './liveOpening';
-import { proseForSpeech } from './useVoice';
+import { shapeOpeningPads, mentionsName, mentionsPlaceName, mockLiveOpeningProse, STORYTELLER_RETRY_MESSAGE, validateOpeningJournalTitle, writeLiveOpening } from './liveOpening';
 import {
   closeUnbalancedBraces,
   formatLaterTurnNameRail,
@@ -10,7 +9,7 @@ import {
   readOpeningStructuredOutput,
   rewriteOpeningMarkup,
 } from './openingWriterNotes';
-import { ensureSystemReceipt, sanitizeOpeningNarration } from './openingEstablishment';
+import { sanitizeOpeningNarration } from './openingEstablishment';
 import { campaignCanonicalHubNames } from './outdoorHubs';
 import { buildOpeningRequest, formatOpeningRequest } from './openingRequest';
 import type { GameState, Settings } from './types';
@@ -58,92 +57,52 @@ function asJson(state: GameState, prose: string, extras?: { options?: string[]; 
 }
 
 describe('PR31 live-opening follow-ups', () => {
-  it('strips and converts raw <system> tags in the sanitiser; LitRPG uses the later-turn System style', () => {
+  it('brief 28: leak-strip gone — tagged prose fails the contract; clean prose is unchanged', () => {
     const state = game('litrpg');
     const inst = state.openingEstablishment!.instance!;
-    const raw =
+    const tagged =
       `Heat shimmers off ${inst.placeName}. ${inst.cast[0]!.name} is already in motion. ` +
       `<system>Registration pending. Designation required.</system> ` +
       `${inst.cast[1]!.name} has not looked away.`;
-    expect(sanitizeOpeningNarration(raw)).toBe(raw);
-    const rewritten = rewriteOpeningMarkup(raw, 'litrpg');
-    expect(rewritten).toContain('[ SYSTEM ]');
-    expect(rewritten).toContain('Registration pending. Designation required.');
-    expect(rewritten).not.toMatch(/<\/?system/i);
-    const painted = ensureSystemReceipt(state, sanitizeOpeningNarration(raw));
-    expect(painted).toContain('[ SYSTEM ]');
-    expect(painted).not.toMatch(/<\/?system/i);
-    // Tabletop / non-LitRPG keeps the inner sentence but not the tags or registrar chrome.
-    const plain = rewriteOpeningMarkup(raw, 'rpg');
-    expect(plain).toContain('Registration pending. Designation required.');
-    expect(plain).not.toMatch(/<\/?system/i);
-    expect(plain).not.toContain('[ SYSTEM ]');
-    // Unknown tags are stripped, inner text kept; tag-free typographic prose is unchanged.
-    expect(rewriteOpeningMarkup('Hello <foo>bar</foo> there.', 'litrpg')).toMatch(/Hello\s+bar\s+there\./);
+    expect(rewriteOpeningMarkup(tagged, 'litrpg')).toBe(tagged);
+    expect(openingProseLeaksStructuredJson(tagged)).toBe(true);
     const typographic = `“Talk is done,” ${inst.cast[0]!.name} says at ${inst.placeName}.`;
     expect(rewriteOpeningMarkup(typographic, 'litrpg')).toBe(typographic);
+    expect(openingProseLeaksStructuredJson(typographic)).toBe(false);
     expect(sanitizeOpeningNarration(typographic)).toBe(typographic);
-    expect(rewriteOpeningMarkup('The **ash** was already hot.', 'litrpg')).toBe('The ash was already hot.');
-    expect(rewriteOpeningMarkup('__Scarves__ hang by the door.', 'litrpg')).toBe('Scarves hang by the door.');
-    expect(rewriteOpeningMarkup('# The loft is already named.\nThe crew waits.', 'litrpg')).toBe('The loft is already named.\nThe crew waits.');
   });
 
-  it('commits the live Cinderwake-C <system> shape as [ SYSTEM ] text with a clean page and TTS', async () => {
+  it('brief 28: writeLiveOpening fails closed when the writer emits <system> tags (no strip-to-[ SYSTEM ])', async () => {
     const state = game('litrpg');
     const inst = state.openingEstablishment!.instance!;
     const raw =
-      `Heat shimmered off the ash in slow waves along ${inst.placeName}, bending the line of the trail until it looked like the ground itself was breathing. ` +
-      `The newcomer's clothes were wrong for this place — city cotton, a cheap jacket, shoes with no grip — and the **ash** had already worked its way into every seam. ` +
-      `Down the trail, two figures had stopped mid-stride. ${inst.cast[0]!.name} was broad and sun-scorched, a pilgrim's scarf wound loose at the throat, a water skin hanging from one hand. ` +
-      `${inst.cast[1]!.name} crouched low over the road, one palm flat against a print in the ash, and did not look up. ` +
-      `Above the newcomer's head, faint letters turned like a slow clock no one else seemed to notice.\n\n` +
+      `Heat shimmered off the ash in slow waves along ${inst.placeName}. ` +
+      `${inst.cast[0]!.name} was broad and sun-scorched. ${inst.cast[1]!.name} crouched low over the road. ` +
       `<system>Registration pending. Designation required.</system>\n\n` +
-      `The crouched one finally lifted her head. The broad one watched without moving, water still in hand, waiting to see what name would come out of the stranger's mouth. ` +
       `You keep your own kit if you refuse.`;
     expect(openingProseLeaksStructuredJson(raw)).toBe(true);
-    const rewritten = rewriteOpeningMarkup(raw, 'litrpg');
-    expect(rewritten).toContain('[ SYSTEM ]');
-    expect(rewritten).toContain('Registration pending. Designation required.');
-    expect(rewritten).not.toMatch(/<\/?system/i);
-    expect(rewritten).not.toContain('**');
-    expect(openingProseLeaksStructuredJson(rewritten)).toBe(false);
-    const options = [
-      `Walk with ${inst.cast[0]!.name} for water and the pilgrim scarf`,
-      `Stay for ${inst.cast[1]!.name} and look at the prints`,
-      'Keep your own kit and refuse both offers',
-      `Look around ${inst.placeName}`,
-    ];
-    expect(validateOpeningOptions(state, rewritten, options)).toEqual([]);
+    expect(rewriteOpeningMarkup(raw, 'litrpg')).toContain('<system>');
     let calls = 0;
     const result = await writeLiveOpening(state, settings, {
       writer: async () => {
         calls += 1;
-        return asJson(state, raw, { options, journalTitle: `The prints at ${inst.placeName}` });
+        return asJson(state, raw, {
+          options: [
+            `Walk with ${inst.cast[0]!.name} for water and the pilgrim scarf`,
+            `Stay for ${inst.cast[1]!.name} and look at the prints`,
+            'Keep your own kit and refuse both offers',
+            `Look around ${inst.placeName}`,
+          ],
+          journalTitle: `The prints at ${inst.placeName}`,
+        });
       },
     });
     expect(calls).toBe(1);
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.prose).toContain('[ SYSTEM ]');
-    expect(result.prose).toContain('Registration pending. Designation required.');
-    expect(result.prose).not.toMatch(/<\/?[A-Za-z]/);
-    expect(result.prose).not.toContain('**');
-    const page = ensureSystemReceipt(state, sanitizeOpeningNarration(result.prose));
-    expect(openingProseLeaksStructuredJson(page)).toBe(false);
-    expect(page).toContain('[ SYSTEM ]');
-    expect(page).not.toMatch(/<\/?[A-Za-z]/);
-    const committed = applySuccessfulLiveOpening(state, raw, { pads: result.pads, journalTitle: result.journal.title });
-    expect(committed.openingEstablishment?.sceneWritten).toBe(true);
-    const tts = proseForSpeech(page);
-    expect(tts).toContain('Registration pending. Designation required.');
-    expect(tts).toContain(inst.placeName);
-    expect(tts).not.toMatch(/<\/?system/i);
-    expect(tts).not.toMatch(/\[\s*SYSTEM\s*\]/i);
-    expect(tts).not.toContain('<');
-    expect(tts).not.toContain('**');
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toBe(STORYTELLER_RETRY_MESSAGE);
   });
 
-  it('leak gate rejects leftover unclosed tags after rewrite, and writeLiveOpening fails closed if they persist', async () => {
+  it('leak gate rejects leftover unclosed tags, and writeLiveOpening fails closed if they persist', async () => {
     const state = game();
     const inst = state.openingEstablishment!.instance!;
     const leftover =

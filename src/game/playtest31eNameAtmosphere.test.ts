@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
-import { applyOpeningAnswer, extractGivenName } from './openingEstablishment';
+import { applyOpeningAnswer } from './openingEstablishment';
 import { applyErrorRepairs, CURRENT_ERROR_REPAIR_REVISION } from './errorRepairWarden';
 import { applyGovernanceToProse } from './qualityGovernance';
 import { displayAdventurerName, isDeniedPcName, isLockablePcName } from './pcNameAuthority';
@@ -58,15 +58,11 @@ describe('playtest31e — deny-list names + atmosphere delta', () => {
     (token) => {
       expect(isDeniedPcName(token)).toBe(true);
       expect(isLockablePcName(token)).toBe(false);
-      expect(extractGivenName(token)).toBeNull();
-      expect(extractGivenName(`why I'm ${token}`)).toBeNull();
       expect(displayAdventurerName(token)).toBe('Unknown Survivor');
     }
   );
 
-  it('still locks a real given name', () => {
-    expect(extractGivenName('my name is Jax')).toBe('Jax');
-    expect(extractGivenName('Josie')).toBe('Josie');
+  it('a lockable name stays a display name and is not read out of a sentence', () => {
     expect(isLockablePcName('Josie')).toBe(true);
     expect(displayAdventurerName('Josie')).toBe('Josie');
   });
@@ -78,7 +74,7 @@ describe('playtest31e — deny-list names + atmosphere delta', () => {
     );
     expect(result.deferToPlay).toBe(true);
     expect(result.state.character.name).toBe('Unknown Survivor');
-    expect(result.state.openingEstablishment?.pending[0]?.kind).toBe('name');
+    expect(result.state.openingEstablishment?.pending.some((p) => p.kind === 'name')).toBe(false);
     const gmLine = [...result.state.log].reverse().find((e) => e.role === 'gm')?.content ?? '';
     expect(gmLine).not.toMatch(/They are still waiting for a name you will own/i);
   });

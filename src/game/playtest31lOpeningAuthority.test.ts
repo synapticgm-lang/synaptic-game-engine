@@ -27,7 +27,6 @@ import { scrubOfficialPlaceholder } from './narrativeScrub';
 import { narrateAutoFightTemplate, commitAutoFightLedger, isHumanoidEnemyName } from './combatAuthority';
 import { formatFluidProseRailsForPrompt } from './fluidProseRails';
 import { buildMasterPrompt } from './masterPrompt';
-import { stitchOpeningScene } from './openingStitch';
 import { applyCraftLearning, consumeThumbsDownSignal, noteThumbsDownFeedback } from './craftBookCompiler';
 
 function summonedState(): GameState {
@@ -87,7 +86,7 @@ describe('playtest31lOpeningAuthority', () => {
 
   it('stitch-first then continue uses locked scene, not a blank (opening)', () => {
     const state = summonedState();
-    const stitch = stitchOpeningScene(state);
+    const stitch = state.openingEstablishment?.pickedHookFallback ?? '';
     expect(stitch.length).toBeGreaterThan(40);
     const locked: GameState = {
       ...state,

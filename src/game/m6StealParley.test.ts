@@ -285,7 +285,7 @@ describe('M6 mid-visit quest proposal', () => {
       kind: 'side',
       title: 'Fetch the cellar key',
       summary: 'The innkeep needs the spare cellar key from the yard.',
-      genreTags: ['fantasy', 'medieval'],
+      techLevel: 0,
     });
     expect(ok.ok).toBe(true);
     if (ok.ok) {
@@ -298,6 +298,7 @@ describe('M6 mid-visit quest proposal', () => {
       kind: 'quest',
       title: 'Fetch the cellar key',
       summary: 'Repeat of a finished job.',
+      techLevel: 0,
     });
     // Same title already active is not "decided/done" — mark completed then contradict.
     const doneState: GameState = {
@@ -310,6 +311,7 @@ describe('M6 mid-visit quest proposal', () => {
       kind: 'quest',
       title: 'Fetch the cellar key',
       summary: 'Do it again.',
+      techLevel: 0,
     });
     expect(contra2.ok).toBe(false);
     if (!contra2.ok) expect(contra2.reason).toBe('contradiction');
@@ -336,7 +338,7 @@ describe('M6 mid-visit quest proposal', () => {
         title: `Wall errand ${i}`,
         summary: `Side hook ${i} on the west wall.`,
         place: 'West Wall',
-        genreTags: ['fantasy'],
+        techLevel: 0,
       });
       expect(r.ok, !r.ok ? `${r.reason}: ${r.detail}` : 'ok').toBe(true);
       if (r.ok) filled = r.state;
@@ -347,7 +349,7 @@ describe('M6 mid-visit quest proposal', () => {
       title: 'One more wall tale',
       summary: 'Should hit the cap.',
       place: 'West Wall',
-      genreTags: ['fantasy'],
+      techLevel: 0,
     });
     expect(capped.ok).toBe(false);
     if (!capped.ok) expect(capped.reason).toBe('cap');

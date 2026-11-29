@@ -12,7 +12,7 @@ import { openingHookHasTypedData } from '@/data/campaigns/types';
 import { OPENING_HOOK_DECKS } from '@/data/campaigns/openingHookDecks';
 import { resolveActiveCampaignBible } from './campaignSeed';
 import type { CampaignArchetype } from './archetypes';
-import type { EngineMode, GameState, Item, LogEntry, OpeningCardRecord, OpeningEstablishment, OpeningOfferRecord, Settings } from './types';
+import type { EngineMode, GameState, Item, LogEntry, OpeningCardRecord, OpeningOfferRecord, Settings } from './types';
 import { placedPropLabels } from './roomProps';
 import { extractSystemRename, interpretPlayerUtterance, isJunkSetupValue, isSetupRefusal, utteranceIsMessy } from './playerUtterance';
 import { materializeWornClothes } from './wornGear';
@@ -42,7 +42,7 @@ import { hashSeed, hashUnit } from './seededRng';
 import { parsePlayerIntent } from './intentParser';
 import { opensWithChoiceVerb } from './parser';
 import { classifyRoundAction } from './tabletop/roundActionClass';
-import { pickPcDesignation, pickPcGivenName } from './pcNamePicker';
+import { pickPcGivenName } from './pcNamePicker';
 import { openingRiteOwnChips, pinOpeningRiteChip } from './openingRite';
 import { openingChoiceCountOf, rewriteOpeningMarkup } from './openingWriterNotes';
 const GENERIC_NAMES = /^(adventurer|survivor|unknown survivor|hero|wanderer|unknown)$/i;
@@ -172,14 +172,7 @@ function appendOpeningPlayerBubble(log: LogEntry[], turn: number, display: strin
 export function playerGivesOrRefusesName(raw: string): boolean {
   const t = raw.replace(/\s+/g, ' ').trim();
   if (!t) return false;
-  if (/\b(i refuse|i protest|i demand|send me|get me out)\b/i.test(t) && !/\bname\b/i.test(t)) {
-    return false;
-  }
-  if (extractGivenName(t)) return true;
-  if (isNameRefusalUtterance(t)) return true;
-  return /\b(my name is|call me|i(?:'m| am) called|won'?t give|no name|won'?t say (?:my )?name|i (?:will )?not (?:give|say) (?:you )?(?:my )?name|i refuse (?:to )?(?:give|say) (?:my )?name)\b/i.test(
-    t
-  );
+  return isNameRefusalUtterance(t);
 }
 /**
  * In-world demand / protest / send-me-back — play, not a failed name cover.
@@ -200,7 +193,6 @@ export function playerEngagesOpeningCover(raw: string): boolean {
   if (isPlayDemand(t) && !playerGivesOrRefusesName(t)) return false;
   if (isOpeningSetupChipLabel(t)) return true;
   if (/^random\s+(name|designation)\b/i.test(t)) return true;
-  if (extractGivenName(t)) return true;
   if (isSetupRefusal(t)) return true;
   if (/\b(my name is|call me|i(?:'m| am) called|won'?t give|no name|won'?t say (?:my )?name)\b/i.test(t)) {
     return true;
@@ -806,8 +798,7 @@ export function resolveOpeningPrompts(
   else if (engineMode === 'litrpg' || SYSTEM_ARCHETYPES.has(archetype ?? 'ai_random')) prompts = SI_PROMPTS;
   else prompts = FANTASY_PROMPTS;
   const mode = resolveOpeningMode(bible, engineMode);
-  const withName = prompts.some((p) => p.kind === 'name') ? prompts : [NAME_PROMPT, ...prompts];
-  const styled = withName.map((p) => inworldizePrompt(p, bible));
+  const styled = prompts.filter((p) => p.kind !== 'name').map((p) => inworldizePrompt(p, bible));
   if (mode === 'scene') {
     return styled.map((p) => ({ ...p, required: false, style: 'inworld' as const }));
   }
@@ -958,9 +949,11 @@ export function filterOpeningPrompts(
   return prompts.filter((p) => {
     // Kit is sealed — bag exists undeclared; no questionnaire blocking play.
     if (p.kind === 'kit') return false;
+    // The name is written on Character Setup, before turn 1. Chat never asks it.
+    if (p.kind === 'name') return false;
+    if (p.kind === 'location' && isEarthOriginPrompt(p)) return false;
     // Never re-ask a question the start already answered.
     if (knownCoverAnswer(p, answers)) return false;
-    if (p.kind === 'name' && character.name?.trim() && !characterNameIsGeneric(character.name)) return false;
     if (p.kind === 'appearance' && character.appearance?.trim() && !isJunkSetupValue(character.appearance)) {
       return false;
     }
@@ -1083,10 +1076,7 @@ export function isOpeningCoverTurn(state: GameState): boolean {
   const est = state.openingEstablishment;
   if (!est) return false;
   if (est.complete === true) return false;
-  if (isOpeningEstablishmentPending(state)) return true;
-  if (!est.sceneWritten) return false;
-  const name = (est.answers?.name ?? state.character?.name ?? '').trim();
-  return !name || /unknown survivor/i.test(name) || !isLockablePcName(name);
+  return isOpeningEstablishmentPending(state);
 }
 /** Last typed player line from the log. */
 export function lastPlayerLine(state: { log?: Array<{ role?: string; content?: string }> }): string {
@@ -1125,7 +1115,7 @@ export function isOpeningNameGiveLine(raw: string): boolean {
   if (hallTalkAsksWho(t) || hallTalkAsksWant(t) || hallTalkAsksWhere(t) || hallTalkAsksRefuse(t)) {
     return false;
   }
-  return !!extractGivenName(t);
+  return false;
 }
 export function hallTalkAsksWant(raw: string): boolean {
   const t = raw ?? '';
@@ -1219,18 +1209,10 @@ export function isCoverShapedPlayerLine(raw: string): boolean {
   );
 }
 /** Name lock plus a real question — leftover ask stays on this turn. */
+/** Chat does not give a name. The sheet already has one from Character Setup. */
 export function playerGaveNameAndAskedMore(raw: string): boolean {
-  const act = (raw ?? '').replace(/\s+/g, ' ').trim();
-  if (!extractGivenName(act)) return false;
-  return (
-    hallTalkAsksWho(act)
-    || hallTalkAsksWant(act)
-    || hallTalkAsksRefuse(act)
-    || hallTalkAsksStayLeave(act)
-    || hallTalkAsksWhere(act)
-    || hallTalkAsksPanel(act)
-    || playerAskedWhyPulled(act)
-  );
+  void raw;
+  return false;
 }
 /** Hall Q&A — where / who / panel / name — not travel or a fight. */
 export function isHallTalkPlayerLine(raw: string): boolean {
@@ -1309,41 +1291,11 @@ export function lineNamesOtherNpc(state: GameState, line: string): boolean {
     return low.includes(name);
   });
 }
+/** Hall stitch is gone. After setup, every line is play for the writer. */
 export function shouldStitchOpeningContinue(state: GameState, playerInput?: string): boolean {
-  if (state.activeEncounter && !shouldStarveCombatPadsOnCover(state)) return false;
-  const sceneWritten = state.openingEstablishment?.sceneWritten === true;
-  const nameLocked = !!lockedOpeningPcName(state);
-  const line = playerInput ?? lastPlayerLine(state);
-  const coverOpen = isOpeningEstablishmentPending(state) || isOpeningCoverTurn(state);
-  // Unlocked-name covers still stitch locally. After a lock, cover-continue is not page-1.
-  if (coverOpen && !nameLocked) return true;
-  // 29z7 — after page 1 the writer answers every hall line (who / want / refuse / already asked) from
-  // the talk envelope's card facts and sheets. A stitch never speaks for a person.
-  if (sceneWritten) return false;
-  if (coverOpen) return true;
-  if (asksOpeningCardNoun(state, line) || isOpeningCardActLine(line)) return true;
-  if (
-    isKitOrCarryInspect(line)
-    && !hallTalkAsksWant(line)
-    && !hallTalkAsksWho(line)
-    && !hallTalkAsksRefuse(line)
-    && !playerAskedWhyPulled(line)
-  ) {
-    return false;
-  }
-  if (!isHallTalkPlayerLine(line)) return false;
-  if (hallTalkAsksPanel(line) && !isLitrpgSystemPanelMode(state)) {
-    const onlyPanel =
-      !hallTalkAsksWho(line)
-      && !hallTalkAsksWant(line)
-      && !hallTalkAsksWhere(line)
-      && !hallTalkAsksRefuse(line)
-      && !hallTalkAsksStayLeave(line)
-      && !playerAskedWhyPulled(line);
-    if (onlyPanel) return false;
-  }
-  if (countSameHallTopicRepeats(state, line) >= 3) return false;
-  return true;
+  void state;
+  void playerInput;
+  return false;
 }
 /** After page 1, live / Fate must call the writer. Premade continue is last-resort only. */
 export function storyBeatWriterPath(
@@ -1793,7 +1745,8 @@ export function offerRecordFromTypedData(
  * @deprecated English offer parsing is deleted (brief 02). Always returns undefined.
  * Callers must use offerRecordFromTypedData / the save's card.offer.
  */
-export function compileOpeningOffer(_blob: string | undefined): OpeningOfferRecord | undefined {
+export function compileOpeningOffer(blob: string | undefined): OpeningOfferRecord | undefined {
+  void blob;
   return undefined;
 }
 /** This save's opening offer: the card record, healed from minted item notes when present. */
@@ -2265,7 +2218,9 @@ export function pinOpenRiteChips(state: GameState, pads: string[]): string[] {
 export function openingQuestionChips(state: GameState): string[] | null {
   if (!isOpeningEstablishmentPending(state) && !isOpeningCoverTurn(state)) return null;
   const pending = state.openingEstablishment?.pending ?? [];
-  return establishmentChoices(pending.length ? pending : [NAME_PROMPT], state);
+  const questions = pending.filter((p) => p.kind !== 'name');
+  if (!questions.length) return null;
+  return establishmentChoices(questions, state);
 }
 /** Cover-beat chips — never hub travel. A pending question gets its own answers (mode pad size). */
 export function coverContinuePads(state: GameState, opts: { pinRite?: boolean } = {}): string[] {
@@ -2297,7 +2252,7 @@ export function coverContinuePads(state: GameState, opts: { pinRite?: boolean } 
   ) {
     return finish(withOfferPads(state, liveCoverPads(state, coverLookPads(state))));
   }
-  return finish(['Give your name', 'Refuse to give a name']);
+  return finish(withOfferPads(state, liveCoverPads(state, coverLookPads(state))));
 }
 /** The open card offer's accept / refuse chips lead; the cover pads fill the rest to the mode count. */
 function withOfferPads(state: GameState, pads: string[]): string[] {
@@ -2373,9 +2328,6 @@ const NAME_STOP = new Set([
   'human', 'elf', 'dwarf', 'halfling', 'orc', 'beast', 'goblin', 'here', 'there', 'man',
   'guess', 'idk', 'dunno',
 ]);
-const SPECIES_WORDS = new Set([
-  'human', 'elf', 'dwarf', 'halfling', 'orc', 'beast', 'goblin', 'tiefling', 'dragonborn',
-]);
 function isNameRefusalUtterance(raw: string): boolean {
   const t = (raw ?? '').replace(/\s+/g, ' ').trim();
   if (!t) return false;
@@ -2387,50 +2339,12 @@ function isNameRefusalUtterance(raw: string): boolean {
     || /\bi(?:'m| am) not (?:telling|saying|giving)\b/i.test(t)
   );
 }
-function titleName(raw: string): string {
-  return raw
-    .split(/[\s-]+/)
-    .filter(Boolean)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-    .join(' ');
-}
 function titlePlace(raw: string): string {
   return raw
     .split(/[\s,]+/)
     .filter(Boolean)
     .map((w) => (w.length <= 3 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()))
     .join(' ');
-}
-function acceptHarvestedNameToken(token: string | undefined): string | null {
-  const t = token?.trim();
-  if (!t) return null;
-  const key = t.toLowerCase();
-  if (NAME_STOP.has(key) || SPECIES_WORDS.has(key) || isDeniedPcName(t)) return null;
-  if (!isLockablePcName(titleName(t))) return null;
-  return titleName(t);
-}
-/** Pronouns and joiners that belong to an action line, never to a name ("Follow Him", "Pat Yourself Down"). */
-const ACTION_FUNCTION_WORD = /^(?:to|toward|towards|and|your|yourself|else|something|him|her|them|me|it)$/i;
-/**
- * A whole name as written ("Max Doyle", "Brindle of the Long Grass"): kept when it is already lockable and
- * name-shaped, and the engine does not read the line as an action ("Walk North", "Read the Panel").
- */
-export function fullNameAsWritten(text: string): string | null {
-  const t = text.replace(/\s+/g, ' ').trim();
-  if (!isLockablePcName(t)) return null;
-  const words = t.split(' ');
-  if (words.length < 2 || words.length > 6) return null;
-  const [first, ...rest] = words;
-  if (!/^[A-Z]/.test(first!) || !acceptHarvestedNameToken(first)) return null;
-  const nameWord = (w: string) =>
-    /^[A-Z][A-Za-z'-]*$/.test(w) && !NAME_STOP.has(w.toLowerCase()) && !ACTION_FUNCTION_WORD.test(w);
-  // "the" only inside "of the"; "of" never last.
-  const joinerOk = (w: string, i: number) =>
-    (w === 'of' && i < rest.length - 1) || (w === 'the' && rest[i - 1] === 'of');
-  if (!rest.every((w, i) => nameWord(w) || joinerOk(w, i))) return null;
-  if (!/^[A-Z]/.test(rest[rest.length - 1]!)) return null;
-  if (readsAsPlay(t) || isOpeningSetupChipLabel(t)) return null;
-  return t;
 }
 /** The engine's own action readers: a typed move, look, talk, use, hide or status check is play, not a name. */
 function readsAsPlay(text: string): boolean {
@@ -2442,33 +2356,6 @@ function readsAsPlay(text: string): boolean {
     || isSystemStatusChip(t)
     || isLookAroundAction(t)
   );
-}
-/** "Call me Run" / "my name is Run": the name came from a framed give, not the whole line. */
-function isFramedNameGive(text: string): boolean {
-  const t = text.replace(/\s+/g, ' ').trim();
-  const given = extractGivenName(t);
-  return !!given && given.toLowerCase() !== t.toLowerCase();
-}
-/** Pull a real given name out of chat, not the whole sentence. */
-export function extractGivenName(raw: string): string | null {
-  const text = raw.replace(/\s+/g, ' ').trim();
-  if (!text || isNameRefusalUtterance(text)) return null;
-  const patterns = [
-    /\bit(?:'s|s|\s+is)\s+([A-Za-z][A-Za-z'-]{1,20})\b/i,
-    /\bmy\s+name\s+is\s+([A-Za-z][A-Za-z'-]{1,20})\b/i,
-    /\bcall\s+me\s+([A-Za-z][A-Za-z'-]{1,20})\b/i,
-    /\bname[:\s]+([A-Za-z][A-Za-z'-]{1,20})\b/i,
-    /\bi guess(?: it'?s)?\s+([A-Za-z][A-Za-z'-]{1,20})\b/i,
-    /\b([A-Za-z][A-Za-z'-]{1,20})\s+i guess\b/i,
-    /\bi(?:'m|m|\s+am)\s+([A-Za-z][A-Za-z'-]{1,20})\b/i,
-  ];
-  for (const re of patterns) {
-    const m = text.match(re);
-    const accepted = acceptHarvestedNameToken(m?.[1]);
-    if (accepted) return accepted;
-  }
-  const lonely = text.match(/^([A-Za-z][A-Za-z'-]{1,20})$/);
-  return acceptHarvestedNameToken(lonely?.[1]);
 }
 /** Name / species write when the field is empty — ignores the cover chip queue. */
 export function openingNameIsUnlocked(state: GameState): boolean {
@@ -2488,6 +2375,12 @@ export function lockedOpeningPcName(state: GameState): string | null {
   ).trim();
   if (!n || /unknown survivor/i.test(n) || !isLockablePcName(n)) return null;
   return n;
+}
+/** Paper-doll look when Character Setup left appearance empty. */
+export function ensureStarterLookCharacter<T extends GameState['character']>(character: T): T {
+  const appearance = character.appearance?.trim();
+  if (appearance && !/^(unknown|n\/a|none|tbd)$/i.test(appearance)) return character;
+  return { ...character, appearance: 'everyday street clothes' };
 }
 /** Blue-panel / System window chips and hall-talk — LitRPG only. */
 export function isLitrpgSystemPanelMode(state: Pick<GameState, 'engineMode'>): boolean {
@@ -2771,15 +2664,6 @@ export function applyLedgerDeficit(state: GameState, rawInput: string): GameStat
   const answers = { ...est.answers };
   let character = state.character;
   let changed = false;
-  // A bare action ("Run", "Hide") is play, never a healed name; a framed give ("Call me Run") still is.
-  if (openingNameIsUnlocked(state) && (isFramedNameGive(answer) || !readsAsPlay(answer))) {
-    const harvested = extractGivenName(answer);
-    if (harvested) {
-      answers.name = harvested;
-      character = { ...character, name: harvested.slice(0, 40) };
-      changed = true;
-    }
-  }
   if (openingSpeciesIsUnlocked(state)) {
     const folk = extractSpecies(answer);
     if (folk) {
@@ -2904,7 +2788,7 @@ function harvestUtterance(raw: string): {
   askedWhere: boolean;
 } {
   return {
-    name: isKitOrCarryInspect(raw) ? null : extractGivenName(raw),
+    name: null,
     location: extractLocation(raw),
     appearance: extractAppearance(raw),
     kit: extractKit(raw),
@@ -2924,18 +2808,15 @@ function fieldForKind(kind: OpeningPrompt['kind'], harvest: ReturnType<typeof ha
 }
 /** Current field takes a normal sentence if it is not only a meta question. */
 function acceptCurrentField(kind: OpeningPrompt['kind'], raw: string, state?: GameState): string | null {
+  if (kind === 'name') return null;
   if (isMetaOnly(raw) || isSetupRefusal(raw)) return null;
-  if (kind === 'name' && isLocationishOpeningUtterance(raw) && !extractGivenName(raw)) return null;
-  if (kind === 'name' && !isOpeningSetupChipLabel(raw) && !isFramedNameGive(raw) && readsAsPlay(raw)) return null;
   const harvested = fieldForKind(kind, harvestUtterance(raw));
   if (harvested) {
-    if (kind === 'name' && isLocationishOpeningUtterance(harvested) && !extractGivenName(harvested)) return null;
     if (kind === 'location' && state && isUnusablePlace(harvested, state)) return null;
     return harvested;
   }
   const cleaned = stripPlayerVoice(stripConfusion(raw));
   if (!cleaned || cleaned.length < 2) return null;
-  if (kind === 'name') return extractGivenName(cleaned) ?? fullNameAsWritten(cleaned);
   if (kind === 'location') {
     if (isRandomPlaceRequest(raw) || isRandomPlaceRequest(cleaned)) {
       return state ? pickPlaceForCampaign(state) : pickEarthPlace();
@@ -2980,8 +2861,7 @@ export function sanitizeOpeningAnswer(
       .trim();
   }
   if (kind === 'name') {
-    const name = sanitizePcName(extractGivenName(raw) ?? extractGivenName(text) ?? fullNameAsWritten(text));
-    return { text: (name ?? '').slice(0, 40), cheated, mundaneNames: [] };
+    return { text: '', cheated, mundaneNames: [] };
   }
   if (kind === 'location') {
     if (isRandomPlaceRequest(raw)) return { text: '', cheated, mundaneNames: [] };
@@ -3241,18 +3121,10 @@ export async function applyOpeningAnswer(
       declined.push('appearance');
     }
   }
-  if (/^random\s+(name|designation)\b/i.test(answer) || /^use a random (name|designation)\b/i.test(answer)) {
-    harvest.name = harvest.name ?? pickPcDesignation(state);
-  }
   const currentKind = est.pending[0]?.kind;
-  // On the name cover a typed whole name ("Max Doyle") is the answer as written.
-  if (currentKind === 'name' && !harvest.name) harvest.name = fullNameAsWritten(answer);
-  // A bare action typed at the name cover ("Run", "Hide") is play; only a framed give keeps it as a name.
   const bareActionOnName =
     currentKind === 'name'
     && !isOpeningSetupChipLabel(answer)
-    && !/^random\s+(name|designation)\b/i.test(answer)
-    && !isFramedNameGive(answer)
     && readsAsPlay(answer);
   if (bareActionOnName) harvest.name = null;
   // The question's own answer chip is the place as written ("A frontier hold or road inn").
@@ -3263,8 +3135,7 @@ export async function applyOpeningAnswer(
   if (chosenPlaceChip && !harvest.location) harvest.location = chosenPlaceChip;
   const locationTalkOnName =
     currentKind === 'name'
-    && isLocationishOpeningUtterance(answer)
-    && !extractGivenName(answer);
+    && isLocationishOpeningUtterance(answer);
   if (locationTalkOnName) {
     harvest.name = null;
   }
@@ -3281,7 +3152,7 @@ export async function applyOpeningAnswer(
       ? pickPlaceForCampaign(state)
       : null;
   }
-  if (currentKind === 'name' && harvest.name && isLocationishOpeningUtterance(harvest.name) && !extractGivenName(harvest.name)) {
+  if (currentKind === 'name' && harvest.name && isLocationishOpeningUtterance(harvest.name)) {
     harvest.name = null;
   }
   const acceptsCover =
@@ -3316,11 +3187,6 @@ export async function applyOpeningAnswer(
   if (currentKind && !fieldForKind(currentKind, harvest) && !isMetaOnly(answer) && !locationTalkOnName) {
     const accepted = acceptCurrentField(currentKind, answer, state);
     if (accepted) {
-      if (currentKind === 'name') {
-        if (!isLocationishOpeningUtterance(accepted) || extractGivenName(accepted)) {
-          harvest.name = extractGivenName(accepted) ?? accepted;
-        }
-      }
       if (currentKind === 'location') harvest.location = accepted;
       if (currentKind === 'appearance') harvest.appearance = accepted;
       if (currentKind === 'kit') harvest.kit = accepted;
@@ -3347,13 +3213,6 @@ export async function applyOpeningAnswer(
       settings,
       forceModel: !!(currentKind && !fieldForKind(currentKind, harvest)),
     });
-    const readNameRaw = read.answers.name && extractGivenName(read.answers.name)
-      ? extractGivenName(read.answers.name)
-      : read.answers.name && !isLocationishOpeningUtterance(read.answers.name)
-        ? read.answers.name
-        : null;
-    const readName = sanitizePcName(readNameRaw);
-    harvest.name = harvest.name ?? readName;
     harvest.location = harvest.location ?? read.answers.location;
     harvest.appearance = harvest.appearance ?? read.answers.appearance;
     harvest.kit = harvest.kit ?? read.answers.kit;
@@ -3361,10 +3220,6 @@ export async function applyOpeningAnswer(
     harvest.askedWho = harvest.askedWho || read.askedWho;
     harvest.askedWhat = harvest.askedWhat || read.askedWhat;
     if (currentKind && !fieldForKind(currentKind, harvest) && read.meaning && !read.questionOnly && !isJunkSetupValue(read.meaning)) {
-      if (currentKind === 'name') {
-        const named = sanitizePcName(extractGivenName(read.meaning));
-        if (named) harvest.name = harvest.name ?? named;
-      }
       if (currentKind === 'location' && !isOpeningSetupChipLabel(read.meaning)) {
         harvest.location = harvest.location ?? read.meaning;
       }
@@ -3394,7 +3249,7 @@ export async function applyOpeningAnswer(
     if (typed.split(/\s+/).length <= 12 && !isUnusablePlace(typed, state)) harvest.location = typed;
   }
   if (currentKind === 'name' && harvest.name && (isLocationishOpeningUtterance(harvest.name) || isOpeningSetupChipLabel(harvest.name))) {
-    harvest.name = extractGivenName(harvest.name);
+    harvest.name = null;
   }
   if (harvest.name && !isLockablePcName(harvest.name)) harvest.name = null;
   if (

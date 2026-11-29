@@ -2,13 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { OpeningPrompt } from '@/data/campaigns/types';
 import { RACE_NAME_BANKS, type RaceNameKey } from '@/data/raceNameBanks';
 import { createInitialState } from './defaults';
-import { applyLedgerDeficit, applyOpeningAnswer, establishmentChoices, extractGivenName } from './openingEstablishment';
+import { applyLedgerDeficit, applyOpeningAnswer } from './openingEstablishment';
 import { isDeniedPcName, isLockablePcName } from './pcNameAuthority';
 import { pcNameRaceKey, pickPcDesignation, pickPcGivenName } from './pcNamePicker';
-import { formatEstablishedOpeningScene, formatPcNameClashRail, formatPlayerPronounRail, personalNameTokens } from './openingWriterNotes';
-import { pcPov } from './narrativePov';
+import { formatEstablishedOpeningScene, formatPcNameClashRail, personalNameTokens } from './openingWriterNotes';
 import { isNameTitleWord } from './personNames';
-import { fullNameAsWritten, sanitizeOpeningAnswer } from './openingEstablishment';
+import { sanitizeOpeningAnswer } from './openingEstablishment';
 import { newGameState } from './newGameTestState';
 import type { GameState } from './types';
 
@@ -48,7 +47,6 @@ describe('per-race PC name bank', () => {
       for (const n of bank.given) {
         expect(isLockablePcName(n), n).toBe(true);
         expect(isDeniedPcName(n), n).toBe(false);
-        expect(extractGivenName(n), n).toBe(n);
       }
       for (const s of bank.surnames) expect(isLockablePcName(`${bank.given[0]} ${s}`), s).toBe(true);
     }
@@ -100,16 +98,7 @@ describe('per-race PC name bank', () => {
     }
   });
 
-  it('the name button on a cold SI cover is the seeded modern pick', () => {
-    const state = cover('system-integration', 'si-7');
-    const chips = establishmentChoices(NAME_ONLY, state);
-    expect(chips.slice(0, 3)).toEqual(['Give your name', 'Refuse to give a name', 'Random designation']);
-    expect(chips).toHaveLength(4);
-    expect(chips[3]).toBe(pickPcGivenName(state));
-    expect(RACE_NAME_BANKS.modern.given).toContain(chips[3]);
-  });
-
-  it('Random designation uses its own seed salt, not the name-chip button salt', () => {
+  it('the name button salt and the designation salt are different picks', () => {
     let differed = false;
     for (let i = 0; i < 40; i++) {
       const state = cover('system-integration', `si-desig-salt-${i}`);
@@ -121,20 +110,26 @@ describe('per-race PC name bank', () => {
     expect(differed).toBe(true);
   });
 
-  it('Random designation sets a full name from the bank; a typed name is never replaced', async () => {
+  it('a designation is a bank given name plus surname', () => {
     const state = cover('system-integration', 'si-9');
     const want = pickPcDesignation(state);
     const [given, ...rest] = want.split(' ');
     expect(RACE_NAME_BANKS.modern.given).toContain(given);
     expect(RACE_NAME_BANKS.modern.surnames).toContain(rest.join(' '));
+  });
+
+  it('chat does not lock a typed name or a random-designation chip', async () => {
+    const state = cover('system-integration', 'si-9');
     const { state: after } = await applyOpeningAnswer(state, 'Random designation');
-    expect(after.openingEstablishment?.answers?.name).toBe(want);
-    expect(after.openingEstablishment?.pending?.some((p) => p.kind === 'name')).toBe(false);
-    expect(after.character.name).toBe(want);
-    expect(pcPov(after.character).name).toBe(want);
-    expect(formatPlayerPronounRail(after)).toContain(`${want}'s gender is not given`);
-    const { state: typed } = await applyOpeningAnswer(cover('system-integration', 'si-9'), 'Mara');
-    expect(typed.openingEstablishment?.answers?.name).toBe('Mara');
+    expect(after.character.name).toBe('Unknown Survivor');
+    expect(after.openingEstablishment?.answers?.name).toBeUndefined();
+    const { state: typed } = await applyOpeningAnswer(cover('system-integration', 'si-4'), 'Max Doyle');
+    expect(typed.character.name).toBe('Unknown Survivor');
+    expect(typed.openingEstablishment?.answers?.name).toBeUndefined();
+    for (const line of ['Walk North', 'Read the Panel', 'Talk To Rosel', 'Call me Run', 'my name is Run', 'Mara']) {
+      const { state: next } = await applyOpeningAnswer(cover('system-integration', 'si-4'), line);
+      expect(next.character.name, line).toBe('Unknown Survivor');
+    }
   });
 
   it('a player name shared with a story NPC tells the writer they are different people', () => {
@@ -169,74 +164,13 @@ describe('per-race PC name bank', () => {
     expect(formatPcNameClashRail(withPc('Ysolde'))).toBe('');
   });
 
-  const ACTION_LINES = [
-    'Read the Panel', 'Search the Area', 'Climb the Wall', 'Use the Knife', 'Walk North', 'Open Door', 'Go West',
-    'Follow Him', 'Check Status', 'Say Something', 'Talk To Rosel', 'Travel Toward Cracked Street', 'Check Your Level',
-    'Pat Yourself Down', 'Do Something Else', 'Look Around', 'Run To The Door',
-  ];
-
-  it('action lines are never a full name; every bank designation is', () => {
-    for (const line of ACTION_LINES) expect(fullNameAsWritten(line), line).toBeNull();
-    for (const ok of ['Max Doyle', 'Brindle of the Long Grass', 'Teasel of the Ash Hollow']) expect(fullNameAsWritten(ok)).toBe(ok);
-    for (const bank of Object.values(RACE_NAME_BANKS)) {
-      for (const g of bank.given) for (const sur of bank.surnames) expect(fullNameAsWritten(`${g} ${sur}`)).toBe(`${g} ${sur}`);
-    }
-  });
-
-  it('typing a full name on the name cover locks it; typed actions do not', async () => {
-    const { state: typed } = await applyOpeningAnswer(cover('system-integration', 'si-4'), 'Max Doyle');
-    expect(typed.character.name).toBe('Max Doyle');
-    expect(typed.openingEstablishment?.answers?.name).toBe('Max Doyle');
-    for (const line of ['Walk North', 'Read the Panel', 'Talk To Rosel']) {
-      const { state: after } = await applyOpeningAnswer(cover('system-integration', 'si-4'), line);
-      expect(after.character.name, line).toBe('Unknown Survivor');
-      expect(after.openingEstablishment?.answers?.name, line).toBeFalsy();
-    }
-  });
-
-  it('a bare action typed at the name cover is play, not a name; framed gives and real names still lock', async () => {
-    for (const line of ['Run', 'Open', 'Search', 'Hide', 'Duck']) {
-      const r = await applyOpeningAnswer(cover('system-integration', 'si-5'), line);
-      expect(r.state.character.name, line).toBe('Unknown Survivor');
-      expect(r.deferToPlay, line).toBe(true);
-      expect(r.state.openingEstablishment?.pending?.[0]?.kind, line).toBe('name');
-    }
-    for (const [line, want] of [['Call me Run', 'Run'], ['my name is Run', 'Run'], ['Mara', 'Mara'], ['Kai', 'Kai'], ['Max Doyle', 'Max Doyle']]) {
-      const r = await applyOpeningAnswer(cover('system-integration', 'si-5'), line);
-      expect(r.state.character.name, line).toBe(want);
-    }
-    for (const bank of Object.values(RACE_NAME_BANKS)) {
-      for (const n of bank.given) {
-        const r = await applyOpeningAnswer(cover('system-integration', 'si-5'), n);
-        expect(r.state.character.name, n).toBe(n);
-      }
-    }
-  });
-
-  it('the ledger name heal never takes a bare action as the name', async () => {
+  it('the ledger never takes a name out of chat', () => {
     const complete = (seed: string): GameState => {
       const c = cover('system-integration', seed);
       return { ...c, openingEstablishment: { ...c.openingEstablishment!, pending: [], complete: true } };
     };
-    // (a) Opening complete, name still unlocked.
-    for (const line of ['Run', 'Hide']) {
-      const r = await applyOpeningAnswer(complete('led-1'), line);
-      expect(r.state.character.name, line).toBe('Unknown Survivor');
-      expect(applyLedgerDeficit(complete('led-1'), line).character.name, line).toBe('Unknown Survivor');
-    }
-    for (const [line, want] of [['Mara', 'Mara'], ['Call me Run', 'Run'], ['My name is Jax.', 'Jax']]) {
-      expect(applyLedgerDeficit(complete('led-2'), line).character.name, line).toBe(want);
-    }
-    // (b) Name cover pending before page 1 is written.
-    const unwritten = (): GameState => {
-      const c = cover('system-integration', 'led-3');
-      return { ...c, openingEstablishment: { ...c.openingEstablishment!, sceneWritten: false } };
-    };
-    for (const line of ['Run', 'Hide']) {
-      const r = await applyOpeningAnswer(unwritten(), line);
-      expect(r.state.character.name, line).toBe('Unknown Survivor');
-      expect(r.state.openingEstablishment?.answers?.name, line).toBeFalsy();
-      expect(r.state.openingEstablishment?.pending?.some((p) => p.kind === 'name'), line).toBe(true);
+    for (const line of ['Run', 'Hide', 'Mara', 'Call me Run', 'My name is Jax.', 'Max Doyle']) {
+      expect(applyLedgerDeficit(complete('led-2'), line).character.name, line).toBe('Unknown Survivor');
     }
   });
 
@@ -245,12 +179,10 @@ describe('per-race PC name bank', () => {
     expect(personalNameTokens('Dr Yusuf Okafor')).toEqual(['yusuf', 'okafor']);
   });
 
-  it('a typed full name is kept whole; a typed sentence is not a name', () => {
-    expect(sanitizeOpeningAnswer('name', 'Max Doyle').text).toBe('Max Doyle');
-    expect(sanitizeOpeningAnswer('name', 'Brindle of the Long Grass').text).toBe('Brindle of the Long Grass');
-    expect(sanitizeOpeningAnswer('name', 'my name is Mara').text).toBe('Mara');
+  it('a typed sentence is not stored as a name', () => {
+    expect(sanitizeOpeningAnswer('name', 'Max Doyle').text).toBe('');
+    expect(sanitizeOpeningAnswer('name', 'my name is Mara').text).toBe('');
     expect(sanitizeOpeningAnswer('name', 'what is this place').text).toBe('');
-    expect(sanitizeOpeningAnswer('name', 'I refuse').text).toBe('');
   });
 
   it('the established scene line is campaign-neutral (no Registration on every campaign)', () => {

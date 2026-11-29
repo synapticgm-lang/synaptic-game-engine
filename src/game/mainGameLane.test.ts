@@ -60,7 +60,7 @@ describe('main game lane', () => {
       kind: 'side',
       title: 'Learn the radio',
       summary: 'Learn how the radio works.',
-      genreTags: ['medieval'],
+      techLevel: 3,
     });
     expect(radio.ok).toBe(false);
     if (!radio.ok) expect(radio.reason).toBe('genre');

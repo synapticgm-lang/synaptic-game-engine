@@ -63,6 +63,7 @@ import { actionVerb, objectWords, stemHit } from './chipRules';
 import { checkPlayCrimes, openingRestatesPlayerAct } from './turnCheck';
 import { chipAddressee, mentionsName, peopleHere } from './chipLegality';
 import { isCrowdFillerToken } from './chromeAuthority';
+import { proseBreaksWriterContract, validateWriterOutput, type WriterQuestProposal } from './writerContract';
 const DROPPED_ROLL_PROBLEM = 'The engine rolled hits on you this round: show each hit that landed.';
 export type WriterDraft = {
   prose: string;
@@ -72,6 +73,8 @@ export type WriterDraft = {
   speech?: SpokenLine[];
   /** Lines the token line gate dropped; they go into the turn's one repair request. */
   dropped?: DroppedLine[];
+  /** Typed side-job proposals from the writer contract (never the main quest). */
+  proposals?: WriterQuestProposal[];
 };
 export type WriterTurnOutcome = 'accepted' | 'empty';
 export type WriterTurnResult = WriterDraft & {
@@ -114,6 +117,11 @@ export type DraftCheck = {
 /** Render a raw writer reply (token JSON or plain text) to player prose; '' when nothing usable. */
 export function renderWriterDraft(raw: string, state: GameState, packet?: CompletedEventPacket): WriterDraft {
   if (!raw?.trim()) return { prose: '', path: 'last-resort' };
+  // Brief 28 — one contract validator before accept; tags fail (no leak-strip).
+  const contract = validateWriterOutput(raw, 'token_prose');
+  if (!contract.ok && contract.issues.includes('prose-contract-break')) {
+    return { prose: '', path: 'last-resort' };
+  }
   const accepted = acceptTokenOrLedgerStory(raw, state, packet, {
     lenient: true,
     noLedgerFallback: true,
@@ -122,9 +130,20 @@ export function renderWriterDraft(raw: string, state: GameState, packet?: Comple
   if (!stripChoiceList(stripActionTags(prose)).trim() || !isCompleteStoryPage(prose)) {
     return { prose: '', path: accepted.path };
   }
+  if (proseBreaksWriterContract(prose)) {
+    return { prose: '', path: accepted.path };
+  }
   const { refs, speech, dropped } = accepted;
   const stamped = stampSpeechQuoteIds(speech, state.turn ?? 0);
-  return { prose, path: accepted.path, refs, ...(stamped ? { speech: stamped } : {}), ...(dropped ? { dropped } : {}) };
+  const proposals = contract.proposals;
+  return {
+    prose,
+    path: accepted.path,
+    refs,
+    ...(stamped ? { speech: stamped } : {}),
+    ...(dropped ? { dropped } : {}),
+    ...(proposals?.length ? { proposals } : {}),
+  };
 }
 
 /** Present speakers with ledger ids for unauthorized-speech strip (brief 26). */

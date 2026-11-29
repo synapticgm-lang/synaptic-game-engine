@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { X, Sparkles, Wand2, BookOpen, Palette, ChevronRight, ChevronLeft, Dices, ScrollText, Cpu, GitFork, UserRound } from 'lucide-react';
+import { X, Sparkles, Wand2, BookOpen, Palette, ChevronRight, ChevronLeft, Dices, ScrollText, Cpu, GitFork } from 'lucide-react';
 import type { ContentMode, EngineMode, GmStrictness, ArtStylePreset, ComicLayoutMode, ComicReadingDirection, SessionZero, Settings } from '@/game/types';
 import { ART_STYLE_PRESETS } from '@/game/types';
 import { SessionZeroPanel, type SessionZeroDraft } from './SessionZeroPanel';
@@ -7,6 +7,7 @@ import { getArchetypeOptions, getDefaultArchetype, type CampaignArchetype } from
 import {
   campaignAgeChip,
   formatCampaignStoryName,
+  getCampaignBibleById,
   getCampaignBiblesByEngineMode,
   getCampaignBlurb,
   type CampaignBible,
@@ -30,7 +31,15 @@ import {
   applyUsualSelfToCharacter,
   hasPersonaPrefs,
   loadPlayerProfile,
+  strictnessFromDifficulty,
 } from '@/game/playerProfile';
+import {
+  CharacterSetupPage,
+  labelWizardSteps,
+  newGameProgressSteps,
+  quickStartCharacterAnswers,
+  type CharacterSetupAnswers,
+} from './SetupScreen';
 import {
   DEFAULT_LITRPG_SYSTEM_PERSONALITY,
   DEFAULT_PYOA_GM_PERSONALITY,
@@ -80,6 +89,8 @@ interface Props {
     sessionZero?: SessionZero | null,
   ) => void;
   onClose: () => void;
+  /** GM Library pick: open Quick Start already on this bible. */
+  initialBibleId?: string;
   /** Tabletop session zero edits the table rules in Settings. */
   settings?: Settings;
   onSettingsChange?: (next: Settings) => void;
@@ -87,7 +98,7 @@ interface Props {
 
 type PathKind = 'premade' | 'custom';
 type CustomDepth = 'simple' | 'expert';
-type WizardStep = 'path' | 'customDepth' | 'system' | 'presentation' | 'character' | 'persona';
+type WizardStep = 'path' | 'customDepth' | 'system' | 'presentation' | 'character';
 
 const ENGINE_MODE_CARDS: Array<{
   value: EngineMode;
@@ -121,28 +132,23 @@ const ENGINE_MODE_CARDS: Array<{
   },
 ];
 
-const STEP_LABELS: Record<WizardStep, string> = {
-  path: 'Begin New Journey',
-  customDepth: 'Custom Setup',
-  system: '1 · Game System',
-  presentation: '2 · Presentation',
-  character: '3 · Character / World',
-  persona: 'Use usual self?',
-};
-
-export function NewGameModal({ contentMode, onStart, onClose, settings, onSettingsChange }: Props) {
+export function NewGameModal({ contentMode, onStart, onClose, settings, onSettingsChange, initialBibleId }: Props) {
+  const bootBible = initialBibleId ? getCampaignBibleById(initialBibleId) : undefined;
   const [sessionZeroDraft, setSessionZeroDraft] = useState<SessionZeroDraft>({ lines: '', veils: '', sheetId: null });
   const sessionZero = (): SessionZero | null =>
     engineMode === 'dnd'
       ? { lines: sessionZeroDraft.lines.split('\n'), veils: sessionZeroDraft.veils.split('\n'), sheetId: sessionZeroDraft.sheetId }
       : null;
-  const [path, setPath] = useState<PathKind | null>(null);
+  const [path, setPath] = useState<PathKind | null>(bootBible ? 'premade' : null);
   const [customDepth, setCustomDepth] = useState<CustomDepth>('simple');
-  const [step, setStep] = useState<WizardStep>('path');
+  const [step, setStep] = useState<WizardStep>(bootBible ? 'system' : 'path');
+  const [storyNameTouched, setStoryNameTouched] = useState(false);
 
-  const [storyName, setStoryName] = useState(formatCampaignStoryName('New Campaign'));
-  const [archetype, setArchetype] = useState<CampaignArchetype>('ai_random');
-  const [bibleId, setBibleId] = useState<string | undefined>(undefined);
+  const [storyName, setStoryName] = useState(
+    formatCampaignStoryName(bootBible?.title ?? 'New Campaign'),
+  );
+  const [archetype, setArchetype] = useState<CampaignArchetype>(bootBible?.archetype ?? 'ai_random');
+  const [bibleId, setBibleId] = useState<string | undefined>(bootBible?.id);
   const [openerSeed, setOpenerSeed] = useState(freshOpenerSeed);
   const [visualMode, setVisualMode] = useState<'comic' | 'classic'>('classic');
   const [artStylePreset, setArtStylePreset] = useState<ArtStylePreset>('classic-book');
@@ -151,12 +157,16 @@ export function NewGameModal({ contentMode, onStart, onClose, settings, onSettin
   const [comicLayout, setComicLayout] = useState<ComicLayoutMode>('paged');
   const [comicReadingDirection, setComicReadingDirection] = useState<ComicReadingDirection>('ltr');
 
-  const [charName, setCharName] = useState('Survivor');
-  const [className, setClassName] = useState('Wanderer');
+  const [charName, setCharName] = useState('');
+  const [className, setClassName] = useState('');
+  const [charGender, setCharGender] = useState('');
+  const [folk, setFolk] = useState('');
   const [backstory, setBackstory] = useState('');
   const [appearance, setAppearance] = useState('');
-  const [engineMode, setEngineMode] = useState<EngineMode>('litrpg');
-  const [gmStrictness, setGmStrictness] = useState<GmStrictness>('standard');
+  const [engineMode, setEngineMode] = useState<EngineMode>(bootBible?.engineMode ?? 'litrpg');
+  const [gmStrictness, setGmStrictness] = useState<GmStrictness>(
+    strictnessFromDifficulty(bootBible?.difficulty),
+  );
   const [gmPersonality, setGmPersonality] = useState<GmPersonalityId>(DEFAULT_TABLETOP_GM_PERSONALITY);
   const [systemPersonality, setSystemPersonality] = useState<SystemPersonalityId>(DEFAULT_LITRPG_SYSTEM_PERSONALITY);
   const [showMoreNarrators, setShowMoreNarrators] = useState(false);
@@ -171,6 +181,35 @@ export function NewGameModal({ contentMode, onStart, onClose, settings, onSettin
   const [readyHint, setReadyHint] = useState<string | undefined>();
   const personaReady = hasPersonaPrefs();
   const persona = personaReady ? loadPlayerProfile() : null;
+  const skipPresentation = isTesterCohort();
+  const progressSteps = newGameProgressSteps({ skipPresentation });
+  const stepLabels = labelWizardSteps(progressSteps);
+  const setupAnswers = (): CharacterSetupAnswers => ({
+    name: charName,
+    gender: charGender,
+    folk,
+    classTitle: className,
+    appearance,
+    backstory,
+  });
+  const setSetupAnswers = (next: CharacterSetupAnswers) => {
+    setCharName(next.name);
+    setCharGender(next.gender);
+    setFolk(next.folk);
+    setClassName(next.classTitle);
+    setAppearance(next.appearance);
+    setBackstory(next.backstory);
+  };
+  const characterFromAnswers = (draft: CharacterSetupAnswers) => {
+    const folkLine = draft.folk.trim() ? `Folk: ${draft.folk.trim()}.` : '';
+    return {
+      name: draft.name.trim() || 'Adventurer',
+      classTitle: draft.classTitle.trim() || 'Hero',
+      gender: draft.gender.trim() || undefined,
+      appearance: draft.appearance,
+      bio: [folkLine, draft.backstory.trim()].filter(Boolean).join(' '),
+    };
+  };
 
   const archetypeOptions = getArchetypeOptions(engineMode);
   const selectedArchetype = archetypeOptions.find((o) =>
@@ -203,7 +242,8 @@ export function NewGameModal({ contentMode, onStart, onClose, settings, onSettin
   const selectPremade = (bible: CampaignBible) => {
     setBibleId(bible.id);
     setArchetype(bible.archetype);
-    setStoryName(formatCampaignStoryName(bible.title));
+    setGmStrictness(strictnessFromDifficulty(bible.difficulty));
+    if (!storyNameTouched) setStoryName(formatCampaignStoryName(bible.title));
   };
 
   const selectEngineMode = (mode: EngineMode) => {
@@ -220,7 +260,7 @@ export function NewGameModal({ contentMode, onStart, onClose, settings, onSettin
     const first = getCampaignBiblesByEngineMode(mode, contentMode)[0];
     if (path === 'premade' && first) {
       selectPremade(first);
-    } else {
+    } else if (!storyNameTouched) {
       setStoryName(formatCampaignStoryName(path === 'custom' ? 'Custom Campaign' : 'New Campaign'));
     }
   };
@@ -257,10 +297,7 @@ export function NewGameModal({ contentMode, onStart, onClose, settings, onSettin
     } else if (step === 'presentation') {
       setStep('system');
     } else if (step === 'character') {
-      setStep(isTesterCohort() ? 'system' : 'presentation');
-    } else if (step === 'persona') {
-      if (path === 'custom') setStep('character');
-      else setStep(isTesterCohort() ? 'system' : 'presentation');
+      setStep(skipPresentation ? 'system' : 'presentation');
     }
   };
 
@@ -268,31 +305,23 @@ export function NewGameModal({ contentMode, onStart, onClose, settings, onSettin
     setReadyHint(undefined);
     if (step === 'customDepth') setStep('system');
     else if (step === 'system') {
-      if (isTesterCohort()) {
-        if (path === 'custom') setStep('character');
-        else if (personaReady) setStep('persona');
-        else beginPremade(false);
-      } else {
-        setStep('presentation');
-      }
+      setStep(skipPresentation ? 'character' : 'presentation');
     }
     else if (step === 'presentation') {
-      if (path === 'custom') setStep('character');
-      else if (personaReady) setStep('persona');
-      else beginPremade(false);
+      setStep('character');
     } else if (step === 'character') {
-      if (personaReady) setStep('persona');
-      else beginCustom(false);
+      if (path === 'custom') beginCustom(false);
+      else beginPremade(false);
     }
   };
 
-  const beginPremade = (useUsual: boolean) => {
-    const base = { name: 'Adventurer', classTitle: 'Hero' };
+  const beginPremade = (useUsual: boolean, draft?: CharacterSetupAnswers) => {
+    const base = characterFromAnswers(draft ?? setupAnswers());
     onStart(
       useUsual ? applyUsualSelfToCharacter(base) : base,
       storyName.trim() || undefined,
       engineMode,
-      'standard',
+      gmStrictness,
       archetype,
       isTesterCohort() ? 'classic' : visualMode,
       isTesterCohort() ? 'classic-book' : artStylePreset,
@@ -362,9 +391,10 @@ export function NewGameModal({ contentMode, onStart, onClose, settings, onSettin
     setDesigns(listCustomDesigns());
   };
 
-  const beginCustom = (useUsual: boolean) => {
+  const beginCustom = (useUsual: boolean, filled?: CharacterSetupAnswers) => {
+    const draft = filled ?? setupAnswers();
     if (customDepth === 'expert') {
-      const check = expertDraftReady(expertDraft, charName, askNameLater);
+      const check = expertDraftReady(expertDraft, draft.name, askNameLater);
       if (!check.ok) {
         setReadyHint(check.reason);
         return;
@@ -379,7 +409,7 @@ export function NewGameModal({ contentMode, onStart, onClose, settings, onSettin
             title: storyName.replace(/\s+—.*$/, '').trim() || 'Custom Campaign',
             premise: simplePitch.trim(),
             fillGaps: true,
-            folk: '',
+            folk: draft.folk.trim(),
           };
 
     const playerBible = buildPlayerCampaignBible({
@@ -393,19 +423,12 @@ export function NewGameModal({ contentMode, onStart, onClose, settings, onSettin
 
     const name = askNameLater && customDepth === 'expert'
       ? 'Survivor'
-      : charName.trim() || 'Survivor';
-
-    const folk = customDepth === 'expert' ? expertDraft.folk.trim() : '';
-    const bioParts = [
-      folk ? `Folk: ${folk}.` : '',
-      backstory.trim(),
-    ].filter(Boolean);
-
+      : draft.name.trim() || 'Survivor';
+    const expertFolk = customDepth === 'expert' ? expertDraft.folk.trim() : draft.folk.trim();
     const character = {
+      ...characterFromAnswers({ ...draft, name, folk: expertFolk || draft.folk }),
       name,
-      classTitle: className.trim() || 'Wanderer',
-      bio: bioParts.join(' '),
-      appearance,
+      classTitle: draft.classTitle.trim() || 'Wanderer',
     };
 
     onStart(
@@ -431,21 +454,14 @@ export function NewGameModal({ contentMode, onStart, onClose, settings, onSettin
     );
   };
 
-  const nextLabel =
-    step === 'presentation' && path === 'premade' && !personaReady
-      ? 'Begin Journey'
-      : step === 'character' && !personaReady
-        ? 'Begin Journey'
-        : 'Continue';
+  const nextLabel = step === 'character' ? 'Begin Journey' : 'Continue';
 
-  const progressSteps: WizardStep[] =
-    path === 'custom'
-      ? personaReady
-        ? ['system', 'presentation', 'character', 'persona']
-        : ['system', 'presentation', 'character']
-      : personaReady
-        ? ['system', 'presentation', 'persona']
-        : ['system', 'presentation'];
+  const heading =
+    step === 'path'
+      ? 'Begin New Journey'
+      : step === 'customDepth'
+        ? 'Custom Setup'
+        : stepLabels[progressSteps.indexOf(step as (typeof progressSteps)[number])] ?? 'New Game';
 
   const wideModal = path === 'custom' && step === 'character' && customDepth === 'expert';
 
@@ -461,7 +477,7 @@ export function NewGameModal({ contentMode, onStart, onClose, settings, onSettin
         <div className="sgm-frame-header flex shrink-0 items-center justify-between border-b border-slate-800 bg-slate-950 px-4 py-3">
           <div className="flex items-center gap-2">
             <Sparkles className="text-crimson-400" size={16} />
-            <h2 className="sgm-info-heading font-serif text-sm text-slate-100">{STEP_LABELS[step]}</h2>
+            <h2 className="sgm-info-heading font-serif text-sm text-slate-100">{heading}</h2>
           </div>
           <button onClick={closeModal} className="text-slate-400 hover:text-slate-200 transition-colors p-1">
             <X size={18} />
@@ -505,7 +521,7 @@ export function NewGameModal({ contentMode, onStart, onClose, settings, onSettin
                     <ChevronRight size={16} className="text-slate-500 group-hover:text-crimson-400" />
                   </div>
                   <p className="mt-0.5 text-[11px] text-slate-400">
-                    System → Presentation, then jump in with a preset world.
+                    System → Character / Origin, then jump in with a preset world.
                   </p>
                 </div>
               </button>
@@ -638,6 +654,7 @@ export function NewGameModal({ contentMode, onStart, onClose, settings, onSettin
                   type="text"
                   value={storyName}
                   onChange={(e) => {
+                    setStoryNameTouched(true);
                     setStoryName(e.target.value);
                     if (path === 'custom' && customDepth === 'expert') {
                       setExpertDraft((d) => ({
@@ -680,7 +697,7 @@ export function NewGameModal({ contentMode, onStart, onClose, settings, onSettin
                 <div>
                   <label className="mb-1.5 block font-medium text-slate-300">Premade Story</label>
                   <p className="mb-2 text-[10px] leading-snug text-slate-500">
-                    Pick a world — campaign name updates to the title plus today’s date.
+                    Pick a world. The campaign name follows the title unless you have already typed one.
                   </p>
                   <div className="max-h-72 space-y-2 overflow-y-auto pr-0.5">
                     {premadeBibles.map((bible) => {
@@ -1136,132 +1153,110 @@ export function NewGameModal({ contentMode, onStart, onClose, settings, onSettin
             </div>
           )}
 
-          {step === 'character' && path === 'custom' && customDepth === 'simple' && (
+          {step === 'character' && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <label className="font-medium text-slate-300">One-line pitch (optional)</label>
-                <button
-                  type="button"
-                  onClick={() => setSimplePitch(randomizeSimplePitch())}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-600 bg-slate-800 px-2 py-1 text-[10px] font-medium text-sky-300 hover:border-sky-500"
-                >
-                  <Dices size={12} /> Surprise pitch
-                </button>
-              </div>
-              <input
-                type="text"
-                value={simplePitch}
-                onChange={(e) => setSimplePitch(e.target.value)}
-                placeholder="vampire academy heist, quiet fishing village…"
-                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-100 focus:border-crimson-500 focus:outline-none"
-              />
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="mb-1 block font-medium text-slate-300">Character Name</label>
+              {path === 'custom' && customDepth === 'simple' && (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="font-medium text-slate-300">One-line pitch (optional)</label>
+                    <button
+                      type="button"
+                      onClick={() => setSimplePitch(randomizeSimplePitch())}
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-600 bg-slate-800 px-2 py-1 text-[10px] font-medium text-sky-300 hover:border-sky-500"
+                    >
+                      <Dices size={12} /> Surprise pitch
+                    </button>
+                  </div>
                   <input
                     type="text"
-                    value={charName}
-                    onChange={(e) => setCharName(e.target.value)}
+                    value={simplePitch}
+                    onChange={(e) => setSimplePitch(e.target.value)}
+                    placeholder="vampire academy heist, quiet fishing village…"
                     className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-100 focus:border-crimson-500 focus:outline-none"
                   />
-                </div>
-                <div>
-                  <label className="mb-1 block font-medium text-slate-300">Class / Archetype</label>
-                  <input
-                    type="text"
-                    value={className}
-                    onChange={(e) => setClassName(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-100 focus:border-crimson-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block font-medium text-slate-300">Appearance</label>
-                <input
-                  type="text"
-                  value={appearance}
-                  onChange={(e) => setAppearance(e.target.value)}
-                  placeholder="Character look..."
-                  className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-100 focus:border-crimson-500 focus:outline-none"
+                </>
+              )}
+              {path === 'custom' && customDepth === 'expert' && (
+                <ExpertCustomPanel
+                  draft={expertDraft}
+                  onChange={setExpertDraft}
+                  charName={charName}
+                  setCharName={setCharName}
+                  className={className}
+                  setClassName={setClassName}
+                  appearance={appearance}
+                  setAppearance={setAppearance}
+                  backstory={backstory}
+                  setBackstory={setBackstory}
+                  askNameLater={askNameLater}
+                  setAskNameLater={setAskNameLater}
+                  onRandomizePc={() => {
+                    const pc = randomizePcFields();
+                    setCharName(pc.name);
+                    setClassName(pc.classTitle);
+                    setAppearance(pc.appearance);
+                    setBackstory(pc.bio);
+                    setExpertDraft((d) => ({ ...d, folk: pc.folk }));
+                    setFolk(pc.folk);
+                  }}
                 />
-              </div>
-
-              <div>
-                <label className="mb-1 block font-medium text-slate-300">Background / Backstory</label>
-                <textarea
-                  rows={3}
-                  value={backstory}
-                  onChange={(e) => setBackstory(e.target.value)}
-                  placeholder="Short backstory..."
-                  className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-100 focus:border-crimson-500 focus:outline-none resize-none"
+              )}
+              {customDepth !== 'expert' || path === 'premade' ? (
+                <CharacterSetupPage
+                  answers={setupAnswers()}
+                  onChange={setSetupAnswers}
+                  engineMode={engineMode}
+                  nameSeed={{ seed: openerSeed, campaignArchetype: path === 'custom' ? customArchetype : archetype, campaignBibleId: bibleId }}
+                  savedSummary={
+                    persona
+                      ? [persona.preferredName, persona.preferredGender].filter(Boolean).join(' · ') || null
+                      : null
+                  }
+                  onQuickStart={() => {
+                    const filled = quickStartCharacterAnswers(
+                      { seed: openerSeed, campaignArchetype: path === 'custom' ? customArchetype : archetype, campaignBibleId: bibleId },
+                      engineMode,
+                    );
+                    setSetupAnswers(filled);
+                    if (path === 'custom') beginCustom(false, filled);
+                    else beginPremade(false, filled);
+                  }}
+                  onUseSaved={
+                    personaReady
+                      ? () => {
+                          if (path === 'custom') beginCustom(true);
+                          else beginPremade(true);
+                        }
+                      : null
+                  }
                 />
-              </div>
-            </div>
-          )}
-
-          {step === 'character' && path === 'custom' && customDepth === 'expert' && (
-            <ExpertCustomPanel
-              draft={expertDraft}
-              onChange={setExpertDraft}
-              charName={charName}
-              setCharName={setCharName}
-              className={className}
-              setClassName={setClassName}
-              appearance={appearance}
-              setAppearance={setAppearance}
-              backstory={backstory}
-              setBackstory={setBackstory}
-              askNameLater={askNameLater}
-              setAskNameLater={setAskNameLater}
-              onRandomizePc={() => {
-                const pc = randomizePcFields();
-                setCharName(pc.name);
-                setClassName(pc.classTitle);
-                setAppearance(pc.appearance);
-                setBackstory(pc.bio);
-                setExpertDraft((d) => ({ ...d, folk: pc.folk }));
-              }}
-            />
-          )}
-
-          {step === 'persona' && persona && (
-            <div className="space-y-3">
-              <p className="text-slate-400 text-xs leading-relaxed">
-                You have a usual self on your Profile. Use it for this story, or start someone new (the opening may ask name and gender).
-              </p>
-              <button
-                type="button"
-                onClick={() => (path === 'custom' ? beginCustom(true) : beginPremade(true))}
-                className="flex w-full items-center gap-3 rounded-xl border border-crimson-500 bg-crimson-950/35 p-3 text-left hover:bg-crimson-950/50 transition-colors"
-              >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-crimson-500/30 bg-crimson-950/40 text-crimson-300">
-                  <UserRound size={20} />
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const filled = quickStartCharacterAnswers(
+                        { seed: openerSeed, campaignArchetype: customArchetype, campaignBibleId: bibleId },
+                        engineMode,
+                      );
+                      setSetupAnswers(filled);
+                      beginCustom(false, filled);
+                    }}
+                    className="rounded-lg border border-crimson-500 bg-crimson-950/35 px-3 py-1.5 text-xs font-semibold text-crimson-100"
+                  >
+                    Quick start
+                  </button>
+                  {personaReady ? (
+                    <button
+                      type="button"
+                      onClick={() => beginCustom(true)}
+                      className="rounded-lg border border-slate-600 bg-slate-800/50 px-3 py-1.5 text-xs font-medium text-slate-100"
+                    >
+                      Use my saved character
+                    </button>
+                  ) : null}
                 </div>
-                <div className="min-w-0">
-                  <h3 className="font-semibold text-slate-100">Use my usual self</h3>
-                  <p className="mt-0.5 text-[11px] text-slate-400">
-                    {[persona.preferredName, persona.preferredGender].filter(Boolean).join(' · ') || 'Saved preferences'}
-                    {' — skip those opening asks'}
-                  </p>
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => (path === 'custom' ? beginCustom(false) : beginPremade(false))}
-                className="flex w-full items-center gap-3 rounded-xl border border-slate-700 bg-slate-800/50 p-3 text-left hover:border-slate-500 hover:bg-slate-800 transition-colors"
-              >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-600 bg-slate-900 text-slate-400">
-                  <Sparkles size={20} />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="font-semibold text-slate-100">Someone new this time</h3>
-                  <p className="mt-0.5 text-[11px] text-slate-400">
-                    This story asks as usual. Your Profile stays unchanged.
-                  </p>
-                </div>
-              </button>
+              )}
             </div>
           )}
 
@@ -1308,13 +1303,13 @@ export function NewGameModal({ contentMode, onStart, onClose, settings, onSettin
                 Save design
               </button>
             )}
-            {step !== 'path' && step !== 'customDepth' && step !== 'persona' && (
+            {step !== 'path' && step !== 'customDepth' && (
               <button
                 type="button"
                 onClick={goNext}
                 className="flex items-center gap-1.5 rounded-lg bg-crimson-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-crimson-500 transition-colors shadow"
               >
-                {(step === 'presentation' && path === 'premade') || step === 'character' ? (
+                {step === 'character' ? (
                   <Sparkles size={14} />
                 ) : (
                   <ChevronRight size={14} />

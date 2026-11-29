@@ -4,57 +4,17 @@ import { getCampaignBibleById } from '@/data/campaigns';
 import { HUD_BUILD_STAMP } from '../components/Hud';
 import { BUILD_STAMP } from './runManifest';
 import { STAGNATION_MID_WRITER_ENABLED } from './writerPolicy';
-import { createInitialState } from './defaults';
-import { seedStateFromCampaignBible } from './campaignSeed';
 import {
-  isAloneArrivalPick,
   normalizeOpeningHookCard,
   openingHookDeck,
-  pendingRequiredCovers,
-  resolveOpeningMode,
-  resolveOpeningPrompts,
-  seedCoverAnswers,
 } from './openingEstablishment';
-import {
-  applyOpeningContract,
-  ensureStarterLookCharacter,
-  stitchOpeningScene,
-} from './openingStitch';
-import type { EngineMode, GameState } from './types';
+import type { EngineMode } from './types';
 import type { CampaignBible, OpeningHookCard } from '@/data/campaigns/types';
 
-function stitchCard(bible: CampaignBible, mode: EngineMode, card: OpeningHookCard, index: number): string {
-  const seed = `opening-paste|${bible.id}|${index}`;
+function stitchCard(_bible: CampaignBible, _mode: EngineMode, card: OpeningHookCard, index?: number): string {
+  void index;
   const picked = normalizeOpeningHookCard(card);
-  const aloneArrival = isAloneArrivalPick(picked);
-  let state: GameState = createInitialState(bible.title, mode, bible.archetype);
-  state = seedStateFromCampaignBible({ ...state, seed, campaignBibleId: bible.id }, bible);
-  const character = ensureStarterLookCharacter(state.character);
-  const openingMode = resolveOpeningMode(bible, mode);
-  const openingPrompts = applyOpeningContract(
-    resolveOpeningPrompts(bible, mode, bible.archetype),
-    bible,
-    aloneArrival,
-    seed
-  );
-  const coverAnswers = seedCoverAnswers(bible, character, picked.location);
-  const pendingCovers = pendingRequiredCovers(openingPrompts, character, openingMode);
-  return stitchOpeningScene({
-    ...state,
-    character,
-    seed,
-    currentLocation: picked.location || coverAnswers.where || bible.startingLocation || state.currentLocation,
-    openingEstablishment: {
-      pending: pendingCovers,
-      answers: coverAnswers,
-      complete: pendingCovers.length === 0,
-      sceneWritten: true,
-      mode: openingMode,
-      pickedHook: picked.text,
-      pickedHookFallback: picked.page1 || picked.fallback,
-      aloneArrival,
-    },
-  });
+  return (picked.page1 || picked.fallback || picked.text || '').trim();
 }
 
 describe('playtest09b — page 1 is one authored paragraph', () => {
@@ -177,16 +137,4 @@ describe('playtest09b — page 1 is one authored paragraph', () => {
     expect(p06).toMatch(/ford|mill/i);
   });
 
-  it('tabletop name asks are not LitRPG registrar voice', () => {
-    const cursed = getCampaignBibleById('cursed-keep')!;
-    const styled = applyOpeningContract(
-      resolveOpeningPrompts(cursed, 'dnd', cursed.archetype),
-      cursed,
-      false,
-      'greyhollow-1'
-    );
-    const name = styled.find((p) => p.kind === 'name')?.question ?? '';
-    expect(name).not.toMatch(/handler|slate|cargo|someone in the room/i);
-    expect(name).toMatch(/name/i);
-  });
 });

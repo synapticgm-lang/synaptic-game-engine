@@ -21,6 +21,7 @@ import { formatGoldShapeForPrompt } from './fluidProseRails';
 import { formatLikedKeeperForPrompt } from './craftKeepers';
 import { formatPerspectiveRule, pcPov, povExample, type PcPov } from './narrativePov';
 import { formatLaterTurnNameRail, formatOpeningPage1Rail, isUnwrittenLiveOpening } from './openingWriterNotes';
+import { writerPlainInstructions } from './writerContract';
 import { buildContextPrompt } from './systemPrompt';
 
 /** Story-prose example lines in the mode blocks, rendered in the configured POV. System/choice examples stay "you". */
@@ -592,11 +593,13 @@ export function assembleWriterSystemPrompt(
   activeLoreCards: LoreCard[] = []
 ): string {
   let systemPrompt = buildFactLeafSystemPrompt(state, settings, activeLoreCards);
+  // Brief 28 — one contract, no XML map/state tags inside the JSON writer call (audit G7).
+  systemPrompt += `\n\n${writerPlainInstructions(isUnwrittenLiveOpening(state) ? 'opening_page' : 'token_prose')}`;
   const mapMode = settings.mapTriggerMode === 'immersive' ? 'immersive' : 'tactical';
   if (mapMode === 'immersive') {
-    systemPrompt += `\n\n[MAP SYSTEM MODE: IMMERSIVE]\n- Focus on narrative immersion.\n- Output XML map tags (<dungeon-load>, <hex-move>, <map-floor-change>) ONLY when entering brand new regions, major landmarks, or changing floors. Avoid tag output for micro-steps within the same room.`;
+    systemPrompt += `\n\n[MAP SYSTEM MODE: IMMERSIVE]\n- Focus on narrative immersion. Travel and room changes are engine action ids — never emit map or state XML tags.`;
   } else {
-    systemPrompt += `\n\n[MAP SYSTEM MODE: TACTICAL]\n- Output precise XML map tags (<hex-move>, <map-floor-change>, <dungeon-load>) whenever physical coordinates or active room nodes change.`;
+    systemPrompt += `\n\n[MAP SYSTEM MODE: TACTICAL]\n- Be precise about place and exits in prose. Travel and room changes are engine action ids — never emit map or state XML tags.`;
   }
   const anchors = activeLoreCards
     .filter((c) => c?.visualAnchor)

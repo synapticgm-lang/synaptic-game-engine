@@ -4,30 +4,53 @@
  * already-told who/want/refuse (17f second hit). Third+ leaves stitch.
  * Mid writer OFF. No SNAPSHOT/CRAFT.
  */
-import { publicStampIdentityHolds, readPublicStampIdentity } from './publicStampFiles';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { HUD_BUILD_STAMP } from '../components/Hud';
-import { BUILD_STAMP } from './runManifest';
-import { STAGNATION_MID_WRITER_ENABLED } from './writerPolicy';
-import { createInitialState } from './defaults';
-import { emptySceneFacts } from './sceneFacts';
+import {
+  publicStampIdentityHolds,
+  readPublicStampIdentity,
+} from './publicStampFiles';
+import {
+  readFileSync,
+} from 'node:fs';
+import {
+  resolve,
+} from 'node:path';
+import {
+  describe,
+  expect,
+  it,
+} from 'vitest';
+import {
+  HUD_BUILD_STAMP,
+} from '../components/Hud';
+import {
+  BUILD_STAMP,
+} from './runManifest';
+import {
+  STAGNATION_MID_WRITER_ENABLED,
+} from './writerPolicy';
+import {
+  createInitialState,
+} from './defaults';
+import {
+  emptySceneFacts,
+} from './sceneFacts';
 import {
   acceptTokenOrLedgerStory,
   looksLikeTokenJson,
 } from './tokenProse';
 import {
   buildCompletedEventPacket,
-  isDroughtStubProse,
 } from './completedEventPacket';
 import {
   shouldStitchOpeningContinue,
   storyBeatWriterPath,
 } from './openingEstablishment';
-import { stitchOpeningContinue, stitchOpeningScene } from './openingStitch';
-import { shouldUseSilentMudTurn } from './freeMudPresentation';
-import { classifyResponsePath } from './talkEnvelope';
+import {
+  shouldUseSilentMudTurn,
+} from './freeMudPresentation';
+import {
+  classifyResponsePath,
+} from './talkEnvelope';
 import type { GameState } from './types';
 
 const DROUGHT = /Whatever you tried had already happened|Dust hung at/i;
@@ -58,20 +81,6 @@ function namedAfterPage1(over: Partial<GameState> = {}): GameState {
     ],
     ...over,
   };
-}
-
-function nameLockedCoverContinue(): GameState {
-  return namedAfterPage1({
-    openingEstablishment: {
-      pending: [{ id: 'look', kind: 'appearance', question: 'What do you look like?' }],
-      answers: { where: 'a ruined watchtower', name: 'Jax' },
-      complete: false,
-      sceneWritten: true,
-      mode: 'weave',
-      aloneArrival: true,
-      pickedHookFallback: PAGE1_NAME_ASK,
-    },
-  });
 }
 
 function saltAfterFirstWant(): GameState {
@@ -141,17 +150,6 @@ describe('playtest17g — writer always + Token Prose after page 1', () => {
     }
   });
 
-  it('name-locked cover-continue does not stitch page-1 as success', () => {
-    const state = nameLockedCoverContinue();
-    expect(shouldStitchOpeningContinue(state, 'Look around')).toBe(false);
-    expect(shouldStitchOpeningContinue(state, 'everyday street clothes')).toBe(false);
-    expect(storyBeatWriterPath(state, 'Look around')).toBe('callGm');
-    const page = stitchOpeningScene(state);
-    const cont = stitchOpeningContinue(state, 'Look around');
-    expect(page).not.toMatch(/What do you enter|The panel waits on a name/i);
-    expect(cont).not.toMatch(/What do you enter|The panel waits on a name/i);
-  });
-
   it('first already-told who/want/refuse still stitches; third+ leaves', () => {
     const second = saltAfterFirstWant();
     // 29z7 — after page 1 the writer answers every hall line.
@@ -184,16 +182,18 @@ describe('playtest17g — writer always + Token Prose after page 1', () => {
   it('live useGame and Fate share the same gates and token-prose accept path', () => {
     const live = readFileSync(resolve(__dirname, './useGame.ts'), 'utf8');
     const fate = readFileSync(resolve(__dirname, './fateAutoplay.ts'), 'utf8');
-    expect(live).toContain('shouldStitchOpeningContinue');
-    expect(live).toContain('shouldUseSilentMudTurn');
-    // 28l — both share one writer turn (writerTurn.ts), which owns the token-prose accept path.
+    const turn = readFileSync(resolve(__dirname, './resolveTurn.ts'), 'utf8');
+    expect(turn).toContain('shouldStitchOpeningContinue');
+    expect(turn).toContain('shouldUseSilentMudTurn');
+    expect(turn).not.toContain('stitchOpeningContinue');
+    // Briefs 15–16 / 28l — one resolveTurn owns the writer; useGame and Fate only call it.
     const shared = readFileSync(resolve(__dirname, './writerTurn.ts'), 'utf8');
-    expect(live).toContain('runWriterTurn');
-    expect(live).toContain('await callGm(');
-    expect(fate).toContain('shouldStitchOpeningContinue');
-    expect(fate).toContain('shouldUseSilentMudTurn');
-    expect(fate).toContain('runWriterTurn');
+    expect(live).toContain('resolveTurn');
+    expect(live).not.toContain('stitchOpeningContinue');
+    expect(fate).toContain('resolveTurnHeadless');
+    expect(fate).not.toContain('stitchOpeningContinue');
+    expect(turn).toContain('runWriterTurnWithFightRetry');
     expect(shared).toContain('acceptTokenOrLedgerStory');
-    expect(fate).toContain('already-told who/want/refuse still stitches');
   });
 });
+
