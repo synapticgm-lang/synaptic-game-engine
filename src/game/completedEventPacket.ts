@@ -169,6 +169,13 @@ export interface CompletedEventPacket {
    * player line: already on the page wherever the camera now stands (`pageOpeners`).
    */
   pageOpeners?: string[];
+  /**
+   * Brief 49 — log entry id of the last committed GM story bubble (already on the page).
+   * Writer must not reprint that bubble as this beat. Body stays on the turn log (no second store).
+   */
+  alreadyShownStoryTurnId?: string;
+  /** Turn number for `alreadyShownStoryTurnId` (writer-facing). */
+  alreadyShownStoryTurn?: number;
   /** 29z9i — the diary the writer reads in place of raw recent turns (`infoSheet.ts`). */
   infoSheet?: string;
   /**
@@ -1318,6 +1325,7 @@ export function buildCompletedEventPacket(
   const focusNoun = ledgerFocusNoun(state);
   const placeFacts = ledgerPlaceFacts(state);
   const askedWantAtCard = hallTalkTopic(action) === 'want' && atOpeningPlace(state);
+  const priorGm = lastCommittedGmEntry(state);
   const basePacket: CompletedEventPacket = {
     turn: state.turn,
     actor: 'you',
@@ -1327,6 +1335,12 @@ export function buildCompletedEventPacket(
     verb,
     target,
     outcome,
+    ...(priorGm?.id
+      ? {
+          alreadyShownStoryTurnId: priorGm.id,
+          alreadyShownStoryTurn: priorGm.turn,
+        }
+      : {}),
     damage: extras?.damage,
     hp,
     loot: [...new Set([...(extras?.loot ?? []), ...inventoryGainedThisTurn(extras?.priorState, state)].map((name) => name.trim()).filter(Boolean))],
@@ -1649,6 +1663,18 @@ export function formatWriterFacingEvent(
   // Brief 47 — committed action + target ids (facts, not a restatement of the player label; T10ECHO stays).
   if (packet.actionId) lines.push(`ACTION ID: ${packet.actionId}`);
   if (packet.targetIds?.length) lines.push(`TARGET IDS: ${packet.targetIds.join(', ')}`);
+  // Brief 49 — last committed story bubble by turn log id (body stays on the log; do not reprint).
+  if (packet.alreadyShownStoryTurnId) {
+    const t = packet.alreadyShownStoryTurn != null ? ` (turn ${packet.alreadyShownStoryTurn})` : '';
+    lines.push(
+      `ALREADY SHOWN STORY: ${packet.alreadyShownStoryTurnId}${t} — do not reprint that bubble as this beat.`,
+    );
+  }
+  if (packet.outcome === 'unchanged') {
+    lines.push(
+      'Committed facts did not change this turn — say that honestly in new words; do not paste the previous beat.',
+    );
+  }
   // Content slot only — settled fact. "Already shown / write consequence" lives on PLAYER/ACTION
   // below. Do not glue those instructions into this line (live salt-road T4 echoed them as story).
   if (packet.engineResult) {
@@ -1933,14 +1959,33 @@ export function isUnaskedCombatClose(prose: string, playerInput: string): boolea
   if (!COMBAT_CLOSE_FP.test(prose ?? '')) return false;
   return !/\b(attack|fight|auto[- ]?fight|strike|draw|press the attack)\b/i.test(playerInput ?? '');
 }
+/** Last committed GM log row (story bubble already on the page). */
+export function lastCommittedGmEntry(state: GameState): LogEntry | undefined {
+  return [...(state.log ?? [])].reverse().find((e) => e.role === 'gm' && String(e.content ?? '').trim());
+}
 function lastCommittedGmBody(state: GameState): string {
-  const rows = [...(state.log ?? [])].reverse().filter((e) => e.role === 'gm');
-  return String(rows[0]?.content ?? '').replace(/\s+/g, ' ').trim();
+  return String(lastCommittedGmEntry(state)?.content ?? '').replace(/\s+/g, ' ').trim();
 }
 function sameBeat(a: string, b: string): boolean {
   const left = (a ?? '').replace(/\s+/g, ' ').trim();
   const right = (b ?? '').replace(/\s+/g, ' ').trim();
   return !!left && !!right && left === right;
+}
+/**
+ * Brief 49 — exact reprint of the already-shown story (keyed by turn log id).
+ * Exact body match only: no overlap / first-four-words / phrase list (HISTORY H10).
+ */
+export function isAlreadyShownStoryReprint(
+  prose: string,
+  state: GameState,
+  packet: Pick<CompletedEventPacket, 'alreadyShownStoryTurnId'>
+): boolean {
+  const id = (packet.alreadyShownStoryTurnId ?? '').trim();
+  if (!id) return false;
+  const row = (state.log ?? []).find((e) => e.role === 'gm' && e.id === id);
+  const prev = String(row?.content ?? '').replace(/\s+/g, ' ').trim();
+  const body = (prose ?? '').replace(/\s+/g, ' ').trim();
+  return sameBeat(body, prev);
 }
 /** True when the candidate is the last GM, or a cut-down reprint of it. */
 export function isLastGmReprint(prose: string, lastGm: string): boolean {
