@@ -308,10 +308,6 @@ import {
   scrubInventedGeography,
 } from './narrativeHarvest';
 import {
-  narratesPcInThirdPerson,
-  pcPov,
-} from './narrativePov';
-import {
   sanitizeNarrativeMechanics,
   ensureTurnProse,
   ensureDamageNarration,
@@ -2431,7 +2427,6 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
               pcName: liveCurrent.character?.name,
               allowNames: writerPacket?.allowlist,
               recentProse: recentGmBeatTexts(liveCurrent),
-              thirdPerson: narratesPcInThirdPerson(pcPov(liveCurrent.character, settingsRef.current.perspective)),
               factCheckEnabled: false,
               unsureCheckEnabled: unsureOn,
               unsureCheck: unsureOn

@@ -476,14 +476,7 @@ function spanHitsDisplay(span: string, display: string): boolean {
 function classifyByIds(
   text: string,
   faults: BoundIdFault[],
-  thirdPerson?: boolean,
 ): Pick<FactSpan, 'verdict' | 'reason' | 'route'> {
-  if (thirdPerson) {
-    const outside = text.replace(/["“][^"”]*["”]/g, ' ');
-    if (/\b(you|your|yours)\b/i.test(outside)) {
-      return { verdict: 'new/wrong', reason: 'narrator you', route: 'new/wrong' };
-    }
-  }
   const hit = faults.find((f) => spanHitsDisplay(text, f.display) || spanHitsDisplay(text, f.ref.tok));
   if (hit) {
     return { verdict: 'new/wrong', reason: hit.reason, route: 'new/wrong' };
@@ -658,8 +651,6 @@ export async function applyFactGate(args: {
   unsureCheck?: (spans: FactSpan[]) => Promise<UnsureVerdict[]>;
   /** One repair pass for new/wrong spans; each span's reason is the only flag. */
   repair?: (spans: FactSpan[]) => Promise<string>;
-  /** Close third person: narrator "you" outside quotes is a wrong fact. */
-  thirdPerson?: boolean;
   /** Batched AI only where ids cannot decide (candidate spans). Tests pass a fake. */
   factCheck?: FactChecker;
   /** Defaults to isFactCheckEnabled(). Off: candidates keep the code verdict (not cut). */
@@ -684,7 +675,7 @@ export async function applyFactGate(args: {
     }
     if (role === 'speech') {
       // Speech: only cut when a bound id fault lands in the quote; else keep.
-      const judged = classifyByIds(text, faults, false);
+      const judged = classifyByIds(text, faults);
       return {
         id,
         text,
@@ -694,7 +685,7 @@ export async function applyFactGate(args: {
         route: judged.route,
       };
     }
-    const judged = classifyByIds(text, faults, args.thirdPerson);
+    const judged = classifyByIds(text, faults);
     return {
       id,
       text,

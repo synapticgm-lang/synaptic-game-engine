@@ -227,23 +227,13 @@ describe('fact gate by ids', () => {
     expect(out.prose).toBe('');
   });
 
-  it('removes narrator you in third person', async () => {
+  it('keeps colour with you when ids cannot decide (no pronoun word-list cut)', async () => {
     const out = await applyFactGate({
       prose: 'You open the shutters slowly. Mira stays.',
       sheet: sheet(),
-      thirdPerson: true,
-    });
-    expect(out.prose).not.toMatch(/\bYou open/i);
-    expect(out.prose).toMatch(/Mira stays/i);
-  });
-
-  it('keeps quoted you in third person', async () => {
-    const out = await applyFactGate({
-      prose: 'Mira said, "You open the shutters." The furnace ticks.',
-      sheet: sheet(),
-      thirdPerson: true,
     });
     expect(out.prose).toMatch(/You open the shutters/i);
+    expect(out.prose).toMatch(/Mira stays/i);
   });
 
   it('reads a numbered checker reply and estimates the extra call', () => {
