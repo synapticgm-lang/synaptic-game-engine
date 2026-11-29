@@ -347,7 +347,6 @@ import {
   sanitizeOpeningNarration,
   isOpeningEstablishmentPending,
   isOpeningCoverTurn,
-  lockedOpeningPcName,
   shouldStitchOpeningContinue,
   isOpeningSetupChipLabel,
   mergePreferredProfileIntoOpening,
@@ -366,10 +365,6 @@ import {
 import {
   applyOpeningRiteTurn,
 } from './openingRite';
-import {
-  stitchOpeningContinue,
-  stitchOpeningScene,
-} from './openingStitch';
 import {
   planSceneThreads,
 } from './openThreads';
@@ -1582,142 +1577,10 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
           setRestoreDraft(null);
           return;
         }
-        // Hall-talk continue after page 1 may still stitch locally. Authored
-        // stitchOpeningScene is PYOA-only.
-        const openingRaw = '';
-        let openingText =
-          openingState.engineMode !== 'pyoa' || openingState.openingEstablishment?.sceneWritten || lockedOpeningPcName(openingState)
-            ? stitchOpeningContinue(openingState, contentSanitized)
-            : stitchOpeningScene(openingState);
-        openingText = ensureSystemReceipt(openingState, sanitizeOpeningNarration(openingText));
-        // M4 — clause check owns fact/colour after the writer; opening stitch has no model check.
-        openingText = enforcePerspective(openingText, settingsRef.current, openingState.character.name);
-        if (settingsRef.current.contentMode === 'kid') {
-          openingText = filterKidModeText(openingText);
-        }
-        const openingChoices = extractChoicesFromText(openingText, openingState);
-        const cleanOpening = stripChoiceList(openingText);
-        if (isBlankOpeningProse(cleanOpening) || openingProseLeaksStructuredJson(cleanOpening)) {
-          const failed = buildFailedStorytellerPage(openingState).state;
-          stateRef.current = failed;
-          setState(failed);
-          void persist(failed);
-          setRestoreDraft(null);
-          return;
-        }
-        const openingBible = getCampaignBibleById(openingState.campaignBibleId ?? '');
-        const journalReady =
-          !questsLockedDuringOpening(openingState)
-          && openingState.openingEstablishment?.complete === true;
-        const questsAfterScene = journalReady
-          ? revealLocalStarterQuest(
-              openingState.quests ?? [],
-              withMatchedLitRpgSpine(
-                openingBible?.starterQuests ?? [],
-                hookCtxFromState(openingState)
-              ),
-              starterArrival(openingState)
-            )
-          : openingState.quests ?? [];
-        const openingUnlocks = journalReady
-          ? newlyRevealedQuests(questsAtTurnStart, questsAfterScene)
-          : [];
-        const openingTurn = openingState.turn + 1;
-        const openingEvents = parseActionTags(openingRaw || openingText);
-        const openingMemorable = decideClassicMemorable(
-          {
-            settings: settingsRef.current,
-            state: openingState,
-            turn: openingTurn,
-            storyText: cleanOpening,
-            writerTag: eventsToMilestone(openingEvents),
-            events: openingEvents,
-            lootVideo: eventsToLootVideo(openingEvents),
-            isOpeningSceneTurn:
-              !openingState.openingEstablishment?.sceneWritten
-              || openingSplashStillDue(openingState),
-            characterHp: openingState.character.hp,
-            characterConditions: openingState.character.conditions ?? [],
-            gainedItems: [],
-          },
-          canSpend('memorable')
-        );
-        offerMemorableAdIfCapHit(openingMemorable.skippedForCapacity);
-        const harvestedOpening = openingState.openingEstablishment
-          ? applyHarvestedOpeningCovers(openingState.openingEstablishment, cleanOpening)
-          : openingState.openingEstablishment;
-        const openingChoicesForPad = harvestedOpening?.pending?.length
-          ? establishmentChoices(harvestedOpening.pending, openingState)
-          : coverContinuePads({
-              ...openingState,
-              openingEstablishment: harvestedOpening ?? openingState.openingEstablishment,
-            });
-        const openingEstForPad = harvestedOpening
-          ? { ...harvestedOpening, sceneWritten: true }
-          : harvestedOpening;
-        const openingGmBase: LogEntry = {
-          id: uid(),
-          turn: openingState.turn,
-          role: 'gm',
-          content: cleanOpening,
-          timestamp: Date.now(),
-          systemLog: [
-            ...litrpgOpeningSystemPing(openingState),
-            ...openingUnlocks.map((q) => `Quest Unlocked: ${q.name}`),
-          ],
-          ...memorableLogFields(openingMemorable),
-        };
-        const openingGm = withLitrpgSystemWindow(
-          withOfferedChoices(openingGmBase, {
-            ...openingState,
-            choices: openingChoicesForPad,
-            openingEstablishment: openingEstForPad,
-            log: [...openingState.log, openingGmBase],
-          }),
-          openingState,
-          contentSanitized
-        );
-        const seeded = seedOpeningSceneFacts({ ...openingState, turn: openingTurn });
-        const sceneFacts = applyCommittedNarrative(
-          { ...openingState, sceneFacts: seeded, turn: openingTurn },
-          cleanOpening,
-          openingTurn
-        );
-        const committed: GameState = placeQuestGivers({
-          ...openingState,
-          turn: openingTurn,
-          sceneFacts,
-          quests: questsAfterScene,
-          log: [...openingState.log, openingGm],
-          choices: openingChoicesForPad,
-          openingEstablishment: openingEstForPad,
-          memorableMoments: openingMemorable.nextState,
-          lastUpdated: Date.now(),
-        });
-        stateRef.current = committed;
-        setState(committed);
-        if (settingsRef.current.ttsEnabled) {
-          voice.speak(cleanOpening, { entryId: openingGm.id });
-        }
-        void persist(committed);
-        if (openingUnlocks.length) setUnlockedQuests(openingUnlocks);
-        if (
-          openingMemorable.request
-          && allowsImageGeneration(settingsRef.current, 'milestone-illustration')
-        ) {
-          enqueueImageGen({
-            kind: 'turn',
-            entryId: openingGm.id,
-            prompts: [openingMemorable.request.imagePrompt],
-            promptKind: 'milestone-illustration',
-            visualContext: buildVisualConsistencyBlock(committed, []),
-            isMilestone: true,
-            heroImage: false,
-            bypassCapacity: memorableBypassesWeeklyCap(openingMemorable.beat),
-          });
-        }
-        setRestoreDraft(null);
-        return;
+        // Setup-in-chat stitch is gone. This line is play.
+        liveCurrent = openingState;
+        stateRef.current = liveCurrent;
+        setState(liveCurrent);
         }
       } else if (liveCurrent.openingEstablishment) {
         const stepped = await applyOpeningAnswer(liveCurrent, contentSanitized, settingsRef.current);
