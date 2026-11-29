@@ -5,28 +5,54 @@
  * Telegram / STATUS-only is not a successful story beat.
  * Mid writer OFF. No SNAPSHOT/CRAFT.
  */
-import { publicStampIdentityHolds, readPublicStampIdentity } from './publicStampFiles';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { HUD_BUILD_STAMP } from '../components/Hud';
-import { BUILD_STAMP } from './runManifest';
-import { STAGNATION_MID_WRITER_ENABLED } from './writerPolicy';
-import { createInitialState } from './defaults';
-import { emptySceneFacts } from './sceneFacts';
-import { compileChoices } from './choiceCompiler';
-import { bookBodyAfterWriterMiss, buildCompletedEventPacket } from './completedEventPacket';
-import { stitchOpeningContinue } from './openingStitch';
+import {
+  publicStampIdentityHolds,
+  readPublicStampIdentity,
+} from './publicStampFiles';
+import {
+  readFileSync,
+} from 'node:fs';
+import {
+  resolve,
+} from 'node:path';
+import {
+  describe,
+  expect,
+  it,
+} from 'vitest';
+import {
+  HUD_BUILD_STAMP,
+} from '../components/Hud';
+import {
+  BUILD_STAMP,
+} from './runManifest';
+import {
+  STAGNATION_MID_WRITER_ENABLED,
+} from './writerPolicy';
+import {
+  createInitialState,
+} from './defaults';
+import {
+  emptySceneFacts,
+} from './sceneFacts';
+import {
+  compileChoices,
+} from './choiceCompiler';
+import {
+  bookBodyAfterWriterMiss,
+  buildCompletedEventPacket,
+} from './completedEventPacket';
 import {
   coverContinuePads,
   hallTopicAlreadyAnswered,
   isNameTelegramProse,
-  openingAlreadyToldLine,
   openingNameLockSpokenBeat,
   shouldStarveHallTopicPad,
   shouldStitchOpeningContinue,
 } from './openingEstablishment';
-import { hasRealGmStory } from './turnAsk';
+import {
+  hasRealGmStory,
+} from './turnAsk';
 import type { GameState } from './types';
 
 const PAGE1 =
@@ -109,11 +135,6 @@ describe('playtest18a — Gemini tester verdict + simple prose floor', () => {
 
   it('name-lock beat is HERE + spoken want, never the telegram', () => {
     const state = namedWatchtower();
-    const text = stitchOpeningContinue(state, 'My name is Jax');
-    expect(text).toMatch(/You are/i);
-    expect(text).toMatch(/Pactborn|Ash Court|want|answer(?:s)? you|"/i);
-    expect(text).not.toBe('They have the name Jax.');
-    expect(isNameTelegramProse(text)).toBe(false);
     expect(isNameTelegramProse('They have the name Jax.')).toBe(true);
     expect(openingNameLockSpokenBeat(state)).toMatch(/You are in a ruined watchtower/i);
     expect(openingNameLockSpokenBeat(state).length).toBeGreaterThan(24);
@@ -187,9 +208,11 @@ describe('playtest18a — Gemini tester verdict + simple prose floor', () => {
   });
 
   it('live sendAction routes exhausted writer to Try again owner', () => {
+    const turn = readFileSync(resolve(__dirname, 'resolveTurn.ts'), 'utf8');
     const useGame = readFileSync(resolve(__dirname, 'useGame.ts'), 'utf8');
     expect(useGame).toContain('buildFailedStorytellerPage');
-    expect(useGame).toContain('bookBodyAfterWriterMiss');
+    expect(turn).toContain('bookBodyAfterWriterMiss');
+    expect(useGame).not.toContain('stitchOpeningContinue');
   });
 
   it('name telegram and STATUS-only chrome are not a successful story beat', () => {

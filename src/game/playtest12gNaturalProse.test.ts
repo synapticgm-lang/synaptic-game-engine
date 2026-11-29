@@ -3,36 +3,60 @@
  * E-talk spoken fallback, Ashrise book prose.
  * Silent Look/Wait stay Silent. No SNAPSHOT/CRAFT. Mid writer OFF.
  */
-import { publicStampIdentityHolds, readPublicStampIdentity } from './publicStampFiles';
-import { describe, expect, it } from 'vitest';
-import { HUD_BUILD_STAMP } from '../components/Hud';
-import { BUILD_STAMP } from './runManifest';
-import { STAGNATION_MID_WRITER_ENABLED } from './writerPolicy';
-import { shopItemById } from './cosmeticCatalog';
-import { OPENING_HOOK_DECKS } from '@/data/campaigns/openingHookDecks';
-import { getCampaignBibleById } from '@/data/campaigns';
+import {
+  publicStampIdentityHolds,
+  readPublicStampIdentity,
+} from './publicStampFiles';
+import {
+  describe,
+  expect,
+  it,
+} from 'vitest';
+import {
+  HUD_BUILD_STAMP,
+} from '../components/Hud';
+import {
+  BUILD_STAMP,
+} from './runManifest';
+import {
+  STAGNATION_MID_WRITER_ENABLED,
+} from './writerPolicy';
+import {
+  shopItemById,
+} from './cosmeticCatalog';
+import {
+  OPENING_HOOK_DECKS,
+} from '@/data/campaigns/openingHookDecks';
+import {
+  getCampaignBibleById,
+} from '@/data/campaigns';
 import type { OpeningBeatCard } from '@/data/campaigns/types';
-import { createInitialState } from './defaults';
-import { emptySceneFacts } from './sceneFacts';
+import {
+  createInitialState,
+} from './defaults';
+import {
+  emptySceneFacts,
+} from './sceneFacts';
 import {
   assemblePacketStitch,
   buildCompletedEventPacket,
   prepareRetrospectiveWriterInput,
 } from './completedEventPacket';
 import {
-  openingAlreadyToldLine,
   openingSpokenWant,
   resolveOpeningHookPick,
   shortCardCost,
   shortCardWant,
 } from './openingEstablishment';
-import { stitchOpeningContinue } from './openingStitch';
-import { compileChoices } from './choiceCompiler';
-import { compileGraphChoiceLabels, enumerateLegalEdges } from './graphChoices';
-import { hasMetBefore } from './npcMemory';
-import type { GameState } from './types';
+import {
+  compileChoices,
+} from './choiceCompiler';
+import {
+  compileGraphChoiceLabels,
+  enumerateLegalEdges,
+} from './graphChoices';
 
-const ENGINE = /You looked through|the room waited|You waited at \S|Silence held the question|No one listed on the ledger answered/i;
+import type { GameState } from './types';
 
 function ruin(over: Partial<GameState> = {}): GameState {
   const state = createInitialState('Loiter', 'litrpg');
@@ -121,50 +145,6 @@ describe('playtest12g — natural prose receipts', () => {
     const t2 = assemblePacketStitch(second.packet);
     expect(t2).toBe('');
     expect(second.packet.waitStreak).toBe(2);
-  });
-
-  it('second who-ask is an already-told spoken variant; met-before skips intro reprint', () => {
-    const state = greyTavern();
-    const first = stitchOpeningContinue(state, 'Who are you?');
-    const second = stitchOpeningContinue(
-      {
-        ...state,
-        turn: 5,
-        log: [
-          { id: 'p', turn: 4, role: 'player', content: 'Who are you?', timestamp: 4 },
-          { id: 'g', turn: 4, role: 'gm', content: first, timestamp: 5 },
-        ],
-      },
-      'Who are you? Answer me properly.'
-    );
-    expect(second).toMatch(/already said|already answered/i);
-    // 29z4 — the innkeep has no info sheet: no canned "we found you here" answer.
-    expect(second).toMatch(/The innkeep already/);
-    expect(second).not.toMatch(/We are the ones who found you here/);
-    expect(second).not.toBe(first);
-    expect(second).not.toMatch(/Introduced in play/i);
-
-    const met: GameState = {
-      ...state,
-      npcMemories: [
-        {
-          npcId: 'innkeep-12g',
-          npcName: 'the innkeep',
-          lastSeenTurn: 3,
-          introSpoken: true,
-          meetCount: 2,
-          disposition: 'neutral',
-          relationshipStatus: 'acquaintance',
-          knownPlayerName: 'Jax',
-          completedTopics: ['intro'],
-          facts: ['Met before'],
-        },
-      ],
-    };
-    expect(hasMetBefore(met, 'the innkeep')).toBe(true);
-    const told = openingAlreadyToldLine(met, 'who');
-    expect(told).toMatch(/already said|already answered/i);
-    expect(told).not.toMatch(/Introduced in play/i);
   });
 
   it('Greyhollow / Salt / Thornferry cards have authored want; hall talk quotes them', () => {
