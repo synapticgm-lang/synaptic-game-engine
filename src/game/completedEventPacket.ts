@@ -927,9 +927,9 @@ export function compileRefEnum(
   const add = (id: string, display: string, klass: LedgerRefClass, note?: string) => {
     const label = (display ?? '').replace(/\s+/g, ' ').trim();
     if (!label || label.length < 2) return;
-    // Article-only / empty-noun labels paint holes ("the @t sat" → "the sat"; "The @t in Place" → "The in Place").
+    // Article-only / empty-noun / `[]` labels paint holes ("the @t sat" → "the sat"; "haft of a []").
     const bareNoun = label.replace(/^(?:the|a|an)\s+/i, '').trim();
-    if (!bareNoun || /^(?:the|a|an)$/i.test(label)) return;
+    if (!bareNoun || /^(?:the|a|an)$/i.test(label) || /^\[\s*\]$/.test(label)) return;
     if (id !== 'here' && (klass === 'person' || klass === 'place' || klass === 'companion') && !isPaintableRefLabel(label)) return;
     const key = id.toLowerCase();
     const dkey = label.toLowerCase().replace(/^(?:the|a|an)\s+/, '');

@@ -71,7 +71,19 @@ function tidy(text: string): string {
     .replace(/\s{2,}/g, ' ')
     .replace(/\s+([,.;:!?])/g, '$1')
     .replace(/,\s*,/g, ',')
+    // Empty bracket slots are unbound item/name holes — never leave them on the page.
+    .replace(/\[\s*\]/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([,.;:!?])/g, '$1')
     .trim();
+}
+/** True when the span is an empty `[]` slot (unbound item/name), not a filled bracket. */
+function hasEmptyBracketSlot(text: string): boolean {
+  return /\[\s*\]/.test(text ?? '');
+}
+/** Display labels that are only empty brackets never paint. */
+function isEmptyBracketLabel(display: string | undefined): boolean {
+  return /^\[\s*\]$/.test((display ?? '').replace(/\s+/g, ' ').trim());
 }
 export function looksLikeTokenJson(raw: string): boolean {
   const t = (raw ?? '').trim();
@@ -1045,10 +1057,10 @@ function hasDeterminerBefore(text: string, offset: number): boolean {
   if (cut >= 0) return cut < near.length - 1;
   return near.some(isDeterminerWord);
 }
-/** Display strings that can stand as a noun in paint. Article-only / empty → '' (never mid-sentence holes). */
+/** Display strings that can stand as a noun in paint. Article-only / empty / `[]` → '' (never mid-sentence holes). */
 function nounPaintLabel(display: string | undefined): string {
   const t = (display ?? '').replace(/\s+/g, ' ').trim();
-  if (!t || /^(?:the|a|an)$/i.test(t)) return '';
+  if (!t || /^(?:the|a|an)$/i.test(t) || isEmptyBracketLabel(t)) return '';
   const bare = t.replace(/^(?:the|a|an)\s+/i, '').trim();
   return bare ? t : '';
 }
@@ -1100,10 +1112,23 @@ export function renderTokenBeat(beat: TokenBeat, enumRefs: LedgerRef[], opts?: {
   });
   const sentences = lines.map((line) => {
     if (isBareTokenStub(line.text)) return '';
+    // Literal empty `[]` with no token to fill: drop the line (Search "haft of a []").
+    if (hasEmptyBracketSlot(line.text) && !tokPaintRe().exec(line.text)) return '';
     // Brief 06: speech is one typed beat rendered once — code does not add quote marks or said-tags.
     const said = line.written ?? line.text;
     const once = dropTypedNameAfterToken(said, (tok) => nounPaintLabel(byTok.get(tok)?.display) || undefined);
+    // Bracketed token slots (`[@t1]`): fill from the bound id and drop the brackets — never `[]`.
     let next = once.replace(
+      /\[(?:@t(\d+)\b|t(\d+)\b|\|(\d+)\|)\]/gi,
+      (_m, atN: string | undefined, bareN: string | undefined, pipeN: string | undefined) => {
+        const row = byTok.get(`t${atN ?? bareN ?? pipeN ?? ''}`);
+        const paint = nounPaintLabel(row?.display);
+        if (!paint) return '';
+        painted.add(row!.display);
+        return paint;
+      },
+    );
+    next = next.replace(
       /(\b(?:the|a|an)\s+)?(?:@t(\d+)\b|\bt(\d+)\b|\|(\d+)\|)(['’]s\b)?/gi,
       (
         _m,
@@ -1134,7 +1159,10 @@ export function renderTokenBeat(beat: TokenBeat, enumRefs: LedgerRef[], opts?: {
     for (const display of painted) next = collapseEchoedLabel(next, display);
     // T10R — stray bare `@` left after a dropped hook line.
     next = next.replace(/(?:^|\s)@+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
-    return capitalizeSentenceStarts(tidy(restoreNameCase(next, enumRefs)));
+    next = capitalizeSentenceStarts(tidy(restoreNameCase(next, enumRefs)));
+    // After paint, an empty `[]` means the slot was never filled — drop the line.
+    if (hasEmptyBracketSlot(next)) return '';
+    return next;
   }).filter((s) => s.length > 0);
   return tidy(sentences.join(' '));
 }
@@ -1351,24 +1379,39 @@ export function paintTokensOrDrop(text: string, display: (tok: string) => string
   const sentences = splitProseSentences(dropTypedNameAfterToken(text ?? '', display));
   // Unresolved / blank `@tN` / bare `tN`: drop the sentence — never blank the slot (holes like "toward the,").
   // Unresolved `|N|` is dropped as a slot (the display name is already on the page).
+  // Empty `[]` / bracketed tokens with no bound display: drop the sentence (never paint `[]`).
   const tokId = (m: RegExpMatchArray) => `t${tokNum(m)}`;
   const resolved = (tok: string) => {
     const painted = display(tok);
-    return typeof painted === 'string' && painted.trim().length > 0 ? painted : undefined;
+    if (typeof painted !== 'string' || !painted.trim() || isEmptyBracketLabel(painted)) return undefined;
+    return painted;
   };
-  const kept = sentences.filter((s) =>
-    [...s.matchAll(tokPaintRe())].every((t) => isPipeTok(t) || resolved(tokId(t))),
-  );
+  const bracketTokRe = () => /\[(?:@t(\d+)\b|t(\d+)\b|\|(\d+)\|)\]/gi;
+  const kept = sentences.filter((s) => {
+    // Empty `[]` with no token inside: unbound item/name slot — drop the sentence.
+    if (hasEmptyBracketSlot(s)) return false;
+    const bracketToks = [...s.matchAll(bracketTokRe())];
+    if (bracketToks.some((t) => !resolved(tokId(t)))) return false;
+    return [...s.matchAll(tokPaintRe())].every((t) => isPipeTok(t) || resolved(tokId(t)));
+  });
   const paintedLabels = new Set<string>();
   const joined = kept
-    .map((s) =>
-      s.replace(tokPaintRe(), (m, atN: string | undefined, bareN: string | undefined, pipeN: string | undefined) => {
+    .map((s) => {
+      // Bracketed token slots (`[@t1]` / `[t1]`): fill from the bound id, drop the brackets.
+      let line = s.replace(bracketTokRe(), (_m, atN: string | undefined, bareN: string | undefined, pipeN: string | undefined) => {
+        const label = resolved(`t${(atN ?? bareN ?? pipeN ?? '').toLowerCase()}`);
+        if (label) paintedLabels.add(label);
+        return label ?? '';
+      });
+      line = line.replace(tokPaintRe(), (m, atN: string | undefined, bareN: string | undefined, pipeN: string | undefined) => {
         const label = resolved(`t${(atN ?? bareN ?? pipeN ?? '').toLowerCase()}`);
         if (label) paintedLabels.add(label);
         if (label) return label;
         return pipeN ? '' : m;
-      }),
-    )
+      });
+      return line;
+    })
+    .filter((s) => !hasEmptyBracketSlot(s))
     .join(' ');
   // Same owner as renderTokenBeat: "Piers Barrow, @t1" must not ship as "Piers Barrow, Piers Barrow".
   let next = joined;
@@ -1406,6 +1449,8 @@ export function isCompleteStoryPage(prose: string): boolean {
   if (!text) return false;
   // Subject / lead clause missing — page starts mid-sentence.
   if (/^[a-z]/.test(text)) return false;
+  // Empty `[]` item/name slots are not a finished page (paint or drop first).
+  if (hasEmptyBracketSlot(text)) return false;
   if (storySentences(text) >= 1) return true;
   // Unterminated but long enough beat with a closer somewhere; name-only scraps fail.
   const words = text.match(/[A-Za-z0-9][\w'’-]*/g) ?? [];
