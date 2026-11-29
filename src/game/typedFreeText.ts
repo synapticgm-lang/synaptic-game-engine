@@ -255,6 +255,14 @@ function threatTargetKey(who: string): string {
  */
 function personThreatTarget(step: IntentStep, clause: string, state: GameState): string {
   if (step.action === 'deal' && (step.deal?.kind === 'trade' || step.deal?.kind === 'favour')) return '';
+  // Opening-offer / present-item take stays inventory take, even when the clause names a blade
+  // or the giver (live: Take Brin's contractor's chit, short blade).
+  if (step.action === 'take') {
+    const item = (step.target ?? '').trim();
+    const who = (step.addressee ?? '').trim();
+    if (item && who && item.toLowerCase() !== who.toLowerCase()) return '';
+    if (item && !isNonLootableTakeTarget(item, state)) return '';
+  }
   const threatTarget = step.addressee?.trim() || step.target?.trim() || '';
   if (!threatTarget) return '';
   const grabThreat =
@@ -398,6 +406,22 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
       reason: plan.freeSpeechOnly ? 'speech (free)' : 'round action',
       engineResult,
       economySlot: plan.freeSpeechOnly ? 'speech' : slot,
+    };
+  }
+
+  // Offered / present kit take is inventory, not a Perception search (intentFromStep maps take→search).
+  if (
+    step.action === 'take'
+    && (step.target ?? '').trim()
+    && !isNonLootableTakeTarget(step.target, state)
+  ) {
+    const item = (step.target ?? '').trim();
+    return {
+      tried,
+      done: true,
+      reason: 'inventory take',
+      engineResult: `${clauseWriterFact(step, false, here, state)} Inventory take settled: ${item}.`,
+      economySlot: slot,
     };
   }
 

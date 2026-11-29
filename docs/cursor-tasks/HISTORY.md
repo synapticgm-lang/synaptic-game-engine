@@ -141,6 +141,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
   - #44: ungendered PC.
   - #45: per-race name bank. Kept, because it's real data.
 - **Why it came back:** names are minted by replacing words in card text and checked with stop-word and title lists, so every new word shape slips through or gets mangled. Brief 03 replaces this with cast ids.
+- **29 Nov 2026 batch #93 live (after d96e83e2):** LitRPG T4 printed `Brin Holt |1|` / `Brin |2|`. Brief 26 stamped speaker/quote ids on the turn record; the book renderer painted `@tN` but not ordinal `|N|` slots, and the 13c path only painted `@tN`. RPG T3–T5 offered Talk to Underhill and Talk to Lisle Underhill — occupancy keyed exact lowercase, so one person became two seats. Fix: paint/drop `|N|` in `tokenProse` (same owner as `@tN`); merge occupancy with existing `mentionsName` / last-token surname, not a name list.
 
 ### H9. The fact checker and fact gate
 - **Churn:** about 200 commits.
@@ -152,6 +153,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
   - 9 Nov #14 / #17: room props and legends filed via checker tags.
 - **Verification:** offline span counts on stored tapes, the replay bank and tests.
 - **Why it came back:** each consolidation still judges sentences with English word sets (`PLACED_VERBS`, the `sells|offers` regex). Doubt deletes good lines ("She opened the shutters slowly" is cut), and new guards grow back around it. Brief 25 compares ids, not words.
+- **29 Nov 2026 batch #93 live:** RPG T2 Search at the counting-house grate narrated a longsword pulled from ruins. Bound `kit:longsword` with `prop_used` was not on the committed enum; the id gate must cut that span (no longsword word list). Test pins the live bound-id shape.
 
 ### H10. Prose repeats, echoes, re-introductions and speech
 - **Attempts:**
@@ -168,6 +170,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 - **Still on main (checked 27 Nov, `9ab6b311`):** `proseWarden.ts` (1,470 lines) was "retired" on 27 Oct but still exists. `useGame.ts`, `fateAutoplay.ts` and `readabilityGate.ts` still import `scrubFalseArrivalWhenHere` / `scrubEntityMadLibs` from it. Brief 44 deletes it.
 - **Why it came back:** the writer packet doesn't carry speaker ids, quote ids or what has already been said, so post-filters guessed by word overlap.
 - **Open question for brief 12:** T10ECHO blanked the player's typed words from the packet, which may be why replies don't answer what the player said. Report what you find. Don't silently undo it.
+- **29 Nov 2026 batch #93 live:** `|1|`/`|2|` leaked because they were treated as page text, not the same token slots as `@tN`. Do not add a final-prose regex warden (this entry). The renderer expands or drops the slot.
 
 ### H11. Three copies of the turn, plus edge twins
 - **Evidence:**
@@ -196,6 +199,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
   - 29 Nov 2026 batch #91 live tabletop (main 534c75be, gm-turn 421): ActionBar passed typed action ids into `commitTravel`. `exit:Greyhollow Inn:travel` matched `isLeaveSceneAction` via `\bexit\b` (the id path segment, not a leave-the-scene verb), so mid-trip travel ran `turnBackAlong` and returned to Eskholt Room. `label:walk on` never matched `WALK_ON` (`^walk on`), so the leg did not advance and the writer produced a stop-and-listen beat. Baseline 07-34-48 Walk on reached Greyhollow Inn. Option counts were 3; LitRPG and RPG passed.
 - **Pattern:** place kind and exits inferred from names. Brief 31 makes kind a field. Travel, walk-on and turn-back clicks must be resolved from typed action ids (`exit:Dest:travel`, `label:walk on`, `journey:onward`), not from English read out of the id string.
 - **Rule:** in `commitTravel`, parse those ids; never treat a travel action id as leave-scene. In `engineChipActionKey`, match `toward`/`towards` before `to` so "Travel toward X" is not "ward x".
+- **29 Nov 2026 batch #93 live (PR #92 follow-on):** `exit:ck-hub-inn:travel` / `exit:sr-hub-waystation:travel` now reach `commitTravel` correctly, but Dest was the hub key. Book printed `stood ck-hub-inn` / `reached sr-hub-waystation`. Resolve Dest through existing `matchHub` (hub.id → hub.name) / `resolvePlace` when setting `currentLocation` and receipts. Do not invent a second name map. Typed action ids may keep the hub key.
 
 ### H14. Timers and forced events (evidence thin)
 - **Examples:**

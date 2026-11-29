@@ -72,6 +72,8 @@ const sameSpeaker = (a: string, b: string) => {
   const yt = y.split(/\s+/);
   if (xt.length >= 2 && ROLE_TITLE_TOKEN.test(xt[0]!) && yt.length === 1 && xt[0] === yt[0]) return true;
   if (yt.length >= 2 && ROLE_TITLE_TOKEN.test(yt[0]!) && xt.length === 1 && yt[0] === xt[0]) return true;
+  if (xt.length >= 2 && yt.length === 1 && xt[xt.length - 1] === yt[0]) return true;
+  if (yt.length >= 2 && xt.length === 1 && yt[yt.length - 1] === xt[0]) return true;
   return false;
 };
 

@@ -7,6 +7,7 @@
 import type { GameState, LogEntry, PlayerOption, Quest, Settings } from './types';
 import { openingInstanceOf, givenNameOf, escapeRe } from './openingInstance';
 import { beginTabletopCreation } from './tabletop/creationFlow';
+import { isLitrpgSystemPanelMode } from './openingEstablishment';
 import {
   failedOpeningPads,
   formatOpeningWriterNotes,
@@ -401,7 +402,8 @@ function objectivesFromBeats(
   beats: string[],
   leadName: string | undefined,
   place: string,
-  offerNotes: string[] | undefined
+  offerNotes: string[] | undefined,
+  state?: Pick<GameState, 'engineMode'>,
 ): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
@@ -418,7 +420,7 @@ function objectivesFromBeats(
         add(`Get your bearings in ${place}`);
         break;
       case 'panel':
-        add('Read what the panel shows');
+        if (state && isLitrpgSystemPanelMode(state)) add('Read what the panel shows');
         break;
       case 'offer':
         add(
@@ -468,7 +470,13 @@ export function deriveOpeningJournal(state: GameState, prose?: string, preferred
     .join(' ')
     .replace(/\s+/g, ' ')
     .trim();
-  const objectives = objectivesFromBeats(beats, lead?.name, place, offerNotes.length ? offerNotes : undefined);
+  const objectives = objectivesFromBeats(
+    beats,
+    lead?.name,
+    place,
+    offerNotes.length ? offerNotes : undefined,
+    state,
+  );
   return { title, description, objectives };
 }
 
