@@ -721,6 +721,8 @@ import {
   resolveWriterTierForTurn,
 } from './writerPolicy';
 import {
+  factGateIdRejectionRepairs,
+  factGateIdRepairPayload,
   runWriterTurnWithFightRetry,
   sealPostWriterProse,
   writerTurnIssues,
@@ -2420,9 +2422,12 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
           const draft = result.text ?? '';
           if (sheet && draft.trim()) {
             const unsureOn = isUnsureFactCheckEnabled();
+            const engineFact = writerPacket?.engineResult ?? liveCurrent.completedEvent?.engineResult ?? '';
             const gate = await applyFactGate({
               prose: draft,
               sheet,
+              refs: writerTurn.refs,
+              refEnum: writerPacket?.refEnum ?? liveCurrent.completedEvent?.refEnum,
               pcName: liveCurrent.character?.name,
               allowNames: writerPacket?.allowlist,
               recentProse: recentGmBeatTexts(liveCurrent),
@@ -2432,7 +2437,32 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
               unsureCheck: unsureOn
                 ? makeUnsureFactChecker(sheet, (payload) => callGmCheck(liveCurrent, payload, settingsRef.current))
                 : undefined,
+              repair: (spans) =>
+                withTrainLogJob(
+                  'repair',
+                  () =>
+                    callGmRepair(
+                      liveCurrent,
+                      factGateIdRepairPayload(
+                        spans.map((s) => ({ text: s.text, reason: s.reason })),
+                        engineFact
+                      ),
+                      settingsRef.current,
+                      turnAbort.signal,
+                      gmTimeoutMs
+                    ),
+                  repairParentExtra({ engine_facts: frozenEngineFacts, engine_facts_provenance: 'packet', repair_pass: 1 })
+                ),
             });
+            for (const r of factGateIdRejectionRepairs(
+              gate.spans.filter((s) => s.verdict === 'new/wrong').map((s) => ({ text: s.text, reason: s.reason })),
+              engineFact
+            )) {
+              debugLogger.record('ERROR', 'Fact gate rejected by id', {
+                turn: liveCurrent.turn,
+                ...r,
+              });
+            }
             if (gate.objectNotes.length) {
               liveCurrent = fileKeptRoomProps(liveCurrent, gate.objectNotes);
               stateRef.current = liveCurrent;

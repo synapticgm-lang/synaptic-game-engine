@@ -888,6 +888,31 @@ export function sentenceRepairPayload(
 ): GmRepairPayload {
   return { kind: 'sentences', flagged: flagged.map((f) => ({ sentence: f.sentence, flag: f.flag, ...(f.note ? { note: f.note } : {}) })), engineFact };
 }
+/**
+ * Fact-gate id rejection (brief 25): one repair request that names only each span's id fault.
+ * Rejections are also logged by the turn caller; a failed repair leaves that line off the page.
+ */
+export function factGateIdRepairPayload(
+  flagged: Array<{ text: string; reason: string }>,
+  engineFact: string
+): GmRepairPayload {
+  return sentenceRepairPayload(
+    flagged.map((f) => ({ sentence: f.text, flag: f.reason })),
+    engineFact
+  );
+}
+/** Log rows for spans the id fact gate cut (writer dataset / debug). */
+export function factGateIdRejectionRepairs(
+  removed: Array<{ text: string; reason: string }>,
+  engineFact: string
+): SentenceRepair[] {
+  return removed.map((r) => ({
+    sentence: r.text.slice(0, 200),
+    flag: r.reason,
+    fact: engineFact,
+    bug: `fact-gate rejected by id: ${r.reason}`,
+  }));
+}
 /** The prompt text of {@link sentenceRepairPayload} (what gm-turn sends the model). */
 export function sentenceRepairRequest(
   flagged: { sentence: string; flag: string; note?: string }[],
