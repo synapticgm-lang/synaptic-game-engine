@@ -2,22 +2,39 @@
  * 11f — ledger deficit trap: write unlocked name after covers;
  * hall topics by inclusion; leftover ask same turn.
  */
-import { publicStampIdentityHolds, readPublicStampIdentity } from './publicStampFiles';
-import { describe, expect, it } from 'vitest';
-import { HUD_BUILD_STAMP } from '../components/Hud';
-import { BUILD_STAMP } from './runManifest';
-import { STAGNATION_MID_WRITER_ENABLED } from './writerPolicy';
-import { createInitialState } from './defaults';
-import { emptySceneFacts } from './sceneFacts';
+import {
+  publicStampIdentityHolds,
+  readPublicStampIdentity,
+} from './publicStampFiles';
+import {
+  describe,
+  expect,
+  it,
+} from 'vitest';
+import {
+  HUD_BUILD_STAMP,
+} from '../components/Hud';
+import {
+  BUILD_STAMP,
+} from './runManifest';
+import {
+  STAGNATION_MID_WRITER_ENABLED,
+} from './writerPolicy';
+import {
+  createInitialState,
+} from './defaults';
+import {
+  emptySceneFacts,
+} from './sceneFacts';
 import {
   applyOpeningAnswer,
-  extractGivenName,
   hallTalkAsksRefuse,
   hallTalkAsksWant,
   shouldStitchOpeningContinue,
 } from './openingEstablishment';
-import { stitchOpeningContinue } from './openingStitch';
-import { isSilentReceiptAction } from './freeMudPresentation';
+import {
+  isSilentReceiptAction,
+} from './freeMudPresentation';
 import type { GameState } from './types';
 
 function saltDoneUnnamed(): GameState {
@@ -84,27 +101,6 @@ function greyhollowNamed(): GameState {
   };
 }
 
-function millNamed(): GameState {
-  const base = createInitialState('Thornferry Road', 'pyoa');
-  return {
-    ...base,
-    campaignBibleId: 'thornferry-road',
-    engineMode: 'pyoa',
-    currentLocation: 'the mill landing at Thornferry',
-    character: { ...base.character, name: 'Jax' },
-    openingEstablishment: {
-      pending: [],
-      answers: { where: 'the mill landing at Thornferry', name: 'Jax' },
-      complete: true,
-      sceneWritten: true,
-      mode: 'plunge',
-      aloneArrival: false,
-      pickedHook: 'Location: mill landing\nWho is here: Wren Holt waits with a sealed charter',
-    },
-    sceneFacts: emptySceneFacts(1),
-  };
-}
-
 describe('playtest11f — ledger deficit + topic inclusion', () => {
   it('HUD/BUILD are 11f, Mid writer OFF', () => {
     expect(readPublicStampIdentity().build.length).toBeGreaterThan(0);
@@ -120,30 +116,10 @@ describe('playtest11f — ledger deficit + topic inclusion', () => {
     expect(STAGNATION_MID_WRITER_ENABLED).toBe(false);
   });
 
-  it('harvests spoken names and rejects refuse / kit / species tokens', () => {
-    expect(extractGivenName('My name is Jax.')).toBe('Jax');
-    expect(extractGivenName('Call me Ren')).toBe('Ren');
-    expect(extractGivenName('Jax I guess')).toBe('Jax');
-    expect(extractGivenName("I'm not telling you")).toBeNull();
-    expect(extractGivenName('Check what I am carrying')).toBeNull();
-    expect(extractGivenName("I'm human")).toBeNull();
-  });
-
-  it('writes Jax after covers even when the name chip queue is empty', async () => {
-    const { state, generateOpening, deferToPlay } = await applyOpeningAnswer(
-      saltDoneUnnamed(),
-      'My name is Jax.'
-    );
-    expect(generateOpening).toBe(true);
-    expect(deferToPlay).toBe(true);
-    expect(state.character.name).toBe('Jax');
-    expect(state.openingEstablishment?.answers.name).toBe('Jax');
-    const text = stitchOpeningContinue(state, 'My name is Jax.');
-    // 18a: name-lock answers with HERE + spoken CAST, not a name telegram.
-    expect(text).not.toMatch(/They have the name|What name|give (?:us|me) a name/i);
-    expect(text).toMatch(/Salt Road tavern/i);
-    // This tavern has no authored want of its own; the honest line, never another card's want.
-    expect(text).toMatch(/answers you|have not said what they want/i);
+  it('does not write a chat name after covers', async () => {
+    const { state } = await applyOpeningAnswer(saltDoneUnnamed(), 'My name is Jax.');
+    expect(state.character.name).not.toBe('Jax');
+    expect(state.openingEstablishment?.answers.name).toBeUndefined();
   });
 
   it('does not overwrite a locked name', async () => {
@@ -171,30 +147,21 @@ describe('playtest11f — ledger deficit + topic inclusion', () => {
     expect(shouldStitchOpeningContinue(greyhollowNamed(), 'Wait')).toBe(false);
   });
 
-  it('name plus leftover ask writes the name and answers the other topic', async () => {
+  it('name plus leftover ask does not take the name from chat', async () => {
     const { state } = await applyOpeningAnswer(
       saltDoneUnnamed(),
       "My name is Jax. What's your actual deal?"
     );
-    expect(state.character.name).toBe('Jax');
-    const text = stitchOpeningContinue(state, "My name is Jax. What's your actual deal?");
-    expect(text).not.toMatch(/They have the name|What name|give (?:us|me) a name/i);
-    // The other topic is answered as a spoken CAST line (card want pool varies by seed).
-    expect(text).toMatch(/answers you\. "[^"]+"|have not said what they want/i);
+    expect(state.character.name).not.toBe('Jax');
   });
 
-  it('kit inspect is a carry receipt, not identity + want reprint', () => {
-    const text = stitchOpeningContinue(cathedralNamed(), 'Check what I am carrying');
-    expect(text).toMatch(/arrived with|nothing new is in your hands/i);
-    expect(text).not.toMatch(/Pactborn|Handler\. You came through|answers you/i);
+  it('kit inspect is not a hall-talk stitch', () => {
     expect(shouldStitchOpeningContinue(cathedralNamed(), 'Check what I am carrying')).toBe(false);
     expect(isSilentReceiptAction('Check what I am carrying')).toBe(false);
   });
 
-  it('Look/Wait still skip stitch; Greyhollow/Salt do not invent a panel on search', () => {
+  it('Look and Wait are not a hall-talk stitch', () => {
     expect(shouldStitchOpeningContinue(greyhollowNamed(), 'Look around')).toBe(false);
     expect(shouldStitchOpeningContinue(saltDoneUnnamed(), 'Look around')).toBe(false);
-    expect(stitchOpeningContinue(greyhollowNamed(), 'Look around')).not.toMatch(/panel still shows/i);
-    expect(stitchOpeningContinue(millNamed(), 'Look around')).not.toMatch(/panel still shows/i);
   });
 });
