@@ -110,4 +110,13 @@ describe('creation order (brief 21)', () => {
       expect(scene.map((s) => s.toLowerCase())).not.toContain(c.toLowerCase());
     }
   });
+
+  it('Begin play clears confirm chips so they cannot leak into the scene pad', () => {
+    const done = finishWizard(dndUnwritten());
+    expect(tabletopSheetIsFinal(done)).toBe(true);
+    expect(tabletopCreationPending(done)).toBe(false);
+    // Confirm chips must not linger after the sheet closes (resolveTurn paints or hands covers next).
+    expect(done.choices ?? []).toEqual([]);
+    expect(done.offeredPad?.choices ?? []).toEqual([]);
+  });
 });

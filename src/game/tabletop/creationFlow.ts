@@ -288,8 +288,10 @@ function finish(state: GameState): GameState {
     next = { ...next, character: { ...next.character, heroicInspiration: true } };
     lines.push('Heroic Inspiration: yours (Human, Resourceful).');
   }
+  // Drop confirm chips (Begin play / Start over). Covers or page 1 own the pad next.
   return {
     ...next,
+    choices: restore?.choices ?? [],
     log: [...next.log, systemRow(next, lines)],
     tabletopCreation: { ...next.tabletopCreation!, stage: 'done' },
     offeredPad: restore ?? null,

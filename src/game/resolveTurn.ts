@@ -979,6 +979,23 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
         setRestoreDraft(null);
         return;
       }
+      // Sheet closed but name/look covers still open: drop confirm chips, hand the pad to covers.
+      // Page 1 waits until covers complete (same paint path as other modes).
+      if (finishedSheet && isOpeningEstablishmentPending(built)) {
+        const pending = built.openingEstablishment?.pending ?? [];
+        const coverChoices = establishmentChoices(pending, built, settingsRef.current);
+        const handed: GameState = {
+          ...built,
+          choices: coverChoices,
+          offeredPad: { turn: built.turn ?? 0, choices: coverChoices },
+          pendingGeneratedOpening: true,
+        };
+        stateRef.current = handed;
+        setState(handed);
+        void persist(handed);
+        setRestoreDraft(null);
+        return;
+      }
       stateRef.current = built;
       setState(built);
       void persist(built);
