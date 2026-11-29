@@ -397,8 +397,7 @@ export function buildPlayerCampaignBible(opts: {
     hooks: n.hooks
       .split(/[;|]/)
       .map((h) => h.trim())
-      .filter(Boolean)
-      .slice(0, 5),
+      .filter(Boolean),
   }));
 
   const starterQuests: StarterQuest[] =
@@ -411,8 +410,7 @@ export function buildPlayerCampaignBible(opts: {
           objectives: dq.objectives
             .split(/[;|]/)
             .map((o) => o.trim())
-            .filter(Boolean)
-            .slice(0, 6),
+            .filter(Boolean),
           rewards: 'Story progress',
         }))
       : blank.starterQuests.map((q, i) => ({ ...q, id: `player-quest-${i + 1}` }));

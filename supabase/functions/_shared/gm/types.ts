@@ -148,6 +148,15 @@ export interface TabletopPicks {
   rolls?: number[][];
   kitId?: KitId;
   source?: TabletopSheet['source'];
+  /** Pasted / library starting level (1–20). House-rules startingLevel is used when omitted. */
+  level?: number;
+  /** Pasted skill list; when set, resolveSheet keeps it instead of re-picking. */
+  skillProfs?: string[];
+  /** Pasted Expertise skills; when set, resolveSheet keeps them. */
+  expertise?: string[];
+  languages?: string[];
+  originFeats?: string[];
+  spells?: TabletopSheet['spells'];
 }
 export type TabletopCreationStage = 'start' | 'class' | 'species' | 'background' | 'method' | 'scores' | 'kit' | 'confirm' | 'done';
 export interface TabletopCreationState {
