@@ -144,7 +144,9 @@ const RULES: { kind: IntentKind; re: RegExp; label: string }[] = [
   // T10AB — "Read <person>" is Wisdom (Insight); document/search "read the page" stays search/observe below.
   { kind: 'observe', re: /\bread\s+[A-Z]/i, label: 'Insight' },
   { kind: 'observe', re: /\b(observ\w*|scan|listen|look|study|inspect|watch|assess|examin\w*)\b/i, label: 'Observe' },
-  { kind: 'move', re: /\b(go|move|walk|sneak|climb|enter|leave|head|approach|edge toward)\b/i, label: 'Move' },
+  // Brief 20 — travel / wait are plain action ids (move / observe), not free-text "other".
+  { kind: 'move', re: /\b(go|move|walk|travel|sneak|climb|enter|leave|head|approach|edge toward)\b/i, label: 'Move' },
+  { kind: 'observe', re: /\b(wait|pause|hold|stand still)\b/i, label: 'Wait' },
   { kind: 'rest', re: /\b(rest|sleep|camp|recover|bandage)\b/i, label: 'Rest' },
 ];
 
@@ -194,7 +196,9 @@ export function isSpeechOrProtest(action: string): boolean {
   if (LOOK_OR_PHYSICAL.test(t)) return false;
   if (isRoomLayoutExploreAsk(t)) return false;
   if (SPEECH_OR_PROTEST.test(t)) return true;
-  if (/^(?:who|what|why|how|where|wait|hey|excuse me)\b/i.test(t)) return true;
+  // Brief 20 — bare "wait" / "wait and watch" is observe, not speech; only "Wait, …" interjections stay talk.
+  if (/^(?:who|what|why|how|where|hey|excuse me)\b/i.test(t)) return true;
+  if (/^wait[,!]/i.test(t)) return true;
   if (
     /^(i (?:don't|dont|do not|think|feel|hate|like|trust|won't|will not)|ugh|wow|yeah|no way)\b/i.test(t)
     && t.split(/\s+/).length <= 24
