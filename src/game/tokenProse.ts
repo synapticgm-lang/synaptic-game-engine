@@ -71,10 +71,6 @@ function tidy(text: string): string {
     .replace(/\s{2,}/g, ' ')
     .replace(/\s+([,.;:!?])/g, '$1')
     .replace(/,\s*,/g, ',')
-    // Empty bracket slots are unbound item/name holes — never leave them on the page.
-    .replace(/\[\s*\]/g, '')
-    .replace(/\s{2,}/g, ' ')
-    .replace(/\s+([,.;:!?])/g, '$1')
     .trim();
 }
 /** True when the span is an empty `[]` slot (unbound item/name), not a filled bracket. */
@@ -1112,22 +1108,27 @@ export function renderTokenBeat(beat: TokenBeat, enumRefs: LedgerRef[], opts?: {
   });
   const sentences = lines.map((line) => {
     if (isBareTokenStub(line.text)) return '';
-    // Literal empty `[]` with no token to fill: drop the line (Search "haft of a []").
-    if (hasEmptyBracketSlot(line.text) && !tokPaintRe().exec(line.text)) return '';
+    // Literal empty `[]` is an unbound item/name slot — drop the whole line (never strip to "haft of a.").
+    if (hasEmptyBracketSlot(line.text) || hasEmptyBracketSlot(line.written ?? '')) return '';
     // Brief 06: speech is one typed beat rendered once — code does not add quote marks or said-tags.
     const said = line.written ?? line.text;
     const once = dropTypedNameAfterToken(said, (tok) => nounPaintLabel(byTok.get(tok)?.display) || undefined);
     // Bracketed token slots (`[@t1]`): fill from the bound id and drop the brackets — never `[]`.
+    let bracketMiss = false;
     let next = once.replace(
       /\[(?:@t(\d+)\b|t(\d+)\b|\|(\d+)\|)\]/gi,
       (_m, atN: string | undefined, bareN: string | undefined, pipeN: string | undefined) => {
         const row = byTok.get(`t${atN ?? bareN ?? pipeN ?? ''}`);
         const paint = nounPaintLabel(row?.display);
-        if (!paint) return '';
+        if (!paint) {
+          bracketMiss = true;
+          return '';
+        }
         painted.add(row!.display);
         return paint;
       },
     );
+    if (bracketMiss || hasEmptyBracketSlot(next)) return '';
     next = next.replace(
       /(\b(?:the|a|an)\s+)?(?:@t(\d+)\b|\bt(\d+)\b|\|(\d+)\|)(['’]s\b)?/gi,
       (
@@ -1160,7 +1161,7 @@ export function renderTokenBeat(beat: TokenBeat, enumRefs: LedgerRef[], opts?: {
     // T10R — stray bare `@` left after a dropped hook line.
     next = next.replace(/(?:^|\s)@+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
     next = capitalizeSentenceStarts(tidy(restoreNameCase(next, enumRefs)));
-    // After paint, an empty `[]` means the slot was never filled — drop the line.
+    // After paint, an empty `[]` means the slot was never filled — drop the line (do not strip in tidy).
     if (hasEmptyBracketSlot(next)) return '';
     return next;
   }).filter((s) => s.length > 0);

@@ -74,6 +74,23 @@ describe('brief 50: empty [] slots are dropped, not painted', () => {
     const refs: LedgerRef[] = [{ tok: 't1', id: 'kit:axe', display: '[]', klass: 'kit' }];
     const out = renderTokenBeat(beat, refs);
     expect(out).not.toContain('[]');
+    expect(out).not.toMatch(/haft of a/i);
+  });
+
+  it('renderTokenBeat drops a line that mixes empty [] with a painted token', () => {
+    const beat: TokenBeat = {
+      refs: [{ tok: 't1', id: 'npc:ben', use: 'present' }],
+      lines: [
+        {
+          fn: 'action',
+          text: 'His fingers closed around the haft of a []. @t1 watched from the stair.',
+        },
+      ],
+    };
+    const refs: LedgerRef[] = [{ tok: 't1', id: 'npc:ben', display: 'Ben', klass: 'person' }];
+    const out = renderTokenBeat(beat, refs);
+    expect(out).not.toContain('[]');
+    expect(out).not.toMatch(/haft of a/i);
   });
 
   it('isCompleteStoryPage rejects a page that still holds an empty [] slot', () => {
