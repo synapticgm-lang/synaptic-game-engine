@@ -35,11 +35,13 @@ export interface TokenLine {
   bare?: boolean;
   written?: string; // the writer's own sentence around the words (said-tag + narration), painted when it passes the line checks
 }
-/** One accepted writer speech line: who said it (ledger ref) and the words, as code painted them. */
+/** One accepted writer speech line: who said it (ledger ref), quote id, and the words. */
 export interface SpokenLine {
   speakerId: string;
   speaker: string;
   words: string;
+  /** Stable id for this quote on the turn record (brief 26). */
+  quoteId?: string;
 }
 export interface TokenBeat {
   refs: TokenUseRef[];

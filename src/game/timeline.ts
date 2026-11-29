@@ -1,7 +1,7 @@
 /** q72-TIMELINETAGS — one engine-tagged event log. Text rendered from {verb,kind,id,name,detail?}. */
 import type { GameEvent } from './parser';
 import type { GameState, TimelineEntityRecord, TimelineFact, TimelineFactKind, TimelineTagKind, TimelineVerb } from './types';
-import { appendVisitEvent, ensurePlaceVisit } from './sceneBlock';
+import { appendVisitEvent, ensurePlaceVisit, mintQuoteId } from './sceneBlock';
 import { renderTagText } from './timelineFormat';
 import { applyPresenceFacts, emptyPresenceFacts } from './presentAuthority';
 export { formatTimelineForPrompt, renderTagText } from './timelineFormat';
@@ -57,7 +57,19 @@ function touchEntity(state: GameState, kind: TimelineTagKind, ref: { id: string;
       if (detail && !facts.includes(detail)) facts.push(detail);
       memories[at] = {
         ...m, location: place || m.location, lastSeenTurn: turn, facts: facts.slice(-12),
-        ...(kind === 'said' && detail ? { said: [...(m.said ?? []), { topic: 'said', turn, line: detail }].slice(-8) } : {}),
+        ...(kind === 'said' && detail
+          ? {
+              said: [
+                ...(m.said ?? []),
+                {
+                  quoteId: mintQuoteId(m.npcId || m.npcName, turn, (m.said ?? []).length),
+                  topic: 'said',
+                  turn,
+                  line: detail,
+                },
+              ].slice(-8),
+            }
+          : {}),
       };
       return { ...state, npcMemories: memories };
     }

@@ -4,6 +4,7 @@ import type { GameEvent } from './parser';
 import type { NpcRole } from './npcRoleRegistry';
 import { NPC_ROLE_REGISTRY } from './npcRoleRegistry';
 import type { SpokenLine } from './tokenProse';
+import { mintQuoteId } from './sceneBlock';
 import { canHarvestAsNamedPerson } from './entityRegistry';
 import { authoredTopicsFor, merchantStockFactFor, roleVoiceFactFor } from './manusTopicBanks';
 import { shelfOfferLine } from './shopStock';
@@ -1051,9 +1052,11 @@ export function recordSpokenTopics(
     });
     if (!spoken.length) return m;
     const said = [...(m.said ?? [])];
+    const speakerKey = m.npcId || m.npcName;
     for (const q of spoken) {
       const line = q.words.slice(0, 180);
-      if (!said.some((s) => s.line === line)) said.push({ topic, turn, line });
+      if (said.some((s) => s.line === line)) continue;
+      said.push({ quoteId: mintQuoteId(speakerKey, turn, said.length), topic, turn, line });
     }
     return {
       ...noteMotiveUse(m, spoken.map((q) => q.words)),
@@ -1088,24 +1091,31 @@ function recordSpeechLines(
     return live.find((m) => [m.npcName, ...(m.aliases ?? [])].some((n) => normalizeName(n) === key))
       ?? live.find((m) => speakerNames(m, presentNames).some((n) => normalizeName(n) === key));
   };
-  const byName = new Map<string, string[]>();
+  const byName = new Map<string, Array<{ words: string; quoteId?: string }>>();
   for (const line of speech) {
     const words = line.words.replace(/\s+/g, ' ').trim();
     if (words.length < 2 || !page.includes(words.toLowerCase())) continue;
     const m = owner(line.speaker);
     if (!m) continue;
-    byName.set(m.npcName, [...(byName.get(m.npcName) ?? []), words.slice(0, 180)]);
+    byName.set(m.npcName, [...(byName.get(m.npcName) ?? []), { words: words.slice(0, 180), quoteId: line.quoteId }]);
   }
   if (!byName.size) return memories;
   return memories.map((m) => {
     const lines = byName.get(m.npcName);
     if (!lines) return m;
     const said = [...(m.said ?? [])];
-    for (const line of lines) {
-      if (!said.some((s) => s.line === line)) said.push({ topic, turn, line });
+    const speakerKey = m.npcId || m.npcName;
+    for (const row of lines) {
+      if (said.some((s) => s.line === row.words)) continue;
+      said.push({
+        quoteId: (row.quoteId ?? '').trim() || mintQuoteId(speakerKey, turn, said.length),
+        topic,
+        turn,
+        line: row.words,
+      });
     }
     return {
-      ...noteMotiveUse(m, lines),
+      ...noteMotiveUse(m, lines.map((r) => r.words)),
       said: said.slice(-MAX_SAID_PER_NPC),
       completedTopics: asked.length ? uniqueTopics([...(m.completedTopics ?? []), ...asked]) : m.completedTopics,
     };

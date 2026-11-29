@@ -25,11 +25,11 @@ export type SpokenTopic = 'who' | 'want' | 'where';
 
 export type SpokenAnswer =
   | { status: 'not-asked' | 'nobody-here' }
-  | { status: 'already-quoted'; speaker: string }
-  | { status: 'added'; speaker: string; source: 'authored'; line: string }
-  | { status: 'no-line'; speaker: string };
+  | { status: 'already-quoted'; speaker: string; speakerId: string }
+  | { status: 'added'; speaker: string; speakerId: string; source: 'authored'; line: string }
+  | { status: 'no-line'; speaker: string; speakerId: string };
 
-type Speaker = { label: string; record?: NpcMemory; names: string[] };
+type Speaker = { label: string; id: string; record?: NpcMemory; names: string[] };
 
 const TOPIC_ALIASES: Record<SpokenTopic, RegExp> = {
   who: /^(?:who|name|introduce|intro)$/i,
@@ -88,6 +88,7 @@ function speakersHere(state: GameState): Speaker[] {
     if (isCatalogCastBlockedHere(state, label)) return;
     const key = label.replace(/^(?:the|a|an)\s+/i, '').trim().toLowerCase();
     if (!key || seen.has(key)) return;
+    const id = (record?.npcId || `present:${key.replace(/[^a-z0-9]+/g, '-')}`).trim();
     // Merge role-alone with title+given already seated (Innkeep Mara before the innkeep).
     const prior = out.findIndex((s) => sameSpeaker(s.label, label));
     if (prior >= 0) {
@@ -96,7 +97,12 @@ function speakersHere(state: GameState): Speaker[] {
       const named =
         !/^(?:the|a|an)\s+/i.test(label) && /^(?:the|a|an)\s+/i.test(cur.label) ? label : cur.label;
       if (named !== cur.label) {
-        out[prior] = { label: named, record: cur.record ?? record, names: nameParts(named, cur.record ?? record) };
+        out[prior] = {
+          label: named,
+          id: cur.id || id,
+          record: cur.record ?? record,
+          names: nameParts(named, cur.record ?? record),
+        };
       }
       seen.add(key);
       return;
@@ -104,7 +110,12 @@ function speakersHere(state: GameState): Speaker[] {
     seen.add(key);
     const rec = record ?? resolveNpcRecord(state, label) ?? undefined;
     // FOURSLOT4 — keep Title+Given (Innkeep Mara); do not downgrade to "the innkeep".
-    out.push({ label, record: rec, names: nameParts(label, rec) });
+    out.push({
+      label,
+      id: (rec?.npcId || id).trim(),
+      record: rec,
+      names: nameParts(label, rec),
+    });
   };
   for (const p of peopleHere(state)) push(p);
   for (const role of state.sceneFacts?.anonymousRoles ?? []) {
@@ -1133,13 +1144,13 @@ function attachExchange(
   );
   body = stripFillerAgenda(body, speaker, playerInput);
   if (proseHasSpeakerReply(body, speaker, exchange.words, playerInput)) {
-    return { prose: collapseDuplicateSaid(body), answer: { status: 'already-quoted', speaker: speaker.label } };
+    return { prose: collapseDuplicateSaid(body), answer: { status: 'already-quoted', speaker: speaker.label, speakerId: speaker.id } };
   }
   const silenceOnly = !exchange.words && /\bsaid nothing\.?$/i.test(exchange.line);
   if (!silenceOnly) {
     body = stripSpeakerSilence(body, speaker);
     if (proseHasSpeakerReply(body, speaker, exchange.words, playerInput)) {
-      return { prose: collapseDuplicateSaid(body), answer: { status: 'already-quoted', speaker: speaker.label } };
+      return { prose: collapseDuplicateSaid(body), answer: { status: 'already-quoted', speaker: speaker.label, speakerId: speaker.id } };
     }
     const next = collapseDuplicateSaid(body ? `${body} ${exchange.line}` : exchange.line);
     return {
@@ -1147,19 +1158,21 @@ function attachExchange(
       answer: {
         status: 'added',
         speaker: speaker.label,
+        speakerId: speaker.id,
         source: 'authored',
         line: exchange.words ? `"${exchange.words}"` : exchange.line,
       },
     };
   }
   if (proseHasSpeakerSilence(body, speaker)) {
-    return { prose: collapseDuplicateSaid(body), answer: { status: 'already-quoted', speaker: speaker.label } };
+    return { prose: collapseDuplicateSaid(body), answer: { status: 'already-quoted', speaker: speaker.label, speakerId: speaker.id } };
   }
   return {
     prose: collapseDuplicateSaid(body ? `${body} ${exchange.line}` : exchange.line),
     answer: {
       status: 'added',
       speaker: speaker.label,
+      speakerId: speaker.id,
       source: 'authored',
       line: exchange.line,
     },
@@ -1265,12 +1278,12 @@ export function ensureSpokenAnswer(
         /\?/.test(playerInput)
         || /\b(?:ask(?:ing)?|tell(?:ing)?|whisper(?:ing)?|if she|if he|if they)\b/i.test(playerInput);
       if (!(contentAsk && proseHasSpeakerSilence(scrubbed, speaker))) {
-        return { prose: collapseDuplicateSaid(scrubbed), answer: { status: 'already-quoted', speaker: speaker.label } };
+        return { prose: collapseDuplicateSaid(scrubbed), answer: { status: 'already-quoted', speaker: speaker.label, speakerId: speaker.id } };
       }
     }
     // T10AK — a visible act that answers a tell/demand is already the reply (do not stack motive).
     if (demandActAnswered(playerInput, scrubbed, speaker.label)) {
-      return { prose: collapseDuplicateSaid(scrubbed), answer: { status: 'already-quoted', speaker: speaker.label } };
+      return { prose: collapseDuplicateSaid(scrubbed), answer: { status: 'already-quoted', speaker: speaker.label, speakerId: speaker.id } };
     }
     // T10S/T10U/T10X/T10Y/T10AD/T10AF — exchange needs content (ledger / cast / motive deflection).
     // Content-free silence on the page is replaced when words exist; never stacked with a stock quote.
@@ -1285,7 +1298,7 @@ export function ensureSpokenAnswer(
     quotesBy(scrubbedTopic, speaker, alone, others, pc).length
     || proseHasSpeakerReply(scrubbedTopic, speaker, undefined, playerInput)
   ) {
-    return { prose: collapseDuplicateSaid(scrubbedTopic), answer: { status: 'already-quoted', speaker: speaker.label } };
+    return { prose: collapseDuplicateSaid(scrubbedTopic), answer: { status: 'already-quoted', speaker: speaker.label, speakerId: speaker.id } };
   }
   const real = realLine(topic, speaker);
   if (!real) {
@@ -1295,7 +1308,7 @@ export function ensureSpokenAnswer(
     const typedSpeech =
       /["\u201c]/.test(playerInput) || /\bwhisper(?:ing|ed|s)?\b/i.test(playerInput);
     if (!typedSpeech) {
-      return { prose: scrubbedTopic, answer: { status: 'no-line', speaker: speaker.label } };
+      return { prose: scrubbedTopic, answer: { status: 'no-line', speaker: speaker.label, speakerId: speaker.id } };
     }
     return attachExchange(
       scrubbedTopic,
@@ -1307,11 +1320,11 @@ export function ensureSpokenAnswer(
   }
   const line = `${capitalize(speaker.label)} said, "${real.line}"`;
   if (proseHasSpeakerReply(scrubbedTopic, speaker, real.line, playerInput)) {
-    return { prose: collapseDuplicateSaid(scrubbedTopic), answer: { status: 'already-quoted', speaker: speaker.label } };
+    return { prose: collapseDuplicateSaid(scrubbedTopic), answer: { status: 'already-quoted', speaker: speaker.label, speakerId: speaker.id } };
   }
   const body = stripSpeakerSilence(bindArrivalFigure(scrubbedTopic.trim(), speaker, alone), speaker);
   return {
     prose: collapseDuplicateSaid(body ? `${body} ${line}` : line),
-    answer: { status: 'added', speaker: speaker.label, source: real.source, line },
+    answer: { status: 'added', speaker: speaker.label, speakerId: speaker.id, source: real.source, line },
   };
 }

@@ -2,7 +2,7 @@
 import { renderRepairRequest, type GmRepairPayload } from './gmSideRequests';
 import { openingCastFacts } from './npcSheet';
 import type { GameState } from './types';
-import { givePcTheirQuote, stripUnauthorizedNpcSpeech, type PlayerIntent } from './intentParser';
+import { givePcTheirQuote, stripUnauthorizedNpcSpeech, type PlayerIntent, type PresentSpeaker } from './intentParser';
 import type { CompletedEventPacket, TokenUseRef } from './completedEventPacket';
 import {
   isLastGmReprint,
@@ -14,6 +14,7 @@ import {
   type LedgerRef,
 } from './completedEventPacket';
 import { acceptTokenOrLedgerStory, alreadySaidLines, isCompleteStoryPage, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, type DroppedLine, type SpokenLine, type TokenAcceptPath } from './tokenProse';
+import { mintQuoteId } from './sceneBlock';
 import { polishMentions } from './mentionVariety';
 import { isTalkTurn, unresolvedActionReason } from './actionResolution';
 import {
@@ -122,7 +123,35 @@ export function renderWriterDraft(raw: string, state: GameState, packet?: Comple
     return { prose: '', path: accepted.path };
   }
   const { refs, speech, dropped } = accepted;
-  return { prose, path: accepted.path, refs, ...(speech ? { speech } : {}), ...(dropped ? { dropped } : {}) };
+  const stamped = stampSpeechQuoteIds(speech, state.turn ?? 0);
+  return { prose, path: accepted.path, refs, ...(stamped ? { speech: stamped } : {}), ...(dropped ? { dropped } : {}) };
+}
+
+/** Present speakers with ledger ids for unauthorized-speech strip (brief 26). */
+function presentSpeakersForStrip(state: GameState): PresentSpeaker[] {
+  const names = [...peopleHere(state), ...openingCastNames(state)];
+  const out: PresentSpeaker[] = [];
+  const seen = new Set<string>();
+  for (const name of names) {
+    const key = name.toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const mem = (state.npcMemories ?? []).find((m) => m.npcName.toLowerCase() === key);
+    out.push({
+      id: mem?.npcId || `present:${key.replace(/[^a-z0-9]+/g, '-')}`,
+      name,
+    });
+  }
+  return out;
+}
+
+/** Attach quote ids to accepted speech lines once (turn record; no second store). */
+export function stampSpeechQuoteIds(speech: SpokenLine[] | undefined, turn: number): SpokenLine[] | undefined {
+  if (!speech?.length) return speech;
+  return speech.map((line, i) => ({
+    ...line,
+    quoteId: (line.quoteId ?? '').trim() || mintQuoteId(line.speakerId || line.speaker, turn, i),
+  }));
 }
 function unresolvedProblem(why: string, playerInput: string, engineFact: string): string {
   void playerInput;
@@ -1074,10 +1103,13 @@ export function normalizeCommittedProse(prose: string, check: DraftCheck, packet
   const refs = refEnumOf(check.state, packet);
   const pc = check.state.character?.name;
   next = givePcTheirQuote(next, check.playerInput, pc);
-  next = stripUnauthorizedNpcSpeech(next, check.playerInput, pc, check.engineFact, [
-    ...peopleHere(check.state),
-    ...openingCastNames(check.state),
-  ]);
+  next = stripUnauthorizedNpcSpeech(
+    next,
+    check.playerInput,
+    pc,
+    check.engineFact,
+    presentSpeakersForStrip(check.state),
+  );
   if (!playerAsksRepeat(check.playerInput) && !/<[^>]+>/.test(next)) {
     const isEvent = thisTurnsEventCheck(check, refs);
     const isMove = moveSentenceCheck(

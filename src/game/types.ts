@@ -2173,8 +2173,8 @@ export interface NpcMemory {
   seenVisit?: string;
   /** 12a — exhausted dialogue basins (`intro`, later topics). */
   completedTopics?: string[];
-  /** Gap 1 — the quoted words this person spoke, keyed by the quote, with the turn and the player's topic (or "other"). */
-  said?: { topic: string; turn: number; line: string }[];
+  /** Gap 1 — quoted words this person spoke, keyed by quoteId (brief 26), with turn and topic. */
+  said?: { quoteId: string; topic: string; turn: number; line: string }[];
   /** 12a — stranger on first harvest; acquaintance after a later meet. */
   relationshipStatus?: 'stranger' | 'acquaintance' | 'ally' | 'rival' | 'friend' | 'enemy';
   /** 12c — bible / inferred role (merchant stays; quest-patron may exit). */
