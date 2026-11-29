@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { GameState } from '@/game/types';
 import { equippedSetLabel } from '@/game/uiTheme';
 import { progressPanel } from '@/game/progressPanel';
+import { visibleAttributes } from '@/game/visibleAttributes';
 import { deriveTabletopSheet } from '@/game/tabletop/characterBuild';
 import { listSheets, sheetLabel } from '@/game/tabletop/sheetLibrary';
 import { pregenSheets, previewSavedSheet } from '@/game/tabletop/sheetPreview';
@@ -31,10 +32,15 @@ function LitRpgStatus({ state, uiThemeId }: { state: GameState; uiThemeId?: stri
 
   const buffs = c.conditions.filter((cond) => /buff|bless|inspire|haste|shield|protect/i.test(cond));
   const displayBuffs = buffs.length > 0 ? buffs : ['No Active Buffs'];
+  const attrIcon = (key: string) =>
+    key === 'DEX' ? <Gauge size={14} className="text-slate-400" /> : <Sword size={14} className="text-slate-400" />;
+  const attrMini = visibleAttributes(state)
+    .filter((a): a is { key: typeof a.key; value: number } => typeof a.value === 'number')
+    .slice(0, 2)
+    .map((a) => ({ label: a.key, value: a.value, icon: attrIcon(a.key) }));
   const miniStats = [
     { label: 'AC', value: c.armorClass, icon: <Shield size={14} className="text-slate-400" /> },
-    { label: 'STR', value: c.attributes?.STR, icon: <Sword size={14} className="text-slate-400" /> },
-    { label: 'DEX', value: c.attributes?.DEX, icon: <Gauge size={14} className="text-slate-400" /> },
+    ...attrMini,
   ].filter((s) => typeof s.value === 'number');
 
   return (
@@ -183,7 +189,9 @@ function TabletopCards({ state }: { state: GameState }) {
         {card('current', state.character.name || 'Hero', yours?.title ?? `Level ${state.character.level}`, 'You')}
         {sheets.map((s) => card(s.id, s.name, sheetLabel(s).split(' — ')[1] ?? '', s.id.startsWith('pregen-') ? 'Ready-made' : 'Saved sheet'))}
       </div>
-      {open === 'current' && yours && <TabletopSheetLayout name={state.character.name} sheet={yours} hp={state.character.hp} />}
+      {open === 'current' && yours && (
+        <TabletopSheetLayout name={state.character.name} sheet={yours} hp={state.character.hp} inventory={state.inventory} />
+      )}
       {preview && shown && <TabletopSheetLayout name={shown.name} sheet={preview.sheet} hpMethod={shown.hpMethod ?? 'fixed'} />}
     </div>
   );

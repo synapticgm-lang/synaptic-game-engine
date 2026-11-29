@@ -10,7 +10,9 @@ import {
   Heart, Droplet, Zap, Backpack, UserRound,
 } from 'lucide-react';
 import { getItemsInContainer } from '@/game/inventory';
-import { findEquippedInSlot, type DisplayEquipSlot } from '@/game/wornGear';
+import { wornGearBySlot, wornSlotLabel, type WornDisplaySlot } from '@/game/wornGearDisplay';
+import { visibleAttributes } from '@/game/visibleAttributes';
+import { equipItem, unequipItem } from '@/game/gearEquip';
 import { stockItemIconSrc, stockPortraitSrc } from '@/game/stockInventoryArt';
 import { equippedSetLabel } from '@/game/uiTheme';
 import { progressPanel } from '@/game/progressPanel';
@@ -31,6 +33,9 @@ interface Props {
   state: GameState;
   settings: Settings;
   initialTab?: BottomTab;
+  /** Persist equip/unequip taps into the live save (same path as MerchantWindow). */
+  onStateChange?: (next: GameState) => void;
+  onToast?: (message: string, type?: 'info' | 'success' | 'error') => void;
 }
 
 function LegsIcon({ size = 22, className }: { size?: number; className?: string }) {
@@ -42,9 +47,7 @@ function LegsIcon({ size = 22, className }: { size?: number; className?: string 
   );
 }
 
-type EquipSlotKey = 'Head' | 'Shoulders' | 'Chest' | 'Main Hand' | 'Off Hand' | 'Legs' | 'Feet';
-
-const SLOT_META: Record<EquipSlotKey, { icon: React.ReactNode; label: string }> = {
+const SLOT_META: Record<WornDisplaySlot, { icon: React.ReactNode; label: string }> = {
   Head: { icon: <HardHat size={22} />, label: 'Head' },
   Shoulders: { icon: <Shield size={22} />, label: 'Shoulders' },
   Chest: { icon: <Shirt size={22} />, label: 'Chest' },
@@ -54,9 +57,8 @@ const SLOT_META: Record<EquipSlotKey, { icon: React.ReactNode; label: string }> 
   Feet: { icon: <Footprints size={22} />, label: 'Feet' },
 };
 
-const SLOT_ORDER: EquipSlotKey[] = ['Head', 'Shoulders', 'Chest', 'Main Hand', 'Off Hand', 'Legs', 'Feet'];
-const LEFT_SLOTS: EquipSlotKey[] = ['Head', 'Chest', 'Legs', 'Feet'];
-const RIGHT_SLOTS: EquipSlotKey[] = ['Shoulders', 'Main Hand', 'Off Hand'];
+const LEFT_SLOTS: WornDisplaySlot[] = ['Head', 'Chest', 'Legs', 'Feet'];
+const RIGHT_SLOTS: WornDisplaySlot[] = ['Shoulders', 'Main Hand', 'Off Hand'];
 
 const RARITY_GLOW: Record<Rarity, string> = {
   Common: 'border-slate-600',
@@ -73,10 +75,6 @@ const RARITY_BG: Record<Rarity, string> = {
   Epic: 'bg-purple-950/40',
   Legendary: 'bg-amber-950/40',
 };
-
-function getEquippedItem(state: GameState, slot: EquipSlotKey): Item | undefined {
-  return findEquippedInSlot(state.inventory, slot as DisplayEquipSlot);
-}
 
 function StatBar({ label, current, max, color, icon }: { label: string; current: number; max: number; color: string; icon: React.ReactNode }) {
   const pct = max > 0 ? Math.min(100, Math.round((current / max) * 100)) : 0;
@@ -102,10 +100,10 @@ function EquipSlot({
   selected,
   onSelect,
 }: {
-  slotKey: EquipSlotKey;
+  slotKey: WornDisplaySlot;
   item?: Item;
   selected: boolean;
-  onSelect: (item: Item | undefined, slotKey: EquipSlotKey) => void;
+  onSelect: (item: Item | undefined, slotKey: WornDisplaySlot) => void;
 }) {
   const meta = SLOT_META[slotKey];
   const rarity: Rarity = item?.rarity ?? 'Common';
@@ -143,12 +141,14 @@ function ItemInspectCard({
   item,
   slotLabel,
   onClose,
+  onUnequip,
   playerLevel = 1,
   engineMode,
 }: {
   item: Item;
   slotLabel: string;
   onClose: () => void;
+  onUnequip?: () => void;
   playerLevel?: number;
   engineMode?: GameState['engineMode'];
 }) {
@@ -202,28 +202,36 @@ function ItemInspectCard({
       {!item.description && mods.length === 0 && !item.diceNotation && (
         <p className="mt-2 text-xs italic text-slate-500">No listed stats.</p>
       )}
+      {item.equipped && onUnequip && (
+        <button
+          type="button"
+          data-testid="unequip-item"
+          onClick={onUnequip}
+          className="sgm-sheet-btn mt-3 w-full px-2 py-1.5 text-xs"
+        >
+          Unequip
+        </button>
+      )}
     </div>
   );
 }
 
 function AttributeGrid({ state }: { state: GameState }) {
-  const reveal = state.statusReveal ?? (state.tutorialProgress?.fullStatusUnlocked ? 'full' : 'minimal');
-  if (reveal === 'minimal') {
+  const entries = visibleAttributes(state);
+  if (entries.length === 0) {
     return (
       <p className="text-[11px] text-slate-500 italic">
         Full attributes unlock after your first rest, level-up, or tutorial boss.
       </p>
     );
   }
-  const attrs = state.character.attributes ?? {} as Record<AttributeKey, number>;
-  const entries: [AttributeKey, number][] = (['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'] as AttributeKey[]).map((k) => [k, attrs[k] ?? 0]);
 
   return (
     <div className="grid grid-cols-3 gap-2">
-      {entries.map(([key, val]) => (
+      {entries.map(({ key, value }) => (
         <div key={key} className="rounded-md bg-slate-800/60 border border-slate-700 px-2 py-1.5 text-center">
           <div className="text-[10px] text-slate-500 font-medium">{key}</div>
-          <div className="text-sm font-mono font-bold text-slate-100">{reveal === 'full' ? val : '—'}</div>
+          <div className="text-sm font-mono font-bold text-slate-100">{value == null ? '—' : value}</div>
         </div>
       ))}
     </div>
@@ -343,8 +351,7 @@ function SaveSheetButtons({ state }: { state: GameState }) {
 function DndSheet({ state }: { state: GameState }) {
   const c = state.character;
   const sheet = deriveTabletopSheet(state);
-  const attrs = c.attributes ?? ({} as Record<AttributeKey, number>);
-  const attrRows: [AttributeKey, number][] = (['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'] as AttributeKey[]).map((k) => [k, attrs[k] ?? 0]);
+  const attrRows = visibleAttributes(state);
 
   const modifier = (val: number) => Math.floor((val - 10) / 2);
   const fmtMod = (m: number) => (m >= 0 ? `+${m}` : `${m}`);
@@ -366,6 +373,7 @@ function DndSheet({ state }: { state: GameState }) {
         sheet={sheet}
         hp={c.hp}
         hpMethod={c.srd?.hpMethod === 'roll' ? 'roll' : 'fixed'}
+        inventory={state.inventory}
         concentration={state.roundCombat?.concentration ?? null}
         footer={
           <div className="space-y-2 text-xs">
@@ -389,14 +397,15 @@ function DndSheet({ state }: { state: GameState }) {
   return (
     <div className="space-y-3 text-slate-200">
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-        {attrRows.map(([key, val]) => {
+        {attrRows.map(({ key, value }) => {
+          const val = value ?? 0;
           const mod = modifier(val);
           return (
             <div key={key} className="flex items-center justify-between rounded-md bg-slate-800/60 border border-slate-700 px-3 py-2">
               <span className="text-xs text-slate-400 font-medium">{key}</span>
               <div className="flex items-baseline gap-2">
-                <span className="text-sm font-mono font-bold text-slate-100">{val}</span>
-                <span className="text-xs font-mono text-emerald-400">{fmtMod(mod)}</span>
+                <span className="text-sm font-mono font-bold text-slate-100">{value == null ? '—' : val}</span>
+                {value != null && <span className="text-xs font-mono text-emerald-400">{fmtMod(mod)}</span>}
               </div>
             </div>
           );
@@ -412,10 +421,38 @@ function DndSheet({ state }: { state: GameState }) {
   );
 }
 
-function InventoryPanel({ state }: { state: GameState }) {
+function canTapEquip(item: Item): boolean {
+  return !!item.itemType && (item.itemType === 'weapon' || item.itemType === 'armor' || item.itemType === 'accessory');
+}
+
+function InventoryPanel({
+  state,
+  onToggleEquip,
+}: {
+  state: GameState;
+  onToggleEquip?: (item: Item) => void;
+}) {
   const bags = state.containers ?? [];
   const items = state.inventory ?? [];
   const [expandedBagId, setExpandedBagId] = useState<string | null>(bags[0]?.id ?? null);
+
+  const gearButton = (item: Item) => {
+    if (!onToggleEquip || !canTapEquip(item)) return null;
+    return (
+      <button
+        type="button"
+        data-testid={item.equipped ? `unequip-${item.id}` : `equip-${item.id}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleEquip(item);
+        }}
+        className="shrink-0 rounded border border-slate-600 bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-200 hover:border-slate-400"
+      >
+        {item.equipped ? 'Unequip' : 'Equip'}
+      </button>
+    );
+  };
+
   return (
     <div className="space-y-3 text-left">
       {bags.length > 0 && (
@@ -445,12 +482,13 @@ function InventoryPanel({ state }: { state: GameState }) {
                         <div className="text-[10px] text-slate-400 font-medium">Contents:</div>
                         {contents.length > 0 ? (
                           contents.map((item) => (
-                            <div key={item.id} className="flex justify-between gap-2 text-[11px] text-slate-300">
+                            <div key={item.id} className="flex items-center justify-between gap-2 text-[11px] text-slate-300">
                               <span className="truncate">• {item.name}</span>
-                              <span className="shrink-0 text-slate-500">
+                              <span className="flex shrink-0 items-center gap-1 text-slate-500">
                                 {item.equipped
-                                  ? <span className="text-emerald-400">equipped{item.slot ? ` · ${item.slot}` : ''}</span>
+                                  ? <span className="text-emerald-400">equipped{item.slot ? ` · ${wornSlotLabel(item.slot)}` : ''}</span>
                                   : item.quantity > 1 ? `x${item.quantity}` : null}
+                                {gearButton(item)}
                               </span>
                             </div>
                           ))
@@ -478,8 +516,9 @@ function InventoryPanel({ state }: { state: GameState }) {
                   <img src={stockItemIconSrc(it)} alt="" className="h-8 w-8 shrink-0 rounded object-contain border border-slate-700 bg-slate-950 p-0.5" />
                   <span className="text-xs font-medium text-slate-100 flex-1 truncate">{it.name}</span>
                   <span className="shrink-0 text-[10px] text-slate-500">
-                    {it.equipped ? `Equipped${it.slot ? ` · ${it.slot}` : ''}` : `x${it.quantity}`}
+                    {it.equipped ? `Equipped${it.slot ? ` · ${wornSlotLabel(it.slot)}` : ''}` : `x${it.quantity}`}
                   </span>
+                  {gearButton(it)}
                 </div>
                 {typeof it.description === 'string' && it.description && (
                   <p className="mt-0.5 text-[11px] text-slate-400">{it.description}</p>
@@ -501,9 +540,9 @@ function PaperDoll({
   onSelect,
 }: {
   state: GameState;
-  equipped: Record<EquipSlotKey, Item | undefined>;
-  inspect: { item: Item; slotKey: EquipSlotKey } | null;
-  onSelect: (item: Item | undefined, slotKey: EquipSlotKey) => void;
+  equipped: Record<WornDisplaySlot, Item | undefined>;
+  inspect: { item: Item; slotKey: WornDisplaySlot } | null;
+  onSelect: (item: Item | undefined, slotKey: WornDisplaySlot) => void;
 }) {
   const c = state.character;
 
@@ -542,18 +581,12 @@ function PaperDoll({
   );
 }
 
-export function CharacterWindow({ isOpen, onClose, state, settings, initialTab }: Props) {
+export function CharacterWindow({ isOpen, onClose, state, settings, initialTab, onStateChange, onToast }: Props) {
   const [sidePanelOpen, setSidePanelOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<BottomTab>(initialTab ?? 'character');
-  const [inspect, setInspect] = useState<{ item: Item; slotKey: EquipSlotKey } | null>(null);
+  const [inspect, setInspect] = useState<{ item: Item; slotKey: WornDisplaySlot } | null>(null);
 
-  const equipped = useMemo(() => {
-    const map = {} as Record<EquipSlotKey, Item | undefined>;
-    for (const slot of SLOT_ORDER) {
-      map[slot] = getEquippedItem(state, slot);
-    }
-    return map;
-  }, [state.inventory]);
+  const equipped = useMemo(() => wornGearBySlot(state.inventory), [state.inventory]);
 
   const onCharacter = activeTab === 'character';
 
@@ -578,7 +611,22 @@ export function CharacterWindow({ isOpen, onClose, state, settings, initialTab }
     tabs.push({ key: 'dnd', label: 'Tabletop Sheet', icon: <ScrollText size={14} /> });
   }
 
-  const handleSelect = (item: Item | undefined, slotKey: EquipSlotKey) => {
+  const applyGear = (result: ReturnType<typeof equipItem>) => {
+    if (!result.ok) {
+      if (result.blockedLine) onToast?.(result.blockedLine, 'info');
+      return;
+    }
+    onStateChange?.(result.state);
+    if (result.line) onToast?.(result.line, 'success');
+  };
+
+  const handleToggleEquip = (item: Item) => {
+    if (!onStateChange) return;
+    applyGear(item.equipped ? unequipItem(state, item.id) : equipItem(state, item.id));
+    setInspect(null);
+  };
+
+  const handleSelect = (item: Item | undefined, slotKey: WornDisplaySlot) => {
     if (!item) {
       setInspect(null);
       return;
@@ -651,7 +699,9 @@ export function CharacterWindow({ isOpen, onClose, state, settings, initialTab }
             </div>
           ) : (
             <div className="min-h-0 flex-1 overflow-y-auto p-4">
-              {activeTab === 'inventory' && <InventoryPanel state={state} />}
+              {activeTab === 'inventory' && (
+                <InventoryPanel state={state} onToggleEquip={onStateChange ? handleToggleEquip : undefined} />
+              )}
               {activeTab === 'titles' && <StoryPlatesTab state={state} />}
               {activeTab === 'dnd' && <DndSheet state={state} />}
               {activeTab === 'sheet' && <CharacterSheetView state={state} uiThemeId={settings.uiThemeId} />}
@@ -682,6 +732,7 @@ export function CharacterWindow({ isOpen, onClose, state, settings, initialTab }
                 item={inspect.item}
                 slotLabel={SLOT_META[inspect.slotKey].label}
                 onClose={() => setInspect(null)}
+                onUnequip={onStateChange && inspect.item.equipped ? () => handleToggleEquip(inspect.item) : undefined}
                 playerLevel={state.character?.level ?? 1}
                 engineMode={state.engineMode}
               />
