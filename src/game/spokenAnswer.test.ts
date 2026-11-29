@@ -57,7 +57,8 @@ describe('spoken answer after the writer (who / want / where)', () => {
   it('a who question to someone with no authored line adds nothing (no sheet-name echo)', () => {
     const out = ensureSpokenAnswer(WHO_DRAFT, camp(), 'Who are you');
     expect(out.prose).toBe(WHO_DRAFT);
-    expect(out.answer).toEqual({ status: 'no-line', speaker: 'Captain Sera Quill' });
+    expect(out.answer).toMatchObject({ status: 'no-line', speaker: 'Captain Sera Quill' });
+    expect((out.answer as { speakerId?: string }).speakerId).toBeTruthy();
   });
 
   it('a junk present token ("Greyhollow\\nWho") is never a speaker', () => {
@@ -87,7 +88,8 @@ describe('spoken answer after the writer (who / want / where)', () => {
   it('a want question with no real line for that person adds nothing and logs the miss', () => {
     const out = ensureSpokenAnswer(WANT_DRAFT, camp(), 'Ask what they want');
     expect(out.prose).toBe(WANT_DRAFT);
-    expect(out.answer).toEqual({ status: 'no-line', speaker: 'Captain Sera Quill' });
+    expect(out.answer).toMatchObject({ status: 'no-line', speaker: 'Captain Sera Quill' });
+    expect((out.answer as { speakerId?: string }).speakerId).toBeTruthy();
   });
 
   it('a want question never reuses an earlier quote from that person (t50-29z8 summoned-pact T13 echo)', () => {
@@ -99,7 +101,8 @@ describe('spoken answer after the writer (who / want / where)', () => {
     } as LogEntry;
     const out = ensureSpokenAnswer(WANT_DRAFT, camp([earlier]), 'Ask what they want');
     expect(out.prose).toBe(WANT_DRAFT);
-    expect(out.answer).toEqual({ status: 'no-line', speaker: 'Captain Sera Quill' });
+    expect(out.answer).toMatchObject({ status: 'no-line', speaker: 'Captain Sera Quill' });
+    expect((out.answer as { speakerId?: string }).speakerId).toBeTruthy();
   });
 
   it('a turn that is not a who / want / where question is untouched', () => {

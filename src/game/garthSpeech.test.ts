@@ -60,7 +60,7 @@ describe('s72 F — Garth speech saving', () => {
 
   it('"Back already," Garth said stores Back already for Garth Barrow', () => {
     const out = recordSpokenTopics([garth()], ['Garth Barrow'], [], T19, 19);
-    expect(out[0]!.said).toEqual([{ topic: 'other', turn: 19, line: 'Back already' }]);
+    expect(out[0]!.said).toEqual([{ quoteId: 'q:garth-barrow:t19:0', topic: 'other', turn: 19, line: 'Back already' }]);
   });
 
   it('the first name does not bind when another present person shares it', () => {

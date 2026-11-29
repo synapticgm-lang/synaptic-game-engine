@@ -128,7 +128,7 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [x] **23** [Tabletop target choice in fights](23-p5-target-choice.md) — Phase 5, part C
 - [x] **24** [One character window with equip and unequip in all three modes](24-p5-one-character-window-gear.md) — Phase 5, part D (can start any time)
 - [x] **25** [Fact checker compares what the writer bound with what the engine committed](25-p6-fact-check-by-ids.md) — Phase 6, part A — *gated: John's yes*
-- [ ] **26** [Speech and quotes carry speaker and quote ids](26-p6-speech-and-quote-ids.md) — Phase 6, part B — *gated: John's yes*
+- [x] **26** [Speech and quotes carry speaker and quote ids](26-p6-speech-and-quote-ids.md) — Phase 6, part B — *gated: John's yes*
 - [ ] **40** [One writer packet built once per turn from committed state](40-dedup-one-writer-packet.md) — De-dup (after Phase 6) — *gated: John's yes*
 - [ ] **42** [One people store keyed by NPC id](42-dedup-one-people-store.md) — De-dup (after brief 40) — *gated: John's yes*
 - [ ] **43** [One place store keyed by place id](43-dedup-one-place-store.md) — De-dup (before brief 31) — *gated: John's yes*
