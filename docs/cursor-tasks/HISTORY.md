@@ -186,14 +186,16 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 - **Why it came back:** too much merged at once without review, and a loop that retries until a gate passes. That burnt credit and left the prose unchanged.
 - **Rule:** one brief, one PR, no loops, stop after one repeat of the same error.
 
-### H13. Travel, places and exits (evidence thin, subjects only)
+### H13. Travel, places and exits
 - **Churn:** about 133 travel or exit commits.
 - **Examples:**
   - 29 Sep 29u: journey owner.
   - 6 Oct: "On the road between places" stored as a location.
   - 3 Nov FOURSLOT 2–4: travel bounce and treadmill loops.
   - 9 Nov #12 / #18: real exits.
-- **Pattern:** place kind and exits inferred from names. Brief 31 makes kind a field.
+  - 29 Nov 2026 batch #91 live tabletop (main 534c75be, gm-turn 421): ActionBar passed typed action ids into `commitTravel`. `exit:Greyhollow Inn:travel` matched `isLeaveSceneAction` via `\bexit\b` (the id path segment, not a leave-the-scene verb), so mid-trip travel ran `turnBackAlong` and returned to Eskholt Room. `label:walk on` never matched `WALK_ON` (`^walk on`), so the leg did not advance and the writer produced a stop-and-listen beat. Baseline 07-34-48 Walk on reached Greyhollow Inn. Option counts were 3; LitRPG and RPG passed.
+- **Pattern:** place kind and exits inferred from names. Brief 31 makes kind a field. Travel, walk-on and turn-back clicks must be resolved from typed action ids (`exit:Dest:travel`, `label:walk on`, `journey:onward`), not from English read out of the id string.
+- **Rule:** in `commitTravel`, parse those ids; never treat a travel action id as leave-scene. In `engineChipActionKey`, match `toward`/`towards` before `to` so "Travel toward X" is not "ward x".
 
 ### H14. Timers and forced events (evidence thin)
 - **Examples:**
