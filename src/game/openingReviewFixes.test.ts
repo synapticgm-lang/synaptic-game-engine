@@ -46,14 +46,12 @@ describe('PR29 review follow-up', () => {
     expect(slice.indexOf('ensureOpeningRite(', firstRite + 1)).toBe(-1);
   });
 
-  it('does not fall through to authored stitchOpeningScene for non-PYOA', () => {
-    const src = readFileSync(resolve(here, 'useGame.ts'), 'utf8');
+  it('does not stitch a catalog page for non-PYOA', () => {
+    const src = readFileSync(resolve(here, 'resolveTurn.ts'), 'utf8');
     expect(src).toMatch(
       /engineMode !== 'pyoa' && openingState\.openingEstablishment\?\.sceneWritten !== true/
     );
-    expect(src).toMatch(
-      /openingState\.engineMode !== 'pyoa' \|\| openingState\.openingEstablishment\?\.sceneWritten \|\| lockedOpeningPcName/
-    );
+    expect(src).not.toMatch(/stitchOpeningScene|stitchOpeningContinue/);
   });
 
   it('bans only this opening\'s replaced names and keeps campaign hubs allowed', () => {

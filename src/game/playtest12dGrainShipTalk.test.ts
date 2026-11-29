@@ -27,7 +27,6 @@ import {
   buildCompletedEventPacket,
   resolveVerbFromState,
 } from './completedEventPacket';
-import { stitchOpeningContinue } from './openingStitch';
 import {
   allCatalogEncounters,
   DND_ENCOUNTERS,
@@ -124,12 +123,6 @@ describe('playtest12d — grain-ship talk + catalog seeds', () => {
     expect(stitch).toBe('');
   });
 
-  it('opening continue answers cargo-run want and home/earth, not a telegram', () => {
-    const text = stitchOpeningContinue(grainShip(), GRAIN);
-    expect(text).toMatch(/cargo run|Earth soul|Crown/i);
-    expect(text.length).toBeGreaterThan(40);
-    expect(text).not.toMatch(/finished the beat at this room/i);
-  });
 
   it('honest extra catalog seeds — unique ids, named foes, not 60-per-hub', () => {
     expect(LITRPG_ENCOUNTERS.length).toBeGreaterThanOrEqual(26);

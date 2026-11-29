@@ -1,24 +1,35 @@
 /**
  * 2026-09-10h — Watchtower start: Inspect the panel / explore-or / locked name.
  */
-import { publicStampIdentityHolds, readPublicStampIdentity } from './publicStampFiles';
-import { describe, expect, it } from 'vitest';
-import { HUD_BUILD_STAMP } from '../components/Hud';
-import { BUILD_STAMP } from './runManifest';
-import { STAGNATION_MID_WRITER_ENABLED } from './writerPolicy';
-import { createInitialState } from './defaults';
-import { emptySceneFacts } from './sceneFacts';
 import {
-  hallTalkAsksPanel,
-  shouldStitchOpeningContinue,
-} from './openingEstablishment';
-import { stitchOpeningContinue, stitchOpeningScene } from './openingStitch';
+  publicStampIdentityHolds,
+  readPublicStampIdentity,
+} from './publicStampFiles';
 import {
-  isSilentReceiptAction,
-  shouldUseSilentMudTurn,
-} from './freeMudPresentation';
-import { detectRepairSituation } from './repairEngine';
-import { playerAskedAboutSystemPanel } from './litrpgSystemWindow';
+  describe,
+  expect,
+  it,
+} from 'vitest';
+import {
+  HUD_BUILD_STAMP,
+} from '../components/Hud';
+import {
+  BUILD_STAMP,
+} from './runManifest';
+import {
+  STAGNATION_MID_WRITER_ENABLED,
+} from './writerPolicy';
+import {
+  createInitialState,
+} from './defaults';
+import {
+  emptySceneFacts,
+} from './sceneFacts';
+
+import {
+  detectRepairSituation,
+} from './repairEngine';
+
 import type { GameState } from './types';
 
 const WATCHTOWER_PAGE1 =
@@ -74,25 +85,6 @@ describe('playtest10h — watchtower start', () => {
     expect(STAGNATION_MID_WRITER_ENABLED).toBe(false);
   });
 
-  it('Inspect the panel is hall talk and stitches the window, not a room look', () => {
-    expect(hallTalkAsksPanel('Inspect the panel')).toBe(true);
-    expect(playerAskedAboutSystemPanel('Inspect the panel')).toBe(true);
-    expect(shouldStitchOpeningContinue(watchtower(), 'Inspect the panel')).toBe(false);
-    expect(isSilentReceiptAction('Inspect the panel')).toBe(false);
-    expect(
-      shouldUseSilentMudTurn({
-        subscriptionTier: 'free',
-        openingComplete: true,
-        playerInput: 'Inspect the panel',
-      })
-    ).toBe(false);
-    const text = stitchOpeningContinue(watchtower(), 'Inspect the panel');
-    expect(text).toMatch(/panel|system/i);
-    // The painted plate carries the sheet; the stitch never pastes it.
-    expect(text).not.toMatch(/Name: Jax;/);
-    expect(text).not.toMatch(/looked through this room|looked again at this room/i);
-  });
-
   it('explore-for-where-or-use is not force-the-door repair', () => {
     expect(
       detectRepairSituation(
@@ -102,9 +94,4 @@ describe('playtest10h — watchtower start', () => {
     ).toBeNull();
   });
 
-  it('page 1 does not re-ask a name Usual Self already locked', () => {
-    const prose = stitchOpeningScene(watchtower());
-    expect(prose).toMatch(/watchtower|arrow-slits|blue panel/i);
-    expect(prose).not.toMatch(/What do you enter|The panel waits on a name/i);
-  });
 });

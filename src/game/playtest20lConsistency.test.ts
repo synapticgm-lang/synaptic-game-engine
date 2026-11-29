@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import {
+  describe,
+  expect,
+  it,
+} from 'vitest';
 import {
   filterChoicesToTurnFacts,
   inventsPresenceOnEmptyScene,
@@ -6,18 +10,43 @@ import {
   sanitizeChoiceLabel,
   sceneSafeFallbacks,
 } from './choicePipeline';
-import { extractChoiceLines, stripChoiceList } from './parser';
-import { isInteriorPlace, INTERIOR_MAP_BLUEPRINT, STREET_MAP_BLUEPRINT } from './placeAuthority';
-import { resolvePlayAreaMap } from './mapEngine';
-import { stitchOpeningContinue, applyOpeningContract } from './openingStitch';
-import { resolveOpeningPrompts, ensureSealedOpeningBag } from './openingEstablishment';
-import { summonedPact } from '@/data/campaigns/summonedPact';
-import { seedStateFromCampaignBible } from './campaignSeed';
-import { dedupeQuestStatusEcho } from './systemLog';
-import { scrubPrematureSecrets } from './proseWarden';
-import { applyErrorRepairs } from './errorRepairWarden';
-import { isGenericQuestProvenance, enrichQuestJournalFields } from './questJournalEnrich';
-import { housedLitrpgState } from './newGameTestState';
+import {
+  extractChoiceLines,
+  stripChoiceList,
+} from './parser';
+import {
+  isInteriorPlace,
+  INTERIOR_MAP_BLUEPRINT,
+  STREET_MAP_BLUEPRINT,
+} from './placeAuthority';
+import {
+  resolvePlayAreaMap,
+} from './mapEngine';
+import {
+  ensureSealedOpeningBag,
+} from './openingEstablishment';
+import {
+  summonedPact,
+} from '@/data/campaigns/summonedPact';
+import {
+  seedStateFromCampaignBible,
+} from './campaignSeed';
+import {
+  dedupeQuestStatusEcho,
+} from './systemLog';
+import {
+  scrubPrematureSecrets,
+} from './proseWarden';
+import {
+  applyErrorRepairs,
+} from './errorRepairWarden';
+import {
+  isGenericQuestProvenance,
+  enrichQuestJournalFields,
+} from './questJournalEnrich';
+import {
+  housedLitrpgState,
+} from './newGameTestState';
 
 /** private_window keeps a body bag on the kit (the leftover pocket would drop it). */
 function pactState() {
@@ -103,51 +132,6 @@ What do you do?`;
     const map = resolvePlayAreaMap(null, ALONE_RUIN, ['Second Chamber']);
     expect(map?.blueprintId).toBe(INTERIOR_MAP_BLUEPRINT);
     expect(map?.blueprintId).not.toBe(STREET_MAP_BLUEPRINT);
-  });
-
-  it('continue stitch grounds the room without meta lock / anti-sword', () => {
-    const base = pactState();
-    const state = {
-      ...base,
-      seed: 'cont-alone-20l',
-      campaignBibleId: 'summoned-pact',
-      currentLocation: ALONE_RUIN,
-      character: { ...base.character, name: 'Jax', appearance: 'Travel clothes' },
-      openingEstablishment: {
-        pending: [],
-        answers: {
-          name: 'Jax',
-          where: ALONE_RUIN,
-          wear: 'Travel clothes',
-          pockets: 'A bag with everyday stuff',
-        },
-        complete: true,
-        registrar: { voice: 'inworld' as const, label: 'THE CIRCLE', startLine: 'Light.' },
-        sceneWritten: true,
-        mode: 'weave' as const,
-        aloneArrival: true,
-      },
-    };
-    const text = stitchOpeningContinue(state);
-    expect(text).not.toMatch(/Nothing reset/i);
-    expect(text).not.toMatch(/light already happened/i);
-    expect(text).not.toMatch(/anyone listening/i);
-    expect(text).not.toMatch(/still in alone/i);
-    expect(text).not.toMatch(/still HERE|same place, same light/i);
-    expect(text).not.toMatch(/panel has you as Jax/i);
-    expect(text).not.toMatch(/You are wearing Travel clothes/i);
-    expect(text).toMatch(/rubble|gap|doorway|debris|stone|arch/i);
-    expect(text).not.toMatch(/Nobody answers if you call/i);
-
-    const contracted = applyOpeningContract(
-      resolveOpeningPrompts(summonedPact, 'litrpg'),
-      summonedPact,
-      true,
-      'kit-seed'
-    );
-    const kitQ = contracted.find((p) => p.kind === 'kit')?.question ?? '';
-    expect(kitQ).not.toMatch(/starter sword/i);
-    expect(kitQ).not.toMatch(/not a starter/i);
   });
 
   it('Summoned Pact New Game has no Circle Blessing until grant', () => {

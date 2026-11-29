@@ -6,7 +6,6 @@ import { HUD_BUILD_STAMP } from '../components/Hud';
 import { STAGNATION_MID_WRITER_ENABLED } from './writerPolicy';
 import { compileChoices } from './choiceCompiler';
 import { enumerateLegalEdges } from './choiceEdge';
-import { stitchOpeningScene } from './openingStitch';
 import {
   advancePyoaSpine,
   authoredPageText,
@@ -75,11 +74,6 @@ describe('playtest15a — Umbra compiled book', () => {
       'Pry the brass clasp open',
       'Climb to the louvres',
     ]);
-  });
-
-  it('opening stitch is the compiled start page with no cover ask', () => {
-    const state = umbraState();
-    expect(stitchOpeningScene(state)).toBe(authoredStartPage());
   });
 
   it('compiler and edges are chips only — no Wait, no charter pad', () => {

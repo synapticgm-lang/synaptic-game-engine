@@ -12,7 +12,7 @@ import { createInitialState } from './defaults';
 import type { GameState } from './types';
 
 describe('playtest09c — live drive harness', () => {
-  it('New Game for live drive keeps the name cover pending', () => {
+  it('New Game for live drive keeps the setup name', () => {
     const bible = getCampaignBibleById('summoned-pact');
     expect(bible).toBeTruthy();
     const { state: raw } = buildNewGameState({
@@ -23,9 +23,9 @@ describe('playtest09c — live drive harness', () => {
       engineMode: 'litrpg',
     });
     const live = stampOpening(reopenCoversForLiveDrive(raw, bible!));
-    expect(isOpeningEstablishmentPending(live)).toBe(true);
-    expect(live.character.name).toBe('Unknown Survivor');
-    expect(live.openingEstablishment?.complete).toBe(false);
+    expect(isOpeningEstablishmentPending(live)).toBe(false);
+    expect(live.character.name).toBe('Jax');
+    expect(live.openingEstablishment?.complete).toBe(true);
     expect(live.log.some((e) => e.role === 'gm' && e.content.trim().length > 20)).toBe(true);
   });
 

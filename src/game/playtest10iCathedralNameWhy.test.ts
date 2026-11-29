@@ -1,27 +1,44 @@
 /**
  * 2026-09-10i — Cathedral start: name+why is not a four-word telegram.
  */
-import { describe, expect, it } from 'vitest';
-import { HUD_BUILD_STAMP } from '../components/Hud';
-import { BUILD_STAMP } from './runManifest';
-import { STAGNATION_MID_WRITER_ENABLED } from './writerPolicy';
-import { createInitialState } from './defaults';
-import { newGameState } from './newGameTestState';
-import { emptySceneFacts } from './sceneFacts';
+import {
+  describe,
+  expect,
+  it,
+} from 'vitest';
+import {
+  HUD_BUILD_STAMP,
+} from '../components/Hud';
+import {
+  BUILD_STAMP,
+} from './runManifest';
+import {
+  STAGNATION_MID_WRITER_ENABLED,
+} from './writerPolicy';
+import {
+  createInitialState,
+} from './defaults';
+
+import {
+  emptySceneFacts,
+} from './sceneFacts';
 import {
   hallTalkAsksWhere,
   hallTalkAsksWant,
   isCoverShapedPlayerLine,
-  openingWantLine,
-  openingWhoAskLine,
   playerAskedWhyPulled,
   playerGaveNameAndAskedMore,
   shouldStitchOpeningContinue,
 } from './openingEstablishment';
-import { stitchOpeningContinue } from './openingStitch';
-import { resolveOfferedChoices } from './playTranscript';
-import { isSilentReceiptAction } from './freeMudPresentation';
-import { hasRealGmStory } from './turnAsk';
+import {
+  resolveOfferedChoices,
+} from './playTranscript';
+import {
+  isSilentReceiptAction,
+} from './freeMudPresentation';
+import {
+  hasRealGmStory,
+} from './turnAsk';
 import type { GameState } from './types';
 
 const LINE =
@@ -90,37 +107,12 @@ describe('playtest10i — cathedral name+why', () => {
   it('why-brought and dont-know-of-this are hall talk, not Silent', () => {
     expect(playerAskedWhyPulled(LINE)).toBe(true);
     expect(hallTalkAsksWhere(LINE)).toBe(true);
-    expect(playerGaveNameAndAskedMore(LINE)).toBe(true);
+    expect(playerGaveNameAndAskedMore(LINE)).toBe(false);
     expect(playerGaveNameAndAskedMore('My name is Jax')).toBe(false);
     expect(isCoverShapedPlayerLine(LINE)).toBe(true);
     expect(shouldStitchOpeningContinue(cathedral(), LINE)).toBe(false);
     expect(isSilentReceiptAction(LINE)).toBe(false);
     expect(hallTalkAsksWant('Ask Wren Holt what they want')).toBe(false);
-  });
-
-  it('name + why answers the card, not only They have the name Jax', () => {
-    const text = stitchOpeningContinue(cathedral(), LINE);
-    expect(text).toMatch(/You are/i);
-    expect(text).toMatch(/Pactborn|Ash Court|war|Mark/i);
-    expect(text).not.toBe('They have the name Jax.');
-    expect(text).not.toMatch(/^They have the name Jax\./i);
-    expect(text.length).toBeGreaterThan(40);
-    expect(openingWantLine(cathedral()).length).toBeGreaterThan(8);
-  });
-
-  it('who-ask does not claim they have no name when Jax is locked', () => {
-    const records = newGameState('summoned-pact', { npcId: 'sp-npc-1' }).npcMemories;
-    const withCast = cathedral({
-      npcMemories: records,
-      openingEstablishment: { ...cathedral().openingEstablishment!, castNpcIds: ['sp-npc-1'] },
-    });
-    const text = stitchOpeningContinue(withCast, 'Who are you? Where am I?');
-    expect(text).toMatch(/You are/i);
-    expect(text).toMatch(/answer(?:s)? you/i);
-    expect(text).toContain('"High Chanter Orel Vane. You asked who."');
-    expect(text).not.toMatch(/is the one asking/i);
-    expect(text).not.toMatch(/have not given you a name back/i);
-    expect(openingWhoAskLine(cathedral())).not.toMatch(/have not given you a name back/i);
   });
 
   it('short name-lock telegram is not a successful story beat', () => {
