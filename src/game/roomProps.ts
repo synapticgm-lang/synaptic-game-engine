@@ -53,10 +53,14 @@ export function stripGloryWords(label: string): string {
     .trim();
 }
 
-/** Same placing verbs as the opening card, plus propped. A new regex each call, so lastIndex cannot stick. */
+/**
+ * Placing verbs for filing room-prop tags from a span that the id fact gate already kept.
+ * Never used to decide keep or cut (brief 25): that is refs vs committed ids only.
+ * A new regex each call, so lastIndex cannot stick.
+ */
 const PLACED_VERBS = 'sits|sat|hangs|hung|lies|lay|rests|rested|waits|waited|stands|stood|leans|leaned|propped';
 
-/** Narration that names something with a/an and a placing verb. The checker decides whether it is a thing. */
+/** Narration that names something with a/an and a placing verb — for tagging only, not keep/cut. */
 export function isPlacedIndefinite(text: string): boolean {
   if (!/\b(?:a|an)\s+[a-z]/i.test(text)) return false;
   return new RegExp(`\\b(?:${PLACED_VERBS})\\b`, 'i').test(text);
