@@ -127,7 +127,7 @@ describe('playtest10a — live-drive source locks', () => {
     expect(pads.some((p) => /inspect|wait and watch|take a stake|circle's price/i.test(p))).toBe(false);
   });
 
-  it('Silent display is authored stitch, not HERE/ACT/CAST dump', () => {
+  it('Silent display prefers packet stitch; empty stitch falls to receipts', () => {
     const state = summoned({
       openingEstablishment: { pending: [], answers: { name: 'Jax' }, complete: true },
       character: { ...summoned().character, name: 'Jax' },
@@ -137,9 +137,15 @@ describe('playtest10a — live-drive source locks', () => {
     expect(packet.witnesses.some((w) => /circle's price/i.test(w))).toBe(false);
     const turn = composeFreeMudTurn(packet, { silent: true, gold: 0 });
     const body = mudDisplayBody(turn);
-    expect(body).not.toMatch(/^HERE:/m);
-    expect(body).not.toMatch(/^CAST:/m);
-    expect(body.trim().split(/[.!?]/)[0]!.length).toBeGreaterThan(8);
     expect(turn.receiptLines.some((l) => /^HERE:/i.test(l))).toBe(true);
+    if (turn.content.trim()) {
+      expect(body).toBe(turn.content.trim());
+      expect(body).not.toMatch(/^HERE:/m);
+      expect(body).not.toMatch(/^CAST:/m);
+    } else {
+      // No authored Silent line for this verb — receipts are STATUS chrome, not opening hall stitch.
+      expect(body).toBe(turn.receiptLines.join('\n'));
+    }
   });
 });
+

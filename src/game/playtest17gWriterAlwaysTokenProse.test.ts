@@ -186,12 +186,14 @@ describe('playtest17g — writer always + Token Prose after page 1', () => {
     expect(turn).toContain('shouldStitchOpeningContinue');
     expect(turn).toContain('shouldUseSilentMudTurn');
     expect(turn).not.toContain('stitchOpeningContinue');
-    // 28l — both share one writer turn (writerTurn.ts), which owns the token-prose accept path.
+    // Briefs 15–16 / 28l — one resolveTurn owns the writer; useGame and Fate only call it.
     const shared = readFileSync(resolve(__dirname, './writerTurn.ts'), 'utf8');
-    expect(live).toContain('runWriterTurn');
-    expect(live).toContain('await callGm(');
+    expect(live).toContain('resolveTurn');
+    expect(live).not.toContain('stitchOpeningContinue');
+    expect(fate).toContain('resolveTurnHeadless');
     expect(fate).not.toContain('stitchOpeningContinue');
-    expect(fate).toContain('runWriterTurn');
+    expect(turn).toContain('runWriterTurnWithFightRetry');
     expect(shared).toContain('acceptTokenOrLedgerStory');
   });
 });
+

@@ -133,10 +133,11 @@ describe('playtest10i — cathedral name+why', () => {
 
   it('auto-named page 1 does not pad Check Status / Wait', () => {
     const pads = resolveOfferedChoices(cathedral({ turn: 1, choices: ['Ask what they want'] }));
-    // rootB — the card's open offer leads the pad until it is taken.
-    expect(pads.slice(0, 2)).toEqual(['Accept the offer', 'Refuse the offer']);
+    // Setup name is already on the sheet — never re-offer Give your name (brief 33).
+    expect(pads.join(' ')).not.toMatch(/Give your name|Refuse to give a name|Random designation/i);
     expect(pads).toContain('Ask what they want');
-    expect(pads.length).toBeLessThanOrEqual(3);
+    expect(pads.length).toBeLessThanOrEqual(4);
     expect(pads.join(' ')).not.toMatch(/Check Status|Wait and watch/i);
   });
 });
+

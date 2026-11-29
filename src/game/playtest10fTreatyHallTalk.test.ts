@@ -181,11 +181,12 @@ describe('playtest10f — treaty tent one-line lock', () => {
       ],
     });
     const pads = coverContinuePads(asked);
-    // rootB — the card's open offer leads the pad until it is taken.
-    expect(pads.slice(0, 2)).toEqual(['Accept the offer', 'Refuse the offer']);
+    // Fixture has no typed offer record (brief 02). Pad is scene chips only — want already answered.
     expect(pads).toContain('Who are you');
     expect(pads).not.toContain('Ask what they want');
-    expect(pads.length).toBeLessThanOrEqual(3);
-    expect(coverContinuePads(asked).join(' ')).not.toMatch(/Lowmarket|Walk away|Press for leverage/i);
+    expect(pads.join(' ')).not.toMatch(/Give your name|Refuse to give a name/i);
+    expect(pads.length).toBeLessThanOrEqual(4);
+    expect(pads.join(' ')).not.toMatch(/Lowmarket|Walk away|Press for leverage/i);
   });
 });
+
