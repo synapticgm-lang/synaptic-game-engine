@@ -22,7 +22,6 @@ import { MainMenu } from '@/components/MainMenu';
 import { SetupScreen } from '@/components/SetupScreen';
 import { LoadingOverlay, ErrorModal } from '@/components/EngineOverlay';
 import { BootSplash, AuthOverlay, WelcomeSplash } from '@/components/BootScreens';
-import { AutoSaveIndicator } from '@/components/AutoSaveIndicator';
 import { AutoFightWarningModal } from '@/components/AutoFightWarningModal';
 import { AutoFightTipModal, isAutoFightTipDismissed } from '@/components/AutoFightTipModal';
 import { ShowPlayerLinesTipModal, isShowPlayerLinesTipDismissed } from '@/components/ShowPlayerLinesTipModal';
@@ -766,12 +765,15 @@ export default function App() {
         />
       </Suspense>
 
-      <ToastStack toasts={game.toasts} onDismiss={game.dismissToast} />
+      <ToastStack
+        toasts={game.toasts}
+        onDismiss={game.dismissToast}
+        saveStatus={game.saveStatus || 'idle'}
+      />
       {/* Dice tray is tabletop-fantasy-only — never cover the action input in LitRPG / RPG / classic text. */}
       {state.engineMode === 'dnd' && !isComicView && (
         <DiceTrayToolbar diceAnimation={game.settings.diceAnimation ?? 'normal'} />
       )}
-      <AutoSaveIndicator status={game.saveStatus || 'idle'} />
 
       {game.autoFightWarning && (
         <AutoFightWarningModal
