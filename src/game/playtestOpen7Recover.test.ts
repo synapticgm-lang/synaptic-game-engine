@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
-import { rankChoices, isHuntChip, isSeekFightChip } from './choiceRanking';
+import { rankChoices, isHuntChip } from './choiceRanking';
 import { ensureWildsReady } from './wilds';
 import {
   applyOutdoorShortRest,
@@ -51,16 +51,16 @@ function outdoor(over: Partial<GameState> = {}): GameState {
 const POOL = ['Look around', 'Ask what they want', 'Travel toward Contract Hall', 'Hunt the wildlife nearby'];
 
 describe('OPEN7 addendum — hurt recovery', () => {
-  it('at HP ≤ 50% no Hunt/Seek; Rest / Walk back offered high', () => {
+  it('at HP ≤ 50% Hunt/Seek stay; Rest ranks ahead of Hunt (H3)', () => {
     expect(isHurtHp(10, 20)).toBe(true);
     const state = outdoor({ character: { name: 'Jax', level: 2, hp: 10, maxHp: 20, xp: 0, xpToNext: 187 } as GameState['character'] });
     const ranked = rankChoices(state, POOL);
-    expect(ranked.choices.some((c) => isHuntChip(c))).toBe(false);
-    expect(ranked.choices.some((c) => isSeekFightChip(c))).toBe(false);
+    expect(ranked.choices.some((c) => isHuntChip(c))).toBe(true);
     expect(ranked.choices.some((c) => isOutdoorRestPad(c) || /\brest\b|\bcamp\b|walk back/i.test(c))).toBe(true);
     const recoveryIdx = ranked.choices.findIndex((c) => isOutdoorRestPad(c) || /\brest\b|\bcamp\b/i.test(c));
+    const huntIdx = ranked.choices.findIndex((c) => isHuntChip(c));
     expect(recoveryIdx).toBeGreaterThanOrEqual(0);
-    expect(recoveryIdx).toBeLessThan(3);
+    expect(recoveryIdx).toBeLessThan(huntIdx);
   });
 
   it('above 50% Hunt returns', () => {
@@ -70,15 +70,19 @@ describe('OPEN7 addendum — hurt recovery', () => {
     expect(ranked.choices.some((c) => isHuntChip(c))).toBe(true);
   });
 
-  it('after death cooldown recovery chip offered and Hunt not', () => {
+  it('after hunt defeat recovery ranks ahead; Hunt stays (H3)', () => {
     const state = outdoor({
       turn: 20,
       wildsHuntDeathCooldownUntilTurn: 20 + HUNT_DEATH_COOLDOWN_TURNS,
       character: { name: 'Jax', level: 2, hp: 12, maxHp: 20, xp: 0, xpToNext: 187 } as GameState['character'],
     });
     const ranked = rankChoices(state, POOL);
-    expect(ranked.choices.some((c) => isHuntChip(c))).toBe(false);
-    expect(ranked.notes.some((n) => /recovery|death cooldown|hurt/i.test(n))).toBe(true);
+    expect(ranked.choices.some((c) => isHuntChip(c))).toBe(true);
+    expect(ranked.notes.some((n) => /recovery|Hunt ranks lower|hurt/i.test(n))).toBe(true);
+    const recoveryIdx = ranked.choices.findIndex((c) => isOutdoorRestPad(c) || /\brest\b|\bcamp\b/i.test(c));
+    const huntIdx = ranked.choices.findIndex((c) => isHuntChip(c));
+    expect(recoveryIdx).toBeGreaterThanOrEqual(0);
+    expect(recoveryIdx).toBeLessThan(huntIdx);
   });
 
   it('short outdoor rest heals configured fraction, advances time, refuses mid-encounter, 0 XP, cooldown', () => {

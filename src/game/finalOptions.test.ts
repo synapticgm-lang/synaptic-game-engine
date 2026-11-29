@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
-import { creditFillerOffers } from './choiceRanking';
+import { chipProgressScore, creditFillerOffers } from './choiceRanking';
 import { finalSceneOptions, isSetupOption, sceneOptionCount, setupOptionLabels } from './finalOptions';
 import { closedUniverseFallbacks, excludedPadFamilies, isLeaveFamilyPad, isTravelPad } from './padUniverse';
 import { emptySceneFacts } from './sceneFacts';
@@ -111,9 +111,11 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
       expect(isSetupOption(state, label), label).toBe(false);
     }
 
-    // Membership: scene pad comes from the non-setup candidates (order preserved), not phrase matching.
-    const sceneCandidates = mixed.filter((c) => !isSetupOption(state, c));
-    expect(scene).toEqual(sceneCandidates.slice(0, n));
+    // Membership: scene pad comes from the non-setup candidates (H3 may reorder by rank).
+    const sceneCandidates = new Set(mixed.filter((c) => !isSetupOption(state, c)).map((c) => c.toLowerCase()));
+    for (const label of scene) {
+      expect(sceneCandidates.has(label.toLowerCase()), label).toBe(true);
+    }
 
     const setup = setupOptionLabels(state);
     for (const label of setupish) {
@@ -306,6 +308,25 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
     for (const label of scene) {
       expect(isSetupOption(state, label), label).toBe(false);
     }
+  });
+
+  it('H3: repeated Look/Wait stay on the pad and rank after a fresh progress chip', () => {
+    const state = base('litrpg');
+    state.sceneFacts = { ...emptySceneFacts(state.turn ?? 5), present: [] };
+    state.circling = {
+      stale: {},
+      lastProgressTurn: 0,
+      tried: { [state.currentLocation!.toLowerCase()]: { 'look around': (state.turn ?? 5) - 1 } },
+    } as GameState['circling'];
+    const candidates = ['Look around', 'Travel toward West Wall', 'Wait', 'Search the area'];
+    const scene = finalSceneOptions(state, candidates);
+    expect(scene).toHaveLength(4);
+    expect(scene).toContain('Look around');
+    expect(scene).toContain('Wait');
+    const lookScore = chipProgressScore(state, 'Look around');
+    const travelScore = chipProgressScore(state, 'Travel toward West Wall');
+    expect(lookScore).toBeGreaterThan(travelScore);
+    expect(scene.indexOf('Travel toward West Wall')).toBeLessThan(scene.indexOf('Look around'));
   });
 
   it.each<[EngineMode, number]>([

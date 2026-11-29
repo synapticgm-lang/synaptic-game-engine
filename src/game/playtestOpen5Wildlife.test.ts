@@ -419,63 +419,22 @@ describe('OPEN5 20 — fixtures are the real chip streams', () => {
   });
 });
 
-describe('OPEN5 19 — filler family cap <= 2 on fixture replay', () => {
-  for (const run of RUNS) {
-    it(`${run}: a search/inspect/use family is offered on at most 2 pads per scene`, () => {
-      const rows = loadRows(run);
-      let state = stateFromFinal(run);
-      state = { ...state, circling: { stale: {}, lastProgressTurn: 0 } as GameState['circling'] };
-      const padsPerScene = new Map<string, number>();
-      let prevScene: string | undefined;
-      let sceneRun = 0;
-      let prevCounts: Record<string, number> = {};
-      for (const row of rows) {
-        state = {
-          ...state,
-          turn: row.turn,
-          currentLocation: row.location,
-          character: { ...state.character, level: row.level ?? state.character.level },
-        };
-        // What the pipeline puts on the pad: filler labels already at the family budget are dropped.
-        const shown = row.offeredChoices.filter((c) => !fillerOfferExhausted(state, c));
-        state = creditFillerOffers(state, shown);
-        const scene = state.circling?.fillerOfferSceneKey;
-        const counts = state.circling?.fillerOfferCounts ?? {};
-        // A scene change (place / quest / kit / level) is meaningful and resets the budget by design,
-        // so count per consecutive scene run, not per place name.
-        if (scene !== prevScene) sceneRun += 1;
-        const before = scene === prevScene ? prevCounts : {};
-        for (const [k, n] of Object.entries(counts)) {
-          if (!k.startsWith('fam:') || n <= (before[k] ?? 0)) continue;
-          const id = `run${sceneRun}:${scene}::${k}`;
-          padsPerScene.set(id, (padsPerScene.get(id) ?? 0) + 1);
-        }
-        prevScene = scene;
-        prevCounts = { ...counts };
-      }
-      expect(padsPerScene.size).toBeGreaterThan(0);
-      for (const [id, n] of padsPerScene) expect(n, id).toBeLessThanOrEqual(2);
-    });
-  }
-
-  it('rotating labels in one family share one budget', () => {
+describe('OPEN5 19 — H3: filler repeats stay; offer count never exhausts a chip', () => {
+  it('rotating labels stay legal after many offers (no family cap)', () => {
     let state = wildsBase('litrpg', 3, 'Lowmarket');
     state = { ...state, circling: { stale: {}, lastProgressTurn: 0 } as GameState['circling'] };
     const a = 'Read the signs of the rumor';
     const b = 'Read the report on the rumor';
     const c = 'Read the proof of the rumor';
-    expect(fillerOfferExhausted(state, a)).toBe(false);
     state = creditFillerOffers(state, [a]);
-    expect(fillerOfferExhausted(state, b)).toBe(false);
     state = creditFillerOffers(state, [b]);
-    // Two offers of the family: a brand-new rotating label is already spent.
-    expect(fillerOfferExhausted(state, c)).toBe(true);
-    // A meaningful scene change (new place) opens the budget again.
-    const moved = { ...state, currentLocation: 'West Wall' } as GameState;
-    expect(fillerOfferExhausted(moved, c)).toBe(false);
+    state = creditFillerOffers(state, [c]);
+    expect(fillerOfferExhausted(state, a)).toBe(false);
+    expect(fillerOfferExhausted(state, b)).toBe(false);
+    expect(fillerOfferExhausted(state, c)).toBe(false);
   });
 
-  it('Hunt / Gather / Seek Fight / Free-input are never filler budget', () => {
+  it('Hunt / Seek Fight stay legal after many offers', () => {
     let state = wildsBase('litrpg', 3);
     state = { ...state, circling: { stale: {}, lastProgressTurn: 0 } as GameState['circling'] };
     for (let i = 0; i < 4; i += 1) {

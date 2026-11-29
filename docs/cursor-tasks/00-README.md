@@ -120,7 +120,7 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [x] **17** [Client sends gm-turn a small typed writer request, not the whole save](17-r9-small-writer-request.md) — R9, part C — *gated: John's yes*
 - [ ] **39** [Edge twins: generated only, no hand stubs, drift fails the build](39-dedup-edge-twins-generated-only.md) — De-dup (after R9 part C) — *gated: John's yes*
 - [x] **18** [Delete count-based forced events](18-p4-remove-turn-timers.md) — Phase 4, part A
-- [ ] **19** [Repeated options stay on screen, ranked lower; remove the 5-turn cooldown and streak caps](19-p4-repeats-ranked-lower-no-cooldown.md) — Phase 4, part B (John's 27 Nov decision)
+- [x] **19** [Repeated options stay on screen, ranked lower; remove the 5-turn cooldown and streak caps](19-p4-repeats-ranked-lower-no-cooldown.md) — Phase 4, part B (John's 27 Nov decision)
 - [ ] **41** [Mode rules live in the mode profile, not in inline mode checks](41-dedup-mode-profile-one-source.md) — De-dup (after Phase 4)
 - [ ] **20** [Look, wait, rest, refuse and plain travel never roll](20-p4-no-dice-on-plain-actions.md) — Phase 4, part C
 - [ ] **21** [Tabletop: build or import the character before page 1](21-p5-tabletop-character-first.md) — Phase 5, part A
