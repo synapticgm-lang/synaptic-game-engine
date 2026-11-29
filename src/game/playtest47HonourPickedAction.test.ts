@@ -192,6 +192,26 @@ describe('brief 47 honour the picked action', () => {
     const askTam = chips.find((c) => /Ask Tamsin Elder what they want/i.test(c.label ?? ''));
     expect(askTam?.entityId).toMatch(/Tamsin/i);
     expect(askTam?.actionId).toBeTruthy();
+
+    // No verb-list Ask/Talk scan: combat "Press the attack" must stay on the pad.
+    let combatPad = {
+      ...gate,
+      offeredPad: {
+        turn: gate.turn ?? 1,
+        choices: ['Press the attack', 'Ask Tamsin Elder what they want'],
+        chips: [
+          { actionId: 'label:press the attack', label: 'Press the attack', kind: 'compiled' },
+          {
+            actionId: 'label:ask tamsin elder what they want',
+            label: 'Ask Tamsin Elder what they want',
+            kind: 'compiled',
+          },
+        ],
+      },
+    } as GameState;
+    combatPad = stampOfferedChipChecks(combatPad);
+    const combatChips = combatPad.offeredPad?.chips ?? [];
+    expect(combatChips.some((c) => (c.label ?? '') === 'Press the attack')).toBe(true);
   });
 
   it('origin / Quick start commits an origin action id the packet can honour', () => {

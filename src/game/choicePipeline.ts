@@ -67,73 +67,63 @@ import {
 } from './choiceRanking';
 import { finalSceneOptions, sceneOptionCount } from './finalOptions';
 
-/** Brief 47 — Ask / Talk / what-they-want pads that must bind a present CAST id. */
-export function isAskTalkPad(label: string): boolean {
-  const raw = (label ?? '').replace(/\s+/g, ' ').trim();
-  if (!raw) return false;
-  return /^(?:ask|talk to|talk|answer|press)\b/i.test(raw) || /\bwhat they want\b/i.test(raw);
-}
-
-function askTalkPersonToken(label: string): string | null {
-  const raw = (label ?? '').replace(/\s+/g, ' ').trim();
-  const m = raw.match(/^(?:talk to|ask|answer|press)\s+(.+)$/i);
-  if (!m?.[1]) return null;
-  return m[1]
-    .replace(/\s+what they want$/i, '')
-    .replace(/\s+what (?:he|she|they) want(?:s|ed)?$/i, '')
-    .replace(/\s+(?:about|regarding|re|for|on)\s+.+$/i, '')
-    .trim() || null;
-}
-
-function mentionsPresentName(seat: string, target: string): boolean {
-  const a = seat.toLowerCase().trim();
-  const b = target.toLowerCase().trim();
-  if (!a || !b) return false;
-  if (a === b || a.includes(b) || b.includes(a)) return true;
-  const aLast = a.split(/\s+/).pop() ?? '';
-  const bLast = b.split(/\s+/).pop() ?? '';
-  return aLast.length >= 4 && aLast === bLast;
-}
-
 /**
- * Brief 47 — an Ask/Talk chip must bind a present CAST entity id, or not be offered.
+ * Brief 47 — Ask/Talk pads bind from typed entity/action ids or CAST-built labels.
+ * No verb-list / phrase scan over labels (HISTORY H2): "Press the attack" must not be treated as talk.
+ * Returns null = not a talk chip (leave alone); 'drop' = talk-shaped but unbound / absent CAST.
  */
-export function bindAskTalkToPresentCast(
+export function resolveAskTalkChip(
   label: string,
   state: GameState,
-  entityId?: string | null,
-): { label: string; entityId: string } | null {
+  opts?: { entityId?: string | null; actionId?: string | null },
+): { label: string; entityId: string } | 'drop' | null {
   const raw = (label ?? '').replace(/\s+/g, ' ').trim();
-  if (!raw || !isAskTalkPad(raw)) return null;
+  if (!raw) return null;
   const present = presentNpcRecords(state)
     .filter(isMetNpc)
     .filter((r) => !matchesLastKillName(r.npcName, state.sceneFacts?.lastKill));
   const idOf = (r: (typeof present)[number]) => (r.npcId || `npc:${r.npcName}`).trim();
 
-  if (entityId && (entityId.startsWith('npc:') || entityId.startsWith('foe:') || entityId.startsWith('person:'))) {
-    const who = entityId.startsWith('npc:')
-      ? entityId.slice(4)
-      : entityId.startsWith('foe:')
-        ? entityId.slice(4)
-        : entityId.replace(/^person:/, '').replace(/:(?:talk|agenda|insight|skill|system|standing|contact)$/i, '').replace(/^npc:/, '');
-    if (present.some((r) => r.npcName.toLowerCase() === who.toLowerCase() || idOf(r) === entityId || mentionsPresentName(r.npcName, who))) {
-      return { label: raw, entityId };
+  const typedPersonId = (rawId?: string | null): string | null => {
+    const id = (rawId ?? '').trim();
+    if (!id) return null;
+    if (id.startsWith('npc:') || id.startsWith('foe:')) return id;
+    if (id.startsWith('person:')) {
+      const body = id
+        .replace(/^person:/, '')
+        .replace(/:(?:talk|agenda|insight|skill|system|standing|contact)$/i, '');
+      if (body.startsWith('npc:') || body.startsWith('foe:')) return body;
+      return body ? `npc:${body}` : null;
     }
     return null;
-  }
+  };
 
-  const named = askTalkPersonToken(raw);
-  if (named && !/^what they want$/i.test(named)) {
-    const hit = present.find((r) => mentionsPresentName(r.npcName, named));
-    if (!hit) return null;
+  const fromTyped = typedPersonId(opts?.entityId) ?? typedPersonId(opts?.actionId);
+  if (fromTyped) {
+    const who = fromTyped.replace(/^(?:npc|foe):/, '');
+    const hit = present.find(
+      (r) => idOf(r) === fromTyped || r.npcName.toLowerCase() === who.toLowerCase(),
+    );
+    if (!hit) return 'drop';
     return { label: raw, entityId: idOf(hit) };
   }
 
-  if (/^ask what they want$/i.test(raw) || /^(?:ask|talk)\s*$/i.test(raw) || (named && /^what they want$/i.test(named))) {
-    if (present.length !== 1) return null;
+  // Match label against CAST-built templates (data → label), not an English verb list.
+  for (const r of present) {
+    const name = r.npcName;
+    const templates = [`Ask ${name} what they want`, `Talk to ${name}`];
+    if (templates.some((t) => t.toLowerCase() === raw.toLowerCase())) {
+      return { label: raw, entityId: idOf(r) };
+    }
+  }
+
+  // Exact nameless product still emitted by older compilers (brief acceptance names this chip).
+  if (raw.toLowerCase() === 'ask what they want') {
+    if (present.length !== 1) return 'drop';
     const only = present[0]!;
     return { label: `Ask ${only.npcName} what they want`, entityId: idOf(only) };
   }
+
   return null;
 }
 
@@ -712,11 +702,11 @@ export function engineChips(state: GameState, storyProse = ''): EngineChip[] {
     let label = sanitizeChoiceLabel(a.label);
     if (!label) continue;
     let entityId = a.entityId;
-    if (isAskTalkPad(label)) {
-      const bound = bindAskTalkToPresentCast(label, state, entityId);
-      if (!bound) continue;
-      label = bound.label;
-      entityId = bound.entityId;
+    const talk = resolveAskTalkChip(label, state, { entityId, actionId: a.actionId });
+    if (talk === 'drop') continue;
+    if (talk) {
+      label = talk.label;
+      entityId = talk.entityId;
     }
     const low = label.toLowerCase();
     if (seen.has(low)) continue;
@@ -750,11 +740,11 @@ export function engineChips(state: GameState, storyProse = ''): EngineChip[] {
       let label = sanitizeChoiceLabel(raw);
       if (!label) continue;
       let entityId: string | undefined;
-      if (isAskTalkPad(label)) {
-        const bound = bindAskTalkToPresentCast(label, state, null);
-        if (!bound) continue;
-        label = bound.label;
-        entityId = bound.entityId;
+      const talk = resolveAskTalkChip(label, state, { entityId: null, actionId: null });
+      if (talk === 'drop') continue;
+      if (talk) {
+        label = talk.label;
+        entityId = talk.entityId;
       }
       const low = label.toLowerCase();
       if (seen.has(low)) continue;
@@ -821,11 +811,11 @@ export function stampOfferedChipChecks(state: GameState, storyProse = ''): GameS
       let label = c.label;
       let entityId = c.entityId;
       let actionId = c.actionId;
-      if (isAskTalkPad(label)) {
-        const bound = bindAskTalkToPresentCast(label, state, entityId);
-        if (!bound) continue;
-        label = bound.label;
-        entityId = bound.entityId;
+      const talk = resolveAskTalkChip(label, state, { entityId, actionId });
+      if (talk === 'drop') continue;
+      if (talk) {
+        label = talk.label;
+        entityId = talk.entityId;
         if (!actionId || actionId.startsWith('label:')) {
           actionId = `person:${entityId}:agenda`;
         }
@@ -848,11 +838,11 @@ export function stampOfferedChipChecks(state: GameState, storyProse = ''): GameS
       let label = c.label;
       let entityId = c.entityId;
       let action = c.action;
-      if (isAskTalkPad(label)) {
-        const bound = bindAskTalkToPresentCast(label, state, entityId);
-        if (!bound) continue;
-        label = bound.label;
-        entityId = bound.entityId;
+      const talk = resolveAskTalkChip(label, state, { entityId, actionId: action });
+      if (talk === 'drop') continue;
+      if (talk) {
+        label = talk.label;
+        entityId = talk.entityId;
         if (!action || action.startsWith('label:')) {
           action = `person:${entityId}:agenda`;
         }
