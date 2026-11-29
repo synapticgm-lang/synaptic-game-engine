@@ -89,11 +89,20 @@ describe('writerContract (brief 28)', () => {
       JSON.stringify({
         refs: [{ tok: 't1', id: 'npc:mira', use: 'speaker' }],
         lines: [{ fn: 'speech', text: 'Mira nods once.', speaker_tok: 't1' }],
+        proposals: [
+          { title: 'Fetch the key', summary: 'Bring the cellar key back.', techLevel: 0, strategy: 'recover' },
+        ],
       }),
       'token_prose'
     );
     expect(good.ok).toBe(true);
     expect(good.prose).toContain('Mira nods');
+    expect(good.proposals).toEqual([
+      { title: 'Fetch the key', summary: 'Bring the cellar key back.', techLevel: 0, kind: 'side', strategy: 'recover' },
+    ]);
+
+    const tokenSchema = writerJsonSchema('token_prose') as { properties: { proposals?: unknown } };
+    expect(tokenSchema.properties.proposals).toBeTruthy();
 
     const bad = validateWriterOutput(
       JSON.stringify({

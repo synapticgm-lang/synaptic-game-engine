@@ -3,15 +3,17 @@
  *
  * The AI may propose new quests, side objectives, NPCs or hooks for an existing place
  * at any time. Engine rule: add-never-contradict — check against decided/done facts and
- * the world's genre/setting template; accept into ledger/quest state; cap per place/visit
- * so the book is not flooded. No paid AI calls — proposals ride existing writer output
+ * the world's tech ordinal; accept into ledger/quest state; cap per place/visit
+ * so the book is not flooded. No paid AI calls — proposals ride the writer contract
  * (or are stubbed in tests).
  *
  * Idea only from docs/orders/merge/proto/engine.mjs proposePlace — not a code copy.
  */
 import type { GameState, Quest } from './types';
+import type { TechLevel, WriterQuestProposal } from './writerContract';
+import { TECH_LEVELS } from './writerContract';
 
-/** Max new proposals accepted for one place during one visit. */
+/** Max new writer proposals accepted for one place during one visit. Hub jobs use questGenerator. */
 export const MID_VISIT_PROPOSAL_CAP = 2;
 
 export type MidVisitProposalKind = 'quest' | 'side' | 'npc' | 'hook';
@@ -24,8 +26,8 @@ export interface MidVisitProposal {
   place?: string;
   /** Optional giver / NPC display name. */
   giver?: string;
-  /** Genre tokens the setting must allow (e.g. fantasy, medieval). Empty = any. */
-  genreTags?: string[];
+  /** World tech ordinal (0–3). Required. Compared to worldTechLevel — no word list. */
+  techLevel?: TechLevel;
 }
 
 export type MidVisitDecision =
@@ -66,31 +68,23 @@ function decidedFactBlob(state: GameState): string {
   return `${done} ${tx} ${resolved}`.toLowerCase();
 }
 
-/** Setting / genre template tokens from the campaign bible id + engine mode. */
-export function settingGenreTokens(state: GameState): string[] {
-  const id = (state.campaignBibleId ?? '').toLowerCase();
-  const mode = state.engineMode ?? 'dnd';
-  const out = new Set<string>([mode]);
-  if (/summoned|hero|gatebreak|litrpg|spire|inkbound|void|hollow|dungeon-transport|fabled/.test(id) || mode === 'litrpg') {
-    out.add('fantasy');
-    out.add('litrpg');
+/** World's allowed tech ordinal from the mode profile — not a bible/name list. */
+export function worldTechLevel(state: GameState): TechLevel {
+  if (state.engineMode === 'litrpg') return 1;
+  return 0;
+}
+
+function techOk(state: GameState, p: MidVisitProposal): string | null {
+  if (state.engineMode === 'pyoa') return 'pyoa is a fixed story and does not take mid-visit quests';
+  const tech = p.techLevel;
+  if (tech == null || !(TECH_LEVELS as readonly number[]).includes(tech)) {
+    return 'missing techLevel';
   }
-  if (/cursed-keep|millstone|crown|blight|stillroot|shattered|dnd|tabletop/.test(id) || mode === 'dnd') {
-    out.add('fantasy');
-    out.add('medieval');
-    out.add('tabletop');
+  const world = worldTechLevel(state);
+  if (tech > world) {
+    return `techLevel ${tech} is above this world's ${world}`;
   }
-  if (/thornferry|salt|cape|rpg|story/.test(id) || mode === 'rpg') {
-    out.add('fantasy');
-    out.add('story');
-  }
-  if (/umbra|erebus|null-parameter|vesper|pyoa/.test(id) || mode === 'pyoa') {
-    out.add('pyoa');
-  }
-  // Modern / sci-fi markers when the bible says so.
-  if (/earth|integration|system-integration/.test(id)) out.add('modern');
-  if (/umbra|erebus|null-parameter|swarm/.test(id)) out.add('scifi');
-  return [...out];
+  return null;
 }
 
 function contradictsDecided(state: GameState, p: MidVisitProposal): string | null {
@@ -121,42 +115,21 @@ function contradictsDecided(state: GameState, p: MidVisitProposal): string | nul
   return null;
 }
 
-function genreOk(state: GameState, p: MidVisitProposal): string | null {
-  const tags = (p.genreTags ?? []).map((t) => t.toLowerCase()).filter(Boolean);
-  if (!tags.length) return null;
-  const setting = settingGenreTokens(state);
-  const miss = tags.filter((t) => !setting.includes(t));
-  if (miss.length === tags.length) {
-    return `genre mismatch: proposal wants [${tags.join(', ')}] but setting is [${setting.join(', ')}]`;
-  }
-  return null;
-}
-
-/**
- * Validate and optionally commit a mid-visit proposal.
- * Stub-friendly: tests pass a proposal object; live path can harvest writer `<quest-add>` later.
- */
-const NOT_IN_MEDIEVAL = /\b(radio|firearm|pistol|rifle|spacecraft|spaceship|motorcar|automobile)\b/i;
-
-/** A modern device with no record on a medieval save is not a quest. PYOA never accepts one. */
-function genreNounFail(state: GameState, p: MidVisitProposal): string | null {
-  if (state.engineMode === 'pyoa') return 'pyoa is a fixed story and does not take mid-visit quests';
-  const tokens = settingGenreTokens(state);
-  const modern = tokens.includes('modern') || tokens.includes('scifi') || tokens.includes('litrpg');
-  if (modern) return null;
-  const word = `${p.title} ${p.summary}`.match(NOT_IN_MEDIEVAL)?.[0]?.toLowerCase();
-  if (!word) return null;
-  const known = `${JSON.stringify(state.inventory ?? [])} ${JSON.stringify(state.places ?? [])} ${(state.npcMemories ?? []).map((m) => m.npcName).join(' ')}`.toLowerCase();
-  if (known.includes(word)) return null;
-  return `genre: ${word} is not in this setting`;
+export function proposalFromWriter(p: WriterQuestProposal): MidVisitProposal {
+  return {
+    kind: 'side',
+    title: p.title,
+    summary: p.summary,
+    techLevel: p.techLevel,
+    giver: p.giver,
+    place: p.place,
+  };
 }
 
 export function evaluateMidVisitProposal(state: GameState, proposal: MidVisitProposal): MidVisitDecision {
   const place = placeKey(state, proposal.place);
-  const pyoaOrNoun = genreNounFail(state, proposal);
-  if (pyoaOrNoun) return { ok: false, reason: 'genre', detail: pyoaOrNoun, state };
-  const genreFail = genreOk(state, proposal);
-  if (genreFail) return { ok: false, reason: 'genre', detail: genreFail, state };
+  const techFail = techOk(state, proposal);
+  if (techFail) return { ok: false, reason: 'genre', detail: techFail, state };
 
   const contra = contradictsDecided(state, proposal);
   if (contra) return { ok: false, reason: 'contradiction', detail: contra, state };
@@ -181,7 +154,7 @@ export function evaluateMidVisitProposal(state: GameState, proposal: MidVisitPro
     description: proposal.summary.slice(0, 240),
     status: 'active',
     revealed: true,
-    type: proposal.kind === 'side' ? 'side' : 'main',
+    type: 'side',
     giver: proposal.giver,
     location: place,
     objectives: [{ id: `${id}-1`, description: proposal.summary.slice(0, 120), completed: false }],
@@ -233,7 +206,7 @@ export function evaluateMidVisitProposal(state: GameState, proposal: MidVisitPro
         id: `m6-mvp-${id}`,
         rev,
         turn,
-        kind: 'quest_reveal',
+        kind: 'quest_reveal' as const,
         summary: `Mid-visit proposal: ${proposal.title}`,
         entity: proposal.title,
         why: 'add-never-contradict; under place/visit cap',

@@ -14,6 +14,26 @@ export type WriterValidateResult = {
   issues: string[];
   /** Player-facing prose when the reply is usable. */
   prose?: string;
+  /** Optional side-job proposals (token_prose). Fed to applyQuestAddProposals. */
+  proposals?: WriterQuestProposal[];
+};
+
+/** Ordinal tech of a proposal. Higher than the world's tech is a clear break. */
+export const TECH_LEVELS = [0, 1, 2, 3] as const;
+export type TechLevel = (typeof TECH_LEVELS)[number];
+
+export const QUEST_STRATEGIES = ['deliver', 'defeat', 'recover', 'investigate', 'protect'] as const;
+export type WriterQuestStrategy = (typeof QUEST_STRATEGIES)[number];
+
+/** Typed writer side-job. Never a main-quest push. */
+export type WriterQuestProposal = {
+  title: string;
+  summary: string;
+  techLevel: TechLevel;
+  kind?: 'side';
+  strategy?: WriterQuestStrategy;
+  giver?: string;
+  place?: string;
 };
 
 export const TOKEN_USES = [
@@ -108,6 +128,23 @@ export function tokenProseJsonSchema(enumRefs: WriterContractRef[] = []): Record
           required: ['fn', 'text', 'speaker_tok'],
         },
       },
+      proposals: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            title: { type: 'string' },
+            summary: { type: 'string' },
+            techLevel: { type: 'integer', enum: [...TECH_LEVELS] },
+            kind: { type: 'string', const: 'side' },
+            strategy: { type: 'string', enum: [...QUEST_STRATEGIES] },
+            giver: { type: 'string' },
+            place: { type: 'string' },
+          },
+          required: ['title', 'summary', 'techLevel'],
+        },
+      },
     },
     required: ['refs', 'lines'],
   };
@@ -159,16 +196,17 @@ export function writerPlainInstructions(kind: WriterContractKind): string {
   }
   return [
     '【 WRITER OUTPUT CONTRACT 】',
-    'Reply with one JSON object only: { "refs": [{ "tok", "id", "use" }], "lines": [{ "fn", "text", "speaker_tok" }] }.',
+    'Reply with one JSON object only: { "refs": [{ "tok", "id", "use" }], "lines": [{ "fn", "text", "speaker_tok" }], "proposals": [{ "title", "summary", "techLevel", "strategy?" }] }.',
     'use is one of: speaker | actor | addressed | corpse | prop_used | worn | place.',
     'fn is one of: place | action | speech | react | hook. speaker_tok is a ref tok or null.',
     'Each lines[].text is plain narrative only.',
+    'proposals is optional. Each row is a side job (never the main quest). techLevel is 0–3 (world ordinal). strategy is deliver | defeat | recover | investigate | protect.',
     'Never emit XML, HTML, angle-bracket markup, markdown fences, or map/state tags (system, item-gain, dungeon-load, hex-move, map-floor-change, panel, or similar).',
     'Travel, map moves, kit, HP, and quest commits are engine action ids — not writer tags.',
   ].join('\n');
 }
 
-const STRUCTURED_KEY = 'prose|options|choices|journalTitle|journal_title|story|title|text|narration|scene|refs|lines';
+const STRUCTURED_KEY = 'prose|options|choices|journalTitle|journal_title|story|title|text|narration|scene|refs|lines|proposals';
 
 function looksLikeQuotedJsonKeyColon(text: string): boolean {
   const quotedKey = new RegExp(`["\u201C\u201D](?:${STRUCTURED_KEY})["\u201C\u201D]\\s*:`, 'i');
@@ -255,6 +293,46 @@ function tryParseObject(raw: string): Record<string, unknown> | null {
   }
 }
 
+function asTechLevel(v: unknown): TechLevel | null {
+  if (typeof v === 'number' && (TECH_LEVELS as readonly number[]).includes(v)) return v as TechLevel;
+  if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) {
+    const n = Number(v);
+    if ((TECH_LEVELS as readonly number[]).includes(n)) return n as TechLevel;
+  }
+  return null;
+}
+
+/** Read the contract's proposals field. Bad rows are dropped; the beat still stands. */
+export function parseWriterProposals(raw: unknown): WriterQuestProposal[] {
+  if (!Array.isArray(raw)) return [];
+  const out: WriterQuestProposal[] = [];
+  for (const row of raw) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+    const rec = row as Record<string, unknown>;
+    const title = typeof rec.title === 'string' ? rec.title.trim() : '';
+    const summary = typeof rec.summary === 'string' ? rec.summary.trim() : '';
+    const techLevel = asTechLevel(rec.techLevel);
+    if (!title || !summary || techLevel == null) continue;
+    if (rec.kind != null && rec.kind !== 'side') continue;
+    const strategy =
+      typeof rec.strategy === 'string' && (QUEST_STRATEGIES as readonly string[]).includes(rec.strategy)
+        ? (rec.strategy as WriterQuestStrategy)
+        : undefined;
+    const giver = typeof rec.giver === 'string' ? rec.giver.trim() : '';
+    const place = typeof rec.place === 'string' ? rec.place.trim() : '';
+    out.push({
+      title,
+      summary,
+      techLevel,
+      kind: 'side',
+      ...(strategy ? { strategy } : {}),
+      ...(giver ? { giver } : {}),
+      ...(place ? { place } : {}),
+    });
+  }
+  return out;
+}
+
 /**
  * One validator for writer replies. Accepts JSON (schema / tool-call) or plain prose.
  * Never strips tags — a contract break fails the reply.
@@ -291,9 +369,10 @@ export function validateWriterOutput(
       parts.push(lineText);
     }
     if (!parts.length && !issues.includes('missing-lines')) issues.push('empty-lines');
+    const proposals = parseWriterProposals(obj.proposals);
     return issues.length
       ? { ok: false, issues }
-      : { ok: true, issues: [], prose: parts.join(' ') };
+      : { ok: true, issues: [], prose: parts.join(' '), ...(proposals.length ? { proposals } : {}) };
   }
 
   // Plain-model path: whole reply is the page (still no tags).
