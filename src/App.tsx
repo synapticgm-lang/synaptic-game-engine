@@ -571,6 +571,7 @@ export default function App() {
           isOpen={showQuestLog}
           onClose={() => setShowQuestLog(false)}
           quests={state ? visibleJournalQuests(state) : []}
+          herePlace={state?.currentLocation}
           choices={state?.choiceJournal ?? []}
           targets={state ? questTargetViews(state) : {}}
           promises={state ? promiseViews(state) : []}

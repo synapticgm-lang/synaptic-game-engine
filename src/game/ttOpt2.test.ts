@@ -12,7 +12,6 @@ import {
   lazyGmHookRows,
   LAZY_GM_LICENSE,
   QUEST_FLOOR,
-  QUEST_SPACING_TURNS,
 } from './questGenerator';
 import { validateQuestStepRoutes } from './questRoutes';
 import { collectSceneAffordances } from './sceneAffordances';
@@ -140,34 +139,49 @@ describe('OPT-2 quest generator (q38-OPT2)', () => {
     expect(unbound.notes.some((n) => n.startsWith('mid-visit accepted'))).toBe(true);
     expect(unbound.state.quests?.some((q) => q.name === 'Invented Side Job')).toBe(true);
     const radio = applyQuestAddProposals(
-      [{ type: 'quest-add', id: 'radio', name: 'Learn the radio', questType: 'side', description: 'Learn how the radio works.' }],
+      [],
       filled,
+      [{ title: 'Orbit the station', summary: 'Dock with the orbital yard.', techLevel: 3, kind: 'side' }],
     );
-    expect(radio.state.quests?.some((q) => q.name === 'Learn the radio')).toBe(false);
-    expect(radio.notes.some((n) => n.startsWith('genre'))).toBe(true);
+    expect(radio.state.quests?.some((q) => q.name === 'Orbit the station')).toBe(false);
+    expect(radio.notes.some((n) => n.includes('techLevel'))).toBe(true);
+
+    const typed = applyQuestAddProposals(
+      [],
+      filled,
+      [{ title: 'Watch the gate', summary: 'Stand a night watch on the keep wall.', techLevel: 0, kind: 'side' }],
+    );
+    expect(typed.notes.some((n) => n.startsWith('mid-visit accepted'))).toBe(true);
+    expect(typed.state.quests?.some((q) => q.name === 'Watch the gate' && q.type === 'side')).toBe(true);
+    expect(typed.state.quests?.every((q) => q.type !== 'main' || q.id.startsWith('gen-'))).toBe(true);
   });
 
-  it('OPT2-4: spacing window ≤1 new quest; open quests ≥1 on ≥90% of turns', () => {
-    let state = patronState(0);
-    let generated = 0;
-    let openOk = 0;
-    for (let t = 0; t < 100; t++) {
-      state = { ...state, turn: t };
-      const before = (state.quests ?? []).filter((q) => q.id.startsWith('gen-')).length;
-      const out = ensureQuestFloor(state);
-      state = out.state;
-      const after = (state.quests ?? []).filter((q) => q.id.startsWith('gen-')).length;
-      if (after > before) generated++;
-      let open = 0;
-      const quests = state.quests ?? [];
-      for (let i = 0; i < quests.length; i++) {
-        if (quests[i]!.status === 'active' && quests[i]!.revealed !== false) open++;
-      }
-      if (open >= 1) openOk++;
-    }
-    // At most one new quest per spacing window over 100 turns.
-    expect(generated).toBeLessThanOrEqual(Math.ceil(100 / QUEST_SPACING_TURNS) + 1);
-    expect(openOk / 100).toBeGreaterThanOrEqual(0.9);
+  it('hubs offer several side jobs of different strategies while a main quest is open', () => {
+    const state = {
+      ...patronState(4),
+      engineMode: 'litrpg' as const,
+      campaignBibleId: 'summoned-pact',
+      currentLocation: 'Lowmarket',
+      quests: [
+        {
+          id: 'sp-quest-1',
+          name: 'The Circle’s Price',
+          description: 'Main spine.',
+          status: 'active' as const,
+          type: 'main' as const,
+          revealed: true,
+        },
+      ],
+    };
+    const out = ensureQuestFloor(state);
+    const sides = (out.state.quests ?? []).filter((q) => q.type === 'side' && q.status === 'active');
+    expect(sides.length).toBeGreaterThanOrEqual(3);
+    const shapes = new Set(
+      sides.map((q) => (q.provenance ?? '').match(/strategy (\w+)/)?.[1]).filter(Boolean),
+    );
+    expect(shapes.size).toBeGreaterThanOrEqual(3);
+    expect(sides.every((q) => q.type === 'side')).toBe(true);
+    expect((out.state.quests ?? []).filter((q) => q.id === 'sp-quest-1')).toHaveLength(1);
   });
 
   it('OPT3-2: present NPC goal yields at least one OPT-1 affordance', () => {

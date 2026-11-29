@@ -137,7 +137,7 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [ ] **44** [Delete leftover prose guards and dead validators](44-dedup-delete-leftover-guards.md) — De-dup (after Phase 8 part A) — *gated: John's yes*
 - [ ] **45** [One system-prompt builder and one writer call path](45-dedup-one-prompt-one-writer-path.md) — De-dup (after Phase 8 part A) — *gated: John's yes*
 - [ ] **29** [Model profiles, a per-save language setting, and a 30-scenario conformance set](29-p8-model-profiles-language.md) — Phase 8, part B — *gated: John's yes*
-- [ ] **30** [Writer quest proposals reach the game; hubs offer several side jobs](30-p9-typed-proposals-hub-jobs.md) — Phase 9, part A — *gated: John's yes*
+- [x] **30** [Writer quest proposals reach the game; hubs offer several side jobs](30-p9-typed-proposals-hub-jobs.md) — Phase 9, part A — *gated: John's yes*
 - [ ] **31** [Places carry a kind and role; map template by kind; shops, recruiting and dungeons reachable](31-p9-places-by-kind-reach.md) — Phase 9, part B
 - [ ] **32** [One Character Setup page before turn 1 in every mode](32-p10-character-setup-page.md) — Phase 10, part A
 - [ ] **33** [Remove setup-in-chat: stitched hall talk and name harvesting](33-p10-remove-chat-setup.md) — Phase 10, part B

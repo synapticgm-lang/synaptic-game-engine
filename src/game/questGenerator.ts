@@ -18,7 +18,7 @@
  * personal favours with standing stakes. Route thirds follow OPT-4 (skill/system | contact/standing).
  */
 import type { DoranMotivation, GameState, NpcMemory, Quest, QuestObjective, QuestRoute } from './types';
-import { evaluateMidVisitProposal } from './midVisitProposal';
+import { evaluateMidVisitProposal, worldTechLevel } from './midVisitProposal';
 import type { GameEvent } from './parser';
 import { validateQuestStepRoutes } from './questRoutes';
 import { DC_LADDER } from './rules/exploration';
@@ -26,14 +26,12 @@ import { DND_XP_BY_CR } from './xpRules';
 import { SRD_MONSTERS } from './rules/srdMonsters';
 import { DATASWORN_CREDIT, dataswornSituationOracleRows } from './dataswornCharacterSeeds';
 import { replayPreFeature } from './replaySeam';
+import { hubsForBibleId, matchHub } from './outdoorHubs';
+import type { WriterQuestProposal } from './writerContract';
+import { QUEST_STRATEGIES } from './writerContract';
 
-/** Open-quest floor (default 1). */
+/** Open-quest floor (default 1). Not a turn timer — hub jobs ignore this. */
 export const QUEST_FLOOR = 1;
-/**
- * Spacing window (turns). q39-T1b: the TT-T1 scene planner asks for a new OPT-2 situation
- * under stall pressure; this window still caps at most one new generated quest per N turns.
- */
-export const QUEST_SPACING_TURNS = 8;
 
 export const LAZY_GM_LICENSE = 'CC BY 4.0';
 export const LAZY_GM_SOURCE = {
@@ -126,63 +124,33 @@ const LAZY_GM_HOOKS: LazyGmHookRow[] = [
 /** Tabletop Lazy GM hook rows (each carries source + license). */
 export const lazyGmHookRows: LazyGmHookRow[] = LAZY_GM_HOOKS;
 
-/**
- * When open quests are below the floor (and spacing allows), build one quest from the record.
- * Fails closed if the G1 validator rejects the routes.
- * Tabletop: Lazy GM + SRD. LitRPG: system bounty + XP/loot. RPG: personal favour + standing stake.
- */
-export function ensureQuestFloor(state: GameState): {
+type SideQuestSeed = {
+  strategy: QuestStrategyId;
+  place: string;
+  giver: string;
+  motivation: DoranMotivation;
+  topic: string;
+  questId: string;
+};
+
+function hookForStrategy(strategy: QuestStrategyId): LazyGmHookRow {
+  for (let i = 0; i < LAZY_GM_HOOKS.length; i++) {
+    if (LAZY_GM_HOOKS[i]!.strategy === strategy) return LAZY_GM_HOOKS[i]!;
+  }
+  return LAZY_GM_HOOKS[0]!;
+}
+
+function generateSideQuest(state: GameState, seed: SideQuestSeed): {
   state: GameState;
   quest: Quest | null;
   notes: string[];
 } {
   const notes: string[] = [];
-  if (state.engineMode === 'pyoa') return { state, quest: null, notes };
-  // Replay bank: do not invent OPT-2 floor quests the tape never recorded (travelJourney same seam).
-  if (replayPreFeature()) return { state, quest: null, notes };
-
-  let open = 0;
-  const quests = state.quests ?? [];
-  for (let i = 0; i < quests.length; i++) {
-    const q = quests[i]!;
-    if (q.status === 'active' && q.revealed !== false) open++;
-  }
-  if (open >= QUEST_FLOOR) return { state, quest: null, notes };
-
-  const turn = state.turn ?? 0;
-  const last = state.questGen?.lastTurn ?? -9999;
-  if (turn - last < QUEST_SPACING_TURNS && last >= 0) {
-    notes.push('quest floor deferred: spacing window');
-    return { state, quest: null, notes };
-  }
-
-  let patron: NpcMemory | null = null;
-  const mems = state.npcMemories ?? [];
-  for (let i = 0; i < mems.length; i++) {
-    const m = mems[i]!;
-    if (!m.goal?.motivation || !(m.npcName ?? '').trim()) continue;
-    if (m.roleHint === 'quest-patron' || m.need) {
-      patron = m;
-      break;
-    }
-    if (!patron) patron = m;
-  }
-  if (!patron) {
-    notes.push('quest floor deferred: no patron with goal');
-    return { state, quest: null, notes };
-  }
-
   const mode = state.engineMode === 'litrpg' ? 'litrpg' : state.engineMode === 'rpg' ? 'rpg' : 'dnd';
-  const motivation = patron.goal!.motivation;
-  const strategy = STRATEGY_FOR[motivation] ?? 'investigate';
-  // Place fields (location / leadsTo / placeId) bind only to the scene record — never to a
-  // free-form goal topic (bible hooks like "Explain the Pact" are concerns, not places).
-  const place =
-    (state.currentLocation ?? '').trim() || (patron.location ?? '').trim() || 'the local road';
-  const giver = (patron.npcName ?? 'patron').trim();
-  const topic = (patron.goal?.target ?? '').trim();
+  const { strategy, place, giver, motivation, topic, questId } = seed;
+  const turn = state.turn ?? 0;
   let deliverDest = place;
-  if (topic && (topic === place || topic === (patron.location ?? '').trim())) {
+  if (topic && (topic === place)) {
     deliverDest = topic;
   } else if (topic) {
     const places = state.places ?? [];
@@ -197,20 +165,13 @@ export function ensureQuestFloor(state: GameState): {
   const target = strategy === 'deliver' ? deliverDest : place;
 
   let hookText = '';
-  let questId = '';
   let foe = 'foe';
   let provenance = '';
   let name = `${giver}'s charge`;
   let rewards: Quest['rewards'];
 
   if (mode === 'dnd') {
-    let hook = LAZY_GM_HOOKS[turn % LAZY_GM_HOOKS.length]!;
-    for (let i = 0; i < LAZY_GM_HOOKS.length; i++) {
-      if (LAZY_GM_HOOKS[i]!.strategy === strategy) {
-        hook = LAZY_GM_HOOKS[i]!;
-        break;
-      }
-    }
+    const hook = hookForStrategy(strategy);
     for (let i = 0; i < SRD_MONSTERS.length; i++) {
       if (SRD_MONSTERS[i]!.id === hook.srdFoeId) {
         foe = SRD_MONSTERS[i]!.name;
@@ -220,35 +181,34 @@ export function ensureQuestFloor(state: GameState): {
     const dc = DC_LADDER[hook.dcRung];
     const xp = DND_XP_BY_CR[hook.rewardCr] ?? 25;
     hookText = hook.text;
-    questId = `gen-${hook.id}-${turn}`;
     rewards = { xp, gold: Math.max(1, Math.floor(xp / 10)) };
-    provenance = `OPT-2 generated; ${hook.source.work} (${hook.source.license}); SRD DC ${dc}; SRD foe ${hook.srdFoeId}; CR ${hook.rewardCr}`;
+    provenance = `OPT-2 generated; strategy ${strategy}; ${hook.source.work} (${hook.source.license}); SRD DC ${dc}; SRD foe ${hook.srdFoeId}; CR ${hook.rewardCr}`;
   } else {
     const sit = dataswornSituationOracleRows();
     const troubles: typeof sit = [];
-    const turns: typeof sit = [];
+    const turningPts: typeof sit = [];
     for (let i = 0; i < sit.length; i++) {
       if (sit[i]!.table === 'trouble') troubles.push(sit[i]!);
-      else if (sit[i]!.table === 'turningPoint') turns.push(sit[i]!);
+      else if (sit[i]!.table === 'turningPoint') turningPts.push(sit[i]!);
     }
-    if (!troubles.length || !turns.length) {
+    if (!troubles.length || !turningPts.length) {
       notes.push('quest floor deferred: no Datasworn CC BY situation rows');
       return { state, quest: null, notes };
     }
-    const trouble = troubles[turn % troubles.length]!;
-    const turning = turns[(turn + 3) % turns.length]!;
+    const stratIndex = Math.max(0, QUEST_STRATEGIES.indexOf(strategy));
+    const trouble = troubles[stratIndex % troubles.length]!;
+    const turning = turningPts[stratIndex % turningPts.length]!;
     hookText = `${trouble.text}; turning point: ${turning.text}`;
     foe = trouble.text;
-    questId = `gen-ds-${trouble.table}-${turn}`;
     if (mode === 'litrpg') {
       name = `System bounty: ${trouble.text}`;
-      const xp = 40 + (turn % 5) * 10;
+      const xp = 40;
       rewards = {
         xp,
         items: [`System cache: ${turning.text}`],
         gold: Math.max(5, Math.floor(xp / 8)),
       };
-      provenance = `OPT-2m LitRPG system bounty; Datasworn (${DATASWORN_CREDIT}); trouble "${trouble.text}"; turning point "${turning.text}"`;
+      provenance = `OPT-2m LitRPG system bounty; strategy ${strategy}; Datasworn (${DATASWORN_CREDIT}); trouble "${trouble.text}"; turning point "${turning.text}"`;
     } else {
       name = `${giver}'s favour`;
       const faction =
@@ -261,11 +221,10 @@ export function ensureQuestFloor(state: GameState): {
           note: `Favour for ${giver}: ${trouble.text}`,
         },
       };
-      provenance = `OPT-2m RPG personal favour; Datasworn (${DATASWORN_CREDIT}); trouble "${trouble.text}"; turning point "${turning.text}"; standing stake → ${faction}`;
+      provenance = `OPT-2m RPG personal favour; strategy ${strategy}; Datasworn (${DATASWORN_CREDIT}); trouble "${trouble.text}"; turning point "${turning.text}"; standing stake → ${faction}`;
     }
   }
 
-  // Three routes per step — G1 / OPT-4. Mode third: Study (SRD) | skill/system | contact/standing.
   const routeSets: QuestRoute[][] = [];
   const objectLabels =
     strategy === 'deliver'
@@ -359,7 +318,7 @@ export function ensureQuestFloor(state: GameState): {
     return { state, quest: null, notes };
   }
 
-  const nextQuests = quests.slice();
+  const nextQuests = (state.quests ?? []).slice();
   nextQuests.push(quest);
   notes.push(`quest generated: ${quest.id}`);
   return {
@@ -373,13 +332,170 @@ export function ensureQuestFloor(state: GameState): {
   };
 }
 
+function pickPatron(state: GameState): NpcMemory | null {
+  let patron: NpcMemory | null = null;
+  const mems = state.npcMemories ?? [];
+  for (let i = 0; i < mems.length; i++) {
+    const m = mems[i]!;
+    if (!m.goal?.motivation || !(m.npcName ?? '').trim()) continue;
+    if (m.roleHint === 'quest-patron' || m.need) {
+      patron = m;
+      break;
+    }
+    if (!patron) patron = m;
+  }
+  return patron;
+}
+
+function existingSideStrategies(state: GameState, place: string): Set<QuestStrategyId> {
+  const have = new Set<QuestStrategyId>();
+  const loc = place.trim().toLowerCase();
+  for (const q of state.quests ?? []) {
+    if (q.type === 'main' || q.status === 'failed') continue;
+    const here = (q.location ?? '').trim().toLowerCase() === loc;
+    const id = q.id ?? '';
+    if (!here && !id.includes('gen-hub-')) continue;
+    for (const s of QUEST_STRATEGIES) {
+      if (id.includes(`-${s}`) || (q.provenance ?? '').includes(`strategy ${s}`)) have.add(s);
+    }
+  }
+  return have;
+}
+
 /**
- * Writer `<quest-add>` is a proposal: keep only when it binds to a generated quest
- * (same giver and target); otherwise drop and log `unbound quest`.
+ * At a mapped hub, offer several side jobs of different strategies. Never type main.
+ * Not gated on empty journals or turn count.
+ */
+export function offerHubSideJobs(state: GameState): {
+  state: GameState;
+  quests: Quest[];
+  notes: string[];
+} {
+  const notes: string[] = [];
+  const added: Quest[] = [];
+  if (state.engineMode === 'pyoa') return { state, quests: added, notes };
+  if (replayPreFeature()) return { state, quests: added, notes };
+  const hub = matchHub(hubsForBibleId(state.campaignBibleId), state.currentLocation);
+  if (!hub) return { state, quests: added, notes };
+
+  const place = hub.name;
+  const patron = pickPatron(state);
+  const giver = (patron?.npcName ?? hub.name).trim();
+  const topic = (patron?.goal?.target ?? '').trim();
+  const motivation = patron?.goal?.motivation ?? 'Knowledge';
+  let next = state;
+  const have = existingSideStrategies(next, place);
+  for (const strategy of QUEST_STRATEGIES) {
+    if (have.has(strategy)) continue;
+    const questId = `gen-hub-${hub.id}-${strategy}`;
+    if ((next.quests ?? []).some((q) => q.id === questId)) {
+      have.add(strategy);
+      continue;
+    }
+    const built = generateSideQuest(next, {
+      strategy,
+      place,
+      giver,
+      motivation,
+      topic,
+      questId,
+    });
+    notes.push(...built.notes);
+    if (!built.quest) continue;
+    next = built.state;
+    added.push(built.quest);
+    have.add(strategy);
+  }
+  return { state: next, quests: added, notes };
+}
+
+/**
+ * Patron fill when the journal has no open quest yet (non-hub). No turn spacing.
+ * Hubs use offerHubSideJobs instead (several side jobs, main never pushed).
+ */
+export function ensureQuestFloor(state: GameState): {
+  state: GameState;
+  quest: Quest | null;
+  notes: string[];
+} {
+  const notes: string[] = [];
+  if (state.engineMode === 'pyoa') return { state, quest: null, notes };
+  if (replayPreFeature()) return { state, quest: null, notes };
+
+  const hubOut = offerHubSideJobs(state);
+  notes.push(...hubOut.notes);
+  const live = hubOut.state;
+  if (hubOut.quests.length) {
+    return { state: live, quest: hubOut.quests[0] ?? null, notes };
+  }
+
+  let open = 0;
+  const quests = live.quests ?? [];
+  for (let i = 0; i < quests.length; i++) {
+    const q = quests[i]!;
+    if (q.status === 'active' && q.revealed !== false) open++;
+  }
+  if (open >= QUEST_FLOOR) return { state: live, quest: null, notes };
+
+  const patron = pickPatron(live);
+  if (!patron) {
+    notes.push('quest floor deferred: no patron with goal');
+    return { state: live, quest: null, notes };
+  }
+
+  const motivation = patron.goal!.motivation;
+  const strategy = STRATEGY_FOR[motivation] ?? 'investigate';
+  const place =
+    (live.currentLocation ?? '').trim() || (patron.location ?? '').trim() || 'the local road';
+  const giver = (patron.npcName ?? 'patron').trim();
+  const topic = (patron.goal?.target ?? '').trim();
+  const hook = hookForStrategy(strategy);
+  const questId =
+    live.engineMode === 'dnd' || !live.engineMode
+      ? `gen-${hook.id}`
+      : `gen-ds-${strategy}`;
+  const built = generateSideQuest(live, {
+    strategy,
+    place,
+    giver,
+    motivation,
+    topic,
+    questId,
+  });
+  return { state: built.state, quest: built.quest, notes: [...notes, ...built.notes] };
+}
+
+function acceptSideProposal(
+  state: GameState,
+  title: string,
+  summary: string,
+  extra: { techLevel?: WriterQuestProposal['techLevel']; giver?: string; place?: string },
+): { ok: boolean; state: GameState; note: string } {
+  if (state.engineMode === 'pyoa') {
+    return { ok: false, state, note: 'unbound quest' };
+  }
+  const decision = evaluateMidVisitProposal(state, {
+    kind: 'side',
+    title,
+    summary,
+    techLevel: extra.techLevel ?? worldTechLevel(state),
+    giver: extra.giver,
+    place: extra.place,
+  });
+  if (decision.ok) {
+    return { ok: true, state: decision.state, note: `mid-visit accepted: ${decision.quest?.id ?? title}` };
+  }
+  return { ok: false, state, note: decision.detail };
+}
+
+/**
+ * Writer proposals (contract field) and leftover quest-add events feed the same accept path.
+ * Side jobs only — never binds or creates a main quest.
  */
 export function applyQuestAddProposals(
   events: GameEvent[],
   state: GameState,
+  proposals: WriterQuestProposal[] = [],
 ): { events: GameEvent[]; notes: string[]; state: GameState } {
   const notes: string[] = [];
   const out: GameEvent[] = [];
@@ -391,6 +507,33 @@ export function applyQuestAddProposals(
   }
 
   const unboundLog = (state.questGen?.unboundLog ?? []).slice();
+
+  for (const p of proposals) {
+    const blob = `${p.title} ${p.summary} ${p.giver ?? ''}`.toLowerCase();
+    let bound: Quest | null = null;
+    for (let g = 0; g < generated.length; g++) {
+      const q = generated[g]!;
+      if (q.type === 'main') continue;
+      const giver = (q.giver ?? '').trim().toLowerCase();
+      if (giver && blob.includes(giver)) {
+        bound = q;
+        break;
+      }
+    }
+    if (bound) {
+      notes.push(`quest-add bound: ${bound.id}`);
+      continue;
+    }
+    const accepted = acceptSideProposal(state, p.title, p.summary, {
+      techLevel: p.techLevel,
+      giver: p.giver,
+      place: p.place,
+    });
+    state = accepted.state;
+    notes.push(accepted.note);
+    if (!accepted.ok) unboundLog.push(`turn ${state.turn ?? 0}: ${p.title}`);
+  }
+
   for (let i = 0; i < events.length; i++) {
     const e = events[i]!;
     if (e.type !== 'quest-add') {
@@ -401,6 +544,7 @@ export function applyQuestAddProposals(
     let bound: Quest | null = null;
     for (let g = 0; g < generated.length; g++) {
       const q = generated[g]!;
+      if (q.type === 'main') continue;
       const giver = (q.giver ?? '').trim().toLowerCase();
       if (e.id && e.id === q.id) {
         bound = q;
@@ -412,22 +556,16 @@ export function applyQuestAddProposals(
       }
     }
     if (!bound) {
-      if (state.engineMode !== 'pyoa' && (e.name ?? '').trim()) {
-        const decision = evaluateMidVisitProposal(state, {
-          kind: 'side',
-          title: e.name ?? '',
-          summary: e.description ?? '',
-        });
-        if (decision.ok) {
-          notes.push(`mid-visit accepted: ${decision.quest?.id ?? e.name}`);
-          state = decision.state;
-          continue;
-        }
-        notes.push(decision.detail);
+      const title = (e.name ?? '').trim();
+      if (title) {
+        const accepted = acceptSideProposal(state, title, e.description ?? '', {});
+        state = accepted.state;
+        notes.push(accepted.note);
+        if (!accepted.ok) unboundLog.push(`turn ${state.turn ?? 0}: ${title}`);
       } else {
         notes.push('unbound quest');
+        unboundLog.push(`turn ${state.turn ?? 0}: ${e.id ?? '?'}`);
       }
-      unboundLog.push(`turn ${state.turn ?? 0}: ${e.name ?? e.id ?? '?'}`);
       continue;
     }
     out.push({

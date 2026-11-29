@@ -9,6 +9,8 @@ interface QuestLogModalProps {
   isOpen: boolean;
   onClose: () => void;
   quests: Quest[];
+  /** Current place — side jobs here are listed as hub work, not mixed into the main quest. */
+  herePlace?: string;
   /** Story RPG journal of choices; the Choices tab shows only when it has entries. */
   choices?: ChoiceJournalEntry[];
   /** QV-a: each active quest's open step target and whether the player is there (questView.questTargetViews). */
@@ -30,10 +32,22 @@ function isKnownQuest(q: Quest): boolean {
   return isJournalQuest(q);
 }
 
+function hereKey(place?: string): string {
+  return (place ?? '').trim().toLowerCase();
+}
+
+function isJobHere(q: Quest, here?: string): boolean {
+  if (!here) return false;
+  if (q.type === 'main') return false;
+  const loc = hereKey(q.location);
+  return loc !== '' && loc === hereKey(here);
+}
+
 export const QuestLogModal: React.FC<QuestLogModalProps> = ({
   isOpen,
   onClose,
   quests = [],
+  herePlace,
   choices = [],
   targets = {},
   promises = [],
@@ -61,6 +75,9 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
     if (filter === 'active') return q.status === 'active' && q.revealed === true;
     return q.status === filter;
   });
+  const jobsHere = knownQuests.filter(
+    (q) => q.status === 'active' && q.revealed === true && isJobHere(q, herePlace),
+  );
 
   const selectedQuest =
     knownQuests.find((q) => q.id === selectedQuestId) || filteredQuests[0];
@@ -165,6 +182,30 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
         ) : (
         <div className="flex flex-1 flex-col overflow-hidden sm:flex-row">
           <div className="sgm-modal-body max-h-[35%] space-y-2 border-b border-slate-800/60 p-4 sm:max-h-none sm:w-1/3 sm:border-b-0 sm:border-r">
+            {jobsHere.length > 1 ? (
+              <div className="mb-3" data-testid="hub-jobs">
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Jobs here</p>
+                {jobsHere.map((quest) => {
+                  const isSelected = selectedQuest?.id === quest.id;
+                  return (
+                    <button
+                      key={`hub-${quest.id}`}
+                      onClick={() => setSelectedQuestId(quest.id)}
+                      className={`mb-2 w-full text-left p-3 rounded-lg border transition-all ${
+                        isSelected
+                          ? 'sgm-info-tab-on border shadow-md'
+                          : 'bg-slate-900/50 border-slate-800 hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="font-bold text-sm text-slate-200 truncate">{quest.name}</div>
+                      <div className="text-xs text-cyan-400">
+                        {quest.giver ? `From ${quest.giver}` : 'Side job'}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
             {filteredQuests.length === 0 ? (
               <div className="text-center py-8 text-slate-500 text-sm">
                 No quests found in this category.
@@ -214,9 +255,24 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
                   <h3 className="sgm-info-heading text-2xl font-bold mb-2">
                     {selectedQuest.name}
                   </h3>
-                  <p className="text-slate-300 text-sm leading-relaxed">
-                    {selectedQuest.description}
-                  </p>
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm text-slate-300" data-testid="quest-summary">
+                    <dt className="text-slate-500">Kind</dt>
+                    <dd>{selectedQuest.type === 'main' ? 'Main' : 'Side'}</dd>
+                    {selectedQuest.giver ? (
+                      <>
+                        <dt className="text-slate-500">Giver</dt>
+                        <dd>{selectedQuest.giver}</dd>
+                      </>
+                    ) : null}
+                    {selectedQuest.location ? (
+                      <>
+                        <dt className="text-slate-500">Place</dt>
+                        <dd>{selectedQuest.location}</dd>
+                      </>
+                    ) : null}
+                    <dt className="text-slate-500">Goal</dt>
+                    <dd>{selectedQuest.description}</dd>
+                  </dl>
                 </div>
 
                 {selectedQuest.objectives?.length ? (

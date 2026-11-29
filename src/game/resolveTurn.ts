@@ -2288,6 +2288,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         : authoredBeatRaw;
       let writerRemaining: string[] = [];
       let writerProse: string | null = null;
+      let writerProposals: import('./writerContract').WriterQuestProposal[] = [];
       let writerSpeech: SpokenLine[] | undefined;
       let engineSaid: { speaker: string; line: string } | undefined;
       let writerBound: { refs?: TokenUseRef[]; refEnum?: LedgerRef[] } | undefined;
@@ -2386,6 +2387,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
           });
         }
         writerRemaining = writerTurn.remaining;
+        if (writerTurn.proposals?.length) writerProposals = writerTurn.proposals;
         if (writerTurn.problems.length) {
           debugLogger.record('WARN', 'Writer draft problems', {
             turn: liveCurrent.turn,
@@ -2605,7 +2607,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         engineFact
       );
       // OPT-2 — writer quest-add is a proposal: bind to a generated quest or drop (`unbound quest`).
-      const questAddGate = applyQuestAddProposals(warden.events, liveCurrent);
+      const questAddGate = applyQuestAddProposals(warden.events, liveCurrent, writerProposals);
       liveCurrent = questAddGate.state;
       if (questAddGate.notes.length) {
         pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...questAddGate.notes];
