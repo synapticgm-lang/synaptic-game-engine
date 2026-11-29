@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { TOKEN_USES as WIRE_TOKEN_USES, LINE_FNS as WIRE_LINE_FNS } from './tokenBeatSchema';
 import {
+  LINE_FNS,
   OPENING_PAGE_JSON_SCHEMA,
   proseBreaksWriterContract,
+  TOKEN_USES,
   tokenProseJsonSchema,
   validateWriterOutput,
   writerJsonSchema,
@@ -10,6 +13,11 @@ import {
 } from './writerContract';
 
 describe('writerContract (brief 28)', () => {
+  it('keeps TOKEN_USES / LINE_FNS as one source shared with the wire schema', () => {
+    expect(WIRE_TOKEN_USES).toEqual(TOKEN_USES);
+    expect(WIRE_LINE_FNS).toEqual(LINE_FNS);
+  });
+
   it('exposes one JSON schema per kind with no XML in plain or tool renderings', () => {
     expect(writerJsonSchema('opening_page')).toBe(OPENING_PAGE_JSON_SCHEMA);
     expect(writerJsonSchema('opening_page').required).toEqual(['prose', 'options', 'journalTitle']);

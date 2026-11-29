@@ -8,7 +8,11 @@
 import { z } from 'zod';
 import { compileRefEnum, type CompletedEventPacket, type LedgerRef, type TokenUse, type TokenUseRef } from './completedEventPacket';
 import type { GameState } from './types';
-import { writerJsonSchema } from './writerContract';
+import {
+  LINE_FNS as WRITER_LINE_FNS,
+  TOKEN_USES as WRITER_TOKEN_USES,
+  writerJsonSchema,
+} from './writerContract';
 
 /** The turn's REF ENUM: the committed packet's rows, or compiled from the ledger when no packet holds them. */
 export function refEnumOf(state: GameState, packet?: CompletedEventPacket): LedgerRef[] {
@@ -17,8 +21,9 @@ export function refEnumOf(state: GameState, packet?: CompletedEventPacket): Ledg
   return compileRefEnum(state, [], { hallTalk });
 }
 
-export const TOKEN_USES = ['speaker', 'actor', 'addressed', 'corpse', 'prop_used', 'worn', 'place'] as const satisfies readonly TokenUse[];
-export const LINE_FNS = ['place', 'action', 'speech', 'react', 'hook'] as const;
+/** One source: writerContract (brief 28). Re-exported for wire readers. */
+export const TOKEN_USES = WRITER_TOKEN_USES satisfies readonly TokenUse[];
+export const LINE_FNS = WRITER_LINE_FNS;
 export type WireLineFn = (typeof LINE_FNS)[number];
 
 /** Writers with no schema shorten the enum ("prop", "location"); one unknown word must not throw away the whole beat. */
