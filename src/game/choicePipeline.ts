@@ -25,7 +25,8 @@ import {
 } from './padUniverse';
 import { isClosedScenePersonPad } from './closedScenePerson';
 import { isObjectPersonPad, ledgerSlotPeople } from './slotGlue';
-import { isLastKillTalkPad } from './combatAuthority';
+import { isLastKillTalkPad, matchesLastKillName } from './combatAuthority';
+import { isMetNpc, presentNpcRecords } from './npcRecords';
 import { spineEngineChipLabels } from './pyoaSpine';
 import { enumerateLegalEdges as enumerateBeatEdges, edgesToChoiceLabels as beatEdgeLabels } from './choiceEdge';
 import { enumerateLegalEdges as enumerateGraphEdges, edgesToChoiceLabels as graphEdgeLabels } from './graphChoices';
@@ -65,6 +66,76 @@ import {
   isSeekFightChip,
 } from './choiceRanking';
 import { finalSceneOptions, sceneOptionCount } from './finalOptions';
+
+/** Brief 47 — Ask / Talk / what-they-want pads that must bind a present CAST id. */
+export function isAskTalkPad(label: string): boolean {
+  const raw = (label ?? '').replace(/\s+/g, ' ').trim();
+  if (!raw) return false;
+  return /^(?:ask|talk to|talk|answer|press)\b/i.test(raw) || /\bwhat they want\b/i.test(raw);
+}
+
+function askTalkPersonToken(label: string): string | null {
+  const raw = (label ?? '').replace(/\s+/g, ' ').trim();
+  const m = raw.match(/^(?:talk to|ask|answer|press)\s+(.+)$/i);
+  if (!m?.[1]) return null;
+  return m[1]
+    .replace(/\s+what they want$/i, '')
+    .replace(/\s+what (?:he|she|they) want(?:s|ed)?$/i, '')
+    .replace(/\s+(?:about|regarding|re|for|on)\s+.+$/i, '')
+    .trim() || null;
+}
+
+function mentionsPresentName(seat: string, target: string): boolean {
+  const a = seat.toLowerCase().trim();
+  const b = target.toLowerCase().trim();
+  if (!a || !b) return false;
+  if (a === b || a.includes(b) || b.includes(a)) return true;
+  const aLast = a.split(/\s+/).pop() ?? '';
+  const bLast = b.split(/\s+/).pop() ?? '';
+  return aLast.length >= 4 && aLast === bLast;
+}
+
+/**
+ * Brief 47 — an Ask/Talk chip must bind a present CAST entity id, or not be offered.
+ */
+export function bindAskTalkToPresentCast(
+  label: string,
+  state: GameState,
+  entityId?: string | null,
+): { label: string; entityId: string } | null {
+  const raw = (label ?? '').replace(/\s+/g, ' ').trim();
+  if (!raw || !isAskTalkPad(raw)) return null;
+  const present = presentNpcRecords(state)
+    .filter(isMetNpc)
+    .filter((r) => !matchesLastKillName(r.npcName, state.sceneFacts?.lastKill));
+  const idOf = (r: (typeof present)[number]) => (r.npcId || `npc:${r.npcName}`).trim();
+
+  if (entityId && (entityId.startsWith('npc:') || entityId.startsWith('foe:') || entityId.startsWith('person:'))) {
+    const who = entityId.startsWith('npc:')
+      ? entityId.slice(4)
+      : entityId.startsWith('foe:')
+        ? entityId.slice(4)
+        : entityId.replace(/^person:/, '').replace(/:(?:talk|agenda|insight|skill|system|standing|contact)$/i, '').replace(/^npc:/, '');
+    if (present.some((r) => r.npcName.toLowerCase() === who.toLowerCase() || idOf(r) === entityId || mentionsPresentName(r.npcName, who))) {
+      return { label: raw, entityId };
+    }
+    return null;
+  }
+
+  const named = askTalkPersonToken(raw);
+  if (named && !/^what they want$/i.test(named)) {
+    const hit = present.find((r) => mentionsPresentName(r.npcName, named));
+    if (!hit) return null;
+    return { label: raw, entityId: idOf(hit) };
+  }
+
+  if (/^ask what they want$/i.test(raw) || /^(?:ask|talk)\s*$/i.test(raw) || (named && /^what they want$/i.test(named))) {
+    if (present.length !== 1) return null;
+    const only = present[0]!;
+    return { label: `Ask ${only.npcName} what they want`, entityId: idOf(only) };
+  }
+  return null;
+}
 
 /**
  * 4-tier narrative pipeline (authoritative ordering for choice generation):
@@ -638,8 +709,15 @@ export function engineChips(state: GameState, storyProse = ''): EngineChip[] {
   // TT-C1 / OPT-1 / q42-OPT1m: scene affordances bind by actionId + entityId (plan §4);
   // LitRPG skill/system and RPG standing/contact actions live on the same entity pass.
   for (const a of allocateAffordanceSlots(collectSceneAffordances(state), undefined, state)) {
-    const label = sanitizeChoiceLabel(a.label);
+    let label = sanitizeChoiceLabel(a.label);
     if (!label) continue;
+    let entityId = a.entityId;
+    if (isAskTalkPad(label)) {
+      const bound = bindAskTalkToPresentCast(label, state, entityId);
+      if (!bound) continue;
+      label = bound.label;
+      entityId = bound.entityId;
+    }
     const low = label.toLowerCase();
     if (seen.has(low)) continue;
     seen.add(low);
@@ -648,7 +726,7 @@ export function engineChips(state: GameState, storyProse = ''): EngineChip[] {
       action: a.actionId,
       kind: 'affordance',
       check: a.check,
-      entityId: a.entityId,
+      entityId,
       slotCategory: a.slotCategory,
       cooldownReturn: a.cooldownReturn === true ? true : undefined,
     });
@@ -669,8 +747,15 @@ export function engineChips(state: GameState, storyProse = ''): EngineChip[] {
   }
   for (const [kind, raws] of sources) {
     for (const raw of raws) {
-      const label = sanitizeChoiceLabel(raw);
+      let label = sanitizeChoiceLabel(raw);
       if (!label) continue;
+      let entityId: string | undefined;
+      if (isAskTalkPad(label)) {
+        const bound = bindAskTalkToPresentCast(label, state, null);
+        if (!bound) continue;
+        label = bound.label;
+        entityId = bound.entityId;
+      }
       const low = label.toLowerCase();
       if (seen.has(low)) continue;
       seen.add(low);
@@ -678,7 +763,9 @@ export function engineChips(state: GameState, storyProse = ''): EngineChip[] {
       const action =
         kind === 'inspiration-reroll'
           ? `inspiration-reroll:${low}`
-          : engineChipActionKey(label) || `label:${low}`;
+          : entityId
+            ? `person:${entityId}:agenda`
+            : engineChipActionKey(label) || `label:${low}`;
       // VR1-a: CheckSpec from checkForAction (pure). Label stays the plain action (§4 chip contract).
       const check = kind === 'inspiration-reroll' ? null : checkForAction(state, parsePlayerIntent(label, state), label);
       // q45b-SLOT: category from the builder record. Exit/hub move. A journey step
@@ -698,8 +785,9 @@ export function engineChips(state: GameState, storyProse = ''): EngineChip[] {
         kind === 'beat'
       ) {
         slotCategory = 'scene';
-      } else if (kind !== 'free-input') slotCategory = 'act';
-      chips.push({ label, action, kind, check, slotCategory });
+      } else if (entityId) slotCategory = 'talk';
+      else if (kind !== 'free-input') slotCategory = 'act';
+      chips.push({ label, action, kind, check, slotCategory, entityId });
     }
   }
   lastEngineChips = {
@@ -730,27 +818,54 @@ export function stampOfferedChipChecks(state: GameState, storyProse = ''): GameS
     // q44-OCD2: the cooled pad is the record. Do not rebuild from uncooled engine chips.
     for (let i = 0; i < padChips.length; i++) {
       const c = padChips[i]!;
-      if (c.actionId && c.kind !== 'free-input') actionIds.push(c.actionId);
+      let label = c.label;
+      let entityId = c.entityId;
+      let actionId = c.actionId;
+      if (isAskTalkPad(label)) {
+        const bound = bindAskTalkToPresentCast(label, state, entityId);
+        if (!bound) continue;
+        label = bound.label;
+        entityId = bound.entityId;
+        if (!actionId || actionId.startsWith('label:')) {
+          actionId = `person:${entityId}:agenda`;
+        }
+      }
+      if (actionId && c.kind !== 'free-input') actionIds.push(actionId);
       const rec: NonNullable<import('./types').LogEntry['offeredChips']>[number] = {
-        label: c.label,
-        actionId: c.actionId,
+        label,
+        actionId,
         kind: c.kind,
       };
       if (c.slotCategory) rec.slotCategory = c.slotCategory;
       if (c.cooldownReturn === true) rec.cooldownReturn = true;
+      // Brief 47 — keep the bound entity id on the pad so the writer packet can honour it.
+      if (entityId) rec.entityId = entityId;
       offeredChips.push(rec);
     }
   } else {
     for (let i = 0; i < chips.length; i++) {
       const c = chips[i]!;
-      if (c.action && c.kind !== 'free-input') actionIds.push(c.action);
+      let label = c.label;
+      let entityId = c.entityId;
+      let action = c.action;
+      if (isAskTalkPad(label)) {
+        const bound = bindAskTalkToPresentCast(label, state, entityId);
+        if (!bound) continue;
+        label = bound.label;
+        entityId = bound.entityId;
+        if (!action || action.startsWith('label:')) {
+          action = `person:${entityId}:agenda`;
+        }
+      }
+      if (action && c.kind !== 'free-input') actionIds.push(action);
       const rec: NonNullable<import('./types').LogEntry['offeredChips']>[number] = {
-        label: c.label,
-        actionId: c.action,
+        label,
+        actionId: action,
         kind: c.kind,
       };
       if (c.slotCategory) rec.slotCategory = c.slotCategory;
       if (c.cooldownReturn === true) rec.cooldownReturn = true;
+      if (entityId) rec.entityId = entityId;
       offeredChips.push(rec);
     }
   }
