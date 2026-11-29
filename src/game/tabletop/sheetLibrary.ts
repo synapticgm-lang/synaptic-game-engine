@@ -15,6 +15,7 @@ import {
   CLASS_KITS,
   POINT_BUY_BUDGET,
   SPECIES,
+  SRD_SKILLS,
   STANDARD_ARRAY,
   pointBuyCost,
   rollTotal,
@@ -39,11 +40,7 @@ export type SheetCheck =
 const NAME_MAX = 40;
 /** Derived numbers the engine owns. Level and skill/expertise picks stay on the sheet when pasted. */
 const ENGINE_OWNED = ['hp', 'maxHp', 'ac', 'armorClass', 'xp', 'gold', 'skills', 'saves', 'proficiency', 'initiative', 'speed'];
-const SRD_SKILL_NAMES = new Set([
-  'Acrobatics', 'Animal Handling', 'Arcana', 'Athletics', 'Deception', 'History', 'Insight', 'Intimidation',
-  'Investigation', 'Medicine', 'Nature', 'Perception', 'Performance', 'Persuasion', 'Religion', 'Sleight of Hand',
-  'Stealth', 'Survival',
-]);
+const SRD_SKILL_NAMES = new Set<string>(SRD_SKILLS);
 
 function readStringList(v: unknown): string[] | undefined {
   if (!Array.isArray(v)) return undefined;

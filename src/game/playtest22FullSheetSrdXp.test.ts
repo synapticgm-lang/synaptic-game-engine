@@ -119,6 +119,16 @@ describe('brief 22: level tables 1–20 and spell lists match SRD data', () => {
     expect(classFeaturesAt('fighter', 19).join(' ')).toMatch(/Ability Score Improvement|Epic Boon/);
     expect(featureMax('barbarian', 20, 'rage')).toBeGreaterThan(featureMax('barbarian', 5, 'rage'));
   });
+
+  it('bard Countercharm is level 7 only; no invented subclass-feature placeholders', () => {
+    expect(classFeaturesAt('bard', 5).join(' ')).toMatch(/Font of Inspiration/);
+    expect(classFeaturesAt('bard', 5).join(' ')).not.toMatch(/Bardic Damage|Countercharm/);
+    expect(classFeaturesAt('bard', 6).join(' ')).toMatch(/Magical Discoveries/);
+    expect(classFeaturesAt('bard', 6).join(' ')).not.toMatch(/Countercharm/);
+    expect(classFeaturesAt('bard', 7).join(' ')).toMatch(/Countercharm/);
+    expect(classFeaturesAt('wizard', 7).join(' ')).not.toMatch(/Evoker feature/);
+    expect(classFeaturesAt('cleric', 9).join(' ')).not.toMatch(/Life Domain feature/);
+  });
 });
 
 describe('brief 22: tabletop XP follows SRD only', () => {
