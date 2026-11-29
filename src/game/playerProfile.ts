@@ -4,7 +4,8 @@
  */
 
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import type { GameState, StoryPlate } from './types';
+import type { GameState, GmStrictness, StoryPlate } from './types';
+import type { Difficulty } from '@/data/campaigns/types';
 import { plateCopyForBeat, type MemorableBeatKind } from './memorableMoments';
 import type { MemorableOfferKind } from './types';
 
@@ -47,6 +48,10 @@ export interface PlateTallyRow {
 export interface PlayerProfile {
   preferredName: string;
   preferredGender: string;
+  /** Usual-self class / role label from Character Setup (not a second save list). */
+  classTitle: string;
+  appearance: string;
+  folk: string;
   updatedAt: number;
   storiesStarted: number;
   plateEvents: PlateEvent[];
@@ -56,11 +61,21 @@ export interface PlayerProfile {
 const EMPTY: PlayerProfile = {
   preferredName: '',
   preferredGender: '',
+  classTitle: '',
+  appearance: '',
+  folk: '',
   updatedAt: 0,
   storiesStarted: 0,
   plateEvents: [],
   metaBadges: [],
 };
+
+/** Premade bible `difficulty` badge → this campaign's GM strictness. */
+export function strictnessFromDifficulty(difficulty?: Difficulty | string): GmStrictness {
+  if (difficulty === 'Easy') return 'forgiving';
+  if (difficulty === 'Hardcore') return 'hardcore';
+  return 'standard';
+}
 
 type BeatKey = MemorableBeatKind | MemorableOfferKind;
 
@@ -137,6 +152,9 @@ export function normalizePlayerProfile(raw: unknown): PlayerProfile {
   return {
     preferredName: String(o.preferredName ?? '').trim(),
     preferredGender: String(o.preferredGender ?? '').trim(),
+    classTitle: String(o.classTitle ?? '').trim(),
+    appearance: String(o.appearance ?? '').trim(),
+    folk: String(o.folk ?? '').trim(),
     updatedAt: typeof o.updatedAt === 'number' ? o.updatedAt : 0,
     storiesStarted: typeof o.storiesStarted === 'number' ? Math.max(0, Math.floor(o.storiesStarted)) : 0,
     plateEvents: uniqueEvents,
@@ -294,6 +312,9 @@ export function mergePlayerProfiles(a: PlayerProfile, b: PlayerProfile): PlayerP
   return withMetaBadges({
     preferredName: newer.preferredName || older.preferredName,
     preferredGender: newer.preferredGender || older.preferredGender,
+    classTitle: newer.classTitle || older.classTitle,
+    appearance: newer.appearance || older.appearance,
+    folk: newer.folk || older.folk,
     updatedAt: Math.max(left.updatedAt, right.updatedAt),
     storiesStarted: Math.max(left.storiesStarted, right.storiesStarted),
     plateEvents: [...events.values()].sort((x, y) => x.unlockedAt - y.unlockedAt),
@@ -342,13 +363,18 @@ export async function pullPlayerProfileFromCloud(): Promise<PlayerProfile> {
   }
 }
 
-export function savePlayerProfile(patch: Partial<Pick<PlayerProfile, 'preferredName' | 'preferredGender'>>): PlayerProfile {
+export function savePlayerProfile(
+  patch: Partial<Pick<PlayerProfile, 'preferredName' | 'preferredGender' | 'classTitle' | 'appearance' | 'folk'>>,
+): PlayerProfile {
   const current = loadPlayerProfile();
   const next = writeLocal(
     withMetaBadges({
       ...current,
       preferredName: patch.preferredName !== undefined ? patch.preferredName.trim() : current.preferredName,
       preferredGender: patch.preferredGender !== undefined ? patch.preferredGender.trim() : current.preferredGender,
+      classTitle: patch.classTitle !== undefined ? patch.classTitle.trim() : current.classTitle,
+      appearance: patch.appearance !== undefined ? patch.appearance.trim() : current.appearance,
+      folk: patch.folk !== undefined ? patch.folk.trim() : current.folk,
     })
   );
   void pushCloud(next);
@@ -403,13 +429,25 @@ export function ingestCampaignPlatesMany(states: GameState[]): PlayerProfile {
   return next;
 }
 
-export function applyUsualSelfToCharacter<T extends { name?: string; gender?: string }>(
+export function applyUsualSelfToCharacter<T extends {
+  name?: string;
+  gender?: string;
+  classTitle?: string;
+  appearance?: string;
+  bio?: string;
+}>(
   character: T,
   profile: PlayerProfile = loadPlayerProfile()
 ): T {
+  const folk = profile.folk.trim();
+  const folkLine = folk ? `Folk: ${folk}.` : '';
+  const bio = [folkLine, character.bio?.trim()].filter(Boolean).join(' ');
   return {
     ...character,
     ...(profile.preferredName.trim() ? { name: profile.preferredName.trim() } : {}),
     ...(profile.preferredGender.trim() ? { gender: profile.preferredGender.trim() } : {}),
+    ...(profile.classTitle.trim() ? { classTitle: profile.classTitle.trim() } : {}),
+    ...(profile.appearance.trim() ? { appearance: profile.appearance.trim() } : {}),
+    ...(bio ? { bio } : {}),
   };
 }

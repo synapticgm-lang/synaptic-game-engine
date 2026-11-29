@@ -168,6 +168,9 @@ describe('mergePreferredProfileIntoOpening', () => {
     const { state: next, applied } = mergePreferredProfileIntoOpening(state, {
       preferredName: 'John',
       preferredGender: '',
+      classTitle: '',
+      appearance: '',
+      folk: '',
       updatedAt: 0,
       storiesStarted: 0,
       plateEvents: [],
