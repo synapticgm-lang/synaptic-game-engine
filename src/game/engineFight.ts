@@ -32,7 +32,7 @@ import { lootHeirloomOf } from './heirlooms';
 import { hidesPart } from './systemHousing';
 import { classifyRoundAction, isDying, resolveDeathSaveTurn, resolveRoundFight, usesRoundCombat } from './tabletop/roundFight';
 import { isFightCast } from './tabletop/spellCasting';
-import { USE_SOMETHING_CHIP } from './tabletop/combatChips';
+import { livingFightFoes, USE_SOMETHING_CHIP } from './tabletop/combatChips';
 import { afterFightCompanion, combatCompanion } from './rules/companions';
 import {
   firstFightGateActive,
@@ -85,14 +85,11 @@ export function parseFightActionTargetId(input: string): string | null {
   return id || null;
 }
 
-/** Living round-combat foes the player can aim at. */
-function livingFightFoes(state: Pick<GameState, 'roundCombat'>): Array<{ id: string; name: string }> {
-  return (state.roundCombat?.foes ?? []).filter((f) => f.hp > 0).map((f) => ({ id: f.id, name: f.name }));
-}
-
 /**
  * Which living foe an attack input aims at: action-id target, else a named foe in the
- * label/line, else the first living foe. Null when no round foes are up.
+ * typed line (living ledger names only), else the first living foe. Null when no round foes are up.
+ * Chip clicks stamp the id in `fight:foe:<id>:attack` via combatChips.roundFightEngineAction —
+ * this name match is the free-text fallback only.
  */
 export function resolveFightTargetId(state: Pick<GameState, 'roundCombat'>, input: string): string | null {
   const foes = livingFightFoes(state);

@@ -11,7 +11,7 @@ type Row = { key: string; name: string; hp: number; maxHp: number; level: number
 
 function rowsFor(encounter: ActiveEncounter, foes?: RoundFoeState[] | null): Row[] {
   const live = (foes ?? []).filter((f) => f.hp > 0);
-  if (live.length > 1) {
+  if (live.length >= 1) {
     return live.map((f) => ({
       key: f.id,
       name: f.name,
@@ -20,17 +20,6 @@ function rowsFor(encounter: ActiveEncounter, foes?: RoundFoeState[] | null): Row
       level: encounter.level,
       armorClass: encounter.armorClass,
     }));
-  }
-  if (live.length === 1) {
-    const f = live[0]!;
-    return [{
-      key: f.id,
-      name: f.name,
-      hp: f.hp,
-      maxHp: f.maxHp,
-      level: encounter.level,
-      armorClass: encounter.armorClass,
-    }];
   }
   return [{
     key: 'encounter',

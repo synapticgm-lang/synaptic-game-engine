@@ -147,19 +147,21 @@ export function capFightChips(candidates: string[], cap = FIGHT_CHIP_CAP): strin
   return unique.sort((a, b) => fightChipPriority(a) - fightChipPriority(b)).slice(0, Math.max(0, cap));
 }
 
-/** Living round-combat foes (status names) the Attack chips can name. */
-function livingFoeTargets(state: Pick<GameState, 'roundCombat'>): Array<{ id: string; name: string }> {
+/** Living round-combat foes the player can aim at (single source for chips + engineFight). */
+export function livingFightFoes(state: Pick<GameState, 'roundCombat'>): Array<{ id: string; name: string }> {
   return (state.roundCombat?.foes ?? []).filter((f) => f.hp > 0).map((f) => ({ id: f.id, name: f.name }));
+}
+
+/** Display label for an Attack chip aimed at one living foe (same builder as action-id stamp). */
+function attackChipForFoe(weaponChip: string, foeName: string): string {
+  return weaponChip.replace(/^Attack\b/i, `Attack ${foeName}`);
 }
 
 /** One Attack chip per living foe when several are up; otherwise the usual weapon chip. */
 function attackChipsForTargets(state: GameState, weaponChip: string): string[] {
-  const foes = livingFoeTargets(state);
+  const foes = livingFightFoes(state);
   if (foes.length <= 1) return [weaponChip];
-  // Keep the weapon wording; name the foe so the action id can bind a target id.
-  return foes.map((f) =>
-    weaponChip.replace(/^Attack\b/i, `Attack ${f.name}`)
-  );
+  return foes.map((f) => attackChipForFoe(weaponChip, f.name));
 }
 
 /**
@@ -279,29 +281,27 @@ export function stateForNextRoundFightPad(state: GameState): GameState {
   };
 }
 
-/** Foe id named in an Attack chip label, else the sole living foe, else the encounter name. */
-function attackTargetIdForLabel(state: GameState, label: string): string {
-  const foes = livingFoeTargets(state);
-  const low = label.trim().toLowerCase();
-  const named = [...foes].sort((a, b) => b.name.length - a.name.length);
-  for (let i = 0; i < named.length; i++) {
-    const n = named[i]!.name.trim().toLowerCase();
-    if (n && low.includes(n)) return named[i]!.id;
-  }
-  if (foes.length === 1) return foes[0]!.id;
-  return (state.activeEncounter?.name ?? 'foe').trim() || 'foe';
-}
-
 /**
  * Engine actionId for a tabletop round-fight chip so applyOptionCooldown's liveFight filter
  * keeps it (must start with `fight:` / slotKind fight — T10P / TRAINLOOP3).
- * Attack chips carry the living foe id: `fight:foe:<targetId>:attack`.
+ * Attack chips stamp the living foe id at build time: `fight:foe:<targetId>:attack`
+ * (exact match to `attackChipForFoe`, not a label substring scan).
  */
 export function roundFightEngineAction(state: GameState, label: string): string {
   const encounter = (state.activeEncounter?.name ?? 'foe').trim() || 'foe';
   const low = label.trim().toLowerCase();
   if (/^attack\b|^reckless\b/i.test(label)) {
-    return `fight:foe:${attackTargetIdForLabel(state, label)}:attack`;
+    const foes = livingFightFoes(state);
+    const weapon = pcWeaponName(state);
+    const weaponChip = weapon === 'Unarmed Strike' ? 'Attack with an Unarmed Strike' : `Attack with the ${weapon}`;
+    for (let i = 0; i < foes.length; i++) {
+      const f = foes[i]!;
+      if (label.trim().toLowerCase() === attackChipForFoe(weaponChip, f.name).toLowerCase()) {
+        return `fight:foe:${f.id}:attack`;
+      }
+    }
+    if (foes.length === 1) return `fight:foe:${foes[0]!.id}:attack`;
+    return `fight:foe:${foes[0]?.id ?? encounter}:attack`;
   }
   if (/^disengage\b/i.test(label) || /^dodge$/i.test(label)) return `fight:foe:${encounter}:flee`;
   if (low === USE_SOMETHING_CHIP.toLowerCase()) return 'fight:round:use-menu';

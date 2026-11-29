@@ -87,7 +87,7 @@ function fightState(): GameState {
     activeEncounter: enc,
     roundCombat: f.combat,
     inventory: [{ id: 'w1', name: 'Greatsword', quantity: 1, equipped: true, slot: 'main-hand' }],
-  } as GameState;
+  } as unknown as GameState;
 }
 
 describe('brief 23 tabletop target choice', () => {
@@ -131,8 +131,8 @@ describe('brief 23 tabletop target choice', () => {
       .filter((l) => /^attack\b/i.test(l))
       .map((l) => roundFightEngineAction(state, l));
     expect(attackIds.every((id) => id.startsWith('fight:foe:') && id.endsWith(':attack'))).toBe(true);
-    expect(attackIds.some((id) => id.includes(':f1:') || id.includes(':f2:'))).toBe(true);
     const ids = new Set(attackIds.map((id) => parseFightActionTargetId(id)));
-    expect(ids.has('f1') || ids.has('f2')).toBe(true);
+    expect(ids.has('f1')).toBe(true);
+    expect(ids.has('f2')).toBe(true);
   });
 });
