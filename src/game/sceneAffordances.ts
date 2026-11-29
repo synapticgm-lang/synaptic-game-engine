@@ -1471,6 +1471,7 @@ export function affordanceEntityPresent(state: GameState, entityId: string): boo
   if (
     entityId.startsWith('system:') ||
     entityId.startsWith('skill:') ||
+    entityId.startsWith('sign:') ||
     entityId.startsWith('study:') ||
     entityId.startsWith('check:')
   ) {

@@ -241,7 +241,8 @@ function generateSideQuest(state: GameState, seed: SideQuestSeed): {
     const third: QuestRoute =
       mode === 'litrpg'
         ? s % 2 === 0
-          ? { id: `${pid}-skill`, kind: 'skill', label: `Read the signs of ${objectLabels[s]}`, entityId: `skill:${pid}` }
+          // Brief 47 — rumour/sign read is a sign id (not skill:), so it never resolves as a search.
+          ? { id: `${pid}-sign`, kind: 'skill', label: `Read the signs of ${objectLabels[s]}`, entityId: `sign:${pid}` }
           : { id: `${pid}-system`, kind: 'system', label: `Analyze ${objectLabels[s]}`, entityId: `system:${pid}` }
         : mode === 'rpg'
           ? s % 2 === 0
