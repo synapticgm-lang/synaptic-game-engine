@@ -5,6 +5,7 @@
  */
 import type { AttributeKey, EngineMode, GameState } from './types';
 import { allocateAffordanceSlots, collectSceneAffordances, isFreeInputChip } from './sceneAffordances';
+import { chipProgressScore } from './choiceRanking';
 import { rewardBoxPad } from './rules/achievements';
 import { STAT_SYSTEM_CHOICE_CHIP, statChip, statPointPad } from './rules/abilityPoints';
 import { CLASS_QUICK_START_CHIP, classChip, classOfferPad } from './rules/characterClass';
@@ -71,7 +72,8 @@ export function isSetupOption(state: GameState, label: string): boolean {
  * Draws only from the candidate list plus actions the engine already knows
  * (journey pads, then affordances). Refill candidates must pass the closed-universe
  * Travel/Leave starve gate — never re-birth those families after seal.
- * No filler-label pool, streak cap, or cooldown.
+ * H3 / John 27 Nov: no streak cap or cooldown removal — repeats stay and rank lower
+ * via {@link chipProgressScore} (lower score = earlier on the pad).
  */
 export function finalSceneOptions(state: GameState, candidates: string[]): string[] {
   // Miss page owns the bar — never refill Try again to 4/4/3 (live fault after #82).
@@ -80,47 +82,49 @@ export function finalSceneOptions(state: GameState, candidates: string[]): strin
   const n = sceneOptionCount(state.engineMode);
   const setup = setupOptionLabels(state);
   const seen = new Set<string>();
-  const out: string[] = [];
+  const pool: string[] = [];
 
   const push = (raw: string | null | undefined, requireLegal: boolean) => {
-    if (out.length >= n) return;
     const label = (raw ?? '').replace(/\s+/g, ' ').trim();
     if (!label || isFreeInputChip(label)) return;
     const low = label.toLowerCase();
     if (setup.has(low) || seen.has(low)) return;
     if (requireLegal && !refillLegal(state, label)) return;
     seen.add(low);
-    out.push(label);
+    pool.push(label);
   };
 
   for (const c of candidates) push(c, false);
 
-  if (out.length < n && isJourneyUnderway(state)) {
+  if (pool.length < n && isJourneyUnderway(state)) {
     for (const c of journeyPads(state)) push(c, true);
   }
 
-  if (out.length < n) {
+  if (pool.length < n) {
     for (const a of allocateAffordanceSlots(collectSceneAffordances(state), undefined, state)) {
       push(a.label, true);
-      if (out.length >= n) break;
     }
   }
 
   // Stored-pad path never runs choicePipeline's closed-universe refill; use the same source here.
-  if (out.length < n) {
+  if (pool.length < n) {
     for (const c of closedUniverseFallbacks(state, excludedPadFamilies(state))) {
       push(c, true);
-      if (out.length >= n) break;
     }
   }
 
   // Always-legal scene verbs (no invented people/places) so the mode count is exact.
-  if (out.length < n) {
+  if (pool.length < n) {
     for (const c of ['Look around', 'Wait', 'Search the area', 'Inspect the immediate surroundings']) {
       push(c, true);
-      if (out.length >= n) break;
     }
   }
 
-  return out.slice(0, n);
+  // Rank: fresh / progress first; recently tried or loiter repeats later — never dropped.
+  const ranked = pool
+    .map((c, i) => ({ c, i, s: chipProgressScore(state, c) }))
+    .sort((a, b) => a.s - b.s || a.i - b.i)
+    .map(({ c }) => c);
+
+  return ranked.slice(0, n);
 }

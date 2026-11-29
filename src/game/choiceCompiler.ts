@@ -3,7 +3,7 @@
  */
 import type { GameState } from './types';
 import { canonicalizeIntent, isTalkUltimatumExhausted } from './semanticLoopDetector';
-import { filterCooldownChoices, isOnCooldown, type OptionCooldown } from './optionDiversityContract';
+import { type OptionCooldown } from './optionDiversityContract';
 import {
   isTopicExhausted,
   talkChipAddressee,
@@ -14,11 +14,9 @@ import {
 } from './npcTopicFsm';
 import {
   affordancesCoverGenerics,
-  computeOptionSceneKey,
   FREE_INPUT_DO,
   FREE_INPUT_SAY,
   isFreeInputChip,
-  optionSceneKeyString,
 } from './sceneAffordances';
 import { isSearchTargetEmpty, normalizeSearchTarget } from './searchContinuity';
 import { isPyoaChipsOnly } from './pyoaChoiceLock';
@@ -416,9 +414,7 @@ const HUB_BEAT_CAPS: Record<HubGateType, number> = {
   quest: 999,    // Quest interactions unlimited
   travel: 999,   // Travel unlimited
 };
-const FAMILY_LIMIT = 3;
 const FAMILY_WINDOW = 50;
-const FAMILY_COOLDOWN = 8;
 function classifyChoiceFamily(choice: string): ChoiceFingerprintFamily {
   const lower = choice.toLowerCase();
   if (/\b(walk away|leave|go another|step back)\b/.test(lower)) return 'walk_away';
@@ -440,29 +436,6 @@ function isStallFamily(family: ChoiceFingerprintFamily): boolean {
     family === 'gate_queue' ||
     family === 'travel'
   );
-}
-function fingerprintUsage(
-  records: ChoiceFingerprintRecord[],
-  family: ChoiceFingerprintFamily,
-  turn: number
-): number {
-  return records.filter(
-    (r) => r.family === family && turn - r.turn <= FAMILY_WINDOW
-  ).reduce((s, r) => s + r.count, 0);
-}
-function familyOnCooldown(
-  records: ChoiceFingerprintRecord[],
-  family: ChoiceFingerprintFamily,
-  turn: number
-): boolean {
-  const recent = records
-    .filter((r) => r.family === family)
-    .sort((a, b) => b.turn - a.turn);
-  if (!recent.length) return false;
-  const usage = fingerprintUsage(records, family, turn);
-  if (usage < FAMILY_LIMIT) return false;
-  const last = recent[0];
-  return turn - last.turn < FAMILY_COOLDOWN;
 }
 export function updateChoiceFingerprints(
   choices: string[],
@@ -649,12 +622,9 @@ export function compileChoices(
   const intentText = (playerInput ?? lastPlayerLine(state)).trim();
   const intent = classifyPlayerIntent(intentText);
   const fingerprints = state.arcDirector?.choiceFingerprints ?? [];
-  const cooldownMap = new Map(Object.entries(optionCooldowns ?? state.qualityGovernance?.optionCooldowns ?? {}));
-  const sceneNow = optionSceneKeyString(computeOptionSceneKey(state));
-  const lastScene = (state.recentOfferedActions ?? []).at(-1)?.sceneKey ?? '';
-  const cooledInThisScene = (label: string) =>
-    (!lastScene || lastScene === sceneNow)
-    && isOnCooldown(label, turn, cooldownMap).onCooldown;
+  // H3: optionCooldowns ignored (parameter kept for call-site shape).
+  void optionCooldowns;
+  const cooledInThisScene = (_label: string) => false;
   const excluded = excludedPadFamilies(state);
   const craftPolicy = craftProgressionPolicy(state, playerInput);
   if (craftPolicy.note) notes.push(craftPolicy.note);
@@ -801,23 +771,8 @@ export function compileChoices(
       notes.push(`No-threat combat drop: ${c.slice(0, 32)}`);
       return false;
     }
-    // 31i — after engine recovery, drop Wait/Status/Force-path that re-hit stubs
-    if ((state.sceneFacts?.engineRecoveryStreak ?? 0) > 0) {
-      if (/^(wait and watch|check status|force a path forward|change position|engage the threat)$/i.test(c.trim())) {
-        notes.push(`Post-recovery meta drop: ${c.slice(0, 32)}`);
-        return false;
-      }
-    }
-    const family = classifyChoiceFamily(c);
-    // 29b/29c — hard same-action + loiter interrupt: strip stall/travel families
-    if (stallInterrupt && stripsFamily(family)) {
-      notes.push(`Streak interrupt drop: ${family}`);
-      return false;
-    }
-    if (family !== 'generic' && familyOnCooldown(fingerprints, family, turn)) {
-      notes.push(`Cooldown family: ${family}`);
-      return false;
-    }
+    // H3 / John 27 Nov: never drop Wait/Status after recovery streak, and never strip by
+    // fingerprint / stall-streak family cooldown — repeats stay and rank lower.
     // P1-5 — Drop exhausted inspect / sift-same targets (not CRAFT-only)
     if (inspectTargetExhausted(state, c)) {
       notes.push(`Inspect exhausted: ${c.slice(0, 32)}`);
@@ -899,11 +854,6 @@ export function compileChoices(
             ? `Inspect treadmill interrupt: ×${loiter.count}`
             : `Hard streak interrupt: ${streak.key}×${streak.count}`
     );
-  }
-  const cooldownResult = filterCooldownChoices(filtered, turn, cooldownMap);
-  filtered = cooldownResult.filtered;
-  if (cooldownResult.removed.length) {
-    notes.push(`Pad cooldown removed ${cooldownResult.removed.length}`);
   }
   const hallTalk =
     isOpeningHallTalkTurn(state, playerInput)
@@ -1371,7 +1321,7 @@ export function compileChoices(
   }
   // s83 Root C — a named person here keeps one talk chip; a role chip never stands in for them.
   if (!engaged) {
-    const named = keepNamedTalkChip(state, finalChoices, (c) => filterCooldownChoices([c], turn, cooldownMap).filtered.length > 0);
+    const named = keepNamedTalkChip(state, finalChoices, () => true);
     if (named !== finalChoices) notes.push('Named person talk chip');
     finalChoices = named;
   }

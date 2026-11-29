@@ -1456,7 +1456,7 @@ export function assembleEnginePads(
       // Wilds first so a crowded CAST cannot starve Hunt / Gather / Seek Fight.
       takeWildsFromMerged(out, seen);
       // OPEN6 filler family cap on affordance rebuild — LitRPG / Story RPG only.
-      // Tabletop keeps REPEAT_COOLDOWN_TURNS.dnd === 0 (q44-OCD2 08:41); do not starve inspect/search there.
+      // H3 / John 27 Nov: no REPEAT_COOLDOWN_TURNS — never starve inspect/search by offer count.
       const applyFillerCap =
         state.engineMode === 'litrpg' || state.engineMode === 'rpg';
       const aff = allocateAffordanceSlots(collectSceneAffordances(state), undefined, state);

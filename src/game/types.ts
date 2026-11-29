@@ -2010,7 +2010,8 @@ export interface SceneFacts {
     turn: number;
   };
   /**
-   * 10c — consecutive inspect / wait in this HERE.
+   * 10c — consecutive inspect / wait in this HERE (loiter prose banks only).
+   * H3 / John 27 Nov: not a pad cooldown or streak cap — never removes options.
    * Reset on travel, leave, talk, combat, or location change.
    */
   inspectStreak?: number;
@@ -2031,6 +2032,7 @@ export interface SceneFacts {
   /**
    * Consecutive sealed-manifest recovery stitches committed as GM body.
    * Cap at 1 — next empty GM must FAIL (Class A), not another stub.
+   * H3 / John 27 Nov: not a pad streak cap — never removes Wait/Status options.
    */
   engineRecoveryStreak?: number;
   /**

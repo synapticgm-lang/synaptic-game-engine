@@ -42,10 +42,6 @@ import { excludedPadFamilies, isLeaveFamilyPad, isTravelPad, travelPadBlocked } 
 
 /** Turns after a HERE change where Travel back to the place just left is dead (FOURSLOT3). */
 const ARRIVAL_BOUNCE_TURNS = 2;
-/** FOURSLOT4 — after this many consecutive Travel/Leave picks, Travel is illegal (engine loop guard). */
-export const TRAVEL_STREAK_CAP = 2;
-/** FOURSLOT5 — Look/Wait/Read/Inspect/Search filler streak cap (tabletop tavern loiter). */
-export const FILLER_STREAK_CAP = 2;
 
 function isFillerFamilyChip(label: string): boolean {
   const fam = actionFamily(label);
@@ -317,15 +313,7 @@ export function isFourSlotLegal(state: GameState, label: string): boolean {
   if (dest && travelPadBlocked(state)) return false;
   // FOURSLOT3 — Travel back to the place just left is not the immediate default.
   if (dest && isImmediateBounceTravel(state, raw)) return false;
-  // FOURSLOT4 — engine loop guard: after TRAVEL_STREAK_CAP Travel/Leave picks, starve Travel/Leave
-  // (flee during a live fight stays valid via travelPadBlocked branch above failing first).
-  if (
-    !liveFight(state)
-    && isTravelFamilyChip(raw)
-    && consecutiveTravelFamilyPicks(state) >= TRAVEL_STREAK_CAP
-  ) {
-    return false;
-  }
+  // H3 / John 27 Nov: no travel/filler streak starve — repeats stay legal and rank lower.
   // FOURSLOT4 — no-development recent-place Travel (triangle / pair treadmill).
   if (dest && isNoDevelopmentRecentTravel(state, raw)) return false;
   // Dead Travel: label names a place but does not move the player (storyChip opener / zero-gap).
@@ -558,7 +546,7 @@ export function fourSlotAssignments(
 /**
  * Autoplay: pick only from the four slots. When HP ≤ 50% and no fight (or retreat allowed),
  * prefer the Step-back rest chip. Otherwise weighted across the four.
- * FOURSLOT4 — cap consecutive Travel/Leave; prefer slot-1 Engage/push when Travel would loop.
+ * H3 / John 27 Nov: repeats stay offered; Travel / Look / Wait only get lower weight.
  */
 export function pickFromFourSlots(
   state: GameState,
@@ -572,15 +560,6 @@ export function pickFromFourSlots(
   const travelStreak = consecutiveTravelFamilyPicks(state);
   const fillerStreak = consecutiveFillerFamilyPicks(state);
   const nonTravel = slots.filter((c) => !isTravelFamilyChip(c));
-  const nonFiller = slots.filter((c) => !isFillerFamilyChip(c));
-  // FOURSLOT5 — after FILLER_STREAK_CAP Look/Wait/Read, pick a real lead.
-  if (fillerStreak >= FILLER_STREAK_CAP && nonFiller.length) {
-    return nonFiller[0]!;
-  }
-  // Engine + harness: after TRAVEL_STREAK_CAP Travel picks, never pick another Travel/Leave.
-  if (travelStreak >= TRAVEL_STREAK_CAP && nonTravel.length) {
-    return nonTravel[0]!;
-  }
   if (hurt && (!fight || slots.some((c) => /\bflee|disengage|withdraw\b/i.test(c)))) {
     const rest = slots.find(
       (c) =>
@@ -590,21 +569,16 @@ export function pickFromFourSlots(
         || /^take a short rest\b/i.test(c)
     );
     if (rest) return rest;
-    // FOURSLOT4 — after ≥1 Travel while hurt, prefer a real lead (Fight/Talk/quest) over Leave/Travel.
-    if (travelStreak >= 1 && nonTravel.length) {
-      return nonTravel[0]!;
-    }
     const flee = slots.find((c) => /\bflee|disengage|withdraw\b/i.test(c));
     if (flee) return flee;
-    // Prefer the back slot (index 3) when present — but not when it is Travel after a streak.
-    if (slots[3] && !(travelStreak >= 1 && isTravelFamilyChip(slots[3]!))) return slots[3]!;
+    if (slots[3] && !isTravelFamilyChip(slots[3]!)) return slots[3]!;
     if (nonTravel.length) return nonTravel[0]!;
   }
-  // Weighted: push slightly preferred, then engage, own, back.
-  // FOURSLOT4 — zero Travel weight once a Travel was just picked (lazy player stops travelling).
+  // Weighted: push slightly preferred; repeated Travel / filler families rank lower, never zeroed out.
   const weights = slots.map((c, i) => {
-    const base = [4, 3, 2, 2][i] ?? 1;
-    if (travelStreak >= 1 && isTravelFamilyChip(c)) return 0.15;
+    let base = [4, 3, 2, 2][i] ?? 1;
+    if (travelStreak >= 1 && isTravelFamilyChip(c)) base *= 0.25;
+    if (fillerStreak >= 1 && isFillerFamilyChip(c)) base *= 0.35;
     return base;
   });
   let total = 0;

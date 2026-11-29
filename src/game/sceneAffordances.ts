@@ -27,7 +27,7 @@ import { mainSpineQuest } from './questPlay';
 import { mentionsName, peopleHere } from './scenePresence';
 import { applyGraphExitTravel } from './mapEngine';
 import { parseTravelDestination, travelDestinationLabel } from './outdoorHubs';
-import { isJourneyOnwardLine, isJourneyPad, isJourneyStepLine, isJourneyUnderway, isTripHere, isWildsStretchLabel, mapGapBetween } from './travelJourney';
+import { isJourneyPad, isJourneyStepLine, isJourneyUnderway, isTripHere, isWildsStretchLabel, mapGapBetween } from './travelJourney';
 import { travelEngineChip } from './rules/travelDay';
 import { forwardThreadAffordance, isPlaceOpenForExit, npcChipWant, stallPressureActive } from './openThreads';
 import { isDying } from './tabletop/roundFight';
@@ -222,12 +222,10 @@ export interface SceneAffordance {
   /** q45b-SLOT — final-pad slot. Set from the engine record, never from the label. */
   slotCategory?: SlotCategory;
 }
-export const REPEAT_COOLDOWN_TURNS = {
-  tabletop: 0,
-  dnd: 0,
-  litrpg: 5,
-  rpg: 5,
-} as const;
+/**
+ * H3 / John 27 Nov: deleted. Was the 5-turn repeat cooldown (G-OCD2).
+ * Repeats stay on the pad and rank lower in finalSceneOptions — never withheld by turn count.
+ */
 export const AFFORDANCE_OPTIONAL_CAP = 5;
 const OBJECT_VERBS: Record<string, { verb: string; uncertain: boolean; prefix: string }[]> = {
   door: [
@@ -876,64 +874,16 @@ function personChipExhausted(state: GameState, actionId: string): boolean {
   return false;
 }
 
+/**
+ * H3 / John 27 Nov: never mark an action as "repeat-blocked".
+ * Repeats stay legal; finalSceneOptions / rankChoices put them lower.
+ */
 export function isOptionRepeat(
-  state: GameState,
-  actionId: string,
-  opts?: { slotKind?: AffordanceSlotKind; required?: boolean },
+  _state: GameState,
+  _actionId: string,
+  _opts?: { slotKind?: AffordanceSlotKind; required?: boolean },
 ): boolean {
-  if (!actionId) return false;
-  if (opts?.slotKind === 'exit') return false;
-  state = normalizeOfferedActionKeys(state);
-  const sit = state.activeSituation;
-  if (sit?.actionIds) {
-    for (let i = 0; i < sit.actionIds.length; i++) {
-      if (sit.actionIds[i] === actionId) return false;
-    }
-  }
-  const sk = computeOptionSceneKey(state);
-  const key = optionSceneKeyString(sk);
-  const hist = state.recentOfferedActions ?? [];
-  const turn = state.turn ?? 0;
-  const mode = state.engineMode;
-  const cd =
-    mode === 'litrpg'
-      ? REPEAT_COOLDOWN_TURNS.litrpg
-      : mode === 'rpg'
-        ? REPEAT_COOLDOWN_TURNS.rpg
-        : REPEAT_COOLDOWN_TURNS.dnd;
-  if (cd > 0) {
-    for (let i = hist.length - 1; i >= 0; i--) {
-      const row = hist[i]!;
-      if (row.sceneKey !== key) continue;
-      let has = false;
-      for (let j = 0; j < row.actionIds.length; j++) {
-        if (row.actionIds[j] === actionId) {
-          has = true;
-          break;
-        }
-      }
-      if (!has) continue;
-      return turn - row.turn < cd;
-    }
-    return false;
-  }
-  if (opts?.required) return false;
-  let streak = 0;
-  for (let i = hist.length - 1; i >= 0; i--) {
-    const row = hist[i]!;
-    if (row.sceneKey !== key) break;
-    if (row.pickedActionId === actionId) break;
-    let has = false;
-    for (let j = 0; j < row.actionIds.length; j++) {
-      if (row.actionIds[j] === actionId) {
-        has = true;
-        break;
-      }
-    }
-    if (!has) break;
-    streak += 1;
-  }
-  return streak >= 5;
+  return false;
 }
 /**
  * One chip on the final pad (q45b-SLOT). Keyed by actionId. Label stays the plain action.
@@ -1134,18 +1084,7 @@ export function applyOptionCooldown<T extends OptionCooldownChip>(state: GameSta
     const capped = fightOnly.slice(0, Math.max(0, choiceCountLimitOf(state)));
     return [...capped, ...freeOnly];
   }
-  const cd =
-    mode === 'litrpg'
-      ? REPEAT_COOLDOWN_TURNS.litrpg
-      : mode === 'rpg'
-        ? REPEAT_COOLDOWN_TURNS.rpg
-        : REPEAT_COOLDOWN_TURNS.dnd;
   state = normalizeOfferedActionKeys(state);
-  const sk = computeOptionSceneKey(state);
-  const key = optionSceneKeyString(sk);
-  const hist = state.recentOfferedActions ?? [];
-  const turn = state.turn ?? 0;
-  const sit = state.activeSituation?.actionIds;
   const people = presentNpcRecords(state);
   const move: T[] = [];
   const talk: T[] = [];
@@ -1347,76 +1286,11 @@ export function applyOptionCooldown<T extends OptionCooldownChip>(state: GameSta
       }
       cands[j + 1] = cur;
     }
-    const holds: boolean[] = [];
-    const lasts: number[] = [];
-    for (let i = 0; i < cands.length; i++) {
-      const id = cands[i]!.actionId;
-      let situation = false;
-      if (sit) {
-        for (let s = 0; s < sit.length; s++) {
-          if (sit[s] === id) {
-            situation = true;
-            break;
-          }
-        }
-      }
-      let hold = false;
-      let last = -1;
-      // T10AG — Walk on must not be rested while a journey is underway (class chips must not
-      // crowd the chip that moves the story off the MOVE slot; s9701 T21–T22).
-      // TRAINLOOP2 — turn-back / push-on / camp are the same road movers (not resting).
-      if (
-        isJourneyUnderway(state)
-        && (isJourneyOnwardLine(cands[i]!.label)
-          || isJourneyPad(state, cands[i]!.label)
-          || !!travelEngineChip(cands[i]!.label))
-      ) {
-        situation = true;
-      }
-      if (cd > 0 && !situation) {
-        for (let h = hist.length - 1; h >= 0; h--) {
-          const row = hist[h]!;
-          if (row.turn >= turn) continue;
-          if (row.sceneKey !== key) continue;
-          let has = false;
-          for (let j = 0; j < row.actionIds.length; j++) {
-            if (row.actionIds[j] === id) {
-              has = true;
-              break;
-            }
-          }
-          if (!has) continue;
-          last = row.turn;
-          if (turn - row.turn < cd) hold = true;
-          break;
-        }
-      }
-      holds.push(hold);
-      lasts.push(last);
-    }
-    let choice = -1;
-    for (let i = 0; i < cands.length; i++) {
-      if (!holds[i]) {
-        choice = i;
-        break;
-      }
-    }
-    let back = false;
-    if (choice < 0) {
-      choice = 0;
-      let bestLast = lasts[0]!;
-      for (let i = 1; i < cands.length; i++) {
-        if (lasts[i]! < bestLast) {
-          bestLast = lasts[i]!;
-          choice = i;
-        }
-      }
-      back = true;
-    }
-    const row = cands[choice]!;
+    // H3 / John 27 Nov: pick highest-rank cand — never hold/skip for how recently an actionId was offered.
+    const row = cands[0]!;
     used.add(row.actionId);
     if (row.slotCategory === 'talk') talkFilled = true;
-    picked.push({ ...row, cooldownReturn: back ? true : undefined });
+    picked.push({ ...row, cooldownReturn: undefined });
   }
   for (let i = 0; i < fightKeep.length; i++) {
     const row = fightKeep[i]!;
