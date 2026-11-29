@@ -304,6 +304,7 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
   }
   // T10Q — one chip family per person entity (canonical record), never title-alias duplicates.
   const seenPersonEntity = new Set<string>();
+  const seenPersonName: string[] = [];
   for (let i = 0; i < people.length; i++) {
     const raw = people[i]!;
     const canonical = resolveNpcRecord(state, raw.npcName) ?? raw;
@@ -315,7 +316,17 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     if (!name || isEmptyRoomPersonSlot(name)) continue;
     const entityId = canonical.npcId || `npc:${name}`;
     if (seenPersonEntity.has(entityId)) continue;
+    let sameSeat = false;
+    for (let s = 0; s < seenPersonName.length; s++) {
+      const seated = seenPersonName[s]!;
+      if (mentionsName(seated, name) || mentionsName(name, seated)) {
+        sameSeat = true;
+        break;
+      }
+    }
+    if (sameSeat) continue;
     seenPersonEntity.add(entityId);
+    seenPersonName.push(name);
     const m = canonical.npcId === raw.npcId ? raw : { ...raw, ...canonical, npcName: name, npcId: entityId };
     const talk = `Talk to ${name}`;
     all.push({

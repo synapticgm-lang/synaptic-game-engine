@@ -135,8 +135,11 @@ function presentSpeakersForStrip(state: GameState): PresentSpeaker[] {
   for (const name of names) {
     const key = name.toLowerCase();
     if (!key || seen.has(key)) continue;
+    if (out.some((s) => mentionsName(s.name, name) || mentionsName(name, s.name))) continue;
     seen.add(key);
-    const mem = (state.npcMemories ?? []).find((m) => m.npcName.toLowerCase() === key);
+    const mem = (state.npcMemories ?? []).find(
+      (m) => m.npcName.toLowerCase() === key || mentionsName(m.npcName, name) || mentionsName(name, m.npcName),
+    );
     out.push({
       id: mem?.npcId || `present:${key.replace(/[^a-z0-9]+/g, '-')}`,
       name,

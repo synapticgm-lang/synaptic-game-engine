@@ -56,10 +56,16 @@ const UNBOUND_ANIMATE = new RegExp(
   `\\b(?:(?:a|an|the)\\s+${ROLE_DESC}(?:${ROLE_NOUNS.join('|')})|(?:two|three|four|five|six|both|several)\\s+${ROLE_DESC}(?:${ROLE_NOUNS.join('|')})(?:e?s)?)\\b`,
   'i'
 );
-/** Ledger tokens: `@tN` (preferred) or bare `tN` if the writer dropped the `@`. */
+/** Ledger tokens: `@tN` (preferred), bare `tN`, or `|N|` if the writer used ordinal slots. */
 const TOK_RE = /@t(\d+)\b/g;
 /** Fresh each call — global regexes keep lastIndex across matchAll/replace. */
-const tokPaintRe = () => /(?:@t(\d+)\b|\bt(\d+)\b)/gi;
+const tokPaintRe = () => /(?:@t(\d+)\b|\bt(\d+)\b|\|(\d+)\|)/gi;
+function tokNum(m: RegExpMatchArray): string {
+  return (m[1] ?? m[2] ?? m[3] ?? '').toLowerCase();
+}
+function isPipeTok(m: RegExpMatchArray): boolean {
+  return (m[0] ?? '').startsWith('|');
+}
 function tidy(text: string): string {
   return (text ?? '')
     .replace(/\s{2,}/g, ' ')
@@ -555,6 +561,7 @@ function toksInText(text: string): string[] {
   const found: string[] = [];
   const seen = new Set<string>();
   // Prefer `@tN`; also count bare `tN` so unresolved digits never reach the book as holes.
+  // `|N|` is painted or dropped as a slot; it must not drop the whole sentence (name already on the page).
   const re = /@t(\d+)\b|\b(?<!@)t(\d+)\b/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text ?? ''))) {
@@ -1097,23 +1104,25 @@ export function renderTokenBeat(beat: TokenBeat, enumRefs: LedgerRef[], opts?: {
     const said = line.written ?? line.text;
     const once = dropTypedNameAfterToken(said, (tok) => nounPaintLabel(byTok.get(tok)?.display) || undefined);
     let next = once.replace(
-      /(\b(?:the|a|an)\s+)?(?:@t(\d+)\b|\bt(\d+)\b)(['’]s\b)?/gi,
+      /(\b(?:the|a|an)\s+)?(?:@t(\d+)\b|\bt(\d+)\b|\|(\d+)\|)(['’]s\b)?/gi,
       (
         _m,
         art: string | undefined,
         atN: string | undefined,
         bareN: string | undefined,
+        pipeN: string | undefined,
         poss: string | undefined,
         offset: number,
         src: string,
       ) => {
-        const n = atN ?? bareN ?? '';
+        const n = atN ?? bareN ?? pipeN ?? '';
         const row = byTok.get(`t${n}`);
         // Missing / blank / article-only paint: never blank the slot (holes like "The in Place" / "the sat").
         // Line filter already drops unresolved toks; keep the raw token only as a last resort.
-        if (!nounPaintLabel(row?.display)) return _m;
+        // `|N|` with no row is an ordinal id the writer left in the page — drop the slot, keep the name.
+        if (!nounPaintLabel(row?.display)) return pipeN ? '' : _m;
         const paint = paintDisplay(row!, src, offset + (art?.length ?? 0), possessive);
-        if (!paint.trim()) return _m;
+        if (!paint.trim()) return pipeN ? '' : _m;
         painted.add(row!.display);
         // A display that brings its own determiner ("one frightened priest") takes no second article.
         const lead = art && isDeterminerWord(paint.split(/\s+/)[0] ?? '') ? '' : (art ?? '');
@@ -1189,12 +1198,12 @@ export function collapseEchoedLabel(text: string, display: string): string {
 export function dropTypedNameAfterToken(text: string, display: (tok: string) => string | undefined): string {
   let out = '';
   let at = 0;
-  for (const m of (text ?? '').matchAll(/@t(\d+)\b/gi)) {
+  for (const m of (text ?? '').matchAll(tokPaintRe())) {
     const end = (m.index ?? 0) + m[0].length;
     if (end < at) continue;
     out += text.slice(at, end);
     at = end;
-    const core = (display(`t${m[1]}`.toLowerCase()) ?? '').replace(ARTICLE_RE, '').trim();
+    const core = (display(`t${tokNum(m)}`.toLowerCase()) ?? '').replace(ARTICLE_RE, '').trim();
     if (!core) continue;
     // Also as an appositive: "@t5, Tilde" / "@t2, the woodcutter" is the same person named twice.
     const echo = text.slice(end).match(new RegExp(`^,?\\s+(?:(?:the|a|an)\\s+)?${escRe(core)}(?![\\w'’-])`, 'i'))
@@ -1341,19 +1350,23 @@ export function salvageTokenJsonProse(raw: string, enumRefs: LedgerRef[]): strin
 export function paintTokensOrDrop(text: string, display: (tok: string) => string | undefined): string {
   const sentences = splitProseSentences(dropTypedNameAfterToken(text ?? '', display));
   // Unresolved / blank `@tN` / bare `tN`: drop the sentence — never blank the slot (holes like "toward the,").
-  const tokId = (m: RegExpMatchArray) => `t${(m[1] ?? m[2] ?? '').toLowerCase()}`;
+  // Unresolved `|N|` is dropped as a slot (the display name is already on the page).
+  const tokId = (m: RegExpMatchArray) => `t${tokNum(m)}`;
   const resolved = (tok: string) => {
     const painted = display(tok);
     return typeof painted === 'string' && painted.trim().length > 0 ? painted : undefined;
   };
-  const kept = sentences.filter((s) => [...s.matchAll(tokPaintRe())].every((t) => resolved(tokId(t))));
+  const kept = sentences.filter((s) =>
+    [...s.matchAll(tokPaintRe())].every((t) => isPipeTok(t) || resolved(tokId(t))),
+  );
   const paintedLabels = new Set<string>();
   const joined = kept
     .map((s) =>
-      s.replace(tokPaintRe(), (_m, atN: string | undefined, bareN: string | undefined) => {
-        const label = resolved(`t${(atN ?? bareN ?? '').toLowerCase()}`);
+      s.replace(tokPaintRe(), (m, atN: string | undefined, bareN: string | undefined, pipeN: string | undefined) => {
+        const label = resolved(`t${(atN ?? bareN ?? pipeN ?? '').toLowerCase()}`);
         if (label) paintedLabels.add(label);
-        return label ?? _m;
+        if (label) return label;
+        return pipeN ? '' : m;
       }),
     )
     .join(' ');
@@ -1438,7 +1451,7 @@ export function acceptTokenOrLedgerStory(
     beat.lines = beat.lines.map((l) => (l.written && !classifyTokenLine({ ...l, text: l.written }, beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world).ok ? { ...l, written: undefined } : l));
     if (isFullyClean(beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world)) {
       const prose = renderTokenBeat(beat, enumRefs, { possessive: beatPcPossessive(beat.lines, state) });
-      if (prose && isCompleteStoryPage(prose) && !isDroughtStubProse(prose) && !/@t\d+\b/.test(prose)) {
+      if (prose && isCompleteStoryPage(prose) && !isDroughtStubProse(prose) && !/@t\d+\b/.test(prose) && !/\|\d+\|/.test(prose)) {
         return {
           prose,
           path: 'json',
@@ -1487,7 +1500,7 @@ export function acceptTokenOrLedgerStory(
         return { prose: whole.prose, path: '13c', notes: [...whole.notes, 'token-salvage'], usedLastResort: false };
       }
     }
-    if (prose && isCompleteStoryPage(prose) && !isDroughtStubProse(prose) && !/@t\d+\b/.test(prose)) {
+    if (prose && isCompleteStoryPage(prose) && !isDroughtStubProse(prose) && !/@t\d+\b/.test(prose) && !/\|\d+\|/.test(prose)) {
       const { full, lines: kept } = bestPartial;
       const paint = (line?: TokenLine) => (line ? renderTokenBeat({ ...full, lines: [line] }, enumRefs) : '');
       const dropped = full.lines.flatMap((line, i): DroppedLine[] => {
@@ -1510,9 +1523,11 @@ export function acceptTokenOrLedgerStory(
   const freeform =
     candidates.find((c) => !parseTokenBeat(c) && !looksLikeTokenJson(c))
     ?? (looksLikeTokenJson(raw) ? (opts?.lenient ? salvageTokenJsonProse(raw, enumRefs) : '') : raw);
-  // 29z8 — plain prose that still uses @tN tags: paint them from the REF ENUM, never leave a hole.
+  // 29z8 — plain prose that still uses @tN / |N| slots: paint them from the REF ENUM, never leave a hole.
   const obeyed = acceptObeyedStoryBody(
-    /@t\d+\b/i.test(freeform) ? paintTokensOrDrop(freeform, (tok) => findEnum(enumRefs, tok)?.display) : freeform,
+    /(?:@t\d+\b|\|\d+\|)/i.test(freeform)
+      ? paintTokensOrDrop(freeform, (tok) => findEnum(enumRefs, tok)?.display)
+      : freeform,
     state,
     packet
   );

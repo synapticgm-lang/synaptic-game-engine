@@ -520,6 +520,7 @@ export function sheetContextFromState(state?: GameState | null): IntentSheetCont
   const items = [
     ...(state.inventory ?? []).map((i) => i.name).filter(Boolean),
     ...(state.sceneFacts?.props ?? []),
+    ...(state.openingEstablishment?.instance?.offerItemNotes ?? []),
   ].filter(Boolean) as string[];
   const uniq = (arr: string[]) => {
     const out: string[] = [];
@@ -1456,7 +1457,9 @@ export function parsePlayerSteps(
       target = pickFromPool(clause, ctx.items) ?? peopleHit;
       // Aimed-at person on a toss/give/wink still needs the addressee slot for presence.
       // Person-aimed take/grab stays `take` at parse (T10X); typedFreeText resolves grapple/threat.
-      if (peopleHit) addressee = peopleHit;
+      // An item hit (opening offer / kit) is the take target; do not promote the giver to target.
+      if (peopleHit && target && target !== peopleHit) addressee = peopleHit;
+      else if (peopleHit && !pickFromPool(clause, ctx.items)) addressee = peopleHit;
       // Buy/quote after a gesture at someone inherits that listener (compound disguise+buy).
       else if (action === 'buy' && priorPerson) addressee = priorPerson;
     } else if (action === 'attack' || action === 'search' || action === 'observe') {

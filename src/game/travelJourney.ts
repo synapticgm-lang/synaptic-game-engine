@@ -213,6 +213,19 @@ function sameTravelPlace(
   return !!pa && !!pb && pa.id === pb.id;
 }
 
+/** Hub / place display name for HERE and receipts. Typed action ids may keep the hub key. */
+function travelDisplayName(
+  state: Pick<GameState, 'campaignBibleId' | 'places'>,
+  raw: string,
+): string {
+  const name = tidy(raw);
+  if (!name) return name;
+  const hub = matchHub(hubsForBibleId(state.campaignBibleId), name);
+  if (hub?.name) return hub.name;
+  const place = resolvePlace(state.places, name);
+  return place?.name ?? name;
+}
+
 /**
  * True when the action names this known place. The place string comes from journey / exit
  * typed fields (j.from, j.to, origin) — not extracted by parsing label grammar.
@@ -1429,6 +1442,8 @@ function unchanged(state: GameState): TravelCommit {
   return { state, handled: false, arrived: false, outcome: 'unchanged' };
 }
 function arrive(state: GameState, dest: string, hours: number, from: string, terrain?: JourneyTerrain, trip = false): TravelCommit {
+  dest = travelDisplayName(state, dest);
+  from = travelDisplayName(state, from);
   const clock = advanceClock({ ...leaveRoadMeeting(state, state.journey?.encounter), currentLocation: dest, journey: null }, hours);
   const facts = trip ? arrivalFacts(state, dest) : [];
   return {
@@ -1506,6 +1521,8 @@ function startJourney(state: GameState, from: string, to: string, gap: MapGap, v
   };
 }
 function goTo(state: GameState, from: string, dest: string, via?: string): TravelCommit {
+  dest = travelDisplayName(state, dest);
+  from = travelDisplayName(state, from);
   if (isTripHere(state, dest)) return unchanged(state);
   const mapped = mapGapBetween(state, from, dest);
   if (mapped.steps <= 0) return unchanged(state);
@@ -2435,7 +2452,7 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
     }
     if (clickId?.kind === 'to') {
       const road = `the ${j.ground.toLowerCase()} between ${j.from} and ${j.to}`;
-      return goTo({ ...state, journey: null }, j.from, clickId.dest, road);
+      return goTo({ ...state, journey: null }, j.from, travelDisplayName(state, clickId.dest), road);
     }
     if (named) {
       const road = `the ${j.ground.toLowerCase()} between ${j.from} and ${j.to}`;

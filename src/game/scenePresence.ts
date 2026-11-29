@@ -121,6 +121,19 @@ export function peopleHere(state: GameState): string[] {
     }
     const key = personKey(name);
     if (!key) return;
+    for (const [k, prev] of out) {
+      if (k === key || mentionsName(prev, name) || mentionsName(name, prev)) {
+        const prefer =
+          name.replace(/^(?:the|a|an)\s+/i, '').length > prev.replace(/^(?:the|a|an)\s+/i, '').length
+            ? name
+            : prev;
+        if (prefer !== prev || k !== personKey(prefer)) {
+          out.delete(k);
+          out.set(personKey(prefer), prefer);
+        }
+        return;
+      }
+    }
     const prev = out.get(key);
     // Prefer the article form ("the crew") when both bare and articulated appear.
     if (!prev || (/^(?:the|a|an)\s+/i.test(name) && !/^(?:the|a|an)\s+/i.test(prev))) {

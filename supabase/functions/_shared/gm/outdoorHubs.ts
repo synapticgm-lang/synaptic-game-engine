@@ -498,7 +498,7 @@ export function matchHub(
   const bare = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase().replace(/^(?:the|a|an)\s+/, '').replace(/[.,;:!?]+$/, '');
   const key = bare(placeName ?? '');
   if (!key) return null;
-  return hubs.find((h) => [h.name, ...hubAliasLabels(h)].some((n) => bare(n) === key)) ?? null;
+  return hubs.find((h) => [h.id, h.name, ...hubAliasLabels(h)].some((n) => bare(n) === key)) ?? null;
 }
 
 /** 29q — authored linked quests on the hub that is this settlement (count toward its two cards). */
