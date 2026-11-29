@@ -57,6 +57,19 @@ export function tabletopCreationPending(state: Pick<GameState, 'engineMode' | 't
   return !!state && state.engineMode === 'dnd' && !!state.tabletopCreation && state.tabletopCreation.stage !== 'done';
 }
 
+/**
+ * Brief 21 — tabletop page 1 waits until the sheet is closed (Begin play / stage done).
+ * Other modes have no SRD sheet gate.
+ */
+export function tabletopSheetIsFinal(
+  state: Pick<GameState, 'engineMode' | 'character' | 'tabletopCreation'> | null | undefined,
+): boolean {
+  if (!state || state.engineMode !== 'dnd') return true;
+  if (!state.character?.srd) return false;
+  const stage = state.tabletopCreation?.stage;
+  return stage == null || stage === 'done';
+}
+
 function bookName(state: GameState): string {
   return state.campaignBibleId === 'cursed-keep' ? 'The inn book' : 'The register';
 }
@@ -157,8 +170,9 @@ function withPrompt(state: GameState, note?: string): GameState {
 }
 
 /**
- * Opens the creation page on a new tabletop save (after page 1). A sheet picked at session zero, else the
- * player's default saved sheet, goes straight to the confirm page (Start over still reaches every option).
+ * Opens the creation page on a new tabletop save (before page 1 — brief 21 / H15). A sheet picked at
+ * session zero, else the player's default saved sheet, goes straight to the confirm page (Start over
+ * still reaches every option). Page 1 is written only after Begin play.
  */
 export function beginTabletopCreation(state: GameState): GameState {
   if (state.engineMode !== 'dnd' || state.character.srd) return state;

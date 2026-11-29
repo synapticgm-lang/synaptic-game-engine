@@ -61,6 +61,7 @@ describe('openingRequest (brief 05)', () => {
     if (!req) return;
     expect(req.kind).toBe('opening-page-1');
     expect(req.pcName).toBe('Sam');
+    expect(req.pcGear).toEqual(expect.any(Array));
     expect(req.placeId).toBe('req-ash-trail');
     expect(req.placeName).toBeTruthy();
     expect(req.cast.map((c) => c.id)).toEqual(['req-cast-oren', 'req-cast-kessa']);

@@ -44,7 +44,7 @@ import {
   importSave,
 } from './db';
 import { downloadPlayDump, withOfferedChoices } from './playTranscript';
-import { beginTabletopCreation, tabletopCreationPending, takeBuiltSheet } from './tabletop/creationFlow';
+import { beginTabletopCreation, tabletopCreationPending, tabletopSheetIsFinal, takeBuiltSheet } from './tabletop/creationFlow';
 
 import {
   authoredStartPage,
@@ -2132,7 +2132,27 @@ export function useGame() {
       newState = ensurePlaceOnMap(newState, newState.currentLocation);
       if (!umbraBookNew) {
         const pendingNow = newState.openingEstablishment?.pending ?? [];
-        if (pendingNow.length && newState.openingEstablishment?.complete !== true) {
+        const coversOpen = pendingNow.length > 0 && newState.openingEstablishment?.complete !== true;
+        // Brief 21 / H15 — tabletop sheet before page 1. Never send the opening request
+        // until Begin play (or an already-final sheet). Covers stay chips-only beside creation.
+        if (engineMode === 'dnd' && !tabletopSheetIsFinal(newState)) {
+          const originChoices = coversOpen ? establishmentChoices(pendingNow, newState) : [];
+          const committed = beginTabletopCreation({
+            ...newState,
+            turn: (newState.turn ?? 0) + 1,
+            log: [],
+            choices: originChoices,
+            pendingGeneratedOpening: true,
+            openingEstablishment: {
+              ...newState.openingEstablishment!,
+              sceneWritten: false,
+            },
+            lastUpdated: Date.now(),
+          });
+          stateRef.current = committed;
+          setState(committed);
+          void persist(committed);
+        } else if (coversOpen) {
           // Name / origin covers are chips only — no canned startLine+question GM page.
           // First book story entry is the live AI opening after covers complete.
           const originChoices = establishmentChoices(pendingNow, newState);
