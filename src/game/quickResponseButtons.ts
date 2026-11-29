@@ -9,6 +9,7 @@ import type { GameState } from './types';
 import type { OpeningPromptKind } from '../data/campaigns/types';
 import type { CampaignBible } from '@/data/campaigns/types';
 import { resolveActiveCampaignBible } from './campaignSeed';
+import { openingChoiceCountOf } from './openingWriterNotes';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // KIT / INVENTORY BUTTON BANKS
@@ -263,8 +264,8 @@ export function pickQuickResponseButtons(
     if (idx >= 0) indices.add(idx);
   }
   
-  // Pick 2-3 more using seed
-  const targetCount = kind === 'kit' ? 3 : 4;
+  // Mode pad count (one owner: finalOptions via openingChoiceCountOf).
+  const targetCount = openingChoiceCountOf(state.engineMode);
   let attempts = 0;
   while (indices.size < Math.min(targetCount, bank.length) && attempts < 20) {
     const idx = Math.abs(hash + attempts * 31) % bank.length;

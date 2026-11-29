@@ -1,7 +1,8 @@
 /**
- * The pad a player actually sees: legal, named, and capped by finalOptions (exactly 4/4/3).
+ * The pad a player actually sees: legal action ids with writer wording, capped by finalOptions (exactly 4/4/3).
+ * Brief 12 — every option is { actionId, label }; engine chips do not overwrite legal writer labels.
  */
-import type { GameState } from './types';
+import type { GameState, PlayerOption } from './types';
 import { isFreeInputChip } from './sceneAffordances';
 import { chipProblem } from './chipLegality';
 import { chipKindOf } from './chipCheck';
@@ -16,6 +17,7 @@ import { originPad } from './rules/rpgOrigin';
 import { tabletopCreationPending } from './tabletop/creationFlow';
 import { finalSceneOptions } from './finalOptions';
 import { isStorytellerRetryPage } from './openingWriterNotes';
+import { boundEngineChip, engineChips } from './choicePipeline';
 
 function displayChip(state: GameState, label: string): string | null {
   const m = label.match(/^(Travel toward|Skip ahead to|Head toward|Go to)\s+(.+)$/i);
@@ -29,11 +31,51 @@ function displayChip(state: GameState, label: string): string | null {
   return null;
 }
 
-/** Drop raw ids, unreachable travel, and thread chips that only restate. Cap via finalOptions. */
-export function shapePlayerOptions(state: GameState, raw: string[]): string[] {
-  // A tabletop round or death save has a closed legal set (SRD). Do not rewrite it.
+/**
+ * Bind writer labels onto legal engine action ids. Keeps the writer's wording;
+ * drops unbound labels. Never swaps in the engine chip's own label for a bound id.
+ */
+export function bindWriterOptions(
+  state: GameState,
+  writerLabels: string[],
+  storyProse = '',
+): PlayerOption[] {
+  const out: PlayerOption[] = [];
+  const seen = new Set<string>();
+  for (const raw of writerLabels) {
+    const label = (raw ?? '').replace(/\s+/g, ' ').trim();
+    if (!label || isFreeInputChip(label)) continue;
+    const shown = displayChip(state, label);
+    if (!shown || /place_[a-z0-9-]+/i.test(shown) || /\b[a-z]+-hub-[a-z0-9-]+\b/i.test(shown)) continue;
+    const bound = boundEngineChip(shown, state, storyProse);
+    if (!bound?.action) continue;
+    if (seen.has(bound.action)) continue;
+    seen.add(bound.action);
+    out.push({ actionId: bound.action, label: shown });
+  }
+  return out;
+}
+
+/**
+ * Shape the live pad as actionId + label pairs. Writer wording that binds to a
+ * legal action id is kept; refill candidates come from engine chips only for
+ * action ids not already taken (finalSceneOptions owns the count).
+ */
+export function shapePlayerOptionsAsRecords(
+  state: GameState,
+  raw: string[],
+  storyProse = '',
+): PlayerOption[] {
   const round = state.engineMode === 'dnd' ? roundCombatChips(state) : null;
-  if (round && round.length) return [...round];
+  if (round && round.length) {
+    return round.map((label) => {
+      const bound = boundEngineChip(label, state, storyProse);
+      return {
+        actionId: bound?.action || `label:${label.trim().toLowerCase()}`,
+        label,
+      };
+    });
+  }
 
   const dungeon = isDungeonCard(state.activeDungeon) && !state.activeEncounter
     ? dungeonCardChoices(state)
@@ -44,23 +86,16 @@ export function shapePlayerOptions(state: GameState, raw: string[]): string[] {
     ? [`Skip ahead to ${skipDest}`]
     : [];
   const pool = [...dungeon, ...recruit, ...skip, ...raw];
-  const engine: string[] = [];
-  const seen = new Set<string>();
-  for (const rawLabel of pool) {
-    let label = (rawLabel ?? '').replace(/\s+/g, ' ').trim();
-    if (!label || isFreeInputChip(label)) continue;
-    const shown = displayChip(state, label);
-    if (!shown || /place_[a-z0-9-]+/i.test(shown) || /\b[a-z]+-hub-[a-z0-9-]+\b/i.test(shown)) continue;
-    label = shown;
-    const low = label.toLowerCase();
-    if (seen.has(low)) continue;
-    if (/^fight the writhing roots$/i.test(label)) {
-      const foe = state.activeEncounter?.name ?? state.sceneFacts?.pendingEncounter?.name ?? '';
-      if (!/root/i.test(foe)) continue;
-    }
-    // "Follow up: <thread>" resolves as a persuasion restatement and does not move the step.
-    if (/^follow up:/i.test(label)) continue;
-    if (/^skip ahead to\s+/i.test(label) && !canSkipAheadTo(state, label.replace(/^skip ahead to\s+/i, '').replace(/\.+$/, ''))) continue;
+
+  const bound = bindWriterOptions(state, pool, storyProse);
+  const byAction = new Map(bound.map((o) => [o.actionId, o]));
+
+  // Engine chips may fill action ids the writer did not cover — use their labels only then.
+  for (const chip of engineChips(state, storyProse)) {
+    if (!chip.action || chip.kind === 'free-input') continue;
+    if (byAction.has(chip.action)) continue;
+    const label = (chip.label ?? '').replace(/\s+/g, ' ').trim();
+    if (!label) continue;
     const problem = chipProblem(state, label);
     if (problem && (problem.kind === 'impossible-chip' || problem.kind === 'ghost-chip')) continue;
     if (
@@ -76,11 +111,31 @@ export function shapePlayerOptions(state: GameState, raw: string[]): string[] {
     ) {
       continue;
     }
-    seen.add(low);
-    engine.push(label);
+    byAction.set(chip.action, { actionId: chip.action, label });
   }
-  // Count and setup exclusion live in finalOptions (exactly 4/4/3). Free-input is the text box, not a chip.
-  return finalSceneOptions(state, engine);
+
+  const candidates = [...byAction.values()];
+  // Prefer writer-covered ids (already first in `bound`), then engine fills.
+  const orderedLabels = [
+    ...bound.map((o) => o.label),
+    ...candidates.filter((o) => !bound.some((b) => b.actionId === o.actionId)).map((o) => o.label),
+  ];
+  const finalLabels = finalSceneOptions(state, orderedLabels);
+  const byLabel = new Map(candidates.map((o) => [o.label.trim().toLowerCase(), o]));
+  return finalLabels.map((label) => {
+    const prev = byLabel.get(label.trim().toLowerCase());
+    if (prev) return { actionId: prev.actionId, label };
+    const rebound = boundEngineChip(label, state, storyProse);
+    return {
+      actionId: rebound?.action || `label:${label.trim().toLowerCase()}`,
+      label,
+    };
+  });
+}
+
+/** Drop raw ids, unreachable travel, and thread chips that only restate. Cap via finalOptions. */
+export function shapePlayerOptions(state: GameState, raw: string[]): string[] {
+  return shapePlayerOptionsAsRecords(state, raw).map((o) => o.label);
 }
 
 /**
@@ -104,13 +159,42 @@ export function shapeLiveTurnPad(state: GameState, raw: string[]): string[] {
 /** After commitOfferedTurn, keep the stored pad (choices, chips, log) on the shaped list. */
 export function applyShapedLivePad(state: GameState, gmEntryId?: string): GameState {
   const raw = state.choices ?? state.offeredPad?.choices ?? [];
-  const choices = shapeLiveTurnPad(state, raw);
-  if (choices.length === raw.length && choices.every((c, i) => c === raw[i])) return state;
-  const byLow = new Map((state.offeredPad?.chips ?? []).map((c) => [c.label.trim().toLowerCase(), c]));
-  const chips = choices.map((label) => {
-    const prev = byLow.get(label.trim().toLowerCase());
-    return prev ?? { label, actionId: 'label:' + label.trim().toLowerCase(), kind: 'compiled' as const };
-  });
+  if (isLivePadExempt(state)) return state;
+  const records = shapePlayerOptionsAsRecords(state, raw);
+  const choices = records.map((o) => o.label);
+  if (choices.length === raw.length && choices.every((c, i) => c === raw[i])) {
+    // Still refresh chips so actionIds bind by engine action, not label: fallbacks.
+    const byLow = new Map((state.offeredPad?.chips ?? []).map((c) => [c.label.trim().toLowerCase(), c]));
+    const chips = records.map((o) => {
+      const prev = byLow.get(o.label.trim().toLowerCase());
+      return prev
+        ? { ...prev, actionId: o.actionId || prev.actionId, label: o.label }
+        : { label: o.label, actionId: o.actionId, kind: 'compiled' as const };
+    });
+    const sameChips =
+      chips.length === (state.offeredPad?.chips?.length ?? -1)
+      && chips.every((c, i) => {
+        const p = state.offeredPad!.chips![i]!;
+        return c.label === p.label && c.actionId === p.actionId;
+      });
+    if (sameChips) return state;
+    const log = [...(state.log ?? [])];
+    const byId = gmEntryId ? log.findIndex((e) => e?.role === 'gm' && e.id === gmEntryId) : -1;
+    let at = byId;
+    for (let i = log.length - 1; at < 0 && i >= 0; i--) if (log[i]?.role === 'gm') at = i;
+    if (at >= 0) log[at] = { ...log[at]!, offeredChoices: choices, offeredChips: chips };
+    return {
+      ...state,
+      log,
+      choices,
+      offeredPad: { turn: state.offeredPad?.turn ?? state.turn ?? 0, choices, chips },
+    };
+  }
+  const chips = records.map((o) => ({
+    label: o.label,
+    actionId: o.actionId,
+    kind: 'compiled' as const,
+  }));
   const log = [...(state.log ?? [])];
   const byId = gmEntryId ? log.findIndex((e) => e?.role === 'gm' && e.id === gmEntryId) : -1;
   let at = byId;
@@ -123,4 +207,3 @@ export function applyShapedLivePad(state: GameState, gmEntryId?: string): GameSt
     offeredPad: { turn: state.offeredPad?.turn ?? state.turn ?? 0, choices, chips },
   };
 }
-

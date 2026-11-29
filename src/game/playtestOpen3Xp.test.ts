@@ -185,7 +185,7 @@ describe('XP-D1 OPEN3 no-progress filler chips', () => {
     expect(actionFamily('Check System')).toBe('other');
   });
 
-  it('OPEN4: Seek Fight injects beside a progress pad on drought (does not steal Travel)', () => {
+  it('OPEN4: drought no longer injects Seek Fight (brief 18); travel stays', () => {
     const state = lit({
       currentLocation: 'Cathedral Close',
       turn: 20,
@@ -199,9 +199,7 @@ describe('XP-D1 OPEN3 no-progress filler chips', () => {
       'Search the area',
       'Read the signs of the report',
     ]);
-    // OPEN5: outdoors, Hunt takes over from Seek Fight on drought (one combat chip, never both).
-    expect(ranked.choices.some((c) => c === SEEK_FIGHT_CHIP || /^Hunt the wildlife nearby$/i.test(c))).toBe(true);
-    expect(ranked.choices[0]).not.toBe(SEEK_FIGHT_CHIP); // progress / travel stays first when present
+    expect(ranked.choices).not.toContain(SEEK_FIGHT_CHIP);
     expect(ranked.choices.some((c) => /travel toward lowmarket/i.test(c))).toBe(true);
   });
 

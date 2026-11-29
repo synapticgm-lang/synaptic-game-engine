@@ -354,33 +354,26 @@ describe('OPEN5 21 — Hunt stays out of tabletop and Story RPG', () => {
 // 17 / 18  Seek Fight on the real OPEN4 finals
 // ---------------------------------------------------------------------------
 
-describe('OPEN5 17 — Seek Fight on the real OPEN4 7301 / 7303 final states', () => {
+describe('OPEN5 17 — drought no longer injects Seek Fight (brief 18)', () => {
   for (const run of ['7301-random', '7303-quest'] as const) {
-    it(`${run}: drought state offers Seek or Hunt through rank, compile and resolve`, () => {
+    it(`${run}: drought counter alone does not inject Seek Fight`, () => {
       const state = stateFromFinal(run);
       const since = state.arcDirector?.turnsSinceCombatReceipt;
       expect(typeof since).toBe('number');
       expect(since as number).toBeGreaterThanOrEqual(8);
-      const seekOrHunt = (c: string) => c === SEEK_FIGHT_CHIP || isHuntPad(c);
-      const rows = loadRows(run);
-      const lastPad = rows[rows.length - 1]!.offeredChoices;
-      for (const pool of [POOL, lastPad]) {
-        const ranked = rankChoices(state, pool);
-        expect(ranked.choices.some(seekOrHunt), `rank ${JSON.stringify(ranked.choices)}`).toBe(true);
-        const compiled = compileChoices(state, pool);
-        expect(compiled.choices.some(seekOrHunt), `compile ${JSON.stringify(compiled.choices)}`).toBe(true);
-      }
+      const ranked = rankChoices(state, POOL);
+      expect(ranked.choices).not.toContain(SEEK_FIGHT_CHIP);
     });
   }
 
-  it('a journey underway no longer short-circuits the ranker (Seek still lands)', () => {
+  it('a journey underway still does not inject Seek Fight from drought', () => {
     const state = stateFromFinal('7301-random');
     const journey = { status: 'underway' } as unknown as GameState['journey'];
     const ranked = rankChoices({ ...state, journey }, POOL);
-    expect(ranked.choices.some((c) => c === SEEK_FIGHT_CHIP || isHuntPad(c))).toBe(true);
+    expect(ranked.choices).not.toContain(SEEK_FIGHT_CHIP);
   });
 
-  it('no Seek Fight inside the first 8 turns after a fight', () => {
+  it('fresh after a fight still has no drought Seek Fight inject', () => {
     const state = stateFromFinal('7301-random');
     const fresh = { ...state, arcDirector: { ...(state.arcDirector as object), turnsSinceCombatReceipt: 2 } } as GameState;
     const ranked = rankChoices(fresh, POOL);

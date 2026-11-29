@@ -36,7 +36,7 @@ import {
 } from './stealParley';
 import { clauseNamesHeirloom, transferHeirloom } from './heirlooms';
 import { engageAddressedInHereSpot } from './hereSpot';
-import { isLedgerReadAction } from './completedEventPacket';
+import { isLedgerReadAction, resolveItemIdFromState } from './completedEventPacket';
 import { ledgerChangeFact, ledgerReadChanges, ledgerSheetLine } from './litrpgSystemWindow';
 import { buildClauseWriterFact } from './writerCueLines';
 import { proseSaysEmpty } from './chipRules';
@@ -113,18 +113,13 @@ const MECHANICAL_ACTIONS = new Set([
  * SRD 5.2.1 Communicating — brief speech is free; the engine does not invent the PC's line.
  * T10Q5 — when the addressee is not seated, pass last-seen place for the absence fact.
  */
-const CONSUMABLE = /\b(potion|flask|draught|vial|elixir|ration|holy water|scroll)\b/i;
-
-/** A successful Use of a flask, potion, or ration spends one from the bag. */
+/** A successful Use of a bag consumable spends one by inventory item id (brief 14 — no word list). */
 function consumeNamedItem(state: GameState, clause: string): GameState | undefined {
+  const itemId = resolveItemIdFromState(state, clause);
+  if (!itemId) return undefined;
   const items = state.inventory ?? [];
-  const hit = items.find((it) => {
-    const name = (it.name ?? '').trim();
-    return !!name && clause.toLowerCase().includes(name.toLowerCase()) && CONSUMABLE.test(name) && (it.quantity ?? 1) > 0;
-  });
-  if (!hit) return undefined;
   const inventory = items.flatMap((it) => {
-    if (it.id !== hit.id) return [it];
+    if (it.id !== itemId) return [it];
     const q = (it.quantity ?? 1) - 1;
     return q > 0 ? [{ ...it, quantity: q }] : [];
   });

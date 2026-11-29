@@ -33,8 +33,6 @@ export const CHECK_SKILL_SRD: Record<CheckSkillName, string> = {
 
 export const CLASS_QUICK_START_CHIP = 'Quick start';
 const OFFER_SIZE = 3;
-/** Turns an open offer waits before the System assigns the Quick start class. */
-const OFFER_PATIENCE = 3;
 
 export function litrpgClassView(id: TabletopClassId): LitrpgClassView {
   return { id, ...LITRPG_CLASS[id] };
@@ -51,10 +49,10 @@ export function classDisplayName(state: Pick<GameState, 'engineMode' | 'characte
   return state.engineMode === 'litrpg' ? LITRPG_CLASS[id].name : classDef(id).name;
 }
 
-/** The tutorial is over: full status unlocked (rest, level-up, boss, or the turn-20 soft unlock). */
+/** The tutorial is over: full status unlocked (rest, level-up, boss) — never a turn counter (brief 18). */
 export function tutorialEnded(state: Pick<GameState, 'tutorialProgress' | 'turn' | 'character'>): boolean {
   const p = state.tutorialProgress;
-  return !!p?.fullStatusUnlocked || !!p?.completed?.firstBoss || (state.turn ?? 0) >= 20 || (state.character?.level ?? 1) >= 2;
+  return !!p?.fullStatusUnlocked || !!p?.completed?.firstBoss || (state.character?.level ?? 1) >= 2;
 }
 
 function classRng(state: Pick<GameState, 'seed' | 'saveId'>, salt: string) {
@@ -161,9 +159,7 @@ export function settleClassChoice(state: GameState, input: string): ClassSettle 
   if (isClassOfferOpen(state)) {
     const pick = classFromInput(state, input);
     if (pick) return takeClass(state, pick === 'quick' ? quickStartClass(state) : pick, 'chosen');
-    if ((state.turn ?? 0) - state.classOffer!.turn >= OFFER_PATIENCE && !state.activeEncounter && !state.roundCombat) {
-      return takeClass(state, quickStartClass(state), 'assigned');
-    }
+    // Brief 18 — offer stays open until the player chooses; no auto-assign after N turns.
     return none;
   }
   if (!tutorialEnded(state) || state.activeEncounter || state.roundCombat) return none;

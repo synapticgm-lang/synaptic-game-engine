@@ -11,15 +11,7 @@ import {
   mintOpeningInstance,
   snapshotFromPickedHook,
 } from './openingInstance';
-import {
-  deriveOpeningJournal,
-  fallbackOpeningPads,
-  mentionsPlaceName,
-  optionPronounErrors,
-  validateOpeningJournalTitle,
-  validateOpeningOptions,
-  writeLiveOpening,
-} from './liveOpening';
+import { deriveOpeningJournal, shapeOpeningPads, mentionsPlaceName, optionPronounErrors, validateOpeningJournalTitle, validateOpeningOptions, writeLiveOpening } from './liveOpening';
 import type { GameState, OpeningInstance, Settings } from './types';
 
 const settings = { contentMode: 'adult' } as Settings;
@@ -129,13 +121,6 @@ describe('Opening false rejects (typed / locked instance)', () => {
     expect(mentionsPlaceName('Merrowbury was already under them.', 'Merrowbury Trail')).toBe(true);
   });
 
-  it('does not treat "Keep Earth kit" as a coined name, but still flags a locked person missing from the prose', () => {
-    const state = withInstance('litrpg', merrowInst);
-    const errors = validateOpeningOptions(state, merrowDraft1Prose, merrowDraft1Options);
-    expect(errors.some((e) => /Keep Earth/i.test(e))).toBe(false);
-    expect(errors.some((e) => /option names Ysolde/i.test(e))).toBe(true);
-  });
-
   it('commits structured prose that names only one cast member (old missing-person gate deleted)', async () => {
     const state = withInstance('litrpg', merrowInst);
     let calls = 0;
@@ -204,28 +189,21 @@ describe('Opening false rejects (typed / locked instance)', () => {
     expect(untyped.alone).toBe(true);
   });
 
-  it('does not fill page-1 pads with an accept chip naming an item the prose never mentions', () => {
-    const inst: OpeningInstance = {
-      placeName: 'Beltaneleigh Gate',
-      placeKind: 'gate',
-      nearbyLandmark: "Mira's Apothecary",
-      cast: [{ name: 'Rosel Cotter', role: 'militia', gender: 'female', pronouns: 'she/her' }],
-      situation: 'a traveler at the gate after dark',
+  it('binds page-1 pads to legal opening action ids without prose invent (brief 12)', () => {
+    const state = withInstance('litrpg', {
+      ...nollshawInst,
       offerChips: [
-        { kind: 'accept', label: 'Take the kit', note: 'Take the kit.' },
-        { kind: 'refuse', label: 'Keep your own kit', note: 'Refuse and keep your own kit.' },
+        { kind: 'accept', label: 'Take the kit', note: 'Accept the kit.' },
+        { kind: 'refuse', label: 'Keep your own kit', note: 'Refuse the kit.' },
       ],
-      alone: false,
-      retiredNames: [],
-    };
-    const state = withInstance('dnd', inst, 'pr33-pads');
+      offerItemNotes: ['kit'],
+    }, 'pr33-kit-prose');
     const prose =
-      'The rain had followed the newcomer up the last mile of switchbacks, and at Beltaneleigh Gate it found the wind that made it sting. Rosel Cotter, mud to the knee, hood back despite the downpour, stood at the portcullis. "Late to walk that road alone," she said. Crates of provisions were stacked under the arch, already wet.';
-    const pads = fallbackOpeningPads(state, prose);
-    expect(pads).toHaveLength(3);
-    expect(pads.some((p) => /^Take the kit$/i.test(p))).toBe(false);
+      'Crates stack against the loft wall. The crew waits. You keep your own kit if you refuse.';
+    const pads = shapeOpeningPads(state, prose);
+    expect(pads.length).toBeGreaterThan(0);
     expect(pads.some((p) => /Keep your own kit/i.test(p))).toBe(true);
-    expect(pads.some((p) => /crate/i.test(p))).toBe(true);
+    expect(pads.some((p) => /Check the crates|Step down from the loft|Join the waiting crew/i.test(p))).toBe(false);
   });
 
   it('accepts the live Nollshaw draft 1 as page 1 without a retry', async () => {
@@ -249,7 +227,8 @@ describe('Opening false rejects (typed / locked instance)', () => {
       expect(result.prose).toBe(NOLLshawDraft1Prose);
       // Brief 04 — journal title comes from typed beats / minted names, not the writer string.
       expect(result.journal.title).toBe(deriveOpeningJournal(state).title);
-      expect(result.pads).toEqual(nollshawDraft1Options);
+      expect(result.pads.length).toBeGreaterThan(0);
+      expect(result.pads.every((p) => typeof p === 'object' && !!p.actionId && !!p.label.trim())).toBe(true);
     }
   });
 });

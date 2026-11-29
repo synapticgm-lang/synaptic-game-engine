@@ -427,11 +427,12 @@ describe('playtest11b — cover talk spoken + mode lock', () => {
     expect(shouldStitchOpeningContinue(done, 'What happens if I refuse?')).toBe(false);
     expect(shouldStitchOpeningContinue(done, 'Look around')).toBe(false);
     expect(shouldStitchOpeningContinue(done, 'Wait')).toBe(false);
+    const resolveSrc = readFileSync(resolve(__dirname, 'resolveTurn.ts'), 'utf8');
+    expect(resolveSrc).toContain('shouldStitchOpeningContinue');
     const fateSrc = readFileSync(resolve(__dirname, 'fateAutoplay.ts'), 'utf8');
-    expect(fateSrc).toContain('shouldStitchOpeningContinue');
-    expect(fateSrc).toContain('headlessOpeningContinueTurn');
+    expect(fateSrc).toContain('resolveTurnHeadless');
     const useGame = readFileSync(resolve(__dirname, 'useGame.ts'), 'utf8');
-    expect(useGame).toContain('shouldStitchOpeningContinue');
+    expect(useGame).toContain('resolveTurn');
   });
 
   it('Fate-picked Ask what they want after covers is a writer path, not hall stitch', async () => {

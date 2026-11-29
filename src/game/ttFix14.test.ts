@@ -32,17 +32,16 @@ function ck(over: Partial<GameState> = {}): GameState {
   } as GameState;
 }
 
-describe('1 — the hub nudge comes from someone here', () => {
-  it('on an empty stretch the nudge names no speaker (lap 18 C T19)', () => {
-    const line = nudgeIfStuck(ck({ currentLocation: 'the washed-out road' } as Partial<GameState>)).receipts[0] ?? '';
-    expect(line).not.toMatch(/someone nearby/i);
-    expect(line).not.toMatch(/ mentions /);
+describe('1 — stall nudge removed (brief 18)', () => {
+  it('on an empty stretch nudgeIfStuck returns nothing', () => {
+    const r = nudgeIfStuck(ck({ currentLocation: 'the washed-out road' } as Partial<GameState>));
+    expect(r.receipts).toEqual([]);
   });
 
-  it('with a person here, that person mentions the place', () => {
+  it('with a person here nudgeIfStuck still returns nothing', () => {
     const oskar = { npcId: 'oskar', npcName: 'Oskar the Woodcutter', location: 'Greyhollow Inn' } as unknown as NpcMemory;
-    const line = nudgeIfStuck(ck({ currentLocation: 'Greyhollow Inn', npcMemories: [oskar] } as Partial<GameState>)).receipts[0] ?? '';
-    expect(line).toMatch(/^Nudge: Oskar the Woodcutter mentions /);
+    const r = nudgeIfStuck(ck({ currentLocation: 'Greyhollow Inn', npcMemories: [oskar] } as Partial<GameState>));
+    expect(r.receipts).toEqual([]);
   });
 });
 

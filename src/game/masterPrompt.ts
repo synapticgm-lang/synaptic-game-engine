@@ -11,7 +11,6 @@
  */
 
 import type { GameState, Settings, LoreCard } from './types';
-import { formatChoiceTierModeDna } from './choiceTierRules';
 import { formatGmVoiceForPrompt, resolveVoiceIdForState } from './gmVoiceProfile';
 import { formatMaturityRules } from './maturity';
 import { KID_MODE_RULES, ADULT_MODE_RULES, NSFW_CAMPAIGN_RULES } from './contentModeRules';
@@ -21,7 +20,8 @@ import { compileLitrpgCoreIdentity } from './openingPointerCard';
 import { formatGoldShapeForPrompt } from './fluidProseRails';
 import { formatLikedKeeperForPrompt } from './craftKeepers';
 import { formatPerspectiveRule, pcPov, povExample, type PcPov } from './narrativePov';
-import { formatLaterTurnNameRail, formatOpeningPage1Rail } from './openingWriterNotes';
+import { formatLaterTurnNameRail, formatOpeningPage1Rail, isUnwrittenLiveOpening } from './openingWriterNotes';
+import { buildContextPrompt } from './systemPrompt';
 
 /** Story-prose example lines in the mode blocks, rendered in the configured POV. System/choice examples stay "you". */
 const STORY_EXAMPLES: Array<{ second: string; third: string; first: string }> = [
@@ -417,16 +417,13 @@ CHOICES (section 5) must NEVER offer:
   ✗ Events not in this turn's prose
   ✗ Three flavors of "look around"
 
-【 CHOICE TIER VALIDATION 】
+【 OPTIONS BY LEGAL ACTION ID 】
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Before emitting choices, validate:
-  ☑ Is this in THIS turn's narrative? (not upcoming events)
-  ☑ Does player have required items? (check inventory)
-  ☑ Is this NPC present? (check active state)
-  ☑ Can player afford this? (check gold)
-  ☑ Is this grounded in current location?
-  
-If NO to any → DO NOT offer that choice.
+CRITICAL RULE: OPTIONS BY LEGAL ACTION ID (HIGHEST PRIORITY)
+* The engine supplies the legal action ids for this beat. Every numbered option MUST be one of those ids.
+* Word each option yourself — keep concrete, scene-local wording — but do not invent an action the engine did not list.
+* Prefer the writer's wording over a canned engine label when both share the same action id.
+* Always emit 3 or 4 options as a numbered list at the end of the turn. Never put the option list in the story body.
 `;
 
 /**
@@ -535,7 +532,6 @@ export function buildMasterPrompt(
     { engineMode: state.engineMode, kidMode }
   );
 
-  const choiceDna = factLeaf ? '' : formatChoiceTierModeDna(state.engineMode);
   const playerRules = [
     state.engineMode === 'dnd' ? formatCustomTabletopRulesForPrompt(state.customTabletopRules, kidMode) : '',
     formatSessionZeroForPrompt(state.sessionZero),
@@ -566,8 +562,6 @@ ${factLeaf ? '' : turnStructureFor(state.engineMode)}
 ${factLeaf ? '' : storyExamplesInPov(OUTPUT_FORMATTING, pov)}
 
 ${voiceRail}
-${factLeaf ? '' : choiceDna}
-
 ${playerRules}
 
 ${contentRules}
@@ -588,8 +582,84 @@ export function buildFactLeafSystemPrompt(
   return buildMasterPrompt(state, settings, activeLoreCards, { factLeaf: true });
 }
 
+/**
+ * Full writer system prompt (fact-leaf + map mode + lore anchors + newPlaces rail).
+ * One source for client direct and the typed writer request (brief 17) — edge must not rebuild this.
+ */
+export function assembleWriterSystemPrompt(
+  state: GameState,
+  settings: Settings,
+  activeLoreCards: LoreCard[] = []
+): string {
+  let systemPrompt = buildFactLeafSystemPrompt(state, settings, activeLoreCards);
+  const mapMode = settings.mapTriggerMode === 'immersive' ? 'immersive' : 'tactical';
+  if (mapMode === 'immersive') {
+    systemPrompt += `\n\n[MAP SYSTEM MODE: IMMERSIVE]\n- Focus on narrative immersion.\n- Output XML map tags (<dungeon-load>, <hex-move>, <map-floor-change>) ONLY when entering brand new regions, major landmarks, or changing floors. Avoid tag output for micro-steps within the same room.`;
+  } else {
+    systemPrompt += `\n\n[MAP SYSTEM MODE: TACTICAL]\n- Output precise XML map tags (<hex-move>, <map-floor-change>, <dungeon-load>) whenever physical coordinates or active room nodes change.`;
+  }
+  const anchors = activeLoreCards
+    .filter((c) => c?.visualAnchor)
+    .map((c) => `${c.name}: ${c.visualAnchor}`);
+  if (anchors.length > 0) {
+    systemPrompt += `\n\n[IMAGE GENERATION RULE]\nWhen creating a [CINEMATIC SCENE PROMPT], if any of the following entities are in the scene, you MUST append their exact visual description to the prompt:\n${anchors.join('\n')}`;
+  }
+  // q50-MAP2 — structured places only; never invent geography from prose. Always include newPlaces (use []).
+  systemPrompt +=
+    `\n\n[NEW PLACES]\nWhen you introduce a new reachable place this turn, put it in JSON field newPlaces: [{name, kind, exitsTo}] with exitsTo naming only known hubs. If none, newPlaces: []. Never rely on prose alone to register a place.`;
+  return systemPrompt;
+}
+
+/** Slim capture fields only — never the full save (brief 17 / trainingCaptureRow). */
+export type WriterCaptureState = {
+  saveId?: string | null;
+  storyName?: string | null;
+  campaignBibleId?: string | null;
+  engineMode?: string | null;
+  turn?: number | null;
+  completedEvent?: unknown;
+};
+
+/**
+ * Typed writer request built once on the client (brief 17 / D6).
+ * gm-turn receives this and never rebuilds prompts from a full GameState.
+ */
+export type WriterRequest = {
+  kind: 'writer-turn';
+  systemPrompt: string;
+  userPrompt: string;
+  openingPage: boolean;
+  tokenSchema?: Record<string, unknown>;
+  capture: WriterCaptureState;
+};
+
+export function buildWriterRequest(
+  state: GameState,
+  playerInput: string,
+  settings: Settings,
+  activeLoreCards: LoreCard[] = [],
+  tokenSchema?: Record<string, unknown>
+): WriterRequest {
+  const openingPage = isUnwrittenLiveOpening(state);
+  return {
+    kind: 'writer-turn',
+    systemPrompt: assembleWriterSystemPrompt(state, settings, activeLoreCards),
+    userPrompt: buildContextPrompt(state, playerInput, activeLoreCards, settings.perspective),
+    openingPage,
+    ...(tokenSchema ? { tokenSchema } : {}),
+    capture: {
+      saveId: state.saveId ?? null,
+      storyName: state.storyName ?? null,
+      campaignBibleId: state.campaignBibleId ?? null,
+      engineMode: state.engineMode ?? null,
+      turn: typeof state.turn === 'number' ? state.turn : null,
+      completedEvent: state.completedEvent ?? null,
+    },
+  };
+}
+
 // Re-export for compatibility
 export { buildMasterPrompt as buildSystemPrompt };
 
 // Re-export context prompt builder from original systemPrompt.ts
-export { buildContextPrompt } from './systemPrompt';
+export { buildContextPrompt };
