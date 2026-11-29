@@ -133,7 +133,7 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [ ] **42** [One people store keyed by NPC id](42-dedup-one-people-store.md) — De-dup (after brief 40) — *gated: John's yes*
 - [ ] **43** [One place store keyed by place id](43-dedup-one-place-store.md) — De-dup (before brief 31) — *gated: John's yes*
 - [ ] **27** [Paid balances, purchases and the free earn path on the server](27-p7-server-balances.md) — Phase 7 — *gated: John's yes*
-- [ ] **28** [One writer output contract and one validator](28-p8-one-output-contract.md) — Phase 8, part A — *gated: John's yes*
+- [x] **28** [One writer output contract and one validator](28-p8-one-output-contract.md) — Phase 8, part A — *gated: John's yes*
 - [ ] **44** [Delete leftover prose guards and dead validators](44-dedup-delete-leftover-guards.md) — De-dup (after Phase 8 part A) — *gated: John's yes*
 - [ ] **45** [One system-prompt builder and one writer call path](45-dedup-one-prompt-one-writer-path.md) — De-dup (after Phase 8 part A) — *gated: John's yes*
 - [ ] **29** [Model profiles, a per-save language setting, and a 30-scenario conformance set](29-p8-model-profiles-language.md) — Phase 8, part B — *gated: John's yes*

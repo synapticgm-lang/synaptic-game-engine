@@ -7,6 +7,9 @@ import { isCampaignHubToken } from './outdoorHubs';
 import { genderNoun, isNameTitleWord, NAME_HONORIFIC } from './personNames';
 import { pcPov } from './narrativePov';
 import { openingRiteWriterOffer } from './openingRiteFacts';
+import { proseBreaksWriterContract, writerPlainInstructions } from './writerContract';
+/** Strict OpenRouter json_schema — owned by writerContract (brief 28). */
+export { OPENING_PAGE_JSON_SCHEMA } from './writerContract';
 export const STORYTELLER_RETRY_MESSAGE = "The storyteller didn't answer — Try again";
 export const STORYTELLER_RETRY_CHIP = 'Try again';
 /** Sole pad on a writer-miss page (brief 05 / #82). */
@@ -158,8 +161,8 @@ export function formatOpeningPage1Rail(state: GameState): string {
     formatPlayerPronounRail(state),
     formatPcNameClashRail(state),
     openingRiteWriterOffer(state) ?? '',
-    'Return a JSON object with keys prose, options, and journalTitle. No markdown fences.',
-    'prose: the first page the player will read. Novel-quality, concrete, present, no director notes, no menu language, no numbered choice list, no XML or angle-bracket tags.',
+    writerPlainInstructions('opening_page'),
+    'prose: the first page the player will read. Novel-quality, concrete, present, no director notes, no menu language, no numbered choice list.',
     optionHint,
     "If an option uses a gendered pronoun (he/she), it must match that person's locked gender. Otherwise phrase the option without a pronoun.",
     "A speaker who introduces themselves (\"Name. I track.\") must be that locked person, with that person's gender and role. Do not put one person's name in another person's mouth.",
@@ -289,34 +292,6 @@ export function isUnwrittenLiveOpening(state: {
     && !state.openingEstablishment.sceneWritten
   );
 }
-
-/** Strict OpenRouter json_schema for the opening call (prose + options + journal title). */
-export const OPENING_PAGE_JSON_SCHEMA: Record<string, unknown> = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    prose: { type: 'string' },
-    options: {
-      type: 'array',
-      items: {
-        anyOf: [
-          { type: 'string' },
-          {
-            type: 'object',
-            additionalProperties: false,
-            properties: {
-              actionId: { type: 'string' },
-              label: { type: 'string' },
-            },
-            required: ['actionId', 'label'],
-          },
-        ],
-      },
-    },
-    journalTitle: { type: 'string' },
-  },
-  required: ['prose', 'options', 'journalTitle'],
-};
 
 export interface OpeningStructuredOutput {
   prose: string;
@@ -572,114 +547,19 @@ export function recoverOpeningNarration(raw: string): string {
   return readOpeningStructuredOutput(raw)?.prose ?? '';
 }
 
-const STRUCTURED_KEY = 'prose|options|choices|journalTitle|journal_title|story|title|text|narration|scene';
-function looksLikeQuotedJsonKeyColon(text: string): boolean {
-  const quotedKey = new RegExp(
-    `["\u201C\u201D](?:${STRUCTURED_KEY})["\u201C\u201D]\\s*:`,
-    'i'
-  );
-  const typographicOrSingleKey = new RegExp(
-    `[\u2018\u2019'](?:${STRUCTURED_KEY})[\u2018\u2019']\\s*:`,
-    'i'
-  );
-  return quotedKey.test(text) || typographicOrSingleKey.test(text);
-}
-
-function schemaKeyThenJsonValue(text: string): boolean {
-  return new RegExp(
-    `\\b(?:${STRUCTURED_KEY})\\b\\s*["'\u201C\u201D\u2018\u2019]?\\s*:\\s*[\\[\\{]`,
-    'i'
-  ).test(text);
-}
-
-function schemaKeyThenCommaQuoteKey(text: string): boolean {
-  return new RegExp(
-    `\\b(?:${STRUCTURED_KEY})\\b\\s*["'\u201C\u201D\u2018\u2019]?\\s*:\\s*["\u201C\u201D\u2018\u2019'].*?["\u201C\u201D\u2018\u2019']\\s*,\\s*["\u201C\u201D\u2018\u2019'][A-Za-z]`,
-    'i'
-  ).test(text);
-}
-
-function bareSchemaKeyQuotedValueLine(text: string): boolean {
-  const re = new RegExp(
-    `^(?:${STRUCTURED_KEY})\\s*:\\s*["\u201C\u201D\u2018\u2019'].*["\u201C\u201D\u2018\u2019']\\s*$`,
-    'i'
-  );
-  return text.split(/\n/).some((line) => re.test(line.trim()));
-}
-
 /**
- * Independent final leak gate for already-extracted (or caller-supplied) prose.
- * Written separately from the parser and must not call parser/detection helpers.
- * Callers must parse, then rewrite markup, then run this gate — never gate raw
- * writer text that still contains `<system>` tags the rewrite would convert.
- *
- * Plain colons after ordinary words ("The scene:", "Your options:", "the miners':",
- * speaker colons) do not fail, including when what follows is a plain quoted
- * phrase such as `Your options: "walk" or "stay."`. A colon only fails when it
- * is a quoted/schema key, is followed by `[` or `{`, the quoted value is
- * followed by a comma-quote-key pattern, or a line is a bare `key: "value"`
- * field. The game's own `[ SYSTEM ]` registrar line is allowed; any other
- * line that starts with `[` / `{` / `}` / `]` fails. Leftover tag-like
- * `<` followed by a letter (including unclosed forms) also fails.
+ * Opening prose contract gate — brief 28 one validator (proseBreaksWriterContract).
+ * Callers parse, then validate; tags are not rewritten (leak-strip removed).
  */
 export function openingProseLeaksStructuredJson(prose: string): boolean {
-  const text = prose ?? '';
-  if (!text.trim()) return false;
-  if (/<\/?[A-Za-z]/.test(text)) return true;
-  for (const line of text.split(/\n/)) {
-    const trimmed = line.replace(/^\s+/, '');
-    if (/^\[\s*SYSTEM\s*\]\s*$/.test(trimmed)) continue;
-    if (/^[{}\[\]]/.test(trimmed)) return true;
-  }
-  if (looksLikeQuotedJsonKeyColon(text)) return true;
-  if (schemaKeyThenJsonValue(text) || schemaKeyThenCommaQuoteKey(text) || bareSchemaKeyQuotedValueLine(text)) {
-    return true;
-  }
-  for (const line of text.split(/\n/)) {
-    const compact = line.trim().replace(/\s+/g, '');
-    if (compact.length < 3) continue;
-    const punct = (compact.match(/[{}\[\]",:\u201C\u201D\u2018\u2019]/g) ?? []).length;
-    if (punct >= 3 && punct / compact.length >= 0.5) return true;
-  }
-  return false;
-}
-
-const SYSTEM_TAG_BLOCK = /<system\b[^>]*>([\s\S]*?)<\/system>/gi;
-const ANY_TAG = /<\/?[A-Za-z][\w:-]*\b[^>]*>/g;
-
-/** Strip Markdown emphasis (`**`, `__`) and leading heading markers (`#`). */
-function stripOpeningMarkdown(text: string): string {
-  let s = text.replace(/(\*\*|__)([\s\S]+?)\1/g, '$2');
-  s = s.replace(/\*\*|__/g, '');
-  s = s.replace(/^[ \t]*#{1,6}[ \t]+/gm, '');
-  return s;
+  return proseBreaksWriterContract(prose);
 }
 
 /**
- * Convert or strip raw markup in opening narration.
- * LitRPG `<system>` blocks become the same `[ SYSTEM ]` registrar lines later turns use
- * (FormattedText already renders those as an in-world System panel). Other tags are
- * stripped, inner text kept. Markdown emphasis and heading markers are stripped.
- * Text with no markup is returned unchanged.
+ * Brief 28: leak-strip removed. Tags break the writer contract and are rejected
+ * upstream; this no longer converts system/auditor markup tags into book text.
  */
-export function rewriteOpeningMarkup(text: string, engineMode?: string): string {
-  const raw = text ?? '';
-  let s = stripOpeningMarkdown(raw);
-  if (!/<\/?[A-Za-z]/.test(s)) return s;
-  if (engineMode === 'litrpg') {
-    s = s.replace(SYSTEM_TAG_BLOCK, (_full, body: string) => {
-      const inner = String(body ?? '')
-        .replace(/^\s*\[\s*(SYSTEM|THE AUDITOR|THE TALE|THE STORY)\s*\]\s*/i, '')
-        .trim();
-      if (!inner) return '';
-      return `\n[ SYSTEM ]\n${inner}\n`;
-    });
-  } else {
-    s = s.replace(SYSTEM_TAG_BLOCK, (_full, body: string) => {
-      const inner = String(body ?? '').replace(/\[\s*SYSTEM\s*\]/gi, '').trim();
-      return inner ? ` ${inner} ` : ' ';
-    });
-  }
-  s = s.replace(ANY_TAG, ' ');
-  return s.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/[ \t]{2,}/g, ' ');
+export function rewriteOpeningMarkup(text: string, _engineMode?: string): string {
+  return text ?? '';
 }
+

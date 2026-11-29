@@ -8,6 +8,7 @@
 import { z } from 'zod';
 import { compileRefEnum, type CompletedEventPacket, type LedgerRef, type TokenUse, type TokenUseRef } from './completedEventPacket';
 import type { GameState } from './types';
+import { writerJsonSchema } from './writerContract';
 
 /** The turn's REF ENUM: the committed packet's rows, or compiled from the ledger when no packet holds them. */
 export function refEnumOf(state: GameState, packet?: CompletedEventPacket): LedgerRef[] {
@@ -79,27 +80,12 @@ export function readWireBeat(json: unknown): { refs: TokenUseRef[]; lines: WireL
   return { refs, lines };
 }
 
-/** A declared ref is one REF ENUM row: its token with that row's own id, so the two cannot name different things. */
-function strictBeat(enumRefs: LedgerRef[]) {
-  const toks = [...new Set(enumRefs.map((r) => r.tok))];
-  const tokField = toks.length ? z.enum(toks as [string, ...string[]]) : z.string();
-  const row = (tok: z.ZodType, id: z.ZodType): z.ZodType => z.object({ tok, id, use: z.enum(TOKEN_USES) }).strict();
-  const rows = enumRefs.map((r) => row(z.literal(r.tok), z.literal(r.id)));
-  const ref = rows.length > 1 ? z.union(rows) : (rows[0] ?? row(z.string(), z.string()));
-  return z
-    .object({
-      refs: z.array(ref),
-      lines: z.array(
-        z.object({ fn: z.enum(LINE_FNS), text: z.string(), speaker_tok: tokField.nullable() }).strict()
-      ),
-    })
-    .strict();
-}
-
-/** The strict `json_schema.schema` for this turn (every property required, no extras, as strict mode needs). */
+/** The strict `json_schema.schema` for this turn — one contract (brief 28 / writerContract). */
 export function tokenBeatJsonSchema(enumRefs: LedgerRef[]): Record<string, unknown> {
-  const { $schema: _drop, ...schema } = z.toJSONSchema(strictBeat(enumRefs)) as Record<string, unknown>;
-  return schema;
+  return writerJsonSchema(
+    'token_prose',
+    enumRefs.map((r) => ({ tok: r.tok, id: r.id }))
+  );
 }
 
 /** The strict schema for the turn `state` is about to write. */

@@ -65,7 +65,11 @@ function readTokenSchema(raw: unknown): Record<string, unknown> | undefined {
   return JSON.stringify(raw).length <= TOKEN_SCHEMA_MAX_CHARS ? (raw as Record<string, unknown>) : undefined;
 }
 
-/** Opening page JSON (journalTitle + options + prose) vs ordinary Token Prose — used only for schema name / n. */
+/**
+ * Opening page JSON (journalTitle + options + prose) vs ordinary Token Prose — used only for schema name / n.
+ * Brief 28: the client builds the one writer contract (JSON schema / tool / plain). This edge never
+ * injects XML map or state tags into a JSON call; prompts arrive already contracted.
+ */
 function isOpeningPageSchema(schema: Record<string, unknown> | undefined): boolean {
   const req = schema?.required;
   return Array.isArray(req) && req.includes('journalTitle') && req.includes('options') && req.includes('prose');

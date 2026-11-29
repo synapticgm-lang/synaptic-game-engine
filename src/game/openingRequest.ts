@@ -16,6 +16,7 @@ import { genderNoun } from './personNames';
 import { resolvePerspective } from './narrativePov';
 import { classDef } from './tabletop/characterBuild';
 import { tabletopSheetIsFinal } from './tabletop/creationFlow';
+import { writerPlainInstructions } from './writerContract';
 
 /** Local read — avoid importing openingInstance (keeps the edge twin graph small for brief 05). */
 function openingInstanceOf(state: GameState): OpeningInstance | undefined {
@@ -206,8 +207,8 @@ export function formatOpeningRequest(req: OpeningRequest): string {
       ? `Legal offer chips (match actionId opening:accept / opening:refuse; word the label yourself):\n${req.offerChips.map((c, i) => `  ${i + 1}. ${c.label} — ${c.note}`).join('\n')}`
       : '',
     retired,
-    'Return a JSON object with keys prose, options, and journalTitle. No markdown fences.',
-    'prose: the first page the player will read. Novel-quality, concrete, present, no director notes, no menu language, no numbered choice list, no XML or angle-bracket tags.',
+    writerPlainInstructions('opening_page'),
+    'prose: the first page the player will read. Novel-quality, concrete, present, no director notes, no menu language, no numbered choice list.',
     optionHint,
     "If an option uses a gendered pronoun (he/she), it must match that person's locked gender. Otherwise phrase the option without a pronoun.",
     "A speaker who introduces themselves (\"Name. I track.\") must be that locked person, with that person's gender and role. Do not put one person's name in another person's mouth.",

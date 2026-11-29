@@ -10,6 +10,7 @@ import {
   formatCustomTabletopRulesForPrompt,
 } from './customTabletopRules';
 import { formatGmVoiceForPrompt, resolveVoiceIdForState } from './gmVoiceProfile';
+import { writerPlainInstructions } from './writerContract';
 
 // Re-exports for legacy imports (prefer contentModeRules / imagePromptModifier directly).
 export { KID_MODE_RULES } from './contentModeRules';
@@ -348,9 +349,11 @@ export function buildSystemPrompt(state: GameState, settings: Settings, _activeL
     resolveVoiceIdForState(state, settings.gmVoiceProfileId),
     { engineMode: state.engineMode, kidMode },
   );
-  return `${BASE_PROMPT}\n\n${voiceRail}\n\n${modeRules}\n\n${playerRules}\n\n${contentRules}\n\n${narrativePreferenceRules}`.trim();
+  // Brief 28 — contract text lives in writerContract only (not a second prompt copy).
+  return `${BASE_PROMPT}\n\n${voiceRail}\n\n${modeRules}\n\n${playerRules}\n\n${contentRules}\n\n${narrativePreferenceRules}\n\n${writerPlainInstructions('token_prose')}`.trim();
 }
 
+/** @deprecated Brief 28 — dead XML tag protocol; kept only so brief 44 can delete the name cleanly. */
 const ACTION_TAG_INSTRUCTIONS = `
 ACTION TAG PROTOCOL (MANDATORY):
 Emit structural XML tags for state changes: <item-gain name="Item" rarity="Rare" qty="1" />, <item-use />, <heal />, <damage />, <lore-card />, <quest-add />, <quest-update />, <quest-complete />.
