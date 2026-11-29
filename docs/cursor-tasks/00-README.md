@@ -142,7 +142,7 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [x] **32** [One Character Setup page before turn 1 in every mode](32-p10-character-setup-page.md) — Phase 10, part A
 - [x] **33** [Remove setup-in-chat: stitched hall talk and name harvesting](33-p10-remove-chat-setup.md) — Phase 10, part B
 - [x] **34** [Shared modal hook, tab strips that fit, staff chrome behind the staff check](34-ui-shared-modal-and-tabs.md) — Interface quick repairs (any time; avoid files in active briefs)
-- [ ] **35** [One toast stack, Themes Save bar, one currency formatter, honest merchant header](35-ui-toasts-themes-currency.md) — Interface quick repairs
+- [x] **35** [One toast stack, Themes Save bar, one currency formatter, honest merchant header](35-ui-toasts-themes-currency.md) — Interface quick repairs
 - [ ] **46** [One script per job; archive docs that restate replaced systems](46-dedup-dev-scripts-and-stale-docs.md) — De-dup housekeeping (any time; avoid files in active briefs)
 - [ ] **36** [Player opt-in screen for training capture, default OFF](36-player-opt-in-screen.md) — Before other players (training) — *gated: John's yes*
 - [ ] **37** [Phase 0 leftovers: server Gemini fallback, database metering, IP headers](37-phase0-leftovers.md) — Phase 0 leftovers — *gated: John's yes*
