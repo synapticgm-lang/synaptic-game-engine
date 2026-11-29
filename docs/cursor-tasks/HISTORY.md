@@ -263,3 +263,10 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 | 46 | none found |
 
 "None found" means none found in the sources above, not that it has never been tried.
+| 47 | H2, H10, H13 |
+| 48 | H3, H13 |
+| 49 | H10 |
+| 50 | H5, H8, H10 |
+| 51 | H9 |
+| 52 | H5 |
+| 53 | H8 |

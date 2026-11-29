@@ -22,7 +22,7 @@ import {
 import { enumerateLegalEdges } from './graphChoices';
 import { exitPlaceNames } from './placeNames';
 import { canonicalTravelDest, isTravelDestHere, placeExitRows } from './placeRegistry';
-import { openRouteView, presentPersonForRoute } from './questRoutes';
+import { openRouteView, placeIdForStep, presentPersonForRoute } from './questRoutes';
 import { mainSpineQuest } from './questPlay';
 import { mentionsName, peopleHere } from './scenePresence';
 import { applyGraphExitTravel } from './mapEngine';
@@ -93,6 +93,33 @@ function pickedCountInScene(state: GameState, actionId: string): number {
     if (row.pickedActionId === actionId) n += 1;
   }
   return n;
+}
+
+/** Same place as HERE — substring match on committed location strings (no English scrape). */
+function placeMatchesHere(here: string, place: string): boolean {
+  const a = (here ?? '').trim().toLowerCase();
+  const b = (place ?? '').trim().toLowerCase();
+  return !!a && !!b && (a === b || a.includes(b) || b.includes(a));
+}
+
+/**
+ * Brief 48 — place-bound open step (e.g. bearings with placeId) only while the player is there.
+ * storyRpgDecisionChip skips any step that has a placeId; this restores the chip at that place.
+ * Label uses verb+object when present, else the step description (same shape as stepChip, no import cycle).
+ */
+export function placeBoundOpenStepChip(state: GameState): string | null {
+  if (state.activeEncounter || !state.openingEstablishment?.complete) return null;
+  if (state.engineMode === 'pyoa') return null;
+  const quest = mainSpineQuest(state);
+  const open = quest?.objectives?.find((o) => !o.completed && !o.optional);
+  if (!open) return null;
+  if ((open.routes?.length ?? 0) > 0) return null;
+  const place = placeIdForStep(open);
+  if (!place) return null;
+  if (!placeMatchesHere(state.currentLocation ?? '', place)) return null;
+  if (open.verb && open.object) return `${open.verb} ${open.object}`;
+  const whole = (open.description ?? '').replace(/\s+/g, ' ').replace(/[.!?]+$/, '').trim();
+  return whole || null;
 }
 
 export function isWayOut(chip: {
@@ -427,8 +454,10 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     }
   }
   // TT-T1 — open thread forward. T10Q: skip when Ask-about already covers the same person (no duplicate action).
+  // Brief 48 / H3: after one pick in this scene, do not re-offer Pursue/Follow-up as if nothing happened
+  // (same guard as Ask agenda — not a turn cooldown; scene-key change restores the chip).
   const forward = forwardThreadAffordance(state);
-  if (forward) {
+  if (forward && pickedCountInScene(state, forward.actionId) < 1) {
     const askSame = all.some(
       (a) => a.actionId.endsWith(':agenda') && a.entityId === forward.entityId,
     );
@@ -540,7 +569,8 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     // T10AC — off-site quest placeId is folded into recordedTravelDestinations (same list as
     // exit chips + ghost gate). Do not invent a parallel place: entityId travel chip here.
   } else {
-    const step = tabletopStepChip(state) ?? storyRpgDecisionChip(state);
+    const step =
+      tabletopStepChip(state) ?? storyRpgDecisionChip(state) ?? placeBoundOpenStepChip(state);
     if (step) {
       all.push({
         label: step,
@@ -1471,6 +1501,7 @@ export function affordanceEntityPresent(state: GameState, entityId: string): boo
   if (
     entityId.startsWith('system:') ||
     entityId.startsWith('skill:') ||
+    entityId.startsWith('sign:') ||
     entityId.startsWith('study:') ||
     entityId.startsWith('check:')
   ) {

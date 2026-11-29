@@ -1008,6 +1008,8 @@ export interface OpeningCardRecord {
 export type PlayerOption = {
   actionId: string;
   label: string;
+  /** Bound scene entity (npc:/sign:/place:/…); writer packet target ids read this, not the label. */
+  entityId?: string;
 };
 
 export interface GameState {
@@ -1054,6 +1056,7 @@ export interface GameState {
       kind: string;
       slotCategory?: 'move' | 'talk' | 'act' | 'scene';
       cooldownReturn?: boolean;
+      entityId?: string;
     }>;
   } | null;
   /** Tabletop inn-book character creation in progress (engine-only pages, no writer). */
@@ -1813,6 +1816,7 @@ export interface LogEntry {
     kind: string;
     slotCategory?: 'move' | 'talk' | 'act' | 'scene';
     cooldownReturn?: boolean;
+    entityId?: string;
   }>;
   /** Diegetic LitRPG System window (blue panel) — ledger chrome, not STATUS. */
   systemWindow?: { heading: string; lines: string[] };

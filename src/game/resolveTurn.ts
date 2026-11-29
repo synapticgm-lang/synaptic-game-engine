@@ -996,15 +996,32 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
     }
     // T10W — Story RPG origin is session-zero (like tabletop inn-book): chip / named pick / Quick start
     // applies with no turn advance; free text falls through and Quick-starts inside applyStoryRpgTurn.
+    // Brief 47 — origin / Quick start must paint a new page (or fall through to the writer), never silent return.
     {
       const originStep = stepOriginCreation(current, input);
       if (originStep) {
         const at = Date.now();
-        const withLog: GameState = {
+        const originId = (originStep.state.character?.origin ?? '').trim();
+        const pickLabel = input.trim();
+        const originActionId = originId ? `origin:${originId}` : '';
+        const stampedPad = originActionId
+          ? {
+              turn: originStep.state.turn ?? 0,
+              choices: [pickLabel],
+              chips: [
+                {
+                  actionId: originActionId,
+                  label: pickLabel,
+                  entityId: originActionId,
+                  kind: 'compiled',
+                },
+              ],
+            }
+          : null;
+        const withReceipts: GameState = {
           ...originStep.state,
           log: [
             ...originStep.state.log,
-            { id: uid(), turn: originStep.state.turn, role: 'player', content: input.trim(), timestamp: at },
             {
               id: uid(),
               turn: originStep.state.turn,
@@ -1015,13 +1032,43 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
             },
           ],
           lastUpdated: at,
-          offeredPad: null,
+          offeredPad: stampedPad,
         };
-        const next = commitOfferedTurn(withLog);
-        stateRef.current = next;
-        setState(next);
-        void persist(next);
-        return;
+        const next = commitOfferedTurn(withReceipts);
+        const needsOpening =
+          next.engineMode === 'rpg'
+          && next.openingEstablishment?.sceneWritten !== true
+          && (
+            !!next.pendingGeneratedOpening
+            || isUnwrittenLiveOpening(next)
+          );
+        if (needsOpening) {
+          const withPlayer: GameState = {
+            ...next,
+            log: [
+              ...next.log,
+              { id: uid(), turn: next.turn, role: 'player', content: pickLabel, timestamp: Date.now() },
+            ],
+            offeredPad: null,
+          };
+          const painted = await paintLiveOpeningPage(withPlayer, settingsRef.current);
+          stateRef.current = painted.state;
+          setState(painted.state);
+          if (!painted.failed && settingsRef.current.ttsEnabled) {
+            const last = [...painted.state.log].reverse().find((e) => e.role === 'gm');
+            if (last) voice.speak(painted.prose, { entryId: last.id });
+          }
+          void persist(painted.state);
+          if (painted.unlocks.length) setUnlockedQuests(painted.unlocks);
+          setRestoreDraft(null);
+          return;
+        }
+        // Page 1 already on the book: fall through so the writer paints a new beat for this pick.
+        // Keep the origin chip on offeredPad so resolveActionIdFromState / target ids honour it.
+        current = next;
+        stateRef.current = current;
+        setState(current);
+        // Fall through — do not return. Normal path logs the player bubble once and calls the writer.
       }
     }
     if (

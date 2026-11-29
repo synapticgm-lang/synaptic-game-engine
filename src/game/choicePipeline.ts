@@ -25,7 +25,8 @@ import {
 } from './padUniverse';
 import { isClosedScenePersonPad } from './closedScenePerson';
 import { isObjectPersonPad, ledgerSlotPeople } from './slotGlue';
-import { isLastKillTalkPad } from './combatAuthority';
+import { isLastKillTalkPad, matchesLastKillName } from './combatAuthority';
+import { isMetNpc, presentNpcRecords } from './npcRecords';
 import { spineEngineChipLabels } from './pyoaSpine';
 import { enumerateLegalEdges as enumerateBeatEdges, edgesToChoiceLabels as beatEdgeLabels } from './choiceEdge';
 import { enumerateLegalEdges as enumerateGraphEdges, edgesToChoiceLabels as graphEdgeLabels } from './graphChoices';
@@ -65,6 +66,66 @@ import {
   isSeekFightChip,
 } from './choiceRanking';
 import { finalSceneOptions, sceneOptionCount } from './finalOptions';
+
+/**
+ * Brief 47 — Ask/Talk pads bind from typed entity/action ids or CAST-built labels.
+ * No verb-list / phrase scan over labels (HISTORY H2): "Press the attack" must not be treated as talk.
+ * Returns null = not a talk chip (leave alone); 'drop' = talk-shaped but unbound / absent CAST.
+ */
+export function resolveAskTalkChip(
+  label: string,
+  state: GameState,
+  opts?: { entityId?: string | null; actionId?: string | null },
+): { label: string; entityId: string } | 'drop' | null {
+  const raw = (label ?? '').replace(/\s+/g, ' ').trim();
+  if (!raw) return null;
+  const present = presentNpcRecords(state)
+    .filter(isMetNpc)
+    .filter((r) => !matchesLastKillName(r.npcName, state.sceneFacts?.lastKill));
+  const idOf = (r: (typeof present)[number]) => (r.npcId || `npc:${r.npcName}`).trim();
+
+  const typedPersonId = (rawId?: string | null): string | null => {
+    const id = (rawId ?? '').trim();
+    if (!id) return null;
+    if (id.startsWith('npc:') || id.startsWith('foe:')) return id;
+    if (id.startsWith('person:')) {
+      const body = id
+        .replace(/^person:/, '')
+        .replace(/:(?:talk|agenda|insight|skill|system|standing|contact)$/i, '');
+      if (body.startsWith('npc:') || body.startsWith('foe:')) return body;
+      return body ? `npc:${body}` : null;
+    }
+    return null;
+  };
+
+  const fromTyped = typedPersonId(opts?.entityId) ?? typedPersonId(opts?.actionId);
+  if (fromTyped) {
+    const who = fromTyped.replace(/^(?:npc|foe):/, '');
+    const hit = present.find(
+      (r) => idOf(r) === fromTyped || r.npcName.toLowerCase() === who.toLowerCase(),
+    );
+    if (!hit) return 'drop';
+    return { label: raw, entityId: idOf(hit) };
+  }
+
+  // Match label against CAST-built templates (data → label), not an English verb list.
+  for (const r of present) {
+    const name = r.npcName;
+    const templates = [`Ask ${name} what they want`, `Talk to ${name}`];
+    if (templates.some((t) => t.toLowerCase() === raw.toLowerCase())) {
+      return { label: raw, entityId: idOf(r) };
+    }
+  }
+
+  // Exact nameless product still emitted by older compilers (brief acceptance names this chip).
+  if (raw.toLowerCase() === 'ask what they want') {
+    if (present.length !== 1) return 'drop';
+    const only = present[0]!;
+    return { label: `Ask ${only.npcName} what they want`, entityId: idOf(only) };
+  }
+
+  return null;
+}
 
 /**
  * 4-tier narrative pipeline (authoritative ordering for choice generation):
@@ -638,8 +699,15 @@ export function engineChips(state: GameState, storyProse = ''): EngineChip[] {
   // TT-C1 / OPT-1 / q42-OPT1m: scene affordances bind by actionId + entityId (plan §4);
   // LitRPG skill/system and RPG standing/contact actions live on the same entity pass.
   for (const a of allocateAffordanceSlots(collectSceneAffordances(state), undefined, state)) {
-    const label = sanitizeChoiceLabel(a.label);
+    let label = sanitizeChoiceLabel(a.label);
     if (!label) continue;
+    let entityId = a.entityId;
+    const talk = resolveAskTalkChip(label, state, { entityId, actionId: a.actionId });
+    if (talk === 'drop') continue;
+    if (talk) {
+      label = talk.label;
+      entityId = talk.entityId;
+    }
     const low = label.toLowerCase();
     if (seen.has(low)) continue;
     seen.add(low);
@@ -648,7 +716,7 @@ export function engineChips(state: GameState, storyProse = ''): EngineChip[] {
       action: a.actionId,
       kind: 'affordance',
       check: a.check,
-      entityId: a.entityId,
+      entityId,
       slotCategory: a.slotCategory,
       cooldownReturn: a.cooldownReturn === true ? true : undefined,
     });
@@ -669,8 +737,15 @@ export function engineChips(state: GameState, storyProse = ''): EngineChip[] {
   }
   for (const [kind, raws] of sources) {
     for (const raw of raws) {
-      const label = sanitizeChoiceLabel(raw);
+      let label = sanitizeChoiceLabel(raw);
       if (!label) continue;
+      let entityId: string | undefined;
+      const talk = resolveAskTalkChip(label, state, { entityId: null, actionId: null });
+      if (talk === 'drop') continue;
+      if (talk) {
+        label = talk.label;
+        entityId = talk.entityId;
+      }
       const low = label.toLowerCase();
       if (seen.has(low)) continue;
       seen.add(low);
@@ -678,7 +753,9 @@ export function engineChips(state: GameState, storyProse = ''): EngineChip[] {
       const action =
         kind === 'inspiration-reroll'
           ? `inspiration-reroll:${low}`
-          : engineChipActionKey(label) || `label:${low}`;
+          : entityId
+            ? `person:${entityId}:agenda`
+            : engineChipActionKey(label) || `label:${low}`;
       // VR1-a: CheckSpec from checkForAction (pure). Label stays the plain action (§4 chip contract).
       const check = kind === 'inspiration-reroll' ? null : checkForAction(state, parsePlayerIntent(label, state), label);
       // q45b-SLOT: category from the builder record. Exit/hub move. A journey step
@@ -698,8 +775,9 @@ export function engineChips(state: GameState, storyProse = ''): EngineChip[] {
         kind === 'beat'
       ) {
         slotCategory = 'scene';
-      } else if (kind !== 'free-input') slotCategory = 'act';
-      chips.push({ label, action, kind, check, slotCategory });
+      } else if (entityId) slotCategory = 'talk';
+      else if (kind !== 'free-input') slotCategory = 'act';
+      chips.push({ label, action, kind, check, slotCategory, entityId });
     }
   }
   lastEngineChips = {
@@ -730,27 +808,54 @@ export function stampOfferedChipChecks(state: GameState, storyProse = ''): GameS
     // q44-OCD2: the cooled pad is the record. Do not rebuild from uncooled engine chips.
     for (let i = 0; i < padChips.length; i++) {
       const c = padChips[i]!;
-      if (c.actionId && c.kind !== 'free-input') actionIds.push(c.actionId);
+      let label = c.label;
+      let entityId = c.entityId;
+      let actionId = c.actionId;
+      const talk = resolveAskTalkChip(label, state, { entityId, actionId });
+      if (talk === 'drop') continue;
+      if (talk) {
+        label = talk.label;
+        entityId = talk.entityId;
+        if (!actionId || actionId.startsWith('label:')) {
+          actionId = `person:${entityId}:agenda`;
+        }
+      }
+      if (actionId && c.kind !== 'free-input') actionIds.push(actionId);
       const rec: NonNullable<import('./types').LogEntry['offeredChips']>[number] = {
-        label: c.label,
-        actionId: c.actionId,
+        label,
+        actionId,
         kind: c.kind,
       };
       if (c.slotCategory) rec.slotCategory = c.slotCategory;
       if (c.cooldownReturn === true) rec.cooldownReturn = true;
+      // Brief 47 — keep the bound entity id on the pad so the writer packet can honour it.
+      if (entityId) rec.entityId = entityId;
       offeredChips.push(rec);
     }
   } else {
     for (let i = 0; i < chips.length; i++) {
       const c = chips[i]!;
-      if (c.action && c.kind !== 'free-input') actionIds.push(c.action);
+      let label = c.label;
+      let entityId = c.entityId;
+      let action = c.action;
+      const talk = resolveAskTalkChip(label, state, { entityId, actionId: action });
+      if (talk === 'drop') continue;
+      if (talk) {
+        label = talk.label;
+        entityId = talk.entityId;
+        if (!action || action.startsWith('label:')) {
+          action = `person:${entityId}:agenda`;
+        }
+      }
+      if (action && c.kind !== 'free-input') actionIds.push(action);
       const rec: NonNullable<import('./types').LogEntry['offeredChips']>[number] = {
-        label: c.label,
-        actionId: c.action,
+        label,
+        actionId: action,
         kind: c.kind,
       };
       if (c.slotCategory) rec.slotCategory = c.slotCategory;
       if (c.cooldownReturn === true) rec.cooldownReturn = true;
+      if (entityId) rec.entityId = entityId;
       offeredChips.push(rec);
     }
   }

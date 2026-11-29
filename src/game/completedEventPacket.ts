@@ -130,6 +130,11 @@ export interface CompletedEventPacket {
    * Verb is derived from this id, never from an English phrase list.
    */
   actionId?: string;
+  /**
+   * Brief 47 — bound entity ids from the committed chip (npc:/sign:/place:/…), same turn as actionId.
+   * Writer-facing packet prints these; never invent a catalog name outside this list.
+   */
+  targetIds?: string[];
   verb: string;
   target?: string;
   outcome: EventOutcome;
@@ -164,6 +169,13 @@ export interface CompletedEventPacket {
    * player line: already on the page wherever the camera now stands (`pageOpeners`).
    */
   pageOpeners?: string[];
+  /**
+   * Brief 49 — log entry id of the last committed GM story bubble (already on the page).
+   * Writer must not reprint that bubble as this beat. Body stays on the turn log (no second store).
+   */
+  alreadyShownStoryTurnId?: string;
+  /** Turn number for `alreadyShownStoryTurnId` (writer-facing). */
+  alreadyShownStoryTurn?: number;
   /** 29z9i — the diary the writer reads in place of raw recent turns (`infoSheet.ts`). */
   infoSheet?: string;
   /**
@@ -351,7 +363,32 @@ export function verbFromActionId(actionId: string | null | undefined): string {
   if (!id) return 'acted';
   if (id === 'opening:accept' || id === 'opening:refuse') return 'spoke';
   const head = (id.split('|')[0] ?? id).trim();
-  const kind = (head.split(':')[0] ?? head).trim();
+  const parts = head.split(':').map((p) => p.trim()).filter(Boolean);
+  const kind = (parts[0] ?? head).trim();
+  const tail = (parts[parts.length - 1] ?? '').trim().toLowerCase();
+  // Brief 47 — typed action-id shapes from briefs 12/14 (person:/exit:/object:/quest-route:/origin:).
+  if (kind === 'origin') return 'chose';
+  if (kind === 'person' || kind === 'shop') {
+    if (tail === 'talk' || tail === 'agenda' || tail === 'insight' || tail === 'press' || tail === 'trade') {
+      return 'spoke';
+    }
+  }
+  if (kind === 'exit' || kind === 'journey' || kind === 'travel') return 'traveled';
+  if (kind === 'object' || kind === 'item' || kind === 'prop') {
+    if (tail === 'search' || tail === 'loot') return 'inspected';
+    if (tail === 'use') return 'used';
+    if (tail === 'inspect' || tail === 'examine' || tail === 'read') return 'inspected';
+  }
+  if (kind === 'quest-route') {
+    // Route id segment …-sign is a rumour/sign read (not a place search).
+    if (/-sign$/i.test(tail) || tail === 'sign' || parts.some((p) => /^sign$/i.test(p) || /-sign$/i.test(p))) {
+      return 'read';
+    }
+    if (/-place$/i.test(tail) || /-object$/i.test(tail)) return 'inspected';
+    if (/-person$/i.test(tail) || /-standing$/i.test(tail) || /-contact$/i.test(tail)) return 'spoke';
+    if (/-study$/i.test(tail) || /-system$/i.test(tail) || /-skill$/i.test(tail)) return 'read';
+  }
+  if (kind === 'sign') return 'read';
   if (kind === 'INTENT_ATTACK' || kind === 'fight' || kind === 'first-fight') return 'attacked';
   if (kind === 'INTENT_FLEE') return 'fled';
   if (kind === 'INTENT_PARLEY') return 'parleyed';
@@ -412,12 +449,35 @@ export function verbFromActionId(actionId: string | null | undefined): string {
 export function resolveActionIdFromState(state: GameState, input: string): string | null {
   const t = (input ?? '').replace(/\s+/g, ' ').trim();
   if (!t) return null;
+  if (/^origin:/i.test(t)) return t.toLowerCase();
   const chips = state.offeredPad?.chips ?? [];
   const byId = chips.find((c) => (c.actionId ?? '') === t);
   if (byId?.actionId) return byId.actionId;
   const low = t.toLowerCase();
   const byLabel = chips.find((c) => (c.label ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low);
   if (byLabel?.actionId) return byLabel.actionId;
+  // Brief 47 — origin / Quick start after the chip pad was cleared still maps to the committed origin id.
+  const origin = (state.character?.origin ?? '').trim();
+  if (origin && (low === 'quick start' || /^origin:/i.test(t))) {
+    return `origin:${origin}`;
+  }
+  return null;
+}
+
+/** Brief 47 — the offered chip that matches this click or typed line (action id or label). */
+export function resolveOfferedChipFromState(
+  state: GameState,
+  input: string,
+): { actionId?: string; entityId?: string; label?: string } | null {
+  const t = (input ?? '').replace(/\s+/g, ' ').trim();
+  if (!t) return null;
+  const chips = state.offeredPad?.chips ?? [];
+  const byId = chips.find((c) => (c.actionId ?? '') === t);
+  if (byId) return { actionId: byId.actionId, entityId: byId.entityId, label: byId.label };
+  const low = t.toLowerCase();
+  const byLabel = chips.find((c) => (c.label ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low);
+  if (byLabel) return { actionId: byLabel.actionId, entityId: byLabel.entityId, label: byLabel.label };
+  if (/^origin:/i.test(t)) return { actionId: t.toLowerCase(), entityId: t.toLowerCase(), label: t };
   return null;
 }
 
@@ -487,16 +547,46 @@ function matchLedgerNoun(
   }
   return undefined;
 }
+/** Display name for a bound entity id (npc:Name → Name; sign:… stays a sign lead). */
+function displayFromEntityId(entityId: string, state: GameState): string | undefined {
+  const id = (entityId ?? '').trim();
+  if (!id) return undefined;
+  if (id.startsWith('npc:')) {
+    const who = id.slice(4).trim();
+    return matchLedgerNoun(who, state, { allowCorpse: false }) ?? who;
+  }
+  if (id.startsWith('foe:')) return id.slice(4).trim() || undefined;
+  if (id.startsWith('place:')) return id.slice(6).trim() || undefined;
+  if (id.startsWith('sign:')) return 'the signs';
+  if (id.startsWith('object:') || id.startsWith('prop:') || id.startsWith('item:')) {
+    const rest = id.slice(id.indexOf(':') + 1).trim();
+    return rest || undefined;
+  }
+  if (id.startsWith('person:')) {
+    // person:npc:Name:talk → Name
+    const body = id.replace(/^person:/, '').replace(/:(?:talk|agenda|insight|skill|system|standing|contact)$/i, '');
+    const who = body.startsWith('npc:') ? body.slice(4) : body;
+    return matchLedgerNoun(who, state, { allowCorpse: false }) ?? (who.trim() || undefined);
+  }
+  return undefined;
+}
+
 function extractTarget(input: string, state: GameState): string | undefined {
   const t = (input ?? '').trim();
+  const chip = resolveOfferedChipFromState(state, t);
+  // Brief 47 — prefer the chip's bound entity over label parsing (stops catalog priests).
+  if (chip?.entityId) {
+    const fromId = displayFromEntityId(chip.entityId, state);
+    if (fromId) return fromId;
+  }
   const verb = resolveVerbFromState(state, t);
   const allowCorpse =
-    verb === 'looted' || verb === 'inspected' || /\b(body|corpse|loot)\b/i.test(t);
+    verb === 'looted' || verb === 'inspected' || verb === 'read' || /\b(body|corpse|loot)\b/i.test(t);
   const named = t.match(
-    /\b(?:attack|fight|strike|talk(?:\s+to)?|ask|loot|use|travel(?:\s+to)?|go to|head to|leave|inspect|examine)\s+(?:the\s+)?(.+)$/i
+    /\b(?:attack|fight|strike|talk(?:\s+to)?|ask|loot|use|travel(?:\s+to)?|go to|head to|leave|inspect|examine|read)\s+(?:the\s+)?(.+)$/i
   );
   const raw = (named?.[1] ?? '').replace(/[.!?]+$/, '').trim();
-  if (raw) {
+  if (raw && !INTENT_REMAINDER.test(raw.replace(/^(?:the|a|an|with)\s+/i, '').trim())) {
     const matched = matchLedgerNoun(raw, state, { allowCorpse: allowCorpse && verb !== 'spoke' });
     if (matched) {
       const kill = state.sceneFacts?.lastKill;
@@ -510,8 +600,46 @@ function extractTarget(input: string, state: GameState): string | undefined {
   if (enc && (verb === 'attacked' || verb === 'parleyed' || verb === 'fled')) return enc;
   const kill = state.sceneFacts?.lastKill;
   if (kill?.name && allowCorpse && verb !== 'spoke') return kill.name;
-  if (verb === 'spoke') return livingLedgerPeople(state)[0];
+  if (verb === 'spoke') {
+    const here = livingLedgerPeople(state);
+    // Nameless ask with one person here only; plural CAST must come from a bound chip.
+    if (here.length === 1) return here[0];
+    return undefined;
+  }
   return undefined;
+}
+
+/** Brief 47 — target entity ids from the committed chip (and origin id). */
+function extractTargetIds(state: GameState, input: string, actionId?: string): string[] {
+  const chip = resolveOfferedChipFromState(state, input);
+  const ids: string[] = [];
+  const push = (raw?: string | null) => {
+    const id = (raw ?? '').trim();
+    if (!id || ids.includes(id)) return;
+    ids.push(id);
+  };
+  push(chip?.entityId);
+  if (actionId?.startsWith('origin:')) push(actionId);
+  if (actionId?.startsWith('person:')) {
+    // person:npc:Name:talk → npc:Name
+    const body = actionId.replace(/^person:/, '').replace(/:(?:talk|agenda|insight|skill|system|standing|contact)$/i, '');
+    if (body.startsWith('npc:') || body.startsWith('foe:')) push(body);
+  }
+  if (actionId?.startsWith('exit:')) {
+    const dest = actionId.replace(/^exit:/, '').replace(/:travel$/i, '');
+    if (dest) push(`place:${dest}`);
+  }
+  if (actionId && /:sign$|-sign$/i.test(actionId.split(':').pop() ?? '')) {
+    const qid = actionId.split(':')[1];
+    // Prefer chip entityId already pushed; else derive sign: from route id when possible.
+    if (!ids.some((i) => i.startsWith('sign:'))) {
+      const routeTail = actionId.split(':').pop() ?? '';
+      const m = routeTail.match(/^(.+)-sign$/i);
+      if (m?.[1]) push(`sign:${m[1]}`);
+      else if (qid) push(`sign:${qid}`);
+    }
+  }
+  return ids;
 }
 /** 29z9k — reading level and the two content switches, read from Kid Mode / cursing / violence settings. */
 export type ReaderFlags = {
@@ -799,9 +927,9 @@ export function compileRefEnum(
   const add = (id: string, display: string, klass: LedgerRefClass, note?: string) => {
     const label = (display ?? '').replace(/\s+/g, ' ').trim();
     if (!label || label.length < 2) return;
-    // Article-only / empty-noun labels paint holes ("the @t sat" → "the sat"; "The @t in Place" → "The in Place").
+    // Article-only / empty-noun / `[]` labels paint holes ("the @t sat" → "the sat"; "haft of a []").
     const bareNoun = label.replace(/^(?:the|a|an)\s+/i, '').trim();
-    if (!bareNoun || /^(?:the|a|an)$/i.test(label)) return;
+    if (!bareNoun || /^(?:the|a|an)$/i.test(label) || /^\[\s*\]$/.test(label)) return;
     if (id !== 'here' && (klass === 'person' || klass === 'place' || klass === 'companion') && !isPaintableRefLabel(label)) return;
     const key = id.toLowerCase();
     const dkey = label.toLowerCase().replace(/^(?:the|a|an)\s+/, '');
@@ -1127,6 +1255,7 @@ export function buildCompletedEventPacket(
   const actionId = resolveActionIdFromState(state, action) ?? undefined;
   const verb = resolveVerbFromState(state, action);
   const target = extractTarget(action, state);
+  const targetIds = extractTargetIds(state, action, actionId);
   const location = locationLabel(state);
   const kill = state.sceneFacts?.lastKill;
   const justKilled =
@@ -1196,14 +1325,22 @@ export function buildCompletedEventPacket(
   const focusNoun = ledgerFocusNoun(state);
   const placeFacts = ledgerPlaceFacts(state);
   const askedWantAtCard = hallTalkTopic(action) === 'want' && atOpeningPlace(state);
+  const priorGm = lastCommittedGmEntry(state);
   const basePacket: CompletedEventPacket = {
     turn: state.turn,
     actor: 'you',
     pc: { name: state.character?.name ?? null, gender: state.character?.gender ?? null },
     actionId,
+    ...(targetIds.length ? { targetIds } : {}),
     verb,
     target,
     outcome,
+    ...(priorGm?.id
+      ? {
+          alreadyShownStoryTurnId: priorGm.id,
+          alreadyShownStoryTurn: priorGm.turn,
+        }
+      : {}),
     damage: extras?.damage,
     hp,
     loot: [...new Set([...(extras?.loot ?? []), ...inventoryGainedThisTurn(extras?.priorState, state)].map((name) => name.trim()).filter(Boolean))],
@@ -1523,6 +1660,21 @@ export function formatWriterFacingEvent(
     panelRead ? ledgerReadEventLine(who, pov.him, housingFromSystemBlock(packet.systemBlock)) : `${who} ${packet.verb}${target}.`,
     `Outcome: ${panelRead ? 'read the change below' : packet.outcome}.`,
   );
+  // Brief 47 — committed action + target ids (facts, not a restatement of the player label; T10ECHO stays).
+  if (packet.actionId) lines.push(`ACTION ID: ${packet.actionId}`);
+  if (packet.targetIds?.length) lines.push(`TARGET IDS: ${packet.targetIds.join(', ')}`);
+  // Brief 49 — last committed story bubble by turn log id (body stays on the log; do not reprint).
+  if (packet.alreadyShownStoryTurnId) {
+    const t = packet.alreadyShownStoryTurn != null ? ` (turn ${packet.alreadyShownStoryTurn})` : '';
+    lines.push(
+      `ALREADY SHOWN STORY: ${packet.alreadyShownStoryTurnId}${t} — do not reprint that bubble as this beat.`,
+    );
+  }
+  if (packet.outcome === 'unchanged') {
+    lines.push(
+      'Committed facts did not change this turn — say that honestly in new words; do not paste the previous beat.',
+    );
+  }
   // Content slot only — settled fact. "Already shown / write consequence" lives on PLAYER/ACTION
   // below. Do not glue those instructions into this line (live salt-road T4 echoed them as story).
   if (packet.engineResult) {
@@ -1807,14 +1959,33 @@ export function isUnaskedCombatClose(prose: string, playerInput: string): boolea
   if (!COMBAT_CLOSE_FP.test(prose ?? '')) return false;
   return !/\b(attack|fight|auto[- ]?fight|strike|draw|press the attack)\b/i.test(playerInput ?? '');
 }
+/** Last committed GM log row (story bubble already on the page). */
+export function lastCommittedGmEntry(state: GameState): LogEntry | undefined {
+  return [...(state.log ?? [])].reverse().find((e) => e.role === 'gm' && String(e.content ?? '').trim());
+}
 function lastCommittedGmBody(state: GameState): string {
-  const rows = [...(state.log ?? [])].reverse().filter((e) => e.role === 'gm');
-  return String(rows[0]?.content ?? '').replace(/\s+/g, ' ').trim();
+  return String(lastCommittedGmEntry(state)?.content ?? '').replace(/\s+/g, ' ').trim();
 }
 function sameBeat(a: string, b: string): boolean {
   const left = (a ?? '').replace(/\s+/g, ' ').trim();
   const right = (b ?? '').replace(/\s+/g, ' ').trim();
   return !!left && !!right && left === right;
+}
+/**
+ * Brief 49 — exact reprint of the already-shown story (keyed by turn log id).
+ * Exact body match only: no overlap / first-four-words / phrase list (HISTORY H10).
+ */
+export function isAlreadyShownStoryReprint(
+  prose: string,
+  state: GameState,
+  packet: Pick<CompletedEventPacket, 'alreadyShownStoryTurnId'>
+): boolean {
+  const id = (packet.alreadyShownStoryTurnId ?? '').trim();
+  if (!id) return false;
+  const row = (state.log ?? []).find((e) => e.role === 'gm' && e.id === id);
+  const prev = String(row?.content ?? '').replace(/\s+/g, ' ').trim();
+  const body = (prose ?? '').replace(/\s+/g, ' ').trim();
+  return sameBeat(body, prev);
 }
 /** True when the candidate is the last GM, or a cut-down reprint of it. */
 export function isLastGmReprint(prose: string, lastGm: string): boolean {

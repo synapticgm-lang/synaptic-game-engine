@@ -238,6 +238,7 @@ export function closedUniverseFallbacks(
     (p) => !matchesLastKillName(p, lastKill) && !isLastKillTalkPad(`Talk to ${p}`, lastKill)
   );
   for (const p of people.slice(0, 2)) {
+    // Brief 47 — always name the present CAST; never a nameless Ask.
     if (/sergeant|guard|warden/i.test(p)) out.push(`Talk to ${p}`);
     else if (/fence|contact|handler|merchant|vendor/i.test(p)) out.push(`Talk to ${p}`);
     else out.push(`Ask ${p} what they want`);

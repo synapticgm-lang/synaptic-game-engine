@@ -584,6 +584,19 @@ function finish(source: string, spans: FactSpan[], pieces: Piece[], recentProse:
     }
     kept = kept.filter(({ i }) => !doomed.has(i));
   }
+  // After a cut, drop lowercase / "and …" continuations — never promote them into a new sentence.
+  // That is the "mortar. cold grit" / ". and sorted" join fault.
+  const afterCut: typeof kept = [];
+  for (const row of kept) {
+    const piece = pieces[row.i]!;
+    const prev = afterCut[afterCut.length - 1];
+    const adjacent = !prev || row.i === prev.i + 1;
+    const lead = piece.text.trim();
+    if (!adjacent && /^(?:and\b|[a-z])/.test(lead)) continue;
+    afterCut.push(row);
+  }
+  kept = afterCut;
+
   let prose = '';
   let prev: Piece | null = null;
   let prevIndex = -1;
@@ -598,11 +611,6 @@ function finish(source: string, spans: FactSpan[], pieces: Piece[], recentProse:
       continue;
     }
     const adjacent = !prev || i === prevIndex + 1;
-    if (prev) {
-      if (adjacent) prose += source.slice(prev.end, piece.start);
-      else if (prose && !/[.!?…]\s*$/.test(prose)) prose += '. ';
-      else if (prose && !/\s$/.test(prose)) prose += ' ';
-    }
     let slice = source.slice(piece.start, piece.end);
     let termAt = -1;
     for (let p = piece.end; p < source.length; p++) {
@@ -612,13 +620,27 @@ function finish(source: string, spans: FactSpan[], pieces: Piece[], recentProse:
       }
       if (source[p] === '\n') break;
     }
-    const laterKept = [...kept].some(({ i: k }) => k > i && termAt >= 0 && pieces[k]!.start <= termAt);
+    const laterKept = kept.some(({ i: k }) => k > i && termAt >= 0 && pieces[k]!.start <= termAt);
     if (!laterKept && termAt >= 0 && !/[.!?…]$/.test(slice.trim())) slice += source[termAt]!;
-    prose += adjacent ? slice : capStart(slice);
+
+    if (!prev) {
+      // First kept piece that starts mid-clause was already filtered; still refuse a lowercase lead.
+      if (/^(?:and\b|[a-z])/.test(slice.trim())) continue;
+      prose += slice;
+    } else if (adjacent) {
+      prose += source.slice(prev.end, piece.start) + slice;
+    } else {
+      // Cut between kept spans: close an incomplete prior clause, never glue with ",." / ". and".
+      prose = prose.replace(/[,:;]\s*$/, '');
+      if (prose && !/[.!?…]\s*$/.test(prose)) prose += '.';
+      if (prose && !/\s$/.test(prose)) prose += ' ';
+      prose += capStart(slice);
+    }
     prev = piece;
     prevIndex = i;
   }
-  prose = prose.trim();
+  // A trailing comma-clause whose continuation was cut is not a finished sentence.
+  prose = prose.replace(/[,:;]\s*$/, '.').replace(/\.\s*\./g, '.').trim();
   return {
     prose,
     withheld: !prose,

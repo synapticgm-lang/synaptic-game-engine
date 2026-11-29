@@ -5,7 +5,7 @@ import type { GameState } from './types';
 import { givePcTheirQuote, stripUnauthorizedNpcSpeech, type PlayerIntent, type PresentSpeaker } from './intentParser';
 import type { CompletedEventPacket, TokenUseRef } from './completedEventPacket';
 import {
-  isLastGmReprint,
+  isAlreadyShownStoryReprint,
   isUnaskedCombatClose,
   resolveActionIdFromState,
   TABLETOP_BEAT_WORDS,
@@ -327,6 +327,28 @@ export function runWriterTurn(opts: {
       check.playerInput,
     ),
   );
+  // Brief 49 — exact reprint of the already-shown story bubble (by turn log id) is not a new beat.
+  // Check the rendered draft and the finished page: scrub may trim spaces but must not keep a reprint.
+  if (
+    !playerAsksRepeat(check.playerInput)
+    && (
+      isAlreadyShownStoryReprint(first.prose, check.state, packet)
+      || isAlreadyShownStoryReprint(prose, check.state, packet)
+    )
+  ) {
+    const note = 'Do not reprint the already shown story bubble; write a new beat (or say facts did not change).';
+    return {
+      ...first,
+      prose: '',
+      path: 'last-resort',
+      refs: undefined,
+      speech: undefined,
+      outcome: 'empty',
+      problems: [...new Set([...problems, note])],
+      remaining: [note],
+      firstDraft: first.prose,
+    };
+  }
   return {
     ...first,
     prose,

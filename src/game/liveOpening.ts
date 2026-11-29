@@ -64,6 +64,8 @@ export interface DerivedOpeningJournal {
   title: string;
   description: string;
   objectives: string[];
+  /** Parallel to objectives — place-bound opening steps carry the opening place id (brief 48). */
+  objectivePlaceIds?: (string | null)[];
 }
 
 export interface DerivedOpeningRite {
@@ -397,6 +399,8 @@ function clipJournalTitle(raw: string, maxWords = 8): string {
   return clipped.charAt(0).toUpperCase() + clipped.slice(1);
 }
 
+type OpeningObjectiveRow = { description: string; placeId: string | null };
+
 /** Objectives from typed beat ids + minted names — never from prose or English scrape of the id. */
 function objectivesFromBeats(
   beats: string[],
@@ -404,43 +408,46 @@ function objectivesFromBeats(
   place: string,
   offerNotes: string[] | undefined,
   state?: Pick<GameState, 'engineMode'>,
-): string[] {
-  const out: string[] = [];
+): OpeningObjectiveRow[] {
+  const out: OpeningObjectiveRow[] = [];
   const seen = new Set<string>();
-  const add = (line: string) => {
+  const add = (line: string, placeId: string | null = null) => {
     if (!line || seen.has(line)) return;
     seen.add(line);
-    out.push(line);
+    out.push({ description: line, placeId });
   };
   const given = leadName ? givenNameOf(leadName) : '';
+  const placeBound = (place ?? '').trim() || null;
   for (const beat of beats) {
     switch (beat) {
       case 'arrive':
       case 'wake':
-        add(`Get your bearings in ${place}`);
+        // Bound to the opening place — chip only while HERE (brief 48 / H13).
+        add(`Get your bearings in ${place}`, placeBound);
         break;
       case 'panel':
-        if (state && isLitrpgSystemPanelMode(state)) add('Read what the panel shows');
+        if (state && isLitrpgSystemPanelMode(state)) add('Read what the panel shows', null);
         break;
       case 'offer':
         add(
           offerNotes?.length
             ? `Decide whether to take ${offerNotes.join(', ')} or keep your own kit`
-            : 'Decide whether to take the offer or keep your own kit'
+            : 'Decide whether to take the offer or keep your own kit',
+          null,
         );
         break;
       case 'alone':
-        add(`Stand alone at ${place}`);
+        add(`Stand alone at ${place}`, placeBound);
         break;
       default:
         // Mid-beat ids stay opaque; objective names the minted person/place only.
-        add(given ? `Hear why ${given} is here with you` : `Learn why you arrived at ${place}`);
+        add(given ? `Hear why ${given} is here with you` : `Learn why you arrived at ${place}`, null);
         break;
     }
   }
   if (!out.length) {
-    add(`Get your bearings in ${place}`);
-    if (given) add(`Hear why ${given} is here with you`);
+    add(`Get your bearings in ${place}`, placeBound);
+    if (given) add(`Hear why ${given} is here with you`, null);
   }
   return out;
 }
@@ -470,14 +477,19 @@ export function deriveOpeningJournal(state: GameState, prose?: string, preferred
     .join(' ')
     .replace(/\s+/g, ' ')
     .trim();
-  const objectives = objectivesFromBeats(
+  const rows = objectivesFromBeats(
     beats,
     lead?.name,
     place,
     offerNotes.length ? offerNotes : undefined,
     state,
   );
-  return { title, description, objectives };
+  return {
+    title,
+    description,
+    objectives: rows.map((r) => r.description),
+    objectivePlaceIds: rows.map((r) => r.placeId),
+  };
 }
 
 export function deriveOpeningRite(state: GameState, prose?: string): DerivedOpeningRite {
@@ -510,7 +522,12 @@ export function derivedJournalQuest(state: GameState, prose?: string, preferredT
     revealed: true,
     location: inst?.placeName,
     giver: inst?.cast[0]?.name,
-    objectives: j.objectives.map((d, i) => ({ id: `opening-obj-${i + 1}`, description: d, completed: false })),
+    objectives: j.objectives.map((d, i) => ({
+      id: `opening-obj-${i + 1}`,
+      description: d,
+      completed: false,
+      placeId: j.objectivePlaceIds?.[i] ?? null,
+    })),
   };
 }
 
