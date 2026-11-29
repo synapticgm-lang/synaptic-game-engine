@@ -96,18 +96,17 @@ import {
   resolveOpeningPrompts,
   resolveOpeningRegistrar,
   seedCoverAnswers,
+  ensureStarterLookCharacter,
 } from './openingEstablishment';
 
 import { applyCommittedNarrative, seedOpeningSceneFacts } from './sceneFacts';
 import { seedHookLockFromPickedHook } from './hookLock';
-
-
-import { applyOpeningContract, ensureStarterLookCharacter, stitchOpeningScene } from './openingStitch';
 import {
   ensurePyoaSpine,
   initUmbraSpine,
   isAuthoredPyoaBook,
   spineChoiceLabels,
+  authoredStartPage,
 } from './pyoaSpine';
 import { seedStoryPlaces } from './storyDataBoundary';
 import {
@@ -704,12 +703,7 @@ export function buildNewGameState(opts: {
     name: mergedCharacter.name,
   };
   const aloneArrival = isAloneArrivalPick(picked);
-  const openingPrompts = applyOpeningContract(
-    openingPromptsRaw,
-    bible,
-    aloneArrival,
-    namedSeeded.seed ?? namedSeeded.saveId ?? '0'
-  );
+  const openingPrompts = openingPromptsRaw;
   // Auto-complete covers so Fate is never blocked on name/look chips.
   const pendingCovers = pendingRequiredCovers(openingPrompts, mergedCharacter, openingMode, coverAnswers);
   for (const p of pendingCovers) {
@@ -801,7 +795,11 @@ export function buildNewGameState(opts: {
 export function stampOpening(state: GameState): GameState {
   // q50-MAP2 — opening HERE on the place record with hub-graph exits (no atlas / discovered write).
   state = ensureOpeningRite(ensurePlaceOnMap(state, state.currentLocation));
-  const text = stitchOpeningScene(state);
+  const text = isAuthoredPyoaBook(state.campaignBibleId)
+    ? authoredStartPage().trim()
+    : (state.openingEstablishment?.pickedHookFallback?.trim()
+      || state.openingEstablishment?.pickedHook?.trim()
+      || '');
   const seeded = seedOpeningSceneFacts({ ...state, turn: 1 });
   const facts = applyCommittedNarrative({ ...state, sceneFacts: seeded, turn: 1 }, text, 1);
   const gmBase: LogEntry = {

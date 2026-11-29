@@ -134,10 +134,10 @@ import {
   mergePreferredProfileIntoOpening,
   characterNameIsGeneric,
   ensureSealedOpeningBag,
+  ensureStarterLookCharacter,
 } from './openingEstablishment';
 import { ensureOpeningNpcPinned, resolveOpeningPinnedNames } from './openingPin';
 import { seedHookLockFromPickedHook } from './hookLock';
-import { applyOpeningContract, ensureStarterLookCharacter, stitchOpeningScene } from './openingStitch';
 import { attachOpeningInstance, snapshotFromPickedHook } from './openingInstance';
 import {
   buildFailedStorytellerPage,
@@ -1919,12 +1919,7 @@ export function useGame() {
     const picked = resolveOpeningHookPick(bible, namedSeeded.seed);
     const coverAnswers = seedCoverAnswers(bible, mergedCharacter, picked?.location);
     const aloneArrival = isAloneArrivalPick(picked);
-    const openingPrompts = applyOpeningContract(
-      openingPromptsRaw,
-      bible,
-      aloneArrival,
-      namedSeeded.seed ?? namedSeeded.saveId ?? '0'
-    );
+    const openingPrompts = openingPromptsRaw;
     const authoredBibleId = bible?.id ?? namedSeeded.campaignBibleId;
     const umbraBookNew = isAuthoredPyoaBook(authoredBibleId);
     const pendingCovers = umbraBookNew
@@ -2184,7 +2179,7 @@ export function useGame() {
         }
       } else {
       // Stitch first — page 1 is a committed card scene. GM continues that lock.
-      const stitchText = stitchOpeningScene(newState);
+      const stitchText = authoredPyoaPageText(authoredBoot ?? newState) || authoredStartPage();
       const openingTurnEarly = newState.turn + 1;
       const seededEarly = seedOpeningSceneFacts({ ...newState, turn: openingTurnEarly });
       const factsEarly = applyCommittedNarrative(
@@ -2372,7 +2367,7 @@ export function useGame() {
       logger.error('new-game', 'Opening write failed', { err: String(err) });
       if (umbraBookNew) {
         try {
-          const fallbackText = authoredPyoaPageText(authoredBoot ?? newState) || authoredStartPage() || stitchOpeningScene(newState);
+          const fallbackText = authoredPyoaPageText(authoredBoot ?? newState) || authoredStartPage();
           const fallbackChoices = spineChoiceLabels(ensurePyoaSpine(newState));
           const fallbackEst = newState.openingEstablishment
             ? { ...newState.openingEstablishment, sceneWritten: true, complete: true, pending: [] }

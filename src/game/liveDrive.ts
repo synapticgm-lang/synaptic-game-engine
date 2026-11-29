@@ -7,14 +7,7 @@
 import type { CampaignBible } from '@/data/campaigns';
 import { isWriterMonologueLeak, isTokenSaladLeak } from './beatCommitGate';
 import type { AiAgentMode } from './fateAutoplay';
-import {
-  pendingRequiredCovers,
-  resolveOpeningMode,
-  resolveOpeningPrompts,
-} from './openingEstablishment';
 import { classifyOpeningContinue } from './openingPointerCard';
-import { applyOpeningContract } from './openingStitch';
-import { UNNAMED_ADVENTURER } from './pcNameAuthority';
 import { resolveTurnHeadless } from './resolveTurn';
 import type { LiveOpeningWriter } from './liveOpening';
 import { resolveOfferedChoices } from './playTranscript';
@@ -44,38 +37,10 @@ const GENERIC_PAD =
   /^(wait|look around|get (?:your )?bearings|leave(?: the scene)?|travel(?: to)?|inspect|talk|ask|attack|flee|loot|search|listen|offer|give|use|check status|keep (?:watch|moving)|stand (?:ground|still))\b/i;
 
 
+/** Character Setup already ran. Live drive does not wipe the name or reopen a chat cover. */
 export function reopenCoversForLiveDrive(state: GameState, bible: CampaignBible): GameState {
-  const character = { ...state.character, name: UNNAMED_ADVENTURER };
-  const openingMode = resolveOpeningMode(bible, state.engineMode);
-  const openingPromptsRaw = resolveOpeningPrompts(bible, state.engineMode, bible.archetype);
-  const aloneArrival = !!state.openingEstablishment?.aloneArrival;
-  const openingPrompts = applyOpeningContract(
-    openingPromptsRaw,
-    bible,
-    aloneArrival,
-    state.seed ?? state.saveId ?? '0'
-  );
-  const answers = { ...(state.openingEstablishment?.answers ?? {}) };
-  delete answers.name;
-  const pending = pendingRequiredCovers(openingPrompts, character, openingMode, answers);
-  return {
-    ...state,
-    character,
-    openingEstablishment: {
-      ...state.openingEstablishment,
-      pending,
-      answers,
-      complete: pending.length === 0,
-      sceneWritten: true,
-      mode: openingMode,
-      aloneArrival,
-      registrar: state.openingEstablishment?.registrar,
-      pickedHook: state.openingEstablishment?.pickedHook,
-      pickedHookId: state.openingEstablishment?.pickedHookId,
-      pickedHookFallback: state.openingEstablishment?.pickedHookFallback,
-      hookLock: state.openingEstablishment?.hookLock,
-    },
-  };
+  void bible;
+  return state;
 }
 
 function inspectLine(mode: EngineMode | undefined): string {
