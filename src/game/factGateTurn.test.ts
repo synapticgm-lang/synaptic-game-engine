@@ -1,6 +1,6 @@
 /**
- * The turn asks a model only for spans the code marked UNSURE, and only when
- * SGM_UNSURE_FACT_CHECK=on. A clean page makes no call. No live model.
+ * Turn wiring for the id fact gate. A clean page makes no AI check call.
+ * UNSURE is not produced by English word sets; when ids cannot decide the line stays.
  */
 import { renderCheckRequest } from './gmSideRequests';
 import { readFileSync } from 'node:fs';
@@ -16,6 +16,7 @@ import { fileKeptRoomProps } from './roomProps';
 import type { FactSheet } from './factSheet';
 import type { FactSpan } from './factGate';
 import type { GameState } from './types';
+import type { LedgerRef, TokenUseRef } from './completedEventPacket';
 
 function sheet(): FactSheet {
   return {
@@ -37,7 +38,9 @@ function sheet(): FactSheet {
   };
 }
 
-const trade = 'Mira stays by the door. Folks there trade in things they should not.';
+function enumOf(...rows: Array<Pick<LedgerRef, 'id' | 'display' | 'klass'>>): LedgerRef[] {
+  return rows.map((r, i) => ({ tok: `t${i + 1}`, id: r.id, display: r.display, klass: r.klass }));
+}
 
 describe('turn fact model', () => {
   it('keeps the hosted candidate check off unless SGM_FACT_CHECK=on', () => {
@@ -68,19 +71,22 @@ describe('turn fact model', () => {
       text: 'Folks there trade in things they should not.',
       verdict: 'UNSURE',
       route: 'candidate',
-      reason: 'world claim',
+      reason: 'ids could not decide',
     };
     expect(await check([span])).toEqual([{ id: 's2', verdict: 'allowed' }]);
     expect(seen).toHaveLength(1);
     expect(seen[0]).toContain('Folks there trade');
-    expect(seen[0]).not.toContain('Mira stays');
   });
 
-  it('does not call a model when code already decided every span', async () => {
+  it('does not call a model when ids already decided every span', async () => {
     let calls = 0;
+    const refEnum = enumOf({ id: 'here', display: 'Valespire Bathhouse', klass: 'place' });
+    const refs: TokenUseRef[] = [{ tok: 't1', id: 'here', use: 'place' }];
     const out = await applyFactGate({
       prose: 'Steam curls off the cold plunge.',
       sheet: sheet(),
+      refs,
+      refEnum,
       factCheckEnabled: false,
       factCheck: async () => {
         calls += 1;
@@ -96,84 +102,38 @@ describe('turn fact model', () => {
     expect(out.prose).toMatch(/Steam curls/);
   });
 
-  it('sends only the unsure span when the flag is on, and none when it is off', async () => {
-    let payload = '';
-    const on = await applyFactGate({
-      prose: trade,
-      sheet: sheet(),
-      factCheckEnabled: false,
-      unsureCheckEnabled: true,
-      unsureCheck: makeUnsureFactChecker(sheet(), async (body) => {
-        payload = renderCheckRequest(body);
-        return '[{"n":1,"verdict":"keep"}]';
-      }),
-    });
-    expect(payload).toContain('trade');
-    expect(payload).not.toContain('Mira stays');
-    expect(on.prose).toMatch(/trade/i);
-    expect(on.prose).toContain('Mira stays by the door');
-
-    let offCalls = 0;
-    const off = await applyFactGate({
-      prose: trade,
-      sheet: sheet(),
-      factCheckEnabled: false,
-      unsureCheck: makeUnsureFactChecker(sheet(), async () => {
-        offCalls += 1;
-        return '[{"n":1,"verdict":"keep"}]';
-      }),
-    });
-    expect(offCalls).toBe(0);
-    expect(off.prose).not.toMatch(/trade/i);
-    expect(off.prose).toContain('Mira stays by the door');
-  });
-
-  it('drops the unsure span when the model reply is empty or throws', async () => {
-    const empty = await applyFactGate({
-      prose: trade,
-      sheet: sheet(),
-      factCheckEnabled: false,
-      unsureCheckEnabled: true,
-      unsureCheck: makeUnsureFactChecker(sheet(), async () => ''),
-    });
-    expect(empty.prose).not.toMatch(/trade/i);
-    expect(empty.prose).toContain('Mira stays by the door');
-
-    const thrown = await applyFactGate({
-      prose: trade,
+  it('keeps lines when ids cannot decide and does not call the unsure checker', async () => {
+    let calls = 0;
+    const out = await applyFactGate({
+      prose: 'Mira stays by the door. Folks there trade in things they should not.',
       sheet: sheet(),
       factCheckEnabled: false,
       unsureCheckEnabled: true,
       unsureCheck: makeUnsureFactChecker(sheet(), async () => {
-        throw new Error('checker down');
+        calls += 1;
+        return '[{"n":1,"verdict":"keep"}]';
       }),
     });
-    expect(thrown.prose).not.toMatch(/trade/i);
-    expect(thrown.prose).toContain('Mira stays by the door');
+    expect(calls).toBe(0);
+    expect(out.prose).toMatch(/trade/i);
+    expect(out.prose).toContain('Mira stays by the door');
   });
 
-  it('live and Fate publish the engine page without a clause check, and call a model only for unsure spans', () => {
-    const live = readFileSync(resolve(__dirname, './useGame.ts'), 'utf8');
-    const fate = readFileSync(resolve(__dirname, './fateAutoplay.ts'), 'utf8');
-    for (const source of [live, fate]) {
-      expect(source).not.toContain('checkAndRepairProse');
-      expect(source).not.toContain('storyAfterClauseCheck');
-      expect(source).not.toContain('isFactCheckEnabled');
-      expect(source).not.toContain('makeHostedFactChecker');
-      expect(source).toContain('isUnsureFactCheckEnabled');
-      expect(source).toContain('makeUnsureFactChecker');
-      expect(source).toContain('pageWhenClauseWithheld');
-      expect(source).toContain('factCheckEnabled: false');
-    }
+  it('resolveTurn wires refs and logs id rejections; no whole-draft clause check', () => {
+    const turn = readFileSync(resolve(__dirname, './resolveTurn.ts'), 'utf8');
+    expect(turn).toContain('applyFactGate');
+    expect(turn).toContain('refs: writerTurn.refs');
+    expect(turn).toContain('refEnum:');
+    expect(turn).toContain('factGateIdRepairPayload');
+    expect(turn).toContain('factGateIdRejectionRepairs');
+    expect(turn).toContain('isUnsureFactCheckEnabled');
+    expect(turn).toContain('makeUnsureFactChecker');
+    expect(turn).toContain('factCheckEnabled: false');
+    expect(turn).not.toContain('checkAndRepairProse');
+    expect(turn).not.toContain('makeHostedFactChecker');
   });
 
-  it('useGame and Fate file a kept sword and not a ring of guards when the fact check is off', async () => {
-    const live = readFileSync(resolve(__dirname, './useGame.ts'), 'utf8');
-    const fate = readFileSync(resolve(__dirname, './fateAutoplay.ts'), 'utf8');
-    for (const source of [live, fate]) {
-      expect(source).toContain('factCheckEnabled: false');
-      expect(source).toMatch(/fileKeptRoomProps\(\s*\w+,\s*gate\.objectNotes\s*\)/);
-    }
+  it('files a kept sword from a kept span when the fact check is off', async () => {
     const room = {
       turn: 4,
       seed: 'room-props',
@@ -182,7 +142,7 @@ describe('turn fact model', () => {
       character: { name: 'Jax', hp: 10, maxHp: 12, level: 1, xp: 0, xpToNext: 300, attributes: { DEX: 10 }, conditions: [] },
       inventory: [],
       sceneFacts: { present: ['Mira'], props: [], crowd: 'sparse', noise: 'quiet', lastBeat: '', updatedTurn: 4 },
-    } as GameState;
+    } as unknown as GameState;
     const filed = async (prose: string) => {
       const gate = await applyFactGate({
         prose,
