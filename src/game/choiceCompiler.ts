@@ -998,19 +998,17 @@ export function compileChoices(
       }
       if (filtered.length >= 4) break;
     }
-    // G6 — strip Scout/Wait after interrupt so Fate cannot soft-lock the novel
-    filtered = filtered.filter((c) => {
-      const lower = c.toLowerCase();
-      if (/^(wait and watch|wait)$/i.test(c.trim()) || /\bscout\b/.test(lower)) {
-        notes.push(`Post-loiter scout/wait drop: ${c.slice(0, 32)}`);
-        return false;
-      }
-      if (talkRecycle && /\b(press for leverage|ask a direct question|talk to|ready yourself)\b/i.test(lower)) {
-        notes.push(`Post-dialogue talk drop: ${c.slice(0, 32)}`);
-        return false;
-      }
-      return true;
-    });
+    // H3 / John 27 Nov: never strip Wait/Scout after loiter interrupt — repeats stay and rank lower.
+    if (talkRecycle) {
+      filtered = filtered.filter((c) => {
+        const lower = c.toLowerCase();
+        if (/\b(press for leverage|ask a direct question|talk to|ready yourself)\b/i.test(lower)) {
+          notes.push(`Post-dialogue talk drop: ${c.slice(0, 32)}`);
+          return false;
+        }
+        return true;
+      });
+    }
   }
   // Chest / named prop pads when GM named them and not exhausted (never under live encounter)
   for (const pad of namedPropPadsFromBeat(state)) {

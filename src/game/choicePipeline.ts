@@ -1245,39 +1245,14 @@ export function sceneSafeFallbacks(
 }
 
 /**
- * Deduplicate choices against recent turns (sliding 5-turn window).
- * Travel / hub-specific choices and opening chips are exempt.
+ * H3 / John 27 Nov: never remove a legal option for how often it was offered.
+ * Kept as a pass-through so call sites compile; repeats rank lower in finalSceneOptions.
  */
 function deduplicateChoicesAcrossRecentTurns(
   choices: string[],
-  state: GameState
+  _state: GameState
 ): string[] {
-  if (!state.recentChoices || state.recentChoices.length === 0) return choices;
-
-  // Count labels across last 8 turns — block spam after 2 offers.
-  const recentWindow = state.recentChoices.slice(-8);
-  const recentCounts = new Map<string, number>();
-  for (const entry of recentWindow) {
-    for (const choice of entry.choices) {
-      const key = choice.toLowerCase().trim();
-      recentCounts.set(key, (recentCounts.get(key) ?? 0) + 1);
-    }
-  }
-
-  return choices.filter((choice) => {
-    const normalized = choice.toLowerCase().trim();
-
-    // Exempt Travel / hub-specific choices (always allow)
-    if (/\btravel (?:to|toward|towards)\b/i.test(choice)) return true;
-    if (/\b(?:contract hall|weighing cup|west wall|lowmarket|harbor|undercroft)\b/i.test(choice)) {
-      return true;
-    }
-
-    // Exempt opening establishment chips (can appear early)
-    if (/\b(?:clothes|phone|purse|bag|kit)\b/i.test(choice) && (state.turn ?? 0) <= 5) return true;
-
-    return (recentCounts.get(normalized) ?? 0) < 2;
-  });
+  return [...choices];
 }
 
 export function assembleEnginePads(
@@ -1305,9 +1280,7 @@ export function assembleEnginePads(
         .filter((c) => isChoiceGroundedInTurn(c, storyProse, state) || looksLikeChoiceOffer(c))
     )
   );
-  if (isLookAroundChoice(lastPlayerAction)) {
-    merged = merged.filter((c) => !isLookAroundChoice(c));
-  }
+  // H3 / John 27 Nov: after Look, Look stays legal and ranks lower — never drop by last action.
   if (state.activeDungeon && isInteriorMap(state.activeDungeon)) {
     merged = merged.filter((c) => !isCameraRelativePad(c));
   }

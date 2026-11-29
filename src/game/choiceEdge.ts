@@ -202,14 +202,8 @@ export function enumerateLegalEdges(state: GameState): ChoiceEdge[] {
   const restEdge: ChoiceEdge | null = rest ? { id: 'rest', label: rest, kind: 'wait', risk: 'low' } : null;
 
   if (state.engineMode === 'litrpg') {
-    // H3: never withhold Status for engineRecoveryStreak. Still skip when offered in last 4 turns
-    // so the edge list does not spam Status every turn (ranking, not a pad cooldown).
-    const recentStatus = (state.recentChoices ?? [])
-      .slice(-4)
-      .some((r) => (r.choices ?? []).some((c) => /check status/i.test(c)));
-    if (!recentStatus) {
-      edges.push({ id: 'litrpg-status', label: 'Check Status', kind: 'quest' });
-    }
+    // H3 / John 27 Nov: Check Status always legal — repeats rank lower, never withheld by offer count.
+    edges.push({ id: 'litrpg-status', label: 'Check Status', kind: 'quest' });
   }
   if (state.engineMode === 'dnd' && engineAllowsCombat(state) && !state.activeEncounter) {
     const step = tabletopStepChip(state);

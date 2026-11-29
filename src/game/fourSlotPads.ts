@@ -354,7 +354,7 @@ export function isFourSlotLegal(state: GameState, label: string): boolean {
     if (!canAddMaterials(state, 1).ok) return false;
   }
 
-  // Hunt: mode + outdoor wilds rules already gate emission; still refuse after death cooldown via seek rules.
+  // Hunt: mode + outdoor wilds rules already gate emission (H3: death window ranks Hunt lower, never refuses).
   if (isHuntChip(raw) && !huntModeOk(state)) return false;
 
   // Rest: need a legal rest path when this is a rest chip.

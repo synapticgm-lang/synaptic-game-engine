@@ -188,7 +188,7 @@ describe('Phase 3: Graph-derived choices', () => {
     expect(edges.filter((e) => e.type === 'travel').length).toBeGreaterThanOrEqual(2);
   });
 
-  it('applySemanticCooldown filters a repeated inspect family', () => {
+  it('H3: applySemanticCooldown never drops a repeated inspect family', () => {
     const edges: StateEdge[] = [
       { type: 'inspect', label: 'Look around', intent: PlayerIntent.INTENT_INSPECT, cooldown: 5 },
       { type: 'wait', label: 'Wait', intent: PlayerIntent.INTENT_WAIT, cooldown: 5 },
@@ -198,7 +198,7 @@ describe('Phase 3: Graph-derived choices', () => {
       choiceType: 'inspect' as EdgeType,
     }));
     const filtered = applySemanticCooldown(edges, history);
-    expect(filtered.some((e) => e.type === 'inspect')).toBe(false);
+    expect(filtered.some((e) => e.type === 'inspect')).toBe(true);
     expect(filtered.some((e) => e.type === 'wait')).toBe(true);
   });
 
