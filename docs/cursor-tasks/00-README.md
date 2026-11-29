@@ -120,7 +120,7 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [x] **17** [Client sends gm-turn a small typed writer request, not the whole save](17-r9-small-writer-request.md) — R9, part C — *gated: John's yes*
 - [ ] **39** [Edge twins: generated only, no hand stubs, drift fails the build](39-dedup-edge-twins-generated-only.md) — De-dup (after R9 part C) — *gated: John's yes*
 - [x] **47** [The written beat honours the action and target that were just committed](47-p11-honour-the-picked-action.md) — LONG40 root-cause, part A (after 39; John 29 Nov: write these seven instead of reverting #96)
-- [ ] **48** [Next options come from the scene after the committed action, not a stale pad](48-p11-loops-from-stale-scene-state.md) — LONG40 root-cause, part B (after 47)
+- [x] **48** [Next options come from the scene after the committed action, not a stale pad](48-p11-loops-from-stale-scene-state.md) — LONG40 root-cause, part B (after 47)
 - [ ] **49** [A new GM bubble is a new beat, not the last paragraph again](49-p11-no-repeated-paragraphs.md) — LONG40 root-cause, part C (after 47 and 48)
 - [ ] **50** [Story text is whole sentences; item and name slots are filled or dropped](50-p11-no-stitched-pads-or-empty-slots.md) — LONG40 root-cause, part D (after 47)
 - [ ] **51** [Search commits what was found (or that nothing was); the writer may only bind those ids](51-p11-search-commits-found-ids.md) — LONG40 root-cause, part E (after 47)

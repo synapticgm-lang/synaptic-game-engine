@@ -395,6 +395,15 @@ export function planSceneThreads(state: GameState, playerInput = ''): GameState 
   return _planDirector!(state, { playerInput }).state;
 }
 
+/** Committed HERE vs a thread's placeId (brief 48 — no off-site Pursue/Follow-up). */
+function threadPlaceIsHere(state: GameState, placeId: string | null | undefined): boolean {
+  const place = (placeId ?? '').trim();
+  if (!place) return true;
+  const here = (state.currentLocation ?? '').trim().toLowerCase();
+  const p = place.toLowerCase();
+  return !!here && (here === p || here.includes(p) || p.includes(here));
+}
+
 /** Chip label + ids for the brought-forward thread / stall agenda / OPT-2 situation. */
 export function forwardThreadAffordance(state: GameState): {
   label: string;
@@ -459,6 +468,10 @@ export function forwardThreadAffordance(state: GameState): {
     if (t.id !== id) continue;
     if (threadResolutionMet(state, t)) return null;
     if (t.kind === 'npc-goal' && !npcGoalPersonHere(state, t.entityId || '', t.label.split(':')[0])) {
+      return null;
+    }
+    // Brief 48 — quest/lead Pursue only while the lead's place is still this scene (or unbound).
+    if ((t.kind === 'quest' || t.kind === 'lead') && !threadPlaceIsHere(state, t.placeId)) {
       return null;
     }
     let label = t.label;

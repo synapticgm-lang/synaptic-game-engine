@@ -5,7 +5,8 @@
  */
 import type { AttributeKey, EngineMode, GameState } from './types';
 import { allocateAffordanceSlots, collectSceneAffordances, isFreeInputChip } from './sceneAffordances';
-import { chipProgressScore } from './choiceRanking';
+import { chipProgressScore, stepChip } from './choiceRanking';
+import { placeIdForStep } from './questRoutes';
 import { rewardBoxPad } from './rules/achievements';
 import { STAT_SYSTEM_CHOICE_CHIP, statChip, statPointPad } from './rules/abilityPoints';
 import { CLASS_QUICK_START_CHIP, classChip, classOfferPad } from './rules/characterClass';
@@ -14,6 +15,29 @@ import { creationChips, tabletopCreationPending } from './tabletop/creationFlow'
 import { closedUniverseFallbacks, excludedPadFamilies, isLeaveFamilyPad, isTravelPad } from './padUniverse';
 import { isJourneyUnderway, journeyPads } from './travelJourney';
 import { failedOpeningPads, isStorytellerRetryPage } from './openingWriterNotes';
+
+/** True when label is a place-bound open-step chip for a place the player has left (brief 48). */
+function isOffSitePlaceBoundChip(state: GameState, label: string): boolean {
+  const want = (label ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  if (!want) return false;
+  const here = (state.currentLocation ?? '').trim().toLowerCase();
+  const quests = state.quests ?? [];
+  for (let q = 0; q < quests.length; q++) {
+    const objs = quests[q]!.objectives ?? [];
+    for (let i = 0; i < objs.length; i++) {
+      const o = objs[i]!;
+      if (o.completed || o.optional) continue;
+      const place = placeIdForStep(o);
+      if (!place) continue;
+      const chip = stepChip(o);
+      if (!chip || chip.toLowerCase() !== want) continue;
+      const p = place.trim().toLowerCase();
+      if (here && (here === p || here.includes(p) || p.includes(here))) return false;
+      return true;
+    }
+  }
+  return false;
+}
 
 const LITRPG_STAT_KEYS: AttributeKey[] = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
 
@@ -89,6 +113,8 @@ export function finalSceneOptions(state: GameState, candidates: string[]): strin
     if (!label || isFreeInputChip(label)) return;
     const low = label.toLowerCase();
     if (setup.has(low) || seen.has(low)) return;
+    // Stale candidate from a prior place (e.g. bearings in the opening room) — drop, do not rank.
+    if (isOffSitePlaceBoundChip(state, label)) return;
     if (requireLegal && !refillLegal(state, label)) return;
     seen.add(low);
     pool.push(label);
