@@ -124,7 +124,7 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [ ] **41** [Mode rules live in the mode profile, not in inline mode checks](41-dedup-mode-profile-one-source.md) — De-dup (after Phase 4)
 - [x] **20** [Look, wait, rest, refuse and plain travel never roll](20-p4-no-dice-on-plain-actions.md) — Phase 4, part C
 - [x] **21** [Tabletop: build or import the character before page 1](21-p5-tabletop-character-first.md) — Phase 5, part A
-- [ ] **22** [Keep the whole pasted sheet; features, spells and XP to SRD 5.2 as written](22-p5-full-sheet-srd-xp-spells.md) — Phase 5, part B
+- [x] **22** [Keep the whole pasted sheet; features, spells and XP to SRD 5.2 as written](22-p5-full-sheet-srd-xp-spells.md) — Phase 5, part B
 - [ ] **23** [Tabletop target choice in fights](23-p5-target-choice.md) — Phase 5, part C
 - [ ] **24** [One character window with equip and unequip in all three modes](24-p5-one-character-window-gear.md) — Phase 5, part D (can start any time)
 - [ ] **25** [Fact checker compares what the writer bound with what the engine committed](25-p6-fact-check-by-ids.md) — Phase 6, part A — *gated: John's yes*
