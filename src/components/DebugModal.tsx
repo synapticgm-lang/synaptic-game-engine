@@ -4,6 +4,7 @@ import { debugLogger, type DebugLogEntry } from '../game/debugLogger';
 import type { GameState, Settings } from '../game/types';
 import type { Toast } from './ToastStack';
 import { downloadPlayDumpStaff } from '../game/playTranscript';
+import { useModalShell } from './useModalShell';
 
 interface Props {
   state: GameState;
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export function DebugModal({ state, settings, onClose, addToast }: Props) {
+  const { shellRef, dialogProps, titleId } = useModalShell({ onClose, titleId: 'debug-modal-title' });
   const [filter, setFilter] = useState<'all' | 'error' | 'event'>('all');
   const [search, setSearch] = useState('');
 
@@ -94,11 +96,10 @@ export function DebugModal({ state, settings, onClose, addToast }: Props) {
 
   return (
     <div
+      ref={shellRef}
+      {...dialogProps}
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm animate-fadeIn"
       onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="debug-modal-title"
     >
       <div
         className="relative w-full max-w-3xl h-[85vh] mx-2 rounded-xl border border-slate-700 bg-slate-950 shadow-2xl flex flex-col overflow-hidden"
@@ -108,7 +109,7 @@ export function DebugModal({ state, settings, onClose, addToast }: Props) {
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-800 bg-slate-900/80">
           <div className="flex items-center gap-2.5">
             <Bug size={18} className="text-rose-400" />
-            <h2 id="debug-modal-title" className="text-sm font-bold text-slate-100">Diagnostics &amp; Telemetry</h2>
+            <h2 id={titleId} className="text-sm font-bold text-slate-100">Diagnostics &amp; Telemetry</h2>
             {errorCount > 0 && (
               <span className="px-2 py-0.5 rounded-full bg-rose-900/60 border border-rose-700 text-[10px] font-mono text-rose-300">
                 {errorCount} errors

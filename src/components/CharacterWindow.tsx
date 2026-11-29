@@ -24,6 +24,7 @@ import { listSheets, setDefaultSheet, sheetFromState } from '@/game/tabletop/she
 import { keepSheet } from '@/game/tabletop/sheetLibrarySync';
 import { TabletopSheetLayout } from './TabletopSheetLayout';
 import { equipBlockReason } from '@/game/rules/equipLevel';
+import { ModalTabStrip } from './useModalShell';
 
 type BottomTab = 'character' | 'inventory' | 'titles' | 'dnd' | 'sheet' | 'progression';
 
@@ -740,23 +741,13 @@ export function CharacterWindow({ isOpen, onClose, state, settings, initialTab, 
           )}
         </div>
 
-        <div className="z-20 flex shrink-0 overflow-x-auto border-t border-slate-800 bg-slate-950 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          {tabs.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => handleTab(tab.key)}
-              className={`flex min-w-[3.25rem] flex-1 flex-col items-center gap-1 border-t-2 px-1 py-2.5 text-xs transition-colors ${
-                activeTab === tab.key
-                  ? 'sgm-info-tab-on'
-                  : 'border-transparent text-slate-500 hover:text-slate-300 hover:bg-slate-800/30'
-              }`}
-            >
-              {tab.icon}
-              <span className="text-[9px] sm:text-xs">{tab.label}</span>
-            </button>
-          ))}
-        </div>
+        <ModalTabStrip
+          variant="footer"
+          aria-label="Adventurer tabs"
+          tabs={tabs.map((tab) => ({ id: tab.key, label: tab.label, icon: tab.icon }))}
+          activeId={activeTab}
+          onChange={(id) => handleTab(id as BottomTab)}
+        />
       </div>
     </div>
   );
