@@ -234,6 +234,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
   - 30 Nov brief 54 (`4df81845`): one `chose` branch and a place-bound bearings chip, built from the live tapes. The string verb default and the trailing `return 'unchanged'` stayed.
 - **Why it came back:** tests exercised helpers, not the live writer path, and every unlisted verb still fell into a catch-all default. Each fix added one more branch.
 - **Rule:** no catch-all outcome for a real pick (brief 55: typed verb union, exhaustive switch, chips need real targets, a broken packet fails loudly with a logged `packet-invariant` fault and no writer call). Every live failure becomes a fixture that fails before its fix, and a no-model random walk checks unrecorded paths (brief 56). Neither replaces the person-read live game.
+- **30 Nov 2026, brief 56 walk:** the loud fail worked as designed. LitRPG seed 56000 turn 1 "Search the area" had no action id because `openingEstablishment.ts` still offers cover labels (`coverLookPads`) beside the typed Search chip in `sceneAffordances.ts`. Do not weaken the invariant; fix the pad (brief 57). The same brief recorded the #98 opening journal (`opening-live-journal`, type main) being treated as the story main end; `finishedStoryQuest` already excluded the opening rite, not the journal (brief 58).
 
 ## Brief to ledger map
 
@@ -280,3 +281,5 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 | 54 | H2, H5 |
 | 55 | H2, H5, H6, H7, H18 |
 | 56 | H4, H12, H18 |
+| 57 | H2, H7, H18 |
+| 58 | H16, H18 |
