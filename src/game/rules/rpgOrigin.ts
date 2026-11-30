@@ -30,10 +30,15 @@ export function isOriginOpen(state: GameState): boolean {
   return state.engineMode === 'rpg' && !!state.openingEstablishment?.complete && !state.character?.origin && state.playPhase !== 'ended';
 }
 
+/** Every origin-row label (setup classification after settle; not gated on offer open). */
+export function originSetupCatalog(): string[] {
+  return [...BACKGROUNDS.map((b) => originChip(b.id)), ORIGIN_QUICK_START_CHIP];
+}
+
 /** The origin row's chips: every SRD background and Quick start. Hidden in a fight. */
 export function originPad(state: GameState): string[] | null {
   if (!isOriginOpen(state) || state.activeEncounter || state.roundCombat) return null;
-  return [...BACKGROUNDS.map((b) => originChip(b.id)), ORIGIN_QUICK_START_CHIP];
+  return originSetupCatalog();
 }
 
 /** Quick start: a background picked by seed (the same save always gets the same one). */

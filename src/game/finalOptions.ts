@@ -9,9 +9,9 @@ import { chipProgressScore, stepChip } from './choiceRanking';
 import { placeIdForStep } from './questRoutes';
 import { rewardBoxPad } from './rules/achievements';
 import { STAT_SYSTEM_CHOICE_CHIP, statChip, statPointPad } from './rules/abilityPoints';
-import { CLASS_QUICK_START_CHIP, classChip, classOfferPad } from './rules/characterClass';
-import { originPad } from './rules/rpgOrigin';
-import { creationChips, tabletopCreationPending } from './tabletop/creationFlow';
+import { classOfferPad, classSetupCatalog } from './rules/characterClass';
+import { originSetupCatalog } from './rules/rpgOrigin';
+import { creationSetupCatalog } from './tabletop/creationFlow';
 import { closedUniverseFallbacks, excludedPadFamilies, isLeaveFamilyPad, isTravelPad } from './padUniverse';
 import { isJourneyUnderway, journeyPads } from './travelJourney';
 import { failedOpeningPads, isStorytellerRetryPage } from './openingWriterNotes';
@@ -69,20 +69,22 @@ export function setupOptionLabels(state: GameState): Set<string> {
       if (label) out.add(label.toLowerCase());
     }
   };
-  // Union every setup pad. LitRPG class/stat chips are never scene actions (same builders as the System row).
+  // Union every setup family. Catalogs stay after settle so a just-picked setup chip
+  // is still setup (walk stale-pad / option-count); open pads alone go empty on settle.
   add(classOfferPad(state));
   add(statPointPad(state));
   add(rewardBoxPad(state));
   if (state.engineMode === 'litrpg') {
     add(LITRPG_STAT_KEYS.map(statChip));
     add([STAT_SYSTEM_CHOICE_CHIP]);
-    if (state.classOffer?.choices?.length) {
-      add(state.classOffer.choices.map(classChip));
-      add([CLASS_QUICK_START_CHIP]);
-    }
+    add(classSetupCatalog());
   }
-  add(originPad(state));
-  if (tabletopCreationPending(state)) add(creationChips(state));
+  if (state.engineMode === 'rpg') {
+    add(originSetupCatalog());
+  }
+  if (state.engineMode === 'dnd') {
+    add(creationSetupCatalog(state));
+  }
   return out;
 }
 

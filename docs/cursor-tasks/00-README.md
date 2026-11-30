@@ -132,7 +132,7 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [x] **57** [Opening scene chips must carry action ids; a real Search must not fail loud](57-p11-opening-chips-need-action-ids.md) — Follow-up to 56 walk STOP (Search seed 56000)
 - [x] **58** [Completing the opening journal must not end the main quest](58-p11-opening-journal-is-not-main-end.md) — Follow-up to 56 / live #98 early end
 - [x] **59** [Search may only stamp found ids that exist in state after the commit](59-p11-search-found-ids-must-exist-in-state.md) — Follow-up to 57 walk STOP (seed 56000 kit:jerkin)
-- [ ] **60** [After settling an RPG origin, option-count must not judge the origin row as a scene pad](60-p11-origin-row-is-not-scene-option-count.md) — Follow-up to 59 walk STOP (RPG seed 56001 origin:acolyte got 5 want 4)
+- [x] **60** [After settling an RPG origin, option-count must not judge the origin row as a scene pad](60-p11-origin-row-is-not-scene-option-count.md) — Follow-up to 59 walk STOP (RPG seed 56001 origin:acolyte got 5 want 4)
 
 - [x] **18** [Delete count-based forced events](18-p4-remove-turn-timers.md) — Phase 4, part A
 - [x] **19** [Repeated options stay on screen, ranked lower; remove the 5-turn cooldown and streak caps](19-p4-repeats-ranked-lower-no-cooldown.md) — Phase 4, part B (John's 27 Nov decision)

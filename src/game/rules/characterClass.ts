@@ -78,6 +78,11 @@ export function classChip(id: TabletopClassId): string {
   return `Choose ${LITRPG_CLASS[id].name}`;
 }
 
+/** Every LitRPG class-offer label (setup classification after settle clears classOffer). */
+export function classSetupCatalog(): string[] {
+  return [...CLASSES.map((c) => classChip(c.id)), CLASS_QUICK_START_CHIP];
+}
+
 export function isClassOfferOpen(state: GameState): boolean {
   return state.engineMode === 'litrpg' && !classIdOf(state.character) && !!state.classOffer?.choices?.length;
 }

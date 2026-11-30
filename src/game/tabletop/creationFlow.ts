@@ -104,6 +104,39 @@ export function creationChips(state: GameState): string[] {
   }
 }
 
+/**
+ * Inn-book labels for setup classification after a stage advances or the book closes.
+ * One catalog (not a second pad builder): union of every stage's chip family.
+ */
+export function creationSetupCatalog(state?: GameState): string[] {
+  const out: string[] = [
+    QUICK,
+    BUILD,
+    KEEP,
+    BEGIN,
+    AGAIN,
+    HP_ROLL,
+    HP_FIXED,
+    ...Object.values(METHOD_CHIPS),
+    ...CLASSES.map((k) => k.name),
+    ...SPECIES.map((s) => s.name),
+    ...BACKGROUNDS.map((b) => b.name),
+    ...PREGENS.map((p) => READY + p.label),
+  ];
+  for (const cls of CLASSES) {
+    for (const k of CLASS_KITS[cls.id] ?? []) {
+      out.push(kitChip(cls.id, k.id));
+    }
+  }
+  for (const s of listSheets().slice(0, 3)) {
+    out.push(SAVED + sheetLabel(s));
+  }
+  if (state && tabletopCreationPending(state)) {
+    out.push(...creationChips(state));
+  }
+  return out;
+}
+
 function scoreLine(scores: Attributes): string {
   return ABILITY_KEYS.map((k) => `${k} ${scores[k]}`).join(' · ');
 }
