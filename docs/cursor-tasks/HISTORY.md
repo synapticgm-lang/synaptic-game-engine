@@ -228,6 +228,14 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 - **Why it came back:** the helper was dropped with the prompt-rebuild twins; nothing typechecked the edge entry for undefined names.
 - **Rule:** restore the missing definition at its owner (no retry or fallback). Gate: `npm run check:gm-turn` — Deno check of `gm-turn/index.ts`; any diagnostic in that file fails, not a list of names. Client-only `src/game/openingRite.ts` must not be type-queried from edge `types.ts`.
 
+### H18. Tests pass, the live game fails (packet outcome)
+- **Attempts:**
+  - 29 Nov brief 47: action ids on the packet; 5/5 unit tests green; #97 live FAIL because `resolveOutcome` fell through to `unchanged` for `chose` / `acted` and the packet told the writer "facts did not change".
+  - 30 Nov brief 54 (`4df81845`): one `chose` branch and a place-bound bearings chip, built from the live tapes. The string verb default and the trailing `return 'unchanged'` stayed.
+- **Why it came back:** tests exercised helpers, not the live writer path, and every unlisted verb still fell into a catch-all default. Each fix added one more branch.
+- **Rule:** no catch-all outcome for a real pick (brief 55: typed verb union, exhaustive switch, chips need real targets, a broken packet fails loudly with a logged `packet-invariant` fault and no writer call). Every live failure becomes a fixture that fails before its fix, and a no-model random walk checks unrecorded paths (brief 56). Neither replaces the person-read live game.
+- **30 Nov 2026, brief 56 walk:** the loud fail worked as designed. LitRPG seed 56000 turn 1 "Search the area" had no action id because `openingEstablishment.ts` still offers cover labels (`coverLookPads`) beside the typed Search chip in `sceneAffordances.ts`. Do not weaken the invariant; fix the pad (brief 57). The same brief recorded the #98 opening journal (`opening-live-journal`, type main) being treated as the story main end; `finishedStoryQuest` already excluded the opening rite, not the journal (brief 58).
+
 ## Brief to ledger map
 
 | Brief | Ledger entries |
@@ -271,3 +279,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 | 52 | H5 |
 | 53 | H8 |
 | 54 | H2, H5 |
+| 55 | H2, H5, H6, H7, H18 |
+| 56 | H4, H12, H18 |
+| 57 | H2, H7, H18 |
+| 58 | H16, H18 |

@@ -58,13 +58,12 @@ describe('brief 49 — no repeated paragraphs', () => {
     expect(facing).toMatch(/do not reprint/i);
   });
 
-  it('unchanged outcome tells the writer to say so honestly instead of pasting the prior beat', () => {
+  it('wait outcome does not tell the writer the pick did nothing (brief 55)', () => {
     const state = withPriorGm(createInitialState(undefined, 'rpg') as GameState, PRIOR_STORY);
     const built = buildCompletedEventPacket(state, 'Wait');
-    const packet = { ...built, outcome: 'unchanged' as const };
-    const facing = formatWriterFacingEvent(packet);
-    expect(facing).toMatch(/Committed facts did not change/i);
-    expect(facing).toMatch(/do not paste the previous beat/i);
+    const facing = formatWriterFacingEvent(built);
+    expect(facing).not.toMatch(/Committed facts did not change/i);
+    expect(facing).toMatch(/ALREADY SHOWN STORY:/);
   });
 
   it('exact reprint of the already-shown story is rejected (empty), not accepted as a new bubble', () => {

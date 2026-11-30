@@ -1,8 +1,24 @@
 /**
  * Writer text the mocked `callGm` hands back for the turn being replayed, and the packets the
  * engine handed the writer that turn. No imports on purpose (vi.mock factory loads this first).
+ *
+ * Brief 56 — when `text` is empty, build a minimal valid token-prose reply from the packet's own
+ * ids so the random walk never needs a recorded tape or a second mock host.
  */
-export const writerQueue: { text: string; payloads: string[]; recordedPacket?: string } = { text: '', payloads: [] };
+export const writerQueue: {
+  text: string;
+  payloads: string[];
+  recordedPacket?: string;
+  /** Counts any attempt to hit OpenRouter (must stay 0 under the double). */
+  openRouterCalls: number;
+} = { text: '', payloads: [], openRouterCalls: 0 };
+
+export function resetWriterQueue(): void {
+  writerQueue.text = '';
+  writerQueue.payloads = [];
+  writerQueue.recordedPacket = undefined;
+  writerQueue.openRouterCalls = 0;
+}
 
 function refRows(packet: string): Map<string, { id: string; display: string }> {
   const out = new Map<string, { id: string; display: string }>();
@@ -33,6 +49,49 @@ function remapTokens(text: string, recordedPacket: string | undefined, payload: 
   });
 }
 
+/** Pull typed ids from a writer-facing packet (TARGET IDS / ACTION ID / FOUND IDS). */
+function packetIds(payload: string): { id: string; display: string }[] {
+  const out: { id: string; display: string }[] = [];
+  const seen = new Set<string>();
+  const push = (id: string) => {
+    const clean = (id ?? '').trim();
+    if (!clean || seen.has(clean)) return;
+    seen.add(clean);
+    const display = clean.includes(':') ? clean.slice(clean.lastIndexOf(':') + 1) : clean;
+    out.push({ id: clean, display: display || clean });
+  };
+  const targetLine = payload.match(/^TARGET IDS:\s*(.+)$/m)?.[1] ?? '';
+  for (const part of targetLine.split(/,\s*/)) push(part);
+  const foundLine = payload.match(/^FOUND IDS:\s*(.+)$/m)?.[1] ?? '';
+  if (foundLine && !/^nothing\b/i.test(foundLine)) {
+    for (const part of foundLine.split(/,\s*/)) push(part.replace(/\s+—.*$/, '').trim());
+  }
+  const actionId = payload.match(/^ACTION ID:\s*(\S+)/m)?.[1];
+  if (actionId) push(actionId);
+  const here = payload.match(/^Location:\s*(.+)\.?$/m)?.[1]?.replace(/\.$/, '').trim();
+  if (here) push(here.startsWith('place:') ? here : `place:${here}`);
+  return out;
+}
+
+/**
+ * Minimal valid token-prose JSON built only from packet ids (brief 56 random walk).
+ * Never invents a catalog name outside those ids.
+ */
+export function minimalTokenProseFromPacket(payload: string): string {
+  const ids = packetIds(payload);
+  const refs = ids.slice(0, 6).map((row, i) => ({
+    tok: `t${i + 1}`,
+    id: row.id,
+    use: row.id.startsWith('npc:') || row.id.startsWith('person:') ? 'present' : 'place',
+    display: row.display,
+  }));
+  const first = refs[0]?.tok;
+  const lines = first
+    ? [{ fn: 'narration', text: `The beat landed at @${first}.` }]
+    : [{ fn: 'narration', text: 'The beat landed.' }];
+  return JSON.stringify({ refs, lines });
+}
+
 /**
  * Use in every replay case file:
  *   vi.mock('../../game/aiService', async (orig) =>
@@ -43,11 +102,14 @@ export function mockAiService(actual: unknown) {
     ...(actual as Record<string, unknown>),
     callGm: async (_state: unknown, payload: string) => {
       writerQueue.payloads.push(String(payload ?? ''));
-      return { text: remapTokens(writerQueue.text, writerQueue.recordedPacket, String(payload ?? '')), systemLog: [] };
+      const body = writerQueue.text
+        ? remapTokens(writerQueue.text, writerQueue.recordedPacket, String(payload ?? ''))
+        : minimalTokenProseFromPacket(String(payload ?? ''));
+      return { text: body, systemLog: [] };
     },
     callGmRepair: async (_state: unknown, request: string) => {
       writerQueue.payloads.push(String(request ?? ''));
-      return writerQueue.text;
+      return writerQueue.text || minimalTokenProseFromPacket(String(request ?? ''));
     },
   };
 }

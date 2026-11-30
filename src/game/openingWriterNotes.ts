@@ -11,6 +11,8 @@ import { proseBreaksWriterContract, writerPlainInstructions } from './writerCont
 /** Strict OpenRouter json_schema — owned by writerContract (brief 28). */
 export { OPENING_PAGE_JSON_SCHEMA } from './writerContract';
 export const STORYTELLER_RETRY_MESSAGE = "The storyteller didn't answer — Try again";
+/** Brief 55 — broken packet before any writer call; same Try again surface as STORYTELLER_RETRY_MESSAGE. */
+export const PACKET_INVARIANT_RETRY_MESSAGE = 'Sorry, something backfired — try again';
 export const STORYTELLER_RETRY_CHIP = 'Try again';
 /** Sole pad on a writer-miss page (brief 05 / #82). */
 export const failedOpeningPads = [STORYTELLER_RETRY_CHIP];

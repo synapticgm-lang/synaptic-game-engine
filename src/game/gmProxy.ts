@@ -83,7 +83,8 @@ export function noteWriterRawIssue(issue: unknown): void {
     issue === 'empty' ||
     issue === 'reasoning-only' ||
     issue === 'cut-off' ||
-    issue === 'fireworks-served'
+    issue === 'fireworks-served' ||
+    issue === 'packet-invariant'
   ) {
     writerRawIssues.push(issue);
   }
