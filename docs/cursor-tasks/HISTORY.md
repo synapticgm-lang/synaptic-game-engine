@@ -48,6 +48,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
   - FOURSLOT added a sixth layer on top instead of deleting the others.
   - Every short pad was "fixed" with filler, streak caps or starving rules, which are themselves counters (H3), and filler chips were sometimes dead (invented targets, absent people).
   - The proof was a script and a gate, never a person counting and reading.
+  - 30 Nov 2026, brief 59 walk: RPG seed 56001 turn 1 `origin:acolyte` failed `option-count` `got 5 want 4`. The origin row is five chips by design (four SRD backgrounds plus Quick start). After `settleOrigin`, `isSetupOption` / `setupOptionLabels` no longer listed that chip, so the walk's stale-pad check judged the setup row as a scene pad. Brief 60 fixes the one setup predicate so a settled setup chip stays setup; do not cap `originPad` to 4 and do not add another count layer.
 
 ### H2. Option quality and recognising clicks by phrase
 - **Attempts:**
@@ -285,3 +286,4 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 | 57 | H2, H7, H18 |
 | 58 | H16, H18 |
 | 59 | H9, H18 |
+| 60 | H1, H18 |
