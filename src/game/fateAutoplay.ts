@@ -97,6 +97,7 @@ import {
   resolveOpeningRegistrar,
   seedCoverAnswers,
   ensureStarterLookCharacter,
+  withOpeningPadChips,
 } from './openingEstablishment';
 
 import { applyCommittedNarrative, seedOpeningSceneFacts } from './sceneFacts';
@@ -820,14 +821,16 @@ export function stampOpening(state: GameState): GameState {
   const authoredChips = isAuthoredPyoaBook(state.campaignBibleId)
     ? spineChoiceLabels(ensurePyoaSpine(state))
     : null;
+  const labels = authoredChips ?? gm.offeredChoices ?? resolveOfferedChoices(withChoices);
   const next: GameState = {
     ...withChoices,
     turn: 1,
     sceneFacts: facts,
     log: [gm],
-    choices: authoredChips ?? gm.offeredChoices ?? resolveOfferedChoices(withChoices),
+    choices: labels,
   };
-  return next;
+  // Brief 57 — bind action ids onto the opening pad without four-slot reshape (keeps Search/Look).
+  return withOpeningPadChips(next, labels);
 }
 /** Extract quest unlocks from this turn by comparing quest arrays. */
 function extractQuestUnlocksFromTurn(prev: GameState, next: GameState): string[] {

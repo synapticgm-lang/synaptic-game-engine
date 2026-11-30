@@ -749,13 +749,32 @@ export function engineChips(state: GameState, storyProse = ''): EngineChip[] {
       const low = label.toLowerCase();
       if (seen.has(low)) continue;
       seen.add(low);
+      // Brief 57 — offer chips keep opening:accept / opening:refuse (not label:…).
+      let openingAction = '';
+      if (kind === 'opening') {
+        const offerChip = (state.openingEstablishment?.instance?.offerChips ?? []).find(
+          (c) => (c.label ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low,
+        );
+        if (offerChip?.kind === 'accept' || offerChip?.kind === 'refuse') {
+          openingAction = `opening:${offerChip.kind}`;
+        } else {
+          const pads = openingOfferPads(state);
+          if ((pads[0] ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low) {
+            openingAction = 'opening:accept';
+          } else if ((pads[1] ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low) {
+            openingAction = 'opening:refuse';
+          }
+        }
+      }
       // TT-H1 / free-input: bind by own action id (plan §4), not label-parsed intent.
       const action =
         kind === 'inspiration-reroll'
           ? `inspiration-reroll:${low}`
-          : entityId
-            ? `person:${entityId}:agenda`
-            : engineChipActionKey(label) || `label:${low}`;
+          : openingAction
+            ? openingAction
+            : entityId
+              ? `person:${entityId}:agenda`
+              : engineChipActionKey(label) || `label:${low}`;
       // VR1-a: CheckSpec from checkForAction (pure). Label stays the plain action (§4 chip contract).
       const check = kind === 'inspiration-reroll' ? null : checkForAction(state, parsePlayerIntent(label, state), label);
       // q45b-SLOT: category from the builder record. Exit/hub move. A journey step

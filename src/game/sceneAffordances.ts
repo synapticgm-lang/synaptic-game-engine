@@ -45,6 +45,7 @@ import { activeHereSpot, stepCloserChip } from './hereSpot';
 import { isSearchTargetEmpty, normalizeSearchTarget } from './searchContinuity';
 import { isRewardBox } from './rules/achievements';
 import { storyChipTargetsAreReal } from './completedEventPacket';
+import { systemStatusChip } from './systemHousing';
 
 function isRewardBoxItem(item: { id?: string; name?: string } | null | undefined): boolean {
   return isRewardBox(item as Parameters<typeof isRewardBox>[0]);
@@ -776,6 +777,40 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     });
   }
   const place = (state.currentLocation ?? '').trim();
+  const placeEntity = place ? `place:${place}` : '';
+  // Brief 57 — Look / Wait / Search (and LitRPG status) share this affordance source with the opening pad.
+  if (placeEntity) {
+    all.push({
+      label: 'Look around',
+      actionId: 'INTENT_LOOK_AROUND',
+      entityId: placeEntity,
+      slotKind: 'object',
+      salience: 49,
+      required: false,
+      check: dnd ? checkForAction(state, parsePlayerIntent('Look around', state), 'Look around') : undefined,
+    });
+    all.push({
+      label: 'Wait',
+      actionId: 'INTENT_WAIT',
+      entityId: placeEntity,
+      slotKind: 'object',
+      salience: 40,
+      required: false,
+      check: null,
+    });
+    if (litrpg) {
+      // Same owner as coverLookPads — housing label, STATUS verb, place target.
+      all.push({
+        label: systemStatusChip(state.systemHousing?.housing),
+        actionId: 'INTENT_STATUS',
+        entityId: placeEntity,
+        slotKind: 'object',
+        salience: 52,
+        required: false,
+        check: null,
+      });
+    }
+  }
   // T10N — one search chip: quest "Search {HERE} for signs" already covers the same action.
   // T10AR — once THIS place is on searchedEmpty (found nothing / already searched), do not
   // re-offer Search as a fresh chip (s9601 T158→T162 / Safehouse alley loops).
