@@ -47,7 +47,6 @@ import { openingRiteOwnChips, pinOpeningRiteChip } from './openingRite';
 import { openingChoiceCountOf, rewriteOpeningMarkup } from './openingWriterNotes';
 import { collectSceneAffordances } from './sceneAffordances';
 import { riteEntryForState } from './openingRiteFacts';
-import { inferIntent, PlayerIntent } from './intentEnums';
 const GENERIC_NAMES = /^(adventurer|survivor|unknown survivor|hero|wanderer|unknown)$/i;
 /**
  * Pack 12: Handle instant quick-response button clicks.
@@ -2646,8 +2645,32 @@ function liveCoverPads(state: GameState, pads: string[]): string[] {
 }
 
 /**
- * Brief 57 — bind opening pad labels to union action ids (affordance / offer / rite / intent).
+ * Brief 57 — one owner for opening offer / rite accept-refuse action ids (no label: fallback).
+ */
+export function openingOfferOrRiteActionId(state: GameState, label: string): string | null {
+  const low = (label ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  if (!low) return null;
+  const offer = (state.openingEstablishment?.instance?.offerChips ?? []).find(
+    (c) => (c.label ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low,
+  );
+  if (offer?.kind === 'accept' || offer?.kind === 'refuse') return `opening:${offer.kind}`;
+  const pads = openingOfferPads(state);
+  if ((pads[0] ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low) return 'opening:accept';
+  if ((pads[1] ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low) return 'opening:refuse';
+  const rite = riteEntryForState(state);
+  if (rite?.acceptChip && rite.acceptChip.replace(/\s+/g, ' ').trim().toLowerCase() === low) {
+    return 'opening:accept';
+  }
+  if (rite?.refuseChip && rite.refuseChip.replace(/\s+/g, ' ').trim().toLowerCase() === low) {
+    return 'opening:refuse';
+  }
+  return null;
+}
+
+/**
+ * Brief 57 — bind opening pad labels to union action ids (affordance / offer / rite only).
  * Does not reshape the pad through four-slot (that would swap Search for travel).
+ * Unbound labels stay on choices but get no chip (brief 55 loud-fail if picked) — no phrase infer / label: stamp.
  */
 export function withOpeningPadChips(state: GameState, labels?: string[]): GameState {
   const choices = (labels?.length ? labels : state.choices ?? [])
@@ -2659,9 +2682,6 @@ export function withOpeningPadChips(state: GameState, labels?: string[]): GameSt
   const affByLabel = new Map(
     collectSceneAffordances(state).map((a) => [a.label.trim().toLowerCase(), a]),
   );
-  const offerChips = state.openingEstablishment?.instance?.offerChips ?? [];
-  const offerPads = openingOfferPads(state);
-  const rite = riteEntryForState(state);
   const chips: NonNullable<NonNullable<GameState['offeredPad']>['chips']> = [];
   for (const label of choices) {
     const low = label.toLowerCase();
@@ -2677,38 +2697,10 @@ export function withOpeningPadChips(state: GameState, labels?: string[]): GameSt
       });
       continue;
     }
-    const offer = offerChips.find(
-      (c) => (c.label ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low,
-    );
-    if (offer?.kind === 'accept' || offer?.kind === 'refuse') {
-      chips.push({ label, actionId: `opening:${offer.kind}`, kind: 'opening' });
-      continue;
+    const openingAction = openingOfferOrRiteActionId(state, label);
+    if (openingAction) {
+      chips.push({ label, actionId: openingAction, kind: 'opening' });
     }
-    if ((offerPads[0] ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low) {
-      chips.push({ label, actionId: 'opening:accept', kind: 'opening' });
-      continue;
-    }
-    if ((offerPads[1] ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low) {
-      chips.push({ label, actionId: 'opening:refuse', kind: 'opening' });
-      continue;
-    }
-    if (rite?.acceptChip && rite.acceptChip.replace(/\s+/g, ' ').trim().toLowerCase() === low) {
-      chips.push({ label, actionId: 'opening:accept', kind: 'opening' });
-      continue;
-    }
-    if (rite?.refuseChip && rite.refuseChip.replace(/\s+/g, ' ').trim().toLowerCase() === low) {
-      chips.push({ label, actionId: 'opening:refuse', kind: 'opening' });
-      continue;
-    }
-    const intent = inferIntent(label);
-    if (intent && intent !== PlayerIntent.INTENT_OTHER) {
-      const place = (state.currentLocation ?? '').trim();
-      const entityId = place ? `place:${place}` : undefined;
-      chips.push({ label, actionId: intent, entityId, kind: 'compiled' });
-      continue;
-    }
-    // Last resort — still stamp a chip so the pad is not empty; brief 55 loud-fail catches bad ids.
-    chips.push({ label, actionId: `label:${low}`, kind: 'compiled' });
   }
   return {
     ...state,

@@ -33,7 +33,7 @@ import { enumerateLegalEdges as enumerateGraphEdges, edgesToChoiceLabels as grap
 import { PlayerIntent, inferIntent } from './intentEnums';
 import { compileChoices } from './choiceCompiler';
 import { dungeonCardChoices } from './dungeonCard';
-import { openingOfferPads } from './openingEstablishment';
+import { openingOfferOrRiteActionId, openingOfferPads } from './openingEstablishment';
 import { storyRpgDecisionChip } from './storyRpgProgress';
 import { tabletopStepChip } from './tabletopQuestProgress';
 import { shopChips } from './shopChips';
@@ -749,23 +749,8 @@ export function engineChips(state: GameState, storyProse = ''): EngineChip[] {
       const low = label.toLowerCase();
       if (seen.has(low)) continue;
       seen.add(low);
-      // Brief 57 — offer chips keep opening:accept / opening:refuse (not label:…).
-      let openingAction = '';
-      if (kind === 'opening') {
-        const offerChip = (state.openingEstablishment?.instance?.offerChips ?? []).find(
-          (c) => (c.label ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low,
-        );
-        if (offerChip?.kind === 'accept' || offerChip?.kind === 'refuse') {
-          openingAction = `opening:${offerChip.kind}`;
-        } else {
-          const pads = openingOfferPads(state);
-          if ((pads[0] ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low) {
-            openingAction = 'opening:accept';
-          } else if ((pads[1] ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low) {
-            openingAction = 'opening:refuse';
-          }
-        }
-      }
+      // Brief 57 — opening offer/rite ids from openingOfferOrRiteActionId (one source).
+      const openingAction = kind === 'opening' ? openingOfferOrRiteActionId(state, label) : null;
       // TT-H1 / free-input: bind by own action id (plan §4), not label-parsed intent.
       const action =
         kind === 'inspiration-reroll'
