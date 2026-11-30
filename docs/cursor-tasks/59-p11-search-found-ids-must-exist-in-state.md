@@ -9,6 +9,8 @@ Read `docs/cursor-tasks/00-README.md`, `docs/cursor-tasks/CODING.md`, `docs/curs
 
 Method: follow CODING.md (house rules for Cursor, root cause first, test first, verify before "done", one source and no duplication). Check DUPLICATION.md for the copies this brief removes.
 
+**Root-cause review (John 30 Nov 17:19):** The fix must be at the source of the fault, not a patch. Name the root cause in one line; show the diff changes the source of the fault (not a downstream guard, special case for the fixture seed, try/catch, fallback, phrase list, regex scrub, or weakened invariant/test); confirm no duplicate source was added; and confirm no earlier failed fix from HISTORY.md is repeated. A patch-style fix is REVIEW: STOP / STATUS: STOP with the reason.
+
 ## Goal
 
 When Search commits a find, every id in `factSheet.searchFound` / `sceneFacts.searchFoundIds` is an id that `targetIdExistsInState` accepts on the post-commit state. Either the commit adds that found kit to state through the existing inventory (or loose-item) path under the same id, or Search only stamps ids that are already in state (including found-nothing). A writer may only bind those ids, as brief 51 already requires.

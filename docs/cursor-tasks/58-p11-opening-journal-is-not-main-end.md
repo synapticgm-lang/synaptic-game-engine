@@ -9,6 +9,8 @@ Read `docs/cursor-tasks/00-README.md`, `docs/cursor-tasks/CODING.md`, `docs/curs
 
 Method: follow CODING.md (house rules for Cursor, root cause first, test first, verify before "done", one source and no duplication). Check DUPLICATION.md for the copies this brief removes.
 
+**Root-cause review (John 30 Nov 17:19):** The fix must be at the source of the fault, not a patch. Name the root cause in one line; show the diff changes the source of the fault (not a downstream guard, special case for the fixture seed, try/catch, fallback, phrase list, regex scrub, or weakened invariant/test); confirm no duplicate source was added; and confirm no earlier failed fix from HISTORY.md is repeated. A patch-style fix is REVIEW: STOP / STATUS: STOP with the reason.
+
 ## Goal
 
 Finishing the opening journal (Get bearings / `opening-live-journal`) is not the story's main quest ending. `mainQuestEndPrompt` stays null, `playPhase` stays live, and ending gates do not open just because that journal completed. The player can keep playing in the open world.
