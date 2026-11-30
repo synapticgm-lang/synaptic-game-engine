@@ -163,13 +163,19 @@ export function ensureNpcAgenda(
     seed: src?.seed,
   });
   const keptGoal = memory.goal;
+  const roleKey = src?.role ?? memory.roleHint ?? memory.sheet?.job ?? 'informant';
+  const templateTopic =
+    roleKey in ROLE_AGENDA_TEMPLATES
+      ? ROLE_AGENDA_TEMPLATES[roleKey as AgendaTemplateRole].topic
+      : '';
   const goal =
     staleCompanion || !keptGoal
       ? fresh.goal
       : {
           ...keptGoal,
-          // Fill missing topic from the role template; never overwrite a set topic or re-strip motive.
-          topic: (keptGoal.topic ?? '').trim() || fresh.goal.topic,
+          // Backfill topic from the role template only. Never promote engine target / bindTarget
+          // (old saves may still hold want-sentence targets like "the job they need done").
+          topic: (keptGoal.topic ?? '').trim() || templateTopic || (fresh.goal.topic ?? '').trim(),
         };
   return {
     ...memory,
@@ -690,13 +696,13 @@ export function seedBibleNpcRoster(state: GameState, bible: CampaignBible | unde
     map.set(key, row);
   }
   // Fill agenda on any prior roster row that still lacks fields (set-once; never overwrite).
+  // Do not pass goal.target as bindTarget — that promoted want-sentence targets into topic (brief 53).
   for (const [key, m] of map) {
     map.set(
       key,
       ensureNpcAgenda(m, {
         role: m.roleHint ?? 'informant',
         disposition: m.disposition,
-        bindTarget: m.goal?.target,
       }),
     );
   }

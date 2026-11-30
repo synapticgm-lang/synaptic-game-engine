@@ -3,10 +3,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
-import { agendaFromRole } from './npcMemory';
+import { agendaFromRole, ensureNpcAgenda, seedBibleNpcRoster } from './npcMemory';
 import { npcChipWant } from './openThreadUtils';
 import { collectSceneAffordances } from './sceneAffordances';
 import type { GameState, NpcMemory } from './types';
+import { getCampaignBibleById } from '@/data/campaigns';
 
 function memory(partial: Partial<NpcMemory> & Pick<NpcMemory, 'npcName'>): NpcMemory {
   return {
@@ -54,6 +55,56 @@ describe('brief 53 Ask chips use agenda topic', () => {
     expect(npcChipWant({ npcName: 'Hobb', goal: informant.goal } as NpcMemory)).toBe(
       informant.goal.topic,
     );
+  });
+
+  it('ensureNpcAgenda backfills topic from the role template, not an old want-sentence target', () => {
+    const stale = memory({
+      npcName: 'Edda Cinder',
+      roleHint: 'quest-patron',
+      goal: { motivation: 'Protection', target: 'the job they need done' },
+      need: 'someone to take the job',
+      offer: 'a paid job',
+      attitude: 'indifferent',
+      traits: ['urgent', 'direct'],
+      speechRegister: 'plain-orders',
+    });
+    // Roster fill used to pass goal.target as bindTarget, which copied the want sentence into topic.
+    const filled = ensureNpcAgenda(stale, {
+      role: 'quest-patron',
+      disposition: 'friendly',
+      bindTarget: stale.goal!.target,
+    });
+    expect(filled.goal?.topic).toBe('their job');
+    expect(filled.goal?.topic).not.toMatch(/the job they need done/i);
+    expect(npcChipWant(filled)).toBe('their job');
+  });
+
+  it('seedBibleNpcRoster does not promote prior want-sentence targets into topic', () => {
+    const bible = getCampaignBibleById('cursed-keep');
+    let state = createInitialState(undefined, 'dnd') as GameState;
+    state = {
+      ...state,
+      engineMode: 'dnd',
+      campaignBibleId: 'cursed-keep',
+      npcMemories: [
+        memory({
+          npcName: 'Father Aldous',
+          roleHint: 'informant',
+          goal: { motivation: 'Knowledge', target: 'a secret worth selling' },
+          need: 'a buyer who pays',
+          offer: 'a tip for coin or favour',
+          attitude: 'indifferent',
+          traits: ['wary', 'curious'],
+          speechRegister: 'low-voice',
+          motiveLines: ['I only want this town to sleep easy again, myself included'],
+        }),
+      ],
+    };
+    state = seedBibleNpcRoster(state, bible);
+    const aldous = state.npcMemories!.find((m) => /Aldous/i.test(m.npcName))!;
+    expect(aldous.goal?.topic).toBeTruthy();
+    expect(aldous.goal?.topic).not.toMatch(/secret worth selling|sleep easy|I only want/i);
+    expect(npcChipWant(aldous)).not.toMatch(/secret worth selling|sleep easy|I only want/i);
   });
 
   it('Ask affordance is Ask {name} about {topic} from the agenda field', () => {
