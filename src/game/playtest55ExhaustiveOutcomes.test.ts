@@ -152,7 +152,7 @@ function rpgScene(): GameState {
         name: 'Health Tonic',
         quantity: 1,
         itemType: 'consumable',
-        rarity: 'common',
+        rarity: 'Common',
       },
     ],
     quests: [],
@@ -220,18 +220,33 @@ describe('brief 55 exhaustive outcomes fail loud', () => {
     expect(verbFromActionId(null)).toBeNull();
   });
 
-  it('resolveOutcome is never unchanged for every EngineVerb in all three modes', () => {
+  it('resolveOutcome is never unchanged for every EngineVerb in all three modes (via resolveTurn)', async () => {
+    const { enableAutoplayTestLab } = await import('./testLab');
+    enableAutoplayTestLab('free');
     for (const mode of ['litrpg', 'rpg', 'dnd'] as const) {
       let state = createInitialState(undefined, mode) as GameState;
       state = {
         ...state,
         currentLocation: 'Test Place',
+        turn: 1,
+        openingEstablishment: {
+          ...(state.openingEstablishment ?? {
+            complete: true,
+            pending: [],
+            answers: {},
+          }),
+          complete: true,
+          pending: [],
+          sceneWritten: true,
+          sceneProse: 'Test Place is quiet.',
+          answers: { name: 'Tester', where: 'Test Place' },
+        },
         character: {
           ...state.character,
           name: 'Tester',
           origin: 'quick-start' as unknown as typeof state.character.origin,
         },
-        sceneFacts: { ...emptySceneFacts(0), present: ['Vessa'] },
+        sceneFacts: { ...emptySceneFacts(1), present: ['Vessa'] },
         npcMemories: [
           {
             npcId: 'npc:Vessa',
@@ -240,7 +255,7 @@ describe('brief 55 exhaustive outcomes fail loud', () => {
             facts: [],
             introSpoken: true,
             relationshipStatus: 'stranger',
-            lastSeenTurn: 0,
+            lastSeenTurn: 1,
           },
         ],
         places: [{ id: 'hub-a', name: 'Salt Road Waystation' } as GameState['places'] extends (infer P)[] | undefined ? P : never],
@@ -250,7 +265,7 @@ describe('brief 55 exhaustive outcomes fail loud', () => {
             name: 'Health Tonic',
             quantity: 1,
             itemType: 'consumable',
-            rarity: 'common',
+            rarity: 'Common',
           },
         ],
         quests: [
@@ -290,9 +305,21 @@ describe('brief 55 exhaustive outcomes fail loud', () => {
         expect(packet.verb).toBe(verb);
         expect(String(packet.outcome)).not.toBe('unchanged');
         expect(String(resolveOutcome(labeled, verb, actionId))).not.toBe('unchanged');
+        expect(checkPacketInvariants(labeled, packet)).toBeNull();
         const facing = formatWriterFacingEvent(packet);
         expect(facing).not.toMatch(/Committed facts did not change/i);
         expect(facing).not.toMatch(/say that honestly in new words/i);
+
+        // Live path (H18): resolveTurn must keep the same packet honesty — bare dest/item targets included.
+        const settings = baseSettings(mode);
+        const host = createHeadlessTurnHost(labeled, settings, { dryRun: true });
+        await resolveTurn(host, actionId);
+        const after = host.stateRef.current ?? labeled;
+        const lastGm = [...(after.log ?? [])].reverse().find((e) => e.role === 'gm');
+        expect(lastGm?.content).not.toBe(PACKET_INVARIANT_RETRY_MESSAGE);
+        const livePacket = after.completedEvent ?? buildCompletedEventPacket(after, actionId);
+        expect(String(livePacket.outcome)).not.toBe('unchanged');
+        expect(formatWriterFacingEvent(livePacket)).not.toMatch(/Committed facts did not change/i);
       }
     }
   });
@@ -328,6 +355,11 @@ describe('brief 55 exhaustive outcomes fail loud', () => {
     expect(verbFromActionId(travelId)).toBe('traveled');
     expect(targetIdExistsInState(rpg, 'place:Salt Road Waystation')).toBe(true);
     expect(storyChipTargetsAreReal(rpg, travelId, 'Salt Road Waystation')).toBe(true);
+    // Live exit chips carry a bare dest entityId — packet invariant must not reject them.
+    const travelLabeled = withChip(rpg, travelId, 'Travel toward Salt Road Waystation', 'Salt Road Waystation');
+    const travelPacket = buildCompletedEventPacket(travelLabeled, travelId);
+    expect(travelPacket.targetIds?.some((id) => id === 'Salt Road Waystation' || id.startsWith('place:'))).toBe(true);
+    expect(checkPacketInvariants(travelLabeled, travelPacket)).toBeNull();
 
     const talkId = 'person:npc:Vessa:agenda';
     expect(verbFromActionId(talkId)).toBe('spoke');

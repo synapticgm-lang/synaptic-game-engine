@@ -57,7 +57,7 @@ describe('writer instruction never enters ENGINE RESULT content slot', () => {
       verb: 'inspected' as const,
       // Fixture outcome predates brief 55's closed EventOutcome; cast for formatWriterFacingEvent.
       outcome: 'found nothing new',
-    } as CompletedEventPacket;
+    } as unknown as CompletedEventPacket;
     const facing = formatWriterFacingEvent(packet);
     const subject = pcStorySubject(pcPov(packet.pc));
     const settled = writerEngineResult(engineResult, subject);

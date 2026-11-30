@@ -763,6 +763,21 @@ export function targetIdExistsInState(state: GameState, rawId: string): boolean 
   return false;
 }
 
+/**
+ * Brief 55 — a target id from a chip/packet is real in state.
+ * Travel/use chips often carry a bare dest or item name; accept place:/npc:/item: forms.
+ */
+export function targetIdIsRealInState(state: GameState, rawId: string): boolean {
+  const tid = (rawId ?? '').trim();
+  if (!tid) return false;
+  if (tid.includes(':')) return targetIdExistsInState(state, tid);
+  return (
+    targetIdExistsInState(state, `place:${tid}`)
+    || targetIdExistsInState(state, `npc:${tid}`)
+    || targetIdExistsInState(state, `item:${tid}`)
+  );
+}
+
 /** Brief 55 — chip may be offered only when the action id is a union verb and every target id exists. */
 export function storyChipTargetsAreReal(
   state: GameState,
@@ -782,18 +797,7 @@ export function storyChipTargetsAreReal(
     }
   }
   for (const tid of ids) {
-    if (!tid.includes(':')) {
-      // Bare token: accept when the place: or npc: form exists in state.
-      if (
-        targetIdExistsInState(state, `place:${tid}`)
-        || targetIdExistsInState(state, `npc:${tid}`)
-        || targetIdExistsInState(state, `item:${tid}`)
-      ) {
-        continue;
-      }
-      return false;
-    }
-    if (!targetIdExistsInState(state, tid)) return false;
+    if (!targetIdIsRealInState(state, tid)) return false;
   }
   return true;
 }
@@ -815,7 +819,8 @@ export function checkPacketInvariants(
     return { check: 'unknown-verb', actionId, turn };
   }
   for (const tid of packet.targetIds ?? []) {
-    if (!targetIdExistsInState(state, tid)) {
+    // Same bare-token rule as storyChipTargetsAreReal (exit chips use bare dest names).
+    if (!targetIdIsRealInState(state, tid)) {
       return { check: 'missing-target', actionId, turn, detail: tid };
     }
   }
