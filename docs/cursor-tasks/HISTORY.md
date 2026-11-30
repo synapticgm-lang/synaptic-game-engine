@@ -235,6 +235,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 - **Why it came back:** tests exercised helpers, not the live writer path, and every unlisted verb still fell into a catch-all default. Each fix added one more branch.
 - **Rule:** no catch-all outcome for a real pick (brief 55: typed verb union, exhaustive switch, chips need real targets, a broken packet fails loudly with a logged `packet-invariant` fault and no writer call). Every live failure becomes a fixture that fails before its fix, and a no-model random walk checks unrecorded paths (brief 56). Neither replaces the person-read live game.
 - **30 Nov 2026, brief 56 walk:** the loud fail worked as designed. LitRPG seed 56000 turn 1 "Search the area" had no action id because `openingEstablishment.ts` still offers cover labels (`coverLookPads`) beside the typed Search chip in `sceneAffordances.ts`. Do not weaken the invariant; fix the pad (brief 57). The same brief recorded the #98 opening journal (`opening-live-journal`, type main) being treated as the story main end; `finishedStoryQuest` already excluded the opening rite, not the journal (brief 58).
+- **30 Nov 2026, brief 57 walk:** the opening Search chip now has an action id, but seed 56000 turn 1 then failed `search-found` / `id-not-in-state:kit:jerkin`. `searchOutsideDungeon` adds `rollLoot` items to inventory under their own ids, then stamps `kitFoundId(name)` (`kit:jerkin`) on `searchFound` — a second id `targetIdExistsInState` does not see (it has no `kit:` inventory branch). Same split in `openSeededLootable`. Do not weaken the invariant or add a name list; make the stamped id the committed item id (brief 59). This is the same class as H9 / #93 `kit:longsword` not on the committed enum, and brief 51's found-ids stamp without a matching state record.
 
 ## Brief to ledger map
 
@@ -283,3 +284,4 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 | 56 | H4, H12, H18 |
 | 57 | H2, H7, H18 |
 | 58 | H16, H18 |
+| 59 | H9, H18 |
