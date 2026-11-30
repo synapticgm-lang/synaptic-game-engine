@@ -127,7 +127,7 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [x] **52** [XP awards stay on the system log; do not inject "You gain N XP." into the story](52-p11-xp-stays-on-the-system-log.md) — LONG40 root-cause, part F
 - [x] **53** [Ask chips use a player-facing topic from the agenda, not a raw want sentence](53-p11-ask-chips-use-a-player-facing-topic.md) — LONG40 root-cause, part G
 - [x] **54** [The live writer packet must not call a committed pick "unchanged"](54-p11-live-packet-must-not-say-unchanged.md) — Follow-up to 47 after batch #97 live FAIL
-- [ ] **55** [Every player action has its own outcome; a broken packet fails loudly, never "unchanged"](55-p11-exhaustive-outcomes-fail-loud.md) — Root-cause follow-up to 47 and 54 (after 54) — *gm-turn deploy: John's yes*
+- [x] **55** [Every player action has its own outcome; a broken packet fails loudly, never "unchanged"](55-p11-exhaustive-outcomes-fail-loud.md) — Root-cause follow-up to 47 and 54 (after 54) — *gm-turn deploy: John's yes*
 - [ ] **56** [Random-walk engine tests: hundreds of seeded games, no model calls, invariants every turn](56-p11-random-walk-engine-invariants.md) — Root-cause testing (after 55)
 
 - [x] **18** [Delete count-based forced events](18-p4-remove-turn-timers.md) — Phase 4, part A

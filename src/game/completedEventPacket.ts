@@ -98,6 +98,24 @@ import {
   openingRiteRefuseWriterFact,
   openingRiteWriterOffer,
 } from './openingRiteFacts';
+/**
+ * Brief 55 — closed verb union from legal action ids (not a free string / "acted" default).
+ * Keep next to EventOutcome; do not add a second verb module.
+ */
+export type EngineVerb =
+  | 'chose'
+  | 'spoke'
+  | 'traveled'
+  | 'inspected'
+  | 'used'
+  | 'read'
+  | 'attacked'
+  | 'fled'
+  | 'parleyed'
+  | 'left'
+  | 'waited'
+  | 'looted';
+
 export type EventOutcome =
   | 'killed'
   | 'bloodied'
@@ -118,10 +136,23 @@ export type EventOutcome =
   | 'fight opened'
   | 'blocked'
   | 'slipped away'
-  | 'unchanged'
   | 'resolved'
   /** Brief 54 — origin / Quick start committed a background; not a no-op. */
   | 'chose';
+
+/** Brief 55 — which packet invariant failed (typed; never prose-matched). */
+export type PacketInvariantCheck =
+  | 'missing-action-id'
+  | 'unknown-verb'
+  | 'missing-target'
+  | 'noop-outcome';
+
+export type PacketInvariantFailure = {
+  check: PacketInvariantCheck;
+  actionId?: string;
+  turn: number;
+  detail?: string;
+};
 export interface CompletedEventPacket {
   turn: number;
   actor: string;
@@ -357,12 +388,13 @@ function lastPlayerAction(state: GameState, playerInput?: string): string {
 export const TABLETOP_BEAT_WORDS = 100;
 
 /**
- * Brief 14 — map a legal engine action id to the packet's past-tense verb slot.
+ * Brief 14 / 55 — map a legal engine action id to the closed EngineVerb union.
+ * Unknown kinds are null (invalid), never a catch-all "acted".
  * No English phrase scan of the player's line.
  */
-export function verbFromActionId(actionId: string | null | undefined): string {
+export function verbFromActionId(actionId: string | null | undefined): EngineVerb | null {
   const id = (actionId ?? '').trim();
-  if (!id) return 'acted';
+  if (!id) return null;
   if (id === 'opening:accept' || id === 'opening:refuse') return 'spoke';
   const head = (id.split('|')[0] ?? id).trim();
   const parts = head.split(':').map((p) => p.trim()).filter(Boolean);
@@ -374,12 +406,14 @@ export function verbFromActionId(actionId: string | null | undefined): string {
     if (tail === 'talk' || tail === 'agenda' || tail === 'insight' || tail === 'press' || tail === 'trade') {
       return 'spoke';
     }
+    return null;
   }
   if (kind === 'exit' || kind === 'journey' || kind === 'travel') return 'traveled';
   if (kind === 'object' || kind === 'item' || kind === 'prop') {
     if (tail === 'search' || tail === 'loot') return 'inspected';
     if (tail === 'use') return 'used';
     if (tail === 'inspect' || tail === 'examine' || tail === 'read') return 'inspected';
+    return null;
   }
   if (kind === 'quest-route') {
     // Route id segment …-sign is a rumour/sign read (not a place search).
@@ -389,6 +423,7 @@ export function verbFromActionId(actionId: string | null | undefined): string {
     if (/-place$/i.test(tail) || /-object$/i.test(tail)) return 'inspected';
     if (/-person$/i.test(tail) || /-standing$/i.test(tail) || /-contact$/i.test(tail)) return 'spoke';
     if (/-study$/i.test(tail) || /-system$/i.test(tail) || /-skill$/i.test(tail)) return 'read';
+    return null;
   }
   if (kind === 'sign') return 'read';
   if (kind === 'INTENT_ATTACK' || kind === 'fight' || kind === 'first-fight') return 'attacked';
@@ -439,9 +474,14 @@ export function verbFromActionId(actionId: string | null | undefined): string {
     return 'inspected';
   }
   if (kind === 'INTENT_WAIT' || kind === 'INTENT_REST') return 'waited';
+  if (kind === 'INTENT_LOOT') return 'looted';
   if (kind === 'dying' && id.includes('potion')) return 'used';
-  if (kind === 'label') return 'acted';
-  return 'acted';
+  // Typed journey onward ids (brief 91) — not a catch-all for every label:.
+  if (kind === 'label') {
+    if (tail === 'walk on' || tail === 'travel on' || tail === 'press on') return 'traveled';
+    return null;
+  }
+  return null;
 }
 
 /**
@@ -497,7 +537,7 @@ export function resolveItemIdFromState(state: GameState, input: string): string 
 }
 
 /** Packet / loiter helper: verb from the resolved action id (hall-talk lines stay spoken via isHallTalkPlayerLine). */
-export function resolveVerbFromState(state: GameState, input: string): string {
+export function resolveVerbFromState(state: GameState, input: string): EngineVerb | null {
   const actionId = resolveActionIdFromState(state, input);
   if (actionId) return verbFromActionId(actionId);
   const t = (input ?? '').replace(/\s+/g, ' ').trim();
@@ -509,7 +549,7 @@ export function resolveVerbFromState(state: GameState, input: string): string {
   ) {
     return 'spoke';
   }
-  return 'acted';
+  return null;
 }
 const INTENT_REMAINDER =
   /^(?:what is going on|a direct question|what they want|what they wanted|with what you are holding|what you are holding|the surroundings|the immediate surroundings|around|the exit|leverage|for leverage|it|them|this|that)$/i;
@@ -643,6 +683,149 @@ function extractTargetIds(state: GameState, input: string, actionId?: string): s
   }
   return ids;
 }
+
+/**
+ * Brief 55 — whether a bound target id exists in the current ledger (typed id check, not prose).
+ * Used by chip offer and packet invariants.
+ */
+export function targetIdExistsInState(state: GameState, rawId: string): boolean {
+  const id = (rawId ?? '').trim();
+  if (!id) return false;
+  if (id.startsWith('origin:')) {
+    // Origin chips name the background being offered or just committed — id alone is the target.
+    return id.slice('origin:'.length).trim().length > 0;
+  }
+  if (id.startsWith('npc:')) {
+    const name = id.slice(4).trim();
+    if ((state.npcMemories ?? []).some((m) => m.npcId === id || (m.npcName ?? '').trim() === name)) {
+      return true;
+    }
+    return livingLedgerPeople(state).some((n) => n === name || n.toLowerCase() === name.toLowerCase());
+  }
+  if (id.startsWith('foe:')) {
+    const name = id.slice(4).trim().toLowerCase();
+    const enc = (state.activeEncounter?.name ?? '').trim().toLowerCase();
+    return !!name && enc === name;
+  }
+  if (id.startsWith('place:')) {
+    const place = id.slice(6).trim();
+    if (!place) return false;
+    const here = (state.currentLocation ?? '').trim();
+    if (here && (here === place || here.toLowerCase() === place.toLowerCase()
+      || here.toLowerCase().includes(place.toLowerCase())
+      || place.toLowerCase().includes(here.toLowerCase()))) {
+      return true;
+    }
+    if ((state.places ?? []).some((p) => p.id === place || p.id === id || p.name === place
+      || (p.name ?? '').toLowerCase() === place.toLowerCase())) {
+      return true;
+    }
+    const exits = state.locationSheet?.exits ?? [];
+    if (exits.some((ex) => {
+      const dest = (ex.label ?? '').trim();
+      return dest === place || dest.toLowerCase() === place.toLowerCase();
+    })) {
+      return true;
+    }
+    // Hub keys / names from the bible travel graph (exit chips use these as Dest).
+    if (matchHub(hubsForBibleId(state.campaignBibleId), place)) return true;
+    return false;
+  }
+  if (id.startsWith('sign:')) {
+    for (const q of state.quests ?? []) {
+      for (const o of q.objectives ?? []) {
+        for (const r of o.routes ?? []) {
+          if ((r.entityId ?? '') === id) return true;
+        }
+      }
+    }
+    return false;
+  }
+  if (id.startsWith('object:') || id.startsWith('prop:') || id.startsWith('item:')) {
+    const rest = id.slice(id.indexOf(':') + 1).trim();
+    if (!rest) return false;
+    if ((state.inventory ?? []).some((it) => it.id === id || it.id === rest || (it.name ?? '') === rest)) {
+      return true;
+    }
+    const props = state.sceneFacts?.props ?? [];
+    if (props.some((p) => p === rest || p.toLowerCase() === rest.toLowerCase())) return true;
+    const here = (state.currentLocation ?? '').trim();
+    if (rest.startsWith('place:')) {
+      return targetIdExistsInState(state, rest);
+    }
+    if (here && (rest === here || rest.toLowerCase() === here.toLowerCase()
+      || rest === `place:${here}`)) {
+      return true;
+    }
+    return targetIdExistsInState(state, rest.startsWith('place:') ? rest : `place:${rest}`);
+  }
+  if (id.startsWith('quest:')) return false;
+  return false;
+}
+
+/** Brief 55 — chip may be offered only when the action id is a union verb and every target id exists. */
+export function storyChipTargetsAreReal(
+  state: GameState,
+  actionId: string | null | undefined,
+  entityId?: string | null,
+): boolean {
+  const id = (actionId ?? '').trim();
+  if (!id || !verbFromActionId(id)) return false;
+  const ids = extractTargetIds(state, id, id);
+  if (entityId?.trim()) {
+    const e = entityId.trim();
+    if (!ids.includes(e)) ids.push(e);
+    // Exit / travel chips often carry a bare dest name; normalise to place:.
+    if (!e.includes(':')) {
+      const asPlace = `place:${e}`;
+      if (!ids.includes(asPlace)) ids.push(asPlace);
+    }
+  }
+  for (const tid of ids) {
+    if (!tid.includes(':')) {
+      // Bare token: accept when the place: or npc: form exists in state.
+      if (
+        targetIdExistsInState(state, `place:${tid}`)
+        || targetIdExistsInState(state, `npc:${tid}`)
+        || targetIdExistsInState(state, `item:${tid}`)
+      ) {
+        continue;
+      }
+      return false;
+    }
+    if (!targetIdExistsInState(state, tid)) return false;
+  }
+  return true;
+}
+
+/**
+ * Brief 55 — typed packet checks before any writer call. Null means the packet is honest to narrate.
+ */
+export function checkPacketInvariants(
+  state: GameState,
+  packet: CompletedEventPacket,
+): PacketInvariantFailure | null {
+  const turn = packet.turn ?? state.turn ?? 0;
+  const actionId = (packet.actionId ?? '').trim();
+  if (!actionId) {
+    return { check: 'missing-action-id', turn };
+  }
+  const verb = verbFromActionId(actionId);
+  if (!verb) {
+    return { check: 'unknown-verb', actionId, turn };
+  }
+  for (const tid of packet.targetIds ?? []) {
+    if (!targetIdExistsInState(state, tid)) {
+      return { check: 'missing-target', actionId, turn, detail: tid };
+    }
+  }
+  // No catch-all no-op for a real pick (unchanged removed from EventOutcome).
+  if ((packet.outcome as string) === 'unchanged') {
+    return { check: 'noop-outcome', actionId, turn };
+  }
+  return null;
+}
+
 /** 29z9k — reading level and the two content switches, read from Kid Mode / cursing / violence settings. */
 export type ReaderFlags = {
   level: ReadingLevel;
@@ -1084,13 +1267,16 @@ export function formatRefEnumForWriter(refs: LedgerRef[]): string {
     ...refs.map((r) => `${r.tok}  ${r.id}  ${r.klass}  "${r.display}"${r.note ? `  (${r.note})` : ''}`),
   ].join('\n');
 }
-function isCombatVerb(verb: string): boolean {
+function isCombatVerb(verb: EngineVerb): boolean {
   return verb === 'attacked' || verb === 'fled' || verb === 'parleyed';
 }
-/** Brief 54 — export so live-packet tests can assert outcome without a second helper. */
+/**
+ * Brief 54 / 55 — exhaustive outcome from EngineVerb. No default / trailing "unchanged".
+ * Adding a verb without a case must fail npm run typecheck (never check).
+ */
 export function resolveOutcome(
   state: GameState,
-  verb: string,
+  verb: EngineVerb,
   playerInput: string,
   travel?: PacketBuildExtras['travel']
 ): EventOutcome {
@@ -1109,8 +1295,8 @@ export function resolveOutcome(
   const enc = state.activeEncounter;
   if (enc && isCombatVerb(verb) && typeof enc.hp === 'number' && enc.maxHp) {
     if (enc.hp <= 0) return 'killed';
-    if ((verb === 'fled' || /\bflee\b/i.test(playerInput)) && enc.caught) return 'caught';
-    if (verb === 'fled' || /\bflee\b/i.test(playerInput)) return 'fled';
+    if (verb === 'fled' && enc.caught) return 'caught';
+    if (verb === 'fled') return 'fled';
     if (verb === 'attacked') {
       if (enc.hp < enc.maxHp * 0.5) return 'bloodied';
       return 'hit';
@@ -1127,21 +1313,39 @@ export function resolveOutcome(
     if (settled.outcome === 'parleyResolved') return 'spoke';
     return 'defeated';
   }
-  if (verb === 'fled') return 'fled';
-  if (verb === 'spoke' || verb === 'parleyed') {
-    if (justKilled && livingLedgerPeople(state).length === 0) return 'resolved';
-    return 'spoke';
+  // A foe is 'spawned' only on the turn it goes live; still honour the player's verb below.
+  if (enc && !justKilled && enc.startedTurn === state.turn && isCombatVerb(verb)) {
+    return 'spawned';
   }
-  if (verb === 'left') return 'left';
-  if (verb === 'looted') return 'looted';
-  if (verb === 'inspected') return 'inspected';
-  if (verb === 'used') return 'used';
-  if (verb === 'waited') return 'waited';
-  // Brief 54 — origin / Quick start committed a background; do not tell the writer "unchanged".
-  if (verb === 'chose') return 'chose';
-  // A foe is 'spawned' only on the turn it goes live; a pending foe is still building and the outcome is the player's own.
-  if (enc && !justKilled && enc.startedTurn === state.turn) return 'spawned';
-  return 'unchanged';
+  switch (verb) {
+    case 'attacked':
+      return enc ? 'hit' : 'missed';
+    case 'fled':
+      return 'fled';
+    case 'parleyed':
+    case 'spoke':
+      if (justKilled && livingLedgerPeople(state).length === 0) return 'resolved';
+      return 'spoke';
+    case 'left':
+      return 'left';
+    case 'traveled':
+      return 'set out';
+    case 'looted':
+      return 'looted';
+    case 'inspected':
+    case 'read':
+      return 'inspected';
+    case 'used':
+      return 'used';
+    case 'waited':
+      return 'waited';
+    case 'chose':
+      return 'chose';
+    default: {
+      const _exhaustive: never = verb;
+      return _exhaustive;
+    }
+  }
 }
 function rhythmBeats(state: GameState): string[] {
   const tail = selectRecentLogForContext(state, Math.max(WRITER_RHYTHM_WINDOW * 4, 8));
@@ -1269,7 +1473,10 @@ export function buildCompletedEventPacket(
     && !!kill.remains
     && kill.turn === state.turn
     && !state.activeEncounter;
-  const outcome = resolveOutcome(state, verb, action, extras?.travel);
+  // Brief 55 — only resolve when the verb is in the union; invalid packets fail loudly before the writer.
+  const outcome = verb
+    ? resolveOutcome(state, verb, action, extras?.travel)
+    : 'blocked';
   const witnesses = presentNpcRecords(state)
     .map((r) => r.npcName)
     .filter((n) => !matchesLastKillName(n, kill));
@@ -1337,7 +1544,7 @@ export function buildCompletedEventPacket(
     pc: { name: state.character?.name ?? null, gender: state.character?.gender ?? null },
     actionId,
     ...(targetIds.length ? { targetIds } : {}),
-    verb,
+    verb: verb ?? '',
     target,
     outcome,
     ...(priorGm?.id
@@ -1675,11 +1882,7 @@ export function formatWriterFacingEvent(
       `ALREADY SHOWN STORY: ${packet.alreadyShownStoryTurnId}${t} — do not reprint that bubble as this beat.`,
     );
   }
-  if (packet.outcome === 'unchanged') {
-    lines.push(
-      'Committed facts did not change this turn — say that honestly in new words; do not paste the previous beat.',
-    );
-  }
+  // Brief 55 — never tell the writer a real pick was a no-op (catch-all outcome instruction removed).
   // Content slot only — settled fact. "Already shown / write consequence" lives on PLAYER/ACTION
   // below. Do not glue those instructions into this line (live salt-road T4 echoed them as story).
   if (packet.engineResult) {

@@ -49,7 +49,13 @@ export function isFireworksServedProvider(provider: string | null | undefined): 
 }
 
 /** Raw writer reply problems, logged per turn for training (never a reason to fail the turn). */
-export type WriterRawIssue = 'empty' | 'reasoning-only' | 'cut-off' | 'fireworks-served';
+export type WriterRawIssue =
+  | 'empty'
+  | 'reasoning-only'
+  | 'cut-off'
+  | 'fireworks-served'
+  /** Brief 55 — packet failed typed invariants; no writer call. */
+  | 'packet-invariant';
 
 /** Appended to the system prompt on the single re-ask after an empty / cut-off reply. */
 export const NO_REASONING_HINT =
