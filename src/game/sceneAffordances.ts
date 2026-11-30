@@ -44,6 +44,7 @@ import { choiceCountLimitOf } from './rules/houseRules';
 import { activeHereSpot, stepCloserChip } from './hereSpot';
 import { isSearchTargetEmpty, normalizeSearchTarget } from './searchContinuity';
 import { isRewardBox } from './rules/achievements';
+import { storyChipTargetsAreReal } from './completedEventPacket';
 
 function isRewardBoxItem(item: { id?: string; name?: string } | null | undefined): boolean {
   return isRewardBox(item as Parameters<typeof isRewardBox>[0]);
@@ -569,33 +570,31 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     // T10AC — off-site quest placeId is folded into recordedTravelDestinations (same list as
     // exit chips + ghost gate). Do not invent a parallel place: entityId travel chip here.
   } else {
-    // Brief 54 — place-bound open step (bearings at placeId) is a look at that place, not quest:open-step:act.
+    // Brief 54 / 55 — place-bound open step is a look at that place; no quest:open-step:act without a real target.
     const placeBoundLabel = placeBoundOpenStepChip(state);
     const step =
       tabletopStepChip(state) ?? storyRpgDecisionChip(state) ?? placeBoundLabel;
     if (step) {
-      const place =
-        placeBoundLabel && step === placeBoundLabel
-          ? (() => {
-              const quest = mainSpineQuest(state);
-              const open = quest?.objectives?.find((o) => !o.completed && !o.optional);
-              return open ? placeIdForStep(open) : null;
-            })()
-          : null;
+      const quest = mainSpineQuest(state);
+      const open = quest?.objectives?.find((o) => !o.completed && !o.optional);
+      const place = open ? placeIdForStep(open) : null;
       const placeEntity =
         place
           ? (place.startsWith('place:') ? place : `place:${place}`)
           : null;
-      all.push({
-        label: step,
-        actionId: placeEntity ? 'INTENT_LOOK_AROUND' : 'quest:open-step:act',
-        entityId: placeEntity ?? 'quest:open-step',
-        slotKind: 'quest',
-        slotCategory: 'scene',
-        salience: 90,
-        required: true,
-        check: withModeCheck ? checkForAction(state, parsePlayerIntent(step, state), step) : undefined,
-      });
+      // Brief 55 — skip open steps that have no real place target; never offer quest:open-step:act.
+      if (placeEntity) {
+        all.push({
+          label: step,
+          actionId: 'INTENT_LOOK_AROUND',
+          entityId: placeEntity,
+          slotKind: 'quest',
+          slotCategory: 'scene',
+          salience: 90,
+          required: true,
+          check: withModeCheck ? checkForAction(state, parsePlayerIntent(step, state), step) : undefined,
+        });
+      }
     }
   }
   const merchant = merchantHere(state);
@@ -811,7 +810,8 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
       a.slotCategory = skill ? 'act' : 'talk';
     } else a.slotCategory = 'act';
   }
-  return all;
+  // Brief 55 — story chips need a union verb and real target ids (no filler; count stays via finalOptions).
+  return all.filter((a) => storyChipTargetsAreReal(state, a.actionId, a.entityId));
 }
 export const FREE_INPUT_SAY = 'Say something…';
 export const FREE_INPUT_DO = 'Do something else…';

@@ -53,8 +53,8 @@ function base(over: Partial<GameState> = {}): GameState {
 
 const emptyPacket = {
   turn: 186,
-  verb: 'acted',
-  outcome: 'unchanged',
+  verb: 'waited',
+  outcome: 'waited',
   location: 'Salt Road Waystation',
   playerAction: 'Look for an exit',
 } as CompletedEventPacket;

@@ -20,6 +20,7 @@ import {
   rewriteOpeningMarkup,
   STORYTELLER_RETRY_CHIP,
   STORYTELLER_RETRY_MESSAGE,
+  PACKET_INVARIANT_RETRY_MESSAGE,
 } from './openingWriterNotes';
 
 export { openingProseLeaksStructuredJson };
@@ -31,6 +32,7 @@ export {
   openingChoiceCount,
   STORYTELLER_RETRY_CHIP,
   STORYTELLER_RETRY_MESSAGE,
+  PACKET_INVARIANT_RETRY_MESSAGE,
 };
 
 function retryLogId(): string {
@@ -584,9 +586,10 @@ export type FailedStorytellerPage = {
  */
 export function buildFailedStorytellerPage(
   state: GameState,
-  opts?: { pendingAct?: string }
+  opts?: { pendingAct?: string; message?: string }
 ): FailedStorytellerPage {
   const pendingAct = (opts?.pendingAct ?? '').replace(/\s+/g, ' ').trim();
+  const message = (opts?.message ?? STORYTELLER_RETRY_MESSAGE).trim() || STORYTELLER_RETRY_MESSAGE;
   const storyMiss = !!pendingAct && state.openingEstablishment?.sceneWritten === true;
   const turn = state.turn ?? 0;
   const pads = [...failedOpeningPads];
@@ -614,11 +617,13 @@ export function buildFailedStorytellerPage(
     id: retryLogId(),
     turn: base.turn,
     role: 'gm',
-    content: STORYTELLER_RETRY_MESSAGE,
+    content: message,
     timestamp: Date.now(),
     systemLog: [],
   };
-  const prior = (base.log ?? []).filter((e) => e.content !== STORYTELLER_RETRY_MESSAGE);
+  const prior = (base.log ?? []).filter(
+    (e) => e.content !== STORYTELLER_RETRY_MESSAGE && e.content !== PACKET_INVARIANT_RETRY_MESSAGE,
+  );
   const stamped: GameState = {
     ...base,
     log: [...prior, gm],
@@ -627,7 +632,7 @@ export function buildFailedStorytellerPage(
   };
   return {
     state: storyMiss ? stamped : beginTabletopCreation(stamped),
-    prose: STORYTELLER_RETRY_MESSAGE,
+    prose: message,
     offeredChoices: pads,
   };
 }

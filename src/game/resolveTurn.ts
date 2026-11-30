@@ -116,6 +116,7 @@ import {
 } from './comicScriptAdapter';
 import {
   bookBodyAfterWriterMiss,
+  checkPacketInvariants,
   handedRefs,
   isDroughtStubProse,
   isLastGmReprint,
@@ -209,6 +210,7 @@ import {
   drainWriterRawIssues,
   drainWriterUsage,
   gmProxyHost,
+  noteWriterRawIssue,
 } from './gmProxy';
 import {
   canSoftOffer,
@@ -263,6 +265,7 @@ import {
   isBlankOpeningProse,
   isStorytellerRetryChip,
   openingProseLeaksStructuredJson,
+  PACKET_INVARIANT_RETRY_MESSAGE,
   STORYTELLER_RETRY_MESSAGE,
   writeLiveOpening,
 } from './liveOpening';
@@ -1164,7 +1167,9 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
       const cleared: GameState = {
         ...current,
         pendingWriterRetry: null,
-        log: (current.log ?? []).filter((e) => e.content !== STORYTELLER_RETRY_MESSAGE),
+        log: (current.log ?? []).filter(
+          (e) => e.content !== STORYTELLER_RETRY_MESSAGE && e.content !== PACKET_INVARIANT_RETRY_MESSAGE,
+        ),
       };
       stateRef.current = cleared;
       setState(cleared);
@@ -2204,6 +2209,30 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       let harvestedPeople: string[] = [];
       drainWriterRawIssues();
       drainWriterUsage();
+      // Brief 55 — before writerRequest / callGm (and before Silent skip): broken packets fail loudly.
+      // Same check in runner / dev / production — no environment switch, no silent fallback.
+      if (!authoredBook) {
+        const invariant = checkPacketInvariants(liveCurrent, preparedEvent.packet);
+        if (invariant) {
+          noteWriterRawIssue('packet-invariant');
+          debugLogger.record('WARN', 'packet-invariant', {
+            check: invariant.check,
+            actionId: invariant.actionId ?? null,
+            turn: invariant.turn,
+            detail: invariant.detail ?? null,
+          });
+          refundSpentTextTurn();
+          const page = buildFailedStorytellerPage(stateAtTurnStart, {
+            pendingAct: sanitizedInput,
+            message: PACKET_INVARIANT_RETRY_MESSAGE,
+          });
+          stateRef.current = page.state;
+          setState(page.state);
+          void persist(page.state);
+          setRestoreDraft(null);
+          return;
+        }
+      }
       try {
         result =
           authoredBook

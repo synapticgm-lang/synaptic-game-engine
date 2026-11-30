@@ -153,7 +153,7 @@ describe('brief 54 live packet must not say unchanged', () => {
     expect(packet.outcome).not.toBe('unchanged');
     const facing = formatWriterFacingEvent(packet);
     expect(facing).toMatch(new RegExp(`ACTION ID:\\s*${originId}`));
-    expect(facing).not.toContain('Committed facts did not change this turn');
+    expect(facing).not.toMatch(/Committed facts did not change/i);
   });
 
   it('#97 LitRPG T5 Get bearings: look/inspect verb + place target, not unchanged talk', () => {
@@ -165,8 +165,8 @@ describe('brief 54 live packet must not say unchanged', () => {
     const verb = verbFromActionId(actionId);
     expect(verb).toBe('inspected');
     expect(verb).not.toBe('spoke');
-    expect(verb).not.toBe('acted');
-    expect(resolveOutcome(state, verb, label)).not.toBe('unchanged');
+    expect(verb).not.toBeNull();
+    expect(resolveOutcome(state, verb!, label)).not.toBe('unchanged');
 
     const packet = buildCompletedEventPacket(state, label);
     expect(packet.actionId).toBe(actionId);
@@ -174,7 +174,7 @@ describe('brief 54 live packet must not say unchanged', () => {
     expect(packet.outcome).not.toBe('unchanged');
     expect(packet.targetIds?.some((id) => id.toLowerCase().includes(place.toLowerCase()))).toBe(true);
     const facing = formatWriterFacingEvent(packet);
-    expect(facing).not.toContain('Committed facts did not change this turn');
+    expect(facing).not.toMatch(/Committed facts did not change/i);
     expect(facing).not.toMatch(/ACTION ID:\s*quest:open-step:act/);
   });
 });

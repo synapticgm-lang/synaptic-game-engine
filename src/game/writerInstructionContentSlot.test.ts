@@ -6,7 +6,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
-import { buildCompletedEventPacket, formatWriterFacingEvent } from './completedEventPacket';
+import {
+  buildCompletedEventPacket,
+  formatWriterFacingEvent,
+  type CompletedEventPacket,
+} from './completedEventPacket';
 import { pcPov, pcStorySubject } from './narrativePov';
 import { writerEngineResult } from './travelJourney';
 import type { GameState } from './types';
@@ -51,8 +55,9 @@ describe('writer instruction never enters ENGINE RESULT content slot', () => {
       playerAction: act,
       location: 'Haskhaven Road',
       verb: 'inspected' as const,
+      // Fixture outcome predates brief 55's closed EventOutcome; cast for formatWriterFacingEvent.
       outcome: 'found nothing new',
-    };
+    } as CompletedEventPacket;
     const facing = formatWriterFacingEvent(packet);
     const subject = pcStorySubject(pcPov(packet.pc));
     const settled = writerEngineResult(engineResult, subject);
