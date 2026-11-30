@@ -98,6 +98,14 @@ No fix without a root-cause investigation first. A symptom fix is a failure. Fin
 
 **In this pack, tests are a sanity check only.** They never prove a fix (HISTORY.md H4). Real acceptance is a short live game on www.synapticgm.com or the PR's preview, where a person reads the prose of every checked turn and counts the options (4 in LitRPG and RPG, 3 in tabletop). Synapticgm or John runs it after review, and Cursor never does.
 
+## Live failures become fixtures first
+
+Every brief written for a live FAIL must:
+1. Add a fixture built from that live tape (state plus the picked chip) under `src/__tests__/replayBank/`.
+2. Show in the PR body that the fixture's test fails on the commit before the fix and passes after.
+
+Do not ship the fix without that red-then-green proof. The no-model random walk (`randomWalk.bank.ts`) is a free sanity net for unrecorded paths; it does not replace the person-read live game, and it must not call a model, retry, or loop until green (HISTORY.md H4, H12, H18).
+
 ## 3. Verify before you say "done"
 
 No claim of done, fixed or passing without fresh evidence from this session.
