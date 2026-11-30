@@ -126,7 +126,7 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [ ] **51** [Search commits what was found (or that nothing was); the writer may only bind those ids](51-p11-search-commits-found-ids.md) — LONG40 root-cause, part E (after 47)
 - [ ] **52** [XP awards stay on the system log; do not inject "You gain N XP." into the story](52-p11-xp-stays-on-the-system-log.md) — LONG40 root-cause, part F
 - [ ] **53** [Ask chips use a player-facing topic from the agenda, not a raw want sentence](53-p11-ask-chips-use-a-player-facing-topic.md) — LONG40 root-cause, part G
-- [ ] **54** [The live writer packet must not call a committed pick "unchanged"](54-p11-live-packet-must-not-say-unchanged.md) — Follow-up to 47 after batch #97 live FAIL
+- [x] **54** [The live writer packet must not call a committed pick "unchanged"](54-p11-live-packet-must-not-say-unchanged.md) — Follow-up to 47 after batch #97 live FAIL
 
 - [x] **18** [Delete count-based forced events](18-p4-remove-turn-timers.md) — Phase 4, part A
 - [x] **19** [Repeated options stay on screen, ranked lower; remove the 5-turn cooldown and streak caps](19-p4-repeats-ranked-lower-no-cooldown.md) — Phase 4, part B (John's 27 Nov decision)

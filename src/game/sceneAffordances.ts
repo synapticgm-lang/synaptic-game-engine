@@ -569,13 +569,27 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     // T10AC — off-site quest placeId is folded into recordedTravelDestinations (same list as
     // exit chips + ghost gate). Do not invent a parallel place: entityId travel chip here.
   } else {
+    // Brief 54 — place-bound open step (bearings at placeId) is a look at that place, not quest:open-step:act.
+    const placeBoundLabel = placeBoundOpenStepChip(state);
     const step =
-      tabletopStepChip(state) ?? storyRpgDecisionChip(state) ?? placeBoundOpenStepChip(state);
+      tabletopStepChip(state) ?? storyRpgDecisionChip(state) ?? placeBoundLabel;
     if (step) {
+      const place =
+        placeBoundLabel && step === placeBoundLabel
+          ? (() => {
+              const quest = mainSpineQuest(state);
+              const open = quest?.objectives?.find((o) => !o.completed && !o.optional);
+              return open ? placeIdForStep(open) : null;
+            })()
+          : null;
+      const placeEntity =
+        place
+          ? (place.startsWith('place:') ? place : `place:${place}`)
+          : null;
       all.push({
         label: step,
-        actionId: 'quest:open-step:act',
-        entityId: 'quest:open-step',
+        actionId: placeEntity ? 'INTENT_LOOK_AROUND' : 'quest:open-step:act',
+        entityId: placeEntity ?? 'quest:open-step',
         slotKind: 'quest',
         slotCategory: 'scene',
         salience: 90,
