@@ -131,7 +131,7 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [x] **56** [Random-walk engine tests: hundreds of seeded games, no model calls, invariants every turn](56-p11-random-walk-engine-invariants.md) — Root-cause testing (after 55)
 - [x] **57** [Opening scene chips must carry action ids; a real Search must not fail loud](57-p11-opening-chips-need-action-ids.md) — Follow-up to 56 walk STOP (Search seed 56000)
 - [x] **58** [Completing the opening journal must not end the main quest](58-p11-opening-journal-is-not-main-end.md) — Follow-up to 56 / live #98 early end
-- [ ] **59** [Search may only stamp found ids that exist in state after the commit](59-p11-search-found-ids-must-exist-in-state.md) — Follow-up to 57 walk STOP (seed 56000 kit:jerkin)
+- [x] **59** [Search may only stamp found ids that exist in state after the commit](59-p11-search-found-ids-must-exist-in-state.md) — Follow-up to 57 walk STOP (seed 56000 kit:jerkin)
 
 - [x] **18** [Delete count-based forced events](18-p4-remove-turn-timers.md) — Phase 4, part A
 - [x] **19** [Repeated options stay on screen, ranked lower; remove the 5-turn cooldown and streak caps](19-p4-repeats-ranked-lower-no-cooldown.md) — Phase 4, part B (John's 27 Nov decision)

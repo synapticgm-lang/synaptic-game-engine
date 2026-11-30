@@ -2,6 +2,9 @@
  * Brief 57 — LitRPG seed 56000 turn 1 "Search the area" (56 walk STOP).
  * Must fail before the opening-pad fix (missing action id / Try again);
  * must pass after: real Search action id, packet invariants ok, searchFound set.
+ *
+ * Brief 59 — same host: every searchFound id must exist in post-commit state
+ * (or honest found-nothing). Must fail before the kit-id / inventory fix.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createDefaultSettings } from '../../game/defaults';
@@ -11,6 +14,7 @@ import {
   checkPacketInvariants,
   resolveActionIdFromState,
   storyChipTargetsAreReal,
+  targetIdExistsInState,
   verbFromActionId,
 } from '../../game/completedEventPacket';
 import { PACKET_INVARIANT_RETRY_MESSAGE } from '../../game/openingWriterNotes';
@@ -120,5 +124,40 @@ describe('brief 57 opening Search chip needs action ids (seed 56000)', () => {
     const sf = packet.factSheet?.searchFound;
     expect(sf).toBeTruthy();
     expect(sf!.nothing === true || Array.isArray(sf!.ids)).toBe(true);
+  });
+});
+
+describe('brief 59 search found ids must exist in state (seed 56000)', () => {
+  beforeAll(() => {
+    installNodeShims();
+  });
+
+  it('every searchFound id exists in post-commit state (or found-nothing)', async () => {
+    resetWriterQueue();
+    const state = litrpgSeed56000Opening();
+    const settings = baseSettings();
+    const after = await resolveTurnHeadless(state, settings, SEARCH, { dryRun: false });
+    expect(writerQueue.openRouterCalls).toBe(0);
+
+    const packet = after.completedEvent ?? buildCompletedEventPacket(after, SEARCH);
+    const sf = packet.factSheet?.searchFound;
+    expect(sf).toBeTruthy();
+    if (sf!.nothing) {
+      expect(sf!.ids ?? []).toEqual([]);
+      return;
+    }
+    expect((sf!.ids ?? []).length).toBeGreaterThan(0);
+    for (const id of sf!.ids) {
+      expect(targetIdExistsInState(after, id), `id-not-in-state:${id}`).toBe(true);
+      // Same id on the inventory (or loose-item) record — not a second kit: slug beside loot.
+      const inInv = (after.inventory ?? []).some((it) => it.id === id);
+      const dungeon = after.activeDungeon;
+      const inLoose = !!dungeon?.nodes?.some((n) =>
+        (n.hidden?.looseItems ?? []).some(
+          (l) => l.id === id || l.item?.id === id || l.inventoryItemId === id,
+        ),
+      );
+      expect(inInv || inLoose, `stored-under:${id}`).toBe(true);
+    }
   });
 });

@@ -15,7 +15,10 @@ import { runPlayerCheck } from './checkMath';
 import { hubsForBibleId } from './outdoorHubs';
 import { emptySceneFacts } from './sceneFacts';
 
-/** Brief 51 — kit id the writer may bind when Search committed this find. */
+/**
+ * Brief 51 / 59 — one kit id for Search finds: stamped on searchFound and stored
+ * on the inventory / loose-item record. No second slug beside the loot id.
+ */
 function kitFoundId(name: string): string {
   const slug = (name ?? '')
     .toLowerCase()
@@ -23,6 +26,11 @@ function kitFoundId(name: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 40);
   return `kit:${slug}`;
+}
+
+/** Assign the search-found kit id onto a rolled loot item before commit. */
+function withSearchFoundKitId(item: Item): Item {
+  return { ...item, id: kitFoundId(item.name) };
 }
 
 function placeKey(name: string): string {
@@ -240,18 +248,19 @@ export function openSeededLootable(
       : state.lootPity,
   }, gold, coins);
   const money = lootMoneyText(gold, coins);
+  const granted = loot.items.map(withSearchFoundKitId);
   next = updateNodeLooseItems(next, (items) => [
     ...items,
-    ...loot.items.map((item) => ({ id: newId(), label: item.name, item })),
+    ...granted.map((item) => ({ id: item.id, label: item.name, item })),
   ]);
   receipts.push(`Dungeon: you opened the ${opened.label ?? target.label}.`);
-  if (loot.items.length) {
-    receipts.push(`Loot: ${loot.items.map((i) => `[${i.rarity}] ${i.name}`).join(', ')} (on the floor; pick up to take)`);
+  if (granted.length) {
+    receipts.push(`Loot: ${granted.map((i) => `[${i.rarity}] ${i.name}`).join(', ')} (on the floor; pick up to take)`);
   }
   if (money) receipts.push(`Gold Gained: ${money}`);
   if (state.engineMode === 'dnd') receipts.push(...loot.displayLines);
-  if (!loot.items.length && !money) receipts.push(`Dungeon: the ${opened.label ?? target.label} was empty.`);
-  const foundIds = loot.items.map((i) => kitFoundId(i.name));
+  if (!granted.length && !money) receipts.push(`Dungeon: the ${opened.label ?? target.label} was empty.`);
+  const foundIds = granted.map((i) => i.id);
   return { state: stampSearchFound(next, foundIds, foundIds.length === 0), receipts };
 }
 
@@ -372,21 +381,22 @@ function searchOutsideDungeon(
     state,
     seed: `${state.seed ?? 'seed'}:search:${(state.currentLocation ?? '').toLowerCase()}:${target}`,
   });
+  const granted = loot.items.map(withSearchFoundKitId);
   const next: GameState = gainLootMoney({
     ...state,
     sceneFacts: facts,
-    inventory: [...(state.inventory ?? []), ...loot.items],
+    inventory: [...(state.inventory ?? []), ...granted],
     lootPity: loot.nextPity != null
       ? { byTier: { ...(state.lootPity?.byTier ?? {}), [loot.pityTier]: loot.nextPity } }
       : state.lootPity,
   }, loot.gold, loot.coins);
-  const names = loot.items.map((i) => i.name);
+  const names = granted.map((i) => i.name);
   const money = lootMoneyText(loot.gold, loot.coins);
   const found = [...names, ...(money ? [lootMoneyFound(loot.gold, loot.coins)!] : [])];
-  const foundIds = names.map((n) => kitFoundId(n));
+  const foundIds = granted.map((i) => i.id);
   const verb = container ? `opened ${what}` : `searched ${what}`;
   const receipts = [`Search: you ${verb} and found ${found.length ? found.join(', ') : 'nothing'}.`];
-  if (loot.items.length) receipts.push(`Loot: ${loot.items.map((i) => `[${i.rarity}] ${i.name}`).join(', ')}`);
+  if (granted.length) receipts.push(`Loot: ${granted.map((i) => `[${i.rarity}] ${i.name}`).join(', ')}`);
   if (money) receipts.push(`Gold Gained: ${money}`);
   if (next.engineMode === 'dnd') receipts.push(...loot.displayLines);
   return {
