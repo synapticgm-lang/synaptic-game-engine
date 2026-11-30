@@ -510,13 +510,20 @@ export function deriveOpeningRite(state: GameState, prose?: string): DerivedOpen
   };
 }
 
+/** Derived Get-bearings journal; not the story's main quest (brief 58). */
+export const OPENING_LIVE_JOURNAL_ID = 'opening-live-journal';
+
+export function isOpeningJournalQuestId(id: string | undefined): boolean {
+  return id === OPENING_LIVE_JOURNAL_ID;
+}
+
 export function derivedJournalQuest(state: GameState, prose?: string, preferredTitle?: string): Quest {
   void prose;
   void preferredTitle;
   const j = deriveOpeningJournal(state);
   const inst = openingInstanceOf(state);
   return {
-    id: 'opening-live-journal',
+    id: OPENING_LIVE_JOURNAL_ID,
     name: j.title,
     description: j.description,
     status: 'active',
@@ -535,7 +542,7 @@ export function derivedJournalQuest(state: GameState, prose?: string, preferredT
 
 function hideCatalogStarter(q: Quest, privateSpineId?: string): Quest {
   const id = q.id ?? '';
-  if (id === 'opening-live-journal') return q;
+  if (isOpeningJournalQuestId(id)) return q;
   if (privateSpineId && id === privateSpineId) return { ...q, revealed: false, status: q.status === 'active' ? 'hidden' : q.status };
   if (/^opening-rite:/.test(id)) return q;
   if (/^(?:sp-quest-1|si-quest-1)$/.test(id) || /-spine-/.test(id) || /Hear why Pellane wanted you/i.test(q.name ?? '')) {

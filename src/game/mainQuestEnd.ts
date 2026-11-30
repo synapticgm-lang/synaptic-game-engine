@@ -15,6 +15,7 @@ import { approvalBandLabel, recruitedCompanions } from './rules/companions';
 import { classDisplayName } from './rules/characterClass';
 import { setPlayPhase } from './playPhase';
 import { isOpeningRiteQuestId } from './openingRite';
+import { isOpeningJournalQuestId } from './liveOpening';
 
 export const MAIN_QUEST_DONE_TITLE = 'You have completed the main quest.';
 export const ONE_MORE_TURN = 'One more turn';
@@ -54,7 +55,8 @@ function litrpgEpilogue(state: GameState, quest: Quest): string[] {
 function finishedStoryQuest(state: GameState): Quest | null {
   const q = finishedMainQuest(state);
   if (!q) return null;
-  if (/^tutorial-/.test(q.id) || isOpeningRiteQuestId(q.id)) return null;
+  // Rite / tutorial / opening journal are not the story main end (journal also excluded in finishedMainQuest).
+  if (/^tutorial-/.test(q.id) || isOpeningRiteQuestId(q.id) || isOpeningJournalQuestId(q.id)) return null;
   return q;
 }
 
