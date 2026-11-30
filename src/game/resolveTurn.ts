@@ -312,7 +312,6 @@ import {
   ensureTurnProse,
   ensureDamageNarration,
   ensureEncounterNarration,
-  ensureXpNarration,
   stripUnearnedXpProse,
   stripResidualMechanicTags,
 } from './narrativeSanitize';
@@ -2948,7 +2947,6 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
           questFocus: knownQuest,
         });
       }
-      cleanText = words.step('ensureXpNarration', cleanText, ensureXpNarration(cleanText, mergedSystemLog));
       cleanText = words.step('applyFactLocks', cleanText, applyFactLocks(liveCurrent, cleanText, sanitizedInput));
       if (warden.continuityBreak || detectSceneContradiction(liveCurrent.sceneFacts, cleanText)) {
         cleanText = words.step(

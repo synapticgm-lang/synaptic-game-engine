@@ -160,36 +160,6 @@ export function ensureEncounterNarration(
   return cleanText;
 }
 
-/**
- * If system-log awards XP but the story never explains why, add a one-line beat.
- */
-function isPositiveXpLogLine(line: string): boolean {
-  if (/\bno\s+xp\b/i.test(line)) return false;
-  if (/xp\s+gained:\s*0\b/i.test(line)) return false;
-  return /(?:^|[^\w])(?:xp gained|gained\s+\d+\s*xp)\b/i.test(line) && /\d+/.test(line);
-}
-
-export function ensureXpNarration(cleanText: string, systemLog: string[]): string {
-  const xpLine = systemLog.find(isPositiveXpLogLine);
-  if (!xpLine) return stripUnearnedXpProse(cleanText);
-  if (/\b(experience|xp\b|reward(?:ed)?|defeat(?:ed)?|slain|victory|triumph)/i.test(cleanText)) {
-    return cleanText;
-  }
-  const amount = xpLine.match(/(\d+)/)?.[1];
-  const fight = systemLog.some((l) =>
-    /\b(?:defeated|slain|killed|combat|fight|encounter|victory|last kill)\b/i.test(l)
-    && !/\bopening rite\b/i.test(l)
-  );
-  const line = amount
-    ? fight
-      ? `The clash leaves you wiser — you gain ${amount} XP.`
-      : `You gain ${amount} XP.`
-    : fight
-      ? `The clash leaves you wiser — you gain experience.`
-      : `You gain experience.`;
-  return cleanText.trim() ? `${cleanText.trim()}\n\n${line}` : line;
-}
-
 /** Remove story XP claims when the ledger did not award any. */
 export function stripUnearnedXpProse(text: string): string {
   return text
