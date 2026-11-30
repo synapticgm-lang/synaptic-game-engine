@@ -403,6 +403,62 @@ function displayForId(id: string, fallback = ''): string {
   return body.replace(/-/g, ' ').trim() || fallback || raw;
 }
 
+/** Sheet gear / grant ids (not enum klass) — held kit is not a Search invent. */
+function sheetHeldKitIds(sheet: FactSheet): Set<string> {
+  const ids = new Set<string>();
+  for (const worn of sheet.gear?.worn ?? []) ids.add(`kit:${slugRefId(worn)}`.toLowerCase());
+  for (const carried of sheet.gear?.carrying ?? []) ids.add(`kit:${slugRefId(carried)}`.toLowerCase());
+  const hand = sheet.gear?.inHand?.trim();
+  if (hand && !/^nothing$/i.test(hand)) ids.add(`kit:${slugRefId(hand)}`.toLowerCase());
+  for (const granted of sheet.granted ?? []) ids.add(`kit:${slugRefId(granted)}`.toLowerCase());
+  return ids;
+}
+
+/** Brief 51 — Search committed found-ids; find bindings must be in that set. */
+function searchFoundFault(
+  ref: TokenUseRef,
+  sheet: FactSheet,
+): BoundIdFault | null {
+  const sf = sheet.searchFound;
+  if (!sf) return null;
+  const id = (ref.id ?? '').toLowerCase();
+  if (!id) return null;
+  const found = new Set((sf.ids ?? []).map((x) => x.toLowerCase()));
+  const presentKeys = new Set(
+    (sheet.present ?? []).map((p) => `present:${slugRefId(p.name)}`),
+  );
+  // Kit find (prop_used): Search commit or already-held sheet gear — not enum-only invent.
+  if (ref.use === 'prop_used' && (id.startsWith('kit:') || id.startsWith('prop:'))) {
+    if (found.has(id) || sheetHeldKitIds(sheet).has(id)) return null;
+    return {
+      ref,
+      reason: `search did not find: ${ref.id}`,
+      display: displayForId(ref.id, ref.tok),
+    };
+  }
+  // Person acting on a Search beat: must already be present, or be a committed find id.
+  if (
+    (ref.use === 'actor' || ref.use === 'speaker' || ref.use === 'addressed')
+    && (id.startsWith('present:') || id.startsWith('cast:') || id.startsWith('extra:') || id.startsWith('encounter:'))
+  ) {
+    if (found.has(id) || presentKeys.has(id)) return null;
+    // Surname / display match against present names (same person, different id shape).
+    const display = displayForId(ref.id, ref.tok);
+    const onSheet = (sheet.present ?? []).some((p) => {
+      const a = norm(p.name);
+      const b = norm(display);
+      return !!a && !!b && (a === b || a.endsWith(` ${b}`) || b.endsWith(` ${a}`));
+    });
+    if (onSheet) return null;
+    return {
+      ref,
+      reason: `search did not find: ${ref.id}`,
+      display: display || ref.id,
+    };
+  }
+  return null;
+}
+
 /** Compare writer-bound refs to committed ids. Empty refs → no faults (ids cannot decide). */
 export function boundIdFaults(
   refs: TokenUseRef[] | undefined,
@@ -416,6 +472,11 @@ export function boundIdFaults(
     const id = (ref.id ?? '').toLowerCase();
     if (!id) {
       faults.push({ ref, reason: 'bound ref missing id', display: ref.tok });
+      continue;
+    }
+    const searchFault = searchFoundFault(ref, sheet);
+    if (searchFault) {
+      faults.push(searchFault);
       continue;
     }
     const row = committed.byId.get(id);

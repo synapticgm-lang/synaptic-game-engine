@@ -2002,6 +2002,12 @@ export interface SceneFacts {
   /** Named containers established empty (box / crate / bag when declared empty). */
   emptyContainers?: string[];
   /**
+   * Brief 51 — this-turn Search result. Ids the writer may bind as finds (kit:/present:),
+   * or found-nothing. Cleared on the next non-search commit.
+   */
+  searchFoundIds?: string[];
+  searchFoundNothing?: boolean;
+  /**
    * Locked headcount of people here (named + unnamed occupancy).
    * Writer cannot invent a larger or smaller gathering unless someone enters or leaves.
    */
@@ -2254,6 +2260,11 @@ export type DoranMotivation =
 export interface NpcGoal {
   motivation: DoranMotivation;
   target: string;
+  /**
+   * Brief 53 — short player-facing Ask-chip topic (`Ask {name} about {topic}`).
+   * Never a first-person want line or a motive-strip fragment.
+   */
+  topic?: string;
 }
 /**
  * SRD 5.2.1 glossary Attitude (Friendly / Indifferent / Hostile).

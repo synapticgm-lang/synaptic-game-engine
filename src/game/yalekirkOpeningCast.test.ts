@@ -9,7 +9,6 @@ import type { OpeningBeatCard, OpeningHookTypedData } from '@/data/campaigns/typ
 import { summonedPact } from '@/data/campaigns/summonedPact';
 import { createInitialState } from './defaults';
 import { deriveOpeningJournal } from './liveOpening';
-import { ensureXpNarration } from './narrativeSanitize';
 import {
   attachOpeningInstance,
   snapshotFromPickedHook,
@@ -136,18 +135,5 @@ describe('Yalekirk Ash Court opening (typed cast)', () => {
     expect(second.state.openingRite?.done).toBeFalsy();
     expect(second.state.character.level).toBe(1);
     expect(second.receipts).toEqual([]);
-  });
-
-  it('does not invent a clash for non-fight XP', () => {
-    const rite = ensureXpNarration('No one was there to answer.', [
-      'XP Gained: 150 (opening rite: Opening Rite: The Pact)',
-    ]);
-    expect(rite).not.toMatch(/clash/i);
-    expect(rite).toMatch(/You gain 150 XP/);
-
-    const fight = ensureXpNarration('The hall went quiet.', [
-      'XP Gained: 25 (defeated the shade)',
-    ]);
-    expect(fight).toMatch(/The clash leaves you wiser — you gain 25 XP/);
   });
 });

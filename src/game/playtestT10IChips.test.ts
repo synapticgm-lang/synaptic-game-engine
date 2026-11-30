@@ -91,6 +91,7 @@ function graveyard(over: Partial<GameState> = {}): GameState {
         goal: {
           motivation: 'Knowledge',
           target: 'Moral anchor: Aldous will oppose reckless or evil actions, providing ethical cou',
+          topic: 'the town',
         },
         need: 'a buyer who pays',
         motiveLines: ['I only want this town to sleep easy again, myself included'],
@@ -105,6 +106,7 @@ function graveyard(over: Partial<GameState> = {}): GameState {
         goal: {
           motivation: 'Knowledge',
           target: "Secret: Helga's grandmother was in the keep the night of the Vanishing — she was",
+          topic: 'the town',
         },
         need: 'a buyer who pays',
         motiveLines: ['I want this town calm, and I mean to keep it that way'],
@@ -122,14 +124,14 @@ describe('T10I chip labels never leak GM notes', () => {
     expect(isGmFacingNote('this town to sleep easy again')).toBe(false);
   });
 
-  it('npcChipWant prefers motive over poisoned Secret/Moral goal.target', () => {
+  it('npcChipWant uses agenda.topic only — never motive lines or GM-note targets', () => {
     const state = graveyard();
     const aldous = state.npcMemories!.find((m) => m.npcName === 'Father Aldous')!;
     const helga = state.npcMemories!.find((m) => m.npcName === 'Mayor Helga Brask')!;
-    expect(npcChipWant(aldous)).toBe('this town to sleep easy again');
-    expect(npcChipWant(aldous)).not.toMatch(/Moral anchor|Secret:/i);
-    expect(npcChipWant(helga)).toBe('this town calm');
-    expect(npcChipWant(helga)).not.toMatch(/Secret:|grandmother/i);
+    expect(npcChipWant(aldous)).toBe('the town');
+    expect(npcChipWant(aldous)).not.toMatch(/Moral anchor|Secret:|sleep easy|I only want/i);
+    expect(npcChipWant(helga)).toBe('the town');
+    expect(npcChipWant(helga)).not.toMatch(/Secret:|grandmother|I want/i);
   });
 
   it('Follow-up / Ask-about chips use motive wants; bible seed never binds hooks', () => {

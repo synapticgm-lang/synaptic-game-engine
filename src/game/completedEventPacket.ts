@@ -119,7 +119,9 @@ export type EventOutcome =
   | 'blocked'
   | 'slipped away'
   | 'unchanged'
-  | 'resolved';
+  | 'resolved'
+  /** Brief 54 — origin / Quick start committed a background; not a no-op. */
+  | 'chose';
 export interface CompletedEventPacket {
   turn: number;
   actor: string;
@@ -1085,7 +1087,8 @@ export function formatRefEnumForWriter(refs: LedgerRef[]): string {
 function isCombatVerb(verb: string): boolean {
   return verb === 'attacked' || verb === 'fled' || verb === 'parleyed';
 }
-function resolveOutcome(
+/** Brief 54 — export so live-packet tests can assert outcome without a second helper. */
+export function resolveOutcome(
   state: GameState,
   verb: string,
   playerInput: string,
@@ -1134,6 +1137,8 @@ function resolveOutcome(
   if (verb === 'inspected') return 'inspected';
   if (verb === 'used') return 'used';
   if (verb === 'waited') return 'waited';
+  // Brief 54 — origin / Quick start committed a background; do not tell the writer "unchanged".
+  if (verb === 'chose') return 'chose';
   // A foe is 'spawned' only on the turn it goes live; a pending foe is still building and the outcome is the player's own.
   if (enc && !justKilled && enc.startedTurn === state.turn) return 'spawned';
   return 'unchanged';
@@ -1687,6 +1692,17 @@ export function formatWriterFacingEvent(
     if (fightClose && fightClose.outcome !== 'escaped') {
       lines.push(
         'Fight-close already on the combat log — narrate the moment and aftermath, do not restate it.',
+      );
+    }
+  }
+  // Brief 51 — Search commit: bind only these find ids (or narrate found-nothing).
+  {
+    const sf = packet.factSheet?.searchFound;
+    if (sf) {
+      lines.push(
+        sf.nothing || !sf.ids.length
+          ? 'FOUND: nothing — do not bind a kit or person id as a find this beat.'
+          : `FOUND IDS: ${sf.ids.join(', ')} — bind only these as finds.`,
       );
     }
   }

@@ -103,6 +103,11 @@ export interface FactSheet {
   stallPressure?: string;
   /** Item names an engine transfer moved to the player this turn. */
   granted?: string[];
+  /**
+   * Brief 51 — Search this turn: committed find ids, or found-nothing.
+   * factGate may only accept find bindings in `ids`.
+   */
+  searchFound?: { ids: string[]; nothing: boolean };
   /** Public rumours the people here may retell. At most three. Hidden truth is not here. */
   rumours?: string[];
   /** Whole labels of those rumours' engine-placed targets. */
@@ -389,11 +394,21 @@ export function buildFactSheet(
     granted: (state.stateTxLog ?? [])
       .filter((t) => t.turn === (state.turn ?? 0) && /^Heirloom /.test(t.summary) && t.entity)
       .map((t) => t.entity),
+    searchFound: searchFoundOf(state),
     rumours: rumours.lines.length ? rumours.lines : undefined,
     legendLabels: rumours.labels.length ? rumours.labels : undefined,
     hiddenTruths: rumours.truths.length ? rumours.truths : undefined,
     settingsSlot: null,
   };
+}
+
+/** Brief 51 — surface the Search commit on the sheet for the id gate and writer. */
+function searchFoundOf(state: GameState): FactSheet['searchFound'] {
+  const facts = state.sceneFacts;
+  if (!facts) return undefined;
+  if (facts.searchFoundNothing === true) return { ids: [...(facts.searchFoundIds ?? [])], nothing: true };
+  if (Array.isArray(facts.searchFoundIds)) return { ids: [...facts.searchFoundIds], nothing: false };
+  return undefined;
 }
 
 /** Stable hash of the sheet for TurnLog (orders 7 / 10B read cost/time; hash ties the facts). */

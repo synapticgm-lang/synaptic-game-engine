@@ -1,4 +1,4 @@
-import type { GameState, Item } from './types';
+import type { GameState, Item, SceneFacts } from './types';
 import { currentDungeonNode, lootableLockedFor, openLootableInDungeon } from './dungeonSeed';
 import { skillRanksOf } from './skillRanks';
 import { recordGateTry, skillGateBlockedLine, skillLabel } from './skillGates';
@@ -12,6 +12,91 @@ import { addCoins, gainLootMoney, lootMoneyFound, lootMoneyText } from './rules/
 import { isRewardBoxOpenLine } from './rules/achievements';
 import { parsePlayerIntent } from './intentParser';
 import { runPlayerCheck } from './checkMath';
+import { hubsForBibleId } from './outdoorHubs';
+import { emptySceneFacts } from './sceneFacts';
+
+/** Brief 51 — kit id the writer may bind when Search committed this find. */
+function kitFoundId(name: string): string {
+  const slug = (name ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+  return `kit:${slug}`;
+}
+
+function placeKey(name: string): string {
+  return (name ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/**
+ * Brief 51 — Search names a ledger place that is not HERE (quest pad / typed elsewhere).
+ * Commit found-nothing; do not invent loot in the current room.
+ */
+/** Place named by an offered object:place:…:search chip for this line. */
+function offeredSearchPlace(state: GameState, playerInput: string): string | null {
+  const input = (playerInput ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  if (!input) return null;
+  for (const c of state.offeredPad?.chips ?? []) {
+    const id = (c.actionId ?? '').trim();
+    if (!id.startsWith('object:place:') || !/:search$/i.test(id)) continue;
+    const dest = id.replace(/^object:place:/i, '').replace(/:search$/i, '').trim();
+    if (!dest) continue;
+    const label = (c.label ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (input === id.toLowerCase() || (label && (input === label || input.includes(label)))) return dest;
+  }
+  return null;
+}
+
+function searchTargetsOtherPlace(state: GameState, playerInput: string): string | null {
+  const text = (playerInput ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) return null;
+  const here = placeKey(state.currentLocation ?? '');
+  const fromChip = offeredSearchPlace(state, text);
+  if (fromChip) {
+    const destKey = placeKey(fromChip);
+    if (destKey && here && destKey !== here && !here.includes(destKey) && !destKey.includes(here)) {
+      return fromChip;
+    }
+  }
+  const names = new Set<string>();
+  for (const p of state.places ?? []) {
+    if (p?.name?.trim()) names.add(p.name.trim());
+  }
+  for (const h of hubsForBibleId(state.campaignBibleId)) {
+    if (h?.name?.trim()) names.add(h.name.trim());
+  }
+  const low = text.toLowerCase();
+  for (const name of names) {
+    const key = placeKey(name);
+    if (!key || key === here || (here && (here.includes(key) || key.includes(here)))) continue;
+    if (low.includes(key)) return name;
+  }
+  return null;
+}
+
+/** Brief 51 — stamp this-turn Search found-ids or found-nothing on sceneFacts. */
+export function stampSearchFound(state: GameState, ids: string[], nothing: boolean): GameState {
+  const base: SceneFacts = state.sceneFacts ?? emptySceneFacts(state.turn ?? 0);
+  return {
+    ...state,
+    sceneFacts: {
+      ...base,
+      searchFoundIds: [...ids],
+      searchFoundNothing: nothing,
+    },
+  };
+}
+
+/** Clear a prior turn's Search commit when this turn is not a Search. */
+export function clearSearchFound(state: GameState): GameState {
+  const facts = state.sceneFacts;
+  if (!facts || (facts.searchFoundIds == null && facts.searchFoundNothing == null)) return state;
+  const next: SceneFacts = { ...facts };
+  delete next.searchFoundIds;
+  delete next.searchFoundNothing;
+  return { ...state, sceneFacts: next };
+}
 
 function updateNodeLooseItems(
   state: GameState,
@@ -166,7 +251,8 @@ export function openSeededLootable(
   if (money) receipts.push(`Gold Gained: ${money}`);
   if (state.engineMode === 'dnd') receipts.push(...loot.displayLines);
   if (!loot.items.length && !money) receipts.push(`Dungeon: the ${opened.label ?? target.label} was empty.`);
-  return { state: next, receipts };
+  const foundIds = loot.items.map((i) => kitFoundId(i.name));
+  return { state: stampSearchFound(next, foundIds, foundIds.length === 0), receipts };
 }
 
 const BODY_LOOT_VERB = /\b(loot|search|rummage|strip|pat down|go through|check)\b/i;
@@ -187,7 +273,11 @@ function lootLastKillBody(
   const target = text.replace(BODY_LOOT_VERB, '').replace(/\b(?:the|body|corpse|remains|of)\b/gi, ' ');
   if (!BODY_NOUN.test(text) && !matchesLastKillName(target, kill)) return null;
   return {
-    state: { ...state, sceneFacts: { ...state.sceneFacts!, lastKill: { ...kill, looted: true } } },
+    state: stampSearchFound(
+      { ...state, sceneFacts: { ...state.sceneFacts!, lastKill: { ...kill, looted: true } } },
+      [],
+      true,
+    ),
     receipts: [`Search: you searched the body of ${kill.name} and found nothing more; what it carried came off it after the fight.`],
   };
 }
@@ -222,15 +312,26 @@ function searchOutsideDungeon(
 ): { state: GameState; receipts: string[] } {
   const text = (playerInput ?? '').trim();
   // L2 — System reward-box opens are settleRewardBox only; never a world "box" search.
-  if (isRewardBoxOpenLine(text)) return { state, receipts: [] };
+  if (isRewardBoxOpenLine(text)) return { state: clearSearchFound(state), receipts: [] };
   const exits = state.activeEncounter ? null : checkExits(state, text);
-  if (exits) return exits;
+  if (exits) return { ...exits, state: clearSearchFound(exits.state) };
   const opensContainer = isOpenContainerAction(text);
   if (state.activeEncounter || (!opensContainer && !SEARCH_VERB.test(text))) {
-    return { state, receipts: [] };
+    return { state: clearSearchFound(state), receipts: [] };
+  }
+  // Brief 51 — Search aimed at another ledger place does not invent loot HERE.
+  const otherPlace = searchTargetsOtherPlace(state, text);
+  if (otherPlace) {
+    const here = state.currentLocation?.trim() || 'here';
+    return {
+      state: stampSearchFound(state, [], true),
+      receipts: [
+        `Search: you searched from ${here} toward ${otherPlace} and found nothing here; you are not at ${otherPlace}.`,
+      ],
+    };
   }
   const target = normalizeSearchTarget(text, state.currentLocation);
-  if (target === 'bag') return { state, receipts: [] };
+  if (target === 'bag') return { state: clearSearchFound(state), receipts: [] };
   const container = CONTAINER_KEY.test(target);
   const what = container
     ? `the ${target}`
@@ -239,7 +340,10 @@ function searchOutsideDungeon(
       : `the ${target}`;
   const facts = recordEmptySearch(state.sceneFacts, target, state.turn ?? 0);
   if (isSearchTargetEmpty(state.sceneFacts, target)) {
-    return { state: { ...state, sceneFacts: facts }, receipts: [`Search: you searched ${what} again and found nothing new.`] };
+    return {
+      state: stampSearchFound({ ...state, sceneFacts: facts }, [], true),
+      receipts: [`Search: you searched ${what} again and found nothing new.`],
+    };
   }
   // T10LOOT — tabletop "Search the area" (ground): SRD Investigation roll → clue/hint only.
   // No items, coins, or XP. Containers keep the existing loot roll. LitRPG/RPG ground search unchanged.
@@ -257,7 +361,11 @@ function searchOutsideDungeon(
     } else {
       receipts.push(`Search: you searched ${what} and find no useful sign.`);
     }
-    return { state: { ...state, sceneFacts: facts }, receipts };
+    // Clue-only: no kit/person find ids.
+    return {
+      state: stampSearchFound({ ...state, sceneFacts: facts }, [], true),
+      receipts,
+    };
   }
   const loot = rollLoot({
     profile: container ? 'chestBronze' : 'mob',
@@ -275,12 +383,16 @@ function searchOutsideDungeon(
   const names = loot.items.map((i) => i.name);
   const money = lootMoneyText(loot.gold, loot.coins);
   const found = [...names, ...(money ? [lootMoneyFound(loot.gold, loot.coins)!] : [])];
+  const foundIds = names.map((n) => kitFoundId(n));
   const verb = container ? `opened ${what}` : `searched ${what}`;
   const receipts = [`Search: you ${verb} and found ${found.length ? found.join(', ') : 'nothing'}.`];
   if (loot.items.length) receipts.push(`Loot: ${loot.items.map((i) => `[${i.rarity}] ${i.name}`).join(', ')}`);
   if (money) receipts.push(`Gold Gained: ${money}`);
   if (next.engineMode === 'dnd') receipts.push(...loot.displayLines);
-  return { state: next, receipts };
+  return {
+    state: stampSearchFound(next, foundIds, foundIds.length === 0),
+    receipts,
+  };
 }
 
 /** Engine clue for a tabletop ground search — scene props / exits / presence, never loot. */
