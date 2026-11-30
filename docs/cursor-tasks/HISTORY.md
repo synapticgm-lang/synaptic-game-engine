@@ -228,6 +228,13 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 - **Why it came back:** the helper was dropped with the prompt-rebuild twins; nothing typechecked the edge entry for undefined names.
 - **Rule:** restore the missing definition at its owner (no retry or fallback). Gate: `npm run check:gm-turn` — Deno check of `gm-turn/index.ts`; any diagnostic in that file fails, not a list of names. Client-only `src/game/openingRite.ts` must not be type-queried from edge `types.ts`.
 
+### H18. Tests pass, the live game fails (packet outcome)
+- **Attempts:**
+  - 29 Nov brief 47: action ids on the packet; 5/5 unit tests green; #97 live FAIL because `resolveOutcome` fell through to `unchanged` for `chose` / `acted` and the packet told the writer "facts did not change".
+  - 30 Nov brief 54 (`4df81845`): one `chose` branch and a place-bound bearings chip, built from the live tapes. The string verb default and the trailing `return 'unchanged'` stayed.
+- **Why it came back:** tests exercised helpers, not the live writer path, and every unlisted verb still fell into a catch-all default. Each fix added one more branch.
+- **Rule:** no catch-all outcome for a real pick (brief 55: typed verb union, exhaustive switch, chips need real targets, a broken packet fails loudly with a logged `packet-invariant` fault and no writer call). Every live failure becomes a fixture that fails before its fix, and a no-model random walk checks unrecorded paths (brief 56). Neither replaces the person-read live game.
+
 ## Brief to ledger map
 
 | Brief | Ledger entries |
@@ -271,3 +278,5 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 | 52 | H5 |
 | 53 | H8 |
 | 54 | H2, H5 |
+| 55 | H2, H5, H6, H7, H18 |
+| 56 | H4, H12, H18 |

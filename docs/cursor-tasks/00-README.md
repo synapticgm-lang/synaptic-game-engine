@@ -127,6 +127,8 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [x] **52** [XP awards stay on the system log; do not inject "You gain N XP." into the story](52-p11-xp-stays-on-the-system-log.md) — LONG40 root-cause, part F
 - [x] **53** [Ask chips use a player-facing topic from the agenda, not a raw want sentence](53-p11-ask-chips-use-a-player-facing-topic.md) — LONG40 root-cause, part G
 - [x] **54** [The live writer packet must not call a committed pick "unchanged"](54-p11-live-packet-must-not-say-unchanged.md) — Follow-up to 47 after batch #97 live FAIL
+- [ ] **55** [Every player action has its own outcome; a broken packet fails loudly, never "unchanged"](55-p11-exhaustive-outcomes-fail-loud.md) — Root-cause follow-up to 47 and 54 (after 54) — *gm-turn deploy: John's yes*
+- [ ] **56** [Random-walk engine tests: hundreds of seeded games, no model calls, invariants every turn](56-p11-random-walk-engine-invariants.md) — Root-cause testing (after 55)
 
 - [x] **18** [Delete count-based forced events](18-p4-remove-turn-timers.md) — Phase 4, part A
 - [x] **19** [Repeated options stay on screen, ranked lower; remove the 5-turn cooldown and streak caps](19-p4-repeats-ranked-lower-no-cooldown.md) — Phase 4, part B (John's 27 Nov decision)
@@ -158,7 +160,7 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [ ] **38** [Paid 40-turn live AI-prose run in all three modes](38-paid-40x3-prose-run.md) — Leftover: verification (not Cursor) — *not Cursor* — *gated: John's yes*
 
 
-LONG40 root-cause briefs **47–53** were written 29 Nov 2026 after John's "write the seven root-cause briefs first instead" (do not revert PR #96). They sit after brief 39 in this checklist. They are numbered 47–53 because **40–46** are the existing de-dup briefs (most of those stay gated). Brief **54** is the 30 Nov follow-up after batch #97 (47–50) live FAIL: 47's tests passed but the live packet still marked Quick start and Get bearings `unchanged`. The runner is STOPPED after that FAIL (00:02 UK, 30 Nov); do not restart until John says so. Do not revert #97.
+LONG40 root-cause briefs **47–53** were written 29 Nov 2026 after John's "write the seven root-cause briefs first instead" (do not revert PR #96). They sit after brief 39 in this checklist. They are numbered 47–53 because **40–46** are the existing de-dup briefs (most of those stay gated). Brief **54** is the 30 Nov follow-up after batch #97 (47–50) live FAIL: 47's tests passed but the live packet still marked Quick start and Get bearings `unchanged`. John approved the restart (11:32 UK, 30 Nov) and batch PR #98 (briefs 51–54) merged as `0cacf7a5`. Do not revert #97. Briefs **55–56** (30 Nov, John 12:35 UK, after a second opinion) replace one-verb-at-a-time packet patches: 55 makes outcomes exhaustive (no catch-all `unchanged`), requires real chip targets, and makes a broken packet fail loudly (no writer call; the player sees "Sorry, something backfired — try again" and the fault is logged). 56 adds no-model random-walk engine tests and the rule that every live failure becomes a fixture that fails before its fix. Run 55, then 56, before other ungated work.
 
 ### Not briefed yet
 - Phase 11 (nightly real-site playthrough) and Phase 12 (comic mode). Their cost is unknown and they need John's go.
