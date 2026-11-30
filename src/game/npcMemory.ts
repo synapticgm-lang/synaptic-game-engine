@@ -27,6 +27,8 @@ export const MERCHANT_OFFER_STOCK = shelfOfferLine();
 type RoleAgendaTemplate = {
   motivation: DoranMotivation;
   target: string;
+  /** Brief 53 — short Ask-chip topic; never a want sentence. */
+  topic: string;
   need: string;
   offer: string;
   traits: readonly [string, string];
@@ -42,29 +44,29 @@ type AgendaTemplateRole = Exclude<NpcRole, 'companion'>;
  * M7: no shared `companion` profile — travelling companions seed a personal agenda like other NPCs.
  */
 export const ROLE_AGENDA_TEMPLATES: Readonly<Record<AgendaTemplateRole, RoleAgendaTemplate>> = {
-  guide: { motivation: 'Knowledge', target: 'the next safe door', need: 'a charge who will follow', offer: 'directions through the crisis', traits: ['steady', 'plain'], speechRegister: 'plain-guide' },
-  'quest-patron': { motivation: 'Protection', target: 'the job they need done', need: 'someone to take the job', offer: 'a paid job', traits: ['urgent', 'direct'], speechRegister: 'plain-orders' },
-  merchant: { motivation: 'Wealth', target: 'their wares', need: 'paying customers', offer: MERCHANT_OFFER_STOCK, traits: ['shrewd', 'practical'], speechRegister: 'prices-first' },
-  'faction-envoy': { motivation: 'Reputation', target: 'their faction standing', need: 'a useful ally', offer: 'faction favour', traits: ['measured', 'loyal'], speechRegister: 'formal' },
-  rival: { motivation: 'Reputation', target: 'outranking the player', need: 'proof they are ahead', offer: 'a contested lead', traits: ['proud', 'sharp'], speechRegister: 'edged' },
-  herald: { motivation: 'Reputation', target: 'the news they carry', need: 'listeners', offer: 'a public proclamation', traits: ['loud', 'formal'], speechRegister: 'proclamation' },
-  keeper: { motivation: 'Comfort', target: 'their house and guests', need: 'order under their roof', offer: 'lodging and a hearing', traits: ['hospitable', 'watchful'], speechRegister: 'plain-host' },
-  mentor: { motivation: 'Ability', target: 'a student worth teaching', need: 'an attentive pupil', offer: 'hard-won advice', traits: ['patient', 'exacting'], speechRegister: 'formal-tutor' },
-  antagonist: { motivation: 'Conquest', target: 'the plan they are running', need: 'the player out of the way', offer: 'a hard bargain', traits: ['cold', 'calculating'], speechRegister: 'threat-soft' },
-  informant: { motivation: 'Knowledge', target: 'a secret worth selling', need: 'a buyer who pays', offer: 'a tip for coin or favour', traits: ['wary', 'curious'], speechRegister: 'low-voice' },
-  captive: { motivation: 'Serenity', target: 'freedom from this hold', need: 'someone to open the way', offer: 'gratitude and what they know', traits: ['strained', 'hopeful'], speechRegister: 'plead-soft' },
-  ruler: { motivation: 'Protection', target: 'their seat and people', need: 'loyal hands', offer: 'official leave or coin', traits: ['formal', 'grave'], speechRegister: 'formal' },
-  traitor: { motivation: 'Serenity', target: 'covering their tracks', need: 'the truth kept quiet', offer: 'a dangerous secret', traits: ['nervous', 'guarded'], speechRegister: 'low-voice' },
-  witness: { motivation: 'Knowledge', target: 'what they saw', need: 'to be believed', offer: 'their testimony', traits: ['shaken', 'earnest'], speechRegister: 'plain' },
-  gatekeeper: { motivation: 'Protection', target: 'the gate they hold', need: 'eyes on the approach', offer: 'passage or a watch post', traits: ['stern', 'dutiful'], speechRegister: 'watch-orders' },
-  artisan: { motivation: 'Equipment', target: 'their craft and tools', need: 'materials and commissions', offer: 'work for pay', traits: ['careful', 'proud'], speechRegister: 'plain-craft' },
-  courier: { motivation: 'Ability', target: 'the delivery in their care', need: 'a clear road', offer: 'news from the road', traits: ['hurried', 'practical'], speechRegister: 'plain' },
-  refugee: { motivation: 'Comfort', target: 'a safe place to rest', need: 'shelter and food', offer: 'what little they carry', traits: ['weary', 'grateful'], speechRegister: 'plead-soft' },
-  oracle: { motivation: 'Knowledge', target: 'the pattern they read', need: 'a question worth answering', offer: 'a reading', traits: ['distant', 'precise'], speechRegister: 'formal' },
-  'bounty-target': { motivation: 'Serenity', target: 'staying free of the hunt', need: 'a way past the hunters', offer: 'a cut of the take', traits: ['edged', 'restless'], speechRegister: 'street' },
-  'debt-holder': { motivation: 'Wealth', target: 'the debt owed them', need: 'payment or leverage', offer: 'time — at a price', traits: ['patient', 'hard'], speechRegister: 'prices-first' },
-  conspirator: { motivation: 'Conquest', target: 'the plot they share', need: 'a quiet ally', offer: 'a place in the scheme', traits: ['soft-spoken', 'sharp'], speechRegister: 'low-voice' },
-  sacrifice: { motivation: 'Serenity', target: 'escaping the rite', need: 'rescue before the hour', offer: 'whatever they can swear', traits: ['afraid', 'urgent'], speechRegister: 'plead-soft' },
+  guide: { motivation: 'Knowledge', target: 'the next safe door', topic: 'the next door', need: 'a charge who will follow', offer: 'directions through the crisis', traits: ['steady', 'plain'], speechRegister: 'plain-guide' },
+  'quest-patron': { motivation: 'Protection', target: 'their contracted work', topic: 'their job', need: 'someone to take the job', offer: 'a paid job', traits: ['urgent', 'direct'], speechRegister: 'plain-orders' },
+  merchant: { motivation: 'Wealth', target: 'their wares', topic: 'their wares', need: 'paying customers', offer: MERCHANT_OFFER_STOCK, traits: ['shrewd', 'practical'], speechRegister: 'prices-first' },
+  'faction-envoy': { motivation: 'Reputation', target: 'their faction standing', topic: 'their faction', need: 'a useful ally', offer: 'faction favour', traits: ['measured', 'loyal'], speechRegister: 'formal' },
+  rival: { motivation: 'Reputation', target: 'outranking the player', topic: 'the rivalry', need: 'proof they are ahead', offer: 'a contested lead', traits: ['proud', 'sharp'], speechRegister: 'edged' },
+  herald: { motivation: 'Reputation', target: 'the news they carry', topic: 'the news', need: 'listeners', offer: 'a public proclamation', traits: ['loud', 'formal'], speechRegister: 'proclamation' },
+  keeper: { motivation: 'Comfort', target: 'their house and guests', topic: 'the house', need: 'order under their roof', offer: 'lodging and a hearing', traits: ['hospitable', 'watchful'], speechRegister: 'plain-host' },
+  mentor: { motivation: 'Ability', target: 'a student worth teaching', topic: 'a lesson', need: 'an attentive pupil', offer: 'hard-won advice', traits: ['patient', 'exacting'], speechRegister: 'formal-tutor' },
+  antagonist: { motivation: 'Conquest', target: 'the plan they are running', topic: 'their plan', need: 'the player out of the way', offer: 'a hard bargain', traits: ['cold', 'calculating'], speechRegister: 'threat-soft' },
+  informant: { motivation: 'Knowledge', target: 'their tip', topic: 'a tip', need: 'a buyer who pays', offer: 'a tip for coin or favour', traits: ['wary', 'curious'], speechRegister: 'low-voice' },
+  captive: { motivation: 'Serenity', target: 'freedom from this hold', topic: 'freedom', need: 'someone to open the way', offer: 'gratitude and what they know', traits: ['strained', 'hopeful'], speechRegister: 'plead-soft' },
+  ruler: { motivation: 'Protection', target: 'their seat and people', topic: 'their people', need: 'loyal hands', offer: 'official leave or coin', traits: ['formal', 'grave'], speechRegister: 'formal' },
+  traitor: { motivation: 'Serenity', target: 'covering their tracks', topic: 'their tracks', need: 'the truth kept quiet', offer: 'a dangerous secret', traits: ['nervous', 'guarded'], speechRegister: 'low-voice' },
+  witness: { motivation: 'Knowledge', target: 'what they saw', topic: 'what they saw', need: 'to be believed', offer: 'their testimony', traits: ['shaken', 'earnest'], speechRegister: 'plain' },
+  gatekeeper: { motivation: 'Protection', target: 'the gate they hold', topic: 'the gate', need: 'eyes on the approach', offer: 'passage or a watch post', traits: ['stern', 'dutiful'], speechRegister: 'watch-orders' },
+  artisan: { motivation: 'Equipment', target: 'their craft and tools', topic: 'their craft', need: 'materials and commissions', offer: 'work for pay', traits: ['careful', 'proud'], speechRegister: 'plain-craft' },
+  courier: { motivation: 'Ability', target: 'the delivery in their care', topic: 'the delivery', need: 'a clear road', offer: 'news from the road', traits: ['hurried', 'practical'], speechRegister: 'plain' },
+  refugee: { motivation: 'Comfort', target: 'a safe place to rest', topic: 'shelter', need: 'shelter and food', offer: 'what little they carry', traits: ['weary', 'grateful'], speechRegister: 'plead-soft' },
+  oracle: { motivation: 'Knowledge', target: 'the pattern they read', topic: 'a reading', need: 'a question worth answering', offer: 'a reading', traits: ['distant', 'precise'], speechRegister: 'formal' },
+  'bounty-target': { motivation: 'Serenity', target: 'staying free of the hunt', topic: 'the hunt', need: 'a way past the hunters', offer: 'a cut of the take', traits: ['edged', 'restless'], speechRegister: 'street' },
+  'debt-holder': { motivation: 'Wealth', target: 'the debt owed them', topic: 'the debt', need: 'payment or leverage', offer: 'time — at a price', traits: ['patient', 'hard'], speechRegister: 'prices-first' },
+  conspirator: { motivation: 'Conquest', target: 'the plot they share', topic: 'the plot', need: 'a quiet ally', offer: 'a place in the scheme', traits: ['soft-spoken', 'sharp'], speechRegister: 'low-voice' },
+  sacrifice: { motivation: 'Serenity', target: 'escaping the rite', topic: 'the rite', need: 'rescue before the hour', offer: 'whatever they can swear', traits: ['afraid', 'urgent'], speechRegister: 'plead-soft' },
 };
 
 /** Build OPT-3 agenda fields from a role-hint template (Doran motivation + bound target). */
@@ -92,13 +94,19 @@ export function agendaFromRole(src: {
       seed: src.seed,
       disposition: src.disposition,
     });
-    if ((src.bindTarget ?? '').trim()) {
-      return { ...personal, goal: { ...personal.goal, target: src.bindTarget!.trim() } };
+    const bound = (src.bindTarget ?? '').trim();
+    // Companion seed has no separate topic store; bindTarget (or target) is already a noun phrase.
+    const topic = bound || (personal.goal.topic ?? '').trim() || personal.goal.target;
+    if (bound) {
+      return { ...personal, goal: { ...personal.goal, target: bound, topic } };
     }
-    return personal;
+    return { ...personal, goal: { ...personal.goal, topic } };
   }
   const t = ROLE_AGENDA_TEMPLATES[role as AgendaTemplateRole];
-  const target = (src.bindTarget ?? '').trim() || t.target;
+  const bound = (src.bindTarget ?? '').trim();
+  const target = bound || t.target;
+  // Bound scene goals are already player-facing nouns; otherwise use the template topic.
+  const topic = bound || t.topic;
   const offer = role === 'merchant'
     ? shelfOfferLine({ seed: src.seed, merchantId: src.npcId || src.npcName, worldDay: 0 })
     : t.offer;
@@ -109,7 +117,7 @@ export function agendaFromRole(src: {
         ? 'hostile'
         : 'indifferent';
   return {
-    goal: { motivation: t.motivation, target },
+    goal: { motivation: t.motivation, target, topic },
     need: t.need,
     offer,
     attitude,
@@ -126,6 +134,8 @@ export function ensureNpcAgenda(
     disposition?: NpcMemory['disposition'] | 'ambiguous';
     bindTarget?: string;
     seed?: string;
+    npcId?: string;
+    npcName?: string;
   },
 ): NpcMemory {
   const staleCompanion = isStaleCompanionDefault(memory);
@@ -133,6 +143,7 @@ export function ensureNpcAgenda(
     !staleCompanion
     && memory.goal?.motivation
     && memory.goal.target
+    && (memory.goal.topic ?? '').trim()
     && memory.need
     && memory.offer
     && memory.attitude
@@ -151,9 +162,18 @@ export function ensureNpcAgenda(
     npcName: memory.npcName,
     seed: src?.seed,
   });
+  const keptGoal = memory.goal;
+  const goal =
+    staleCompanion || !keptGoal
+      ? fresh.goal
+      : {
+          ...keptGoal,
+          // Fill missing topic from the role template; never overwrite a set topic or re-strip motive.
+          topic: (keptGoal.topic ?? '').trim() || fresh.goal.topic,
+        };
   return {
     ...memory,
-    goal: staleCompanion || !memory.goal ? fresh.goal : memory.goal,
+    goal,
     need: staleCompanion || !memory.need ? fresh.need : memory.need,
     offer: staleCompanion || !memory.offer ? fresh.offer : memory.offer,
     attitude: memory.attitude ?? fresh.attitude,
@@ -625,16 +645,8 @@ export function seedBibleNpcRoster(state: GameState, bible: CampaignBible | unde
     const authored = authoredTopicsFor(name);
     if (authored[0]?.line) extras.push(`Authored line: ${authored[0].line}`);
     const disposition = bibleDisp(npc.disposition);
-    // OPT-3: bind the Doran goal to a player-facing motive line — never bible hooks/description
-    // (those are GM notes: "Secret:", "Moral anchor:", "Obstacle:", …) which leaked onto chips (T10I).
-    const motiveRaw = (npc.motiveLines?.[0] ?? '').replace(/\s+/g, ' ').trim();
-    const bindTarget = motiveRaw
-      ? motiveRaw
-          .replace(/^I (?:only )?want\s+/i, '')
-          .replace(/[,.].*$/, '')
-          .trim()
-          .slice(0, 80) || undefined
-      : undefined;
+    // Brief 53: role template owns the Ask topic. Never strip a motive line into bindTarget
+    // (that left mid-sentence want fragments on chips). Bible hooks stay out of goal.target.
     let row = ensureNpcAgenda(
       withMemoryPresentFlag(
         {
@@ -653,7 +665,6 @@ export function seedBibleNpcRoster(state: GameState, bible: CampaignBible | unde
       {
         role,
         disposition,
-        bindTarget: bindTarget || undefined,
         npcId: npc.id || `roster-${key.replace(/[^a-z0-9]+/g, '-').slice(0, 24)}`,
         npcName: name,
         seed: state.seed,

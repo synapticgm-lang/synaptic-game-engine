@@ -125,7 +125,7 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [x] **50** [Story text is whole sentences; item and name slots are filled or dropped](50-p11-no-stitched-pads-or-empty-slots.md) — LONG40 root-cause, part D (after 47)
 - [x] **51** [Search commits what was found (or that nothing was); the writer may only bind those ids](51-p11-search-commits-found-ids.md) — LONG40 root-cause, part E (after 47)
 - [x] **52** [XP awards stay on the system log; do not inject "You gain N XP." into the story](52-p11-xp-stays-on-the-system-log.md) — LONG40 root-cause, part F
-- [ ] **53** [Ask chips use a player-facing topic from the agenda, not a raw want sentence](53-p11-ask-chips-use-a-player-facing-topic.md) — LONG40 root-cause, part G
+- [x] **53** [Ask chips use a player-facing topic from the agenda, not a raw want sentence](53-p11-ask-chips-use-a-player-facing-topic.md) — LONG40 root-cause, part G
 - [x] **54** [The live writer packet must not call a committed pick "unchanged"](54-p11-live-packet-must-not-say-unchanged.md) — Follow-up to 47 after batch #97 live FAIL
 
 - [x] **18** [Delete count-based forced events](18-p4-remove-turn-timers.md) — Phase 4, part A

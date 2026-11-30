@@ -17,23 +17,20 @@
 
 import type {
   GameState,
-  NpcMemory,
   OpenThread,
   PlaceEngineEvent,
   PlaceRecord,
   Quest,
   TimelineFact,
 } from './types';
-import { mentionsName, peopleHere } from './chipLegality';
 import { STALL_N } from './directorConstants';
 import {
-  chipWantFromMotiveLine,
   isGmFacingNote,
   npcChipWant,
   npcGoalPersonHere,
 } from './openThreadUtils';
 
-export { chipWantFromMotiveLine, isGmFacingNote, npcChipWant, npcGoalPersonHere };
+export { isGmFacingNote, npcChipWant, npcGoalPersonHere };
 export { STALL_N };
 
 /**
@@ -221,13 +218,11 @@ export function collectOpenThreads(state: GameState): OpenThread[] {
     const npcId = m.npcId || `npc:${m.npcName}`;
     const id = `npc-goal:${npcId}`;
     const old = prevById[id];
-    // T10Q — thread label is a plain topic; never the spoken motive fragment (Ask chips still use about).
-    const motiveFrag = chipWantFromMotiveLine(m.motiveLines?.[0] ?? '');
-    const threadTopic = motiveFrag && about === motiveFrag ? '' : about;
+    // Brief 53 — thread label uses agenda.topic only (same source as Ask chips).
     out.push({
       id,
       kind: 'npc-goal',
-      label: threadTopic ? `${m.npcName}: ${threadTopic}` : m.npcName,
+      label: `${m.npcName}: ${about}`,
       entityId: npcId,
       placeId: m.location ?? null,
       lastSeenTurn: old?.lastSeenTurn ?? m.lastSeenTurn ?? turn,
@@ -429,18 +424,9 @@ export function forwardThreadAffordance(state: GameState): {
     }
     // T10AI — departed crowd/role: presence record is the chip gate (not a stale open-thread).
     if (!npcGoalPersonHere(state, npcId, name)) return null;
-    // T10Q — do not paste a spoken motive fragment onto the Follow-up chip (queues replay).
-    let mem: NpcMemory | undefined;
-    for (let i = 0; i < mems.length; i++) {
-      if ((mems[i]!.npcId || `npc:${mems[i]!.npcName}`) === npcId) {
-        mem = mems[i];
-        break;
-      }
-    }
-    const motiveFrag = chipWantFromMotiveLine(mem?.motiveLines?.[0] ?? '');
-    const topic = want && want !== motiveFrag ? want : '';
+    // Brief 53 — Follow-up topic is agenda.topic only (never a motive-line fragment).
     return {
-      label: topic ? `Follow up with ${name}: ${topic}` : `Follow up with ${name}`,
+      label: want ? `Follow up with ${name}: ${want}` : `Follow up with ${name}`,
       actionId: `stall:${id}:forward`,
       entityId: npcId,
     };

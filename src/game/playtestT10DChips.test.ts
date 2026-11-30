@@ -74,7 +74,7 @@ describe('T10D origin + follow-up chips', () => {
       npcId: 'npc:Father Aldous',
       location: 'Greyhollow Graveyard',
       present: true,
-      goal: { motivation: 'Knowledge', target: 'the town to sleep easy again' },
+      goal: { motivation: 'Knowledge', target: 'the town', topic: 'the town' },
       need: 'a buyer who pays',
       roleHint: 'informant',
     });
@@ -83,11 +83,11 @@ describe('T10D origin + follow-up chips', () => {
       npcId: 'npc:Greta the Hunter',
       location: 'Livestock Pens',
       present: false,
-      goal: { motivation: 'Knowledge', target: 'what is getting at the livestock' },
+      goal: { motivation: 'Knowledge', target: 'the livestock', topic: 'the livestock' },
       need: 'a buyer who pays',
       roleHint: 'informant',
     });
-    expect(npcChipWant(priest)).toBe('the town to sleep easy again');
+    expect(npcChipWant(priest)).toBe('the town');
     expect(npcChipWant(priest)).not.toBe('a buyer who pays');
 
     let state: GameState = {
@@ -116,7 +116,7 @@ describe('T10D origin + follow-up chips', () => {
 
     const threads = collectOpenThreads(state);
     const aldousThread = threads.find((t) => t.kind === 'npc-goal' && t.label.includes('Father Aldous'));
-    expect(aldousThread?.label).toBe('Father Aldous: the town to sleep easy again');
+    expect(aldousThread?.label).toBe('Father Aldous: the town');
     expect(aldousThread?.label).not.toMatch(/buyer who pays/);
 
     state = {
@@ -132,7 +132,7 @@ describe('T10D origin + follow-up chips', () => {
       },
     };
     const presentChip = forwardThreadAffordance(state);
-    expect(presentChip?.label).toBe('Follow up with Father Aldous: the town to sleep easy again');
+    expect(presentChip?.label).toBe('Follow up with Father Aldous: the town');
     expect(presentChip?.label).not.toMatch(/buyer who pays/);
 
     const absentPlan: GameState = {
@@ -147,7 +147,7 @@ describe('T10D origin + follow-up chips', () => {
     const asks = collectSceneAffordances(state)
       .map((a) => a.label)
       .filter((l) => /Father Aldous|Greta/.test(l));
-    expect(asks.some((l) => /Ask Father Aldous about the town to sleep easy again/.test(l))).toBe(true);
+    expect(asks.some((l) => /Ask Father Aldous about the town$/.test(l))).toBe(true);
     expect(asks.some((l) => /buyer who pays/.test(l))).toBe(false);
     expect(asks.some((l) => /Greta/.test(l))).toBe(false);
   });

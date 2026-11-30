@@ -2260,6 +2260,11 @@ export type DoranMotivation =
 export interface NpcGoal {
   motivation: DoranMotivation;
   target: string;
+  /**
+   * Brief 53 — short player-facing Ask-chip topic (`Ask {name} about {topic}`).
+   * Never a first-person want line or a motive-strip fragment.
+   */
+  topic?: string;
 }
 /**
  * SRD 5.2.1 glossary Attitude (Friendly / Indifferent / Hostile).

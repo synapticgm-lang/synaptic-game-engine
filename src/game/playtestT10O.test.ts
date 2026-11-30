@@ -6,7 +6,7 @@ import { createInitialState } from './defaults';
 import { validateActionHard } from './actionValidation';
 import { findHardItemUseClaims } from './suggestionValidation';
 import { placeShortForm, polishMentions } from './mentionVariety';
-import { chipWantFromMotiveLine, npcChipWant } from './openThreads';
+import { npcChipWant } from './openThreads';
 import { classifyTokenLine, type TokenBeat, type TokenLine } from './tokenProse';
 import { stripUnauthorizedNpcSpeech } from './intentParser';
 import { normalizeCommittedProse, type DraftCheck } from './writerTurn';
@@ -117,16 +117,18 @@ describe('T10O stub / truncate / chip / place', () => {
     expect(qOut).toMatch(/bleed for\?"/);
   });
 
-  it('chip want strips first-person I need/want into an action topic', () => {
-    expect(chipWantFromMotiveLine('I need someone steady watching that keep gate')).toBe(
-      'someone steady watching that keep gate',
-    );
+  it('chip want is agenda.topic only — motive-line strip helper is gone', () => {
     const mem = {
       npcName: 'Dain Holt',
-      goal: { motivation: 'duty', target: 'I need someone steady watching that keep gate' },
+      goal: {
+        motivation: 'Protection',
+        target: 'the keep gate',
+        topic: 'the keep gate',
+      },
+      motiveLines: ['I need someone steady watching that keep gate'],
     } as unknown as NpcMemory;
     const want = npcChipWant(mem);
-    expect(want).toBe('someone steady watching that keep gate');
+    expect(want).toBe('the keep gate');
     expect(want).not.toMatch(/^I need\b/i);
   });
 

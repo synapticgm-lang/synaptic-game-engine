@@ -434,8 +434,8 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
         }
       }
     }
-    if (m.goal?.motivation && (m.goal.target || m.need)) {
-      // Same want source as Follow-up chips (bound goal target, not role-template need).
+    if (m.goal?.motivation && (m.goal.topic || m.goal.target || m.need)) {
+      // Brief 53 — Ask label from agenda.topic only (npcChipWant).
       const about = npcChipWant(m);
       const agendaId = `person:${entityId}:agenda`;
       // T10AA + T10AB: same Ask-about with no quest tick yields to travel / next lead (Edda loop); both guards apply.
