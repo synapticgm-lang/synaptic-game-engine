@@ -16,6 +16,7 @@ A real player action can no longer end up as `unchanged` by accident. Each verb 
 ## Background
 
 - **Brief 47** put action ids on the packet. Its 5/5 tests passed, but #97 failed live: `resolveOutcome` fell through to `return 'unchanged'` for `chose` and `acted`, and `formatWriterFacingEvent` told the writer `Committed facts did not change this turn — say that honestly in new words`. The writer obeyed ("Nothing changed at Ortleholt Road. Vessa stayed silent.").
+- **Batch #98** (30 Nov) shipped 54 and passed LitRPG live, but the RPG live game still failed honour and quality. Play log (fixture source, alongside the #97 tapes): `C:\Users\littl\synapticgm-work\scripts\ai-player-browser\runs\2026-11-30T12-43-39\play-log.md` (seed 746289527, salt-road-heist). Person-read FAIL, 3 turns: T1 Quick start is a no-op (“Vessa … said nothing at all”) with a missing noun (“turned the small wooden over”); T2 has “arms folded,.”; T3 Get bearings says “Nothing had moved. Nothing was missing.” Do not revert #98; these are the faults this brief and 56 target. The same run also ended early (opening journal treated as the main quest) — that engine bug is a must-fail-first fixture in brief 56, not work for this brief.
 - **Brief 54** (`4df81845`) patched the two verbs we saw:
   - It added `'chose'` to `EventOutcome` and one `if (verb === 'chose') return 'chose'`.
   - It bound the place-bound open-step chip to `INTENT_LOOK_AROUND` plus `place:<id>`, falling back to the old `quest:open-step:act` when there is no place.
@@ -99,7 +100,7 @@ Fail the packet, not the wording. No word lists or regex scrubs.
 
 - **Typecheck proves exhaustiveness.** The PR shows (in the body, not committed) that deleting one `case` from `resolveOutcome` makes `npm run typecheck` fail on that file.
 - **No real pick is `unchanged`.** The new test builds the live writer packet through `resolveTurn` (with the existing `callGm` test double, no paid call) for one chip of every verb the union holds, in all three modes. It asserts that `resolveOutcome` is never `unchanged` for a real pick and that the writer-facing text never tells the writer the pick did nothing.
-- **Chips need real targets.** For every chip offered on the #97 LitRPG and RPG tapes (54's fixtures), the action id resolves to a union verb and every target id exists in state. An open step with no place is not offered as `quest:open-step:act`.
+- **Chips need real targets.** For every chip offered on the #97 LitRPG and RPG tapes (54's fixtures) and on the #98 RPG play log (`runs\2026-11-30T12-43-39\play-log.md`: Quick start, Pursue Vessa, Call on Vessa / Get bearings, travel), the action id resolves to a union verb and every target id exists in state. An open step with no place is not offered as `quest:open-step:act`.
 - **A broken packet fails loudly.** A test builds a deliberately broken packet (for example a target id removed from state). The writer double records zero calls, the turn shows `Sorry, something backfired — try again` through the existing retry surface, and one `packet-invariant` issue is logged naming the failed check.
 - `rg "did not change this turn"` over `src/` and `supabase/` returns nothing.
 - Brief 47's and 54's tests still pass. Option counts stay exactly 4 LitRPG / 4 RPG / 3 tabletop on judged story turns.

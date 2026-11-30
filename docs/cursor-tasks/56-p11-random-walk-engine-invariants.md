@@ -44,13 +44,15 @@ The engine gets played hundreds of times without a model. Each game starts from 
    - the packet differs from the previous turn's (no repeated beat from an identical packet);
    - no empty slot in any prose-bound packet field (no `[]`, empty display name or unfilled template slot reaching the writer);
    - XP, level and loot awards appear only in the system-log channel, never in a prose-bound packet field;
-   - every Search commits `found: [ids]` or found-nothing (brief 51) before the writer step, and the found ids exist in state.
+   - every Search commits `found: [ids]` or found-nothing (brief 51) before the writer step, and the found ids exist in state;
+   - completing the opening journal objective (Get bearings / the opening `type: 'main'` quest) does not make `finishedMainQuest` / `mainQuestEndPrompt` treat that quest as the story's main quest, and does not set `playPhase` to `ended`.
 4. **Failure output.** Each failure prints mode, seed, turn, the picked action id, the failed invariant and a short packet excerpt. The bank fails. It doesn't skip, and it doesn't retry.
 5. **Rule: live failure → failing fixture first.**
    - Add a short section to `docs/cursor-tasks/CODING.md` titled "Live failures become fixtures first". Every brief written for a live FAIL must:
      - add a fixture built from that live tape (state plus picked chip) under `src/__tests__/replayBank/`;
      - show in the PR body that the fixture's test fails on the commit before the fix and passes after.
    - Add the #97 RPG Quick start and LitRPG Get bearings tapes as the first two such fixtures. Their packets come from brief 54's test data, so they aren't copied twice.
+   - Add a third must-fail-first fixture from the #98 RPG live FAIL (do not revert #98). Source: `C:\Users\littl\synapticgm-work\scripts\ai-player-browser\runs\2026-11-30T12-43-39\play-log.md`, plus `salt-road-heist\turns.jsonl` and `summary.json` in that run folder (seed 746289527). After T3 “Call on Vessa: Get your bearings in Varleyholt Road”, the engine treated the derived opening journal quest “Vessa at Varleyholt Road” (`type: 'main'`) as a finished main quest. `finishedStoryQuest` in `mainQuestEnd.ts` only excludes `opening-rite:` and `tutorial-` ids, so `mainQuestEndPrompt` opened the Main Quest Complete modal (`turns.jsonl` event 6: “You saw Vessa at Varleyholt Road through. You worked on the wrong side of the law.” twice). Completing the opening Get bearings objective must not complete the story's main quest, must not open that modal, and must not set `playPhase` to `ended`. This fixture has to fail on `0cacf7a5` (PR #98 / current main) before any later fix; do not fix that engine bug in this brief — record it as a known failure if the walk hits it, per “Files you may change”.
 
 ## Duplication to remove
 
@@ -66,6 +68,8 @@ None expected. Don't add a second engine driver, a second mocked writer, or a se
 - the brief 13 4/4/3 function (search by symbol)
 - scripts/fate-autoplay/README.md (only to confirm there is no existing no-model walk)
 - src/game/playtest54LivePacketNotUnchanged.test.ts (its #97 fixtures)
+- src/game/mainQuestEnd.ts and src/game/rpgEndings.ts (`finishedMainQuest`, `finishedStoryQuest`) — read only, for the #98 fixture
+- the #98 RPG run `C:\Users\littl\synapticgm-work\scripts\ai-player-browser\runs\2026-11-30T12-43-39\` (play-log.md, salt-road-heist/turns.jsonl, summary.json)
 - docs/cursor-tasks/CODING.md
 
 Open nothing else. If you need another file, stop and name it and why.
@@ -73,7 +77,7 @@ Open nothing else. If you need another file, stop and name it and why.
 ## Files you may change
 
 - src/__tests__/replayBank/randomWalk.bank.ts (new)
-- src/__tests__/replayBank/ fixture files for the two #97 tapes (new, or shared from 54's test data)
+- src/__tests__/replayBank/ fixture files for the two #97 tapes and the #98 RPG early-end tape (new, or shared from 54's test data)
 - src/__tests__/replayBank/writerQueue.ts (only to let the double build a minimal reply from the packet ids)
 - docs/cursor-tasks/CODING.md (the new "Live failures become fixtures first" section)
 
@@ -84,6 +88,7 @@ Nothing else. Don't change engine code in this brief. If the walk finds a real e
 - `npm run replay-bank` runs the walk by default: 100 walks × 30 turns per mode, zero model calls (the writer double counts calls to OpenRouter and asserts zero), under about 2 minutes on LokiLaptop.
 - Every invariant in "What to build" step 3 is checked on every turn, and each one has a small test showing that it fires on a hand-broken state.
 - The two #97 fixtures fail on `692533fa` (pre-54) and pass on the current branch. The PR shows both runs.
+- The #98 RPG early-end fixture (opening journal completed as the main quest after Get bearings; source run `2026-11-30T12-43-39`) fails on `0cacf7a5`. Do not make it pass by changing engine code in this brief.
 - CODING.md has the "Live failures become fixtures first" rule.
 - No word list or regex over English prose. Checks read typed fields only.
 
