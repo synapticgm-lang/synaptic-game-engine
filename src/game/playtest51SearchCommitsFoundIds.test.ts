@@ -96,10 +96,26 @@ describe('brief 51 search commits found-ids', () => {
     const refEnum = enumOf(
       { id: 'here', display: 'Greyhollow Inn', klass: 'place' },
       { id: 'present:simon-parker', display: 'Simon Parker', klass: 'person' },
+      // Enum-only invent: klass carried would otherwise satisfy gearIds from the enum row.
+      { id: 'kit:longsword', display: 'longsword', klass: 'carried' },
     );
     const refs: TokenUseRef[] = [{ tok: 't1', id: 'kit:longsword', use: 'prop_used' }];
     const faults = boundIdFaults(refs, sheet(), refEnum);
-    expect(faults.some((f) => /search did not find|not committed|inventory id/i.test(f.reason))).toBe(true);
+    expect(faults.some((f) => /search did not find/i.test(f.reason))).toBe(true);
+  });
+
+  it('keeps held kit prop_used on a found-nothing Search (not a find invent)', () => {
+    const refEnum = enumOf(
+      { id: 'here', display: 'Greyhollow Inn', klass: 'place' },
+      { id: 'kit:iron-knife', display: 'iron knife', klass: 'carried' },
+    );
+    const refs: TokenUseRef[] = [{ tok: 't1', id: 'kit:iron-knife', use: 'prop_used' }];
+    const faults = boundIdFaults(
+      refs,
+      sheet({ gear: { worn: [], carrying: ['iron knife'], inHand: 'nothing' } }),
+      refEnum,
+    );
+    expect(faults).toEqual([]);
   });
 
   it('keeps a kit id that Search committed as found', async () => {

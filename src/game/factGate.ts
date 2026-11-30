@@ -403,6 +403,17 @@ function displayForId(id: string, fallback = ''): string {
   return body.replace(/-/g, ' ').trim() || fallback || raw;
 }
 
+/** Sheet gear / grant ids (not enum klass) — held kit is not a Search invent. */
+function sheetHeldKitIds(sheet: FactSheet): Set<string> {
+  const ids = new Set<string>();
+  for (const worn of sheet.gear?.worn ?? []) ids.add(`kit:${slugRefId(worn)}`.toLowerCase());
+  for (const carried of sheet.gear?.carrying ?? []) ids.add(`kit:${slugRefId(carried)}`.toLowerCase());
+  const hand = sheet.gear?.inHand?.trim();
+  if (hand && !/^nothing$/i.test(hand)) ids.add(`kit:${slugRefId(hand)}`.toLowerCase());
+  for (const granted of sheet.granted ?? []) ids.add(`kit:${slugRefId(granted)}`.toLowerCase());
+  return ids;
+}
+
 /** Brief 51 — Search committed found-ids; find bindings must be in that set. */
 function searchFoundFault(
   ref: TokenUseRef,
@@ -416,9 +427,9 @@ function searchFoundFault(
   const presentKeys = new Set(
     (sheet.present ?? []).map((p) => `present:${slugRefId(p.name)}`),
   );
-  // Kit find (prop_used): only ids Search committed.
+  // Kit find (prop_used): Search commit or already-held sheet gear — not enum-only invent.
   if (ref.use === 'prop_used' && (id.startsWith('kit:') || id.startsWith('prop:'))) {
-    if (found.has(id)) return null;
+    if (found.has(id) || sheetHeldKitIds(sheet).has(id)) return null;
     return {
       ref,
       reason: `search did not find: ${ref.id}`,
