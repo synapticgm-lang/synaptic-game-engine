@@ -73,12 +73,12 @@ Open nothing else. If you need another file, stop and name it and why.
 
 ## Files you may change
 
-- src/game/completedEventPacket.ts
+- src/game/completedEventPacket.ts (you may export the existing `resolveOutcome` so the test can call it; do not add a second outcome helper)
 - src/game/sceneAffordances.ts (only the open-step chip's action id / entityId so the packet can name the place; no new pad builder)
 - targeted tests for those files (one new test file built from the #97 live packets is expected)
 - edge twins only via `npm run sync:gm-edge`
 
-Nothing else, and no new files except those listed.
+Nothing else, and no new files except those listed. If you need another file only to hang a test host off the existing `callGm` override so `resolveTurn` can run without a paid call, stop and name it and why before changing it.
 
 ## Edge twins
 
@@ -86,8 +86,10 @@ Nothing else, and no new files except those listed.
 
 ## Acceptance criteria
 
-- A test built from the #97 RPG T1 live action (salt-road-heist, opening already on the book, pick Quick start, after `stepOriginCreation` and `commitOfferedTurn`) builds the same packet `buildWriterRequest` / `buildCompletedEventPacket` would send. It must carry `actionId` `origin:<committed origin>`, verb `chose`, an outcome that is not `unchanged`, and `formatWriterFacingEvent` must not contain the line `Committed facts did not change this turn`.
-- A test built from the #97 LitRPG T5 live action (here Cottershaw Loft, pick `Get your bearings in Cottershaw Loft`, chip produced the way the live pad is — `placeBoundOpenStepChip` / `engineChips`, not a hand-invented Ask id) must resolve to a look/inspect verb already in `verbFromActionId`, with target ids that include the place, outcome not `unchanged`, and the writer-facing text must not instruct a no-op. It must not treat the pick as talk (`spoke`) or as `quest:open-step:act` with no place.
+The sanity test must build the real live writer packet and call `resolveOutcome` (export the existing function if it is not already exported) for both failing verbs. There is no `verify:packet` or `verify-sealed-packet` script in this repo; do not invent one or treat a missing script as the test. Fail the packet, not the wording: assert ids, verb, outcome and the writer-facing instruction. No word lists or regex scrubs.
+
+- **Quick start / origin (`chose`).** From the #97 RPG T1 live action (salt-road-heist, opening already on the book, pick Quick start, after `stepOriginCreation` and `commitOfferedTurn`): call `resolveOutcome` on verb `chose` and assert it is not `unchanged`. Also build the same writer packet `resolveTurn` sends (`buildCompletedEventPacket` / `buildWriterRequest`). The packet must carry `actionId` `origin:<committed origin>`, verb `chose`, an outcome that is not `unchanged`, and `formatWriterFacingEvent` must not contain the line `Committed facts did not change this turn`. If `resolveTurn` can be driven through the origin fall-through with a test double for the GM (no paid OpenRouter call), do that as well so `commitOfferedTurn` clearing `offeredPad` is on the path. Do not mock `resolveOutcome`.
+- **Get bearings (quest open-step).** From the #97 LitRPG T5 live action (here Cottershaw Loft, pick `Get your bearings in Cottershaw Loft`, chip produced the way the live pad is — `placeBoundOpenStepChip` / `engineChips`, not a hand-invented Ask id): call `resolveOutcome` on the verb that chip now resolves to, and build the live writer packet the same way. It must be a look/inspect verb already in `verbFromActionId`, with target ids that include the place, outcome not `unchanged`, and the writer-facing text must not instruct a no-op. It must not treat the pick as talk (`spoke`) or as `quest:open-step:act` with no place.
 - Brief 47's existing 5 tests still pass. Exact option counts stay 4 LitRPG / 4 RPG / 3 tabletop on judged story turns.
 - No new word list, phrase regex, overlap warden, cooldown, retry, or canned fallback prose.
 
@@ -111,4 +113,4 @@ Top to plan (3–6 lines naming the ledger entries and the packet fields you wil
 
 ## Branch and PR
 
-Work on the runner's local batch branch (`local/runner-batch`). One PR for this brief only. Every commit subject starts with `[54] `. Tick this brief's checklist box in `docs/cursor-tasks/00-README.md` in the same commits. Do not merge, do not deploy, do not `git push`, and do not run `gh` write commands from this session. Write the PR body you would have used to `C:\Users\littl\synapticgm-run-logs\54-pr-body.md` (how this differs from brief 47, duplication removed, root cause, files changed and why any extra file, sanity results, what the live check should look at, `gm-turn deploy needed` if the packet twin or gm-turn changed). Leave the tree clean. Your very last line must be exactly one of: `STATUS: DONE <commit sha(s)>` | `STATUS: SKIPPED <reason>` | `STATUS: STOP <reason>`.
+Work on the runner's local batch branch (`local/runner-batch`). One PR for this brief only. Every commit subject starts with `[54] `. Tick this brief's checklist box in `docs/cursor-tasks/00-README.md` in the same commits. Do not merge, do not deploy, do not `git push`, and do not run `gh` write commands from this Cursor session. The runner, not this session, ships the batch and may deploy gm-turn under John's standing yes (including t2198u for this batch). Write the PR body you would have used to `C:\Users\littl\synapticgm-run-logs\54-pr-body.md` (how this differs from brief 47, duplication removed, root cause, files changed and why any extra file, sanity results, what the live check should look at, `gm-turn deploy needed` if the packet twin or gm-turn changed). Leave the tree clean. Your very last line must be exactly one of: `STATUS: DONE <commit sha(s)>` | `STATUS: SKIPPED <reason>` | `STATUS: STOP <reason>`.
