@@ -201,6 +201,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 - **Pattern:** place kind and exits inferred from names. Brief 31 makes kind a field. Travel, walk-on and turn-back clicks must be resolved from typed action ids (`exit:Dest:travel`, `label:walk on`, `journey:onward`), not from English read out of the id string.
 - **Rule:** in `commitTravel`, parse those ids; never treat a travel action id as leave-scene. In `engineChipActionKey`, match `toward`/`towards` before `to` so "Travel toward X" is not "ward x".
 - **29 Nov 2026 batch #93 live (PR #92 follow-on):** `exit:ck-hub-inn:travel` / `exit:sr-hub-waystation:travel` now reach `commitTravel` correctly, but Dest was the hub key. Book printed `stood ck-hub-inn` / `reached sr-hub-waystation`. Resolve Dest through existing `matchHub` (hub.id → hub.name) / `resolvePlace` when setting `currentLocation` and receipts. Do not invent a second name map. Typed action ids may keep the hub key.
+- **30 Nov 2026, brief 60 walk:** RPG seed 56001 turn 3 `exit:sr-hub-caravan:travel` → `chip-set-stale` (identical Look / Wait / Search / travel action ids after place change). Brief 61 owns the post-travel pad action-id set; do not weaken the walk invariant.
 
 ### H14. Timers and forced events (evidence thin)
 - **Examples:**
@@ -237,6 +238,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 - **Rule:** no catch-all outcome for a real pick (brief 55: typed verb union, exhaustive switch, chips need real targets, a broken packet fails loudly with a logged `packet-invariant` fault and no writer call). Every live failure becomes a fixture that fails before its fix, and a no-model random walk checks unrecorded paths (brief 56). Neither replaces the person-read live game.
 - **30 Nov 2026, brief 56 walk:** the loud fail worked as designed. LitRPG seed 56000 turn 1 "Search the area" had no action id because `openingEstablishment.ts` still offers cover labels (`coverLookPads`) beside the typed Search chip in `sceneAffordances.ts`. Do not weaken the invariant; fix the pad (brief 57). The same brief recorded the #98 opening journal (`opening-live-journal`, type main) being treated as the story main end; `finishedStoryQuest` already excluded the opening rite, not the journal (brief 58).
 - **30 Nov 2026, brief 57 walk:** the opening Search chip now has an action id, but seed 56000 turn 1 then failed `search-found` / `id-not-in-state:kit:jerkin`. `searchOutsideDungeon` adds `rollLoot` items to inventory under their own ids, then stamps `kitFoundId(name)` (`kit:jerkin`) on `searchFound` — a second id `targetIdExistsInState` does not see (it has no `kit:` inventory branch). Same split in `openSeededLootable`. Do not weaken the invariant or add a name list; make the stamped id the committed item id (brief 59). This is the same class as H9 / #93 `kit:longsword` not on the committed enum, and brief 51's found-ids stamp without a matching state record.
+- **30 Nov 2026, brief 60 walk:** RPG seed 56001 turn 3 `exit:sr-hub-caravan:travel` failed `chip-set-stale` (same Look / Wait / Search / travel action-id set after a place-changing travel; Salt Road Waystation → Consul Caravan Camp). Look / Wait use fixed `INTENT_*` action ids; Search and travel exits must reflect committed HERE or the whole set stays identical. Brief 48 closed bearings / Pursue following; it did not close this walk case. Do not weaken `chip-set-stale` or re-add cooldowns (H3); fix the post-travel pad action ids at the affordance / pad-commit source (brief 61).
 
 ## Brief to ledger map
 
@@ -287,3 +289,4 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 | 58 | H16, H18 |
 | 59 | H9, H18 |
 | 60 | H1, H18 |
+| 61 | H3, H13, H18 |
