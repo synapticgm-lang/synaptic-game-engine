@@ -175,6 +175,23 @@ export function stampSpeechQuoteIds(speech: SpokenLine[] | undefined, turn: numb
     quoteId: (line.quoteId ?? '').trim() || mintQuoteId(line.speakerId || line.speaker, turn, i),
   }));
 }
+/**
+ * Brief 51 — writer-facing Search commit: found-ids or found-nothing.
+ * Empty when this turn did not commit a Search result.
+ */
+export function searchFoundWriterLine(state: {
+  sceneFacts?: { searchFoundIds?: string[]; searchFoundNothing?: boolean } | null;
+}): string | null {
+  const facts = state.sceneFacts;
+  if (!facts) return null;
+  if (facts.searchFoundNothing === true) return 'FOUND: nothing';
+  if (Array.isArray(facts.searchFoundIds) && facts.searchFoundIds.length) {
+    return `FOUND IDS: ${facts.searchFoundIds.join(', ')}`;
+  }
+  if (Array.isArray(facts.searchFoundIds)) return 'FOUND: nothing';
+  return null;
+}
+
 function unresolvedProblem(why: string, playerInput: string, engineFact: string): string {
   void playerInput;
   if (why === 'too short') return 'Too thin: write 4–6 full sentences.';
@@ -299,13 +316,23 @@ export function writerTurnIssues(rawIssues: readonly string[], notes: readonly s
   if (notes.some((n) => UNRESOLVED_NOTE.test(n))) out.add('unresolved');
   return [...out];
 }
+/** Merge Brief 51 Search FOUND line into the engine fact the writer/repair path reads. */
+function checkWithSearchFound(check: DraftCheck): DraftCheck {
+  const line = searchFoundWriterLine(check.state);
+  if (!line) return check;
+  const fact = (check.engineFact ?? '').trim();
+  if (/\bFOUND(?:\s+IDS)?:/i.test(fact)) return check;
+  return { ...check, engineFact: fact ? `${fact}\n${line}` : line };
+}
+
 /** Render + check one draft (no rewrite). Blocking problems are handled by runWriterTurnWithFightRetry. */
 export function runWriterTurn(opts: {
   firstRaw: string;
   packet: CompletedEventPacket;
   check: DraftCheck;
 }): WriterTurnResult {
-  const { packet, check } = opts;
+  const packet = opts.packet;
+  const check = checkWithSearchFound(opts.check);
   const first = renderWriterDraft(opts.firstRaw, check.state, packet);
   const problems = writerDraftProblems(first.prose, check);
   if (!first.prose) return { ...first, outcome: 'empty', problems, remaining: problems, firstDraft: '' };

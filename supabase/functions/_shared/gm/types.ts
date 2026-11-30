@@ -2007,6 +2007,12 @@ export interface SceneFacts {
   /** Named containers established empty (box / crate / bag when declared empty). */
   emptyContainers?: string[];
   /**
+   * Brief 51 — this-turn Search result. Ids the writer may bind as finds (kit:/present:),
+   * or found-nothing. Cleared on the next non-search commit.
+   */
+  searchFoundIds?: string[];
+  searchFoundNothing?: boolean;
+  /**
    * Locked headcount of people here (named + unnamed occupancy).
    * Writer cannot invent a larger or smaller gathering unless someone enters or leaves.
    */

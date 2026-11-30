@@ -1695,6 +1695,17 @@ export function formatWriterFacingEvent(
       );
     }
   }
+  // Brief 51 — Search commit: bind only these find ids (or narrate found-nothing).
+  {
+    const sf = packet.factSheet?.searchFound;
+    if (sf) {
+      lines.push(
+        sf.nothing || !sf.ids.length
+          ? 'FOUND: nothing — do not bind a kit or person id as a find this beat.'
+          : `FOUND IDS: ${sf.ids.join(', ')} — bind only these as finds.`,
+      );
+    }
+  }
   if (panelRead) {
     const readHousing = housingFromSystemBlock(packet.systemBlock);
     const readShows = readHousing === 'world_status'
