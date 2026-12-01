@@ -2617,6 +2617,17 @@ export function isPlaceSearchAffordance(a: { actionId: string; entityId?: string
   return a.actionId.endsWith(':search') && (a.entityId ?? '').startsWith('place:');
 }
 
+/** Brief 71 — the one LitRPG System-status affordance predicate (cover pads and the live opening bind list). */
+export function isLitrpgSystemStatusAffordance(
+  state: Pick<GameState, 'engineMode'>,
+  a: { actionId: string },
+): boolean {
+  return (
+    isLitrpgSystemPanelMode(state)
+    && (a.actionId === 'INTENT_STATUS' || a.actionId === 'INTENT_INSPECT_PANEL')
+  );
+}
+
 /**
  * Brief 57 — cover Look / Search / Wait / LitRPG status from collectSceneAffordances only.
  * Call-time use of the import (not module init) keeps the graphChoices cycle safe.
@@ -2633,9 +2644,7 @@ function coverSceneAffordanceChips(state: GameState): Array<{ label: string; act
     seen.add(low);
     out.push({ label: hit.label, actionId: hit.actionId, entityId: hit.entityId });
   };
-  if (isLitrpgSystemPanelMode(state)) {
-    take((a) => a.actionId === 'INTENT_STATUS' || a.actionId === 'INTENT_INSPECT_PANEL');
-  }
+  take((a) => isLitrpgSystemStatusAffordance(state, a));
   take((a) => a.actionId === 'INTENT_LOOK_AROUND' && a.label.trim().toLowerCase() === 'look around');
   take(isPlaceSearchAffordance);
   take((a) => a.actionId === 'INTENT_WAIT' && a.label.trim().toLowerCase() === 'wait');

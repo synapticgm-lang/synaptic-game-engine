@@ -7,7 +7,11 @@
 import type { GameState, LogEntry, PlayerOption, Quest, Settings } from './types';
 import { openingInstanceOf, givenNameOf, escapeRe } from './openingInstance';
 import { beginTabletopCreation } from './tabletop/creationFlow';
-import { isLitrpgSystemPanelMode, isPlaceSearchAffordance } from './openingEstablishment';
+import {
+  isLitrpgSystemPanelMode,
+  isLitrpgSystemStatusAffordance,
+  isPlaceSearchAffordance,
+} from './openingEstablishment';
 import { collectSceneAffordances } from './sceneAffordances';
 import {
   failedOpeningPads,
@@ -332,8 +336,12 @@ export function legalOpeningOptions(state: GameState): PlayerOption[] {
     push(openingPersonTalkActionId(member.name), askPadFor(member.name, '', state));
   }
   // Brief 70 — Search HERE is the scene affordance row (one source), not a label list.
-  const search = collectSceneAffordances(state).find(isPlaceSearchAffordance);
+  const affordances = collectSceneAffordances(state);
+  const search = affordances.find(isPlaceSearchAffordance);
   if (search) push(search.actionId, search.label, search.entityId);
+  // Brief 71 — LitRPG System status is the same affordance source (no hand-built id/label).
+  const system = affordances.find((a) => isLitrpgSystemStatusAffordance(state, a));
+  if (system) push(system.actionId, system.label, system.entityId);
   // Union verbs only (brief 63) — scene:look / scene:wait are not EngineVerb ids.
   if (inst?.placeName) push('INTENT_LOOK_AROUND', `Look around ${inst.placeName}`);
   push('INTENT_WAIT', 'Wait and listen');
