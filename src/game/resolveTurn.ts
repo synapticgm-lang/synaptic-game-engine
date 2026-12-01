@@ -356,8 +356,6 @@ import {
   hallTalkTopics,
   withOpeningPadChips,
 } from './openingEstablishment';
-import { finalSceneOptions, sceneOptionCount } from './finalOptions';
-import { collectSceneAffordances } from './sceneAffordances';
 import {
   applyOpeningOfferChoice,
 } from './openingOffer';
@@ -4359,8 +4357,9 @@ export async function paintLiveOpeningPage(
     return { state: page.state, prose: page.prose, failed: true, unlocks: [] };
   }
   // Scene quest is built from typed beats inside applySuccessfulLiveOpening — do not pass writer titles.
-  const applied = applySuccessfulLiveOpening(state, prose, { pads: result.pads });
+  // Brief 66 — stamp offeredPad at the committed turn here (no post-paint restamp).
   const turn = (state.turn ?? 0) + 1;
+  const applied = applySuccessfulLiveOpening(state, prose, { pads: result.pads, padTurn: turn });
   const unlocks = newlyRevealedQuests(state.quests ?? [], applied.quests ?? []);
   const gmBase: LogEntry = {
     id: uid(),
@@ -4395,83 +4394,7 @@ export async function paintLiveOpeningPage(
     pendingGeneratedOpening: false,
     lastUpdated: Date.now(),
   });
-  // Brief 63 — offeredPad.turn must match the committed turn so ActionBar uses this pad
-  // (not coverContinuePads). One owner: withOpeningPadChips + already-bound opening chips.
-  const stamped = restampLiveOpeningPad(committed, applied.offeredPad ?? null);
-  return { state: stamped, prose, failed: false, unlocks };
-}
-
-/**
- * Brief 63 — after paint increments turn, restamp the opening pad at that turn.
- * Commit a full mode-count pad where every label has a union-verb chip, so
- * resolveOfferedChoices never refills an unchipped Search beside the stored pad.
- */
-function restampLiveOpeningPad(
-  state: GameState,
-  priorPad: NonNullable<GameState['offeredPad']> | null,
-): GameState {
-  const want = sceneOptionCount(state.engineMode);
-  const candidates = (priorPad?.choices?.length ? priorPad.choices : state.choices ?? [])
-    .map((l) => (l ?? '').replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
-  const affLabels = collectSceneAffordances(state).map((a) => a.label);
-  // Opening writer labels first, then affordances, so finalSceneOptions can fill to count
-  // only from labels withOpeningPadChips can bind.
-  const pool = finalSceneOptions(state, [...candidates, ...affLabels]);
-  const priorByLow = new Map(
-    (priorPad?.chips ?? []).map((c) => [c.label.replace(/\s+/g, ' ').trim().toLowerCase(), c]),
-  );
-  const place = (state.currentLocation ?? '').trim();
-  const placeEntity = place ? `place:${place}` : undefined;
-  const normalize = (
-    chip: NonNullable<NonNullable<GameState['offeredPad']>['chips']>[number],
-    label: string,
-  ) => {
-    let next = { ...chip, label };
-    if (next.actionId === 'scene:look') {
-      next = { ...next, actionId: 'INTENT_LOOK_AROUND', entityId: next.entityId ?? placeEntity };
-    } else if (next.actionId === 'scene:wait') {
-      next = { ...next, actionId: 'INTENT_WAIT', entityId: next.entityId ?? placeEntity };
-    }
-    return next;
-  };
-
-  const bind = (labels: string[]) => {
-    const rebound = withOpeningPadChips(state, labels);
-    const reboundByLow = new Map(
-      (rebound.offeredPad?.chips ?? []).map((c) => [
-        c.label.replace(/\s+/g, ' ').trim().toLowerCase(),
-        c,
-      ]),
-    );
-    const chips: NonNullable<NonNullable<GameState['offeredPad']>['chips']> = [];
-    const kept: string[] = [];
-    const seen = new Set<string>();
-    for (const label of labels) {
-      const low = label.toLowerCase();
-      if (seen.has(low)) continue;
-      const chip = reboundByLow.get(low) ?? priorByLow.get(low);
-      if (!chip?.actionId) continue;
-      seen.add(low);
-      chips.push(normalize(chip, label));
-      kept.push(label);
-      if (kept.length >= want) break;
-    }
-    return { kept, chips };
-  };
-
-  let { kept, chips } = bind(pool.length ? pool : candidates);
-  if (kept.length < want) {
-    const extra = bind([...kept, ...affLabels, ...candidates]);
-    kept = extra.kept;
-    chips = extra.chips;
-  }
-  if (!kept.length) return withOpeningPadChips(state, candidates);
-  return {
-    ...state,
-    choices: kept,
-    offeredPad: { turn: state.turn ?? 0, choices: kept, chips },
-  };
+  return { state: committed, prose, failed: false, unlocks };
 }
 
 /**

@@ -645,20 +645,19 @@ export function buildFailedStorytellerPage(
   };
 }
 
-/** True when the player tapped the one honest Try again chip (label or action id). */
+/** True when the player tapped the honest Try again chip by typed action id (brief 66). */
 export function isStorytellerRetryChip(input: string): boolean {
   const t = (input ?? '').replace(/\s+/g, ' ').trim();
   if (!t) return false;
   const low = t.toLowerCase();
-  // ActionBar sends chip.actionId || label — match the typed retry id once (brief 63).
-  if (low === 'story:try-again') return true;
-  return low === STORYTELLER_RETRY_CHIP.toLowerCase();
+  // ActionBar sends chip.actionId || label — every Try again chip carries one of these ids.
+  return low === 'story:try-again' || low === 'opening:try-again';
 }
 
 export function applySuccessfulLiveOpening(
   state: GameState,
   prose: string,
-  extras?: { pads?: Array<string | PlayerOption>; journalTitle?: string }
+  extras?: { pads?: Array<string | PlayerOption>; journalTitle?: string; padTurn?: number }
 ): GameState {
   // parse (caller) → rewrite markup → leak gate
   const clean = rewriteOpeningMarkup(prose, state.engineMode).trim();
@@ -680,7 +679,8 @@ export function applySuccessfulLiveOpening(
   if (idx >= 0) quests[idx] = journal;
   else quests.unshift(journal);
   const visible = quests.map((q) => hideCatalogStarter(q, privateSpineId));
-  const turn = state.turn ?? 0;
+  // Brief 66 — stamp offeredPad at the turn paintLiveOpeningPage will commit (pass padTurn).
+  const turn = extras?.padTurn ?? state.turn ?? 0;
   return {
     ...state,
     currentLocation: openingInstanceOf(state)?.placeName || state.currentLocation,
