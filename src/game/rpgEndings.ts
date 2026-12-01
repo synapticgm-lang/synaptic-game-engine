@@ -7,6 +7,7 @@
  */
 import type { GameState, NpcMemory, Quest } from './types';
 import type { BibleId, CrisisId, EndingGateSpec, EndingId, FactId, PredicateGroup } from './pyoaTypes';
+import { isOpeningJournalQuestId } from './liveOpening';
 
 export const RPG_ENDING_CHIP = 'End the story here';
 
@@ -23,7 +24,10 @@ const OPEN_WINDOW = { earliest: 0, target: 0, latest: Number.MAX_SAFE_INTEGER } 
 
 /** The main quest the player has finished (the latest, when there are several). */
 export function finishedMainQuest(state: GameState): Quest | null {
-  const done = (state.quests ?? []).filter((q) => q.type === 'main' && q.status === 'completed');
+  // Opening journal stays type main for the journal UI, but is not the story spine end (brief 58).
+  const done = (state.quests ?? []).filter(
+    (q) => q.type === 'main' && q.status === 'completed' && !isOpeningJournalQuestId(q.id),
+  );
   return done[done.length - 1] ?? null;
 }
 

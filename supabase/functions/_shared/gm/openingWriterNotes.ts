@@ -6,6 +6,7 @@ import type { GameState } from './types.ts';
 import { isCampaignHubToken } from './outdoorHubs.ts';
 import { genderNoun, isNameTitleWord, NAME_HONORIFIC } from './personNames.ts';
 import { pcPov } from './narrativePov.ts';
+import { modeProfile } from './rules/modeProfile.ts';
 import { openingRiteWriterOffer } from './openingRiteFacts.ts';
 import { proseBreaksWriterContract, writerPlainInstructions } from './writerContract.ts';
 /** Strict OpenRouter json_schema — owned by writerContract (brief 28). */
@@ -58,14 +59,11 @@ export function legalOpeningActionIds(args: {
 }
 
 /**
- * Scene option count for opening rails.
- * Must match finalOptions.sceneOptionCount. This module cannot import finalOptions
- * (edge twin graph). Brief 41 moves the number into the mode profile.
- * Written as if/return (not a ternary) so the acceptance search finds the count ternary only in finalOptions.ts.
+ * Scene option count for opening rails — same number as finalOptions.sceneOptionCount,
+ * both from modeProfile (brief 41). This module cannot import finalOptions (edge twin graph).
  */
 export function openingChoiceCountOf(engineMode: GameState['engineMode'] | undefined): number {
-  if (engineMode === 'dnd') return 3;
-  return 4;
+  return modeProfile(engineMode).sceneOptionCount;
 }
 
 export function openingChoiceCount(state: GameState): number {

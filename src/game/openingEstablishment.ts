@@ -45,6 +45,8 @@ import { classifyRoundAction } from './tabletop/roundActionClass';
 import { pickPcGivenName } from './pcNamePicker';
 import { openingRiteOwnChips, pinOpeningRiteChip } from './openingRite';
 import { openingChoiceCountOf, rewriteOpeningMarkup } from './openingWriterNotes';
+import { collectSceneAffordances } from './sceneAffordances';
+import { riteEntryForState } from './openingRiteFacts';
 const GENERIC_NAMES = /^(adventurer|survivor|unknown survivor|hero|wanderer|unknown)$/i;
 /**
  * Pack 12: Handle instant quick-response button clicks.
@@ -2591,25 +2593,120 @@ function repeatsLastPlayerAction(state: GameState, pad: string): boolean {
   if (/^search\b/i.test(pad)) return /\b(?:search|rummage|go through)\b/i.test(last);
   return false;
 }
+/**
+ * Brief 57 — cover Look / Search / Wait / LitRPG status from collectSceneAffordances only.
+ * Call-time use of the import (not module init) keeps the graphChoices cycle safe.
+ */
+function coverSceneAffordanceChips(state: GameState): Array<{ label: string; actionId: string; entityId?: string }> {
+  const rows = collectSceneAffordances(state);
+  const out: Array<{ label: string; actionId: string; entityId?: string }> = [];
+  const seen = new Set<string>();
+  const take = (pred: (a: (typeof rows)[number]) => boolean) => {
+    const hit = rows.find(pred);
+    if (!hit) return;
+    const low = hit.label.trim().toLowerCase();
+    if (seen.has(low)) return;
+    seen.add(low);
+    out.push({ label: hit.label, actionId: hit.actionId, entityId: hit.entityId });
+  };
+  if (isLitrpgSystemPanelMode(state)) {
+    take((a) => a.actionId === 'INTENT_STATUS' || a.actionId === 'INTENT_INSPECT_PANEL');
+  }
+  take((a) => a.actionId === 'INTENT_LOOK_AROUND' && a.label.trim().toLowerCase() === 'look around');
+  take((a) => /:search$/i.test(a.actionId) && (a.entityId ?? '').startsWith('place:'));
+  take((a) => a.actionId === 'INTENT_WAIT' && a.label.trim().toLowerCase() === 'wait');
+  return out;
+}
 /** Non-talk cover pads; talk pads go first and drop out when nobody is there to hear them. */
 function coverLookPads(state: GameState): string[] {
-  return isLitrpgSystemPanelMode(state)
-    ? [systemStatusChip(state.systemHousing?.housing), 'Look around', 'Search the area']
-    : ['Look around', 'Search the area'];
+  const chips = coverSceneAffordanceChips(state);
+  // Status + Look + Search (Wait is refill-only in liveCoverPads).
+  return chips
+    .filter((c) => c.actionId !== 'INTENT_WAIT')
+    .map((c) => c.label);
 }
 function liveCoverPads(state: GameState, pads: string[]): string[] {
   const fresh = (c: string) => !shouldStarveHallTopicPad(state, c) && !repeatsLastPlayerAction(state, c);
   const kept = pads.filter(fresh);
-  const onlyPanel = kept.length === 1 && /\binspect the panel\b|\bsystem window\b|\bread the device\b|\blook inward\b|\bask the world\b|\bcheck your level\b|\breach into the pocket\b/i.test(kept[0] ?? '');
+  const onlyPanel = kept.length === 1 && isSystemStatusChip(kept[0] ?? '');
   if (kept.length && !onlyPanel) return kept.slice(0, openingChoiceCountOf(state.engineMode));
-  const refill = ['Look around', 'Search the area', 'Wait'].filter(fresh);
+  const refill = coverSceneAffordanceChips(state)
+    .map((c) => c.label)
+    .filter(fresh);
   if (
     isLitrpgSystemPanelMode(state)
     && !hallTopicAlreadyAnswered(state, 'panel')
   ) {
-    return [...refill.slice(0, 2), systemStatusChip(state.systemHousing?.housing)];
+    const status = systemStatusChip(state.systemHousing?.housing);
+    const withoutStatus = refill.filter((l) => !isSystemStatusChip(l));
+    return [...withoutStatus.slice(0, 2), status];
   }
-  return refill;
+  return refill.filter((l) => !isSystemStatusChip(l) || isLitrpgSystemPanelMode(state));
+}
+
+/**
+ * Brief 57 — one owner for opening offer / rite accept-refuse action ids (no label: fallback).
+ */
+export function openingOfferOrRiteActionId(state: GameState, label: string): string | null {
+  const low = (label ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  if (!low) return null;
+  const offer = (state.openingEstablishment?.instance?.offerChips ?? []).find(
+    (c) => (c.label ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low,
+  );
+  if (offer?.kind === 'accept' || offer?.kind === 'refuse') return `opening:${offer.kind}`;
+  const pads = openingOfferPads(state);
+  if ((pads[0] ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low) return 'opening:accept';
+  if ((pads[1] ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low) return 'opening:refuse';
+  const rite = riteEntryForState(state);
+  if (rite?.acceptChip && rite.acceptChip.replace(/\s+/g, ' ').trim().toLowerCase() === low) {
+    return 'opening:accept';
+  }
+  if (rite?.refuseChip && rite.refuseChip.replace(/\s+/g, ' ').trim().toLowerCase() === low) {
+    return 'opening:refuse';
+  }
+  return null;
+}
+
+/**
+ * Brief 57 — bind opening pad labels to union action ids (affordance / offer / rite only).
+ * Does not reshape the pad through four-slot (that would swap Search for travel).
+ * Unbound labels stay on choices but get no chip (brief 55 loud-fail if picked) — no phrase infer / label: stamp.
+ */
+export function withOpeningPadChips(state: GameState, labels?: string[]): GameState {
+  const choices = (labels?.length ? labels : state.choices ?? [])
+    .map((l) => (l ?? '').replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  if (!choices.length) {
+    return { ...state, offeredPad: null };
+  }
+  const affByLabel = new Map(
+    collectSceneAffordances(state).map((a) => [a.label.trim().toLowerCase(), a]),
+  );
+  const chips: NonNullable<NonNullable<GameState['offeredPad']>['chips']> = [];
+  for (const label of choices) {
+    const low = label.toLowerCase();
+    const aff = affByLabel.get(low);
+    // collectSceneAffordances already kept only chips that pass storyChipTargetsAreReal.
+    if (aff) {
+      chips.push({
+        label,
+        actionId: aff.actionId,
+        entityId: aff.entityId,
+        kind: 'affordance',
+        slotCategory: aff.slotCategory,
+      });
+      continue;
+    }
+    const openingAction = openingOfferOrRiteActionId(state, label);
+    if (openingAction) {
+      chips.push({ label, actionId: openingAction, kind: 'opening' });
+    }
+  }
+  return {
+    ...state,
+    choices,
+    offeredPad: { turn: state.turn ?? 0, choices, chips },
+  };
 }
 /** Same who/want/refuse pad in recent player lines, including the line about to fire. */
 export function countSameHallTopicRepeats(state: GameState, playerInput?: string): number {

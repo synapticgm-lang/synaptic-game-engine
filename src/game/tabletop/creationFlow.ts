@@ -104,6 +104,43 @@ export function creationChips(state: GameState): string[] {
   }
 }
 
+/**
+ * Inn-book labels for setup classification after a stage advances.
+ * Chrome / prefixed chips stay after the book closes; bare class, species,
+ * background and kit/"N GP" labels only while the book is still open so they
+ * do not starve scene pads via finalSceneOptions exclusion (same shared set).
+ */
+export function creationSetupCatalog(state?: GameState): string[] {
+  const out: string[] = [
+    QUICK,
+    BUILD,
+    KEEP,
+    BEGIN,
+    AGAIN,
+    HP_ROLL,
+    HP_FIXED,
+    ...Object.values(METHOD_CHIPS),
+    ...PREGENS.map((p) => READY + p.label),
+  ];
+  for (const s of listSheets().slice(0, 3)) {
+    out.push(SAVED + sheetLabel(s));
+  }
+  if (state && tabletopCreationPending(state)) {
+    out.push(
+      ...CLASSES.map((k) => k.name),
+      ...SPECIES.map((s) => s.name),
+      ...BACKGROUNDS.map((b) => b.name),
+    );
+    for (const cls of CLASSES) {
+      for (const k of CLASS_KITS[cls.id] ?? []) {
+        out.push(kitChip(cls.id, k.id));
+      }
+    }
+    out.push(...creationChips(state));
+  }
+  return out;
+}
+
 function scoreLine(scores: Attributes): string {
   return ABILITY_KEYS.map((k) => `${k} ${scores[k]}`).join(' · ');
 }

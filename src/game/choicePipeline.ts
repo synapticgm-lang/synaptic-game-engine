@@ -33,7 +33,7 @@ import { enumerateLegalEdges as enumerateGraphEdges, edgesToChoiceLabels as grap
 import { PlayerIntent, inferIntent } from './intentEnums';
 import { compileChoices } from './choiceCompiler';
 import { dungeonCardChoices } from './dungeonCard';
-import { openingOfferPads } from './openingEstablishment';
+import { openingOfferOrRiteActionId, openingOfferPads } from './openingEstablishment';
 import { storyRpgDecisionChip } from './storyRpgProgress';
 import { tabletopStepChip } from './tabletopQuestProgress';
 import { shopChips } from './shopChips';
@@ -749,13 +749,17 @@ export function engineChips(state: GameState, storyProse = ''): EngineChip[] {
       const low = label.toLowerCase();
       if (seen.has(low)) continue;
       seen.add(low);
+      // Brief 57 — opening offer/rite ids from openingOfferOrRiteActionId (one source).
+      const openingAction = kind === 'opening' ? openingOfferOrRiteActionId(state, label) : null;
       // TT-H1 / free-input: bind by own action id (plan §4), not label-parsed intent.
       const action =
         kind === 'inspiration-reroll'
           ? `inspiration-reroll:${low}`
-          : entityId
-            ? `person:${entityId}:agenda`
-            : engineChipActionKey(label) || `label:${low}`;
+          : openingAction
+            ? openingAction
+            : entityId
+              ? `person:${entityId}:agenda`
+              : engineChipActionKey(label) || `label:${low}`;
       // VR1-a: CheckSpec from checkForAction (pure). Label stays the plain action (§4 chip contract).
       const check = kind === 'inspiration-reroll' ? null : checkForAction(state, parsePlayerIntent(label, state), label);
       // q45b-SLOT: category from the builder record. Exit/hub move. A journey step

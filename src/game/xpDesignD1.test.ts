@@ -13,7 +13,8 @@ import {
   skillLevelCap,
   xpUnit,
 } from './rules/xpPace';
-import { LITRPG_MILESTONE_XP, MODE_XP, crToXp, deedXp, milestoneXp } from './xpRules';
+import { modeProfile } from './rules/modeProfile';
+import { LITRPG_MILESTONE_XP, crToXp, deedXp, milestoneXp } from './xpRules';
 import { settleSkillUse } from './rules/skillGrowth';
 import type { ActiveEncounter, Character, GameState, Quest } from './types';
 
@@ -55,15 +56,15 @@ describe('XP-D1 design', () => {
     }
   });
 
-  it('MODE_XP litrpg/rpg drop LOW_FOE and OVER_LEVEL; dnd/pyoa unchanged', () => {
-    expect(MODE_XP.litrpg.lowFoe).toBe(false);
-    expect(MODE_XP.litrpg.overLevel).toBe(false);
-    expect(MODE_XP.rpg.lowFoe).toBe(false);
-    expect(MODE_XP.rpg.overLevel).toBe(false);
-    expect(MODE_XP.dnd.lowFoe).toBe(false);
-    expect(MODE_XP.dnd.overLevel).toBe(false);
-    expect(MODE_XP.dnd.table).toBe('srd');
-    expect(MODE_XP.pyoa.xp).toBe(false);
+  it('modeProfile XP switches: litrpg/rpg drop LOW_FOE and OVER_LEVEL; dnd/pyoa unchanged', () => {
+    expect(modeProfile('litrpg').xpLowFoe).toBe(false);
+    expect(modeProfile('litrpg').xpOverLevel).toBe(false);
+    expect(modeProfile('rpg').xpLowFoe).toBe(false);
+    expect(modeProfile('rpg').xpOverLevel).toBe(false);
+    expect(modeProfile('dnd').xpLowFoe).toBe(false);
+    expect(modeProfile('dnd').xpOverLevel).toBe(false);
+    expect(modeProfile('dnd').xpTable).toBe('srd');
+    expect(modeProfile('pyoa').xpEnabled).toBe(false);
   });
 
   it('tabletop CR XP and PYOA zero snapshot (byte-stable vs SRD)', () => {

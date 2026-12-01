@@ -22,7 +22,7 @@ import { engineAllowsCombat } from './beatContract';
 import { isRoadLabel } from './travelJourney';
 import { giverIsHere, isTalkStageObjective, talkStageGiver } from './questGiver';
 import { hallTopicAlreadyAnswered } from './openingEstablishment';
-import { openingChoiceCountOf } from './openingWriterNotes';
+import { modeProfile } from './rules/modeProfile';
 import { travelChipMoves } from './chipLegality';
 import { objectiveOpensInterior } from './enterInterior';
 import { storyRpgDecisionChip } from './storyRpgProgress';
@@ -475,10 +475,15 @@ function isBearingsChipStep(description: string): boolean {
   return !!d && (/\bbearings?\b/.test(d) || /\borient(?:ation|ing)?\b/.test(d));
 }
 
+/** Story-chip style for this save; undefined mode stays off (same as pre-41 inline checks). */
+function storyChipStyleOf(state: GameState) {
+  return state.engineMode ? modeProfile(state.engineMode).storyChipStyle : 'off';
+}
+
 /** Next open objective index; LitRPG/RPG skip bearings so Hear their reason / Scout… can show early. */
 function storyObjectiveIndex(state: GameState, quest: { objectives?: QuestObjective[] }): number {
   const objs = quest.objectives ?? [];
-  const skipBearings = state.engineMode === 'litrpg' || state.engineMode === 'rpg';
+  const skipBearings = storyChipStyleOf(state) === 'unit';
   for (let i = 0; i < objs.length; i++) {
     const o = objs[i]!;
     if (o.completed || o.optional) continue;
@@ -497,7 +502,7 @@ function chipAlreadyPlayed(state: GameState, chip: string): boolean {
 
 /** Active starter / main first, then any accepted revealed quest (LitRPG / Story RPG). */
 function storyQuestForChip(state: GameState) {
-  if (state.engineMode === 'dnd') return mainSpineQuest(state);
+  if (storyChipStyleOf(state) === 'tabletop') return mainSpineQuest(state);
   const live = (state.quests ?? []).filter((q) => q.status === 'active' && q.revealed);
   return live.find((q) => q.type === 'main') ?? live[0] ?? null;
 }
@@ -525,9 +530,10 @@ export function storyChip(state: GameState): string | null {
     const hubs = hubsForBibleId(state.campaignBibleId);
     // LitRPG/RPG talk stage: travel to the opener place (giver home) before a generic quest site.
     const opener = (state.openingEstablishment?.answers?.where ?? '').trim();
+    const chipStyle = storyChipStyleOf(state);
     const leads =
-      (state.engineMode === 'dnd' && obj ? tabletopStepAnchor(state, quest, objIdx).place : null)
-      ?? (talkStage && (state.engineMode === 'litrpg' || state.engineMode === 'rpg') ? opener || null : null)
+      (chipStyle === 'tabletop' && obj ? tabletopStepAnchor(state, quest, objIdx).place : null)
+      ?? (talkStage && chipStyle === 'unit' ? opener || null : null)
       ?? questTravelSite(quest);
     const site = leads ? matchHub(hubs, leads) : null;
     if (site && !here.includes(site.name.toLowerCase()) && !samePlace(here, site.name.toLowerCase())) {
@@ -536,7 +542,7 @@ export function storyChip(state: GameState): string | null {
     // Opener string may not be a hub — still offer Travel toward <opener> when away.
     if (
       talkStage
-      && (state.engineMode === 'litrpg' || state.engineMode === 'rpg')
+      && chipStyle === 'unit'
       && opener
       && !samePlace(here, opener.toLowerCase())
     ) {
@@ -572,7 +578,7 @@ const FREE_INPUT_CHIP = /^(?:say something|do something else)/i;
  * Default topN=2 (was 3) so quest/random profiles see the step more often (pace lever).
  */
 export function pinStoryChipInTop(state: GameState, choices: string[], topN = 2): string[] {
-  if (state.engineMode !== 'litrpg' && state.engineMode !== 'rpg') return choices;
+  if (storyChipStyleOf(state) !== 'unit') return choices;
   if (state.activeEncounter || !choices.length) return choices;
   const story = storyChip(state);
   if (!story) return choices;
@@ -663,7 +669,7 @@ export function chipProgressScore(state: GameState, chip: string): number {
     // OPEN9 — aimless Walk/Travel while Gather stock exists ranks worse than Gather.
     // LitRPG / Story RPG only — tabletop road Walk on must stay ahead of Keep lookout (29w).
     if (
-      (state.engineMode === 'litrpg' || state.engineMode === 'rpg')
+      storyChipStyleOf(state) === 'unit'
       && hasNodeStock(state)
       && !story
     ) {
@@ -673,7 +679,7 @@ export function chipProgressScore(state: GameState, chip: string): number {
   }
   if (
     /^walk on\b/i.test(chip)
-    && (state.engineMode === 'litrpg' || state.engineMode === 'rpg')
+    && storyChipStyleOf(state) === 'unit'
     && hasNodeStock(state)
     && !story
   ) {
@@ -929,7 +935,7 @@ export function rankChoices(state: GameState, choices: string[]): { choices: str
       isHurtHp(state.character?.hp ?? 0, state.character?.maxHp ?? 0)
       || (typeof state.wildsHuntDeathCooldownUntilTurn === 'number'
         && (state.turn ?? 0) < state.wildsHuntDeathCooldownUntilTurn);
-    const modeOk = state.engineMode === 'litrpg' || state.engineMode === 'rpg';
+    const modeOk = storyChipStyleOf(state) === 'unit';
     if (
       openingDone
       && hurt
@@ -1121,7 +1127,7 @@ export function rankChoices(state: GameState, choices: string[]): { choices: str
 
   // H3 / John 27 Nov: keep every legal chip; repeats / same-result / loiter only rank lower.
   const kept = [...list];
-  const floor = openingChoiceCountOf(state.engineMode);
+  const floor = modeProfile(state.engineMode).sceneOptionCount;
 
   const prev = (mem?.prevPlace ?? '').toLowerCase();
   const ranked = kept

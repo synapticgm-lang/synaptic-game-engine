@@ -741,6 +741,19 @@ export function targetIdExistsInState(state: GameState, rawId: string): boolean 
     }
     return false;
   }
+  // Brief 59 — kit: search-found ids are the inventory / loose-item record ids (id match only).
+  if (id.startsWith('kit:')) {
+    if ((state.inventory ?? []).some((it) => it.id === id)) return true;
+    const dungeon = state.activeDungeon;
+    if (isExplorableDungeon(dungeon)) {
+      for (const node of dungeon.nodes ?? []) {
+        for (const loose of node.hidden?.looseItems ?? []) {
+          if (loose.id === id || loose.item?.id === id || loose.inventoryItemId === id) return true;
+        }
+      }
+    }
+    return false;
+  }
   if (id.startsWith('object:') || id.startsWith('prop:') || id.startsWith('item:')) {
     const rest = id.slice(id.indexOf(':') + 1).trim();
     if (!rest) return false;
