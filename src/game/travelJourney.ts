@@ -103,7 +103,10 @@ import { isSpeechOrProtest } from './intentParser';
 import { inferIntent, PlayerIntent } from './intentEnums';
 import { convertWriterCueFact, hasWriterCueChrome, plainFromWriterCueSentence } from './writerCueLines';
 import { isBookForbiddenLedgerLine, ledgerLineToBookProse } from './ledgerToProse';
+import type { JourneyMeetingApproach } from './journeyVerb';
 export { isBookForbiddenLedgerLine } from './ledgerToProse';
+export { JOURNEY_APPROACH_VERB, journeyVerbForActionId } from './journeyVerb';
+export type { JourneyMeetingApproach, JourneyVerb } from './journeyVerb';
 interface Endpoint {
   name: string;
   regionId?: string;
@@ -494,27 +497,6 @@ export function isJourneyStepLine(input: string): boolean {
 export function isJourneyOnwardLine(input: string): boolean {
   return WALK_ON.test((input ?? '').trim());
 }
-export type JourneyMeetingApproach =
-  | 'talk'
-  | 'greet'
-  | 'deal'
-  | 'hunt'
-  | 'face'
-  | 'approach'
-  | 'skirt'
-  | 'slip'
-  | 'hide'
-  | 'study'
-  | 'help'
-  | 'pass'
-  | 'scout'
-  | 'berth'
-  | 'name'
-  | 'toll'
-  | 'go-around'
-  | 'sneak'
-  | 'champion';
-
 type EncounterPadDefinition = {
   label: string;
   approach: JourneyMeetingApproach;
@@ -914,62 +896,6 @@ export function journeyPadChips(
     ...(origin && !rested ? [turnBackChip(origin)] : []),
   ];
   return withMarchWarnJourneyChips(full, chips);
-}
-
-type JourneyVerb =
-  | 'spoke'
-  | 'attacked'
-  | 'traveled'
-  | 'inspected'
-  | 'waited'
-  | 'used';
-
-export const JOURNEY_APPROACH_VERB: Readonly<Record<JourneyMeetingApproach, JourneyVerb>> = {
-  talk: 'spoke',
-  greet: 'spoke',
-  name: 'spoke',
-  toll: 'spoke',
-  help: 'spoke',
-  face: 'attacked',
-  champion: 'attacked',
-  hunt: 'attacked',
-  deal: 'attacked',
-  skirt: 'traveled',
-  sneak: 'traveled',
-  'go-around': 'traveled',
-  approach: 'traveled',
-  slip: 'traveled',
-  hide: 'traveled',
-  pass: 'traveled',
-  berth: 'traveled',
-  study: 'inspected',
-  scout: 'inspected',
-};
-
-function journeyVerbForPushOn(option: string): JourneyVerb {
-  if (option === 'camp' || option === 'cancel') return 'waited';
-  return 'traveled';
-}
-
-/**
- * One parser for journey action ids (typed source chips only; no label phrase matching).
- * Returns null for non-journey ids or malformed ids.
- */
-export function journeyVerbForActionId(actionId: string | null | undefined): JourneyVerb | null {
-  const id = tidy(actionId);
-  if (!id) return null;
-  const parts = id.split(':').map((p) => p.trim()).filter(Boolean);
-  if ((parts[0] ?? '') !== 'journey') return null;
-  const kind = parts[1] ?? '';
-  if (kind === 'onward' || kind === 'travel-on' || kind === 'turn-back') return 'traveled';
-  if (kind === 'camp') return 'waited';
-  if (kind === 'job') return parts[2] ? 'used' : null;
-  if (kind === 'push-on') return parts[2] ? journeyVerbForPushOn(parts[2]) : null;
-  if (kind === 'meeting') {
-    const approach = parts[3] as JourneyMeetingApproach | undefined;
-    return approach ? (JOURNEY_APPROACH_VERB[approach] ?? null) : null;
-  }
-  return null;
 }
 
 /** Chips for the ground between: walk on, this stretch's meeting (if any), turn back. */
@@ -1502,6 +1428,10 @@ function encounterNote(j: TravelJourney): string {
   return `; chance meeting: ${label} (level ${e.level})${meetingCount(e)}, ${ENCOUNTER_LIFE[e.kind]}${want ? `; ${want}` : ''}${off}${close}`;
 }
 const FIGHT_WORDS = /^(?:face|fight|attack|charge|challenge)\b/i;
+const MEETING_FIGHT_APPROACH = new Set<JourneyMeetingApproach>(['face', 'hunt', 'champion', 'deal']);
+function meetingApproachOpensFight(approach: JourneyMeetingApproach | undefined): boolean {
+  return !!approach && MEETING_FIGHT_APPROACH.has(approach);
+}
 /** The player faces a meeting that can be fought and has not been fought yet. */
 function facesFight(input: string, enc: RoadEncounter): boolean {
   const pad = fightPad(enc);
@@ -1539,6 +1469,7 @@ export function resolveRoadPassage(
   state: GameState,
   raw: string,
   approach?: JourneyMeetingApproach,
+  fromOfferedChip = false,
 ): TravelCommit | null {
   const j = state.journey;
   const enc = j?.encounter;
@@ -1546,7 +1477,11 @@ export function resolveRoadPassage(
   const input = meetingMoveBase(raw ?? '');
   if (!input) return null;
   const base = input.toLowerCase();
-  if (roadMeetingMove(state, input, approach) || facesFight(input, enc) || FLEE_WORDS.test(input)) return null;
+  if (fromOfferedChip) {
+    if (approach && (roadMeetingMove(state, input, approach) || meetingApproachOpensFight(approach))) return null;
+  } else if (roadMeetingMove(state, input, approach) || facesFight(input, enc) || FLEE_WORDS.test(input)) {
+    return null;
+  }
   const demand = passageDemand(enc);
   const where = `Travel: still on the ${j.ground.toLowerCase()} between ${j.from} and ${j.to} (${timeOfDayForHour(currentHour(state))})`;
   const namePad = approach === 'name' || base === NAME_PASSAGE_PAD.toLowerCase();
@@ -2500,10 +2435,9 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
   const pickedJourneyChip = state.journey && isJourneyUnderway(state)
     ? offeredJourneyChipByActionId(state, raw)
     : null;
+  const offeredJourneyPick = !!pickedJourneyChip;
   // March warn tails are pad chrome only — commit / destination parse use the bare move.
-  const input = stripMarchWarn(
-    (pickedJourneyChip?.label ?? (raw ?? '')).replace(/\s+/g, ' ').trim(),
-  );
+  const input = stripMarchWarn((raw ?? '').replace(/\s+/g, ' ').trim());
   // q73-DYING: same flag as isDying (roundFight). A death-save turn does not move.
   const ds = state.deathSaves;
   const dying = state.playPhase === 'ended' || (state.engineMode === 'dnd' && !!ds && !ds.dead && !ds.stable) || (state.engineMode === 'dnd' && !!ds?.dead);
@@ -2527,17 +2461,19 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
     const j: TravelJourney = origin === state.journey.from ? state.journey : { ...state.journey, from: origin };
     state = j === state.journey ? state : { ...state, journey: j };
     // q74-GATE — pay / name / typed ask clears or fails the lane block before Walk-on blocked.
-    const passage = resolveRoadPassage(state, input, pickedJourneyChip?.approach);
+    const passage = resolveRoadPassage(state, input, pickedJourneyChip?.approach, offeredJourneyPick);
     if (passage) return passage;
-    const named = typedHub(input, state.campaignBibleId);
+    const named = offeredJourneyPick ? null : typedHub(input, state.campaignBibleId);
     const namedTo = named && named.name.toLowerCase() === j.to.toLowerCase();
     const namedFrom = named && named.name.toLowerCase() === j.from.toLowerCase();
-    const chip = travelEngineChip(input);
+    const chip = offeredJourneyPick ? null : travelEngineChip(input);
     // T10PUSH — forced-march triad / confirm (single owner: pushOnChoiceSet).
     // T10COMBO — Travel toward / Travel on while the day is spent must not bypass the triad
     // (namedTo/travel-on used to call stepAlong and could march Exhaustion to SRD level 6).
     const pushSet = pushOnChoiceSet(state);
-    const pushIntentRaw = pickedJourneyChip?.pushOnIntent ?? mapPushOnIntent(input);
+    const pushIntentRaw = offeredJourneyPick
+      ? (pickedJourneyChip?.pushOnIntent ?? null)
+      : mapPushOnIntent(input);
     const pushIntent =
       pushIntentRaw
       ?? (pushSet.active && (namedTo || chip === 'travel on') ? 'push on' : null);
@@ -2665,26 +2601,26 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
     const targetsOrigin =
       idTargetsOrigin
       || !!namedFrom
-      || (!clickId && actionNamesPlace(input, j.from))
-      || (!clickId && !!origin && actionNamesPlace(input, origin));
+      || (!offeredJourneyPick && !clickId && actionNamesPlace(input, j.from))
+      || (!offeredJourneyPick && !clickId && !!origin && actionNamesPlace(input, origin));
     const targetsDest =
       idTargetsDest
       || !!namedTo
-      || (!clickId && actionNamesPlace(input, j.to));
+      || (!offeredJourneyPick && !clickId && actionNamesPlace(input, j.to));
     // Free-text leave only — never treat exit:Dest:travel action ids as leave-scene.
-    if (TURN_BACK.test(input) || targetsOrigin || (!clickId && isLeaveSceneAction(input))) {
+    if ((!offeredJourneyPick && TURN_BACK.test(input)) || targetsOrigin || (!offeredJourneyPick && !clickId && isLeaveSceneAction(input))) {
       return turnBackAlong(state, j);
     }
     const onward =
       idTargetsDest
-      || WALK_ON.test(input)
-      || targetsDest
-      || chip === 'travel on'
-      || chip === 'push on';
-    if ((pickedJourneyChip?.journeyKind === 'camp' || chip === 'camp') && !laneBlocked(j.encounter)) return makeCamp(state, j);
+      || (!offeredJourneyPick && WALK_ON.test(input))
+      || (!offeredJourneyPick && targetsDest)
+      || (!offeredJourneyPick && chip === 'travel on')
+      || (!offeredJourneyPick && chip === 'push on');
+    if ((pickedJourneyChip?.journeyKind === 'camp' || (!offeredJourneyPick && chip === 'camp')) && !laneBlocked(j.encounter)) return makeCamp(state, j);
     const pickedJob = pickedJourneyChip?.journeyKind === 'job' ? pickedJourneyChip.job ?? null : null;
     if (pickedJob) return takeJob(state, j, pickedJob);
-    if (chip === 'guide' || chip === 'lookout' || chip === 'forager') return takeJob(state, j, chip);
+    if (!offeredJourneyPick && (chip === 'guide' || chip === 'lookout' || chip === 'forager')) return takeJob(state, j, chip);
     if (onward && laneBlocked(j.encounter)) {
       const slot = timeOfDayForHour(currentHour(state));
       return {
@@ -2695,10 +2631,10 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
         receipt: `Travel: still on the ${j.ground.toLowerCase()} between ${j.from} and ${j.to} (${slot}); the way on is blocked`,
       };
     }
-    if (pickedJourneyChip?.journeyKind === 'travel-on' || chip === 'travel on') return travelOn(state, j);
+    if (pickedJourneyChip?.journeyKind === 'travel-on' || (!offeredJourneyPick && chip === 'travel on')) return travelOn(state, j);
     if (onward) {
       // Spent-day push is owned above; remaining onward is Walk on / Travel on before the day is spent.
-      const pushOnSlot = chip === 'push on' ? timeOfDayForHour(currentHour(state)) : undefined;
+      const pushOnSlot = !offeredJourneyPick && chip === 'push on' ? timeOfDayForHour(currentHour(state)) : undefined;
       const out = stepAlong(state, j);
       return pushOnSlot ? { ...out, pushOnSlot } : out;
     }
@@ -2714,7 +2650,11 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
     const where = `Travel: still on the ${j.ground.toLowerCase()} between ${j.from} and ${j.to} (${slot})`;
     // The fight engine already settled a fight this turn (a faced meeting rolls before travel): no second fight.
     const settledThisTurn = state.arcDirector?.lastEncounterClearedTurn === state.turn;
-    if (j.encounter && !settledThisTurn && facesFight(input, j.encounter) && engineAllowsCombat(state)) {
+    const offeredMeetingFight =
+      pickedJourneyChip?.journeyKind === 'meeting'
+      && meetingApproachOpensFight(pickedJourneyChip.approach);
+    const freeTypedFight = !offeredJourneyPick && facesFight(input, j.encounter);
+    if (j.encounter && !settledThisTurn && (offeredMeetingFight || freeTypedFight) && engineAllowsCombat(state)) {
       const foe = liveRoadFoe(state, j.encounter);
       const journey: TravelJourney = { ...j, encounter: { ...j.encounter, engaged: true } };
       const what = j.encounter.kind === 'camp' ? 'mini-boss' : j.encounter.rare ? 'rare spawn' : 'foe';
@@ -2732,7 +2672,7 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
       && j.encounter.camp?.placeId
       && (
         pickedJourneyChip?.approach === 'sneak'
-        || meetingMoveBase(input).toLowerCase() === SNEAK_CAMP_PAD.label.toLowerCase()
+        || (!offeredJourneyPick && meetingMoveBase(input).toLowerCase() === SNEAK_CAMP_PAD.label.toLowerCase())
       )
     ) {
       let place: import('./types').PlaceRecord | undefined;
