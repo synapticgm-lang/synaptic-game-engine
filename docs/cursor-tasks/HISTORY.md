@@ -130,6 +130,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 - **Why it came back:** hook cards are English sentences that code parses with about 20 word lists and regexes, then renames by search-and-replace. Each live game hit a new sentence shape. PR #35 also added a "rite backstop", which breaks the no-backstop rule.
 - **What's different now:** the hooks become typed data (briefs 01–04), so parsers are deleted rather than patched.
 - **Note:** the "four opening slices" were already claimed as built in #29. Briefs 01–06 rebuild their foundations, not the features from scratch.
+- **1 Dec 2026, brief 61 walk:** after 57 bound Look/Search/Wait, the opening cover path still prepended bare `"Ask what they want"` with no person chip. Brief 62 owns that leftover; do not re-add phrase recognition (H2).
 
 ### H8. Names, catalog leaks and pronouns
 - **Attempts:**
@@ -239,6 +240,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 - **30 Nov 2026, brief 56 walk:** the loud fail worked as designed. LitRPG seed 56000 turn 1 "Search the area" had no action id because `openingEstablishment.ts` still offers cover labels (`coverLookPads`) beside the typed Search chip in `sceneAffordances.ts`. Do not weaken the invariant; fix the pad (brief 57). The same brief recorded the #98 opening journal (`opening-live-journal`, type main) being treated as the story main end; `finishedStoryQuest` already excluded the opening rite, not the journal (brief 58).
 - **30 Nov 2026, brief 57 walk:** the opening Search chip now has an action id, but seed 56000 turn 1 then failed `search-found` / `id-not-in-state:kit:jerkin`. `searchOutsideDungeon` adds `rollLoot` items to inventory under their own ids, then stamps `kitFoundId(name)` (`kit:jerkin`) on `searchFound` — a second id `targetIdExistsInState` does not see (it has no `kit:` inventory branch). Same split in `openSeededLootable`. Do not weaken the invariant or add a name list; make the stamped id the committed item id (brief 59). This is the same class as H9 / #93 `kit:longsword` not on the committed enum, and brief 51's found-ids stamp without a matching state record.
 - **30 Nov 2026, brief 60 walk:** RPG seed 56001 turn 3 `exit:sr-hub-caravan:travel` failed `chip-set-stale` (same Look / Wait / Search / travel action-id set after a place-changing travel; Salt Road Waystation → Consul Caravan Camp). Look / Wait use fixed `INTENT_*` action ids; Search and travel exits must reflect committed HERE or the whole set stays identical. Brief 48 closed bearings / Pursue following; it did not close this walk case. Do not weaken `chip-set-stale` or re-add cooldowns (H3); fix the post-travel pad action ids at the affordance / pad-commit source (brief 61).
+- **1 Dec 2026, brief 61 walk:** DnD seed 56002 turn 1 **Ask what they want** failed `packet-action` / `storyteller-retry-after-pick` (Try again after the pick). Brief 57 bound Look / Search / Wait opening labels to affordance chips but left the cover path prepending bare `"Ask what they want"`, which `withOpeningPadChips` cannot bind to `person:…:talk` / `:agenda`. Do not weaken the walk or stamp `label:ask…`; make opening Ask a present-person affordance chip (brief 62). Same class as H7 / H18 and the 57 Search leftover.
 
 ## Brief to ledger map
 
@@ -290,3 +292,4 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 | 59 | H9, H18 |
 | 60 | H1, H18 |
 | 61 | H3, H13, H18 |
+| 62 | H2, H7, H18 |
