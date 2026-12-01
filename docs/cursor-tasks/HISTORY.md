@@ -243,6 +243,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 - **1 Dec 2026, brief 61 walk:** DnD seed 56002 turn 1 **Ask what they want** failed `packet-action` / `storyteller-retry-after-pick` (Try again after the pick). Brief 57 bound Look / Search / Wait opening labels to affordance chips but left the cover path prepending bare `"Ask what they want"`, which `withOpeningPadChips` cannot bind to `person:…:talk` / `:agenda`. Do not weaken the walk or stamp `label:ask…`; make opening Ask a present-person affordance chip (brief 62). Same class as H7 / H18 and the 57 Search leftover.
 - **1 Dec 2026, batch #100 live FAIL (all modes):** opening / first-scene **Search the area** failed loud live (`missing-action-id` LitRPG/tabletop; RPG `unknown-verb label:search the area`), and every Try again logged `unknown-verb story:try-again`. 57 only bound chips in `stampOpening` (walk/test path); the live `paintLiveOpeningPage` stamps `offeredPad.turn` before incrementing `turn`, so `storedTurnPad` rejects it and `coverContinuePads` shows unchipped labels. Same on #99 source. Tests and walk never started from the live paint path (this entry, again). Brief 63 fixes the live source; do not revive failed-61's catch-path pad rebound.
 - **1 Dec 2026, brief 63 (STOP on further walk bug):** live paint now restamps `offeredPad` at the committed turn through `withOpeningPadChips` / bindOpeningOptions chips; cover Ask is a present-person affordance only; `story:try-again` re-sends the pending act; fixture `liveFail63LiveOpeningPad.bank.ts` green on the live paint path. Named walk then failed RPG seed 56001 turn 3 `chip-set-stale` after travel (same class as brief 61 / failed-61 — not weakened here). See `63-walk-findings.md`.
+- **1 Dec 2026, brief 62 walk (Ask fixed; travel leftover):** named walk after 62 STOPped on RPG seed 56001 turn 3 `exit:sr-hub-caravan:travel` / `chip-set-stale` — Look/Wait/travel + previous-place Search (`object:place:Salt Road Waystation:search`) after place-changing travel (`C:\Users\littl\synapticgm-run-logs\62-walk-findings.md`). Same surface as 61 / 63 leftover. Brief **64** owns the happy-path HERE → pad source; do not revive `failed-61` catch-path pad rebound; do not weaken `chip-set-stale`.
 
 ## Brief to ledger map
 
@@ -296,3 +297,4 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 | 61 | H3, H13, H18 |
 | 62 | H2, H7, H18 |
 | 63 | H2, H5, H6, H7, H18 |
+| 64 | H3, H13, H18 |
