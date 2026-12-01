@@ -292,8 +292,9 @@ export function establishmentChoices(
   }
   const chips: string[] = [];
   if (current.kind === 'name') {
-    // Give / Refuse stay the name cover's own answers; a random designation and names fill the pad.
-    chips.push('Give your name', 'Refuse to give a name', 'Random designation');
+    // Refuse + Random designation are real answers; seeded names fill the mode pad.
+    // Free text still locks a typed name — do not spend a slot on focus-only "Give your name".
+    chips.push('Refuse to give a name', 'Random designation');
     for (const s of current.suggestions ?? []) {
       if (/random\s+(?:designation|name)/i.test(s) || PLACE_SUGGESTION.test(s)) continue;
       if (!chips.includes(s)) chips.push(s);
