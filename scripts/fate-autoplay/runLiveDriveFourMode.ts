@@ -1,9 +1,9 @@
 /**
- * 4×T20 Live Drive — typed opening (covers pending) then play.
+ * Live Drive — human typed questions, local thumbs, review pack.
  *
+ *   npm run live-drive-t10
  *   npm run live-drive-t20
- *
- * Writes Gemini Pro paste: score options, rewrite response, better options.
+ *   vite-node … runLiveDriveFourMode.ts --turns 10|20 [--alt-human]
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,6 +14,7 @@ import {
   liveDriveGeminiBrief,
   pickLiveDriveLine,
   reopenCoversForLiveDrive,
+  type LiveDriveScriptId,
   type LiveDriveTurnRecord,
 } from '../../src/game/liveDrive';
 import {
@@ -22,12 +23,14 @@ import {
   stampOpening,
   type AiAgentMode,
 } from '../../src/game/fateAutoplay';
-import { isOpeningEstablishmentPending } from '../../src/game/openingEstablishment';
+import { isOpeningEstablishmentPending, shouldStitchOpeningContinue } from '../../src/game/openingEstablishment';
 import { createDefaultSettings } from '../../src/game/defaults';
 import { mulberry32 } from '../../src/game/fatePick';
 import { enableAutoplayTestLab } from '../../src/game/testLab';
 import { setActiveSubscriptionTier } from '../../src/game/subscriptionTiers';
 import { BUILD_STAMP } from '../../src/game/runManifest';
+import { noteThumbsDownFeedback } from '../../src/game/craftBookCompiler';
+import { noteThumbsUpKeeper, resetCraftKeepers } from '../../src/game/craftKeepers';
 import type { EngineMode, Settings } from '../../src/game/types';
 
 type Cell = {
@@ -38,6 +41,23 @@ type Cell = {
   persona: AiAgentMode;
   personality: string;
 };
+
+function parseTurns(): number {
+  const idx = process.argv.indexOf('--turns');
+  const raw = idx >= 0 ? process.argv[idx + 1] : process.env.LIVE_DRIVE_TURNS;
+  const n = Number(raw ?? 10);
+  if (n !== 10 && n !== 20) {
+    throw new Error(`runLiveDriveFourMode: --turns must be 10 or 20 (got ${raw ?? 'missing'})`);
+  }
+  return n;
+}
+
+const TURNS = parseTurns();
+const SEED = 42;
+const SCRIPT: LiveDriveScriptId =
+  process.argv.includes('--alt-human') || process.env.LIVE_DRIVE_SCRIPT === 'alt-human'
+    ? 'alt-human'
+    : 'storyfollower';
 
 const CELLS: Cell[] = [
   {
@@ -53,7 +73,8 @@ const CELLS: Cell[] = [
     bibleId: 'cursed-keep',
     label: 'Tabletop — Cursed Keep',
     fileSlug: '02-DND-cursed-keep',
-    persona: 'maxlevel',
+    // Historical T20 cell used maxlevel; T10 used storyfollower.
+    persona: TURNS === 20 ? 'maxlevel' : 'storyfollower',
     personality: 'dry-wit',
   },
   {
@@ -66,9 +87,14 @@ const CELLS: Cell[] = [
   },
 ];
 
-const TURNS = 20;
-const SEED = 42;
-const OUT_ROOT = join(process.cwd(), 'scripts/fate-autoplay/runs/gemini-paste-2026-09-09c-livedrive-t20');
+const OUT_ROOT = join(
+  process.cwd(),
+  SCRIPT === 'alt-human'
+    ? 'scripts/fate-autoplay/runs/gemini-paste-2026-09-11f-althuman-t10'
+    : TURNS === 20
+      ? 'scripts/fate-autoplay/runs/gemini-paste-2026-09-09c-livedrive-t20'
+      : 'scripts/fate-autoplay/runs/gemini-paste-2026-09-11f-livedrive-t10'
+);
 
 function installNodeShims(): void {
   const store = new Map<string, string>();
@@ -109,11 +135,25 @@ function lockedName(state: {
   return n;
 }
 
+function applyThumbs(cell: Cell, rec: LiveDriveTurnRecord): void {
+  if (rec.thumbsDown) {
+    noteThumbsDownFeedback(rec.turn);
+    return;
+  }
+  noteThumbsUpKeeper({
+    mode: cell.mode,
+    story: rec.gmText,
+    playerAction: rec.playerInput,
+    turn: rec.turn,
+  });
+}
+
 async function runCell(cell: Cell, settings: Settings): Promise<{
   page1: string;
   records: LiveDriveTurnRecord[];
   thumbs: LiveDriveTurnRecord[];
 }> {
+  resetCraftKeepers();
   const { state: raw, bible, personalityId } = buildNewGameState({
     bibleId: cell.bibleId,
     characterName: 'Jax',
@@ -130,9 +170,10 @@ async function runCell(cell: Cell, settings: Settings): Promise<{
 
   for (let i = 0; i < TURNS; i++) {
     const started = Date.now();
-    const scripted = pickLiveDriveLine(cell.persona, cell.mode, scriptedIndex);
+    const scripted = pickLiveDriveLine(cell.persona, cell.mode, scriptedIndex, SCRIPT);
     const coverPending = isOpeningEstablishmentPending(state);
-    if (coverPending) {
+    const hallTalk = shouldStitchOpeningContinue(state, scripted ?? '');
+    if (coverPending || hallTalk) {
       const playerInput = scripted ?? 'Look around';
       if (scripted) scriptedIndex += 1;
       const next = await headlessOpeningContinueTurn(state, playerInput);
@@ -161,6 +202,7 @@ async function runCell(cell: Cell, settings: Settings): Promise<{
         thumbsDown: flags.some((f) => f.severity === 'hard'),
         durationMs: Date.now() - started,
       };
+      applyThumbs(cell, rec);
       records.push(rec);
       prevStories.push(next.gmText);
       continue;
@@ -204,6 +246,7 @@ async function runCell(cell: Cell, settings: Settings): Promise<{
       thumbsDown: flags.some((f) => f.severity === 'hard'),
       durationMs: Date.now() - started,
     };
+    applyThumbs(cell, rec);
     records.push(rec);
     prevStories.push(gmText);
   }
@@ -241,7 +284,15 @@ async function main(): Promise<void> {
   };
   mkdirSync(OUT_ROOT, { recursive: true });
 
-  const parts: string[] = [liveDriveGeminiBrief()];
+  const turnsLabel = SCRIPT === 'alt-human' ? `4×T${TURNS} alt-human` : `4×T${TURNS}`;
+  const parts: string[] = [
+    liveDriveGeminiBrief()
+      .replace('4×T20', turnsLabel)
+      .replace('2026-09-09c', BUILD_STAMP)
+      + (SCRIPT === 'alt-human'
+        ? '\nScript: **alt-human** — clearer name/folk lock, grounded book/pouch/charter/kit asks. Same stitch law. Do not invent CAST or want.\n'
+        : ''),
+  ];
   const index: Array<{ cell: string; hard: number; thumbs: number }> = [];
 
   for (const cell of CELLS) {
@@ -251,10 +302,7 @@ async function main(): Promise<void> {
     index.push({ cell: cell.label, hard, thumbs: thumbs.length });
     const md = cellPaste(cell, page1, records);
     writeFileSync(join(OUT_ROOT, `${cell.fileSlug}__gemini-pro-PASTE.md`), md);
-    writeFileSync(
-      join(OUT_ROOT, `${cell.fileSlug}__turns.json`),
-      JSON.stringify(records, null, 2) + '\n'
-    );
+    writeFileSync(join(OUT_ROOT, `${cell.fileSlug}__turns.json`), JSON.stringify(records, null, 2) + '\n');
     writeFileSync(
       join(OUT_ROOT, `${cell.fileSlug}__thumbs.jsonl`),
       thumbs
@@ -294,7 +342,7 @@ async function main(): Promise<void> {
   writeFileSync(join(OUT_ROOT, 'ALL-MODES__gemini-pro-PASTE.md'), parts.join('\n'));
   writeFileSync(
     join(OUT_ROOT, 'INDEX.json'),
-    JSON.stringify({ stamp: BUILD_STAMP, seed: SEED, turns: TURNS, cells: index, outDir: OUT_ROOT }, null, 2) + '\n'
+    JSON.stringify({ stamp: BUILD_STAMP, seed: SEED, turns: TURNS, script: SCRIPT, cells: index, outDir: OUT_ROOT }, null, 2) + '\n'
   );
   console.log(`[live-drive] paste → ${OUT_ROOT}`);
 }
