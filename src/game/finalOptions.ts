@@ -142,10 +142,13 @@ export function finalSceneOptions(state: GameState, candidates: string[]): strin
     }
   }
 
-  // Always-legal scene verbs (no invented people/places) so the mode count is exact.
+  // Always-legal scene verbs from the affordance source only (brief 63) — never bare
+  // labels that would become label: stamps when Search is already a place quest-route.
   if (pool.length < n) {
-    for (const c of ['Look around', 'Wait', 'Search the area', 'Inspect the immediate surroundings']) {
-      push(c, true);
+    const always = new Set(['look around', 'wait', 'search the area', 'inspect the immediate surroundings']);
+    for (const a of collectSceneAffordances(state)) {
+      if (!always.has(a.label.trim().toLowerCase())) continue;
+      push(a.label, true);
     }
   }
 

@@ -44,9 +44,10 @@ import { opensWithChoiceVerb } from './parser';
 import { classifyRoundAction } from './tabletop/roundActionClass';
 import { pickPcGivenName } from './pcNamePicker';
 import { openingRiteOwnChips, pinOpeningRiteChip } from './openingRite';
-import { openingChoiceCountOf, rewriteOpeningMarkup } from './openingWriterNotes';
+import { openingChoiceCountOf, openingPersonTalkActionId, rewriteOpeningMarkup } from './openingWriterNotes';
 import { collectSceneAffordances } from './sceneAffordances';
 import { riteEntryForState } from './openingRiteFacts';
+import { givenNameOf } from './openingInstance';
 const GENERIC_NAMES = /^(adventurer|survivor|unknown survivor|hero|wanderer|unknown)$/i;
 /**
  * Pack 12: Handle instant quick-response button clicks.
@@ -2241,11 +2242,11 @@ export function coverContinuePads(state: GameState, opts: { pinRite?: boolean } 
   if (name && isLockablePcName(name) && !/unknown survivor/i.test(name)) {
     const lastPlayer = [...(state.log ?? [])].reverse().find((e) => e.role === 'player')?.content ?? '';
     if (hallTalkAsksWho(lastPlayer)) {
-      return finish(withOfferPads(state, liveCoverPads(state, ['Ask what they want', ...coverLookPads(state)])));
+      return finish(withOfferPads(state, liveCoverPads(state, [...coverAskPads(state), ...coverLookPads(state)])));
     }
     return finish(withOfferPads(state, hallTopicAlreadyAnswered(state, 'want')
       ? liveCoverPads(state, ['Who are you', ...coverLookPads(state)])
-      : liveCoverPads(state, ['Ask what they want', ...coverLookPads(state)])));
+      : liveCoverPads(state, [...coverAskPads(state), ...coverLookPads(state)])));
   }
   // Name given, refused, or randomised already — never re-offer the name cover.
   if (
@@ -2594,6 +2595,23 @@ function repeatsLastPlayerAction(state: GameState, pad: string): boolean {
   return false;
 }
 /**
+ * Brief 63 — cover Ask is a present-person affordance chip only (never bare "Ask what they want").
+ * Prefer agenda, then talk; nobody present → no Ask label.
+ */
+function coverAskPads(state: GameState): string[] {
+  const rows = collectSceneAffordances(state);
+  const agenda = rows.find(
+    (a) => a.slotKind === 'person' && a.actionId.endsWith(':agenda'),
+  );
+  if (agenda?.label) return [agenda.label];
+  const talk = rows.find(
+    (a) => a.slotKind === 'person' && a.actionId.endsWith(':talk'),
+  );
+  if (talk?.label) return [talk.label];
+  return [];
+}
+
+/**
  * Brief 57 — cover Look / Search / Wait / LitRPG status from collectSceneAffordances only.
  * Call-time use of the import (not module init) keeps the graphChoices cycle safe.
  */
@@ -2679,9 +2697,9 @@ export function withOpeningPadChips(state: GameState, labels?: string[]): GameSt
   if (!choices.length) {
     return { ...state, offeredPad: null };
   }
-  const affByLabel = new Map(
-    collectSceneAffordances(state).map((a) => [a.label.trim().toLowerCase(), a]),
-  );
+  const affRows = collectSceneAffordances(state);
+  const affByLabel = new Map(affRows.map((a) => [a.label.trim().toLowerCase(), a]));
+  const cast = state.openingEstablishment?.instance?.cast ?? [];
   const chips: NonNullable<NonNullable<GameState['offeredPad']>['chips']> = [];
   for (const label of choices) {
     const low = label.toLowerCase();
@@ -2700,6 +2718,56 @@ export function withOpeningPadChips(state: GameState, labels?: string[]): GameSt
     const openingAction = openingOfferOrRiteActionId(state, label);
     if (openingAction) {
       chips.push({ label, actionId: openingAction, kind: 'opening' });
+      continue;
+    }
+    // Writer Look around {place} / Wait wording → same INTENT ids as coverSceneAffordanceChips.
+    if (/^look around\b/i.test(low)) {
+      const look = affRows.find((a) => a.actionId === 'INTENT_LOOK_AROUND');
+      if (look) {
+        chips.push({
+          label,
+          actionId: look.actionId,
+          entityId: look.entityId,
+          kind: 'affordance',
+          slotCategory: look.slotCategory,
+        });
+        continue;
+      }
+    }
+    if (/^wait\b/i.test(low)) {
+      const wait = affRows.find((a) => a.actionId === 'INTENT_WAIT');
+      if (wait) {
+        chips.push({
+          label,
+          actionId: wait.actionId,
+          entityId: wait.entityId,
+          kind: 'affordance',
+          slotCategory: wait.slotCategory,
+        });
+        continue;
+      }
+    }
+    // Opening cast talk: bind when the label names a typed cast member (brief 12 talk id).
+    const member = cast.find((c) => {
+      const n = (c.name ?? '').trim().toLowerCase();
+      return !!n && low.includes(n);
+    });
+    if (member?.name) {
+      const given = givenNameOf(member.name).toLowerCase();
+      const talk = affRows.find(
+        (a) =>
+          a.slotKind === 'person'
+          && (a.actionId.endsWith(':talk') || a.actionId.endsWith(':agenda'))
+          && ((a.label ?? '').toLowerCase().includes(member.name.toLowerCase())
+            || (given.length >= 2 && (a.label ?? '').toLowerCase().includes(given))),
+      );
+      chips.push({
+        label,
+        actionId: talk?.actionId ?? openingPersonTalkActionId(member.name),
+        entityId: talk?.entityId,
+        kind: talk ? 'affordance' : 'opening',
+        slotCategory: talk?.slotCategory ?? 'talk',
+      });
     }
   }
   return {

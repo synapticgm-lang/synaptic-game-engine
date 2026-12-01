@@ -330,8 +330,9 @@ export function legalOpeningOptions(state: GameState): PlayerOption[] {
     if (!member.name) continue;
     push(openingPersonTalkActionId(member.name), askPadFor(member.name, '', state));
   }
-  if (inst?.placeName) push('scene:look', `Look around ${inst.placeName}`);
-  push('scene:wait', 'Wait and listen');
+  // Union verbs only (brief 63) — scene:look / scene:wait are not EngineVerb ids.
+  if (inst?.placeName) push('INTENT_LOOK_AROUND', `Look around ${inst.placeName}`);
+  push('INTENT_WAIT', 'Wait and listen');
   return out;
 }
 
@@ -644,9 +645,14 @@ export function buildFailedStorytellerPage(
   };
 }
 
-/** True when the player tapped the one honest Try again chip. */
+/** True when the player tapped the one honest Try again chip (label or action id). */
 export function isStorytellerRetryChip(input: string): boolean {
-  return (input ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === STORYTELLER_RETRY_CHIP.toLowerCase();
+  const t = (input ?? '').replace(/\s+/g, ' ').trim();
+  if (!t) return false;
+  const low = t.toLowerCase();
+  // ActionBar sends chip.actionId || label — match the typed retry id once (brief 63).
+  if (low === 'story:try-again') return true;
+  return low === STORYTELLER_RETRY_CHIP.toLowerCase();
 }
 
 export function applySuccessfulLiveOpening(

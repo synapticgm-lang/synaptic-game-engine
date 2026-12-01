@@ -53,8 +53,9 @@ export function legalOpeningActionIds(args: {
   return [
     ...args.offerChips.map((c) => `opening:${c.kind}`),
     ...args.cast.filter((c) => c.name).map((c) => openingPersonTalkActionId(c.name)),
-    'scene:look',
-    'scene:wait',
+    // Brief 63 — same union ids as legalOpeningOptions (INTENT_*, not scene:look/wait).
+    'INTENT_LOOK_AROUND',
+    'INTENT_WAIT',
   ].filter(Boolean);
 }
 

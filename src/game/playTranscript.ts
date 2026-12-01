@@ -278,11 +278,15 @@ export function commitOfferedPad(state: GameState, gmEntryId?: string, storyPros
       }
       break;
     }
-    // FOURSLOT2 — keep every offered label; missing actionId gets a stable label: id so
-    // four-slot fallbacks (Rest / Defend / Look) survive commit instead of shrinking the pad.
+    // Brief 63 — never stamp label: onto a shown scene pad (unknown-verb live FAIL).
+    // Journey onward labels keep the existing label: verb union; unbound scene labels drop.
     if (!actionId) {
-      actionId = 'label:' + low;
-      kind = kind || 'compiled';
+      if (/^(?:walk on|travel on|press on)$/i.test(low)) {
+        actionId = 'label:' + low;
+        kind = kind || 'compiled';
+      } else {
+        continue;
+      }
     }
     pad.push({ label, actionId, kind: kind || 'compiled', slotKind, slotCategory, entityId, required, rank });
   }
@@ -308,19 +312,50 @@ export function commitOfferedPad(state: GameState, gmEntryId?: string, storyPros
         reshaped.push(prev);
         continue;
       }
+      if (isFreeInputChip(label)) {
+        reshaped.push({
+          label,
+          actionId: label.trim() === FREE_INPUT_SAY ? 'free-input:say' : 'free-input:do',
+          kind: 'free-input',
+          rank: reshaped.length,
+        });
+        continue;
+      }
+      // Brief 63 — new fill labels bind the affordance source; no label: for Look/Wait/Search.
+      let affHit = aff.find((row) => row.label.trim().toLowerCase() === k);
+      if (!affHit && /^look around\b/i.test(k)) {
+        affHit = aff.find((row) => row.actionId === 'INTENT_LOOK_AROUND');
+      }
+      if (!affHit && /^wait\b/i.test(k)) {
+        affHit = aff.find((row) => row.actionId === 'INTENT_WAIT');
+      }
+      if (affHit) {
+        reshaped.push({
+          label,
+          actionId: affHit.actionId,
+          kind: 'affordance',
+          slotKind: affHit.slotKind,
+          slotCategory: affHit.slotCategory,
+          entityId: affHit.entityId,
+          required: affHit.required,
+          rank: reshaped.length,
+        });
+        continue;
+      }
       const travelMove =
         wayOutMovesPlayer(state, label)
         || isJourneyOnwardLine(label)
         || /^(?:travel|leave|turn back)\b/i.test(label);
-      reshaped.push({
-        label,
-        actionId: isFreeInputChip(label)
-          ? (label.trim() === FREE_INPUT_SAY ? 'free-input:say' : 'free-input:do')
-          : ('label:' + k),
-        kind: isFreeInputChip(label) ? 'free-input' : 'compiled',
-        rank: reshaped.length,
-        ...(travelMove ? { slotCategory: 'move' as const } : {}),
-      });
+      if (travelMove || /^(?:walk on|travel on|press on)$/i.test(k)) {
+        reshaped.push({
+          label,
+          actionId: 'label:' + k,
+          kind: 'compiled',
+          rank: reshaped.length,
+          ...(travelMove ? { slotCategory: 'move' as const } : {}),
+        });
+      }
+      // else drop — unbound scene label must not reach the shown pad
     }
     if (fourSlotEngineLabels(reshaped.map((row) => row.label)).length >= sceneOptionCount(state.engineMode) || reshaped.length) {
       cooledFinal = reshaped;
