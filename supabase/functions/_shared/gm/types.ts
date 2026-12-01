@@ -1164,8 +1164,9 @@ export interface GameState {
   /**
    * Brief 06 — writer miss on a story turn: Try again re-sends this act once.
    * Cleared on a successful writer page. Does not advance turn/XP while set.
+   * Brief 70 — `pad` is the offered pad the act was clicked on; Try again puts it back before the resend.
    */
-  pendingWriterRetry?: { act: string } | null;
+  pendingWriterRetry?: { act: string; pad?: GameState['offeredPad'] } | null;
   /** Per-NPC memory ledger. */
   npcMemories?: NpcMemory[];
   /**

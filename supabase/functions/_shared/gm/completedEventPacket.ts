@@ -475,6 +475,11 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
     return 'inspected';
   }
   if (kind === 'INTENT_WAIT' || kind === 'INTENT_REST') return 'waited';
+  if (kind === 'scene') {
+    if (tail === 'look') return 'inspected';
+    if (tail === 'wait') return 'waited';
+    return null;
+  }
   if (kind === 'INTENT_LOOT') return 'looted';
   if (kind === 'dying' && id.includes('potion')) return 'used';
   // Typed journey onward ids (brief 91) — not a catch-all for every label:.
