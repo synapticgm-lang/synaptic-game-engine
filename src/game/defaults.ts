@@ -6,6 +6,7 @@ import { emptyWorldLedger } from './worldSim';
 import { syncContainerOccupancy } from './inventory';
 import { fitKitToPocket, pocketOnlyKit, rollSystemHousing } from './systemHousing';
 import { lifelineFor } from './rules/death';
+import { modeProfile } from './rules/modeProfile';
 import { dndXpToNext } from './xpRules';
 import { levelBar } from './rules/xpPace';
 
@@ -98,7 +99,7 @@ export function createInitialState(
       name: 'Unknown Survivor',
       level: 1,
       xp: 0,
-      xpToNext: engineMode === 'dnd' ? dndXpToNext(1) : levelBar(engineMode, 1),
+      xpToNext: modeProfile(engineMode).xpBar === 'srd' ? dndXpToNext(1) : levelBar(engineMode, 1),
       hp: 24,
       maxHp: 24,
       mp: 12,

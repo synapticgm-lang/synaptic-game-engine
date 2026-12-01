@@ -10,6 +10,7 @@ import { placeIdForStep } from './questRoutes';
 import { rewardBoxPad } from './rules/achievements';
 import { STAT_SYSTEM_CHOICE_CHIP, statChip, statPointPad } from './rules/abilityPoints';
 import { classOfferPad, classSetupCatalog } from './rules/characterClass';
+import { modeProfile } from './rules/modeProfile';
 import { originSetupCatalog } from './rules/rpgOrigin';
 import { creationSetupCatalog } from './tabletop/creationFlow';
 import { closedUniverseFallbacks, excludedPadFamilies, isLeaveFamilyPad, isTravelPad } from './padUniverse';
@@ -49,7 +50,7 @@ const LITRPG_STAT_KEYS: AttributeKey[] = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CH
 export type FinalOptionsException = 'none';
 
 export function sceneOptionCount(mode: EngineMode | undefined): number {
-  return mode === 'dnd' ? 3 : 4;
+  return modeProfile(mode).sceneOptionCount;
 }
 
 /** Refill may not re-birth Travel/Leave after starve (02i/02w) — same gate as isFourSlotLegal's excluded families. */

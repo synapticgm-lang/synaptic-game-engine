@@ -4,8 +4,9 @@
  */
 
 import type { Character, EngineMode } from './types';
-import { MODE_XP, dndXpToNext } from './xpRules';
-import { isUnitXpMode, levelBar, XP_TURN_SURPLUS_CAP } from './rules/xpPace';
+import { dndXpToNext } from './xpRules';
+import { modeProfile } from './rules/modeProfile';
+import { levelBar, XP_TURN_SURPLUS_CAP } from './rules/xpPace';
 import { hidesPart, type SystemHousingConfig } from './systemHousing';
 import { presentLevelUp, sharedLevelUp, srdLevelUp } from './rules/advancement';
 import type { Rng } from './rules/dice';
@@ -18,7 +19,7 @@ export interface CharacterXpApplyResult {
 
 /** A tabletop character (or one with a SRD sheet) levels on the SRD 5.2.1 thresholds. */
 function onSrdThresholds(character: Character, mode?: EngineMode): boolean {
-  return mode === 'dnd' || !!character.srd;
+  return modeProfile(mode).xpBar === 'srd' || !!character.srd;
 }
 
 /**
@@ -34,11 +35,12 @@ export function applyCharacterXpGain(
   housing?: SystemHousingConfig | null,
   rng?: Rng
 ): CharacterXpApplyResult {
-  if (!xpGain || xpGain <= 0 || MODE_XP[mode ?? 'litrpg']?.xp === false) {
+  const profile = modeProfile(mode);
+  if (!xpGain || xpGain <= 0 || !profile.xpEnabled) {
     return { character, levelsGained: 0, notes: [] };
   }
   const srdBar = onSrdThresholds(character, mode);
-  const oneLevelCap = isUnitXpMode(mode) && !srdBar;
+  const oneLevelCap = profile.xpTable === 'units' && !srdBar;
   let next: Character = { ...character, xp: (character.xp ?? 0) + xpGain };
   let xpToNext = srdBar ? dndXpToNext(next.level ?? 1) : Math.max(1, character.xpToNext ?? levelBar(mode, character.level ?? 1));
   let levelsGained = 0;

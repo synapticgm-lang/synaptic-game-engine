@@ -14,6 +14,7 @@
  */
 import type { Companion, EngineMode, GmStrictness, SummonEntity } from './types';
 import { difficultyRow } from './difficultyRules';
+import { modeProfile } from './rules/modeProfile';
 import {
   DEED_UNITS,
   contentScale,
@@ -291,20 +292,32 @@ export function isLowFoe(playerLevel: number | undefined, foeLevel: number | und
 }
 
 /**
- * Order E / XP-D1 — mode row. LitRPG / Story RPG: difficulty yes; LOW_FOE and OVER_LEVEL off
- * (replaced by contentScale). Tabletop / PYOA rows unchanged.
+ * Order E / XP-D1 — mode XP switches live on modeProfile (brief 41 / D7+D8).
+ * LitRPG / Story RPG: difficulty yes; LOW_FOE and OVER_LEVEL off (contentScale).
+ * Milestone amounts for the 'milestone' table stay in LITRPG_MILESTONE_XP here.
  */
 type Table = Readonly<Record<MilestoneKind, number>> | 'srd' | 'units';
-export const MODE_XP: Readonly<Record<EngineMode, { xp: boolean; difficulty: boolean; overLevel: boolean; lowFoe: boolean; table: Table }>> = {
-  dnd: { xp: true, difficulty: false, overLevel: false, lowFoe: false, table: 'srd' },
-  litrpg: { xp: true, difficulty: true, overLevel: false, lowFoe: false, table: 'units' },
-  rpg: { xp: true, difficulty: true, overLevel: false, lowFoe: false, table: 'units' },
-  pyoa: { xp: false, difficulty: false, overLevel: false, lowFoe: false, table: LITRPG_MILESTONE_XP },
-};
+
+function modeXpRow(mode: EngineMode | undefined): {
+  xp: boolean;
+  difficulty: boolean;
+  overLevel: boolean;
+  lowFoe: boolean;
+  table: Table;
+} {
+  const p = modeProfile(mode);
+  return {
+    xp: p.xpEnabled,
+    difficulty: p.xpDifficulty,
+    overLevel: p.xpOverLevel,
+    lowFoe: p.xpLowFoe,
+    table: p.xpTable === 'milestone' ? LITRPG_MILESTONE_XP : p.xpTable,
+  };
+}
 
 /** The one engine rule for every milestone: the base amount, then the multipliers the mode's row allows. */
 export function milestoneXp(mode: EngineMode | undefined, kind: MilestoneKind, opts: MilestoneXpOpts = {}): MilestoneXpResult {
-  const rules = MODE_XP[mode ?? 'litrpg'] ?? MODE_XP.litrpg;
+  const rules = modeXpRow(mode);
   if (!rules.xp) return { amount: 0, detail: '' };
   let result = milestoneXpBase(mode, rules, kind, opts);
   const scale = difficultyRow(opts.strictness).xpScale;

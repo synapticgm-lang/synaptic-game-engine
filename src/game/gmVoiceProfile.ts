@@ -2,7 +2,10 @@
  * GM / System voice profile — Settings (all modes) + New Game tabletop / LitRPG / RPG / PYOA personality.
  * Affects prompt tone only (not TTS kit cosmetics, not gmStrictness).
  * Manus 2026-08-26 story-tones pack: Launch shop = popular, clear, non-cruel, firewall-safe.
+ * Brief 41: voice channel comes from modeProfile.voiceKind (not inline engineMode branches).
  */
+import type { EngineMode } from './types';
+import { modeProfile } from './rules/modeProfile';
 
 export type GmVoiceProfileId =
   | 'cold-system'
@@ -353,25 +356,26 @@ export function resolveVoiceIdForState(
   },
   settingsVoiceId?: string | null,
 ): string {
-  if (state.engineMode === 'dnd') {
-    return resolveTabletopGmPersonality(state.gmPersonality);
+  const mode = state.engineMode as EngineMode | undefined;
+  if (!mode) return isGmVoiceProfileId(settingsVoiceId) ? settingsVoiceId : 'cold-system';
+  switch (modeProfile(mode).voiceKind) {
+    case 'tabletop-gm':
+      return resolveTabletopGmPersonality(state.gmPersonality);
+    case 'system':
+      if (isSystemPersonalityId(state.systemPersonality)) return state.systemPersonality;
+      if (isGmVoiceProfileId(settingsVoiceId)) return settingsVoiceId;
+      return DEFAULT_LITRPG_SYSTEM_PERSONALITY;
+    case 'story-gm':
+      if (isGmPersonalityId(state.gmPersonality)) return state.gmPersonality;
+      if (isGmVoiceProfileId(settingsVoiceId)) return settingsVoiceId;
+      return DEFAULT_RPG_GM_PERSONALITY;
+    case 'pyoa':
+      if (isGmPersonalityId(state.gmPersonality)) return state.gmPersonality;
+      if (isGmVoiceProfileId(settingsVoiceId)) return settingsVoiceId;
+      return DEFAULT_PYOA_GM_PERSONALITY;
+    default:
+      return isGmVoiceProfileId(settingsVoiceId) ? settingsVoiceId : 'cold-system';
   }
-  if (state.engineMode === 'litrpg') {
-    if (isSystemPersonalityId(state.systemPersonality)) return state.systemPersonality;
-    if (isGmVoiceProfileId(settingsVoiceId)) return settingsVoiceId;
-    return DEFAULT_LITRPG_SYSTEM_PERSONALITY;
-  }
-  if (state.engineMode === 'rpg') {
-    if (isGmPersonalityId(state.gmPersonality)) return state.gmPersonality;
-    if (isGmVoiceProfileId(settingsVoiceId)) return settingsVoiceId;
-    return DEFAULT_RPG_GM_PERSONALITY;
-  }
-  if (state.engineMode === 'pyoa') {
-    if (isGmPersonalityId(state.gmPersonality)) return state.gmPersonality;
-    if (isGmVoiceProfileId(settingsVoiceId)) return settingsVoiceId;
-    return DEFAULT_PYOA_GM_PERSONALITY;
-  }
-  return isGmVoiceProfileId(settingsVoiceId) ? settingsVoiceId : 'cold-system';
 }
 
 /** True when the save's own New Game voice wins, so the Settings voice list has no effect on it. */
@@ -380,20 +384,32 @@ export function voiceIsStamped(state: {
   gmPersonality?: string | null;
   systemPersonality?: string | null;
 }): boolean {
-  if (state.engineMode === 'dnd') return true;
-  if (state.engineMode === 'litrpg') return isSystemPersonalityId(state.systemPersonality);
-  if (state.engineMode === 'rpg' || state.engineMode === 'pyoa') return isGmPersonalityId(state.gmPersonality);
-  return false;
+  const mode = state.engineMode as EngineMode | undefined;
+  if (!mode) return false;
+  switch (modeProfile(mode).voiceKind) {
+    case 'tabletop-gm':
+      return true;
+    case 'system':
+      return isSystemPersonalityId(state.systemPersonality);
+    case 'story-gm':
+    case 'pyoa':
+      return isGmPersonalityId(state.gmPersonality);
+    default:
+      return false;
+  }
 }
 
 export function formatGmVoiceForPrompt(
   id?: string | null,
   opts?: { engineMode?: string; kidMode?: boolean }
 ): string {
-  const tabletop = opts?.engineMode === 'dnd';
-  const litrpg = opts?.engineMode === 'litrpg';
-  const rpg = opts?.engineMode === 'rpg';
-  const pyoa = opts?.engineMode === 'pyoa';
+  // Undefined engineMode must not fall into litrpg defaults (modeProfile(undefined) is litrpg).
+  const mode = opts?.engineMode as EngineMode | undefined;
+  const voice = mode ? modeProfile(mode).voiceKind : undefined;
+  const tabletop = voice === 'tabletop-gm';
+  const litrpg = voice === 'system';
+  const rpg = voice === 'story-gm';
+  const pyoa = voice === 'pyoa';
   const narratorMode = tabletop || rpg || pyoa;
   const resolvedId = tabletop
     ? resolveTabletopGmPersonality(id)
