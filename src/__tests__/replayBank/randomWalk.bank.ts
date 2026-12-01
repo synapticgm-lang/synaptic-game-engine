@@ -123,6 +123,25 @@ function stateChanged(before: GameState, after: GameState): boolean {
   );
 }
 
+/**
+ * Brief 68 — one owner for the chip-set-stale pairing.
+ * prevChipActionIds = pad the pick was made on; chipActionIds = pad after the commit.
+ * Same invariant rule; no two-picks-back compare.
+ */
+function staleCheckSnapshot(
+  base: WalkTurnSnapshot,
+  beforeChipIds: string[],
+  afterChipIds: string[],
+  changed: boolean,
+): WalkTurnSnapshot {
+  return {
+    ...base,
+    chipActionIds: afterChipIds,
+    prevChipActionIds: beforeChipIds,
+    stateChanged: changed,
+  };
+}
+
 type WalkFinding = {
   mode: EngineMode;
   seed: number;
@@ -154,7 +173,8 @@ async function runOneWalk(
   });
   let state = stampOpening(raw);
   const rng = mulberry32(seed ^ 0x56a11);
-  let prevChipIds: string[] | null = null;
+  // Brief 68: no prevChipIds — chip-set-stale is same-pick (before vs after) via staleCheckSnapshot.
+  // Pre-pick / retry snaps pass null (they do not evaluate chip-set-stale: stateChanged false / other fail).
   let prevPacket: string | null = null;
 
   for (let t = 1; t <= TURNS; t++) {
@@ -184,7 +204,7 @@ async function runOneWalk(
             storyText: '',
             systemLog: [],
             state,
-            prevChipActionIds: prevChipIds,
+            prevChipActionIds: null,
             prevPacketKey: prevPacket,
             stateChanged: false,
           };
@@ -224,7 +244,7 @@ async function runOneWalk(
         storyText: '',
         systemLog: [],
         state,
-        prevChipActionIds: prevChipIds,
+        prevChipActionIds: null,
         prevPacketKey: prevPacket,
         stateChanged: true,
       };
@@ -244,7 +264,8 @@ async function runOneWalk(
     const lastGm = [...(state.log ?? [])].reverse().find((e) => e.role === 'gm');
     const afterLabels = offeredLabels(state);
     const afterChipIds = chipActionIds(state, afterLabels);
-    const snap: WalkTurnSnapshot = {
+    const changed = stateChanged(before, state);
+    const baseSnap: WalkTurnSnapshot = {
       mode: modeCfg.mode,
       seed,
       turn: t,
@@ -256,16 +277,16 @@ async function runOneWalk(
       storyText: lastGm?.content ?? '',
       systemLog: lastGm?.systemLog ?? [],
       state,
-      prevChipActionIds: prevChipIds,
+      prevChipActionIds: null,
       prevPacketKey: prevPacket,
-      stateChanged: stateChanged(before, state),
+      stateChanged: changed,
     };
-    const staleSnap: WalkTurnSnapshot = {
-      ...snap,
-      chipActionIds: beforeChipIds,
-      prevChipActionIds: prevChipIds,
-    };
-    const fail = checkWalkInvariants(staleSnap) ?? checkWalkInvariants(snap);
+    // One compare per pick: before-pad vs after-pad when stateChanged (includes turn 1).
+    // Dropped two-picks-back snap/staleSnap: pad at T is after of T−1, so before(T) vs before(T−1)
+    // was T−1's same-pick check with T's gate. staleSnap fed no other invariant the pre-pick
+    // option-count (~labels) and this after snap do not already cover.
+    const snap = staleCheckSnapshot(baseSnap, beforeChipIds, afterChipIds, changed);
+    const fail = checkWalkInvariants(snap);
     if (fail) {
       const known =
         fail.check === 'opening-journal-as-main-end'
@@ -285,7 +306,6 @@ async function runOneWalk(
     if (writerQueue.openRouterCalls !== 0) {
       throw new Error(`openRouterCalls=${writerQueue.openRouterCalls} (must be 0)`);
     }
-    prevChipIds = beforeChipIds;
     prevPacket = packetKey(packet);
   }
 }
@@ -421,6 +441,99 @@ describe('replay bank random walk (brief 56)', () => {
       prevChipActionIds: null,
     });
     expect(repeat?.check).toBe('packet-repeat');
+  });
+
+  /**
+   * Brief 68 — chip-set-stale compares the pad the pick was made on with the pad after it.
+   * Before (two-picks-back): out-and-back T2 fired; turn-1 unchanged pad was skipped (prev null).
+   * After (staleCheckSnapshot): out-and-back passes; same-pick / turn-1 unchanged still fire.
+   */
+  it('chip-set-stale same-pick pairing (brief 68)', () => {
+    const base = {
+      mode: 'litrpg' as const,
+      seed: 1,
+      turn: 2,
+      pickedActionId: 'journey:turn-back',
+      pickedLabel: 'Turn back',
+      chipActionIds: [] as string[],
+      packet: {
+        turn: 2,
+        actor: 'Jax',
+        verb: 'traveled' as const,
+        outcome: 'traveled' as const,
+        loot: [],
+        xp: 0,
+        witnesses: [],
+        actionId: 'journey:turn-back',
+        location: 'the stone outline of a building that is gone',
+      },
+      writerFacing: 'ACTION ID: journey:turn-back',
+      storyText: '',
+      systemLog: [],
+      state: {
+        engineMode: 'litrpg',
+        turn: 2,
+        currentLocation: 'the stone outline of a building that is gone',
+        character: { name: 'Jax' },
+        quests: [],
+        playPhase: 'play',
+      } as unknown as GameState,
+      prevChipActionIds: null as string[] | null,
+      prevPacketKey: null,
+      stateChanged: true,
+    } satisfies WalkTurnSnapshot;
+
+    // diag67 LitRPG 56000 pads
+    const placePad = [
+      'exit:sp-hub-cathedral-close:travel',
+      'object:place:the stone outline of a building that is gone:search',
+      'INTENT_STATUS',
+      'INTENT_LOOK_AROUND',
+    ];
+    const roadPad = [
+      'exit:the stone outline of a building that is gone:travel',
+      'object:place:On the road between places:search',
+      'journey:onward',
+      'journey:turn-back',
+    ];
+    const samePad = ['a', 'b', 'c', 'd'];
+
+    // Document the old two-picks-back misfire (T2 after == T1 before) — still fires if wired that way.
+    expect(
+      checkWalkInvariants({
+        ...base,
+        chipActionIds: placePad,
+        prevChipActionIds: placePad,
+        stateChanged: true,
+      })?.check,
+    ).toBe('chip-set-stale');
+
+    // Same-pick out and back (T1 travel, T2 turn-back): each pick changed the pad → no fire.
+    expect(
+      checkWalkInvariants(staleCheckSnapshot(base, placePad, roadPad, true)),
+    ).toBeNull();
+    expect(
+      checkWalkInvariants(staleCheckSnapshot(base, roadPad, placePad, true)),
+    ).toBeNull();
+
+    // Same pick, unchanged pad: must fire before and after (61/64 case).
+    expect(
+      checkWalkInvariants(staleCheckSnapshot(base, samePad, samePad, true))?.check,
+    ).toBe('chip-set-stale');
+
+    // Turn 1 unchanged pad: old pairing skipped (prev null); same-pick fires.
+    expect(
+      checkWalkInvariants({
+        ...base,
+        turn: 1,
+        chipActionIds: samePad,
+        prevChipActionIds: null,
+        stateChanged: true,
+      })?.check,
+    ).toBeUndefined();
+    expect(
+      checkWalkInvariants(staleCheckSnapshot({ ...base, turn: 1 }, samePad, samePad, true))?.check,
+    ).toBe('chip-set-stale');
   });
 
   it(
