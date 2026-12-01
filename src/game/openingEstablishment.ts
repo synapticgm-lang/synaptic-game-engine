@@ -2595,8 +2595,8 @@ function repeatsLastPlayerAction(state: GameState, pad: string): boolean {
   return false;
 }
 /**
- * Brief 63 — cover Ask is a present-person affordance chip only (never bare "Ask what they want").
- * Prefer agenda, then talk; nobody present → no Ask label.
+ * Brief 62 / 63 — cover Ask is a present-person affordance chip only (never bare "Ask what they want").
+ * Prefer agenda, then talk; nobody present → no Ask label. One source: collectSceneAffordances.
  */
 function coverAskPads(state: GameState): string[] {
   const rows = collectSceneAffordances(state);

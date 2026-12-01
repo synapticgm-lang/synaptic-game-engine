@@ -134,7 +134,7 @@ Work top to bottom, and only start a brief once its dependencies are merged. The
 - [x] **59** [Search may only stamp found ids that exist in state after the commit](59-p11-search-found-ids-must-exist-in-state.md) — Follow-up to 57 walk STOP (seed 56000 kit:jerkin)
 - [x] **60** [After settling an RPG origin, option-count must not judge the origin row as a scene pad](60-p11-origin-row-is-not-scene-option-count.md) — Follow-up to 59 walk STOP (RPG seed 56001 origin:acolyte got 5 want 4)
 - [ ] **61** [After travel that changes place, the next chip-set must not be the previous turn's](61-p11-chip-set-after-travel-must-change.md) — Follow-up to 60 walk STOP (RPG seed 56001 exit:sr-hub-caravan:travel chip-set-stale)
-- [ ] **62** [Opening Ask must bind a present person; bare Ask what they want must not fail loud](62-p11-opening-ask-needs-person-action-id.md) — Follow-up to 61 walk STOP (DnD seed 56002 Ask what they want packet-action / storyteller-retry-after-pick)
+- [x] **62** [Opening Ask must bind a present person; bare Ask what they want must not fail loud](62-p11-opening-ask-needs-person-action-id.md) — Follow-up to 61 walk STOP (DnD seed 56002 Ask what they want packet-action / storyteller-retry-after-pick)
 - [ ] **63** [The live opening pad must be the pad the player sees (every shown chip has an action id)](63-p11-live-opening-pad-is-the-shown-pad.md) ? Follow-up to batch #100 live FAIL (opening/first-scene Search missing-action-id / label:, Try again loop)
 
 - [x] **18** [Delete count-based forced events](18-p4-remove-turn-timers.md) — Phase 4, part A
