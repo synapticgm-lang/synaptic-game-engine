@@ -96,16 +96,24 @@ export function minimalTokenProseFromPacket(payload: string): string {
  * Use in every replay case file:
  *   vi.mock('../../game/aiService', async (orig) =>
  *     (await import('./writerQueue')).mockAiService(await orig()));
+ *
+ * Brief 65 — return shape comes from live `processGmCompletion` only (D21).
+ * Dynamic import inside the factory so this file stays import-free at load time.
  */
 export function mockAiService(actual: unknown) {
   return {
     ...(actual as Record<string, unknown>),
-    callGm: async (_state: unknown, payload: string) => {
+    callGm: async (state: unknown, payload: string) => {
       writerQueue.payloads.push(String(payload ?? ''));
       const body = writerQueue.text
         ? remapTokens(writerQueue.text, writerQueue.recordedPacket, String(payload ?? ''))
         : minimalTokenProseFromPacket(String(payload ?? ''));
-      return { text: body, systemLog: [] };
+      const engineMode =
+        state && typeof state === 'object' && 'engineMode' in state
+          ? (state as { engineMode: 'litrpg' | 'dnd' | 'rpg' | 'pyoa' }).engineMode
+          : 'litrpg';
+      const { processGmCompletion } = await import('../../game/aiServiceShared');
+      return processGmCompletion(body, engineMode);
     },
     callGmRepair: async (_state: unknown, request: string) => {
       writerQueue.payloads.push(String(request ?? ''));
