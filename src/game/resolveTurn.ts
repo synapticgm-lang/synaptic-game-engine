@@ -4376,6 +4376,7 @@ export async function paintLiveOpeningPage(
   const gm = withLitrpgSystemWindow(
     withOfferedChoices(gmBase, {
       ...applied,
+      turn,
       choices: applied.choices,
       log: [...(applied.log ?? []), gmBase],
     }),
