@@ -7,7 +7,8 @@
 import type { GameState, LogEntry, PlayerOption, Quest, Settings } from './types';
 import { openingInstanceOf, givenNameOf, escapeRe } from './openingInstance';
 import { beginTabletopCreation } from './tabletop/creationFlow';
-import { isLitrpgSystemPanelMode } from './openingEstablishment';
+import { isLitrpgSystemPanelMode, isPlaceSearchAffordance } from './openingEstablishment';
+import { collectSceneAffordances } from './sceneAffordances';
 import {
   failedOpeningPads,
   formatOpeningWriterNotes,
@@ -311,17 +312,17 @@ function isCommaSeparatedProperNounList(title: string, state: GameState): boolea
   return parts.every((p) => isLockedTitlePart(state, p));
 }
 
-/** Legal opening actions from typed offer chips + cast talk + look/wait — not prose regex invent. */
+/** Legal opening actions from typed offer chips + cast talk + Search HERE + look/wait — not prose regex invent. */
 export function legalOpeningOptions(state: GameState): PlayerOption[] {
   const inst = openingInstanceOf(state);
   const out: PlayerOption[] = [];
   const seen = new Set<string>();
-  const push = (actionId: string, label: string) => {
+  const push = (actionId: string, label: string, entityId?: string) => {
     const id = (actionId ?? '').trim();
     const lab = (label ?? '').replace(/\s+/g, ' ').trim();
     if (!id || !lab || seen.has(id)) return;
     seen.add(id);
-    out.push({ actionId: id, label: lab });
+    out.push(entityId ? { actionId: id, label: lab, entityId } : { actionId: id, label: lab });
   };
   for (const c of inst?.offerChips ?? []) {
     push(`opening:${c.kind}`, c.label);
@@ -330,6 +331,9 @@ export function legalOpeningOptions(state: GameState): PlayerOption[] {
     if (!member.name) continue;
     push(openingPersonTalkActionId(member.name), askPadFor(member.name, '', state));
   }
+  // Brief 70 — Search HERE is the scene affordance row (one source), not a label list.
+  const search = collectSceneAffordances(state).find(isPlaceSearchAffordance);
+  if (search) push(search.actionId, search.label, search.entityId);
   // Union verbs only (brief 63) — scene:look / scene:wait are not EngineVerb ids.
   if (inst?.placeName) push('INTENT_LOOK_AROUND', `Look around ${inst.placeName}`);
   push('INTENT_WAIT', 'Wait and listen');
@@ -356,14 +360,15 @@ export function bindOpeningOptions(
       const hit = byLabel.get(label.toLowerCase());
       if (!hit || used.has(hit.actionId)) continue;
       used.add(hit.actionId);
-      out.push({ actionId: hit.actionId, label });
+      out.push({ ...hit, label });
       continue;
     }
     const actionId = (raw.actionId ?? '').trim();
     const label = (raw.label ?? '').replace(/\s+/g, ' ').trim();
-    if (!actionId || !label || !byId.has(actionId) || used.has(actionId)) continue;
+    const hit = byId.get(actionId);
+    if (!actionId || !label || !hit || used.has(actionId)) continue;
     used.add(actionId);
-    out.push({ actionId, label });
+    out.push({ ...hit, label });
   }
   for (const o of legal) {
     if (used.has(o.actionId)) continue;
@@ -664,11 +669,17 @@ export function applySuccessfulLiveOpening(
   if (isBlankOpeningProse(clean) || openingProseLeaksStructuredJson(clean)) {
     return applyFailedLiveOpening(state);
   }
-  const bound = bindOpeningOptions(state, extras?.pads ?? []);
+  // Brief 70 — bind against the place this commit writes, so Search HERE targets that place.
+  const placed: GameState = {
+    ...state,
+    currentLocation: openingInstanceOf(state)?.placeName || state.currentLocation,
+  };
+  const bound = bindOpeningOptions(placed, extras?.pads ?? []);
   const pads = bound.map((o) => o.label);
   const chips = bound.map((o) => ({
     label: o.label,
     actionId: o.actionId,
+    ...(o.entityId ? { entityId: o.entityId } : {}),
     kind: o.actionId.startsWith('opening:') ? 'opening' : 'compiled',
   }));
   // Quest text from typed beats + minted names only — ignore writer journalTitle / prose.
@@ -682,8 +693,7 @@ export function applySuccessfulLiveOpening(
   // Brief 66 — stamp offeredPad at the turn paintLiveOpeningPage will commit (pass padTurn).
   const turn = extras?.padTurn ?? state.turn ?? 0;
   return {
-    ...state,
-    currentLocation: openingInstanceOf(state)?.placeName || state.currentLocation,
+    ...placed,
     quests: visible,
     choices: pads,
     offeredPad: { turn, choices: pads, chips },

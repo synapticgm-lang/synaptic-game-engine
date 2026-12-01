@@ -2612,6 +2612,11 @@ function coverAskPads(state: GameState): string[] {
   return [];
 }
 
+/** Brief 70 — the one Search-HERE affordance predicate (cover pads and the live opening bind list). */
+export function isPlaceSearchAffordance(a: { actionId: string; entityId?: string }): boolean {
+  return a.actionId.endsWith(':search') && (a.entityId ?? '').startsWith('place:');
+}
+
 /**
  * Brief 57 — cover Look / Search / Wait / LitRPG status from collectSceneAffordances only.
  * Call-time use of the import (not module init) keeps the graphChoices cycle safe.
@@ -2632,7 +2637,7 @@ function coverSceneAffordanceChips(state: GameState): Array<{ label: string; act
     take((a) => a.actionId === 'INTENT_STATUS' || a.actionId === 'INTENT_INSPECT_PANEL');
   }
   take((a) => a.actionId === 'INTENT_LOOK_AROUND' && a.label.trim().toLowerCase() === 'look around');
-  take((a) => /:search$/i.test(a.actionId) && (a.entityId ?? '').startsWith('place:'));
+  take(isPlaceSearchAffordance);
   take((a) => a.actionId === 'INTENT_WAIT' && a.label.trim().toLowerCase() === 'wait');
   return out;
 }
