@@ -926,6 +926,8 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
     }
     let current = stateRef.current;
     if (!current) return;
+    // Brief 70 — the click as sent, before input is reassigned (Try again by chip kind).
+    const retryClick = isStorytellerRetryChip(current, input);
     if (current.pendingTurn) {
       addToast('Accept, edit, or discard the pending turn first.', 'info');
       pinBlockedDraft(input);
@@ -1166,10 +1168,11 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
       busy
     });
     // Brief 06 — Try again after a story writer miss re-sends the same act once (no hidden retry).
-    if (isStorytellerRetryChip(input) && current.pendingWriterRetry?.act) {
-      const act = current.pendingWriterRetry.act;
+    if (retryClick && current.pendingWriterRetry?.act) {
+      const { act, pad } = current.pendingWriterRetry;
       const cleared: GameState = {
         ...current,
+        ...(pad ? { offeredPad: pad, choices: pad.choices } : {}),
         pendingWriterRetry: null,
         log: (current.log ?? []).filter(
           (e) => e.content !== STORYTELLER_RETRY_MESSAGE && e.content !== PACKET_INVARIANT_RETRY_MESSAGE,
@@ -1566,7 +1569,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
           && liveCurrent.engineMode !== 'pyoa'
           && (
             !!liveCurrent.openingEstablishment?.sceneWriteError
-            || isStorytellerRetryChip(contentSanitized)
+            || retryClick
             || (
               liveCurrent.openingEstablishment?.complete === true
               && !!liveCurrent.pendingGeneratedOpening
@@ -1602,7 +1605,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
           && (
             openingState.openingEstablishment?.complete === true
             || !!openingState.openingEstablishment?.sceneWriteError
-            || isStorytellerRetryChip(contentSanitized)
+            || retryClick
           );
         if (wantsLivePage) {
           const painted = await paintLiveOpeningPage(openingState, settingsRef.current);

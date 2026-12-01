@@ -619,7 +619,7 @@ export function buildFailedStorytellerPage(
             kind: 'story-retry',
           })),
         },
-        pendingWriterRetry: { act: pendingAct },
+        pendingWriterRetry: { act: pendingAct, ...(state.offeredPad ? { pad: state.offeredPad } : {}) },
         pendingGeneratedOpening: false,
       }
     : {
@@ -650,13 +650,13 @@ export function buildFailedStorytellerPage(
   };
 }
 
-/** True when the player tapped the honest Try again chip by typed action id (brief 66). */
-export function isStorytellerRetryChip(input: string): boolean {
-  const t = (input ?? '').replace(/\s+/g, ' ').trim();
-  if (!t) return false;
-  const low = t.toLowerCase();
-  // ActionBar sends chip.actionId || label — every Try again chip carries one of these ids.
-  return low === 'story:try-again' || low === 'opening:try-again';
+/** Brief 70 — the click is a Try again chip on the shown pad, by the chip kind the failed page wrote. */
+export function isStorytellerRetryChip(state: GameState, click: string): boolean {
+  const id = (click ?? '').trim();
+  if (!id) return false;
+  return (state.offeredPad?.chips ?? []).some(
+    (c) => c.actionId === id && (c.kind === 'story-retry' || c.kind === 'opening-retry'),
+  );
 }
 
 export function applySuccessfulLiveOpening(
