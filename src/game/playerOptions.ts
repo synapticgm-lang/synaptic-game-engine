@@ -1,6 +1,7 @@
 /**
  * The pad a player actually sees: legal action ids with writer wording, capped by finalOptions (exactly 4/4/3).
  * Brief 12 — every option is { actionId, label }; engine chips do not overwrite legal writer labels.
+ * Brief 66 — consume typed chips from the one owner; never stamp label: fallbacks.
  */
 import type { GameState, PlayerOption } from './types';
 import { isFreeInputChip } from './sceneAffordances';
@@ -15,7 +16,7 @@ import { roundCombatChips } from './tabletop/combatChips';
 import { canSkipAheadTo } from './fastForward';
 import { originPad } from './rules/rpgOrigin';
 import { tabletopCreationPending } from './tabletop/creationFlow';
-import { finalSceneOptions } from './finalOptions';
+import { finalSceneOptionChips } from './finalOptions';
 import { isStorytellerRetryPage } from './openingWriterNotes';
 import { boundEngineChip, engineChips } from './choicePipeline';
 
@@ -68,13 +69,13 @@ export function shapePlayerOptionsAsRecords(
 ): PlayerOption[] {
   const round = state.engineMode === 'dnd' ? roundCombatChips(state) : null;
   if (round && round.length) {
-    return round.map((label) => {
+    const out: PlayerOption[] = [];
+    for (const label of round) {
       const bound = boundEngineChip(label, state, storyProse);
-      return {
-        actionId: bound?.action || `label:${label.trim().toLowerCase()}`,
-        label,
-      };
-    });
+      if (!bound?.action) continue;
+      out.push({ actionId: bound.action, label });
+    }
+    return out;
   }
 
   const dungeon = isDungeonCard(state.activeDungeon) && !state.activeEncounter
@@ -93,6 +94,7 @@ export function shapePlayerOptionsAsRecords(
   // Engine chips may fill action ids the writer did not cover — use their labels only then.
   for (const chip of engineChips(state, storyProse)) {
     if (!chip.action || chip.kind === 'free-input') continue;
+    if (chip.action.startsWith('label:')) continue;
     if (byAction.has(chip.action)) continue;
     const label = (chip.label ?? '').replace(/\s+/g, ' ').trim();
     if (!label) continue;
@@ -116,21 +118,15 @@ export function shapePlayerOptionsAsRecords(
 
   const candidates = [...byAction.values()];
   // Prefer writer-covered ids (already first in `bound`), then engine fills.
-  const orderedLabels = [
-    ...bound.map((o) => o.label),
-    ...candidates.filter((o) => !bound.some((b) => b.actionId === o.actionId)).map((o) => o.label),
+  const ordered = [
+    ...bound,
+    ...candidates.filter((o) => !bound.some((b) => b.actionId === o.actionId)),
   ];
-  const finalLabels = finalSceneOptions(state, orderedLabels);
-  const byLabel = new Map(candidates.map((o) => [o.label.trim().toLowerCase(), o]));
-  return finalLabels.map((label) => {
-    const prev = byLabel.get(label.trim().toLowerCase());
-    if (prev) return { actionId: prev.actionId, label };
-    const rebound = boundEngineChip(label, state, storyProse);
-    return {
-      actionId: rebound?.action || `label:${label.trim().toLowerCase()}`,
-      label,
-    };
-  });
+  return finalSceneOptionChips(state, ordered).map((c) => ({
+    actionId: c.actionId,
+    label: c.label,
+    ...(c.entityId ? { entityId: c.entityId } : {}),
+  }));
 }
 
 /** Drop raw ids, unreachable travel, and thread chips that only restate. Cap via finalOptions. */

@@ -2,6 +2,7 @@
  * One owner of the scene option count (DUPLICATION.md D5 / HISTORY.md H1).
  * LitRPG and story RPG: exactly 4. Tabletop: exactly 3.
  * Setup chips (class / stats / reward box / origin / tabletop creation) never enter this list.
+ * Brief 66 — the owner works on typed chips; display never rebinds by label.
  */
 import type { AttributeKey, EngineMode, GameState } from './types';
 import { allocateAffordanceSlots, collectSceneAffordances, isFreeInputChip } from './sceneAffordances';
@@ -13,9 +14,23 @@ import { classOfferPad, classSetupCatalog } from './rules/characterClass';
 import { modeProfile } from './rules/modeProfile';
 import { originSetupCatalog } from './rules/rpgOrigin';
 import { creationSetupCatalog } from './tabletop/creationFlow';
-import { closedUniverseFallbacks, excludedPadFamilies, isLeaveFamilyPad, isTravelPad } from './padUniverse';
-import { isJourneyUnderway, journeyPads } from './travelJourney';
+import {
+  closedUniverseFallbackChips,
+  excludedPadFamilies,
+  isLeaveFamilyPad,
+  isTravelPad,
+} from './padUniverse';
+import { isJourneyUnderway, journeyPadChips } from './travelJourney';
 import { failedOpeningPads, isStorytellerRetryPage } from './openingWriterNotes';
+
+/** Typed scene chip the pad owner commits and display shows (brief 66). */
+export type ScenePadChip = {
+  label: string;
+  actionId: string;
+  kind: string;
+  slotCategory?: 'move' | 'talk' | 'act' | 'scene';
+  entityId?: string;
+};
 
 /** True when label is a place-bound open-step chip for a place the player has left (brief 48). */
 function isOffSitePlaceBoundChip(state: GameState, label: string): boolean {
@@ -94,69 +109,135 @@ export function isSetupOption(state: GameState, label: string): boolean {
   return !!low && setupOptionLabels(state).has(low);
 }
 
+function normalizeCandidate(raw: string | ScenePadChip): ScenePadChip | null {
+  if (typeof raw === 'string') {
+    const label = (raw ?? '').replace(/\s+/g, ' ').trim();
+    if (!label || isFreeInputChip(label)) return null;
+    return null; // bare labels need a source id — bound below from maps, not stamped here
+  }
+  const label = (raw.label ?? '').replace(/\s+/g, ' ').trim();
+  const actionId = (raw.actionId ?? '').trim();
+  if (!label || !actionId || isFreeInputChip(label)) return null;
+  return {
+    label,
+    actionId,
+    kind: raw.kind || 'compiled',
+    ...(raw.slotCategory ? { slotCategory: raw.slotCategory } : {}),
+    ...(raw.entityId ? { entityId: raw.entityId } : {}),
+  };
+}
+
 /**
- * Final scene options shown to the player for this turn.
- * Draws only from the candidate list plus actions the engine already knows
- * (journey pads, then affordances). Refill candidates must pass the closed-universe
- * Travel/Leave starve gate — never re-birth those families after seal.
- * H3 / John 27 Nov: no streak cap or cooldown removal — repeats stay and rank lower
- * via {@link chipProgressScore} (lower score = earlier on the pad).
+ * Final scene options as typed chips (brief 66). One owner applies the 4/4/3 count.
+ * Draws from candidate chips plus journey / affordance / closed-universe chips that already
+ * carry action ids at their source. Labels without a source id are never offered.
  */
-export function finalSceneOptions(state: GameState, candidates: string[]): string[] {
+export function finalSceneOptionChips(
+  state: GameState,
+  candidates: Array<string | ScenePadChip>,
+): ScenePadChip[] {
   // Miss page owns the bar — never refill Try again to 4/4/3 (live fault after #82).
-  if (isStorytellerRetryPage(state)) return [...failedOpeningPads];
+  if (isStorytellerRetryPage(state)) {
+    return failedOpeningPads.map((label) => ({
+      label,
+      actionId: state.pendingWriterRetry?.act ? 'story:try-again' : 'opening:try-again',
+      kind: state.pendingWriterRetry?.act ? 'story-retry' : 'opening-retry',
+    }));
+  }
 
   const n = sceneOptionCount(state.engineMode);
   const setup = setupOptionLabels(state);
   const seen = new Set<string>();
-  const pool: string[] = [];
+  const pool: ScenePadChip[] = [];
 
-  const push = (raw: string | null | undefined, requireLegal: boolean) => {
-    const label = (raw ?? '').replace(/\s+/g, ' ').trim();
-    if (!label || isFreeInputChip(label)) return;
-    const low = label.toLowerCase();
-    if (setup.has(low) || seen.has(low)) return;
-    // Stale candidate from a prior place (e.g. bearings in the opening room) — drop, do not rank.
-    if (isOffSitePlaceBoundChip(state, label)) return;
-    if (requireLegal && !refillLegal(state, label)) return;
-    seen.add(low);
-    pool.push(label);
+  const byLabel = new Map<string, ScenePadChip>();
+  const remember = (chip: ScenePadChip) => {
+    const low = chip.label.toLowerCase();
+    if (!byLabel.has(low)) byLabel.set(low, chip);
   };
 
-  for (const c of candidates) push(c, false);
+  const chipFromAffordance = (a: {
+    label: string;
+    actionId: string;
+    slotKind?: string;
+    slotCategory?: 'move' | 'talk' | 'act' | 'scene';
+    entityId?: string;
+  }): ScenePadChip => {
+    // Exit affordances historically store a bare hub key as entityId; the packet
+    // invariant expects place:… (matchHub). Stamp the place: form on the typed chip.
+    let entityId = a.entityId?.trim() || undefined;
+    if (a.slotKind === 'exit' && entityId && !entityId.includes(':')) {
+      entityId = `place:${entityId}`;
+    }
+    return {
+      label: a.label,
+      actionId: a.actionId,
+      kind: 'affordance',
+      ...(a.slotCategory ? { slotCategory: a.slotCategory } : {}),
+      ...(entityId ? { entityId } : {}),
+    };
+  };
+
+  for (const a of collectSceneAffordances(state)) {
+    remember(chipFromAffordance(a));
+  }
+  for (const c of journeyPadChips(state)) remember(c);
+  for (const c of closedUniverseFallbackChips(state, excludedPadFamilies(state))) remember(c);
+
+  const pushChip = (chip: ScenePadChip | null | undefined, requireLegal: boolean) => {
+    if (!chip?.label || !chip.actionId) return;
+    if (isFreeInputChip(chip.label)) return;
+    const low = chip.label.toLowerCase();
+    if (setup.has(low) || seen.has(low)) return;
+    if (isOffSitePlaceBoundChip(state, chip.label)) return;
+    if (requireLegal && !refillLegal(state, chip.label)) return;
+    seen.add(low);
+    pool.push(chip);
+  };
+
+  for (const raw of candidates) {
+    const typed = normalizeCandidate(raw);
+    if (typed) {
+      pushChip(typed, false);
+      continue;
+    }
+    if (typeof raw !== 'string') continue;
+    const label = (raw ?? '').replace(/\s+/g, ' ').trim();
+    if (!label) continue;
+    const fromSource = byLabel.get(label.toLowerCase());
+    if (fromSource) pushChip({ ...fromSource, label }, false);
+    // else drop — no source id (brief 66)
+  }
 
   if (pool.length < n && isJourneyUnderway(state)) {
-    for (const c of journeyPads(state)) push(c, true);
+    for (const c of journeyPadChips(state)) pushChip(c, true);
   }
 
   if (pool.length < n) {
     for (const a of allocateAffordanceSlots(collectSceneAffordances(state), undefined, state)) {
-      push(a.label, true);
+      pushChip(chipFromAffordance(a), true);
     }
   }
 
-  // Stored-pad path never runs choicePipeline's closed-universe refill; use the same source here.
   if (pool.length < n) {
-    for (const c of closedUniverseFallbacks(state, excludedPadFamilies(state))) {
-      push(c, true);
-    }
-  }
-
-  // Always-legal scene verbs from the affordance source only (brief 63) — never bare
-  // labels that would become label: stamps when Search is already a place quest-route.
-  if (pool.length < n) {
-    const always = new Set(['look around', 'wait', 'search the area', 'inspect the immediate surroundings']);
-    for (const a of collectSceneAffordances(state)) {
-      if (!always.has(a.label.trim().toLowerCase())) continue;
-      push(a.label, true);
+    for (const c of closedUniverseFallbackChips(state, excludedPadFamilies(state))) {
+      pushChip(c, true);
     }
   }
 
   // Rank: fresh / progress first; recently tried or loiter repeats later — never dropped.
   const ranked = pool
-    .map((c, i) => ({ c, i, s: chipProgressScore(state, c) }))
+    .map((c, i) => ({ c, i, s: chipProgressScore(state, c.label) }))
     .sort((a, b) => a.s - b.s || a.i - b.i)
     .map(({ c }) => c);
 
   return ranked.slice(0, n);
+}
+
+/**
+ * Label projection of {@link finalSceneOptionChips} for callers that still read strings.
+ * The count owner is the chip function above — not a second fill path.
+ */
+export function finalSceneOptions(state: GameState, candidates: string[]): string[] {
+  return finalSceneOptionChips(state, candidates).map((c) => c.label);
 }

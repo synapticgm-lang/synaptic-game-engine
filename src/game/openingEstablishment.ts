@@ -2700,17 +2700,21 @@ export function withOpeningPadChips(state: GameState, labels?: string[]): GameSt
   }
   const affRows = collectSceneAffordances(state);
   const affByLabel = new Map(affRows.map((a) => [a.label.trim().toLowerCase(), a]));
-  const cast = state.openingEstablishment?.instance?.cast ?? [];
   const chips: NonNullable<NonNullable<GameState['offeredPad']>['chips']> = [];
   for (const label of choices) {
     const low = label.toLowerCase();
     const aff = affByLabel.get(low);
     // collectSceneAffordances already kept only chips that pass storyChipTargetsAreReal.
     if (aff) {
+      let entityId = aff.entityId?.trim() || undefined;
+      // Brief 66 — exit chips carry place: entity ids for the packet target check.
+      if (aff.slotKind === 'exit' && entityId && !entityId.includes(':')) {
+        entityId = `place:${entityId}`;
+      }
       chips.push({
         label,
         actionId: aff.actionId,
-        entityId: aff.entityId,
+        entityId,
         kind: 'affordance',
         slotCategory: aff.slotCategory,
       });
@@ -2721,55 +2725,7 @@ export function withOpeningPadChips(state: GameState, labels?: string[]): GameSt
       chips.push({ label, actionId: openingAction, kind: 'opening' });
       continue;
     }
-    // Writer Look around {place} / Wait wording → same INTENT ids as coverSceneAffordanceChips.
-    if (/^look around\b/i.test(low)) {
-      const look = affRows.find((a) => a.actionId === 'INTENT_LOOK_AROUND');
-      if (look) {
-        chips.push({
-          label,
-          actionId: look.actionId,
-          entityId: look.entityId,
-          kind: 'affordance',
-          slotCategory: look.slotCategory,
-        });
-        continue;
-      }
-    }
-    if (/^wait\b/i.test(low)) {
-      const wait = affRows.find((a) => a.actionId === 'INTENT_WAIT');
-      if (wait) {
-        chips.push({
-          label,
-          actionId: wait.actionId,
-          entityId: wait.entityId,
-          kind: 'affordance',
-          slotCategory: wait.slotCategory,
-        });
-        continue;
-      }
-    }
-    // Opening cast talk: bind when the label names a typed cast member (brief 12 talk id).
-    const member = cast.find((c) => {
-      const n = (c.name ?? '').trim().toLowerCase();
-      return !!n && low.includes(n);
-    });
-    if (member?.name) {
-      const given = givenNameOf(member.name).toLowerCase();
-      const talk = affRows.find(
-        (a) =>
-          a.slotKind === 'person'
-          && (a.actionId.endsWith(':talk') || a.actionId.endsWith(':agenda'))
-          && ((a.label ?? '').toLowerCase().includes(member.name.toLowerCase())
-            || (given.length >= 2 && (a.label ?? '').toLowerCase().includes(given))),
-      );
-      chips.push({
-        label,
-        actionId: talk?.actionId ?? openingPersonTalkActionId(member.name),
-        entityId: talk?.entityId,
-        kind: talk ? 'affordance' : 'opening',
-        slotCategory: talk?.slotCategory ?? 'talk',
-      });
-    }
+    // Brief 66 — no phrase regex / name-substring bind; unbound labels stay without a chip.
   }
   return {
     ...state,

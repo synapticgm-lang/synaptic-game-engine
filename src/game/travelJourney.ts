@@ -705,11 +705,59 @@ export function withMarchWarnPads(state: GameState, choices: string[]): string[]
   return [CAMP_CHIP, ...withoutCamp];
 }
 
-/** Chips for the ground between: walk on, this stretch's meeting (if any), turn back. */
-export function journeyPads(
+export type JourneyPadChip = {
+  label: string;
+  actionId: string;
+  kind: string;
+  slotCategory?: 'move' | 'talk' | 'act' | 'scene';
+  entityId?: string;
+};
+
+/** Typed action id for a journey pad label (brief 66 — no label: stamps). */
+function journeyActionIdForLabel(label: string): string | null {
+  const bare = stripMarchWarn(label).replace(/\s+/g, ' ').trim();
+  if (!bare) return null;
+  const low = bare.toLowerCase();
+  if (WALK_ON.test(low) || /^travel on\.?$/i.test(low) || /^press on\b/i.test(low)) return 'journey:onward';
+  if (TURN_BACK.test(low) || /^turn back toward\s+\S/i.test(low) || /^turn back$/i.test(low)) {
+    return 'journey:turn-back';
+  }
+  const eng = travelEngineChip(bare);
+  if (eng === 'camp') return 'journey:camp';
+  if (eng === 'push on') return 'journey:push-on';
+  if (eng === 'travel on') return 'journey:onward';
+  if (eng === 'guide' || eng === 'lookout' || eng === 'forager') return `journey:job:${eng}`;
+  // Meeting pads (Face the thugs / Talk your way past…): keep a stable journey meeting id.
+  if (/^(?:face|deal with|talk|skirt|approach|slip|give|help)\b/i.test(bare)) {
+    return `journey:meeting:${low}`;
+  }
+  if (/^push on\b/i.test(low)) return 'journey:push-on';
+  return null;
+}
+
+/**
+ * Typed chips for the ground between (brief 66). Labels still come from the one journey pad list.
+ */
+export function journeyPadChips(
   state: Pick<GameState, 'journey' | 'places' | 'currentLocation'> &
     Partial<Pick<GameState, 'circling' | 'turn' | 'engineMode' | 'character' | 'activeEncounter' | 'campaignBibleId' | 'roadDay' | 'worldHour' | 'worldDay' | 'seed' | 'houseRules' | 'pendingPushOnConfirm'>> &
-    ClockState
+    ClockState,
+): JourneyPadChip[] {
+  const labels = journeyPadLabels(state);
+  const out: JourneyPadChip[] = [];
+  for (const label of labels) {
+    const actionId = journeyActionIdForLabel(label);
+    if (!actionId) continue;
+    out.push({ label, actionId, kind: 'journey', slotCategory: 'move' });
+  }
+  return out;
+}
+
+/** Internal label list for journey pads (one source; chips + string projection share it). */
+function journeyPadLabels(
+  state: Pick<GameState, 'journey' | 'places' | 'currentLocation'> &
+    Partial<Pick<GameState, 'circling' | 'turn' | 'engineMode' | 'character' | 'activeEncounter' | 'campaignBibleId' | 'roadDay' | 'worldHour' | 'worldDay' | 'seed' | 'houseRules' | 'pendingPushOnConfirm'>> &
+    ClockState,
 ): string[] {
   const j = state.journey;
   if (!j || !isJourneyUnderway(state)) return [];
@@ -746,6 +794,15 @@ export function journeyPads(
     ...(origin && !rested ? [`Turn back toward ${origin}`] : []),
   ];
   return withMarchWarnPads(full, pads);
+}
+
+/** Chips for the ground between: walk on, this stretch's meeting (if any), turn back. */
+export function journeyPads(
+  state: Pick<GameState, 'journey' | 'places' | 'currentLocation'> &
+    Partial<Pick<GameState, 'circling' | 'turn' | 'engineMode' | 'character' | 'activeEncounter' | 'campaignBibleId' | 'roadDay' | 'worldHour' | 'worldDay' | 'seed' | 'houseRules' | 'pendingPushOnConfirm'>> &
+    ClockState,
+): string[] {
+  return journeyPadLabels(state);
 }
 /** XP-D1 OPEN6 - Hunt / Gather / Seek Fight chips. They ride an underway road but are NOT road movers (never re-attached past the pad cap). */
 export function isWildsStretchLabel(label: string): boolean {
@@ -2255,9 +2312,23 @@ function typedHub(input: string, bibleId: string | undefined | null) {
   return hit ? hubs.find((h) => h.name === hit) ?? null : null;
 }
 
+/** Brief 66 — typed journey action ids resolve to the same engine moves as their labels. */
+function normalizeJourneyActionInput(raw: string): string {
+  const t = (raw ?? '').replace(/\s+/g, ' ').trim();
+  if (!t) return t;
+  if (/^journey:onward$/i.test(t)) return 'Walk on';
+  if (/^journey:turn-back$/i.test(t)) return 'Turn back';
+  if (/^journey:camp$/i.test(t)) return CAMP_CHIP;
+  if (/^journey:push-on$/i.test(t)) return PUSH_ON_CHIP;
+  if (/^journey:job:guide$/i.test(t)) return JOB_CHIP.guide;
+  if (/^journey:job:lookout$/i.test(t)) return JOB_CHIP.lookout;
+  if (/^journey:job:forager$/i.test(t)) return JOB_CHIP.forager;
+  return t;
+}
+
 function commitTravelStep(state: GameState, raw: string): TravelCommit {
   // March warn tails are pad chrome only — commit / destination parse use the bare move.
-  const input = stripMarchWarn((raw ?? '').replace(/\s+/g, ' ').trim());
+  const input = stripMarchWarn(normalizeJourneyActionInput((raw ?? '').replace(/\s+/g, ' ').trim()));
   // q73-DYING: same flag as isDying (roundFight). A death-save turn does not move.
   const ds = state.deathSaves;
   const dying = state.playPhase === 'ended' || (state.engineMode === 'dnd' && !!ds && !ds.dead && !ds.stable) || (state.engineMode === 'dnd' && !!ds?.dead);

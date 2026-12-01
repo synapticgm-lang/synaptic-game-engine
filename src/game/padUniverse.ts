@@ -218,42 +218,129 @@ export function filterPadsByUniverse(
   return state ? filterClosedScenePersonPads(grounded, state) : grounded;
 }
 
-/** Scene-grounded talk / inspect / combat — never Travel or Leave. */
-export function closedUniverseFallbacks(
+export type ClosedUniverseChip = {
+  label: string;
+  actionId: string;
+  kind: string;
+  slotCategory?: 'move' | 'talk' | 'act' | 'scene';
+  entityId?: string;
+};
+
+/**
+ * Scene-grounded talk / inspect / combat chips — never Travel or Leave.
+ * Brief 66 — ids come from fight edges / present people / Look affordance at this source.
+ */
+export function closedUniverseFallbackChips(
   state: GameState,
-  excluded: ReadonlySet<ExcludedPadFamily> = excludedPadFamilies(state)
-): string[] {
-  const out: string[] = [];
+  excluded: ReadonlySet<ExcludedPadFamily> = excludedPadFamilies(state),
+): ClosedUniverseChip[] {
+  const out: ClosedUniverseChip[] = [];
+  const seen = new Set<string>();
+  const push = (chip: ClosedUniverseChip | null | undefined) => {
+    if (!chip?.label || !chip.actionId) return;
+    const low = chip.label.toLowerCase();
+    if (seen.has(low)) return;
+    if (isExcludedPadLabel(chip.label, excluded)) return;
+    seen.add(low);
+    out.push(chip);
+  };
+
   const live =
     isEncounterEngaged(state) ||
     !!state.activeEncounter ||
     !!state.sceneFacts?.pendingEncounter;
-  if (live && !shouldStarveCombatPadsOnCover(state)) {
-    out.push('Press the attack');
-    if (fleeAvailable(state.activeEncounter)) out.push('Try to flee');
-    if (parleyAvailable(state.activeEncounter)) out.push('Parley');
+  const enc = state.activeEncounter;
+  if (live && enc && enc.hp > 0 && !shouldStarveCombatPadsOnCover(state)) {
+    const name = (enc.name ?? 'foe').trim();
+    push({
+      label: 'Press the attack',
+      actionId: `fight:foe:${name}:attack`,
+      kind: 'affordance',
+      slotCategory: 'scene',
+      entityId: `foe:${name}`,
+    });
+    if (fleeAvailable(enc)) {
+      push({
+        label: 'Try to flee',
+        actionId: `fight:foe:${name}:flee`,
+        kind: 'affordance',
+        slotCategory: 'scene',
+        entityId: `foe:${name}`,
+      });
+    }
+    if (parleyAvailable(enc)) {
+      push({
+        label: 'Parley',
+        actionId: `fight:foe:${name}:parley`,
+        kind: 'affordance',
+        slotCategory: 'scene',
+        entityId: `foe:${name}`,
+      });
+    }
   }
+
   const lastKill = state.sceneFacts?.lastKill;
-  const people = presentNpcRecords(state).filter(isMetNpc).map((r) => r.npcName).filter(
-    (p) => !matchesLastKillName(p, lastKill) && !isLastKillTalkPad(`Talk to ${p}`, lastKill)
+  const people = presentNpcRecords(state).filter(isMetNpc).filter(
+    (r) => !matchesLastKillName(r.npcName, lastKill) && !isLastKillTalkPad(`Talk to ${r.npcName}`, lastKill),
   );
-  for (const p of people.slice(0, 2)) {
-    // Brief 47 — always name the present CAST; never a nameless Ask.
-    if (/sergeant|guard|warden/i.test(p)) out.push(`Talk to ${p}`);
-    else if (/fence|contact|handler|merchant|vendor/i.test(p)) out.push(`Talk to ${p}`);
-    else out.push(`Ask ${p} what they want`);
+  for (const r of people.slice(0, 2)) {
+    const p = r.npcName;
+    const entityId = (r.npcId || p).trim();
+    const talk = /sergeant|guard|warden|fence|contact|handler|merchant|vendor/i.test(p);
+    const label = talk ? `Talk to ${p}` : `Ask ${p} what they want`;
+    if (isLastKillTalkPad(label, lastKill)) continue;
+    if (shouldStarveCombatPadsOnCover(state) && isCombatFamilyPad(label)) continue;
+    push({
+      label,
+      actionId: talk ? `person:${entityId}:talk` : `person:${entityId}:agenda`,
+      kind: 'affordance',
+      slotCategory: 'talk',
+      entityId: `npc:${entityId}`,
+    });
   }
-  const banks = people.length
-    ? [`Talk to ${people[0]}`, 'Inspect the immediate surroundings']
-    : ['Inspect the immediate surroundings'];
-  for (const pad of banks) {
-    if (!out.some((c) => c.toLowerCase() === pad.toLowerCase())) out.push(pad);
+
+  const place = (state.currentLocation ?? '').trim();
+  if (place) {
+    push({
+      label: 'Look around',
+      actionId: 'INTENT_LOOK_AROUND',
+      kind: 'affordance',
+      slotCategory: 'scene',
+      entityId: `place:${place}`,
+    });
   }
-  const kept = filterPadsByUniverse(out, excluded, state).filter(
-    (p) => !isLastKillTalkPad(p, lastKill) && (!shouldStarveCombatPadsOnCover(state) || !isCombatFamilyPad(p))
+
+  const titles = ledgerNeverCastTitles(state);
+  const grounded = titles.length
+    ? out.filter((c) => !isPlaceTitleTalkPad(c.label, titles) && !isPlaceTitleTalkPad(c.label, ledgerPlaceTitles(state)))
+    : out;
+  const closed = filterClosedScenePersonPads(
+    grounded.map((c) => c.label),
+    state,
   );
+  const closedSet = new Set(closed.map((l) => l.toLowerCase()));
+  const kept = grounded.filter((c) => closedSet.has(c.label.toLowerCase()));
   if (kept.length) return kept;
-  return ['Inspect the immediate surroundings'];
+  if (place) {
+    return [{
+      label: 'Look around',
+      actionId: 'INTENT_LOOK_AROUND',
+      kind: 'affordance',
+      slotCategory: 'scene',
+      entityId: `place:${place}`,
+    }];
+  }
+  return [];
+}
+
+/** Label projection of {@link closedUniverseFallbackChips} for callers that still read strings. */
+export function closedUniverseFallbacks(
+  state: GameState,
+  excluded: ReadonlySet<ExcludedPadFamily> = excludedPadFamilies(state),
+): string[] {
+  const chips = closedUniverseFallbackChips(state, excluded);
+  if (chips.length) return chips.map((c) => c.label);
+  return ['Look around'];
 }
 
 export function ensureClosedUniversePad(
