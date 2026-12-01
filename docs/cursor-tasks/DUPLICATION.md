@@ -42,6 +42,7 @@ Written 27 Nov 2026 (UK time) by Synapticgm against main `9ab6b311`, after John 
 | D18 | **Docs that restate rules** | `docs/MASTER-PROMPT-ARCHITECTURE.md`, `MASTER-PROMPT-EDGE-SYNC.md`, `MASTER-PROMPT-IMPLEMENTATION.md`, `WARDEN-ARCHITECTURE-REVIEW.md`, `WARDEN-COMPLETE-CHECKLIST.md`, `PACK-12-*` (2), `MEMORY-ARCHITECTURE-IMPROVEMENTS.md`, `PHASE-1-IMPLEMENTATION-GUIDE.md` (describe systems later replaced); game rules are also restated in prompts and in this pack | many | No. The rules live in `00-README.md`, the code and the box `FACTS.md`. | move superseded docs to `docs/archive/` with a one-line "replaced by" header | 46 |
 | D19 | UI: modal hook, tab strips, toast stack, currency formatter, worn-gear mapper, `visibleAttributes` | see briefs | several | No | one each | 24, 34, 35 (already briefed) |
 | D20 | Opening stitch / canned text | `openingStitch.ts` (443 lines), `STITCH_BANKS`, used by `liveDrive.ts` and the opening path | 1 (a parallel writer) | No | live AI prose only | 06, 33 (already briefed) |
+| D21 | **Writer reply shape (GmResult)** | `src/game/aiServiceShared.ts:processGmCompletion` (live proxy and direct `callGm`); `src/__tests__/replayBank/writerQueue.ts:mockAiService().callGm` hand-builds `{ text, systemLog }` without `rolls` / `imagePrompt` | 2 | No. The double must return what live returns. | `processGmCompletion` | 65 |
 
 ## Genuinely needed copies (the whole list)
 
