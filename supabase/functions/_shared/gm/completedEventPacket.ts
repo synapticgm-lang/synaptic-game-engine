@@ -27,7 +27,7 @@ import {
   placeFirstSight,
 } from './outdoorHubs.ts';
 import { nearbyPlaceNames } from './placeNames.ts';
-import { isJourneyUnderway, isRoadLabel, isTripHere, meetingMoveBase, roadMeetingRef, travelBeatFact, withRoadMeetingEvent, writerEngineResult } from './travelJourney.ts';
+import { isJourneyUnderway, isRoadLabel, isTripHere, journeyVerbForActionId, meetingMoveBase, roadMeetingRef, travelBeatFact, withRoadMeetingEvent, writerEngineResult } from './travelJourney.ts';
 import { hasWriterCueChrome } from './writerCueLines.ts';
 import { peopleHere } from './scenePresence.ts';
 import { isBookForbiddenLedgerLine } from './ledgerToProse.ts';
@@ -408,7 +408,8 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
     }
     return null;
   }
-  if (kind === 'exit' || kind === 'journey' || kind === 'travel') return 'traveled';
+  if (kind === 'journey') return journeyVerbForActionId(id) as EngineVerb | null;
+  if (kind === 'exit' || kind === 'travel') return 'traveled';
   if (kind === 'object' || kind === 'item' || kind === 'prop') {
     if (tail === 'search' || tail === 'loot') return 'inspected';
     if (tail === 'use') return 'used';

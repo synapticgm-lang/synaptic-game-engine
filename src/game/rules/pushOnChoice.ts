@@ -42,6 +42,55 @@ export const PUSH_ON_OPTIONS = [PUSH_ON_CHIP, TURN_BACK_CHIP, CAMP_CHIP] as cons
 export const AUTO_CAMP_EXHAUSTION = 5;
 
 export type PushOnIntent = 'push on' | 'turn back' | 'make camp' | 'confirm' | 'cancel';
+export type PushOnOption = 'push-on' | 'turn-back' | 'camp' | 'confirm' | 'cancel';
+
+export type PushOnChoiceChip = {
+  label: string;
+  actionId: `journey:push-on:${PushOnOption}`;
+  kind: 'journey';
+  slotCategory: 'move';
+  pushOnIntent: PushOnIntent;
+  pushOnOption: PushOnOption;
+};
+
+const PUSH_ON_OPTION_BY_INTENT: Record<PushOnIntent, PushOnOption> = {
+  'push on': 'push-on',
+  'turn back': 'turn-back',
+  'make camp': 'camp',
+  confirm: 'confirm',
+  cancel: 'cancel',
+};
+
+function intentLabel(intent: PushOnIntent): string {
+  switch (intent) {
+    case 'push on':
+      return PUSH_ON_CHIP;
+    case 'turn back':
+      return TURN_BACK_CHIP;
+    case 'make camp':
+      return CAMP_CHIP;
+    case 'confirm':
+      return PUSH_ON_CONFIRM_CHIP;
+    case 'cancel':
+      return PUSH_ON_CANCEL_CHIP;
+  }
+}
+
+function choiceChip(intent: PushOnIntent): PushOnChoiceChip {
+  const option = PUSH_ON_OPTION_BY_INTENT[intent];
+  return {
+    label: intentLabel(intent),
+    actionId: `journey:push-on:${option}`,
+    kind: 'journey',
+    slotCategory: 'move',
+    pushOnIntent: intent,
+    pushOnOption: option,
+  };
+}
+
+function choiceChips(intents: readonly PushOnIntent[], limit: number): PushOnChoiceChip[] {
+  return intents.slice(0, limit).map(choiceChip);
+}
 
 export interface PushOnConfirmFacts {
   currentLevel: number;
@@ -57,6 +106,8 @@ export interface PushOnChoiceSet {
   forceCamp: boolean;
   /** Player-facing chips from this owner only (already sliced by choiceCountLimit). */
   options: string[];
+  /** Typed chips from this owner (same order as options). */
+  chips: PushOnChoiceChip[];
   /** Writer / narration facts from the engine. */
   facts: string[];
   /** Present when the player has opened the Push-on confirm step. */
@@ -82,7 +133,7 @@ export function pushOnConfirmFacts(state: Pick<GameState, 'character' | 'houseRu
     `A failed Constitution save on this forced march raises Exhaustion from level ${currentLevel} to ${nextLevel}` +
     ` (SRD 5.2.1: each Exhaustion level imposes −2 on D20 Tests and −5 feet Speed; level 6 is death).`;
   const limit = choiceCountLimitOf(state);
-  const options = [PUSH_ON_CONFIRM_CHIP, PUSH_ON_CANCEL_CHIP].slice(0, limit);
+  const options = choiceChips(['confirm', 'cancel'], limit).map((c) => c.label);
   return { currentLevel, nextLevel, consequence, options };
 }
 
@@ -98,7 +149,7 @@ export function pushOnChoiceSet(state: GameState): PushOnChoiceSet {
     && !state.activeEncounter
     && journeyDaySpent(state);
   if (!active) {
-    return { active: false, forceCamp: false, options: [], facts: [], confirm: null };
+    return { active: false, forceCamp: false, options: [], chips: [], facts: [], confirm: null };
   }
 
   const level = exhaustionLevel(state.character);
@@ -107,20 +158,24 @@ export function pushOnChoiceSet(state: GameState): PushOnChoiceSet {
 
   if (state.pendingPushOnConfirm) {
     const confirm = pushOnConfirmFacts(state);
+    const chips = choiceChips(['confirm', 'cancel'], limit);
     return {
       active: true,
       forceCamp: false,
-      options: confirm.options,
+      options: chips.map((c) => c.label),
+      chips,
       facts: [confirm.consequence, 'Confirm to push on, or cancel to return to the three options with nothing applied.'],
       confirm,
     };
   }
 
   if (forceCamp) {
+    const chips = choiceChips(['make camp'], limit);
     return {
       active: true,
       forceCamp: true,
-      options: [CAMP_CHIP].slice(0, limit),
+      options: chips.map((c) => c.label),
+      chips,
       facts: [
         `Exhaustion is at level ${level}. The party must make camp — pushing on could reach Exhaustion 6 (death under SRD 5.2.1).`,
       ],
@@ -128,10 +183,12 @@ export function pushOnChoiceSet(state: GameState): PushOnChoiceSet {
     };
   }
 
+  const chips = choiceChips(['push on', 'turn back', 'make camp'], limit);
   return {
     active: true,
     forceCamp: false,
-    options: PUSH_ON_OPTIONS.slice(0, limit),
+    options: chips.map((c) => c.label),
+    chips,
     facts: ['The day\'s travel is spent. Choose: Push on, Turn back, or Make camp.'],
     confirm: null,
   };

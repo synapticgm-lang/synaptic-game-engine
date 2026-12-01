@@ -27,7 +27,7 @@ import {
   placeFirstSight,
 } from './outdoorHubs';
 import { nearbyPlaceNames } from './placeNames';
-import { isJourneyUnderway, isRoadLabel, isTripHere, meetingMoveBase, roadMeetingRef, travelBeatFact, withRoadMeetingEvent, writerEngineResult } from './travelJourney';
+import { isJourneyUnderway, isRoadLabel, isTripHere, journeyVerbForActionId, meetingMoveBase, roadMeetingRef, travelBeatFact, withRoadMeetingEvent, writerEngineResult } from './travelJourney';
 import { hasWriterCueChrome } from './writerCueLines';
 import { peopleHere } from './scenePresence';
 import { isBookForbiddenLedgerLine } from './ledgerToProse';
@@ -408,7 +408,8 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
     }
     return null;
   }
-  if (kind === 'exit' || kind === 'journey' || kind === 'travel') return 'traveled';
+  if (kind === 'journey') return journeyVerbForActionId(id) as EngineVerb | null;
+  if (kind === 'exit' || kind === 'travel') return 'traveled';
   if (kind === 'object' || kind === 'item' || kind === 'prop') {
     if (tail === 'search' || tail === 'loot') return 'inspected';
     if (tail === 'use') return 'used';
