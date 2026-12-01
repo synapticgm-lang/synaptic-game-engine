@@ -1,3 +1,5 @@
+Replaced by: `src/game/actionValidation.ts` and `src/game/bindingConstraints.ts` (guide is historical).
+
 # Phase 1 Quick Wins - Implementation Guide
 
 **Date:** 2026-08-25  

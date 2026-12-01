@@ -1,3 +1,5 @@
+Replaced by: `npm run sync:gm-edge` / `npm run check:gm-edge` (generated twins; no hand copy).
+
 # Master Prompt v2.0 - Edge Sync Instructions
 
 The Master Prompt architecture is now active in the client codebase at `src/game/masterPrompt.ts`.

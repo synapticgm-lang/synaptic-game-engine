@@ -1,3 +1,5 @@
+Replaced by: `src/game/masterPrompt.ts` and the current writer packet path.
+
 # Master Prompt v2.0 - Implementation Complete
 
 ## What Was Built

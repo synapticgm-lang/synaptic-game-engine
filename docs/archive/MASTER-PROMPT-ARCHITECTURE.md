@@ -1,3 +1,5 @@
+Replaced by: `src/game/masterPrompt.ts` (live system prompt); pack rules in `docs/cursor-tasks/00-README.md`.
+
 # Master Prompt Architecture v2.0
 
 ## Executive Summary

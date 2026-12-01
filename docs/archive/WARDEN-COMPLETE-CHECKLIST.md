@@ -1,3 +1,5 @@
+Replaced by: retired Warden checklist (HISTORY H10); current continuity owners are commit + fact-check, not this doc.
+
 # Complete Warden System Checklist
 ## What the Warden Watches, Checks, and Repairs
 

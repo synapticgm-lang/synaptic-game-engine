@@ -1,3 +1,5 @@
+Replaced by: retired proseWarden path (HISTORY H10); fact-check by ids (brief 25) and engine commit.
+
 # Prose Warden Architecture Review
 ## How SynapticGM Handles Consistency vs. AI Dungeon / NovelAI
 

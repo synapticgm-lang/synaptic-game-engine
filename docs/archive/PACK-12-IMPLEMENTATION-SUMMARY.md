@@ -1,3 +1,5 @@
+Replaced by: `src/game/campaignMemory.ts` and related memory modules in `src/game/`.
+
 # Memory System Upgrade - Complete Implementation Summary
 
 ## ✅ ALL RECOMMENDATIONS IMPLEMENTED

@@ -1,3 +1,5 @@
+Replaced by: `src/game/campaignMemory.ts` (Pack 12 summary is historical only).
+
 # Pack 12 Memory System - Implementation Complete
 
 ## What's New

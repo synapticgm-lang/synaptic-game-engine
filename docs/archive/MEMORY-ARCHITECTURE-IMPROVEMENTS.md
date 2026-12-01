@@ -1,3 +1,5 @@
+Replaced by: `src/game/campaignMemory.ts` (proposal doc; improvements landed elsewhere).
+
 # Memory Architecture Improvements for Long-Context Campaigns
 
 ## Current State Analysis
