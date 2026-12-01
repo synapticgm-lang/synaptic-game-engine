@@ -22,10 +22,13 @@ import {
 import { resolveOfferedChoices } from '../../game/playTranscript';
 import { ORIGIN_QUICK_START_CHIP } from '../../game/rules/rpgOrigin';
 import { createHeadlessTurnHost, resolveTurnHeadless } from '../../game/resolveTurn';
+import { collectSceneAffordances } from '../../game/sceneAffordances';
 import { enableAutoplayTestLab } from '../../game/testLab';
 import { setActiveSubscriptionTier } from '../../game/subscriptionTiers';
 import type { GameState, Settings } from '../../game/types';
 import { resetWriterQueue, writerQueue } from './writerQueue';
+
+const SYSTEM_STATUS_IDS = new Set(['INTENT_STATUS', 'INTENT_INSPECT_PANEL']);
 
 vi.mock('../../game/aiService', async (orig) => (await import('./writerQueue')).mockAiService(await orig()));
 
@@ -156,6 +159,22 @@ describe('brief 70 live opening pad: one typed legal source, committed turn, Try
       const searchId = searchIdFor(state);
       const search = chips.find((c) => c.actionId === searchId);
       expect(search, `Search chip ${searchId} on ${JSON.stringify(chips)}`).toBeTruthy();
+      // Brief 71 — LitRPG alone opening takes the existing System status affordance row (no fill).
+      const systemChips = chips.filter((c) => SYSTEM_STATUS_IDS.has(c.actionId));
+      if (row.engineMode === 'litrpg') {
+        expect(chips.length, 'LitRPG opening pad has exactly 4 chips').toBe(4);
+        expect(pad?.choices?.length, 'LitRPG opening pad has exactly 4 choices').toBe(4);
+        expect(systemChips.length, `one System status chip on ${JSON.stringify(chips)}`).toBe(1);
+        const systemChip = systemChips[0]!;
+        const affordanceSystem = collectSceneAffordances(state).find(
+          (a) => SYSTEM_STATUS_IDS.has(a.actionId),
+        );
+        expect(affordanceSystem, 'collectSceneAffordances emits System status at placed state').toBeTruthy();
+        expect(systemChip.label, 'System chip label matches affordance row').toBe(affordanceSystem!.label);
+        expect(verbFromActionId(systemChip.actionId), 'System verb is inspected').toBe('inspected');
+      } else {
+        expect(systemChips, `${row.engineMode} pad has no System status chip`).toEqual([]);
+      }
       // D22 drift: the writer's prompt ids are legal on the bind list.
       const inst = state.openingEstablishment?.instance;
       const legalIds = new Set(legalOpeningOptions(state).map((o) => o.actionId));
@@ -181,6 +200,24 @@ describe('brief 70 live opening pad: one typed legal source, committed turn, Try
       expect(after.turn ?? 0).toBeGreaterThan(state.turn ?? 0);
     });
   }
+
+  it('litrpg 56000: System status chip click lands as inspected', async () => {
+    resetWriterQueue();
+    const state = await paintLive(ROWS[0]!);
+    const systemChip = (state.offeredPad?.chips ?? []).find((c) => SYSTEM_STATUS_IDS.has(c.actionId));
+    expect(systemChip, `System chip on ${JSON.stringify(state.offeredPad?.chips)}`).toBeTruthy();
+    const spy = vi.spyOn(debugLogger, 'record');
+    const send = actionBarSend(state, systemChip!.label);
+    expect(send).toBe(systemChip!.actionId);
+    const after = await resolveTurnHeadless(state, baseSettings(), send, HEADLESS);
+    expect(writerQueue.openRouterCalls).toBe(0);
+    expect(packetInvariantWarns(spy), 'no packet-invariant').toEqual([]);
+    expect(lastGm(after)).not.toBe(PACKET_INVARIANT_RETRY_MESSAGE);
+    expect(lastGm(after)).not.toBe(STORYTELLER_RETRY_MESSAGE);
+    expect(after.completedEvent?.actionId).toBe(systemChip!.actionId);
+    expect(after.completedEvent?.verb).toBe('inspected');
+    expect(after.turn ?? 0).toBeGreaterThan(state.turn ?? 0);
+  });
 
   it('Try again after a packet-invariant restores the pad it was made on and fails loud again', async () => {
     resetWriterQueue();
