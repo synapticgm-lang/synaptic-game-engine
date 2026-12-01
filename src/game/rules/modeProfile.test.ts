@@ -50,5 +50,10 @@ describe('modeProfile — brief 41 one source (pure move)', () => {
     const lit = applyCharacterXpGain(base, 50, 'litrpg');
     expect(lit.character.xp).toBe(50);
     expect(lit.levelsGained).toBe(0);
+    // Omit mode: old isUnitXpMode(undefined) was false (no one-level cap). Keep that.
+    const omitted = applyCharacterXpGain({ ...base, xp: 0, xpToNext: 150, level: 1 }, 400);
+    expect(omitted.levelsGained).toBeGreaterThanOrEqual(2);
+    const capped = applyCharacterXpGain({ ...base, xp: 0, xpToNext: 150, level: 1 }, 400, 'litrpg');
+    expect(capped.levelsGained).toBe(1);
   });
 });

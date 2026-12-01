@@ -40,7 +40,8 @@ export function applyCharacterXpGain(
     return { character, levelsGained: 0, notes: [] };
   }
   const srdBar = onSrdThresholds(character, mode);
-  const oneLevelCap = profile.xpTable === 'units' && !srdBar;
+  // modeProfile(undefined) defaults to litrpg; isUnitXpMode(undefined) was false — keep that.
+  const oneLevelCap = !!mode && profile.xpTable === 'units' && !srdBar;
   let next: Character = { ...character, xp: (character.xp ?? 0) + xpGain };
   let xpToNext = srdBar ? dndXpToNext(next.level ?? 1) : Math.max(1, character.xpToNext ?? levelBar(mode, character.level ?? 1));
   let levelsGained = 0;
