@@ -112,8 +112,8 @@ function lastGm(state: GameState): string {
 
 function packetInvariantWarns(spy: ReturnType<typeof vi.spyOn>): Array<Record<string, unknown>> {
   return spy.mock.calls
-    .filter((c) => c[0] === 'WARN' && c[1] === 'packet-invariant')
-    .map((c) => (c[2] ?? {}) as Record<string, unknown>);
+    .filter((c: unknown[]) => c[0] === 'WARN' && c[1] === 'packet-invariant')
+    .map((c: unknown[]) => (c[2] ?? {}) as Record<string, unknown>);
 }
 
 describe('brief 70 live opening pad: one typed legal source, committed turn, Try again by kind', () => {
