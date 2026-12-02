@@ -6,8 +6,8 @@
  * Brief 56 — when `text` is empty, build a minimal valid token-prose reply from the packet's own
  * REF ENUM rows so the random walk never needs a recorded tape or a second mock host.
  *
- * Brief 75 — HERE is the REF ENUM id `here` (not kind); each body carries packet facts so two
- * packets never share one line; callGmRepair takes GmRepairPayload and returns one plain sentence.
+ * Brief 75 — HERE is the REF ENUM id `here` (not kind); callGmRepair takes GmRepairPayload and returns one
+ * plain sentence. Brief 78 — each body names its own turn so two turns never share one page.
  * Opt-in real writer: SGM_WALK_REAL_WRITER=1 delegates to the live aiService seam.
  */
 import { LINE_FNS } from '../../game/writerContract';
@@ -63,12 +63,12 @@ function remapTokens(text: string, recordedPacket: string | undefined, payload: 
   });
 }
 
-/** Packet facts that make one reply unique to that packet (no counters, no random). */
-function packetStamp(payload: string): string {
-  const action = payload.match(/^ACTION ID:\s*(.+)$/m)?.[1]?.trim() ?? '';
-  const outcome = payload.match(/^Outcome:\s*(.+)$/m)?.[1]?.trim() ?? '';
-  const targets = payload.match(/^TARGET IDS:\s*(.+)$/m)?.[1]?.trim() ?? '';
-  return [action, outcome, targets].filter(Boolean).join(' | ');
+/**
+ * The beat's own turn (INFO SHEET `NOW: T<n>`), which differs every turn. Action / outcome / target ids repeat
+ * at one place, and the fact gate keeps only their tail, so two turns printed the same page (brief 78 D2).
+ */
+function packetTurn(payload: string): string {
+  return payload.match(/^NOW:\s*T(\d+)/m)?.[1] ?? '';
 }
 
 /**
@@ -87,10 +87,10 @@ export function minimalTokenProseFromPacket(payload: string): string {
   const hereTok = hereRow ? `t${hereRow[0]}` : undefined;
   // Brief 77 — bind only the row the line names, as a writer does.
   const refs = hereRow ? [{ tok: hereTok!, id: hereRow[1].id, use: 'place', display: hereRow[1].display }] : [];
-  const stamp = packetStamp(payload);
+  const turn = packetTurn(payload);
   const lines = hereTok
-    ? [{ fn: placeFn, text: stamp ? `The beat landed at @${hereTok} (${stamp}).` : `The beat landed at @${hereTok}.` }]
-    : [{ fn: placeFn, text: stamp ? `The beat landed (${stamp}).` : 'The beat landed.' }];
+    ? [{ fn: placeFn, text: turn ? `The beat of turn ${turn} landed at @${hereTok}.` : `The beat landed at @${hereTok}.` }]
+    : [{ fn: placeFn, text: turn ? `The beat of turn ${turn} landed.` : 'The beat landed.' }];
   return JSON.stringify({ refs, lines });
 }
 
