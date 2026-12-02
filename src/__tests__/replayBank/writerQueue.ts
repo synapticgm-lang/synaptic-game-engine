@@ -17,6 +17,8 @@ export const writerQueue: {
   text: string;
   payloads: string[];
   recordedPacket?: string;
+  /** Recorded plain-sentence repair reply (brief 80); unset keeps the stock sentence. */
+  repairText?: string;
   /** Counts any attempt to hit OpenRouter (must stay 0 under the double). */
   openRouterCalls: number;
 } = { text: '', payloads: [], openRouterCalls: 0 };
@@ -25,6 +27,7 @@ export function resetWriterQueue(): void {
   writerQueue.text = '';
   writerQueue.payloads = [];
   writerQueue.recordedPacket = undefined;
+  writerQueue.repairText = undefined;
   writerQueue.openRouterCalls = 0;
 }
 
@@ -135,7 +138,7 @@ export function mockAiService(actual: unknown) {
       const { renderRepairRequest } = await import('../../game/gmSideRequests');
       writerQueue.payloads.push(renderRepairRequest(request));
       // Live repair mode returns one plain sentence (never token JSON).
-      return 'The repaired sentence stands.';
+      return writerQueue.repairText ?? 'The repaired sentence stands.';
     },
   };
 }
