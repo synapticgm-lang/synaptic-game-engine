@@ -824,7 +824,7 @@ function meetingChip(enc: RoadEncounter, pad: EncounterPadDefinition): JourneyPa
     pad.label,
     `journey:meeting:${enc.kind}:${pad.approach}`,
     'meeting',
-    { approach: pad.approach, meetingKind: enc.kind },
+    { approach: pad.approach, meetingKind: enc.kind, slotCategory: 'scene' },
   );
 }
 
