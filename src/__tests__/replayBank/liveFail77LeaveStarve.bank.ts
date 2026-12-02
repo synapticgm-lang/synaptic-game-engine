@@ -2,14 +2,15 @@
  * Brief 77 fault C — two leave-family picks in the last four player lines must not withhold
  * travel (H3, John 27 Nov: repeats rank lower, never withheld). The leave recency starve in
  * padUniverse added both `leave` and `travel` to excludedPadFamilies, so the one 4/4/3 owner
- * (finalSceneOptionChips) refused every exit in its refill.
+ * (finalSceneOptionChips, reached through the live pad shaper) refused every exit in its refill.
  * State: RPG seed 56001 Quick start → Search at Salt Road Waystation (hub exits on the pad).
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createDefaultSettings } from '../../game/defaults';
 import { buildNewGameState, stampOpening } from '../../game/fateAutoplay';
-import { finalSceneOptionChips, sceneOptionCount } from '../../game/finalOptions';
+import { sceneOptionCount } from '../../game/finalOptions';
 import { excludedPadFamilies } from '../../game/padUniverse';
+import { shapePlayerOptionsAsRecords } from '../../game/playerOptions';
 import { ORIGIN_QUICK_START_CHIP } from '../../game/rules/rpgOrigin';
 import { resolveTurnHeadless } from '../../game/resolveTurn';
 import { enableAutoplayTestLab } from '../../game/testLab';
@@ -71,7 +72,8 @@ describe('brief 77 fault C — leave recency never withholds travel', () => {
     if (!search) throw new Error(`fixture setup: no search chip ${JSON.stringify(state.offeredPad?.chips)}`);
     state = await resolveTurnHeadless(state, settings, search.label, { dryRun: false });
     expect(writerQueue.openRouterCalls).toBe(0);
-    const before = finalSceneOptionChips(state, []);
+    const livePad = (s: GameState) => shapePlayerOptionsAsRecords(s, s.offeredPad?.choices ?? []);
+    const before = livePad(state);
     expect(before.some((c) => isExit(c.actionId)), 'fixture setup: an exit is legal here').toBe(true);
 
     const t = state.turn ?? 0;
@@ -86,7 +88,7 @@ describe('brief 77 fault C — leave recency never withholds travel', () => {
       ],
     } as GameState;
     expect([...excludedPadFamilies(leaveTwice)]).not.toContain('travel');
-    const after = finalSceneOptionChips(leaveTwice, []);
+    const after = livePad(leaveTwice);
     expect(after.map((c) => c.actionId)).toHaveLength(sceneOptionCount('rpg'));
     expect(after.some((c) => isExit(c.actionId)), JSON.stringify(after)).toBe(true);
   });
