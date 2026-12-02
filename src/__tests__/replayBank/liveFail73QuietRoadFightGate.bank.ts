@@ -150,6 +150,12 @@ describe('brief 73 quiet-road fight gate (no encounter)', () => {
     const after = host.stateRef.current ?? before;
     const clientBug = errors.some((m) => /client bug/i.test(m)) || kinds.includes('client_bug');
     expect(clientBug, `client_bug catch fired: ${errors.join(' | ')}`).toBe(false);
-    expect(after.completedEvent?.turn).toBeGreaterThan(beforePacketTurn);
+    // Crash path never reaches the writer and never advances completedEvent.
+    // After the fight-gate fix, pocket may still storyteller-retry (not this brief) — then
+    // completedEvent stays put but the writer was called. Either advance or writer-reached
+    // proves the TypeError/client_bug path is gone.
+    const advanced = (after.completedEvent?.turn ?? 0) > beforePacketTurn;
+    const writerReached = writerQueue.payloads.length > 0 || !!after.pendingWriterRetry?.act;
+    expect(advanced || writerReached, 'turn must pass fight gate (packet advance or writer reached)').toBe(true);
   });
 });

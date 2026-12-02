@@ -2653,11 +2653,13 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
     const offeredMeetingFight =
       pickedJourneyChip?.journeyKind === 'meeting'
       && meetingApproachOpensFight(pickedJourneyChip.approach);
-    const freeTypedFight = !offeredJourneyPick && facesFight(input, j.encounter);
-    if (j.encounter && !settledThisTurn && (offeredMeetingFight || freeTypedFight) && engineAllowsCombat(state)) {
-      const foe = liveRoadFoe(state, j.encounter);
-      const journey: TravelJourney = { ...j, encounter: { ...j.encounter, engaged: true } };
-      const what = j.encounter.kind === 'camp' ? 'mini-boss' : j.encounter.rare ? 'rare spawn' : 'foe';
+    // Quiet stretch: encounter is null — never call facesFight/fightPad without a meeting.
+    const encounter = j.encounter;
+    const freeTypedFight = !offeredJourneyPick && !!encounter && facesFight(input, encounter);
+    if (encounter && !settledThisTurn && (offeredMeetingFight || freeTypedFight) && engineAllowsCombat(state)) {
+      const foe = liveRoadFoe(state, encounter);
+      const journey: TravelJourney = { ...j, encounter: { ...encounter, engaged: true } };
+      const what = encounter.kind === 'camp' ? 'mini-boss' : encounter.rare ? 'rare spawn' : 'foe';
       return {
         state: { ...state, currentLocation: UNDERWAY_HERE, journey, activeEncounter: foe },
         handled: true,
