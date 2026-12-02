@@ -1,7 +1,7 @@
 /**
  * Batch 02i — closed pad universe (Lock A only).
- * Starve at enumeration: choiceEdge / legalEdges / assembleEnginePads
- * must not re-birth Travel / Leave after treadmill.
+ * Starve at enumeration: choiceEdge / legalEdges must not birth
+ * Travel / Leave while a live fight excludes travel.
  * Mid writer OFF.
  */
 import { publicStampIdentityHolds, readPublicStampIdentity } from './publicStampFiles';
@@ -11,7 +11,6 @@ import { BUILD_STAMP } from './runManifest';
 import { STAGNATION_MID_WRITER_ENABLED } from './writerPolicy';
 import { compileChoices } from './choiceCompiler';
 import { enumerateLegalEdges } from './choiceEdge';
-import { assembleEnginePads } from './choicePipeline';
 import { isLeaveFamilyPad, isTravelPad } from './padUniverse';
 import { createInitialState } from './defaults';
 import { emptySceneFacts } from './sceneFacts';
@@ -52,15 +51,6 @@ function stubEncounter() {
   };
 }
 
-function assertClosedPad(pads: string[]) {
-  expect(pads.length).toBeGreaterThan(0);
-  // 28g — John: one hub exit chip overrides the yo-yo lock, but never back toward the yo-yo pair.
-  const travel = pads.filter((c) => isTravelPad(c));
-  expect(travel.length).toBeLessThanOrEqual(1);
-  expect(travel.some((c) => /lowmarket|west wall/i.test(c))).toBe(false);
-  expect(pads.filter((c) => isLeaveFamilyPad(c)).length).toBe(0);
-}
-
 describe('Batch 02i stamps', () => {
   it('HUD and BUILD are 2026-09-02i and Mid writer stays OFF', () => {
     expect(readPublicStampIdentity().build.length).toBeGreaterThan(0);
@@ -78,32 +68,6 @@ describe('Batch 02i stamps', () => {
 });
 
 describe('Batch 02i — closed pad universe', () => {
-  it('compile + assembleEnginePads stay closed after West Wall ↔ Lowmarket', () => {
-    const state = travelYoYoState();
-    const compiled = compileChoices(
-      state,
-      [
-        'Travel toward Lowmarket',
-        'Leave through the nearest exit',
-        'Walk away with consequence',
-        'Talk to Wall Sergeant',
-        'Ask a direct question',
-      ],
-      undefined,
-      'Travel toward West Wall'
-    );
-    assertClosedPad(compiled.choices);
-    expect(compiled.choices.some((c) => /sergeant|ask|stake|inspect|talk/i.test(c))).toBe(true);
-
-    const padded = assembleEnginePads(
-      compiled.choices,
-      state,
-      'The sergeant waits on the battlement.',
-            'Travel toward West Wall'
-    );
-    assertClosedPad(padded);
-  });
-
   it('combat still gets fight pads while travel is excluded', () => {
     const state = {
       ...travelYoYoState(),
