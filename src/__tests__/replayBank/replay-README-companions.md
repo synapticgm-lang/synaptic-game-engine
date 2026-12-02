@@ -5,6 +5,13 @@ Same format as the repo's replay bank (`src/__tests__/replayBank/*.bank.ts`, run
 with `mockAiService`, then assert on packets, state and receipts via `Replay` (bank.ts). No field set by hand; only
 the engine rolls dice.
 
+**Writer double (`writerQueue.ts`, briefs 56 / 65 / 66 / 75):** default `callGm` builds contract-valid token prose from
+the packet REF ENUM via `processGmCompletion` (HERE = REF ENUM id `here`; each body carries that packet's ACTION ID /
+Outcome / TARGET IDS so two packets never share one line). `callGmRepair` takes `GmRepairPayload` and returns one plain
+sentence. Opt-in `SGM_WALK_REAL_WRITER=1` delegates to the live `aiService.direct` seam with DeepSeek
+`FREE_WRITER_OPENROUTER_MODEL` only (no edge gm-turn, no Gemini/Fireworks/Gateway); default/CI stays the double with
+`openRouterCalls === 0`.
+
 | File | Order | Rule |
 |---|---|---|
 | playStyleEveryTurn.bank.ts | 6b (and 6 presets) | Style label + 3 slider numbers + premise rail (<= ~400 chars) in every writer packet; six presets and Custom; sliders win; one source |

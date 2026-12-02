@@ -2,8 +2,13 @@
  * Brief 56 — no-model random-walk engine invariants.
  * Drives resolveTurnHeadless (same resolveTurn as live) with the existing writerQueue double.
  * Default: 100 walks × 30 turns per mode. Env: SGM_RANDOM_WALK_COUNT, SGM_RANDOM_WALK_TURNS.
+ *
+ * Brief 75 — opt-in real writer: SGM_WALK_REAL_WRITER=1 uses the live aiService.direct seam via
+ * getAutoplayWriterOverride (DeepSeek FREE_WRITER_OPENROUTER_MODEL only). Default stays the double.
+ * Real mode is never a CI default; it writes 75-real-prose-walk.md for a person to read.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { createDefaultSettings } from '../../game/defaults';
 import { buildNewGameState, stampOpening } from '../../game/fateAutoplay';
 import { mulberry32 } from '../../game/fatePick';
@@ -15,6 +20,12 @@ import { resolveTurnHeadless } from '../../game/resolveTurn';
 import { isStorytellerRetryPage } from '../../game/openingWriterNotes';
 import { enableAutoplayTestLab } from '../../game/testLab';
 import { setActiveSubscriptionTier } from '../../game/subscriptionTiers';
+import {
+  clearAutoplayWriterOverride,
+  OPENROUTER_BASE,
+  setAutoplayWriterOverride,
+} from '../../game/autoplayWriter';
+import { FREE_WRITER_OPENROUTER_MODEL } from '../../game/openRouterChat';
 import type { EngineMode, GameState, Settings } from '../../game/types';
 import { BACKGROUNDS } from '../../game/tabletop/characterBuild';
 import { creationChips, tabletopCreationPending } from '../../game/tabletop/creationFlow';
@@ -33,6 +44,59 @@ vi.mock('../../game/aiService', async (orig) => (await import('./writerQueue')).
 
 const WALKS = Math.max(1, Number(process.env.SGM_RANDOM_WALK_COUNT ?? 100) || 100);
 const TURNS = Math.max(1, Number(process.env.SGM_RANDOM_WALK_TURNS ?? 30) || 30);
+const REAL_WRITER = process.env.SGM_WALK_REAL_WRITER === '1';
+const REAL_PROSE_PATH = 'C:\\Users\\littl\\synapticgm-run-logs\\75-real-prose-walk.md';
+const RUN_KEY_FILE = 'C:\\Users\\littl\\synapticgm-run-logs\\.openrouter-run';
+
+type RealCallLog = {
+  turn: number;
+  url: string;
+  tokensIn: number | null;
+  tokensOut: number | null;
+  cost: number | null;
+};
+
+type RealProseTurn = {
+  turn: number;
+  picked: string;
+  chips: string[];
+  prose: string;
+};
+
+const realCallLogs: RealCallLog[] = [];
+const realProseTurns: RealProseTurn[] = [];
+
+function readRunOpenRouterKey(): { present: boolean; length: number; key: string } {
+  const fromEnv = (process.env.OPENROUTER_API_KEY_SYNAPTICGM_RUN ?? '').trim();
+  if (fromEnv) return { present: true, length: fromEnv.length, key: fromEnv };
+  const raw = readFileSync(RUN_KEY_FILE, 'utf8').trim();
+  return { present: raw.length > 0, length: raw.length, key: raw };
+}
+
+async function openRouterBalanceUsd(apiKey: string): Promise<number | null> {
+  const res = await fetch('https://openrouter.ai/api/v1/credits', {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as {
+    data?: { total_credits?: number; total_usage?: number };
+  };
+  const credits = data?.data?.total_credits;
+  const usage = data?.data?.total_usage;
+  if (typeof credits !== 'number' || typeof usage !== 'number') return null;
+  return credits - usage;
+}
+
+function installRealWriterOverride(apiKey: string): void {
+  setAutoplayWriterOverride({
+    kind: 'openrouter',
+    model: FREE_WRITER_OPENROUTER_MODEL,
+    baseUrl: OPENROUTER_BASE,
+    apiKey,
+    route: 'openrouter-paid',
+    note: 'Brief 75 walk real writer — DeepSeek only; no Gemini/Fireworks/Gateway.',
+  });
+}
 
 const MODE_BIBLES: { mode: EngineMode; bibleId: string; tabletopCreation?: boolean }[] = [
   { mode: 'litrpg', bibleId: 'summoned-pact' },
@@ -232,6 +296,15 @@ async function runOneWalk(
     // Brief 55 — a broken packet paints Try again and must not be counted as a 4/4/3 miss.
     if (isStorytellerRetryPage(state) || state.pendingWriterRetry?.act) {
       const fail = { check: 'packet-action' as const, detail: 'storyteller-retry-after-pick' };
+      const retryGm = [...(state.log ?? [])].reverse().find((e) => e.role === 'gm');
+      if (REAL_WRITER) {
+        realProseTurns.push({
+          turn: t,
+          picked: label,
+          chips: offeredLabels(state),
+          prose: retryGm?.content ?? '(storyteller-retry; no gm bubble)',
+        });
+      }
       const snap: WalkTurnSnapshot = {
         mode: modeCfg.mode,
         seed,
@@ -241,7 +314,7 @@ async function runOneWalk(
         chipActionIds: beforeChipIds,
         packet: state.completedEvent ?? null,
         writerFacing: writerQueue.payloads[writerQueue.payloads.length - 1] ?? '',
-        storyText: '',
+        storyText: retryGm?.content ?? '',
         systemLog: [],
         state,
         prevChipActionIds: null,
@@ -286,6 +359,14 @@ async function runOneWalk(
     // was T−1's same-pick check with T's gate. staleSnap fed no other invariant the pre-pick
     // option-count (~labels) and this after snap do not already cover.
     const snap = staleCheckSnapshot(baseSnap, beforeChipIds, afterChipIds, changed);
+    if (REAL_WRITER) {
+      realProseTurns.push({
+        turn: t,
+        picked: label,
+        chips: afterLabels,
+        prose: lastGm?.content ?? '(no gm bubble)',
+      });
+    }
     const fail = checkWalkInvariants(snap);
     if (fail) {
       const known =
@@ -303,7 +384,8 @@ async function runOneWalk(
       });
       throw new Error(formatWalkFailure(snap, fail));
     }
-    if (writerQueue.openRouterCalls !== 0) {
+    // Double mode must never hit OpenRouter; real-writer mode is opt-in and expected to call it.
+    if (!REAL_WRITER && writerQueue.openRouterCalls !== 0) {
       throw new Error(`openRouterCalls=${writerQueue.openRouterCalls} (must be 0)`);
     }
     prevPacket = packetKey(packet);
@@ -311,17 +393,57 @@ async function runOneWalk(
 }
 
 describe('replay bank random walk (brief 56)', () => {
-  beforeAll(() => {
+  beforeAll(async () => {
     installNodeShims();
     // Count OpenRouter hits: any fetch to openrouter increments the double's counter.
+    // Brief 75 real mode also records usage (tokens/cost) from chat completions when present.
     const g = globalThis as unknown as { fetch?: typeof fetch };
     const prev = g.fetch?.bind(globalThis);
     if (prev) {
       g.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url);
         if (/openrouter\.ai/i.test(url)) writerQueue.openRouterCalls += 1;
-        return prev(input as never, init);
+        const res = await prev(input as never, init);
+        if (
+          REAL_WRITER
+          && /openrouter\.ai\/api\/v1\/chat\/completions/i.test(url)
+          && res.ok
+        ) {
+          const clone = res.clone();
+          const data = (await clone.json().catch(() => null)) as {
+            usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number };
+          } | null;
+          const u = data?.usage;
+          realCallLogs.push({
+            turn: realProseTurns.length + 1,
+            url: 'chat/completions',
+            tokensIn: typeof u?.prompt_tokens === 'number' ? u.prompt_tokens : null,
+            tokensOut: typeof u?.completion_tokens === 'number' ? u.completion_tokens : null,
+            cost: typeof u?.cost === 'number' ? u.cost : null,
+          });
+        }
+        return res;
       }) as typeof fetch;
+    }
+
+    if (REAL_WRITER) {
+      const keyInfo = readRunOpenRouterKey();
+      if (!keyInfo.present) {
+        throw new Error(
+          `SGM_WALK_REAL_WRITER=1 but OpenRouter key missing (env OPENROUTER_API_KEY_SYNAPTICGM_RUN or ${RUN_KEY_FILE}; checked length only).`,
+        );
+      }
+      const balance = await openRouterBalanceUsd(keyInfo.key);
+      if (balance == null) {
+        throw new Error('SGM_WALK_REAL_WRITER=1: OpenRouter credits unreadable — STOP (no real walk).');
+      }
+      if (balance <= 5) {
+        throw new Error(
+          `SGM_WALK_REAL_WRITER=1: OpenRouter balance $${balance.toFixed(4)} at or under $5.00 — STOP (no real walk).`,
+        );
+      }
+      (globalThis as unknown as { __sgm75BalanceBefore?: number }).__sgm75BalanceBefore = balance;
+      installRealWriterOverride(keyInfo.key);
     }
   });
 
@@ -537,32 +659,71 @@ describe('replay bank random walk (brief 56)', () => {
   });
 
   it(
-    `seeded walks: ${WALKS} × ${TURNS} turns × ${MODE_BIBLES.length} modes, zero OpenRouter calls`,
+    REAL_WRITER
+      ? `seeded walks (real writer DeepSeek): ${WALKS} × ${TURNS} turns × ${MODE_BIBLES.length} modes`
+      : `seeded walks: ${WALKS} × ${TURNS} turns × ${MODE_BIBLES.length} modes, zero OpenRouter calls`,
     async () => {
       installNodeShims();
       resetWriterQueue();
+      realCallLogs.length = 0;
+      realProseTurns.length = 0;
       const started = Date.now();
 
-      for (const modeCfg of MODE_BIBLES) {
-        const paths = originPathLabels(modeCfg.mode);
-        for (let i = 0; i < WALKS; i++) {
-          const seed = 56_000 + i * 17 + (modeCfg.mode === 'rpg' ? 1 : modeCfg.mode === 'dnd' ? 2 : 0);
-          const forced = i < paths.length ? paths[i]! : null;
-          try {
-            await runOneWalk(modeCfg, seed, forced);
-          } catch (err) {
-            // Re-throw after stashing findings — bank must fail (no skip, no retry).
-            const msg = err instanceof Error ? err.message : String(err);
-            // Attach findings summary for the PR / 56-walk-findings.md writer.
-            (globalThis as unknown as { __sgm56WalkFindings?: WalkFinding[] }).__sgm56WalkFindings = [
-              ...walkFindings,
-            ];
-            throw new Error(msg);
+      try {
+        for (const modeCfg of MODE_BIBLES) {
+          const paths = originPathLabels(modeCfg.mode);
+          for (let i = 0; i < WALKS; i++) {
+            const seed = 56_000 + i * 17 + (modeCfg.mode === 'rpg' ? 1 : modeCfg.mode === 'dnd' ? 2 : 0);
+            const forced = i < paths.length ? paths[i]! : null;
+            try {
+              await runOneWalk(modeCfg, seed, forced);
+            } catch (err) {
+              // Re-throw after stashing findings — bank must fail (no skip, no retry).
+              const msg = err instanceof Error ? err.message : String(err);
+              // Attach findings summary for the PR / 56-walk-findings.md writer.
+              (globalThis as unknown as { __sgm56WalkFindings?: WalkFinding[] }).__sgm56WalkFindings = [
+                ...walkFindings,
+              ];
+              throw new Error(msg);
+            }
           }
+        }
+      } finally {
+        if (REAL_WRITER) {
+          const lines = [
+            '# Brief 75 real-prose walk',
+            '',
+            `Model: ${FREE_WRITER_OPENROUTER_MODEL}`,
+            `Path: edge gm-turn NOT called; client aiService.direct via autoplay writer override.`,
+            `Key source: env OPENROUTER_API_KEY_SYNAPTICGM_RUN or ${RUN_KEY_FILE} (presence/length only; key never written here).`,
+            '',
+          ];
+          for (const row of realProseTurns) {
+            lines.push(`## Turn ${row.turn}`);
+            lines.push(`Picked: ${row.picked}`);
+            lines.push(`Chips: ${row.chips.join(' | ') || '(none)'}`);
+            lines.push('');
+            lines.push(row.prose);
+            lines.push('');
+          }
+          lines.push('## Call log (usage fields null when absent)');
+          for (const c of realCallLogs) {
+            lines.push(
+              `- call turn≈${c.turn} tokensIn=${c.tokensIn ?? 'absent'} tokensOut=${c.tokensOut ?? 'absent'} cost=${c.cost ?? 'absent'}`,
+            );
+          }
+          writeFileSync(REAL_PROSE_PATH, lines.join('\n'), 'utf8');
+          const keyInfo = readRunOpenRouterKey();
+          const after = keyInfo.present ? await openRouterBalanceUsd(keyInfo.key) : null;
+          (globalThis as unknown as { __sgm75BalanceAfter?: number | null }).__sgm75BalanceAfter = after;
+          (globalThis as unknown as { __sgm75RealCalls?: RealCallLog[] }).__sgm75RealCalls = [...realCallLogs];
+          clearAutoplayWriterOverride();
         }
       }
 
-      expect(writerQueue.openRouterCalls).toBe(0);
+      if (!REAL_WRITER) {
+        expect(writerQueue.openRouterCalls).toBe(0);
+      }
       const elapsed = Date.now() - started;
       // Soft budget note only — do not hide failures.
       if (elapsed > 120_000) {
