@@ -79,18 +79,14 @@ function packetStamp(payload: string): string {
 export function minimalTokenProseFromPacket(payload: string): string {
   const rows = [...refRows(payload)];
   const placeFn = LINE_FNS[0]!;
-  const refs = rows.slice(0, 6).map(([n, row]) => ({
-    tok: `t${n}`,
-    id: row.id,
-    use: row.id.startsWith('npc:') || row.id.startsWith('person:') ? 'present' : 'place',
-    display: row.display,
-  }));
   // Brief 75 — id column carries here; kind/klass is "place".
   const hereRow =
     rows.find(([, r]) => r.id.toLowerCase() === 'here')
     ?? rows.find(([, r]) => r.id.startsWith('place:'))
     ?? rows[0];
   const hereTok = hereRow ? `t${hereRow[0]}` : undefined;
+  // Brief 77 — bind only the row the line names, as a writer does.
+  const refs = hereRow ? [{ tok: hereTok!, id: hereRow[1].id, use: 'place', display: hereRow[1].display }] : [];
   const stamp = packetStamp(payload);
   const lines = hereTok
     ? [{ fn: placeFn, text: stamp ? `The beat landed at @${hereTok} (${stamp}).` : `The beat landed at @${hereTok}.` }]
