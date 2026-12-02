@@ -64,7 +64,7 @@ export type AiAgentMode = 'default' | 'maxlevel' | 'storyfollower' | 'completion
 
 import { fatePickPool, mulberry32, pickWeightedChoice, type Rng } from './fatePick';
 import { systemPromptPad } from './rules/abilityPoints';
-import { classOfferPad } from './rules/characterClass';
+import { classOfferPad, settleCreationClass } from './rules/characterClass';
 import { formatTabletopSheet, seedNumber } from './tabletop/characterBuild';
 import { autoTabletopCreation, creationRecord } from './tabletop/creationFlow';
 import { seedWorldLedgerFactions } from './factionStandings';
@@ -767,7 +767,7 @@ export function buildNewGameState(opts: {
     gmPersonality: voices.gmPersonality,
     systemPersonality: voices.systemPersonality,
   };
-  const sealed = ensureSealedOpeningBag(rawNewState, openingPromptsRaw);
+  const sealed = ensureSealedOpeningBag(settleCreationClass(rawNewState), openingPromptsRaw);
   const state = withUpdatedHookArc(
     ensureCampaignContract(
       {

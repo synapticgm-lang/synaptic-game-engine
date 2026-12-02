@@ -4,7 +4,7 @@
  * a LitRPG character with no sheet carries it on `character.classId`.
  *
  * LitRPG presenter: the System names the class, gives its role and one starting skill rank, and offers
- * the choice when the tutorial ends. A housing that hides the level gets its class by seed, silently.
+ * the choice when the tutorial ends. A housing that hides the level gets its class by seed at New Game, silently.
  */
 import type { Character, GameState, TabletopClassId } from '../types';
 import { CLASSES, PREGENS, classDef, seedNumber } from '../tabletop/characterBuild';
@@ -155,8 +155,17 @@ function takeClass(state: GameState, id: TabletopClassId, how: 'chosen' | 'assig
 }
 
 /**
+ * New Game, once the campaign character is on the save: a housing that hides the level takes the Quick start
+ * class here, silently. This is the only place that class is assigned; no later pick sets it.
+ */
+export function settleCreationClass(state: GameState): GameState {
+  if (state.engineMode !== 'litrpg' || classIdOf(state.character) || !hidesPart(state.systemHousing, 'level')) return state;
+  return applyCharacterClass(state, quickStartClass(state)).state;
+}
+
+/**
  * LitRPG class, before the writer: take the class this line picks, or open the System's offer when the tutorial
- * has ended. A housing that hides the level takes the Quick start class silently. Other modes: nothing.
+ * has ended. A housing that hides the level never opens the offer (its class is set at creation). Other modes: nothing.
  */
 export function settleClassChoice(state: GameState, input: string): ClassSettle {
   const none: ClassSettle = { state, receipts: [], settled: false };
@@ -168,9 +177,7 @@ export function settleClassChoice(state: GameState, input: string): ClassSettle 
     return none;
   }
   if (!tutorialEnded(state) || state.activeEncounter || state.roundCombat) return none;
-  if (hidesPart(state.systemHousing, 'level')) {
-    return { state: applyCharacterClass(state, quickStartClass(state)).state, receipts: [], settled: false };
-  }
+  if (hidesPart(state.systemHousing, 'level')) return none;
   const choices = offeredClasses(state);
   return {
     state: { ...state, classOffer: { turn: state.turn ?? 0, choices } },
