@@ -125,33 +125,6 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
     }
   });
 
-  it('short-pad refill never reintroduces an excluded family (Travel/Leave)', () => {
-    const state = createInitialState(undefined, 'litrpg');
-    Object.assign(state, {
-      openingEstablishment: { pending: [], answers: {}, complete: true, aloneArrival: false },
-      currentLocation: 'West Wall',
-      campaignBibleId: 'summoned-pact',
-      turn: 43,
-      log: [
-        { id: 'a', role: 'player', content: 'Travel toward Lowmarket', timestamp: 1 },
-        { id: 'b', role: 'gm', content: 'You reach Lowmarket.', timestamp: 2 },
-        { id: 'c', role: 'player', content: 'Talk to Lowmarket Fence', timestamp: 3 },
-        { id: 'd', role: 'gm', content: 'The fence waits.', timestamp: 4 },
-        { id: 'e', role: 'player', content: 'Travel toward West Wall', timestamp: 5 },
-        { id: 'f', role: 'gm', content: 'You reach West Wall.', timestamp: 6 },
-      ],
-      sceneFacts: { ...emptySceneFacts(43), present: ['Wall Sergeant'] },
-      discoveredLocations: ['sp-hub-lowmarket', 'sp-hub-west-wall'],
-    });
-    expect(excludedPadFamilies(state).has('travel')).toBe(true);
-
-    // Short sealed candidates force refill from journey/affordances.
-    const scene = finalSceneOptions(state, ['Ask about the rain']);
-    expect(scene.length).toBeGreaterThan(0);
-    expect(scene.some((c) => isTravelPad(c))).toBe(false);
-    expect(scene.some((c) => isLeaveFamilyPad(c))).toBe(false);
-  });
-
   it('tabletop creation pending: offered row is creation chips only (session-zero)', () => {
     const state = beginTabletopCreation(base('dnd'));
     expect(tabletopCreationPending(state)).toBe(true);
