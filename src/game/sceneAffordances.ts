@@ -21,7 +21,7 @@ import {
 } from './storyRpgProgress';
 import { enumerateLegalEdges } from './graphChoices';
 import { exitPlaceNames } from './placeNames';
-import { canonicalTravelDest, isTravelDestHere, placeExitRows } from './placeRegistry';
+import { canonicalTravelDest, isJourneyLegEnd, isTravelDestHere, placeExitRows } from './placeRegistry';
 import { openRouteView, placeIdForStep, presentPersonForRoute } from './questRoutes';
 import { mainSpineQuest } from './questPlay';
 import { mentionsName, peopleHere } from './scenePresence';
@@ -208,7 +208,7 @@ export function recordedTravelDestinations(state: GameState): PlaceExitRow[] {
       // FORDCAMP sibling — exit already on the place record, not a quest description.
       if (!isLeadPlaceCopy(raw) || raw.split(' ').filter(Boolean).length < 5) label = raw;
     }
-    if (!label) continue;
+    if (!label || isJourneyLegEnd(state, label)) continue;
     const key = label.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
@@ -223,7 +223,7 @@ export function recordedTravelDestinations(state: GameState): PlaceExitRow[] {
     ?? (isLeadPlaceCopy(rawDest) ? null : rawDest);
   if (!dest) return rows;
   // OPEN9 — quest-pin Travel must not target HERE (articles / aliases).
-  if (!(state.currentLocation ?? '').trim() || isTravelDestHere(state, dest)) {
+  if (!(state.currentLocation ?? '').trim() || isTravelDestHere(state, dest) || isJourneyLegEnd(state, dest)) {
     return rows;
   }
   if (seen.has(dest.toLowerCase())) return rows;
@@ -692,7 +692,7 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
       const dest = (names[i] ?? '').trim();
       if (!dest || !isPlaceOpenForExit(state, dest)) continue;
       // OPEN9 — exitPlaceNames refill must not re-inject Travel-to-HERE.
-      if (isTravelDestHere(state, dest)) continue;
+      if (isTravelDestHere(state, dest) || isJourneyLegEnd(state, dest)) continue;
       const entityId = dest;
       all.push({
         label: `Travel toward ${dest}`,
@@ -1302,7 +1302,7 @@ export function applyOptionCooldown<T extends OptionCooldownChip>(state: GameSta
     const names = exitPlaceNames(state);
     for (let i = 0; i < names.length; i++) {
       const dest = (names[i] ?? '').trim();
-      if (!dest || !isPlaceOpenForExit(state, dest)) continue;
+      if (!dest || !isPlaceOpenForExit(state, dest) || isJourneyLegEnd(state, dest)) continue;
       raw.push({
         label: `Travel toward ${dest}`,
         actionId: `exit:${dest}:travel`,

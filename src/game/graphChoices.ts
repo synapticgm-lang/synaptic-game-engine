@@ -10,7 +10,7 @@ import {
   edgesToChoiceLabels as beatEdgesToLabels,
 } from './choiceEdge';
 import { fleeAvailable, parleyAvailable } from './encounterTerminalFsm';
-import { placeExitRows } from './placeRegistry';
+import { isJourneyLegEnd, placeExitRows } from './placeRegistry';
 import { excludedPadFamilies, isExcludedPadLabel } from './padUniverse';
 import { isLastKillTalkPad, matchesLastKillName } from './combatAuthority';
 import { isCatalogFoeTalkForbidden } from './encounterBible';
@@ -97,7 +97,7 @@ export function enumerateLegalEdges(state: GameState): StateEdge[] {
     for (let i = 0; i < targets.length; i++) {
       const row = targets[i]!;
       const name = row.label;
-      if (!name) continue;
+      if (!name || isJourneyLegEnd(state, name)) continue;
       edges.push({
         type: 'travel',
         label: `Travel toward ${name}`,

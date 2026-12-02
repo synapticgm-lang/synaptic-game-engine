@@ -5,7 +5,7 @@
 import type { GameState, PlaceExitRow, PlaceRecord } from './types';
 import { dungeonRoomPlace, placeIdFromName, resolvePlace } from './places';
 import { hubTravelTargets, hubsForBibleId, matchHub } from './outdoorHubs';
-import { isRoadLabel, isTripHere } from './travelJourney';
+import { isJourneyUnderway, isRoadLabel, isTripHere } from './travelJourney';
 import { placeScale } from './placeAuthority';
 
 export type WriterNewPlace = { name?: string; kind?: string; exitsTo?: string[] };
@@ -91,6 +91,17 @@ export function isTravelDestHere(state: GameState, dest: string | null | undefin
     if (barePlaceKey(a) === dBare || barePlaceKey(a) === destKey) return true;
   }
   return false;
+}
+
+/**
+ * Brief 79 B — on a journey leg its own ends (from / to) are reached only by the journey pad
+ * (`journeyPadChips`: Walk on `journey:onward`, Turn back `journey:turn-back`). Exit sources mint no move there.
+ */
+export function isJourneyLegEnd(state: GameState, dest: string | null | undefined): boolean {
+  const j = state.journey;
+  if (!j || !isJourneyUnderway(state)) return false;
+  const key = canonicalPlaceKey(state, dest);
+  return !!key && (key === canonicalPlaceKey(state, j.from) || key === canonicalPlaceKey(state, j.to));
 }
 
 /** Quest/lead copy ("the village moot about the blight"), not an atmospheric HERE name. */
