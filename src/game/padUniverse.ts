@@ -100,27 +100,6 @@ export function shouldStarveAskPads(state: GameState): boolean {
   return picks.filter((p) => p === last).length >= 3;
 }
 
-function countRecentMatchingPicks(
-  state: GameState,
-  window: number,
-  match: (text: string) => boolean
-): number {
-  const log = state.log ?? [];
-  let seen = 0;
-  let count = 0;
-  for (let i = log.length - 1; i >= 0 && seen < window; i--) {
-    const e = log[i];
-    if (e?.role !== 'player') continue;
-    seen += 1;
-    if (match(e.content ?? '')) count += 1;
-  }
-  return count;
-}
-
-export function countRecentLeavePicks(state: GameState, window = 4): number {
-  return countRecentMatchingPicks(state, window, isLeaveFamilyPad);
-}
-
 function hasLiveStakes(state: GameState): boolean {
   return (
     isEncounterEngaged(state) ||
@@ -135,24 +114,16 @@ export function shouldStarveTravelPads(state: GameState): boolean {
   return travelPadBlocked(state) || hasLiveStakes(state);
 }
 
-/** PYOA mill leave-loop + hub Leave/Walk yo-yo. */
-export function shouldStarveLeavePads(state: GameState): boolean {
-  return countRecentLeavePicks(state, 4) >= 2;
-}
-
 /**
  * Single source of truth for this compile.
- * Either starve locks both travel and leave so refill cannot yo-yo the other family.
+ * A travel block locks both travel and leave so refill cannot yo-yo the other family.
+ * Repeat leave is ranked lower, never withheld (H3).
  */
 export function excludedPadFamilies(state: GameState): ReadonlySet<ExcludedPadFamily> {
   const out = new Set<ExcludedPadFamily>();
   if (shouldStarveTravelPads(state)) {
     out.add('travel');
     out.add('leave');
-  }
-  if (shouldStarveLeavePads(state)) {
-    out.add('leave');
-    out.add('travel');
   }
   if (shouldStarveTalkPads(state)) {
     out.add('talk');

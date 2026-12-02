@@ -8,32 +8,12 @@ import { describe, expect, it } from 'vitest';
 import { HUD_BUILD_STAMP } from '../components/Hud';
 import { BUILD_STAMP } from './runManifest';
 import { STAGNATION_MID_WRITER_ENABLED } from './writerPolicy';
-import { compileChoices } from './choiceCompiler';
 import { enumerateLegalEdges } from './choiceEdge';
 import { outdoorHubTravelChoices } from './outdoorHubs';
-import { excludedPadFamilies, isLeaveFamilyPad, isTravelPad } from './padUniverse';
+import { excludedPadFamilies, isTravelPad } from './padUniverse';
 import { createInitialState } from './defaults';
 import { emptySceneFacts } from './sceneFacts';
 import type { GameState } from './types';
-
-function leaveLoopState(): GameState {
-  const state = createInitialState(undefined, 'pyoa');
-  return {
-    ...state,
-    engineMode: 'pyoa',
-    openingEstablishment: { pending: [], answers: {}, complete: true, aloneArrival: false },
-    currentLocation: 'mill landing at Thornferry',
-    campaignBibleId: 'thornferry-road',
-    turn: 22,
-    log: [
-      { id: 'a', role: 'player', content: 'Leave through the nearest exit', timestamp: 1 },
-      { id: 'b', role: 'gm', content: 'You step off the landing.', timestamp: 2 },
-      { id: 'c', role: 'player', content: 'Walk away with consequence', timestamp: 3 },
-      { id: 'd', role: 'gm', content: 'The mill stands behind you.', timestamp: 4 },
-    ],
-    sceneFacts: { ...emptySceneFacts(22), present: [] },
-  } as GameState;
-}
 
 function firstDepartureState(): GameState {
   const state = createInitialState(undefined, 'litrpg');
@@ -46,15 +26,6 @@ function firstDepartureState(): GameState {
     log: [{ id: 'a', role: 'gm', content: 'You stand on the West Wall in the rain.', timestamp: 1 }],
     sceneFacts: { ...emptySceneFacts(4), present: ['Wall Sergeant'] },
   } as GameState;
-}
-
-function assertClosedPad(pads: string[]) {
-  expect(pads.length).toBeGreaterThan(0);
-  // 28g — John: one hub exit chip overrides the yo-yo lock, but never back toward the yo-yo pair.
-  const travel = pads.filter((c) => isTravelPad(c));
-  expect(travel.length).toBeLessThanOrEqual(1);
-  expect(travel.some((c) => /lowmarket|west wall/i.test(c))).toBe(false);
-  expect(pads.filter((c) => isLeaveFamilyPad(c)).length).toBe(0);
 }
 
 describe('Batch 02w stamps', () => {
@@ -74,25 +45,6 @@ describe('Batch 02w stamps', () => {
 });
 
 describe('Batch 02w — closed pad universe leftover', () => {
-  it('PYOA leave-loop does not re-birth Leave/Travel on edges or compile', () => {
-    const state = leaveLoopState();
-    expect(excludedPadFamilies(state).has('leave')).toBe(true);
-    const edges = enumerateLegalEdges(state);
-    expect(edges.some((e) => isLeaveFamilyPad(e.label) || isTravelPad(e.label))).toBe(false);
-    const compiled = compileChoices(
-      state,
-      [
-        'Leave through the nearest exit',
-        'Walk away with consequence',
-        'Accept the ending that follows',
-        'Ask a direct question',
-      ],
-      undefined,
-      'Walk away with consequence'
-    );
-    assertClosedPad(compiled.choices);
-  });
-
   it('first departure from a hub still offers Travel', () => {
     const state = firstDepartureState();
     expect(excludedPadFamilies(state).has('travel')).toBe(false);

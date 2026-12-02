@@ -12,7 +12,7 @@ import { STAGNATION_MID_WRITER_ENABLED } from './writerPolicy';
 import { compileChoices } from './choiceCompiler';
 import { enumerateLegalEdges } from './choiceEdge';
 import { assembleEnginePads } from './choicePipeline';
-import { excludedPadFamilies, isLeaveFamilyPad, isTravelPad } from './padUniverse';
+import { isLeaveFamilyPad, isTravelPad } from './padUniverse';
 import { createInitialState } from './defaults';
 import { emptySceneFacts } from './sceneFacts';
 import type { GameState } from './types';
@@ -34,25 +34,6 @@ function travelYoYoState(): GameState {
       { id: 'f', role: 'gm', content: 'You reach West Wall.', timestamp: 6 },
     ],
     sceneFacts: { ...emptySceneFacts(43), present: ['Wall Sergeant'] },
-  } as GameState;
-}
-
-function leaveLoopState(): GameState {
-  let state = createInitialState(undefined, 'pyoa');
-  return {
-    ...state,
-    engineMode: 'pyoa',
-    openingEstablishment: { pending: [], answers: {}, complete: true, aloneArrival: false },
-    currentLocation: 'mill landing at Thornferry',
-    campaignBibleId: 'thornferry-road',
-    turn: 22,
-    log: [
-      { id: 'a', role: 'player', content: 'Leave through the nearest exit', timestamp: 1 },
-      { id: 'b', role: 'gm', content: 'You step off the landing.', timestamp: 2 },
-      { id: 'c', role: 'player', content: 'Walk away with consequence', timestamp: 3 },
-      { id: 'd', role: 'gm', content: 'The mill stands behind you.', timestamp: 4 },
-    ],
-    sceneFacts: { ...emptySceneFacts(22), present: [] },
   } as GameState;
 }
 
@@ -119,34 +100,6 @@ describe('Batch 02i — closed pad universe', () => {
       state,
       'The sergeant waits on the battlement.',
             'Travel toward West Wall'
-    );
-    assertClosedPad(padded);
-  });
-
-  it('leave-loop: legalEdges and pad do not re-birth Leave/Travel', () => {
-    const state = leaveLoopState();
-    expect(excludedPadFamilies(state).has('leave')).toBe(true);
-    const edges = enumerateLegalEdges(state);
-    expect(edges.some((e) => isLeaveFamilyPad(e.label) || isTravelPad(e.label))).toBe(false);
-
-    const compiled = compileChoices(
-      state,
-      [
-        'Leave through the nearest exit',
-        'Walk away with consequence',
-        'Accept the ending that follows',
-        'Ask a direct question',
-      ],
-      undefined,
-      'Walk away with consequence'
-    );
-    assertClosedPad(compiled.choices);
-
-    const padded = assembleEnginePads(
-      compiled.choices,
-      state,
-      'The mill stands behind you in the rain.',
-            'Walk away with consequence'
     );
     assertClosedPad(padded);
   });
