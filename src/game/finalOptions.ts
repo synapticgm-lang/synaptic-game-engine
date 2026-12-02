@@ -22,6 +22,8 @@ import {
 } from './padUniverse';
 import { isJourneyUnderway, journeyPadChips } from './travelJourney';
 import { failedOpeningPads, isStorytellerRetryPage } from './openingWriterNotes';
+import { dyingPadChips } from './tabletop/combatChips';
+import { isDying } from './tabletop/roundFight';
 
 /** Typed scene chip the pad owner commits and display shows (brief 66). */
 export type ScenePadChip = {
@@ -142,6 +144,17 @@ export function finalSceneOptionChips(
       label,
       actionId: state.pendingWriterRetry?.act ? 'story:try-again' : 'opening:try-again',
       kind: state.pendingWriterRetry?.act ? 'story-retry' : 'opening-retry',
+    }));
+  }
+
+  // q73-DYING: death saves own the bar — only the dying builder's chips (turnInvariants dying-options).
+  if (isDying(state)) {
+    return dyingPadChips(state).map((c) => ({
+      label: c.label,
+      actionId: c.action,
+      kind: c.kind,
+      ...(c.slotCategory ? { slotCategory: c.slotCategory } : {}),
+      ...(c.entityId ? { entityId: c.entityId } : {}),
     }));
   }
 
