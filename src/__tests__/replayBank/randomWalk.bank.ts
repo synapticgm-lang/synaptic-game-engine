@@ -19,6 +19,7 @@ import { resolveOfferedChoices } from '../../game/playTranscript';
 import { ORIGIN_QUICK_START_CHIP, originPad } from '../../game/rules/rpgOrigin';
 import { CLASS_QUICK_START_CHIP, classOfferPad } from '../../game/rules/characterClass';
 import { resolveTurnHeadless } from '../../game/resolveTurn';
+import { pinDice } from '../../game/seededRng';
 import { isStorytellerRetryPage } from '../../game/openingWriterNotes';
 import { enableAutoplayTestLab } from '../../game/testLab';
 import { setActiveSubscriptionTier } from '../../game/subscriptionTiers';
@@ -241,6 +242,8 @@ async function runOneWalk(
   forcedFirst: string | null,
 ): Promise<void> {
   resetWriterQueue();
+  // Brief 78 D1: the vitest setup pins dice to Math.random, so fights differed run to run; each walk rolls from its seed.
+  pinDice(mulberry32(seed ^ 0xd1ce5));
   const settings = baseSettings();
   enableAutoplayTestLab('free');
   setActiveSubscriptionTier('free');
