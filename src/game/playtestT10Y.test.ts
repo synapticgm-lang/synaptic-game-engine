@@ -1,7 +1,7 @@
 /**
  * T10Y — salt-road-heist s8403: no crew-of-crew / doubled Jax said; present crew answers asks;
- * place labels drop plan tails; warehouse dungeons stay timber (no Coolant Trench); travel names
- * the room; addressee-less physical acts are not "nobody answers" checker fails.
+ * place labels drop plan tails; warehouse dungeons stay timber (no Coolant Trench);
+ * addressee-less physical acts are not "nobody answers" checker fails.
  */
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
@@ -12,7 +12,7 @@ import { dropPlanClause, openingPlaceRecord, shortPlaceName } from './placeNames
 import { previewDungeonCard } from './dungeonCard';
 import { ensureSpokenAnswer } from './spokenAnswer';
 import { convertWriterCueFact } from './writerCueLines';
-import { normalizeCommittedProse, withMoveDestination, type DraftCheck } from './writerTurn';
+import { normalizeCommittedProse, type DraftCheck } from './writerTurn';
 import { checkActionFollowed } from './turnCheck';
 import { emptySceneFacts } from './sceneFacts';
 
@@ -132,18 +132,6 @@ describe('T10Y salt-road s8403 crew / speech / place / travel', () => {
     const rooms = (card.nodes ?? []).map((n) => n.name).join(' ');
     expect(rooms).not.toMatch(/Coolant Trench/i);
     expect(rooms).toMatch(/Loft|Crate|Catwalk|Rafter|Winch|Store|Hatch|Bay|Gallery/i);
-  });
-
-  it('d. travel toward room leaf: withMoveDestination names Coolant Trench when prose omits it', () => {
-    const state = loft({
-      turn: 11,
-      currentLocation: 'a warehouse loft — Coolant Trench',
-      circling: { movedTurn: 11 } as GameState['circling'],
-    });
-    const prose =
-      'Jax left the walkway at a warehouse loft and stepped down onto the floor of the loft. Jax crossed the cool concrete toward the trench.';
-    const out = withMoveDestination(state, prose);
-    expect(out).toMatch(/Coolant Trench/i);
   });
 
   it('e. T3 flick/spit/eye: checker does not P0 "nobody answers" on addressee-less physical acts', () => {

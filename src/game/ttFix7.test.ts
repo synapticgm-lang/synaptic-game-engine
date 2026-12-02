@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { movementFact, type CompletedEventPacket } from './completedEventPacket';
 import { filterSystemLogForEngine } from './systemLog';
 import { handedProperNames } from './tokenProse';
-import { backedAnswerFacts, speaksOfSelf, withMoveDestination } from './writerTurn';
+import { backedAnswerFacts, speaksOfSelf } from './writerTurn';
 import { playerLineSpeaks } from './engineFactPatterns';
 import { agencyProblem } from './engineFactGate';
 import { placeBlurbForWriter } from './outdoorHubs';
@@ -70,7 +70,7 @@ describe('tt-fix-7 TT01 — every travel-job roll reaches tabletop STATUS', () =
   });
 });
 
-describe('tt-fix-7 TT02 — the engine’s own stops pass the gate; the destination is always named', () => {
+describe('tt-fix-7 TT02 — the engine’s own stops pass the gate', () => {
   it('route-stop names are handed proper names', () => {
     const routeStops = { 'greyhollow church|keep gate': [{ name: 'Leaning Gibbet', leg: 1, find: 'cache' as const }] };
     const parked = { ...tabletop(), turn: 3, routeStops } as GameState;
@@ -78,15 +78,6 @@ describe('tt-fix-7 TT02 — the engine’s own stops pass the gate; the destinat
     const packet = { engineResult: 'Travel: open road between Keep Gate and Greyhollow Church — leg 1 of 2.' } as unknown as CompletedEventPacket;
     expect(handedProperNames(parked, packet)).not.toContain('Leaning Gibbet');
     expect(handedProperNames(state, packet)).toContain('Leaning Gibbet');
-  });
-
-  it('a beat that lost the destination line gets one plain sentence naming it', () => {
-    const journey = { from: 'Keep Gate', to: 'Greyhollow Church', ground: 'Open road', legsDone: 1, legsTotal: 2 } as TravelJourney;
-    const state = { ...tabletop(), turn: 9, journey, currentLocation: 'On the road between places', circling: { movedTurn: 9 } } as unknown as GameState;
-    const prose = 'The road stayed quiet, and no one else walked it with them.';
-    expect(withMoveDestination(state, prose)).toBe(`Jax was on the open road toward Greyhollow Church. ${prose}`);
-    expect(withMoveDestination(state, 'Jax walked toward Greyhollow Church.')).toBe('Jax walked toward Greyhollow Church.');
-    expect(withMoveDestination({ ...state, circling: { movedTurn: 8 } } as unknown as GameState, prose)).toBe(prose);
   });
 });
 

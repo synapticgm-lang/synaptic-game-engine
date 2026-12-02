@@ -28,7 +28,6 @@ import {
 } from './beatCommitGate';
 import { terminalFightOutcome, terminalOutcomeSentence } from './engineResult';
 import { narratesPcInThirdPerson, pcPov, pcStorySubject } from './narrativePov';
-import { isLockablePcName } from './pcNameAuthority';
 import { dropsFightRoll } from './engineFactGate';
 import { escRe } from './engineFactPatterns';
 import { splitProseSentences } from './proseSentences';
@@ -55,7 +54,7 @@ import { authoredTopicsFor } from './manusTopicBanks';
 import { openingCastNames, shortCardWant } from './openingEstablishment';
 import { isOfferRefuseLine } from './openingOffer';
 import { scrubOpeningTurnProse } from './openingCatalogGuard';
-import { isRoadLabel, roadMeetingOpenerLines, writerEngineResult } from './travelJourney';
+import { roadMeetingOpenerLines, writerEngineResult } from './travelJourney';
 import { engineFactForRepair } from './writerCueLines';
 import { isGiverName } from './questGiver';
 import { motiveAnswer, motiveLinesOf } from './npcSheet';
@@ -572,9 +571,7 @@ export async function runWriterTurnWithFightRetry(opts: {
   const turn = await runWriterTurnFightOnly(opts);
   if (turn.outcome !== 'accepted' || turn.path === 'last-resort') return turn;
   const answered = await repairMissingAnswer(await repairRejectedSentences(turn, opts), opts);
-  const placed = withMoveDestination(opts.check.state, answered.prose);
-  let done: WriterTurnRetryResult =
-    placed === answered.prose ? answered : { ...answered, prose: placed, remaining: writerDraftProblems(placed, opts.check) };
+  let done: WriterTurnRetryResult = answered;
   if (opts.check.state.engineMode === 'dnd') {
     const prose = capBeatWords(done.prose, TABLETOP_BEAT_WORDS, opts.check.state);
     if (prose !== done.prose) done = { ...done, prose, remaining: writerDraftProblems(prose, opts.check) };
@@ -691,21 +688,19 @@ export async function runWriterTurnWithFightRetry(opts: {
   return { ...done, draftRetry: 'retried', fightDraft };
 }
 /**
- * T10AK — after post-writer stages (clause normalize / warden / words-guard) can drop a destination
- * sentence or a spoken answer, re-seal from the engine record: name the journey destination, and
- * ensure a present addressee's reply (or demand-act) is still on the page.
+ * T10AK — after post-writer stages (clause normalize / warden / words-guard) can drop a spoken answer,
+ * re-seal from the engine record: ensure a present addressee's reply (or demand-act) is still on the page.
  */
 export function sealPostWriterProse(
   state: GameState,
   prose: string,
   playerInput: string,
 ): { prose: string; spoken?: SpokenAnswer } {
-  const placed = withMoveDestination(state, prose);
   // Brief 06: do not append canned speech after the typed beat.
   // T10RC8 — after every append/repair/warden seal: drop unseated speaker attribution.
   // OPEN7B — strip act-echo openings on the sealed page too.
   // OPEN8 — crowd/role Talk answer seal on the sealed page.
-  const seated = dropUnseatedSpeakerLines(state, placed);
+  const seated = dropUnseatedSpeakerLines(state, prose);
   const answered = ensureCrowdOrRoleTalkAnswered(
     dropInventedPcSpeechOnNonTalk(
       dropPlayerActEchoOpening(seated, playerInput),
@@ -715,45 +710,9 @@ export function sealPostWriterProse(
     state,
     playerInput,
   );
-  // FOURSLOT5 — echo strip can peel the destination sentence after withMoveDestination;
-  // re-stamp so arrival prose always names the place (deterministic, no AI re-roll).
   return {
-    prose: scrubOpeningTurnProse(state, withMoveDestination(state, answered)),
+    prose: scrubOpeningTurnProse(state, answered),
   };
-}
-
-/** Engine moved the player this turn but the beat never names where to — add one plain sentence. */
-export function withMoveDestination(state: GameState, prose: string): string {
-  const c = state.circling;
-  const body = (prose ?? '').replace(/\s+/g, ' ').trim();
-  if (!body || c?.movedTurn == null || c.movedTurn !== state.turn) return prose;
-  // Arrival is a lead sentence on a real page — never glue onto a name-only / mid-cut scrap
-  // ("Avice reached X. Avice" after stitch removal left only the fragment).
-  if (!isCompleteStoryPage(body)) return prose;
-  const j = state.journey;
-  // Trip arrival / turn-back this turn: always paint HERE, never a stale forward journey.to
-  // (live Turn back arrived at origin while the stamp still said "toward {forward}").
-  const arrivalThisTurn =
-    c.tripArrivalTurn === state.turn || c.shortReturnTurn === state.turn;
-  const underway = !!j && j.legsDone < j.legsTotal && !arrivalThisTurn;
-  const dest = (underway ? j!.to : state.currentLocation ?? '').replace(/\s+/g, ' ').trim();
-  if (!dest || isRoadLabel(dest)) return prose;
-  const low = body.toLowerCase();
-  // T10Y — dungeon "parent — Room": name the room leaf. Skipping every em-dash dest left Coolant Trench unnamed.
-  const leafParts = dest.split(/\s*[—–]\s*|\s+-\s+/);
-  const roomLeaf = leafParts.length >= 2 ? (leafParts[leafParts.length - 1] ?? '').trim() : '';
-  const paintTo = roomLeaf || dest;
-  if (paintTo.length > 2 && low.includes(paintTo.toLowerCase())) return prose;
-  // Placeholder sheet names ("Adventurer") are not a locked PC name — never stamp them into the book.
-  const rawName = (state.character?.name ?? '').trim();
-  const pc = isLockablePcName(rawName) ? rawName : 'They';
-  // T10Q — streets terrain is town travel; do not paste the journey "back streets" leg label as a sentence.
-  const line = underway
-    ? j!.terrain === 'streets'
-      ? `${pc} headed toward ${paintTo} through the town.`
-      : `${pc} was on the ${j!.ground.toLowerCase()} toward ${paintTo}.`
-    : `${pc} reached ${paintTo}.`;
-  return `${line} ${body}`;
 }
 const wordCount = (s: string) => (s.match(/[A-Za-z0-9][\w'’-]*/g) ?? []).length;
 /** Drop trailing sentences until the beat fits the word cap (spoken / dest / first two stay). */
