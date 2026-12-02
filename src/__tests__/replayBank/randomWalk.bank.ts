@@ -62,6 +62,7 @@ type RealCallLog = {
 };
 
 type RealProseTurn = {
+  mode: EngineMode;
   turn: number;
   picked: string;
   chips: string[];
@@ -109,11 +110,16 @@ function installRealWriterOverride(apiKey: string): void {
   });
 }
 
+/** Brief 77 — test-only SGM_WALK_MODES (comma list, e.g. `rpg`) walks those modes only. */
+const WALK_MODES = (process.env.SGM_WALK_MODES ?? '')
+  .split(',')
+  .map((m) => m.trim().toLowerCase())
+  .filter(Boolean);
 const MODE_BIBLES: { mode: EngineMode; bibleId: string; tabletopCreation?: boolean }[] = [
-  { mode: 'litrpg', bibleId: 'summoned-pact' },
-  { mode: 'rpg', bibleId: 'salt-road-heist' },
-  { mode: 'dnd', bibleId: 'cursed-keep', tabletopCreation: true },
-];
+  { mode: 'litrpg' as const, bibleId: 'summoned-pact' },
+  { mode: 'rpg' as const, bibleId: 'salt-road-heist' },
+  { mode: 'dnd' as const, bibleId: 'cursed-keep', tabletopCreation: true },
+].filter((m) => !WALK_MODES.length || WALK_MODES.includes(m.mode));
 
 /** Fixed origin/setup paths each mode must cover (brief 56). */
 function originPathLabels(mode: EngineMode): string[] {
@@ -310,6 +316,7 @@ async function runOneWalk(
       const retryGm = [...(state.log ?? [])].reverse().find((e) => e.role === 'gm');
       if (REAL_WRITER) {
         realProseTurns.push({
+          mode: modeCfg.mode,
           turn: t,
           picked: label,
           chips: offeredLabels(state),
@@ -373,6 +380,7 @@ async function runOneWalk(
     const snap = staleCheckSnapshot(baseSnap, beforeChipIds, afterChipIds, changed);
     if (REAL_WRITER) {
       realProseTurns.push({
+        mode: modeCfg.mode,
         turn: t,
         picked: label,
         chips: afterLabels,
@@ -716,7 +724,7 @@ describe('replay bank random walk (brief 56)', () => {
           ];
           for (let i = 0; i < realProseTurns.length; i++) {
             const row = realProseTurns[i]!;
-            lines.push(`## Turn ${row.turn}`);
+            lines.push(`## ${row.mode} turn ${row.turn}`);
             lines.push(`Picked: ${row.picked}`);
             lines.push(`Chips: ${row.chips.join(' | ') || '(none)'}`);
             lines.push('');
