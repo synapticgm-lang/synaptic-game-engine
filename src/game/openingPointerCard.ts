@@ -263,6 +263,8 @@ export function pointerCardAllowlist(state: GameState): Set<string> {
   add(state.character?.name);
   for (const p of realPresentPeople(state.sceneFacts?.present)) add(p);
   for (const p of state.openingEstablishment?.pinnedNpcNames ?? []) add(p);
+  // The REF ENUM this turn's packet handed the writer: those names were given, not invented.
+  for (const r of state.completedEvent?.refEnum ?? []) add(r.display);
   const inst = state.openingEstablishment?.instance;
   if (inst) {
     add(inst.placeName);
