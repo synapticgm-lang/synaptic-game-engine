@@ -2,6 +2,7 @@
 import { renderRepairRequest, type GmRepairPayload } from './gmSideRequests';
 import { openingCastFacts } from './npcSheet';
 import type { GameState } from './types';
+import { searchFoundOf, type FactSheet } from './factSheet';
 import { givePcTheirQuote, stripUnauthorizedNpcSpeech, type PlayerIntent, type PresentSpeaker } from './intentParser';
 import type { CompletedEventPacket, TokenUseRef } from './completedEventPacket';
 import {
@@ -178,17 +179,13 @@ export function stampSpeechQuoteIds(speech: SpokenLine[] | undefined, turn: numb
  * Brief 51 — writer-facing Search commit: found-ids or found-nothing.
  * Empty when this turn did not commit a Search result.
  */
-export function searchFoundWriterLine(state: {
-  sceneFacts?: { searchFoundIds?: string[]; searchFoundNothing?: boolean } | null;
-}): string | null {
-  const facts = state.sceneFacts;
-  if (!facts) return null;
-  if (facts.searchFoundNothing === true) return 'FOUND: nothing';
-  if (Array.isArray(facts.searchFoundIds) && facts.searchFoundIds.length) {
-    return `FOUND IDS: ${facts.searchFoundIds.join(', ')}`;
-  }
-  if (Array.isArray(facts.searchFoundIds)) return 'FOUND: nothing';
-  return null;
+export function searchFoundWriterLine(state: Pick<GameState, 'sceneFacts'>): string | null {
+  return searchFoundRecordLine(searchFoundOf(state));
+}
+/** The same line from the turn's frozen record (FactSheet.searchFound). */
+function searchFoundRecordLine(found: FactSheet['searchFound']): string | null {
+  if (!found) return null;
+  return found.nothing || !found.ids.length ? 'FOUND: nothing' : `FOUND IDS: ${found.ids.join(', ')}`;
 }
 
 function unresolvedProblem(why: string, playerInput: string, engineFact: string): string {
@@ -324,12 +321,16 @@ export function writerTurnIssues(rawIssues: readonly string[], notes: readonly s
   return [...out];
 }
 /** Merge Brief 51 Search FOUND line into the engine fact the writer/repair path reads. */
+export function engineFactWithSearchFound(found: FactSheet['searchFound'], engineFact: string): string {
+  const line = searchFoundRecordLine(found);
+  const fact = (engineFact ?? '').trim();
+  if (!line || /\bFOUND(?:\s+IDS)?:/i.test(fact)) return engineFact;
+  // Lock first: engineFactForRepair keeps only the roll from text after a cue head.
+  return fact ? `${line};\n${fact}` : line;
+}
 function checkWithSearchFound(check: DraftCheck): DraftCheck {
-  const line = searchFoundWriterLine(check.state);
-  if (!line) return check;
-  const fact = (check.engineFact ?? '').trim();
-  if (/\bFOUND(?:\s+IDS)?:/i.test(fact)) return check;
-  return { ...check, engineFact: fact ? `${fact}\n${line}` : line };
+  const engineFact = engineFactWithSearchFound(searchFoundOf(check.state), check.engineFact);
+  return engineFact === check.engineFact ? check : { ...check, engineFact };
 }
 
 /** Render + check one draft (no rewrite). Blocking problems are handled by runWriterTurnWithFightRetry. */

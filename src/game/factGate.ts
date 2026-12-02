@@ -874,13 +874,22 @@ export async function applyFactGate(args: {
           }
         });
         // Mark siblings covered by the host repair as removed from the page.
-        for (const s of spans) {
-          if (s === host) continue;
-          if (bad.some((b) => b.id === s.id)) {
+        // The reply is a whole sentence, so it stands for the host's whole source sentence: the
+        // original clauses of that sentence ("… and running their hands …") never stay beside it.
+        const hostPiece = host ? pieces[first]! : null;
+        const hostSentence = hostPiece
+          ? sentencePieces(args.prose, speechRanges(args.prose, people)).find(
+              (s) => s.start <= hostPiece.start && hostPiece.end <= s.end,
+            )
+          : undefined;
+        spans.forEach((s, i) => {
+          if (s === host) return;
+          const inHostSentence = !!hostSentence && pieces[i]!.start >= hostSentence.start && pieces[i]!.end <= hostSentence.end;
+          if (inHostSentence || bad.some((b) => b.id === s.id)) {
             s.verdict = 'new/wrong';
             s.reason = 'replaced by repair';
           }
-        }
+        });
       }
     }
   }

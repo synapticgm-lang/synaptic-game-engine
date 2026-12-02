@@ -715,6 +715,7 @@ import {
   resolveWriterTierForTurn,
 } from './writerPolicy';
 import {
+  engineFactWithSearchFound,
   factGateIdRejectionRepairs,
   factGateIdRepairPayload,
   runWriterTurnWithFightRetry,
@@ -2387,7 +2388,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
                       liveCurrent,
                       factGateIdRepairPayload(
                         spans.map((s) => ({ text: s.text, reason: s.reason })),
-                        engineFact
+                        engineFactWithSearchFound(sheet.searchFound, engineFact)
                       ),
                       settingsRef.current,
                       turnAbort.signal,
