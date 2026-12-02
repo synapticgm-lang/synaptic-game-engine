@@ -55,7 +55,6 @@ import {
   isTravelFamilyChip,
   pickFromFourSlots,
   shouldSkipFourSlot,
-  TRAVEL_STREAK_CAP,
 } from './fourSlotPads';
 import { isCrowdFillerToken, speakablePresentPeople } from './chromeAuthority';
 import { createDefaultSettings, createInitialState, fitKitToHousing } from './defaults';
@@ -1040,21 +1039,8 @@ export function preferHurtRecoveryPick(offered: string[], pick: string, state: G
     );
     if (lead) return lead;
   }
-  if (travelStreak >= TRAVEL_STREAK_CAP) {
-    const anyNonTravel = pool.find((c) => !isTravelFamilyChip(c) && !/^(?:say something|do something else)/i.test(c));
-    if (anyNonTravel) return anyNonTravel;
-  }
-  if (leave && travelStreak < TRAVEL_STREAK_CAP) return leave;
   const flee = pool.find((c) => /\bflee|run away|withdraw|disengage\b/i.test(c));
   if (flee) return flee;
-  const travel = pool.find(
-    (c) =>
-      (/^travel\b/i.test(c)
-        || /^walk (?:back|on|toward)\b/i.test(c)
-        || /^go back\b/i.test(c))
-      && travelStreak < TRAVEL_STREAK_CAP
-  );
-  if (travel) return travel;
   // OPEN7B — do not spin on crowd-only Talk/Ask when Leave/Honour/Search can move the run on.
   if (/^(?:talk to|ask|answer|follow up with)\s+the people here\b/i.test(pick) || /^ask the people here\b/i.test(pick)) {
     const onward = pool.find(
