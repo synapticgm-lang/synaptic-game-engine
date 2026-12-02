@@ -6,6 +6,8 @@
  * Brief 75 — opt-in real writer: SGM_WALK_REAL_WRITER=1 uses the live aiService.direct seam via
  * getAutoplayWriterOverride (DeepSeek FREE_WRITER_OPENROUTER_MODEL only). Default stays the double.
  * Real mode is never a CI default; it writes 75-real-prose-walk.md for a person to read.
+ * Brief 76 — SGM_WALK_PROSE_OUT overrides that path; each turn also lists the model's raw reply bodies
+ * and the packet's REF ENUM rows next to the rendered bubble.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -45,7 +47,8 @@ vi.mock('../../game/aiService', async (orig) => (await import('./writerQueue')).
 const WALKS = Math.max(1, Number(process.env.SGM_RANDOM_WALK_COUNT ?? 100) || 100);
 const TURNS = Math.max(1, Number(process.env.SGM_RANDOM_WALK_TURNS ?? 30) || 30);
 const REAL_WRITER = process.env.SGM_WALK_REAL_WRITER === '1';
-const REAL_PROSE_PATH = 'C:\\Users\\littl\\synapticgm-run-logs\\75-real-prose-walk.md';
+const REAL_PROSE_PATH =
+  process.env.SGM_WALK_PROSE_OUT || 'C:\\Users\\littl\\synapticgm-run-logs\\75-real-prose-walk.md';
 const RUN_KEY_FILE = 'C:\\Users\\littl\\synapticgm-run-logs\\.openrouter-run';
 
 type RealCallLog = {
@@ -54,6 +57,8 @@ type RealCallLog = {
   tokensIn: number | null;
   tokensOut: number | null;
   cost: number | null;
+  /** Brief 76 — the model's own reply body (choices[0].message.content), before any game step. */
+  rawBody: string | null;
 };
 
 type RealProseTurn = {
@@ -61,7 +66,13 @@ type RealProseTurn = {
   picked: string;
   chips: string[];
   prose: string;
+  /** Brief 76 — REF ENUM rows (`tN id kind "display"`) of the writer packet this turn. */
+  refEnum: string[];
 };
+
+function refEnumRows(payload: string): string[] {
+  return payload.split('\n').filter((l) => /^t\d+\s+\S+\s+\S+\s+"/.test(l));
+}
 
 const realCallLogs: RealCallLog[] = [];
 const realProseTurns: RealProseTurn[] = [];
@@ -303,6 +314,7 @@ async function runOneWalk(
           picked: label,
           chips: offeredLabels(state),
           prose: retryGm?.content ?? '(storyteller-retry; no gm bubble)',
+          refEnum: refEnumRows(writerQueue.payloads[0] ?? ''),
         });
       }
       const snap: WalkTurnSnapshot = {
@@ -365,6 +377,7 @@ async function runOneWalk(
         picked: label,
         chips: afterLabels,
         prose: lastGm?.content ?? '(no gm bubble)',
+        refEnum: refEnumRows(writerQueue.payloads[0] ?? ''),
       });
     }
     const fail = checkWalkInvariants(snap);
@@ -412,14 +425,17 @@ describe('replay bank random walk (brief 56)', () => {
           const clone = res.clone();
           const data = (await clone.json().catch(() => null)) as {
             usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number };
+            choices?: { message?: { content?: string } }[];
           } | null;
           const u = data?.usage;
+          const content = data?.choices?.[0]?.message?.content;
           realCallLogs.push({
             turn: realProseTurns.length + 1,
             url: 'chat/completions',
             tokensIn: typeof u?.prompt_tokens === 'number' ? u.prompt_tokens : null,
             tokensOut: typeof u?.completion_tokens === 'number' ? u.completion_tokens : null,
             cost: typeof u?.cost === 'number' ? u.cost : null,
+            rawBody: typeof content === 'string' ? content : null,
           });
         }
         return res;
@@ -698,12 +714,27 @@ describe('replay bank random walk (brief 56)', () => {
             `Key source: env OPENROUTER_API_KEY_SYNAPTICGM_RUN or ${RUN_KEY_FILE} (presence/length only; key never written here).`,
             '',
           ];
-          for (const row of realProseTurns) {
+          for (let i = 0; i < realProseTurns.length; i++) {
+            const row = realProseTurns[i]!;
             lines.push(`## Turn ${row.turn}`);
             lines.push(`Picked: ${row.picked}`);
             lines.push(`Chips: ${row.chips.join(' | ') || '(none)'}`);
             lines.push('');
             lines.push(row.prose);
+            lines.push('');
+            lines.push('<details><summary>Raw writer bodies and REF ENUM (brief 76)</summary>');
+            lines.push('');
+            lines.push('```');
+            lines.push(...row.refEnum);
+            lines.push('```');
+            const calls = realCallLogs.filter((c) => c.turn === i + 1);
+            for (let k = 0; k < calls.length; k++) {
+              lines.push(`Call ${k + 1} raw body:`);
+              lines.push('```');
+              lines.push(calls[k]!.rawBody ?? '(absent)');
+              lines.push('```');
+            }
+            lines.push('</details>');
             lines.push('');
           }
           lines.push('## Call log (usage fields null when absent)');
