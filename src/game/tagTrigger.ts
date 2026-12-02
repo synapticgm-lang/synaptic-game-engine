@@ -96,23 +96,32 @@ function atSummonedPactHub(state: GameState): boolean {
   return !!matchHub(hubs, loc);
 }
 
+const CLAIM_BOUNTY_ACTION = 'bounty:lowmarket:claim';
+const ASK_BOUNTY_BOARD_ACTION = 'bounty:board:ask';
+
 /**
- * Extra pads when a world tag is live. Only Lowmarket/SP hubs for the stub.
+ * Extra pads when a world tag is live, as typed chips. Only Lowmarket/SP hubs for the stub.
  * Prefer Claim pad at Lowmarket; other hubs get a softer "Ask about the bounty board".
  */
-export function tagTriggerPads(state: GameState): string[] {
+export function tagTriggerChips(state: GameState): { label: string; actionId: string; kind: 'tag-trigger' }[] {
   if (!hasWorldTag(state, TAG_SKIRMISH_BOUNTY)) return [];
   if (!atSummonedPactHub(state)) return [];
   const hubs = hubsForBibleId('summoned-pact');
   const loc = String(state.currentLocation ?? '').trim();
   const hub = matchHub(hubs, loc);
   if (hub?.id === 'sp-hub-lowmarket' || /lowmarket/i.test(loc)) {
-    return [CLAIM_BOUNTY_PAD];
+    return [{ label: CLAIM_BOUNTY_PAD, actionId: CLAIM_BOUNTY_ACTION, kind: 'tag-trigger' }];
   }
-  return ['Ask about the bounty board'];
+  return [{ label: 'Ask about the bounty board', actionId: ASK_BOUNTY_BOARD_ACTION, kind: 'tag-trigger' }];
+}
+
+export function tagTriggerPads(state: GameState): string[] {
+  return tagTriggerChips(state).map((c) => c.label);
 }
 
 export function isClaimBountyPad(label: string): boolean {
+  const t = (label ?? '').trim();
+  if (t === CLAIM_BOUNTY_ACTION || t === ASK_BOUNTY_BOARD_ACTION) return true;
   return /claim\s+lowmarket\s+bounty/i.test(label) || /ask about the bounty board/i.test(label);
 }
 

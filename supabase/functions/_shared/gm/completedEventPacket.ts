@@ -402,6 +402,7 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
   const tail = (parts[parts.length - 1] ?? '').trim().toLowerCase();
   // Brief 47 — typed action-id shapes from briefs 12/14 (person:/exit:/object:/quest-route:/origin:).
   if (kind === 'origin' || kind === 'pyoa') return 'chose';
+  if (kind === 'bounty') return 'spoke';
   if (kind === 'person' || kind === 'shop') {
     if (tail === 'talk' || tail === 'agenda' || tail === 'insight' || tail === 'press' || tail === 'trade') {
       return 'spoke';
