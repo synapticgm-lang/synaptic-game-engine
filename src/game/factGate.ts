@@ -855,14 +855,14 @@ export async function applyFactGate(args: {
     const bad = spans.filter((s) => s.verdict === 'new/wrong');
     if (bad.length) {
       // One request listing each flagged line and its id reason only.
-      const raw = (await args.repair(bad)) ?? '';
-      const repaired = segmentFactSpans(raw).map((text, i) => judge(text, `r${i + 1}`));
-      const saved = repaired.filter((s) => s.verdict === 'colour' || s.verdict === 'allowed');
-      if (saved.length) {
+      const reply = ((await args.repair(bad)) ?? '').trim();
+      const repaired = segmentFactSpans(reply).map((text, i) => judge(text, `r${i + 1}`));
+      // The reply is one rewrite: it lands whole, or not at all when any piece is still wrong.
+      if (repaired.length && repaired.every((s) => s.verdict === 'colour' || s.verdict === 'allowed')) {
         const first = spans.findIndex((s) => s.verdict === 'new/wrong');
         const host = spans[first];
         if (host) {
-          host.text = saved.map((s) => s.text).join('. ');
+          host.text = reply;
           host.verdict = 'allowed';
           host.reason = 'repaired';
         }
