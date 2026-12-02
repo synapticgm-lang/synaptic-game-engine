@@ -22,6 +22,7 @@ import {
 } from './padUniverse';
 import { isJourneyUnderway, journeyPadChips } from './travelJourney';
 import { failedOpeningPads, isStorytellerRetryPage } from './openingWriterNotes';
+import { spinePadChips } from './pyoaSpine';
 import { dyingPadChips } from './tabletop/combatChips';
 import { isDying } from './tabletop/roundFight';
 
@@ -200,6 +201,8 @@ export function finalSceneOptionChips(
   }
   for (const c of journeyPadChips(state)) remember(c);
   for (const c of closedUniverseFallbackChips(state, excludedPadFamilies(state))) remember(c);
+  const spine = spinePadChips(state);
+  for (const c of spine) remember(c);
 
   const pushChip = (chip: ScenePadChip | null | undefined, requireLegal: boolean) => {
     if (!chip?.label || !chip.actionId) return;
@@ -211,6 +214,9 @@ export function finalSceneOptionChips(
     seen.add(low);
     pool.push(chip);
   };
+
+  // 31r: PYOA is chips-only — the spine's legal exits lead the bar.
+  for (const c of spine) pushChip(c, false);
 
   for (const raw of candidates) {
     const typed = normalizeCandidate(raw);

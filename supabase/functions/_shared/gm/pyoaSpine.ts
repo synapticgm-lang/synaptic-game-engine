@@ -421,7 +421,8 @@ export function advancePyoaSpine(state: GameState, playerInput: string): GameSta
 }
 
 function matchSpineExit(exits: PyoaSpineExit[], lower: string): PyoaSpineExit | undefined {
-  return exits.find((e) => e.label.toLowerCase() === lower)
+  return exits.find((e) => e.action.toLowerCase() === lower)
+    || exits.find((e) => e.label.toLowerCase() === lower)
     || exits.find((e) => lower.includes(e.label.toLowerCase().slice(0, 18)))
     || exits.find((e) => lower.includes(e.id.replace(/-/g, ' ')))
     || fuzzyExitMatch(exits, lower);
@@ -566,6 +567,12 @@ export function formatPyoaSpineTurnJob(state: GameState): string | null {
 
 export function spineChoiceLabels(state: GameState): string[] {
   return legalSpineExits(state).map((e) => e.label);
+}
+
+/** The spine's legal exits as typed chips carrying each exit's authored action (RC-K1). */
+export function spinePadChips(state: GameState): { label: string; actionId: string; kind: 'pyoa-spine' }[] {
+  if (state.engineMode !== 'pyoa' || !spineBibleSupported(state.campaignBibleId) || !state.pyoaSpine) return [];
+  return legalSpineExits(state).map((e) => ({ label: e.label, actionId: e.action, kind: 'pyoa-spine' as const }));
 }
 
 export const SPINE_ENDING_CHIP = 'Accept the ending that follows';
