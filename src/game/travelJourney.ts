@@ -96,6 +96,7 @@ import { createHashRng, hashUnit, keyedRng } from './seededRng';
 import { nameWords, pickPersonName } from './personNames';
 import { replayPreFeature } from './replaySeam';
 import { campAt, campEncounter, campHeadcount, campMemoryFact, campPeople, placeRoadCamp, recordCampOutcome } from './roadCamps';
+import { resolveActionIdFromState, verbFromActionId } from './completedEventPacket';
 import { resolveCampRob } from './lockAttempt';
 import { recordPersonSeen, tag } from './timeline';
 import { isLockablePcName } from './pcNameAuthority';
@@ -2363,9 +2364,15 @@ function leaveDestination(state: GameState, here: string): string | null {
  * Pace / exploration time). Accumulated slices that reach hoursPerLeg complete the leg via stepAlong;
  * the PC is not teleported: arrival still needs legsDone ≥ legsTotal.
  * Look/Wait/inspect stay still-ahead (bounce rest + drought park must not count as a move).
+ * An offered chip is judged by its typed verb, not its label (the status chip's label is the housing's).
  */
-function isRoadLoiterLine(input: string): boolean {
-  return /^(?:wait|look|listen|rest|scout|survey|scan|inspect)\b/i.test((input ?? '').trim());
+function isRoadLoiterPick(state: GameState, raw: string, input: string): boolean {
+  const actionId = resolveActionIdFromState(state, raw);
+  if (actionId) {
+    const verb = verbFromActionId(actionId);
+    return verb === 'inspected' || verb === 'waited';
+  }
+  return /^(?:wait|look|listen|rest|scout|survey|scan|inspect)\b/i.test(input);
 }
 
 function stillAheadOnRoad(
@@ -2740,7 +2747,7 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
       });
     }
     // Look/Wait/inspect: still ahead (bounce rest + drought park must not count as travel).
-    if (isRoadLoiterLine(input)) {
+    if (isRoadLoiterPick(state, raw, input)) {
       return stillAheadOnRoad(state, j, where);
     }
     // T10AG — typed free text on a quiet stretch spends exploration time (SRD 5.2.1 Travel Pace).
