@@ -570,10 +570,12 @@ function toksInText(text: string): string[] {
   const seen = new Set<string>();
   // Prefer `@tN`; also count bare `tN` so unresolved digits never reach the book as holes.
   // `|N|` is painted or dropped as a slot; it must not drop the whole sentence (name already on the page).
-  const re = /@t(\d+)\b|\b(?<!@)t(\d+)\b/g;
+  // The `@t` sigil with no number is still a token: it names no REF ENUM row, so it never binds or paints.
+  const re = /@t(\d+)\b|@t(?!\d)|\b(?<!@)t(\d+)\b/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text ?? ''))) {
-    const id = `t${m[1] ?? m[2]}`;
+    const n = m[1] ?? m[2];
+    const id = n ? `t${n}` : 't';
     if (seen.has(id)) continue;
     seen.add(id);
     found.push(id);
