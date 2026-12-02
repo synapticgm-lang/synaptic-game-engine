@@ -1063,7 +1063,13 @@ function nounPaintLabel(display: string | undefined): string {
   return bare ? t : '';
 }
 
-function paintDisplay(row: { display: string; klass?: string }, text: string, offset: number, possessive: string): string {
+function paintDisplay(
+  row: { display: string; klass?: string },
+  text: string,
+  offset: number,
+  possessive: string,
+  writerArticle: boolean,
+): string {
   const display = nounPaintLabel(row.display);
   if (!display) return '';
   // "the Stair Descent inside @t1" with display "Cathedral Undercroft — Stair Descent": the room is already written.
@@ -1074,7 +1080,9 @@ function paintDisplay(row: { display: string; klass?: string }, text: string, of
   }
   // "onto the @t2" with display "a ruined bathhouse": the writer's determiner already starts the phrase.
   // Never return an empty paint (article-only rows used to blank "The @tN in Place" → "The in Place").
-  if (ARTICLE_RE.test(display) && hasDeterminerBefore(text, offset)) {
+  // A place paints its one REF ENUM display; only the writer's own article right before the token replaces its article.
+  const phraseBegun = row.klass === 'place' ? writerArticle : hasDeterminerBefore(text, offset);
+  if (ARTICLE_RE.test(display) && phraseBegun) {
     return display.replace(ARTICLE_RE, '').trim();
   }
   const thing = row.klass === 'kit' || row.klass === 'carried' || row.klass === 'prop' || row.klass === 'window';
@@ -1149,7 +1157,7 @@ export function renderTokenBeat(beat: TokenBeat, enumRefs: LedgerRef[], opts?: {
         // Line filter already drops unresolved toks; keep the raw token only as a last resort.
         // `|N|` with no row is an ordinal id the writer left in the page — drop the slot, keep the name.
         if (!nounPaintLabel(row?.display)) return pipeN ? '' : _m;
-        const paint = paintDisplay(row!, src, offset + (art?.length ?? 0), possessive);
+        const paint = paintDisplay(row!, src, offset + (art?.length ?? 0), possessive, !!art);
         if (!paint.trim()) return pipeN ? '' : _m;
         painted.add(row!.display);
         // A display that brings its own determiner ("one frightened priest") takes no second article.
