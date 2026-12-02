@@ -38,6 +38,7 @@ function rpgAt(place: string): GameState {
   const state: GameState = {
     ...attached,
     currentLocation: place === 'OPEN' ? openPlace : place,
+    character: { ...attached.character, origin: 'soldier' },
     openingEstablishment: {
       ...attached.openingEstablishment!,
       complete: true,

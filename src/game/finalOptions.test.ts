@@ -37,6 +37,7 @@ function base(mode: EngineMode): GameState {
     answers: { ...(s.openingEstablishment?.answers ?? {}) },
     sceneWritten: true,
   };
+  if (mode === 'rpg') s.character = { ...s.character, origin: 'soldier' };
   s.turn = 5;
   s.currentLocation = mode === 'dnd' ? 'Greyhollow Inn' : 'Idraridge Hollow';
   return s;

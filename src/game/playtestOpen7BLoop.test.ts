@@ -37,6 +37,7 @@ function deadCrowdStable(over: Partial<GameState> = {}): GameState {
     character: {
       ...s.character,
       name: 'Jax',
+      origin: 'soldier',
       level: 3,
       hp: 14,
       maxHp: 38,

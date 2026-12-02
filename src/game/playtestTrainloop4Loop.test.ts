@@ -84,7 +84,7 @@ function twinLanternsStall(over: Partial<GameState> = {}): GameState {
       complete: true,
       sceneWritten: true,
     },
-    character: { ...s.character, name: 'Jax', hp: 26, maxHp: 26 },
+    character: { ...s.character, name: 'Jax', hp: 26, maxHp: 26, origin: 'soldier' },
     quests: [quest],
     commitments: [
       {

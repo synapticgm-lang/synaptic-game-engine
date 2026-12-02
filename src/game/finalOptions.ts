@@ -12,7 +12,7 @@ import { rewardBoxPad } from './rules/achievements';
 import { STAT_SYSTEM_CHOICE_CHIP, statChip, statPointPad } from './rules/abilityPoints';
 import { classOfferPad, classSetupCatalog } from './rules/characterClass';
 import { modeProfile } from './rules/modeProfile';
-import { originSetupCatalog } from './rules/rpgOrigin';
+import { originPadChips, originSetupCatalog } from './rules/rpgOrigin';
 import { creationSetupCatalog } from './tabletop/creationFlow';
 import {
   closedUniverseFallbackChips,
@@ -157,6 +157,10 @@ export function finalSceneOptionChips(
       ...(c.entityId ? { entityId: c.entityId } : {}),
     }));
   }
+
+  // T10W: the Story RPG origin step owns the bar — only the origin builder's chips (no scene mix).
+  const origin = originPadChips(state);
+  if (origin.length) return origin;
 
   const n = sceneOptionCount(state.engineMode);
   const setup = setupOptionLabels(state);

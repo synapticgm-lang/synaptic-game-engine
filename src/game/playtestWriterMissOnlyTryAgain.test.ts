@@ -114,6 +114,7 @@ describe('writer-miss page offers only Try again (not padded beside scene option
       sceneWritten: true,
       mode: 'weave',
     };
+    if (mode === 'rpg') base.character = { ...base.character, origin: 'soldier' };
     base.turn = 3;
     base.pendingWriterRetry = null;
     base.currentLocation = 'Greyhollow Inn';
