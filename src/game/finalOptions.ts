@@ -22,6 +22,7 @@ import {
 } from './padUniverse';
 import { isJourneyUnderway, journeyPadChips } from './travelJourney';
 import { failedOpeningPads, isStorytellerRetryPage } from './openingWriterNotes';
+import { openingOfferChips } from './openingEstablishment';
 import { spinePadChips } from './pyoaSpine';
 import { tagTriggerChips } from './tagTrigger';
 import { dyingPadChips } from './tabletop/combatChips';
@@ -216,6 +217,8 @@ export function finalSceneOptionChips(
     pool.push(chip);
   };
 
+  // s79: the open card offer's accept / refuse lead the bar while it is live.
+  for (const c of openingOfferChips(state)) pushChip(c, false);
   // 31r: PYOA is chips-only — the spine's legal exits lead the bar.
   for (const c of spine) pushChip(c, false);
   // 08c: a live world tag's pad is on the bar while the tag holds here.

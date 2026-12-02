@@ -1795,19 +1795,26 @@ export function isLiveOpeningOfferLabel(state: GameState, label: string): boolea
     .map((c) => c.label)
     .some((l) => l.replace(/\s+/g, ' ').trim().toLowerCase().replace(/[’]/g, "'") === want);
 }
-/** One accept + one refuse from the minted typed-offer chips while the offer is live. */
-export function openingOfferPads(state: GameState): string[] {
+/** One accept + one refuse as typed chips while the offer is live (minted instance chips, else the card offer). */
+export function openingOfferChips(state: GameState): { label: string; actionId: 'opening:accept' | 'opening:refuse'; kind: 'opening' }[] {
+  const typed = (accept: string, refuse: string) => [
+    { label: accept, actionId: 'opening:accept' as const, kind: 'opening' as const },
+    { label: refuse, actionId: 'opening:refuse' as const, kind: 'opening' as const },
+  ];
   const chips = state.openingEstablishment?.instance?.offerChips;
   if (chips?.length) {
     if (!openOpeningOffer(state)) return [];
     const accept = chips.find((c) => c.kind === 'accept');
     const refuse = chips.find((c) => c.kind === 'refuse');
     if (!accept || !refuse) return [];
-    return [accept.label, refuse.label];
+    return typed(accept.label, refuse.label);
   }
   const offer = openOpeningOffer(state);
   if (!offer) return [];
-  return [offer.accept || `Accept the ${offer.noun}`, offer.refuse || `Refuse the ${offer.noun}`];
+  return typed(offer.accept || `Accept the ${offer.noun}`, offer.refuse || `Refuse the ${offer.noun}`);
+}
+export function openingOfferPads(state: GameState): string[] {
+  return openingOfferChips(state).map((c) => c.label);
 }
 /** The first person or group of the card's "Who is here" slot, as printed. */
 function openingLeadSlot(state: GameState): string {
