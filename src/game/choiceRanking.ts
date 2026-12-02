@@ -361,7 +361,9 @@ function triedAgo(state: GameState, chip: string): number | null {
 export function recordCirclingTurn(state: GameState, playerInput: string, receipts: string[], before?: GameState): GameState {
   const mem: CirclingMemory = state.circling ?? { stale: {}, lastProgressTurn: state.turn ?? 0 };
   const here = (state.currentLocation ?? '').replace(/\s+/g, ' ').trim();
-  const moved = !!mem.lastLocation && here !== mem.lastLocation;
+  // The first recorded turn has no memory yet: HERE at the start of the turn is where it began.
+  const lastHere = mem.lastLocation ?? before?.currentLocation?.replace(/\s+/g, ' ').trim();
+  const moved = !!lastHere && here !== lastHere;
   // HERE stays the road label for a whole trip; a new leg or a reroute is still a move.
   const j = state.journey;
   const leg = j && j.legsDone < j.legsTotal ? `${j.from}>${j.to}>${j.startedTurn}>${j.legsDone}` : undefined;
@@ -400,7 +402,7 @@ export function recordCirclingTurn(state: GameState, playerInput: string, receip
     ? [...priorPlaces.filter((p) => p !== key), key].slice(-RECENT_PLACES)
     : priorPlaces;
   const recentFamilies = [...(mem.recentFamilies ?? []), fam].slice(-3);
-  const offRoad = moved && isRoadLabel(mem.lastLocation);
+  const offRoad = moved && isRoadLabel(lastHere);
   // Road → stretch origin is a turn-back even when recentPlaces never held A→B→A
   // (underway HERE is a road label; short return via TURN_BACK / commitTravel).
   const stretchFrom = (before?.journey?.from ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -414,7 +416,7 @@ export function recordCirclingTurn(state: GameState, playerInput: string, receip
     );
   const left = offRoad
     ? before?.journey?.from || mem.lastLeg?.split('>')[0] || mem.prevPlace
-    : mem.lastLocation;
+    : lastHere;
   // H3 / John 27 Nov: never block filler families after a dead Search/Use — counts feed ranking only.
   const placeOfferKey = fillerOfferPlaceKey(state);
   let fillerOfferSceneKey = mem.fillerOfferSceneKey;
