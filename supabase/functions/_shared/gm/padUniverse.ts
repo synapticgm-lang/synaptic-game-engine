@@ -117,20 +117,8 @@ function countRecentMatchingPicks(
   return count;
 }
 
-export function countRecentTravelPicks(state: GameState, window = 5): number {
-  return countRecentMatchingPicks(state, window, isTravelPad);
-}
-
 export function countRecentLeavePicks(state: GameState, window = 4): number {
   return countRecentMatchingPicks(state, window, isLeaveFamilyPad);
-}
-
-export function countRecentTravelOrWalkPicks(state: GameState, window = 5): number {
-  return countRecentMatchingPicks(
-    state,
-    window,
-    (t) => isTravelPad(t) || /\b(walk away|leave through|go another direction)\b/i.test(t)
-  );
 }
 
 function hasLiveStakes(state: GameState): boolean {
@@ -141,13 +129,10 @@ function hasLiveStakes(state: GameState): boolean {
   );
 }
 
-/** Travel yo-yo / live encounter / hub walk treadmill. */
+/** Live encounter / fight / road lane. Repeat travel is ranked lower, never withheld (H3, brief 19). */
 export function shouldStarveTravelPads(state: GameState): boolean {
   // q75r: fight / dying / road lane share travelPadBlocked with refill + chipProblem.
-  if (travelPadBlocked(state) || hasLiveStakes(state)) return true;
-  if (countRecentTravelPicks(state, 5) >= 2) return true;
-  if (countRecentTravelOrWalkPicks(state, 5) >= 3) return true;
-  return false;
+  return travelPadBlocked(state) || hasLiveStakes(state);
 }
 
 /** PYOA mill leave-loop + hub Leave/Walk yo-yo. */

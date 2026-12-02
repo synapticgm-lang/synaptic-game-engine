@@ -10,33 +10,11 @@ import { BUILD_STAMP } from './runManifest';
 import { STAGNATION_MID_WRITER_ENABLED } from './writerPolicy';
 import { compileChoices } from './choiceCompiler';
 import { enumerateLegalEdges } from './choiceEdge';
-import { assembleEnginePads } from './choicePipeline';
 import { outdoorHubTravelChoices } from './outdoorHubs';
 import { excludedPadFamilies, isLeaveFamilyPad, isTravelPad } from './padUniverse';
 import { createInitialState } from './defaults';
 import { emptySceneFacts } from './sceneFacts';
 import type { GameState } from './types';
-
-function travelYoYoState(): GameState {
-  const state = createInitialState(undefined, 'litrpg');
-  return {
-    ...state,
-    openingEstablishment: { pending: [], answers: {}, complete: true, aloneArrival: false },
-    currentLocation: 'West Wall',
-    campaignBibleId: 'summoned-pact',
-    turn: 43,
-    log: [
-      { id: 'a', role: 'player', content: 'Travel toward Lowmarket', timestamp: 1 },
-      { id: 'b', role: 'gm', content: 'You reach Lowmarket.', timestamp: 2 },
-      { id: 'c', role: 'player', content: 'Talk to Lowmarket Fence', timestamp: 3 },
-      { id: 'd', role: 'gm', content: 'The fence waits.', timestamp: 4 },
-      { id: 'e', role: 'player', content: 'Travel toward West Wall', timestamp: 5 },
-      { id: 'f', role: 'gm', content: 'You reach West Wall.', timestamp: 6 },
-    ],
-    sceneFacts: { ...emptySceneFacts(43), present: ['Wall Sergeant'] },
-    discoveredLocations: ['sp-hub-lowmarket', 'sp-hub-west-wall'],
-  } as GameState;
-}
 
 function leaveLoopState(): GameState {
   const state = createInitialState(undefined, 'pyoa');
@@ -70,17 +48,6 @@ function firstDepartureState(): GameState {
   } as GameState;
 }
 
-function talkRecycleStarvedState(): GameState {
-  const base = travelYoYoState();
-  return {
-    ...base,
-    arcDirector: {
-      ...(base.arcDirector ?? {}),
-      npcTopics: { 'wall-sergeant': ['ask:general', 'press:general'] },
-    },
-  } as GameState;
-}
-
 function assertClosedPad(pads: string[]) {
   expect(pads.length).toBeGreaterThan(0);
   // 28g — John: one hub exit chip overrides the yo-yo lock, but never back toward the yo-yo pair.
@@ -107,64 +74,6 @@ describe('Batch 02w stamps', () => {
 });
 
 describe('Batch 02w — closed pad universe leftover', () => {
-  it('enumerateLegalEdges does not birth travel/leave after West Wall ↔ Lowmarket', () => {
-    const state = travelYoYoState();
-    expect(excludedPadFamilies(state).has('travel')).toBe(true);
-    const edges = enumerateLegalEdges(state);
-    expect(edges.some((e) => e.kind === 'travel' || isTravelPad(e.label))).toBe(false);
-    expect(edges.some((e) => isLeaveFamilyPad(e.label))).toBe(false);
-  });
-
-  it('compileChoices does not refill Travel/Leave after starve', () => {
-    const state = travelYoYoState();
-    const compiled = compileChoices(
-      state,
-      [
-        'Travel toward Lowmarket',
-        'Leave through the nearest exit',
-        'Walk away with consequence',
-        'Talk to Wall Sergeant',
-      ],
-      undefined,
-      'Travel toward West Wall'
-    );
-    assertClosedPad(compiled.choices);
-  });
-
-  it('assembleEnginePads does not re-add Travel when starved', () => {
-    const state = travelYoYoState();
-    const padded = assembleEnginePads(
-      ['Ask about the rain', 'Inspect the battlement'],
-      state,
-      'The sergeant waits on the battlement.',
-            'Travel toward West Wall'
-    );
-    assertClosedPad(padded);
-  });
-
-  it('empty pad uses scene-grounded fallbacks, never Travel/Leave', () => {
-    const state = travelYoYoState();
-    const padded = assembleEnginePads([], state, 'The wall looms in the rain.', '');
-    assertClosedPad(padded);
-  });
-
-  it('talk-recycle interrupt does not unshift Leave/Travel after starve', () => {
-    const state = talkRecycleStarvedState();
-    const compiled = compileChoices(
-      state,
-      [
-        'Travel toward Lowmarket',
-        'Leave through the nearest exit',
-        'Walk away with consequence',
-        'Press for leverage',
-        'Ask a direct question',
-      ],
-      undefined,
-      'Ask Wall Sergeant what they want'
-    );
-    assertClosedPad(compiled.choices);
-  });
-
   it('PYOA leave-loop does not re-birth Leave/Travel on edges or compile', () => {
     const state = leaveLoopState();
     expect(excludedPadFamilies(state).has('leave')).toBe(true);
@@ -191,11 +100,7 @@ describe('Batch 02w — closed pad universe leftover', () => {
     expect(edges.some((e) => e.kind === 'travel' || isTravelPad(e.label))).toBe(true);
   });
 
-  it('outdoorHubTravelChoices returns empty when travel is starved', () => {
-    const starved = travelYoYoState();
-    expect(excludedPadFamilies(starved).has('travel')).toBe(true);
-    expect(outdoorHubTravelChoices(starved, 2)).toEqual([]);
-
+  it('outdoorHubTravelChoices offers Travel on first departure', () => {
     const first = {
       ...firstDepartureState(),
       discoveredLocations: ['sp-hub-lowmarket', 'sp-hub-west-wall'],

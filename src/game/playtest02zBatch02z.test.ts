@@ -324,32 +324,7 @@ describe('Batch 02z — occupancy after leave', () => {
 });
 
 describe('Batch 02z — legal pad oracle', () => {
-  it('travel starved still births no Travel pad; first hub departure stays legal', () => {
-    const starved = litrpgState({
-      turn: 43,
-      log: [
-        { id: 'a', role: 'player', content: 'Travel toward Lowmarket', timestamp: 1 },
-        { id: 'b', role: 'gm', content: 'You reach Lowmarket.', timestamp: 2 },
-        { id: 'c', role: 'player', content: 'Talk to Lowmarket Fence', timestamp: 3 },
-        { id: 'd', role: 'gm', content: 'The fence waits.', timestamp: 4 },
-        { id: 'e', role: 'player', content: 'Travel toward West Wall', timestamp: 5 },
-        { id: 'f', role: 'gm', content: 'You reach West Wall.', timestamp: 6 },
-      ],
-      sceneFacts: { ...emptySceneFacts(43), present: ['Wall Sergeant'] },
-      discoveredLocations: ['sp-hub-lowmarket', 'sp-hub-west-wall'],
-    });
-    expect(excludedPadFamilies(starved).has('travel')).toBe(true);
-    const compiled = compileChoices(
-      starved,
-      ['Travel toward Lowmarket', 'Inspect the battlement', 'Ask a direct question'],
-      undefined,
-      'Travel toward West Wall'
-    );
-    // 28g — John: one hub exit chip overrides the yo-yo lock, but never back toward the yo-yo pair.
-    const travel = compiled.choices.filter((c) => isTravelPad(c));
-    expect(travel.length).toBeLessThanOrEqual(1);
-    expect(travel.some((c) => /lowmarket|west wall/i.test(c))).toBe(false);
-
+  it('first hub departure stays legal', () => {
     const first = litrpgState({
       currentLocation: 'West Wall',
       turn: 4,

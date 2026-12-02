@@ -97,15 +97,6 @@ describe('Batch 02i stamps', () => {
 });
 
 describe('Batch 02i — closed pad universe', () => {
-  it('starves travel: legalEdges do not add Leave/Travel', () => {
-    const state = travelYoYoState();
-    expect(excludedPadFamilies(state).has('travel')).toBe(true);
-    expect(excludedPadFamilies(state).has('leave')).toBe(true);
-    const edges = enumerateLegalEdges(state);
-    expect(edges.some((e) => e.kind === 'travel' || isTravelPad(e.label))).toBe(false);
-    expect(edges.some((e) => isLeaveFamilyPad(e.label))).toBe(false);
-  });
-
   it('compile + assembleEnginePads stay closed after West Wall ↔ Lowmarket', () => {
     const state = travelYoYoState();
     const compiled = compileChoices(
@@ -127,25 +118,6 @@ describe('Batch 02i — closed pad universe', () => {
       compiled.choices,
       state,
       'The sergeant waits on the battlement.',
-            'Travel toward West Wall'
-    );
-    assertClosedPad(padded);
-  });
-
-  it('empty-pad fallback is non-travel after starve', () => {
-    const state = travelYoYoState();
-    const compiled = compileChoices(
-      state,
-      ['Travel toward Lowmarket', 'Leave through the nearest exit', 'Walk away with consequence'],
-      undefined,
-      'Travel toward West Wall'
-    );
-    assertClosedPad(compiled.choices);
-
-    const padded = assembleEnginePads(
-      ['Travel toward Lowmarket', 'Travel toward West Wall', 'Leave through the nearest exit'],
-      state,
-      'Rain on the wall. The sergeant watches.',
             'Travel toward West Wall'
     );
     assertClosedPad(padded);

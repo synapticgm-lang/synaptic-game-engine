@@ -1,6 +1,5 @@
 /**
  * Batch 02h — surgical P0s from 02g-c2 Gemini + OWNER-MAP-02G-CYCLE1.
- * P0-1: travel starve at ≥2 in last 5 (West Wall ↔ Lowmarket).
  * P0-2: leave-family starve after ≥2 in last 4 (PYOA mill loop).
  * P0-3: CAST deny Fine / Don / traveler / Cup / Now / Somewhere.
  * P0-4: token-salad commit reject (Spine-free / mill-panel / litAwn).
@@ -34,43 +33,6 @@ describe('Batch 02h stamps', () => {
       versionBuild: BUILD_STAMP,
     });
     expect(STAGNATION_MID_WRITER_ENABLED).toBe(false);
-  });
-});
-
-describe('Batch 02h — P0-1: travel yo-yo starve', () => {
-  it('starves Travel toward after two travels in five picks even with talk between', () => {
-    let state = createInitialState(undefined, 'litrpg');
-    state = {
-      ...state,
-      openingEstablishment: { pending: [], answers: {}, complete: true, aloneArrival: false },
-      currentLocation: 'West Wall',
-      campaignBibleId: 'summoned-pact',
-      turn: 43,
-      log: [
-        { id: 'a', role: 'player', content: 'Travel toward Lowmarket', timestamp: 1 },
-        { id: 'b', role: 'gm', content: 'You reach Lowmarket.', timestamp: 2 },
-        { id: 'c', role: 'player', content: 'Talk to Lowmarket Fence', timestamp: 3 },
-        { id: 'd', role: 'gm', content: 'The fence waits.', timestamp: 4 },
-        { id: 'e', role: 'player', content: 'Travel toward West Wall', timestamp: 5 },
-        { id: 'f', role: 'gm', content: 'You reach West Wall.', timestamp: 6 },
-      ],
-      sceneFacts: { ...emptySceneFacts(43), present: ['Wall Sergeant'] },
-    } as GameState;
-    const compiled = compileChoices(
-      state,
-      [
-        'Travel toward Lowmarket',
-        'Walk the battlement',
-        'Talk to Wall Sergeant',
-        'Ask a direct question',
-      ],
-      undefined,
-      'Travel toward West Wall'
-    );
-    // 28g — John: one hub exit chip overrides the yo-yo lock, but never back toward the yo-yo pair.
-    const travel = compiled.choices.filter((c) => /^Travel toward/i.test(c));
-    expect(travel.length).toBeLessThanOrEqual(1);
-    expect(travel.some((c) => /lowmarket|west wall/i.test(c))).toBe(false);
   });
 });
 
