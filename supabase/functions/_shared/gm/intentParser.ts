@@ -126,6 +126,9 @@ export function playerTypedDialogue(action: string): boolean {
 /** Words that make a line talk: one family for the intent parse and the event packet's verb. */
 export const TALK_VERB = /\b(ask|tell|speak|talk|shout|yell|call out|persuade|intimidate|negotiate|greet)\b/i;
 
+/** The observe rule that is a Wait: the PC holds still, so nothing is looked over or found. */
+export const WAIT_INTENT_LABEL = 'Wait';
+
 const RULES: { kind: IntentKind; re: RegExp; label: string }[] = [
   // T10AB — bare "escape" matched "cut off Silas's escape" as player flee; require PC flee verbs.
   { kind: 'flee', re: /\b(flee|run away|retreat|back away)\b|\bi\s+escape\b|\bescape\s+(?:the|from|to|into)\b/i, label: 'Flee / disengage' },
@@ -147,7 +150,7 @@ const RULES: { kind: IntentKind; re: RegExp; label: string }[] = [
   // Brief 20 — travel / wait are plain action ids (move / observe), not free-text "other".
   // Wait only: bare "hold" must not steal "hold the door" / "hold him" into observe.
   { kind: 'move', re: /\b(go|move|walk|travel|sneak|climb|enter|leave|head|approach|edge toward)\b/i, label: 'Move' },
-  { kind: 'observe', re: /\b(wait|pause|stand\s+still)\b/i, label: 'Wait' },
+  { kind: 'observe', re: /\b(wait|pause|stand\s+still)\b/i, label: WAIT_INTENT_LABEL },
   { kind: 'rest', re: /\b(rest|sleep|camp|recover|bandage)\b/i, label: 'Rest' },
 ];
 
