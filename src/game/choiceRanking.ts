@@ -721,6 +721,37 @@ export const GATHER_WILDS_CHIP = 'Gather herbs and resources nearby';
 /** XP-D1 OPEN6 — turn in enough mats for a gather-quest objective. */
 export const HAND_OVER_MATERIALS_CHIP = 'Hand over the materials';
 
+/** Wilds pads: LitRPG + Story RPG may Gather; only LitRPG may Hunt (tabletop dnd / PYOA see neither). */
+function wildsOpen(state: GameState): boolean {
+  return state.openingEstablishment?.complete === true
+    && isOutdoorWildsPlace(state)
+    && gatherModeOk(state)
+    && !state.activeEncounter
+    && !state.activeDungeon;
+}
+
+const wildsHere = (state: GameState) => ensureGatherPouch(ensureRegionResources(ensureWilds(state)));
+
+/** OPEN5 — Hunt as a typed chip: LitRPG wilds with stock the player is paid for (OPEN7: not when all of it is gray). */
+export function huntChip(
+  state: GameState,
+): { label: string; actionId: string; kind: 'hunt'; slotCategory: 'act' } | null {
+  if (!wildsOpen(state) || !huntModeOk(state)) return null;
+  const s = wildsHere(state);
+  if (!wildsHasStock(s) || !wildsHasNonGrayStock(s)) return null;
+  return { label: HUNT_WILDS_CHIP, actionId: 'wilds:hunt', kind: 'hunt', slotCategory: 'act' };
+}
+
+/** OPEN6 — Gather as a typed chip: resource nodes in stock and a pouch that can take another material. */
+export function gatherChip(
+  state: GameState,
+): { label: string; actionId: string; kind: 'gather'; slotCategory: 'act' } | null {
+  if (!wildsOpen(state)) return null;
+  const s = wildsHere(state);
+  if (!hasNodeStock(s) || !canAddMaterials(s, 1).ok) return null;
+  return { label: GATHER_WILDS_CHIP, actionId: 'wilds:gather', kind: 'gather', slotCategory: 'act' };
+}
+
 export function isSeekFightChip(input: string): boolean {
   return actionKey(input) === actionKey(SEEK_FIGHT_CHIP);
 }
@@ -1015,26 +1046,15 @@ export function rankChoices(state: GameState, choices: string[]): { choices: str
   // H3 / John 27 Nov: when hurt (or after hunt defeat), Hunt/Seek stay legal and rank lower; Rest injects high.
   // OPEN7 — do not push Hunt when every live slot is gray to the player.
   {
-    const openingDone = state.openingEstablishment?.complete === true;
-    const outdoor = isOutdoorWildsPlace(state);
     const deathCd =
       typeof state.wildsHuntDeathCooldownUntilTurn === 'number'
       && (state.turn ?? 0) < state.wildsHuntDeathCooldownUntilTurn;
     const hurt =
       isHurtHp(state.character?.hp ?? 0, state.character?.maxHp ?? 0) || deathCd;
-    // Wilds pads: LitRPG + Story RPG may Gather; only LitRPG may Hunt (tabletop dnd / PYOA see neither).
-    const canWilds =
-      openingDone
-      && outdoor
-      && gatherModeOk(state)
-      && !state.activeEncounter
-      && !state.activeDungeon;
-    const canHunt = canWilds && huntModeOk(state);
-    let huntReady = false;
-    if (canWilds) {
-      let s = ensureGatherPouch(ensureRegionResources(ensureWilds(state)));
+    if (wildsOpen(state)) {
+      const s = wildsHere(state);
       const hasPayStock = wildsHasNonGrayStock(s);
-      huntReady = canHunt && wildsHasStock(s) && hasPayStock;
+      const huntReady = huntChip(state) !== null;
       if (hurt) {
         // Recovery chips: Rest / Make camp / Walk back — Hunt/Seek stay, ranked lower in chipProgressScore.
         // Gather only when safe (no live guard stock — ambush risk). Keep Gather when clear.
@@ -1104,9 +1124,7 @@ export function rankChoices(state: GameState, choices: string[]): { choices: str
       // Gather when the region has resource nodes in stock.
       // OPEN6/OPEN7 — do not offer Gather when the pouch cannot take another material (pad would only fail).
       // OPEN9 — pin Gather near the front (after Rest / quest / Check System) so it beats aimless Walk.
-      const hasNodes = hasNodeStock(s);
-      const pouchCanTake = canAddMaterials(s, 1).ok;
-      if (hasNodes && outdoor && pouchCanTake && !list.some((c) => isGatherChip(c))) {
+      if (gatherChip(state) && !list.some((c) => isGatherChip(c))) {
         const gatherSlot = list.findIndex(
           (c) =>
             (isFillerNoProgressChip(c) || /^walk on\b/i.test(c))

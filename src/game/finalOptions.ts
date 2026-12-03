@@ -6,7 +6,7 @@
  */
 import type { AttributeKey, EngineMode, GameState } from './types';
 import { allocateAffordanceSlots, collectSceneAffordances, isFreeInputChip } from './sceneAffordances';
-import { chipProgressScore, seekFightChip, seekFightIsWayOn, stepChip } from './choiceRanking';
+import { chipProgressScore, gatherChip, huntChip, seekFightChip, seekFightIsWayOn, stepChip } from './choiceRanking';
 import { placeIdForStep } from './questRoutes';
 import { rewardBoxPad } from './rules/achievements';
 import { STAT_SYSTEM_CHOICE_CHIP, statChip, statPointPad } from './rules/abilityPoints';
@@ -212,6 +212,11 @@ export function finalSceneOptionChips(
   for (const c of spine) remember(c);
   const seekFight = seekFightChip(state);
   if (seekFight) remember(seekFight);
+  // OPEN5/OPEN6: Hunt and Gather reach the bar only where rankChoices placed them; these are their ids.
+  const hunt = huntChip(state);
+  if (hunt) remember(hunt);
+  const gather = gatherChip(state);
+  if (gather) remember(gather);
 
   const pushChip = (chip: ScenePadChip | null | undefined, requireLegal: boolean) => {
     if (!chip?.label || !chip.actionId) return;
