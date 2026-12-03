@@ -61,22 +61,22 @@ const ENUM: LedgerRef[] = [
 const packet = { refEnum: ENUM } as unknown as CompletedEventPacket;
 
 describe('s73 — speech line shape', () => {
-  it('parse reads the wrapped, escaped line into plain words and the speaker ref', () => {
+  it('parse reads the wrapped, escaped line into the spoken words, the speaker ref, and the writer\'s own line', () => {
     const beat = parseTokenBeat(T12_RAW)!;
     const speech = beat.lines.filter((l) => l.fn === 'speech');
     expect(speech).toEqual([
-      { fn: 'speech', text: BACK, speaker_tok: 't2', spoken: true },
-      { fn: 'speech', text: WANT, speaker_tok: 't2', spoken: true },
+      { fn: 'speech', text: BACK, speaker_tok: 't2', spoken: true, written: `@t2 said, "${BACK}"` },
+      { fn: 'speech', text: WANT, speaker_tok: 't2', spoken: true, written: `@t2 said, "${WANT}"` },
     ]);
   });
 
-  it('speech paints once as the typed words — no code-added said-tag', () => {
+  it('speech paints once as the writer wrote it — the writer\'s own tag and marks, none added by code', () => {
     const out = acceptTokenOrLedgerStory(T12_RAW, base(), packet);
     expect(out.path).toBe('json');
     expect(out.prose).not.toContain('\\');
-    expect(out.prose).toContain(BACK);
-    expect(out.prose).toContain(WANT);
-    expect(out.prose).not.toMatch(/Osric Coyne said,/);
+    expect(out.prose).toContain(`Osric Coyne said, "${BACK}"`);
+    expect(out.prose).toContain(`Osric Coyne said, "${WANT}"`);
+    expect(out.prose.match(/Osric Coyne said,/g)).toHaveLength(2);
     expect(out.speech).toEqual([
       { speakerId: 'extra:osric-coyne', speaker: 'Osric Coyne', words: BACK },
       { speakerId: 'extra:osric-coyne', speaker: 'Osric Coyne', words: WANT },

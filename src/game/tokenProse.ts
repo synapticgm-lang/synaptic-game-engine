@@ -205,8 +205,8 @@ function readSpeechLine(line: TokenLine, refs: TokenUseRef[]): TokenLine {
     : null;
   let words: string;
   let bare = false;
-  // The writer's own tag with narration past a said-verb and adverb is a whole sentence, kept to paint as written.
-  const written = quoted.length && tagTok === speaker && outside.split(' ').filter((w) => w.length > 2 && !w.includes('@')).length > 2;
+  // Quote marks on the line are the writer's own: the line paints as written, marks and tag included.
+  const written = quoted.length > 0;
   if (quoted.length) {
     words = quoted.map((q, i) => (i < quoted.length - 1 ? q.replace(/,$/, '.') : q)).join(' ');
   } else if (tagged) {
