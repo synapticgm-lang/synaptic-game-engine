@@ -3,7 +3,7 @@ import { renderRepairRequest, type GmRepairPayload } from './gmSideRequests';
 import { openingCastFacts } from './npcSheet';
 import type { GameState } from './types';
 import { searchFoundOf, type FactSheet } from './factSheet';
-import { givePcTheirQuote, stripUnauthorizedNpcSpeech, type PlayerIntent, type PresentSpeaker } from './intentParser';
+import { givePcTheirQuote, stripUnauthorizedNpcSpeech, typedQuoteSpeaker, type PlayerIntent, type PresentSpeaker } from './intentParser';
 import type { CompletedEventPacket, TokenUseRef } from './completedEventPacket';
 import {
   isAlreadyShownStoryReprint,
@@ -14,7 +14,7 @@ import {
   verbFromActionId,
   type LedgerRef,
 } from './completedEventPacket';
-import { acceptTokenOrLedgerStory, alreadySaidLines, isCompleteStoryPage, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, type DroppedLine, type SpokenLine, type TokenAcceptPath } from './tokenProse';
+import { acceptTokenOrLedgerStory, alreadySaidLines, isCompleteStoryPage, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
 import { mintQuoteId } from './sceneBlock';
 import { polishMentions } from './mentionVariety';
 import { isTalkTurn, unresolvedActionReason } from './actionResolution';
@@ -71,6 +71,8 @@ export type WriterDraft = {
   refs?: TokenUseRef[];
   /** Token JSON drafts only: the accepted speech lines. */
   speech?: SpokenLine[];
+  /** Token JSON drafts only: each quote whose speaker the writer typed. */
+  quotes?: TypedQuote[];
   /** Lines the token line gate dropped; they go into the turn's one repair request. */
   dropped?: DroppedLine[];
   /** Typed side-job proposals from the writer contract (never the main quest). */
@@ -133,7 +135,7 @@ export function renderWriterDraft(raw: string, state: GameState, packet?: Comple
   if (proseBreaksWriterContract(prose)) {
     return { prose: '', path: accepted.path };
   }
-  const { refs, speech, dropped } = accepted;
+  const { refs, speech, quotes, dropped } = accepted;
   const stamped = stampSpeechQuoteIds(speech, state.turn ?? 0);
   const proposals = contract.proposals;
   return {
@@ -141,6 +143,7 @@ export function renderWriterDraft(raw: string, state: GameState, packet?: Comple
     path: accepted.path,
     refs,
     ...(stamped ? { speech: stamped } : {}),
+    ...(quotes?.length ? { quotes } : {}),
     ...(dropped ? { dropped } : {}),
     ...(proposals?.length ? { proposals } : {}),
   };
@@ -345,7 +348,7 @@ export function runWriterTurn(opts: {
   const problems = writerDraftProblems(first.prose, check);
   if (!first.prose) return { ...first, outcome: 'empty', problems, remaining: problems, firstDraft: '' };
   // Brief 06: speech is the typed beat only — do not append canned said-lines.
-  const finished = finishCommittedProse(first.prose, check, packet);
+  const finished = finishCommittedProse(first.prose, check, packet, first.quotes);
   // T10RC8 — seat-list final page; Absent-speaker lines never ship.
   // OPEN7B — strip act-echo openings before accept (product fix; gate stays strict).
   // OPEN8 — crowd/role Talk must show an answer or acknowledged absence.
@@ -1136,7 +1139,12 @@ export function healDanglingQuoteOpen(prose: string): string {
     .trim();
 }
 
-export function normalizeCommittedProse(prose: string, check: DraftCheck, packet?: CompletedEventPacket): string {
+export function normalizeCommittedProse(
+  prose: string,
+  check: DraftCheck,
+  packet?: CompletedEventPacket,
+  quotes: TypedQuote[] = []
+): string {
   let next = prose ?? '';
   if (!next.trim()) return next;
   const refs = refEnumOf(check.state, packet);
@@ -1148,6 +1156,7 @@ export function normalizeCommittedProse(prose: string, check: DraftCheck, packet
     pc,
     check.engineFact,
     presentSpeakersForStrip(check.state),
+    quotes,
   );
   if (!playerAsksRepeat(check.playerInput) && !/<[^>]+>/.test(next)) {
     const isEvent = thisTurnsEventCheck(check, refs);
@@ -1175,6 +1184,8 @@ export function normalizeCommittedProse(prose: string, check: DraftCheck, packet
       isThisTurnsEvent: isEvent,
       fightSettled,
       minKeep: 1,
+      // Runs after stripUnauthorizedNpcSpeech, which already dropped typed quotes from absent speakers.
+      isTypedSpeech: (quoted) => !!typedQuoteSpeaker(quotes, quoted),
     }).text;
   }
   // T10O — stray period after a quote that already closed on ?/!/… (`?"."`).
@@ -1192,8 +1203,13 @@ export function normalizeCommittedProse(prose: string, check: DraftCheck, packet
   return polishMentions(next, refs, check.state);
 }
 /** Drop already-told sentences (keep ≥2) and name full labels once. */
-export function finishCommittedProse(prose: string, check: DraftCheck, packet?: CompletedEventPacket): string {
-  return normalizeCommittedProse(prose, check, packet);
+export function finishCommittedProse(
+  prose: string,
+  check: DraftCheck,
+  packet?: CompletedEventPacket,
+  quotes: TypedQuote[] = []
+): string {
+  return normalizeCommittedProse(prose, check, packet, quotes);
 }
 /** Keep sentences that tell this turn's own move or the PC doing the chosen action. */
 export function thisTurnsEventCheck(

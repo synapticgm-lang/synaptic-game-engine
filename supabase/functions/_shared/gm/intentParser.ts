@@ -727,6 +727,20 @@ function normalizePresentSpeakers(present: Array<string | PresentSpeaker>): Pres
   return out;
 }
 
+function foldQuote(s: string): string {
+  return s.replace(/["“”]/g, '').replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/** The speaker the writer typed (token line speaker_tok) for these quoted words, if they are part of a typed quote. */
+export function typedQuoteSpeaker(
+  typed: ReadonlyArray<{ speaker: string; quote: string }>,
+  words: string,
+): string | undefined {
+  const fold = foldQuote(words);
+  if (!fold) return undefined;
+  return typed.find((t) => foldQuote(t.quote).includes(fold))?.speaker;
+}
+
 /**
  * Drop NPC-attributed lines whose speaker id is not seated (or not the open reaction slot).
  * Brief 26: no word-overlap / chip-echo phrase filter — speaker id decides.
@@ -739,9 +753,12 @@ export function stripUnauthorizedNpcSpeech(
   engineFact?: string,
   /** People actually in the scene (name and/or speaker id). */
   present: Array<string | PresentSpeaker> = [],
+  /** Quotes whose speaker the writer typed (token line speaker_tok): those words are judged by that speaker, not a tag word. */
+  typed: ReadonlyArray<{ speaker: string; quote: string }> = [],
 ): string {
   const text = (prose ?? '').replace(/\s+/g, ' ').trim();
   if (!text) return prose ?? '';
+  const typedSpeakerOf = (words: string) => typedQuoteSpeaker(typed, words);
   const seated = normalizePresentSpeakers(present);
   const presentFold = seated.map((p) => foldSpeech(p.name)).filter((p) => p.length >= 3);
   const presentIds = new Set(seated.map((p) => p.id.toLowerCase()).filter(Boolean));
@@ -804,11 +821,11 @@ export function stripUnauthorizedNpcSpeech(
   };
 
   let next = text;
-  next = next.replace(NPC_SAID_QUOTE, (full, speaker: string) =>
-    drop(speaker) ? '' : full,
+  next = next.replace(NPC_SAID_QUOTE, (full, speaker: string, _v: string, _s: string, _o: string, quote: string) =>
+    drop(typedSpeakerOf(quote) ?? speaker) ? '' : full,
   );
-  next = next.replace(TRAILING_SAID_QUOTE, (full, _o: string, _quote: string, _c: string, speaker: string) =>
-    drop(speaker) ? '' : full,
+  next = next.replace(TRAILING_SAID_QUOTE, (full, _o: string, quote: string, _c: string, speaker: string) =>
+    drop(typedSpeakerOf(quote) ?? speaker) ? '' : full,
   );
   // T10O — after a quote is stripped, collapse double stops and drop empty speech shells
   // ("Jax … spoke.." / "said what they had come to say" with no remaining quote).
@@ -820,7 +837,10 @@ export function stripUnauthorizedNpcSpeech(
     if (!s) continue;
     // T10P — invented PC dialogue drops when the player typed no quotes: PC-tagged lines,
     // and orphan quote-led sentences (continuation of invented PC talk).
-    if (!pcSaid && /["“]/.test(s)) {
+    // A quote-led sentence cut from a typed quote ("…before. Most of them…") is still that speaker's words.
+    const quoted = /["“]/.test(s) ? s.slice(s.search(/["“]/) + 1).split(/["”]/)[0]! : '';
+    const typedOwner = typedSpeakerOf(quoted);
+    if (!pcSaid && /["“]/.test(s) && !(typedOwner && !isPcSpeaker(typedOwner, pcFirst))) {
       let invented = false;
       for (const m of s.matchAll(NPC_SAID_QUOTE)) {
         if (isPcSpeaker(m[1] ?? '', pcFirst)) invented = true;

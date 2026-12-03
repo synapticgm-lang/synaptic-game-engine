@@ -1429,13 +1429,38 @@ export function paintTokensOrDrop(text: string, display: (tok: string) => string
   for (const label of paintedLabels) next = collapseEchoedLabel(next, label);
   return tidy(next);
 }
-/** The accepted speech lines of a beat: the declared speaker's ledger row and the words, tokens painted. */
-export function spokenLinesOf(beat: TokenBeat, enumRefs: LedgerRef[]): SpokenLine[] {
-  const rowOf = (tok: string) => {
+function beatRowOf(beat: TokenBeat, enumRefs: LedgerRef[]): (tok: string) => LedgerRef | undefined {
+  return (tok: string) => {
     const t = tok.replace(/^@/, '').toLowerCase();
     const ref = beat.refs.find((r) => r.tok.replace(/^@/, '').toLowerCase() === t);
     return ref ? findEnum(enumRefs, ref.tok, ref.id) : findEnum(enumRefs, t);
   };
+}
+/** A quoted span on an accepted line whose speaker_tok the writer typed, and that speaker's ledger row. */
+export interface TypedQuote {
+  speakerId: string;
+  speaker: string;
+  quote: string;
+}
+/** Every quote on an accepted line with a typed speaker_tok, whatever the line's fn, tokens painted. */
+export function typedQuotesOf(beat: TokenBeat, enumRefs: LedgerRef[]): TypedQuote[] {
+  const rowOf = beatRowOf(beat, enumRefs);
+  const out: TypedQuote[] = [];
+  for (const line of beat.lines) {
+    if (!line.speaker_tok) continue;
+    const row = rowOf(line.speaker_tok);
+    if (!row?.display) continue;
+    const painted = (line.written ?? line.text).replace(/@t(\d+)\b/gi, (_m, n: string) => rowOf(`t${n}`)?.display ?? '');
+    for (const m of painted.matchAll(QUOTED_RE)) {
+      const quote = tidy(m[1] ?? '');
+      if (quote) out.push({ speakerId: row.id, speaker: row.display, quote });
+    }
+  }
+  return out;
+}
+/** The accepted speech lines of a beat: the declared speaker's ledger row and the words, tokens painted. */
+export function spokenLinesOf(beat: TokenBeat, enumRefs: LedgerRef[]): SpokenLine[] {
+  const rowOf = beatRowOf(beat, enumRefs);
   const out: SpokenLine[] = [];
   for (const line of beat.lines) {
     if (!line.spoken || !line.speaker_tok) continue;
@@ -1485,6 +1510,8 @@ export function acceptTokenOrLedgerStory(
   refs?: TokenUseRef[];
   /** Token JSON paths only: the accepted speech lines (empty when nobody spoke). */
   speech?: SpokenLine[];
+  /** Token JSON paths only: each quote on an accepted line with a typed speaker_tok. */
+  quotes?: TypedQuote[];
   /** json-partial only: each line the gate dropped, painted, with its reason and the kept line it followed. */
   dropped?: DroppedLine[];
   usedLastResort: boolean;
@@ -1514,6 +1541,7 @@ export function acceptTokenOrLedgerStory(
           notes: ['token-json'],
           refs: beat.refs,
           speech: spokenLinesOf(beat, enumRefs),
+          quotes: typedQuotesOf(beat, enumRefs),
           usedLastResort: false,
         };
       }
@@ -1571,6 +1599,7 @@ export function acceptTokenOrLedgerStory(
         notes: ['token-partial'],
         refs: bestPartial.beat.refs,
         speech: spokenLinesOf(bestPartial.beat, enumRefs),
+        quotes: typedQuotesOf(bestPartial.beat, enumRefs),
         ...(dropped.length ? { dropped } : {}),
         usedLastResort: false,
       };
