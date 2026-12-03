@@ -73,6 +73,14 @@ const RPG_T1_PACKET = [
 const RPG_T1_BODY = '{"lines":[{"fn":"action","speaker_tok":null,"text":"Jax stood inside the Salt Road Waystation and chose what kind of person to be. The choice settled on them like a coat, and it had a name: acolyte of a faith they had carried a long way from home."},{"fn":"react","speaker_tok":"t6","text":"@t6 said nothing. She looked at Jax across the waystation floor and waited, one hand loose at her side."},{"fn":"hook","speaker_tok":null,"text":"On the bench between them sat a small cloth-wrapped package. Near the door, the road outside was quiet, and the sign toward @t1 still pointed north."}],"newPlaces":[] , "proposals":[] , "refs":[{"id":"place:safehouse-alley","tok":"t2","use":"place"},{"id":"here","tok":"t5","use":"place"},{"id":"cast:vessa","tok":"t6","use":"actor"}]}';
 const RPG_T1_REPAIR = "Jax lingered in the shadowed mouth of the alley behind the Salt Road Waystation, weighing what kind of person to be.\nthe waystation's rear door stood barred, and the sign toward Consul Caravan Camp still pointed north.";
 
+/** 80-real-prose-walk-default.md litrpg (56000) turn 1 REF ENUM + Call 1 raw body: its hook puts the single bell on the page. */
+const LIT_T1_PACKET = [
+  't1  place:cathedral-close  place  "Cathedral Close"',
+  't2  here  place  "the back streets"',
+  't3  kit:the-clothes-you-had-on-when-the-light-to  kit  "clothes"',
+].join('\n');
+const LIT_T1_BODY = '{"lines":[{"fn":"place","speaker_tok":null,"text":"The stone outline of a building that is gone sat behind Jax on the back streets. The paving was cracked and pale, and weeds pushed up between the stones."},{"fn":"action","speaker_tok":null,"text":"Jax set out for @t1. They walked the wet stones with bare feet and kept their hands empty at their sides."},{"fn":"react","speaker_tok":null,"text":"The streets gave back only the sound of their own steps. A shutter knocked against a wall somewhere above, once, then quit."},{"fn":"hook","speaker_tok":null,"text":"Ahead, past the last of the low rooftops, one tall wall stood straight up against the sky and a single bell hung still in its open arch."}],"newPlaces":[],"proposals":[] ,"refs":[{"id":"place:cathedral-close","tok":"t1","use":"place"},{"id":"here","tok":"t2","use":"place"},{"id":"kit:the-clothes-you-had-on-when-the-light-to","tok":"t3","use":"worn"}]}';
+
 /** 80-real-prose-walk-default.md litrpg (56000) turn 2 REF ENUM. */
 const LIT_T2_PACKET = [
   't1  place:cathedral-close  place  "Cathedral Close"',
@@ -126,11 +134,15 @@ describe('brief 81 fault B — a place named on a no-move beat is a mention, not
       engineMode: 'litrpg',
     });
     let state = stampOpening(raw);
+    writerQueue.text = LIT_T1_BODY;
+    writerQueue.recordedPacket = LIT_T1_PACKET;
     state = await resolveTurnHeadless(state, settings, chipLabel(state, (id) => id === 'exit:sp-hub-cathedral-close:travel'), { dryRun: false });
     writerQueue.text = LIT_T2_BODY;
     writerQueue.recordedPacket = LIT_T2_PACKET;
     writerQueue.repairText = LIT_T2_REPAIR;
     state = await resolveTurnHeadless(state, settings, chipLabel(state, (id) => id === 'INTENT_STATUS'), { dryRun: false });
+    const t2Packet = writerQueue.payloads.find((p) => /^NOW:\s*T2\b/m.test(p)) ?? '';
+    expect(t2Packet, 'fixture setup: the T1 bell is a committed REF ENUM row on T2, as in the real run').toMatch(/prop:single-bell\s+prop\s+"single bell"/);
     const page = lastGmPage(state);
     expect(page, page).toContain('the great shape of Cathedral Close stood with a single bell');
   }, 120_000);
