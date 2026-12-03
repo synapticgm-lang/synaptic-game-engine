@@ -5,10 +5,21 @@
  *   "That's a good find. Any idea who left it here?" (no quote marks, no speaker).
  * - T5 Turn back: `"You want the caravan," Vessa said. "I could tell you …"` printed as
  *   "You want the caravan. I could tell you what the wagons look like."
+ * Brief 84 P2 — 83 real RPG-only 56001 T2 Search (`83-real-prose-walk-rpg.md`): the whole line was one quote,
+ *   `"That's been under there a while. … Your call."`, and printed with no marks.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { ORIGIN_QUICK_START_CHIP } from '../../game/rules/rpgOrigin';
-import { baseSettings, chip, installNodeShims, lastGmPage, newRpg56001, playRecorded, type RecordedTurn } from './rpg56001Walk83v';
+import {
+  baseSettings,
+  chip,
+  installNodeShims,
+  lastGmPage,
+  newRpg56001,
+  playRecorded,
+  RPG_56001_83RPG,
+  type RecordedTurn,
+} from './rpg56001Walk83v';
 
 vi.mock('../../game/aiService', async (orig) => (await import('./writerQueue')).mockAiService(await orig()));
 
@@ -70,5 +81,10 @@ describe('brief 83 N1 — typed speech keeps its quote marks and its tag', () =>
   it('must-fail-first: 82 RPG-only T5 prints "You want the caravan," in quote marks', async () => {
     const page = lastGmPage(await playRecorded(newRpg56001(), baseSettings(), [T1, T2, T3, T4, T5]));
     expect(page, page).toContain('"You want the caravan,"');
+  }, 120_000);
+
+  it('must-fail-first: 83 RPG-only T2 whole-line quote keeps its opening mark', async () => {
+    const page = lastGmPage(await playRecorded(newRpg56001(), baseSettings(), [RPG_56001_83RPG.t1, RPG_56001_83RPG.t2]));
+    expect(page, page).toContain('"That\'s been under there a while.');
   }, 120_000);
 });

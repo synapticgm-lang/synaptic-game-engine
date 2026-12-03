@@ -16,7 +16,7 @@ import {
   newLitrpg56000,
   newRpg56001,
   playRecorded,
-  RPG_56001_83V,
+  RPG_56001_83RPG,
   type RecordedTurn,
 } from './rpg56001Walk83v';
 
@@ -70,27 +70,6 @@ const ALL_84V: RecordedTurn[] = [
   },
 ];
 
-/** 83-real-prose-walk-rpg.md rpg turns 1–2: Call 1 raw body, Call 2 (repair) raw body. */
-const RPG_83: RecordedTurn[] = [
-  {
-    pick: RPG_56001_83V.t1.pick,
-    packet: RPG_56001_83V.t1.packet,
-    body: String.raw`{"lines":[{"fn":"action","speaker_tok":null,"text":"Jax held the Crew Token flat in one bare hand over the scarred counter and set it down between them. The token was the little iron swoop-and-anchor the temple kitchen staff gave runners who carried messages between the docks. It lay there on the wood, dark and simple. Jax kept both hands in view on the counter, the way the temple had taught them to move through other people's rooms: slowly, and without surprising anyone."},{"fn":"react","speaker_tok":null,"text":"@t6 looked at the token, then at Jax, and did not touch it. Her shoulders stayed tight under her coat. She said nothing, so the quiet of @t5 grew longer than it needed to be, and the lamp above the counter buzzed on its hook."},{"fn":"hook","speaker_tok":null,"text":"@t6 drew her hand back inside her sleeve and left the token where Jax had set it, eyes now fixed on the road-side door behind Jax as if she were counting who else might walk in before she spoke."}] , "newPlaces": [] , "proposals": [] , "refs": [{"id":"place:safehouse-alley","tok":"t2","use":"place"},{"id":"place:bribe-market","tok":"t4","use":"place"},{"id":"here","tok":"t5","use":"place"},{"id":"cast:vessa","tok":"t6","use":"actor"}]}`,
-    repair:
-      'Jax held the Crew Token flat in one bare hand over the scarred counter, the same hand that had once poured temple offerings, and set it down between them.',
-  },
-  {
-    pick: RPG_56001_83V.t2.pick,
-    packet: RPG_56001_83V.t2.packet,
-    body: String.raw`{"lines":[{"fn":"action","speaker_tok":null,"text":"Jax ran their hands along the underside of the bench near the back wall, and their fingers closed on a leather strap. A Longsword was tucked there, blade wrapped in cloth, hilt worn smooth by someone's grip."},{"fn":"react","speaker_tok":null,"text":"@t6 watched from a few steps away. Vessa stayed where she was, arms crossed tight."},{"fn":"speech","speaker_tok":"t6","text":"\"That's been under there a while. Whoever left it isn't missing it yet. It's yours to carry — or to trade. Your call.\""},{"fn":"hook","speaker_tok":null,"text":"Rain ticked against @t5's shutter boards, and beyond the door the @t4 road stayed gray and empty toward @t1."}],"newPlaces":[],
-"proposals":[{"strategy":"investigate","summary":"Trace who left the Longsword tucked under the waystation bench and what it has to do with the caravan.","techLevel":0,"title":"The Hidden Blade"}],
-"refs":[{"id":"cast:vessa","tok":"t6","use":"actor"},
-{"id":"here","tok":"t5","use":"place"},
-{"id":"place:consul-caravan-camp","tok":"t1","use":"place"},
-{"id":"place:bribe-market","tok":"t4","use":"place"}]}`,
-    repair: 'Beyond the door the Bribe Market road stayed gray and empty, and Jax did not step onto it.',
-  },
-];
 
 describe('brief 84 P1 — a no-move beat keeps its action line and its hook', () => {
   beforeAll(() => {
@@ -111,7 +90,7 @@ describe('brief 84 P1 — a no-move beat keeps its action line and its hook', ()
   }, 180_000);
 
   it('must-fail-first: 83 RPG 56001 T2 Search keeps the hook past the place name', async () => {
-    const state = await playRecorded(newRpg56001(), baseSettings(), RPG_83);
+    const state = await playRecorded(newRpg56001(), baseSettings(), [RPG_56001_83RPG.t1, RPG_56001_83RPG.t2]);
     const page = lastGmPage(state);
     expect(page, page).toContain('beyond the door');
   }, 180_000);
