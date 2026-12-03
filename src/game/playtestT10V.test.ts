@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
 import type { GameState } from './types';
 import { isTalkTurn } from './actionResolution';
-import { isLedgerReadAction } from './completedEventPacket';
+import { buildCompletedEventPacket, formatWriterFacingEvent, isLedgerReadAction } from './completedEventPacket';
 import {
   parsePlayerSteps,
   sheetContextFromState,
@@ -156,9 +156,10 @@ describe('T10V typed ask answers + System ping', () => {
     expect(isLedgerReadAction('Ping the System for bearings')).toBe(true);
     const state = hall({ turn: 6 });
     const typed = resolveTypedFreeText(state, 'Ping the System for bearings');
-    expect(typed.engineResult).toMatch(/Changed since|First read|Nothing changed/i);
-    expect(typed.engineResult).not.toMatch(/System readout:|Name:|Mark:/i);
-    expect(typed.engineResult).not.toMatch(/Must narrate: Ping the System/i);
+    // Brief 82 R3: the change reaches the writer once, on the packet's chrome line; ENGINE RESULT carries no receipt.
+    expect(typed.engineResult).toBe('');
+    const facing = formatWriterFacingEvent(buildCompletedEventPacket(state, 'Ping the System for bearings'));
+    expect(facing).toMatch(/\(game chrome[^\n]*\): (?:Changed since|First read|Nothing changed)/i);
   });
 
   it('speechAddressCue: sole bystanders get no reaction slot', () => {

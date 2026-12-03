@@ -544,8 +544,9 @@ export function resolveTypedFreeText(state: GameState, input: string): TypedFree
   const hostile = hostileParleyContext(live);
 
   // T10V — System ping / panel read: the engine's plate answers (location, mark, quest track).
-  // Free text is never rejected; the readout is code-owned (systemWindow), never a sheet dump
-  // into ENGINE RESULT (writers pasted Name: —; 1;: incomplete into prose).
+  // Free text is never rejected; the readout is code-owned (systemWindow) and reaches the writer only
+  // on the packet's chrome line (ledgerChanges). ENGINE RESULT carries none of it: a repair handed the
+  // readout as its engine fact pasted the receipt into prose.
   if (isLedgerReadAction(raw) && ledgerSheetLine(live)) {
     const changes = ledgerReadChanges(live);
     const fact = ledgerChangeFact(changes);
@@ -559,7 +560,7 @@ export function resolveTypedFreeText(state: GameState, input: string): TypedFree
     return {
       receipts: [`done: system readout`],
       facts: [fact],
-      engineResult: fact,
+      engineResult: '',
       intentRead,
       stepResults: [one],
       lastAddressee,
