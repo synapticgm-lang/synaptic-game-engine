@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
-import { SEEK_FIGHT_CHIP, recordCirclingTurn } from './choiceRanking';
+import { HUNT_WILDS_CHIP, SEEK_FIGHT_CHIP, recordCirclingTurn } from './choiceRanking';
 import { commitOfferedTurn } from './playTranscript';
 import { hubsForBibleId } from './outdoorHubs';
 import type { GameState } from './types';
@@ -30,7 +30,27 @@ function everyHubVisited(): GameState {
   return { ...s, turn: 4 + hubs.length, currentLocation: hubs[hubs.length - 1]!.name };
 }
 
+/** OPEN5: LitRPG, opening done, out in the Blackspine Treeline wilds. */
+function inTheWilds(): GameState {
+  const s = createInitialState(undefined, 'litrpg') as GameState;
+  return {
+    ...s,
+    engineMode: 'litrpg',
+    seed: 'q82-wilds',
+    currentLocation: 'Blackspine Treeline',
+    activeEncounter: null,
+    journey: null,
+    character: { ...s.character, level: 3 },
+    openingEstablishment: { ...(s.openingEstablishment as object), complete: true } as GameState['openingEstablishment'],
+  };
+}
+
 describe('82 D — wilds verbs reach the bar typed', () => {
+  it('Hunt: in the wilds the committed bar carries Hunt the wildlife nearby as wilds:hunt', () => {
+    const chip = bar(inTheWilds()).find((c) => c.label === HUNT_WILDS_CHIP);
+    expect(chip?.actionId).toBe('wilds:hunt');
+  });
+
   it('Seek Fight: every hub visited, the committed bar carries Look for a fight as wilds:seek-fight', () => {
     const chip = bar(everyHubVisited()).find((c) => c.label === SEEK_FIGHT_CHIP);
     expect(chip?.actionId).toBe('wilds:seek-fight');
