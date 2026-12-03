@@ -770,21 +770,6 @@ export async function applyFactGate(args: {
 
   const spans: FactSpan[] = pieces.map((piece, i) => judge(piece.text, `s${i + 1}`));
 
-  // Orphan faults (bound id wrong but display not found in a span): attach to the first narration span.
-  const located = new Set(
-    faults
-      .filter((f) => spans.some((s) => spanHitsDisplay(s.text, f.display) || spanHitsDisplay(s.text, f.ref.tok)))
-      .map((f) => f.reason),
-  );
-  for (const fault of faults) {
-    if (located.has(fault.reason)) continue;
-    const host = spans.find((s) => !s.speech && !s.writing) ?? spans[0];
-    if (!host || host.verdict === 'new/wrong') continue;
-    host.verdict = 'new/wrong';
-    host.reason = fault.reason;
-    host.route = 'new/wrong';
-  }
-
   const objectNotes: FactObjectNote[] = [];
   const factOn = (args.factCheckEnabled ?? isFactCheckEnabled()) && !!args.factCheck;
   // Ids already decided every span. The batched checker runs only on explicit candidates
