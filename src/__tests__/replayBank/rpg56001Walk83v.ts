@@ -129,3 +129,46 @@ export const RPG_56001_83V: Record<'t1' | 't2' | 't3' | 't4', RecordedTurn> = {
     repair: 'Jax kept still and listened.\nJax could see the tents of Consul Caravan Camp rising against the sky far down the road,',
   },
 };
+
+/** 82 real all-mode LitRPG summoned-pact 56000 T1–T4 (`82-real-prose-walk.md`). */
+const LITRPG_ROAD_PACKET = [
+  't1  place:cathedral-close  place  "Cathedral Close"',
+  't2  here  place  "the back streets"',
+  't3  kit:the-clothes-you-had-on-when-the-light-to  kit  "clothes"',
+].join('\n');
+const LITRPG_CLOSE_PACKET = [
+  't1  place:contract-hall  place  "Contract Hall"',
+  't2  place:lowmarket  place  "Lowmarket"',
+  't3  place:west-wall  place  "West Wall"',
+  't4  place:cathedral-undercroft  place  "Cathedral Undercroft"',
+  't5  here  place  "Cathedral Close"',
+  't6  kit:the-clothes-you-had-on-when-the-light-to  kit  "clothes"',
+].join('\n');
+
+export function newLitrpg56000(): GameState {
+  return newWalkGame('summoned-pact', 56000, 'litrpg');
+}
+
+export const LITRPG_56000_82: Record<'t1' | 't2' | 't3' | 't4', RecordedTurn> = {
+  t1: {
+    pick: (s) => chip(s, 'Travel toward Cathedral Close'),
+    packet: LITRPG_ROAD_PACKET,
+    body: '{"lines":[{"fn":"action","speaker_tok":null,"text":"The Summons\' Price kept walking."},{"fn":"action","speaker_tok":null,"text":"@t5 followed the @t3, because the pact had to."}],"newPlaces":[],"proposals":[],"refs":[{"id":"place:cathedral-close","tok":"t1","use":"place"},{"id":"here","tok":"t2","use":"place"},{"id":"kit:the-clothes-you-had-on-when-the-light-to","tok":"t3","use":"worn"},{"id":"place:cathedral-close","tok":"t1","use":"actor"},{"id":"place:cathedral-close","tok":"t1","use":"place"}]}',
+  },
+  t2: {
+    pick: (s) => chip(s, 'Reach into the pocket'),
+    packet: LITRPG_ROAD_PACKET,
+    body: '{"lines":[{"fn":"action","speaker_tok":null,"text":"Jax\'s fingers went into the cloth at their hip, and the pocket gave back the same pale shape it always did — a screen no bigger than a palm, floating where no screen hung on any line. It showed Jax exactly what Jax already carried: their name, their bare hands, the clothes from the night the light took them off Earth, and not one coin."},{"fn":"react","speaker_tok":null,"text":"Nothing had filled the space since the last look. The pocket sat open and empty, and Jax could store a thing or take a thing out, but there was nothing in it to take."},{"fn":"hook","speaker_tok":null,"text":"Ahead of Jax the back street ran on, past the stone outline of the building that was gone, toward the rising shape of Cathedral Close and the bells low over it, and the pact still waited to be signed."}],"newPlaces":[] ,"proposals":[] ,"refs":[] }',
+  },
+  t3: {
+    pick: (s) => chip(s, 'Walk on'),
+    packet: LITRPG_CLOSE_PACKET,
+    body: '{"lines":[{"fn":"place","speaker_tok":null,"text":"@t5 is a wide open square of cracked stone, ringed by broken arches where a great cathedral used to stand."},{"fn":"action","speaker_tok":null,"text":"Jax stepped out from the ruins behind them and stood in the open, their worn clothes the only thing on their back."},{"fn":"react","speaker_tok":null,"text":"Wind moved through the empty arches and carried the smell of cold ash from the @t2 district beyond the square."},{"fn":"hook","speaker_tok":null,"text":"A low stone pedestal waits in the middle of the square, and on it rests a flat black panel that glows faintly with a single line of writing."}] ,"newPlaces":[] ,"proposals":[] ,"refs":[{"id":"place:cathedral-undercroft","tok":"t4","use":"place"},{"id":"here","tok":"t5","use":"place"}]}',
+  },
+  t4: {
+    pick: (s) => chip(s, 'Wait'),
+    packet: LITRPG_CLOSE_PACKET,
+    body: '{"lines":[{"fn":"action","speaker_tok":null,"text":"Jax stood still within the broken walls and let the morning have its way, listening to wind push dust across the flagstones. Stone pillars leaned overhead, snapped off at different heights, and the sky showed through the gaps."},{"fn":"react","speaker_tok":null,"text":"Nothing moved but the dust and the far-off rattle of a cart somewhere past the Lowmarket."},{"fn":"hook","speaker_tok":null,"text":"A strip of pale vellum curled near Jax\'s shoe, weighed down with a small brass bead, and the writing on it was fresh."}],"newPlaces":[],"proposals":[],"refs":[{"id":"place:cathedral-undercroft","tok":"t4","use":"place"}]}',
+    repair: 'Jax got their bearings in this ruin — what still stood, which way out, what the pocket showed.',
+  },
+};
