@@ -1200,7 +1200,7 @@ export function collapseEchoedLabel(text: string, display: string): string {
     (_m, det: string | undefined) => det ?? ''
   );
   // T10R — "left the shrine on a wayside shrine on the Valespire road": short place noun + "on" + full display.
-  // Shared placeShortForm head ("the shrine") before the painted place collapses to one mention.
+  // The label's head noun ("the shrine") before the painted place collapses to one mention.
   {
     const shortNoun = (() => {
       // Last content word before an "on/at/of/in …" tail inside the place label.
