@@ -672,17 +672,25 @@ function finish(source: string, spans: FactSpan[], pieces: Piece[], recentProse:
       continue;
     }
     const adjacent = !prev || i === prevIndex + 1;
-    let slice = source.slice(piece.start, piece.end);
-    let termAt = -1;
-    for (let p = piece.end; p < source.length; p++) {
-      if (/[.!?…]/.test(source[p]!)) {
-        termAt = p;
-        break;
+    // The next kept original piece continues this sentence through the source gap. Anything else (a cut, a
+    // repaired host, the end) closes this piece at its own boundary: the clause joint ("," ";" ":") before the
+    // cut belongs to the cut, and the sentence's own stop closes the clause.
+    const next = kept[kept.findIndex((k) => k.i === i) + 1];
+    const continues = !!next && next.i === i + 1 && spans[next.i]!.reason !== 'repaired';
+    let end = piece.end;
+    if (!continues) while (end > piece.start && /[\s,;:]/.test(source[end - 1]!)) end -= 1;
+    let slice = source.slice(piece.start, end);
+    if (!continues && !/[.!?…]["”'’)\]]*$/.test(slice)) {
+      let stop = '';
+      for (let p = piece.end; p < source.length; p++) {
+        if (/[.!?…]/.test(source[p]!)) {
+          stop = source[p]!;
+          break;
+        }
+        if (source[p] === '\n') break;
       }
-      if (source[p] === '\n') break;
+      slice += stop || (end < piece.end || next ? '.' : '');
     }
-    const laterKept = kept.some(({ i: k }) => k > i && termAt >= 0 && pieces[k]!.start <= termAt);
-    if (!laterKept && termAt >= 0 && !/[.!?…]$/.test(slice.trim())) slice += source[termAt]!;
 
     if (!prev) {
       // First kept piece that starts mid-clause was already filtered; still refuse a lowercase lead.
@@ -691,17 +699,13 @@ function finish(source: string, spans: FactSpan[], pieces: Piece[], recentProse:
     } else if (adjacent) {
       prose += source.slice(prev.end, piece.start) + slice;
     } else {
-      // Cut between kept spans: close an incomplete prior clause, never glue with ",." / ". and".
-      prose = prose.replace(/[,:;]\s*$/, '');
-      if (prose && !/[.!?…]\s*$/.test(prose)) prose += '.';
       if (prose && !/\s$/.test(prose)) prose += ' ';
       prose += capStart(slice);
     }
     prev = piece;
     prevIndex = i;
   }
-  // A trailing comma-clause whose continuation was cut is not a finished sentence.
-  prose = prose.replace(/[,:;]\s*$/, '.').replace(/\.\s*\./g, '.').trim();
+  prose = prose.trim();
   return {
     prose,
     withheld: !prose,
