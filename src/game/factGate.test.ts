@@ -99,27 +99,6 @@ describe('fact gate by ids', () => {
     expect(faults.some((f) => /not committed|inventory id/i.test(f.reason))).toBe(true);
   });
 
-  it('drops a move span when a place id is bound while the beat says no move', async () => {
-    const refEnum = enumOf(
-      { id: 'here', display: 'Valespire Bathhouse', klass: 'place' },
-      { id: 'place:street', display: 'street', klass: 'place' },
-      { id: 'present:mira', display: 'Mira', klass: 'person' },
-    );
-    const refs: TokenUseRef[] = [
-      { tok: 't1', id: 'present:mira', use: 'actor' },
-      { tok: 't2', id: 'place:street', use: 'place' },
-    ];
-    const out = await applyFactGate({
-      prose: 'Mira stays by the furnace. You set out for the street.',
-      sheet: sheet(),
-      refs,
-      refEnum,
-    });
-    expect(out.prose).toMatch(/Mira stays/i);
-    expect(out.prose).not.toMatch(/set out for the street/i);
-    expect(out.spans.some((s) => /no move/i.test(s.reason))).toBe(true);
-  });
-
   it('drops a dead id used as speaker', async () => {
     const refEnum = enumOf(
       { id: 'corpse:sera', display: 'Sera', klass: 'corpse' },

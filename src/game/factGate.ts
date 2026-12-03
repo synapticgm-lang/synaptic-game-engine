@@ -306,7 +306,6 @@ interface CommittedIds {
   gearIds: Set<string>;
   grantedIds: Set<string>;
   deadIds: Set<string>;
-  noMove: boolean;
 }
 
 function addDerived(
@@ -380,13 +379,7 @@ function committedIds(sheet: FactSheet, refEnum?: LedgerRef[]): CommittedIds {
   for (const worn of sheet.gear?.worn ?? []) gearIds.add(`kit:${slugRefId(worn)}`.toLowerCase());
   for (const carried of sheet.gear?.carrying ?? []) gearIds.add(`kit:${slugRefId(carried)}`.toLowerCase());
 
-  const beatText = [
-    sheet.beat?.engineResult ?? '',
-    ...(sheet.beat?.steps ?? []).map((s) => `${s.outcome} ${s.detail ?? ''}`),
-  ].join(' ');
-  const noMove = /No move this turn|Do not narrate leaving/i.test(beatText);
-
-  return { byId, gearIds, grantedIds, deadIds, noMove };
+  return { byId, gearIds, grantedIds, deadIds };
 }
 
 export interface BoundIdFault {
@@ -505,14 +498,6 @@ export function boundIdFaults(
       faults.push({
         ref,
         reason: `inventory id not on gear or grant: ${ref.id}`,
-        display: row.display || ref.id,
-      });
-      continue;
-    }
-    if (ref.use === 'place' && committed.noMove && id !== 'here') {
-      faults.push({
-        ref,
-        reason: `move while the beat says no move: ${ref.id}`,
         display: row.display || ref.id,
       });
       continue;

@@ -31,14 +31,15 @@ const refEnum: LedgerRef[] = [
   { tok: 't1', id: 'place:contract-hall', display: 'Contract Hall', klass: 'place' },
   { tok: 't2', id: 'place:cathedral-close', display: 'Cathedral Close', klass: 'place' },
   { tok: 't5', id: 'here', display: 'Cathedral Close', klass: 'place' },
+  { tok: 't6', id: 'corpse:sera', display: 'Sera', klass: 'corpse' },
 ];
 
 describe('brief 76 — fact-gate repair splice', () => {
   it('lands a clean repair reply verbatim (no ",." and no dropped "and")', async () => {
     const reply = 'Jax got their bearings in the ruin, taking in what still stood, where the way out lay, and what the pocket showed.';
-    const refs: TokenUseRef[] = [{ tok: 't1', id: 'place:contract-hall', use: 'place' }];
+    const refs: TokenUseRef[] = [{ tok: 't6', id: 'corpse:sera', use: 'actor' }];
     const out = await applyFactGate({
-      prose: 'Jax stood still in the middle of the Close and looked. Nothing moved.',
+      prose: 'Sera stood still in the middle of the Close and looked. Nothing moved.',
       sheet: sheet(),
       refs,
       refEnum,
@@ -49,12 +50,12 @@ describe('brief 76 — fact-gate repair splice', () => {
     expect(out.prose).toContain(reply);
   });
 
-  it('keeps a repair reply that still names the faulted place off the page (no head-clause fragment)', async () => {
+  it('keeps a repair reply that still names the faulted id off the page (no head-clause fragment)', async () => {
     const reply =
-      'Jax walked the quiet stretch of back streets between the stone outline of a building that was gone and Cathedral Close, thirty minutes passing with nobody met on the road, the close still ahead.';
-    const refs: TokenUseRef[] = [{ tok: 't2', id: 'place:cathedral-close', use: 'place' }];
+      'Sera walked the quiet stretch of back streets between the stone outline of a building that was gone and Cathedral Close, thirty minutes passing with nobody met on the road, the close still ahead.';
+    const refs: TokenUseRef[] = [{ tok: 't6', id: 'corpse:sera', use: 'actor' }];
     const out = await applyFactGate({
-      prose: 'Jax stood on the back streets, the ground between the ruins and Cathedral Close. A cold wind pulled at their clothes.',
+      prose: 'Sera stood on the back streets, the ground between the ruins and Cathedral Close. A cold wind pulled at their clothes.',
       sheet: sheet(),
       refs,
       refEnum,
