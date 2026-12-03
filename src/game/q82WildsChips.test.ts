@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
-import { HUNT_WILDS_CHIP, SEEK_FIGHT_CHIP, recordCirclingTurn } from './choiceRanking';
+import { GATHER_WILDS_CHIP, HUNT_WILDS_CHIP, SEEK_FIGHT_CHIP, recordCirclingTurn } from './choiceRanking';
 import { commitOfferedTurn } from './playTranscript';
 import { hubsForBibleId } from './outdoorHubs';
 import type { GameState } from './types';
@@ -49,6 +49,11 @@ describe('82 D — wilds verbs reach the bar typed', () => {
   it('Hunt: in the wilds the committed bar carries Hunt the wildlife nearby as wilds:hunt', () => {
     const chip = bar(inTheWilds()).find((c) => c.label === HUNT_WILDS_CHIP);
     expect(chip?.actionId).toBe('wilds:hunt');
+  });
+
+  it('Gather: in the wilds the committed bar carries Gather herbs and resources nearby as wilds:gather', () => {
+    const chip = bar(inTheWilds()).find((c) => c.label === GATHER_WILDS_CHIP);
+    expect(chip?.actionId).toBe('wilds:gather');
   });
 
   it('Seek Fight: every hub visited, the committed bar carries Look for a fight as wilds:seek-fight', () => {
