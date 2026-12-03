@@ -51,11 +51,11 @@ describe('replay bank m56 (lap 56)', () => {
     expect(prose).not.toMatch(/\bcircle (?:at|in|of|on) the circle\b/i);
   });
 
-  it('[m56 fix 1] a later mention elsewhere still takes the short form', () => {
+  it('[m56 fix 1 | Q5] a later mention of a place keeps its full name', () => {
     const here = 'a harbor circle in the hold of a Valespire grain-ship';
     const refs = [{ id: 'here', display: here, klass: 'place' }] as unknown as LedgerRef[];
-    const out = varyRepeatMentions(`Jax stood at ${here}. The crew waited near ${here}.`, refs);
-    expect(out).toBe(`Jax stood at ${here}. The crew waited near the circle.`);
+    const text = `Jax stood at ${here}. The crew waited near ${here}.`;
+    expect(varyRepeatMentions(text, refs)).toBe(text);
   });
 
   it('[fl151 T7 | m56 fix 3] the answer repair is handed the sheets of the people who could answer', () => {
