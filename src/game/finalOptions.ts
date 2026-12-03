@@ -6,7 +6,7 @@
  */
 import type { AttributeKey, EngineMode, GameState } from './types';
 import { allocateAffordanceSlots, collectSceneAffordances, isFreeInputChip } from './sceneAffordances';
-import { chipProgressScore, stepChip } from './choiceRanking';
+import { chipProgressScore, seekFightChip, seekFightIsWayOn, stepChip } from './choiceRanking';
 import { placeIdForStep } from './questRoutes';
 import { rewardBoxPad } from './rules/achievements';
 import { STAT_SYSTEM_CHOICE_CHIP, statChip, statPointPad } from './rules/abilityPoints';
@@ -206,6 +206,8 @@ export function finalSceneOptionChips(
   for (const c of closedUniverseFallbackChips(state, excludedPadFamilies(state))) remember(c);
   const spine = spinePadChips(state);
   for (const c of spine) remember(c);
+  const seekFight = seekFightChip(state);
+  if (seekFight) remember(seekFight);
 
   const pushChip = (chip: ScenePadChip | null | undefined, requireLegal: boolean) => {
     if (!chip?.label || !chip.actionId) return;
@@ -240,6 +242,7 @@ export function finalSceneOptionChips(
     if (fromSource) pushChip({ ...fromSource, label }, false);
     // else drop — no source id (brief 66)
   }
+  if (seekFight && seekFightIsWayOn(state, pool.map((p) => p.label))) pushChip(seekFight, false);
 
   if (pool.length < n && isJourneyUnderway(state)) {
     for (const c of journeyPadChips(state)) pushChip(c, true);

@@ -801,11 +801,13 @@ function canSeekFight(state: GameState): boolean {
 }
 
 /**
- * No way on offered (revisits only, or stuck in place): one chip that moves the game on —
+ * No way on offered (revisits only, or stuck in place): what moves the game on —
  * the best unvisited hub (quest-linked first), else a fight where the mode allows combat,
  * else (stuck with no travel at all) the least recent hub.
  */
-function wayOnChip(state: GameState, list: string[], story: string | null): string | null {
+type WayOn = { travel: string } | { seekFight: true };
+
+function wayOn(state: GameState, list: string[], story: string | null): WayOn | null {
   const mem = state.circling;
   if (!mem || state.activeDungeon || state.openingEstablishment?.complete === false) return null;
   if (list.some((c) => movesOn(state, c, story))) return null;
@@ -826,13 +828,32 @@ function wayOnChip(state: GameState, list: string[], story: string | null): stri
       r: (h.linkedQuestIds?.some((id) => active.has(id)) ? 0 : 4) + (recent.some((p) => samePlace(h.name.toLowerCase(), p)) ? 1 : 0),
     }));
   const fresh = others.filter((o) => !o.visited).sort((a, b) => a.r - b.r || a.i - b.i)[0]?.h;
-  if (fresh) return `Travel toward ${fresh.name}`;
+  if (fresh) return { travel: `Travel toward ${fresh.name}` };
   // 29z1 — standing still is not a reason to fight while an unanswered talk is on offer.
   const talkOpen = list.some((c) => actionFamily(c) === 'talk' && triedAgo(state, c) == null);
-  if (canSeekFight(state) && (revisitsOnly || !talkOpen)) return SEEK_FIGHT_CHIP;
+  if (canSeekFight(state) && (revisitsOnly || !talkOpen)) return { seekFight: true };
   if (list.some((c) => travelDest(c) || /^(?:enter|next unexplored room)\b/i.test(c))) return null;
   const old = others.sort((a, b) => a.r - b.r || a.i - b.i)[0]?.h;
-  return old ? `Travel toward ${old.name}` : null;
+  return old ? { travel: `Travel toward ${old.name}` } : null;
+}
+
+function wayOnChip(state: GameState, list: string[], story: string | null): string | null {
+  const w = wayOn(state, list, story);
+  return w && 'travel' in w ? w.travel : null;
+}
+
+/** OPEN5 — Seek Fight as a typed chip, wherever a fight can be sought. */
+export function seekFightChip(
+  state: GameState,
+): { label: string; actionId: string; kind: 'seek-fight'; slotCategory: 'act' } | null {
+  if (state.activeEncounter || state.openingEstablishment?.complete === false || !canSeekFight(state)) return null;
+  return { label: SEEK_FIGHT_CHIP, actionId: 'wilds:seek-fight', kind: 'seek-fight', slotCategory: 'act' };
+}
+
+/** 28x — nothing on the bar moves the game on and no unvisited hub is left: the fight is the way on. */
+export function seekFightIsWayOn(state: GameState, offered: string[]): boolean {
+  const w = wayOn(state, offered, storyChip(state));
+  return !!w && 'seekFight' in w;
 }
 
 const JOB_CHIP = /\b(?:accept|take (?:on |up )?(?:the )?(?:job|work|quest|contract|bounty)|job|quest|contract|bounty)\b/i;

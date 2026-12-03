@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
 import { SEEK_FIGHT_CHIP, nudgeIfStuck, rankChoices, recordCirclingTurn } from './choiceRanking';
 import { shouldSpawnCombat } from './arcDirector';
+import { commitOfferedTurn } from './playTranscript';
 import { hubsForBibleId } from './outdoorHubs';
 import type { GameState } from './types';
 
@@ -35,12 +36,13 @@ describe('28x fresh way on', () => {
     expect(r.choices.some((c) => c.includes(hubs[0]!.name))).toBe(false);
   });
 
-  it('every hub visited in a combat mode: a fight chip replaces the revisits', () => {
+  it('every hub visited in a combat mode: the bar offers the fight chip ahead of the revisits', () => {
     const s = visitedAll('dnd', 'cursed-keep');
-    const hubs = hubsForBibleId('cursed-keep');
-    const r = rankChoices(s, [`Travel toward ${hubs[0]!.name}`, `Travel toward ${hubs[1]!.name}`, 'Wait and watch']);
-    expect(r.choices[0]).toBe(SEEK_FIGHT_CHIP);
-    expect(r.choices.some((c) => /^(?:travel toward|go back to)\b/i.test(c))).toBe(false);
+    const chips = commitOfferedTurn({ ...s, offeredPad: null }).offeredPad?.chips ?? [];
+    const fight = chips.findIndex((c) => c.label === SEEK_FIGHT_CHIP && c.actionId === 'wilds:seek-fight');
+    expect(fight).toBeGreaterThanOrEqual(0);
+    const revisit = chips.findIndex((c) => /^(?:travel toward|go back to)\b/i.test(c.label));
+    if (revisit >= 0) expect(fight).toBeLessThan(revisit);
   });
 
   it('the fight chip spawns a fight without waiting for the drought cadence', () => {
