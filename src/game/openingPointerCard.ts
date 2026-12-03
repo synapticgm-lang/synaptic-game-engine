@@ -4,8 +4,8 @@
  */
 
 import type { GameState, SceneFacts } from './types';
-import { filterRetiredFromAllowlist, formatOpeningWriterNotes } from './openingWriterNotes';
-import { filterChromeFromPresent, realPresentPeople } from './chromeAuthority';
+import { formatOpeningWriterNotes } from './openingWriterNotes';
+import { filterChromeFromPresent } from './chromeAuthority';
 import { syncPresentToCount } from './crowdAuthority';
 import { openingCastLabel } from './openingEstablishment';
 import { openingCastRecords } from './npcRecords';
@@ -38,31 +38,12 @@ export type SnapshotGist = {
   stamp?: string;
 };
 
-const TITLE_NAME =
-  /\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b/g;
-
-/** Slot / cover words only — not a growing English adjective list. */
-const NAME_STOP = new Set([
-  'The', 'You', 'Your', 'A', 'An', 'And', 'Or', 'But', 'When', 'Where', 'What',
-  'Who', 'Why', 'How', 'This', 'That', 'Location', 'Opening', 'Earth', 'System',
-  'Circle', 'Sevenfold', 'Place', 'Name', 'Look', 'Kit', 'Panel', 'Mark',
-  'Pactborn', 'Calamity', 'Crown', 'Ash', 'Court', 'Light', 'Stone',
-]);
-
 function stripProseChrome(prose: string): string {
   return prose
     .replace(/<\/?(?:i|em|b|strong|u|br)\b[^>]*>/gi, '')
     .replace(/\s{2,}/g, ' ')
     .replace(/\s+([,.;:!?])/g, '$1')
     .trim();
-}
-
-/** Sentence-start capitals are English, not invented NPC names. */
-function isSentenceInitial(prose: string, index: number): boolean {
-  let i = index - 1;
-  while (i >= 0 && /[\s"'“”‘’«»([{]/.test(prose[i]!)) i--;
-  if (i < 0) return true;
-  return /[.!?…:;]/.test(prose[i]!);
 }
 
 function lineAfter(text: string, label: RegExp): string {
@@ -231,77 +212,6 @@ export function seedCrowdCountFromCard(state: GameState): number | undefined {
   return slots.whoCount;
 }
 
-export function openingInventBudgetZero(state: GameState): boolean {
-  const est = state.openingEstablishment;
-  if (!est) return false;
-  if (state.sceneFacts?.cameraLock && (state.turn ?? 0) > 1) return false;
-  const harvested = !!(est.answers?.name || est.answers?.wear || est.answers?.look || est.complete);
-  if (harvested && (state.turn ?? 0) > 2) return false;
-  return (state.turn ?? 0) <= 2 || !est.complete;
-}
-
-export function pointerCardAllowlist(state: GameState): Set<string> {
-  const slots = compilePointerCardSlots(state);
-  const names = new Set<string>();
-  const add = (raw: string | undefined) => {
-    if (!raw) return;
-    let m: RegExpExecArray | null;
-    const re = new RegExp(TITLE_NAME.source, 'g');
-    while ((m = re.exec(raw)) !== null) {
-      const n = m[1]!;
-      if (NAME_STOP.has(n.split(/\s+/)[0]!)) continue;
-      if (n.length < 3) continue;
-      names.add(n.toLowerCase());
-    }
-  };
-  add(slots?.where);
-  add(slots?.who);
-  add(slots?.why);
-  add(slots?.offer);
-  for (const b of slots?.beats ?? []) add(b);
-  add(state.currentLocation);
-  add(state.character?.name);
-  for (const p of realPresentPeople(state.sceneFacts?.present)) add(p);
-  for (const p of state.openingEstablishment?.pinnedNpcNames ?? []) add(p);
-  // The REF ENUM this turn's packet handed the writer: those names were given, not invented.
-  for (const r of state.completedEvent?.refEnum ?? []) add(r.display);
-  const inst = state.openingEstablishment?.instance;
-  if (inst) {
-    add(inst.placeName);
-    add(inst.settlementName);
-    add(inst.factionName);
-    for (const c of inst.cast ?? []) add(c.name);
-  }
-  const kept = filterRetiredFromAllowlist([...names], inst?.retiredNames);
-  return new Set(kept.map((n) => n.toLowerCase()));
-}
-
-function considerInventedName(n: string, allow: Set<string>, found: string[]): void {
-  if (n.length < 3) return;
-  if (NAME_STOP.has(n.split(/\s+/)[0]!)) return;
-  if (allow.has(n.toLowerCase())) return;
-  if (!found.some((x) => x.toLowerCase() === n.toLowerCase())) found.push(n);
-}
-
-function inventedTitleNames(prose: string, allow: Set<string>): string[] {
-  const found: string[] = [];
-  let m: RegExpExecArray | null;
-  const re = new RegExp(TITLE_NAME.source, 'g');
-  while ((m = re.exec(prose)) !== null) {
-    const n = m[1]!;
-    const isTwoWord = /\s/.test(n);
-    // "She speaks" / "Soft rectangular" after a period is grammar, not a new CAST name.
-    if (!isTwoWord && isSentenceInitial(prose, m.index)) continue;
-    const [first, second] = n.split(/\s+/);
-    if (NAME_STOP.has(first!)) {
-      if (second) considerInventedName(second, allow, found);
-      continue;
-    }
-    considerInventedName(n, allow, found);
-  }
-  return found.slice(0, 8);
-}
-
 /** Filter leftover — legal name-ask may keep the words; smash always repeats the stub. */
 export function hasOpeningInventSmashLeak(prose: string): boolean {
   const withoutAsk = prose.replace(/need someone here to write/gi, '');
@@ -316,25 +226,12 @@ function openingCollidesEarthStreet(prose: string, here: string): boolean {
   );
 }
 
-/** Drop extra invented proper names only. Never rewrite English into "someone here". */
-export function stripOpeningInventQuota(state: GameState, prose: string, maxNew = 1): string {
-  if (!prose) return prose;
-  let next = stripProseChrome(prose);
-  const extras = inventedTitleNames(next, pointerCardAllowlist(state));
-  if (extras.length <= maxNew) return next;
-  for (const name of extras.slice(maxNew)) {
-    const re = new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g');
-    next = next.replace(re, '');
-  }
-  return stripProseChrome(next);
-}
-
 export function classifyOpeningContinue(
   state: GameState,
   prose: string
 ): { accept: boolean; prose: string; reasons: string[] } {
   const reasons: string[] = [];
-  let next = stripOpeningInventQuota(state, prose, openingInventBudgetZero(state) ? 0 : 1);
+  let next = stripProseChrome(prose);
   const slots = compilePointerCardSlots(state);
   if (hasOpeningInventSmashLeak(next)) {
     reasons.push('invent-smash');
@@ -368,11 +265,6 @@ export function classifyOpeningContinue(
     || /\bcalled\s+[“"']\s*,\s*[”"']/.test(next)
   ) {
     reasons.push('empty-here');
-  }
-  const extras = inventedTitleNames(next, pointerCardAllowlist(state));
-  if (openingInventBudgetZero(state) && extras.length > 0) {
-    reasons.push('invent-budget');
-    next = stripOpeningInventQuota(state, next, 0);
   }
   const accept =
     !reasons.includes('invented-earth-street')

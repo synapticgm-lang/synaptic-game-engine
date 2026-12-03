@@ -360,10 +360,8 @@ import {
   applyOpeningOfferChoice,
 } from './openingOffer';
 import {
-  classifyOpeningContinue,
   compactTrafficGist,
   formatOpeningCardChrome,
-  openingInventBudgetZero,
 } from './openingPointerCard';
 import {
   applyOpeningRiteTurn,
@@ -2439,12 +2437,6 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
             completedEvent: { ...liveCurrent.completedEvent, tokenRefs: writerTurn.refs },
           };
           stateRef.current = liveCurrent;
-        }
-        if (openingInventBudgetZero(liveCurrent)) {
-          const gated = classifyOpeningContinue(liveCurrent, result.text);
-          if (gated.prose && gated.prose !== result.text) {
-            result = { ...result, text: gated.prose };
-          }
         }
         // q57-AIPSRV — one writer_turn ai_traffic row (fire-and-forget; Free MUD / authored book skip this block).
         logWriterTurn({
