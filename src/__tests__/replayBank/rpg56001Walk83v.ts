@@ -50,19 +50,24 @@ export function chip(state: GameState, label: string): string {
   return hit.label;
 }
 
-export function newRpg56001(): GameState {
+/** A walk New Game as the random walk starts it (same dice pin). */
+export function newWalkGame(bibleId: string, seed: number, engineMode: GameState['engineMode']): GameState {
   resetWriterQueue();
-  pinDice(mulberry32(56001 ^ 0xd1ce5));
+  pinDice(mulberry32(seed ^ 0xd1ce5));
   enableAutoplayTestLab('free');
   setActiveSubscriptionTier('free');
   const { state } = buildNewGameState({
-    bibleId: 'salt-road-heist',
+    bibleId,
     characterName: 'Jax',
-    seed: 56001,
+    seed,
     personality: 'cold-system',
-    engineMode: 'rpg',
+    engineMode,
   });
   return stampOpening(state);
+}
+
+export function newRpg56001(): GameState {
+  return newWalkGame('salt-road-heist', 56001, 'rpg');
 }
 
 export interface RecordedTurn {
