@@ -4,6 +4,7 @@
  * stood, which way out, what the pocket showed." The writer's first body was a real wait; the repair reply came
  * from the repair's Engine fact, which was this turn's ENGINE RESULT: every open quest step at the spot, ticked
  * by the Wait as a find. The red replays the recorded T1-T4 bodies on the live path.
+ * Brief 84 P4: a quest that opens on the Wait turn may add open steps; only a step open before the Wait must stay open.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { baseSettings, installNodeShims, LITRPG_56000_82, newLitrpg56000, playRecorded } from './rpg56001Walk83v';
@@ -32,6 +33,9 @@ describe('brief 83 N3 — a Wait finds no quest step', () => {
     expect(packet, 'fixture setup: no T4 writer packet').toContain('ACTION ID: INTENT_WAIT');
     const engineLine = packet.split('\n').find((l) => l.startsWith('ENGINE RESULT:')) ?? '';
     for (const d of stepText) expect(engineLine.toLowerCase(), engineLine).not.toContain(d.slice(1).toLowerCase());
-    expect(openSteps(after)).toEqual(before);
+    const completedAfter = new Set(
+      (after.quests ?? []).flatMap((q) => (q.objectives ?? []).filter((o) => o.completed).map((o) => `${q.id}/${o.id}`)),
+    );
+    expect(before.filter((step) => completedAfter.has(step))).toEqual([]);
   }, 180_000);
 });
