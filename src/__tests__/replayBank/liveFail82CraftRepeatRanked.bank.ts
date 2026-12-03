@@ -10,6 +10,7 @@ import { mulberry32 } from '../../game/fatePick';
 import { resolveTurnHeadless } from '../../game/resolveTurn';
 import { pinDice } from '../../game/seededRng';
 import { isStorytellerRetryPage } from '../../game/openingWriterNotes';
+import { resolveOfferedChoices } from '../../game/playTranscript';
 import { enableAutoplayTestLab } from '../../game/testLab';
 import { setActiveSubscriptionTier } from '../../game/subscriptionTiers';
 import type { GameState, Settings } from '../../game/types';
@@ -48,7 +49,7 @@ async function play(state: GameState, label: string): Promise<GameState> {
 const padLabels = (s: GameState) => (s.offeredPad?.chips ?? []).map((c) => c.label);
 
 describe('82 H — a repeated craft chip stays on the pad, ranked lower', () => {
-  it('DnD 56002 T3: Look around after Look around is still offered, after the fresh travel options', async () => {
+  it('DnD 56002 T3: after a repeat look, the ranked candidates still hold Look around below the fresh travel; the pad is exactly 3', async () => {
     installNodeShims();
     resetWriterQueue();
     pinDice(mulberry32(SEED ^ 0xd1ce5));
@@ -68,11 +69,13 @@ describe('82 H — a repeated craft chip stays on the pad, ranked lower', () => 
       state = await play(state, label);
       expect(isStorytellerRetryPage(state)).toBe(false);
     }
-    const pad = padLabels(state);
-    const look = pad.indexOf('Look around');
-    expect(look, pad.join(' / ')).toBeGreaterThanOrEqual(0);
-    for (const fresh of pad.filter((l) => /^Travel toward /.test(l))) {
-      expect(pad.indexOf(fresh), pad.join(' / ')).toBeLessThan(look);
+    // Brief 83 S5: the ranked candidate list the count owner slices from, then the committed 3.
+    const ranked = resolveOfferedChoices({ ...state, offeredPad: null });
+    const look = ranked.indexOf('Look around');
+    expect(look, ranked.join(' / ')).toBeGreaterThanOrEqual(0);
+    for (const fresh of ranked.filter((l) => /^Travel toward /.test(l))) {
+      expect(ranked.indexOf(fresh), ranked.join(' / ')).toBeLessThan(look);
     }
+    expect(padLabels(state), padLabels(state).join(' / ')).toHaveLength(3);
   }, 180_000);
 });
