@@ -1489,7 +1489,10 @@ export function buildCompletedEventPacket(
   const actionId = resolveActionIdFromState(state, action) ?? undefined;
   const verb = resolveVerbFromState(state, action);
   const target = extractTarget(action, state);
-  const targetIds = extractTargetIds(state, action, actionId);
+  // A fight this turn's own mechanics ended (fled, or the killing blow) has no live foe to bind.
+  const encounterEndedThisTurn = !!extras?.priorState?.activeEncounter && !state.activeEncounter;
+  const targetIds = extractTargetIds(state, action, actionId)
+    .filter((id) => !(encounterEndedThisTurn && id.startsWith('foe:')));
   const location = locationLabel(state);
   const kill = state.sceneFacts?.lastKill;
   const justKilled =
