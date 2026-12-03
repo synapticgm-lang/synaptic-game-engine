@@ -1004,6 +1004,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
     // T10W — Story RPG origin is session-zero (like tabletop inn-book): chip / named pick / Quick start
     // applies with no turn advance; free text falls through and Quick-starts inside applyStoryRpgTurn.
     // Brief 47 — origin / Quick start must paint a new page (or fall through to the writer), never silent return.
+    let originReceipts: string[] = [];
     {
       const originStep = stepOriginCreation(current, input);
       if (originStep) {
@@ -1072,6 +1073,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
         }
         // Page 1 already on the book: fall through so the writer paints a new beat for this pick.
         // Keep the origin chip on offeredPad so resolveActionIdFromState / target ids honour it.
+        originReceipts = originStep.receipts;
         current = next;
         stateRef.current = current;
         setState(current);
@@ -2012,6 +2014,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
         ...(systemsArc?.systemReceipts ?? []),
         ...(systemsArc?.fightFacts ? [systemsArc.fightFacts] : []),
         ...offerTurn.receipts,
+        ...originReceipts,
         ...dungeonTurn.receipts,
         ...storyTurn.receipts,
         ...(tabletopTurn.facts ?? []),
