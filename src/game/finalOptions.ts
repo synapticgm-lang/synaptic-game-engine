@@ -25,6 +25,7 @@ import { failedOpeningPads, isStorytellerRetryPage } from './openingWriterNotes'
 import { openingOfferChips } from './openingEstablishment';
 import { spinePadChips } from './pyoaSpine';
 import { tagTriggerChips } from './tagTrigger';
+import { rememberedThreatChips } from './placeThreats';
 import { dyingPadChips } from './tabletop/combatChips';
 import { isDying } from './tabletop/roundFight';
 
@@ -223,6 +224,8 @@ export function finalSceneOptionChips(
   for (const c of spine) pushChip(c, false);
   // 08c: a live world tag's pad is on the bar while the tag holds here.
   for (const c of tagTriggerChips(state)) pushChip(c, false);
+  // 29y: a threat remembered at this place offers its fight on the bar.
+  for (const c of rememberedThreatChips(state)) pushChip(c, false);
 
   for (const raw of candidates) {
     const typed = normalizeCandidate(raw);
