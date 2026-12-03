@@ -76,7 +76,7 @@ describe('RC-HF1 setup row vs scene pad', () => {
     expect(resolveOfferedChoices(state)).not.toContain(box);
   });
 
-  it('HF1-c: class offer owns the System row; scene pad has no class chips', () => {
+  it('HF1-c: class offer owns the System row and the bar; the pad is only its chips', () => {
     const state = litrpgWithBoxes(3);
     state.character = { ...state.character, classId: undefined };
     state.classOffer = { turn: state.turn ?? 10, choices: ['fighter', 'rogue', 'wizard'] };
@@ -87,8 +87,7 @@ describe('RC-HF1 setup row vs scene pad', () => {
     const offered = resolveOfferedChoices(state);
     expect(prompt).toEqual(classPads);
     expect(prompt).not.toContain(openBoxChip('Bronze'));
-    for (const c of classPads) expect(offered).not.toContain(c);
-    expect(offered).toHaveLength(sceneOptionCount(state.engineMode));
+    expect(offered).toEqual(classPads);
     expect(prompt.every((c) => !/^Open the .+ Reward Box$/i.test(c))).toBe(true);
   });
 });

@@ -10,7 +10,7 @@ import { chipProgressScore, seekFightChip, seekFightIsWayOn, stepChip } from './
 import { placeIdForStep } from './questRoutes';
 import { rewardBoxPad } from './rules/achievements';
 import { STAT_SYSTEM_CHOICE_CHIP, statChip, statPointPad } from './rules/abilityPoints';
-import { classOfferPad, classSetupCatalog } from './rules/characterClass';
+import { classOfferChips, classOfferPad, classSetupCatalog } from './rules/characterClass';
 import { modeProfile } from './rules/modeProfile';
 import { originPadChips, originSetupCatalog } from './rules/rpgOrigin';
 import { creationSetupCatalog } from './tabletop/creationFlow';
@@ -165,6 +165,10 @@ export function finalSceneOptionChips(
   // T10W: the Story RPG origin step owns the bar — only the origin builder's chips (no scene mix).
   const origin = originPadChips(state);
   if (origin.length) return origin;
+
+  // The LitRPG System class offer owns the bar the same way — only its typed chips.
+  const classOffer = classOfferChips(state);
+  if (classOffer.length) return classOffer;
 
   const n = sceneOptionCount(state.engineMode);
   const setup = setupOptionLabels(state);
