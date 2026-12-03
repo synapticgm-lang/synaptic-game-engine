@@ -39,6 +39,7 @@ import { engageAddressedInHereSpot } from './hereSpot';
 import { isLedgerReadAction, resolveItemIdFromState } from './completedEventPacket';
 import { ledgerChangeFact, ledgerReadChanges, ledgerSheetLine } from './litrpgSystemWindow';
 import { buildClauseWriterFact } from './writerCueLines';
+import { searchFoundOf } from './factSheet';
 import { proseSaysEmpty } from './chipRules';
 import { listenersOnEmptyText, peopleHere } from './scenePresence';
 import { resolveNpcRecord } from './npcRecords';
@@ -440,6 +441,18 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
     || intent.kind === 'flee'
     || intent.kind === 'rest'
     || intent.kind === 'cast';
+
+  // One owner for a Search: this turn's search commit (looseItems) already decided the find before the spine.
+  const searched = intent.kind === 'search' ? searchFoundOf(state) : undefined;
+  if (searched) {
+    return {
+      tried,
+      done: true,
+      reason: searched.nothing ? 'found nothing' : 'found',
+      engineResult: clauseWriterFact(step, false, here, state),
+      economySlot: slot,
+    };
+  }
 
   if (actionable && canRoll) {
     const check = runPlayerCheck(state, intent, clause);
