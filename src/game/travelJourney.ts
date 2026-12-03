@@ -2363,14 +2363,14 @@ function leaveDestination(state: GameState, here: string): string | null {
  * T10AG — free text while underway spends a STEP_HOURS slice of the current leg (SRD 5.2.1 Travel
  * Pace / exploration time). Accumulated slices that reach hoursPerLeg complete the leg via stepAlong;
  * the PC is not teleported: arrival still needs legsDone ≥ legsTotal.
- * Look/Wait/inspect stay still-ahead (bounce rest + drought park must not count as a move).
+ * Look/Wait/inspect/read stay still-ahead (bounce rest + drought park must not count as a move).
  * An offered chip is judged by its typed verb, not its label (the status chip's label is the housing's).
  */
 function isRoadLoiterPick(state: GameState, raw: string, input: string): boolean {
   const actionId = resolveActionIdFromState(state, raw);
   if (actionId) {
     const verb = verbFromActionId(actionId);
-    return verb === 'inspected' || verb === 'waited';
+    return verb === 'inspected' || verb === 'waited' || verb === 'read';
   }
   return /^(?:wait|look|listen|rest|scout|survey|scan|inspect)\b/i.test(input);
 }
