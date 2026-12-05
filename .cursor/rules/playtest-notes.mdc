@@ -1,6 +1,6 @@
 ---
 description: Open playtest issues to fix in the next update batch. Do not patch these until John says to ship the next update.
-alwaysApply: true
+alwaysApply: false
 ---
 
 # Playtest notes (next update)

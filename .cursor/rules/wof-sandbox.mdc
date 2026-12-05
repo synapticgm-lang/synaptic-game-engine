@@ -1,6 +1,6 @@
 ---
 description: WOF (World of Fantasy) is a later-release research project. Never implement it into the live SynapticGM game.
-alwaysApply: true
+alwaysApply: false
 ---
 
 # WOF sandbox (World of Fantasy)
