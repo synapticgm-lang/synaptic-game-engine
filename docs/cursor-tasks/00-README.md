@@ -182,3 +182,15 @@ LONG40 root-cause briefs **47–53** were written 29 Nov 2026 after John's "writ
 - Interface larger redesigns R1 and R3–R7 (one Modal/Tabs system, Settings split, quieter in-game layout, one Map window, title-menu saves, mobile bar). These get briefed after 34–35.
 - Later ideas 13–18 and the backlog on the plan Page.
 - John-only items: the Play trader declaration (by 1 Feb 2027), the product name and logo, the legal-page placeholders, the key rotation, the second-person question, the 4/4/3 exceptions list, single versus several saves, a System store or NPC merchant, and guest play.
+
+## Decisions
+
+Behaviour choices are recorded once here, with a stable ID. Briefs cite the ID. Cursor never invents a ledger entry. A dated line names who decided and when.
+
+### D-90a — Present people are addressable (5 Dec 2026)
+
+Present people are addressable whether or not they have been met. `resolveAskTalkChip` accepts any present record, aligned with the affordance builder. There is no met-gate. Decided 5 Dec 2026 by Synapticgm as common sense; John was told the same day. Owner: `choicePipeline.ts` (`resolveAskTalkChip`) together with `sceneAffordances.ts`. Guard: a present unmet person chip (Stillroot Innkeep Mara in `verdantBlightLoop`) must resolve, not be flagged dead or unbound (brief 90, attempt 2).
+
+### D-90b — Pinned PYOA spine exits stay through the rank cut (5 Dec 2026)
+
+Pinned PYOA spine exits are reserved through the n-chip rank cut, in the single count owner (`finalSceneOptionChips` in `finalOptions.ts`). Do not add a second count layer. Decided 5 Dec 2026 by Synapticgm as common sense; John was told the same day. Guard: `q79SpinePad` (brief 90b) — a present-person Ask must not cut a legal spine exit such as Thornferry “Hear the coin offer”.

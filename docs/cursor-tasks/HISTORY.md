@@ -50,6 +50,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
   - The proof was a script and a gate, never a person counting and reading.
   - 30 Nov 2026, brief 59 walk: RPG seed 56001 turn 1 `origin:acolyte` failed `option-count` `got 5 want 4`. The origin row is five chips by design (four SRD backgrounds plus Quick start). After `settleOrigin`, `isSetupOption` / `setupOptionLabels` no longer listed that chip, so the walk's stale-pad check judged the setup row as a scene pad. Brief 60 fixes the one setup predicate so a settled setup chip stays setup; do not cap `originPad` to 4 and do not add another count layer.
   - 5 Dec 2026, brief 88: after brief 66 moved `commitOfferedPad` onto typed `finalSceneOptionChips`, `closedUniverseFallbackChips` collapsed `Inspect the immediate surroundings` into duplicate `Look around` (leaving post-Search RPG at 3 chips), `collectSceneAffordances` / `padUniverse` gated always-legal scene verbs on `currentLocation`, sheet exit edge ids (`ex-low`) dropped at `storyChipTargetsAreReal`, and `finalSceneOptionChips` lacked moving-way-out / `talk<=1` slot guarantees; fixed inside `padUniverse.ts`, `sceneAffordances.ts`, and `finalOptions.ts` (all 11 R-class regressions cleared).
+  - 5 Dec 2026, **D-90b**: pinned PYOA spine exits are reserved through the n-chip rank cut in the single count owner (`finalSceneOptionChips` in `finalOptions.ts`). A present-person Ask must not cut a legal spine exit. Guard: `q79SpinePad` (brief 90b). Do not add a second count layer (H1).
 
 ### H2. Option quality and recognising clicks by phrase
 - **Attempts:**
@@ -59,6 +60,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
   - 11 Nov PR #34: re-added phrase recognition for offer chips (`isAcceptOfferLine`, verbs "walk with / take / join / follow…").
   - 13 Nov PR #38 / #39: accept chip dropped because a noun wasn't repeated in the prose.
 - **Why it came back:** an action id was added beside the label matching, but the phrase recognisers were never deleted. New features (opening offers) then went back to phrase matching because it was quicker. Briefs 12 and 14 must build on the existing `actionId`, not create a second id, and must delete the recognisers.
+  - 5 Dec 2026, **D-90a**: present people are addressable whether or not they have been met. `resolveAskTalkChip` accepts any present record, aligned with the affordance builder; no met-gate. Guard: unmet Innkeep Mara Ask in `verdantBlightLoop` (brief 90 attempt 2).
 
 ### H3. Repeated options and the cooldown
 - **Attempts:**
