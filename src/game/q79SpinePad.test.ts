@@ -6,7 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { buildNewGameState } from './fateAutoplay';
-import { commitOfferedTurn } from './playTranscript';
+import { commitOfferedTurn, resolveOfferedChoices } from './playTranscript';
+import { finalSceneOptionChips, sceneOptionCount, type ScenePadChip } from './finalOptions';
 import { advancePyoaSpine, ensurePyoaSpine, legalSpineExits } from './pyoaSpine';
 
 function thornferry() {
@@ -35,5 +36,23 @@ describe('brief 79 fault D1 — PYOA spine exits are typed chips', () => {
     for (const e of legalSpineExits(state)) {
       expect(advancePyoaSpine(state, e.action).pyoaSpine?.currentNodeId).toBe(e.to);
     }
+  });
+
+  it('must-fail-first: a present-person Ask does not cut a legal spine exit from the n-chip pad (D-90b)', () => {
+    const state = thornferry();
+    const exits = legalSpineExits(state);
+    const n = sceneOptionCount(state.engineMode);
+    expect(exits.length).toBeLessThanOrEqual(n);
+    const ask: ScenePadChip = {
+      label: 'Ask Wren Holt about the delivery',
+      actionId: 'talk:wren-holt',
+      kind: 'affordance',
+      slotCategory: 'talk',
+      entityId: 'npc:wren-holt',
+    };
+    const pad = finalSceneOptionChips(state, [...resolveOfferedChoices({ ...state, offeredPad: null }), ask]);
+    expect(pad.length).toBeLessThanOrEqual(n);
+    const chips = pad.map((c) => [c.label, c.actionId]);
+    for (const e of exits) expect(chips).toContainEqual([e.label, e.action]);
   });
 });

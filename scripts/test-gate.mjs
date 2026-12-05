@@ -156,19 +156,28 @@ function fileAndTestFromId(id) {
   return { file, testTitle };
 }
 
+/**
+ * Alone re-run spawn spec. No shell: a shell joins argv unquoted on Windows, splitting a
+ * `-t` title such as `must-fail-first: …` into filters. Node cannot spawn `npx.cmd` without
+ * a shell, so run vitest's own entry with this node.
+ */
+function aloneRunSpawn(file, testTitle) {
+  // Use a short unique fragment from the title for -t
+  const fragment = testTitle.slice(0, 60).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return {
+    cmd: process.execPath,
+    args: [join(ROOT, 'node_modules/vitest/vitest.mjs'), 'run', file, '-t', fragment],
+    options: { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
+  };
+}
+
 function reRunAlone(id) {
   const { file, testTitle } = fileAndTestFromId(id);
   if (!file || !existsSync(join(ROOT, file))) {
     return { ok: false, stdout: '', stderr: `missing file ${file}` };
   }
-  // Use a short unique fragment from the title for -t
-  const fragment = testTitle.slice(0, 60).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const args = ['vitest', 'run', file, '-t', fragment];
-  const r = spawnSync(
-    process.platform === 'win32' ? 'npx.cmd' : 'npx',
-    args,
-    { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, shell: process.platform === 'win32' },
-  );
+  const { cmd, args, options } = aloneRunSpawn(file, testTitle);
+  const r = spawnSync(cmd, args, options);
   return { ok: r.status === 0, status: r.status, stdout: r.stdout || '', stderr: r.stderr || '' };
 }
 
@@ -264,4 +273,4 @@ function main() {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
 
-export { collectFailedIds, parseFailLines, listPath, parseArgs };
+export { aloneRunSpawn, collectFailedIds, parseFailLines, listPath, parseArgs };

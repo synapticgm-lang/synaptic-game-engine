@@ -828,5 +828,10 @@
         "id":  "src/game/playtest55ExhaustiveOutcomes.test.ts \u003e brief 55 exhaustive outcomes fail loud \u003e resolveOutcome is never unchanged for every EngineVerb in all three modes (via resolveTurn)",
         "class":  "F",
         "reason":  "failed in full suite on HEAD gate; alone-pass (brief 86; not in 85 list)"
+    },
+    {
+        "id":  "src/game/playtest02dHangDebug.test.ts \u003e playtest02d hang debug \u2014 CAST / log / choice pad \u003e runArcDirectorBeforeGm + resolveOfferedChoices finish quickly",
+        "class":  "F",
+        "reason":  "suite-load flake under 500ms cap in briefs 88, 89 and 90b; alone-pass 172-411ms (brief 90b mark F)"
     }
 ]

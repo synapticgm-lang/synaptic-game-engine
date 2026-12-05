@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import {
   evaluateGate,
   countTsErrors,
@@ -7,7 +8,7 @@ import {
   loadKnownFailing,
   FAKE_FAIL_ID,
 } from './test-gate-lib.mjs';
-import { collectFailedIds } from './test-gate.mjs';
+import { aloneRunSpawn, collectFailedIds } from './test-gate.mjs';
 
 const listed = [
   { id: 'a.test.ts > suite > hard fail name', class: 'L', reason: 'floor' },
@@ -104,5 +105,19 @@ describe('test-gate-lib', () => {
       ],
     });
     assert.ok(failed.some((id) => id.includes('playtestOpen6RootCause.test.ts')));
+  });
+
+  it('alone re-run passes a title with spaces and a colon as one -t argument, without a shell', () => {
+    const title = 'must-fail-first: Thornferry commits every legal spine exit';
+    const { cmd, args, options } = aloneRunSpawn('src/game/q79SpinePad.test.ts', title);
+    assert.equal(options.shell, undefined);
+    const t = args.indexOf('-t');
+    assert.ok(t > 0);
+    assert.equal(args[t + 1], title);
+    assert.equal(args.length, t + 2);
+    // Spawn as the gate does and read back the argv the child received.
+    const echo = spawnSync(cmd, ['-e', 'console.log(JSON.stringify(process.argv.slice(1)))', ...args.slice(1)], options);
+    const received = JSON.parse(echo.stdout);
+    assert.equal(received[received.indexOf('-t') + 1], title);
   });
 });

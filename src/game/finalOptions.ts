@@ -341,11 +341,19 @@ export function finalSceneOptionChips(
     .sort((a, b) => a.s - b.s || a.i - b.i)
     .map(({ c }) => c);
 
+  // D-90b: legal spine exits are reserved through the n cut; the ranked rest fills what is left.
+  const spineLabels = new Set(spine.map((c) => c.label.toLowerCase()));
+  const reserved = new Set(ranked.filter((c) => spineLabels.has(c.label.toLowerCase())).slice(0, n));
+  let room = n - reserved.size;
   const out: ScenePadChip[] = [];
   const deferredTalk: ScenePadChip[] = [];
   let talkCount = 0;
   for (const c of ranked) {
-    if (out.length >= n) break;
+    if (reserved.has(c)) {
+      out.push(c);
+      continue;
+    }
+    if (room <= 0) continue;
     if (c.slotCategory === 'talk') {
       if (talkCount >= 1) {
         deferredTalk.push(c);
@@ -354,10 +362,12 @@ export function finalSceneOptionChips(
       talkCount += 1;
     }
     out.push(c);
+    room -= 1;
   }
   for (const c of deferredTalk) {
-    if (out.length >= n) break;
+    if (room <= 0) break;
     out.push(c);
+    room -= 1;
   }
 
   if (!travelBlocked && !spine.length && out.length === n && !out.some(isMovingWayOut)) {
