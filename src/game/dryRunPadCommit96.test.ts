@@ -21,7 +21,8 @@ describe('brief 96 dryRun Travel commits pad for new HERE', () => {
     installNodeShims();
   });
 
-  it('Travel via dryRun advances offeredPad.turn and leaves chips for the new HERE', async () => {
+  // Default testTimeout is 5s. Under full-suite load this body ran 5565ms (alone 1.9-2.4s) and timed out; not a flake to list as F.
+  it('Travel via dryRun advances offeredPad.turn and leaves chips for the new HERE', { timeout: 15_000 }, async () => {
     const before = newLitrpg56000();
     const settings = baseSettings();
     const pick = chip(before, TRAVEL);
