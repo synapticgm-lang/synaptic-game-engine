@@ -350,11 +350,6 @@
         "reason":  "also fails on main 6e5c70b9"
     },
     {
-        "id":  "src/game/playtestBatch91TravelActionId.test.ts \u003e batch91 travel/walk action-id resolution \u003e label:walk on",
-        "class":  "B",
-        "reason":  "asserts still-wanted behaviour the branch lacks"
-    },
-    {
         "id":  "src/game/playtestCr1.test.ts \u003e CR-1: camp robbing \u003e CR1-a: three stealth checks, then lock, then alarm, in",
         "class":  "F",
         "reason":  "flips run to run; passed in 63x full suite (brief 86 mark F)"
@@ -530,14 +525,9 @@
         "reason":  "also fails on main 6e5c70b9"
     },
     {
-        "id":  "src/game/q79JourneyTurnBack.test.ts \u003e brief 79 fault H — the journey keeps Turn back on the bar \u003e",
-        "class":  "B",
-        "reason":  "asserts still-wanted behaviour the branch lacks"
-    },
-    {
         "id":  "src/game/q79OpeningOfferPad.test.ts \u003e brief 79 fault G — opening offer chips carry action ids \u003e",
-        "class":  "B",
-        "reason":  "asserts still-wanted behaviour the branch lacks"
+        "class":  "F",
+        "reason":  "load timeout flake; passes alone at 0b2c7ee7 and passed in brief 89 full suite (79/80/82/83 reports; brief 89 mark F)"
     },
     {
         "id":  "src/game/q79TalkTarget.test.ts \u003e brief 79 fault E — person chips carry the npc: target \u003e must-fail-first: a",
@@ -623,11 +613,6 @@
         "id":  "src/game/shopStock.test.ts \u003e shop stock \u003e drops a ware the writer names that is not on today\u0027s shelf",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9"
-    },
-    {
-        "id":  "src/game/transitStuckLoop.test.ts \u003e TRAINLOOP2 transit-stuck — director + first-fight must keep journey movers",
-        "class":  "B",
-        "reason":  "asserts still-wanted behaviour the branch lacks"
     },
     {
         "id":  "src/game/transitStuckLoop.test.ts \u003e TRAINLOOP2 transit-stuck — every premade tabletop world \u003e opening has a way",

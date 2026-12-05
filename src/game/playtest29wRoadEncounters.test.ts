@@ -68,7 +68,7 @@ describe('29w — a stretch is a chance, not a guaranteed meeting', () => {
     expect(quiet).toBeDefined();
     const pads = compileChoices(quiet!.state, ['Look around']).choices;
     expect(pads[0]).toBe('Walk on');
-    expect(pads[pads.length - 1]).toBe('Turn back toward Greyhollow Inn');
+    expect(pads).toContain('Turn back toward Greyhollow Inn');
     expect(pads.every((p) => /^(Walk on|Travel on|Keep lookout|Lead the way|Forage as you go|Turn back toward Greyhollow Inn)$/.test(p))).toBe(true);
     expect(quiet!.receipt).toMatch(/quiet stretch/);
   });

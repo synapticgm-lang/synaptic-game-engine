@@ -202,7 +202,7 @@ describe('29x — camp mini-boss', () => {
     expect(after.activeEncounter).toBeFalsy();
     const afterPads = journeyPads(after);
     expect(afterPads[0]).toBe('Walk on');
-    expect(afterPads[afterPads.length - 1]).toBe('Turn back toward Greyhollow Inn');
+    expect(afterPads).toContain('Turn back toward Greyhollow Inn');
     expect(afterPads.some((p) => /camp/i.test(p))).toBe(false);
     const won = bossFight.receipts.some((r) => /^Fight: VICTORY/.test(r));
     expect(commitTravel(after, 'Look around').receipt).toMatch(won ? /a camp dealt with/ : /lost the fight to a camp, not beaten/);

@@ -1723,7 +1723,7 @@ function movementLine(state: GameState, stay: string): string {
   if (movedNow && from) {
     const pc = (state.character?.name ?? '').trim() || 'The player character';
     const walk = c?.tripArrivalTurn === state.turn
-      ? ` ${pc} left ${from} on an earlier turn: the arrival is one sentence, with no account of the walk or how long it took, and never a step out of ${from}.`
+      ? ` ${pc} left ${from} on an earlier turn: the arrival is one sentence, ${pc} walked the last stretch into ${here}, never how long the trip took, and never a step out of ${from}.`
       : '';
     return `Moved this turn: from ${from} to ${here}. Narrate one arrival at ${here}; nothing more happens at ${from}.${walk}`;
   }

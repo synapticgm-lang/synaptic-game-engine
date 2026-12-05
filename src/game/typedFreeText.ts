@@ -44,7 +44,7 @@ import { proseSaysEmpty } from './chipRules';
 import { listenersOnEmptyText, peopleHere } from './scenePresence';
 import { resolveNpcRecord } from './npcRecords';
 import { travelEngineChip } from './rules/travelDay';
-import { isJourneyStepLine, isJourneyUnderway } from './travelJourney';
+import { isJourneyStepLine, isJourneyUnderway, journeyVerbForActionId } from './travelJourney';
 
 function isPersonInsightLabel(clause: string): boolean {
   return /^read\s+\S/i.test((clause ?? '').trim());
@@ -513,13 +513,18 @@ export function resolveTypedFreeText(state: GameState, input: string): TypedFree
   // T10AQ / T10LOOP — journey engine chips (Push on / Make camp / Travel on / jobs) and
   // journey step lines (Walk on / Turn back) are settled by commitTravel. Do not open Speech
   // event / NPC reaction slots, and never mark Walk on as an unplaced move.
+  // A typed journey move id stays settled on the leg that ends the trip (the spine runs after commitTravel).
   const journeyChip = travelEngineChip(raw);
   const j = engaged.journey;
+  const journeyMoveId = journeyVerbForActionId(raw) === 'traveled' && raw.split(':')[1] !== 'meeting';
   const journeyStep =
-    !!j
-    && isJourneyUnderway(engaged)
-    && j.legsDone < j.legsTotal
-    && (!!journeyChip || isJourneyStepLine(raw));
+    journeyMoveId
+    || (
+      !!j
+      && isJourneyUnderway(engaged)
+      && j.legsDone < j.legsTotal
+      && (!!journeyChip || isJourneyStepLine(raw))
+    );
   if (journeyStep) {
     const intentRead = parsePlayerSteps(raw, sheetContextFromState(engaged));
     return {

@@ -878,7 +878,8 @@ export function journeyPadChips(
     ? []
     : spent
       ? [] // spent + survival is always pushSet.active above; non-survival spent keeps walk/travel below
-      : [onwardChip(), ...(canTravelOn(state, j) ? [travelOnChip()] : [])];
+      : [onwardChip()];
+  const travelOn = forward.length && canTravelOn(state, j) ? [travelOnChip()] : [];
   // Non-survival modes (no Extended Travel): spent day still offers camp + onward without the push-on triad.
   const spentNonSurvival =
     spent && !survival(full) && !laneBlocked(j.encounter)
@@ -889,12 +890,15 @@ export function journeyPadChips(
   const bounced = state.circling?.shortReturnTurn;
   const onward = forward.length || spentNonSurvival.length;
   const rested = onward > 0 && bounced != null && (state.turn ?? 0) - bounced < TURN_BACK_REST_TURNS;
+  // Builder order is the count owner's tie-break: the way on, this stretch's meeting, the way back,
+  // then the optional extras — so a 3-slot pad keeps Turn back over Travel on / a travel job.
   const chips = [
     ...forward,
     ...spentNonSurvival,
     ...met.map((pad) => meetingChip(j.encounter!, pad)),
-    ...(job ? [job] : [] as JourneyPadChip[]),
     ...(origin && !rested ? [turnBackChip(origin)] : []),
+    ...travelOn,
+    ...(job ? [job] : [] as JourneyPadChip[]),
   ];
   return withMarchWarnJourneyChips(full, chips);
 }
@@ -2432,10 +2436,17 @@ function typedHub(input: string, bibleId: string | undefined | null) {
   return hit ? hubs.find((h) => h.name === hit) ?? null : null;
 }
 
+/**
+ * An offered journey chip by its typed id, or by the `label:<label>` fallback id the engine-chip list
+ * mints for it (`choicePipeline.engineChips`: `label:` + the chip's own label, lowercased).
+ */
 function offeredJourneyChipByActionId(state: GameState, actionId: string): JourneyPadChip | null {
   const id = tidy(actionId);
   if (!id) return null;
-  return journeyPadChips(state).find((chip) => chip.actionId === id) ?? null;
+  const fallback = id.toLowerCase().startsWith('label:') ? stripMarchWarn(id.slice('label:'.length)).toLowerCase() : null;
+  return journeyPadChips(state).find(
+    (chip) => chip.actionId === id || (!!fallback && stripMarchWarn(chip.label).toLowerCase() === fallback),
+  ) ?? null;
 }
 
 function commitTravelStep(state: GameState, raw: string): TravelCommit {
