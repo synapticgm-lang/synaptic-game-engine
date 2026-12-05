@@ -62,6 +62,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
   - 13 Nov PR #38 / #39: accept chip dropped because a noun wasn't repeated in the prose.
 - **Why it came back:** an action id was added beside the label matching, but the phrase recognisers were never deleted. New features (opening offers) then went back to phrase matching because it was quicker. Briefs 12 and 14 must build on the existing `actionId`, not create a second id, and must delete the recognisers.
   - 5 Dec 2026, **D-90a**: present people are addressable whether or not they have been met. `resolveAskTalkChip` accepts any present record, aligned with the affordance builder; no met-gate. Guard: unmet Innkeep Mara Ask in `verdantBlightLoop` (brief 90 attempt 2).
+  - 5 Dec 2026, brief 90 attempt 2: implemented D-90a — dropped the `isMetNpc` filter in `resolveAskTalkChip`, so a present unmet person's typed chip binds instead of `'drop'` (`verdantBlightLoop` Stillroot Mara green). Kept the attempt-1 WIP: person affordances carry `npc:<Name>` while action ids keep the record key. q79 must-fail-first stays listed: Talk is cut from the LitRPG 4-slot pad by wilds Hunt/Gather ranking plus the way-out guarantee, a different owner.
 
 ### H3. Repeated options and the cooldown
 - **Attempts:**

@@ -195,11 +195,6 @@
         "reason":  "asserts still-wanted behaviour the branch lacks"
     },
     {
-        "id":  "src/game/playtest12aNpcMemory.test.ts \u003e playtest12a — NPC memory first-meet \u003e keeps Who chips during unfinished",
-        "class":  "B",
-        "reason":  "asserts still-wanted behaviour the branch lacks"
-    },
-    {
         "id":  "src/game/playtest12fTalkEnvelope.test.ts \u003e playtest12f — talk envelope + path labels \u003e E talk facing leads with",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9"
@@ -440,11 +435,6 @@
         "reason":  "also fails on main 6e5c70b9"
     },
     {
-        "id":  "src/game/playtestT10AB.test.ts \u003e T10AB Read / Insight chips \u003e after Read is picked in-scene, Read chip is not",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9"
-    },
-    {
         "id":  "src/game/playtestT10AG.test.ts \u003e T10AG class pick is progress; Walk on stays on the pad (s9701 T21–T23) \u003e Walk",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9"
@@ -461,11 +451,6 @@
     },
     {
         "id":  "src/game/playtestT10AK.test.ts \u003e T10AK threat / demand reply beats \u003e sealPostWriterProse re-lands a spoken",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9"
-    },
-    {
-        "id":  "src/game/playtestT10AM.test.ts \u003e T10AM chips stay while the addressed NPC remains \u003e after protected stall,",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9"
     },
@@ -527,12 +512,12 @@
     {
         "id":  "src/game/q79OpeningOfferPad.test.ts \u003e brief 79 fault G — opening offer chips carry action ids \u003e",
         "class":  "F",
-        "reason":  "load timeout flake; passes alone at 0b2c7ee7 and passed in brief 89 full suite (79/80/82/83 reports; brief 89 mark F)"
+        "reason":  "load timeout flake; brief 90: 5/5 alone passes (~2s), assertion holds; 89 gate alone-FAIL was test-gate.mjs -t split by shell:true on Windows (79/80/82/83/89 reports)"
     },
     {
         "id":  "src/game/q79TalkTarget.test.ts \u003e brief 79 fault E — person chips carry the npc: target \u003e must-fail-first: a",
         "class":  "B",
-        "reason":  "asserts still-wanted behaviour the branch lacks"
+        "reason":  "brief 90: typed npc: target fixed at source; committed 4-slot pad still loses Talk to wilds Hunt/Gather (choiceRanking OPEN5/6) + way-out guarantee (different owner)"
     },
     {
         "id":  "src/game/roadFightOutcome.test.ts \u003e s72 G — a successful flee slips past the meeting \u003e flee from the thugs in",
@@ -586,16 +571,6 @@
     },
     {
         "id":  "src/game/s83RootCNamedTalkChip.test.ts \u003e s83 Root C — named people here keep a talk chip \u003e a person whose own",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9"
-    },
-    {
-        "id":  "src/game/s83RootCNamedTalkChip.test.ts \u003e s83 Root C — named people here keep a talk chip \u003e T16 Lowmarket: the",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9"
-    },
-    {
-        "id":  "src/game/s83RootCNamedTalkChip.test.ts \u003e s83 Root C — named people here keep a talk chip \u003e unrelated topic",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9"
     },
@@ -665,16 +640,6 @@
         "reason":  "also fails on main 6e5c70b9"
     },
     {
-        "id":  "src/game/ttC1a.test.ts \u003e q37-C1a scene affordances \u003e C1-2: renaming the guard renames the chip; removing the",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9"
-    },
-    {
-        "id":  "src/game/ttC1a.test.ts \u003e q37-C1a scene affordances \u003e C1-3: at most one movement chip when a person or object is",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9"
-    },
-    {
         "id":  "src/game/ttC1a.test.ts \u003e q37-C1a scene affordances \u003e C1-5: opening an unlocked door carries no CheckSpec",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9"
@@ -730,11 +695,6 @@
         "reason":  "also fails on main 6e5c70b9"
     },
     {
-        "id":  "src/game/ttOpt1m.test.ts \u003e q42-OPT1m LitRPG / RPG affordance adapters \u003e missing-chip-kind: talk affordances",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9"
-    },
-    {
         "id":  "src/game/ttOpt1m.test.ts \u003e q42-OPT1m LitRPG / RPG affordance adapters \u003e OPT1-1 LitRPG: two NPCs + exit +",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9"
@@ -751,11 +711,6 @@
     },
     {
         "id":  "src/game/ttOpt1m.test.ts \u003e q42-OPT1m LitRPG / RPG affordance adapters \u003e OPT1-6: no regex literals in",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9"
-    },
-    {
-        "id":  "src/game/ttOpt2.test.ts \u003e OPT-2 quest generator (q38-OPT2) \u003e OPT3-2: present NPC goal yields at least one OPT-1",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9"
     },

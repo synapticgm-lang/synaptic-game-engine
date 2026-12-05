@@ -7,6 +7,8 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
 import { commitOfferedTurn } from './playTranscript';
+import { collectSceneAffordances } from './sceneAffordances';
+import { storyChipTargetsAreReal } from './completedEventPacket';
 import type { GameState, NpcMemory } from './types';
 
 function hobbAtLowmarket(): GameState {
@@ -30,6 +32,14 @@ function hobbAtLowmarket(): GameState {
 }
 
 describe('brief 79 fault E — person chips carry the npc: target', () => {
+  it('brief 90: the Talk affordance for a bare-npcId record carries npc:Hobb Barrow and passes the target check', () => {
+    const s = hobbAtLowmarket();
+    const talk = collectSceneAffordances(s).find((a) => a.label === 'Talk to Hobb Barrow');
+    expect(talk?.entityId).toBe('npc:Hobb Barrow');
+    expect(talk?.actionId).toBe('person:town-hobb-barrow:talk');
+    expect(storyChipTargetsAreReal(s, talk?.actionId, talk?.entityId)).toBe(true);
+  });
+
   it('must-fail-first: a bare-npcId person at Lowmarket gets Talk with target npc:Hobb Barrow', () => {
     const committed = commitOfferedTurn(hobbAtLowmarket());
     const talk = (committed.offeredPad?.chips ?? []).find((c) => c.label === 'Talk to Hobb Barrow');

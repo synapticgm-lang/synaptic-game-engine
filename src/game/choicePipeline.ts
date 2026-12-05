@@ -26,7 +26,7 @@ import {
 import { isClosedScenePersonPad } from './closedScenePerson';
 import { isObjectPersonPad, ledgerSlotPeople } from './slotGlue';
 import { isLastKillTalkPad, matchesLastKillName } from './combatAuthority';
-import { isMetNpc, presentNpcRecords } from './npcRecords';
+import { presentNpcRecords } from './npcRecords';
 import { spineEngineChipLabels } from './pyoaSpine';
 import { enumerateLegalEdges as enumerateBeatEdges, edgesToChoiceLabels as beatEdgeLabels } from './choiceEdge';
 import { enumerateLegalEdges as enumerateGraphEdges, edgesToChoiceLabels as graphEdgeLabels } from './graphChoices';
@@ -79,9 +79,10 @@ export function resolveAskTalkChip(
 ): { label: string; entityId: string } | 'drop' | null {
   const raw = (label ?? '').replace(/\s+/g, ' ').trim();
   if (!raw) return null;
-  const present = presentNpcRecords(state)
-    .filter(isMetNpc)
-    .filter((r) => !matchesLastKillName(r.npcName, state.sceneFacts?.lastKill));
+  // D-90a: every present record is addressable, met or not (same people the affordance builder chips).
+  const present = presentNpcRecords(state).filter(
+    (r) => !matchesLastKillName(r.npcName, state.sceneFacts?.lastKill),
+  );
   const idOf = (r: (typeof present)[number]) => (r.npcId || `npc:${r.npcName}`).trim();
 
   const typedPersonId = (rawId?: string | null): string | null => {
