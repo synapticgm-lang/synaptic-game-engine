@@ -17,6 +17,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { basename, join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { normalizeTurnRow } from './factCheck.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_LIVE = 'C:\\Users\\littl\\synapticgm-live-checks';
@@ -153,11 +154,26 @@ export function structuralFlagsForTurn(turn, modeHint = '') {
   return flags;
 }
 
-function parseLiveCheckMarkdown(text, file) {
-  const mode = (text.match(/\*\*Mode:\*\*\s*(\S+)/i) || [])[1] || '';
+/** Map Saturday / brief-75 heading labels onto chip-count modes (dnd → tabletop = 3). */
+function modeFromHeadingLabel(label) {
+  const raw = String(label || '').toLowerCase().trim();
+  if (!raw) return '';
+  if (raw === 'dnd' || raw.includes('table')) return 'tabletop';
+  return raw;
+}
+
+/**
+ * Parse recorded live-check markdown (brief live reports) and Saturday / brief-75 walks.
+ * Live-check: `## Turn N` + `**Options (N):**` / `**Pick:**` / `**GM prose:**`.
+ * Saturday: `## litrpg|rpg|dnd turn N` + `Picked:` / `Chips:` + prose until `<details` or next `##`.
+ */
+export function parseLiveCheckMarkdown(text, file) {
+  const fileMode = (text.match(/\*\*Mode:\*\*\s*(\S+)/i) || [])[1] || '';
   const turns = [];
-  const blocks = text.split(/\n## Turn\s+/i).slice(1);
-  for (const block of blocks) {
+
+  // Canonical live-check blocks
+  const liveBlocks = text.split(/\n## Turn\s+/i).slice(1);
+  for (const block of liveBlocks) {
     const turnNum = Number((block.match(/^(\d+)/) || [])[1] || 0);
     const optLine = (block.match(/\*\*Options\s*\((\d+)\):\*\*\s*([^\n]*)/) || []);
     const optionCount = Number(optLine[1] || 0);
@@ -168,7 +184,7 @@ function parseLiveCheckMarkdown(text, file) {
     const place = ((block.match(/Place after pick:\s*([^.\n]+)/i) || [])[1] || '').trim();
     turns.push({
       turn: turnNum,
-      mode,
+      mode: fileMode,
       options,
       optionCount,
       pick,
@@ -177,6 +193,37 @@ function parseLiveCheckMarkdown(text, file) {
       file,
     });
   }
+
+  // Saturday / brief-75 walks (only when no canonical Turn blocks matched)
+  if (!turns.length) {
+    const walkRe = /(?:^|\n)##\s+(litrpg|rpg|dnd|tabletop)\s+turn\s+(\d+)\b/gi;
+    const matches = [...text.matchAll(walkRe)];
+    for (let i = 0; i < matches.length; i++) {
+      const m = matches[i];
+      const start = m.index + m[0].length;
+      const end = i + 1 < matches.length ? matches[i + 1].index : text.length;
+      const block = text.slice(start, end);
+      const turnNum = Number(m[2] || 0);
+      const mode = modeFromHeadingLabel(m[1]) || fileMode;
+      const pick = ((block.match(/^Picked:\s*([^\n]+)/m) || [])[1] || '').trim();
+      const chipsLine = ((block.match(/^Chips:\s*([^\n]+)/m) || [])[1] || '').trim();
+      const options = chipsLine.split('|').map((s) => s.trim()).filter(Boolean);
+      const afterChips = block.replace(/^[\s\S]*?^Chips:\s*[^\n]*\n+/m, '');
+      const gmProse = afterChips.split(/<details\b/i)[0].replace(/\n##[\s\S]*$/, '').trim();
+      turns.push({
+        turn: turnNum,
+        mode,
+        options,
+        optionCount: options.length,
+        pick,
+        gmProse,
+        placeAfter: '',
+        file,
+      });
+    }
+  }
+
+  const mode = fileMode || turns[0]?.mode || '';
   return { mode, turns };
 }
 
@@ -206,16 +253,17 @@ function structuralFromTurnsJsonl(runDir) {
   const tj = findTurnsJsonl(runDir);
   if (!tj) return null;
   const bibleDir = dirname(tj);
-  const rows = readFileSync(tj, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  const rows = readFileSync(tj, 'utf8').trim().split('\n').filter(Boolean).map((l) => normalizeTurnRow(JSON.parse(l)));
   const mode = '';
   const perTurn = [];
   for (const row of rows) {
+    const options = row.choices || row.options || [];
     const turn = {
       gmText: row.gmText,
       pick: row.playerInput,
       playerInput: row.playerInput,
-      options: row.choices || row.options || [],
-      optionCount: (row.choices || row.options || []).length,
+      options,
+      optionCount: options.length,
       mode,
       outcomeChanged: row.outcomeChanged,
       engineResult: row.engineResult,

@@ -14,6 +14,7 @@
     "pyoa:lint": "python3 scripts/pyoa/pyoa-path-lint.py --check",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "prose:check": "node scripts/prose-check.mjs",
+    "test:prose-check": "node --test scripts/prose-check.test.mjs",
     "wof:check": "tsc --noEmit -p wof/tsconfig.json && tsc -p wof/tsconfig.json && node wof/dist/selftest.js",
     "sync:gm-edge": "node scripts/sync-gm-edge-shared.mjs",
     "check:gm-edge": "node scripts/sync-gm-edge-shared.mjs --check",

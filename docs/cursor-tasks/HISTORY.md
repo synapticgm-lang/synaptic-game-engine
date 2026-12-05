@@ -158,6 +158,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 - **Why it came back:** each consolidation still judges sentences with English word sets (`PLACED_VERBS`, the `sells|offers` regex). Doubt deletes good lines ("She opened the shutters slowly" is cut), and new guards grow back around it. Brief 25 compares ids, not words.
 - **29 Nov 2026 batch #93 live:** RPG T2 Search at the counting-house grate narrated a longsword pulled from ruins. Bound `kit:longsword` with `prop_used` was not on the committed enum; the id gate must cut that span (no longsword word list). Test pins the live bound-id shape.
 - **5 Dec 2026, brief 86:** offline green floor only — `npm run test:gate` (vitest + typecheck vs shrink-only `known-failing.json`) and `npm run prose:check` (wraps `factCheck.mjs` + structural flags on tapes/live-check markdown). Not a person-read proof (H4); never a live scrub.
+- **5 Dec 2026, brief 87b:** `factCheck` / `prose:check` row + live-markdown aliases (`gmStory`/`playerAction`/`place`/`chips`; Saturday `## litrpg|rpg|dnd turn N` + `Picked:`/`Chips:`) so offline scoring is non-zero on browser JSONL and Saturday walks — still offline tapes only (H4).
 
 ### H10. Prose repeats, echoes, re-introductions and speech
 - **Attempts:**
