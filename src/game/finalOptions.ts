@@ -5,7 +5,13 @@
  * Brief 66 — the owner works on typed chips; display never rebinds by label.
  */
 import type { AttributeKey, EngineMode, GameState } from './types';
-import { allocateAffordanceSlots, collectSceneAffordances, isFreeInputChip } from './sceneAffordances';
+import {
+  allocateAffordanceSlots,
+  collectSceneAffordances,
+  isFreeInputChip,
+  isWayOut,
+  wayOutMovesPlayer,
+} from './sceneAffordances';
 import { chipProgressScore, gatherChip, huntChip, seekFightChip, seekFightIsWayOn, stepChip } from './choiceRanking';
 import { placeIdForStep } from './questRoutes';
 import { rewardBoxPad } from './rules/achievements';
@@ -19,6 +25,7 @@ import {
   excludedPadFamilies,
   isLeaveFamilyPad,
   isTravelPad,
+  travelPadBlocked,
 } from './padUniverse';
 import { isJourneyUnderway, journeyPadChips } from './travelJourney';
 import { failedOpeningPads, isStorytellerRetryPage } from './openingWriterNotes';
@@ -56,6 +63,23 @@ function isOffSitePlaceBoundChip(state: GameState, label: string): boolean {
       const p = place.trim().toLowerCase();
       if (here && (here === p || here.includes(p) || p.includes(here))) return false;
       return true;
+    }
+  }
+  return false;
+}
+
+/** True when label is a quest-pinned Travel toward <step place> chip (T10AA). */
+function isQuestPinTravelChip(state: GameState, label: string): boolean {
+  const want = (label ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  if (!want.startsWith('travel toward ')) return false;
+  const dest = want.slice('travel toward '.length).trim();
+  if (!dest) return false;
+  for (const q of state.quests ?? []) {
+    if (q.status === 'completed' || q.status === 'failed') continue;
+    for (const o of q.objectives ?? []) {
+      if (o.completed || o.optional) continue;
+      const p = (placeIdForStep(o) ?? '').trim().toLowerCase();
+      if (p && p === dest) return true;
     }
   }
   return false;
@@ -203,11 +227,16 @@ export function finalSceneOptionChips(
     };
   };
 
-  for (const a of collectSceneAffordances(state)) {
+  const sceneAffordances = collectSceneAffordances(state);
+  const journeyChips = journeyPadChips(state);
+  const excludedFamilies = excludedPadFamilies(state);
+  const fallbackChips = closedUniverseFallbackChips(state, excludedFamilies);
+
+  for (const a of sceneAffordances) {
     remember(chipFromAffordance(a));
   }
-  for (const c of journeyPadChips(state)) remember(c);
-  for (const c of closedUniverseFallbackChips(state, excludedPadFamilies(state))) remember(c);
+  for (const c of journeyChips) remember(c);
+  for (const c of fallbackChips) remember(c);
   const spine = spinePadChips(state);
   for (const c of spine) remember(c);
   const seekFight = seekFightChip(state);
@@ -218,12 +247,34 @@ export function finalSceneOptionChips(
   const gather = gatherChip(state);
   if (gather) remember(gather);
 
+  const travelBlocked = travelPadBlocked(state);
+  const movesCache = new Map<string, boolean>();
+  const movesPlayer = (label: string): boolean => {
+    const k = label.toLowerCase();
+    let v = movesCache.get(k);
+    if (v === undefined) {
+      v = wayOutMovesPlayer(state, label);
+      movesCache.set(k, v);
+    }
+    return v;
+  };
+  const isMovingWayOut = (c: ScenePadChip): boolean => isWayOut(c) && movesPlayer(c.label);
+
   const pushChip = (chip: ScenePadChip | null | undefined, requireLegal: boolean) => {
     if (!chip?.label || !chip.actionId) return;
     if (isFreeInputChip(chip.label)) return;
     const low = chip.label.toLowerCase();
     if (setup.has(low) || seen.has(low)) return;
     if (isOffSitePlaceBoundChip(state, chip.label)) return;
+    const isExitMove =
+      chip.slotCategory === 'move'
+      || chip.actionId.startsWith('exit:')
+      || chip.kind === 'exit'
+      || chip.kind === 'hub';
+    if (isExitMove) {
+      if (travelBlocked) return;
+      if (!movesPlayer(chip.label) && !isQuestPinTravelChip(state, chip.label)) return;
+    }
     if (requireLegal && !refillLegal(state, chip.label)) return;
     seen.add(low);
     pool.push(chip);
@@ -237,6 +288,7 @@ export function finalSceneOptionChips(
   for (const c of tagTriggerChips(state)) pushChip(c, false);
   // 29y: a threat remembered at this place offers its fight on the bar.
   for (const c of rememberedThreatChips(state)) pushChip(c, false);
+  const pinnedLabels = new Set(pool.map((c) => c.label.toLowerCase()));
 
   for (const raw of candidates) {
     const typed = normalizeCandidate(raw);
@@ -251,20 +303,34 @@ export function finalSceneOptionChips(
     if (fromSource) pushChip({ ...fromSource, label }, false);
     // else drop — no source id (brief 66)
   }
-  if (seekFight && seekFightIsWayOn(state, pool.map((p) => p.label))) pushChip(seekFight, false);
+
+  const affordanceSlots = allocateAffordanceSlots(sceneAffordances, undefined, state);
+  if (!travelBlocked && !spine.length && !pool.some(isMovingWayOut)) {
+    if (isJourneyUnderway(state)) {
+      for (const c of journeyChips) {
+        if (isMovingWayOut(c)) pushChip(c, true);
+      }
+    }
+    for (const a of affordanceSlots) {
+      const chip = chipFromAffordance(a);
+      if (isMovingWayOut(chip)) pushChip(chip, true);
+    }
+  }
 
   if (pool.length < n && isJourneyUnderway(state)) {
-    for (const c of journeyPadChips(state)) pushChip(c, true);
+    for (const c of journeyChips) pushChip(c, true);
   }
 
   if (pool.length < n) {
-    for (const a of allocateAffordanceSlots(collectSceneAffordances(state), undefined, state)) {
+    for (const a of affordanceSlots) {
       pushChip(chipFromAffordance(a), true);
     }
   }
 
+  if (seekFight && seekFightIsWayOn(state, pool.map((p) => p.label))) pushChip(seekFight, false);
+
   if (pool.length < n) {
-    for (const c of closedUniverseFallbackChips(state, excludedPadFamilies(state))) {
+    for (const c of fallbackChips) {
       pushChip(c, true);
     }
   }
@@ -275,7 +341,41 @@ export function finalSceneOptionChips(
     .sort((a, b) => a.s - b.s || a.i - b.i)
     .map(({ c }) => c);
 
-  return ranked.slice(0, n);
+  const out: ScenePadChip[] = [];
+  const deferredTalk: ScenePadChip[] = [];
+  let talkCount = 0;
+  for (const c of ranked) {
+    if (out.length >= n) break;
+    if (c.slotCategory === 'talk') {
+      if (talkCount >= 1) {
+        deferredTalk.push(c);
+        continue;
+      }
+      talkCount += 1;
+    }
+    out.push(c);
+  }
+  for (const c of deferredTalk) {
+    if (out.length >= n) break;
+    out.push(c);
+  }
+
+  if (!travelBlocked && !spine.length && out.length === n && !out.some(isMovingWayOut)) {
+    const outSet = new Set(out);
+    const wayOut = ranked.find((c) => !outSet.has(c) && isMovingWayOut(c));
+    if (wayOut) {
+      let replaceAt = -1;
+      for (let i = out.length - 1; i >= 0; i--) {
+        if (!pinnedLabels.has(out[i]!.label.toLowerCase())) {
+          replaceAt = i;
+          break;
+        }
+      }
+      if (replaceAt >= 0) out[replaceAt] = wayOut;
+    }
+  }
+
+  return out;
 }
 
 /**

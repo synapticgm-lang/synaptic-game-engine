@@ -49,6 +49,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
   - Every short pad was "fixed" with filler, streak caps or starving rules, which are themselves counters (H3), and filler chips were sometimes dead (invented targets, absent people).
   - The proof was a script and a gate, never a person counting and reading.
   - 30 Nov 2026, brief 59 walk: RPG seed 56001 turn 1 `origin:acolyte` failed `option-count` `got 5 want 4`. The origin row is five chips by design (four SRD backgrounds plus Quick start). After `settleOrigin`, `isSetupOption` / `setupOptionLabels` no longer listed that chip, so the walk's stale-pad check judged the setup row as a scene pad. Brief 60 fixes the one setup predicate so a settled setup chip stays setup; do not cap `originPad` to 4 and do not add another count layer.
+  - 5 Dec 2026, brief 88: after brief 66 moved `commitOfferedPad` onto typed `finalSceneOptionChips`, `closedUniverseFallbackChips` collapsed `Inspect the immediate surroundings` into duplicate `Look around` (leaving post-Search RPG at 3 chips), `collectSceneAffordances` / `padUniverse` gated always-legal scene verbs on `currentLocation`, sheet exit edge ids (`ex-low`) dropped at `storyChipTargetsAreReal`, and `finalSceneOptionChips` lacked moving-way-out / `talk<=1` slot guarantees; fixed inside `padUniverse.ts`, `sceneAffordances.ts`, and `finalOptions.ts` (all 11 R-class regressions cleared).
 
 ### H2. Option quality and recognising clicks by phrase
 - **Attempts:**

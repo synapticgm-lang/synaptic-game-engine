@@ -646,7 +646,10 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
       // OPEN9 — never offer Travel to the place the player is already in (articles / aliases).
       if (isTravelDestHere(state, dest)) continue;
       const chip = `Travel toward ${dest}`;
-      const entityId = exitEntityId(row) || dest;
+      const rawEntityId = exitEntityId(row) || dest;
+      const entityId = storyChipTargetsAreReal(state, `exit:${rawEntityId}:travel`, rawEntityId)
+        ? rawEntityId
+        : dest;
       const questBoost = !!questTravelDest && dest.toLowerCase() === questTravelDest;
       all.push({
         label: chip,
@@ -778,38 +781,36 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
   }
   const place = (state.currentLocation ?? '').trim();
   const placeEntity = place ? `place:${place}` : '';
-  // Brief 57 — Look / Wait / Search (and LitRPG status) share this affordance source with the opening pad.
-  if (placeEntity) {
+  // Brief 57 / 88 — Look / Wait (and LitRPG status) are always-legal scene affordances even before a place is named.
+  all.push({
+    label: 'Look around',
+    actionId: 'INTENT_LOOK_AROUND',
+    entityId: placeEntity,
+    slotKind: 'object',
+    salience: 49,
+    required: false,
+    check: dnd ? checkForAction(state, parsePlayerIntent('Look around', state), 'Look around') : undefined,
+  });
+  all.push({
+    label: 'Wait',
+    actionId: 'INTENT_WAIT',
+    entityId: placeEntity,
+    slotKind: 'object',
+    salience: 40,
+    required: false,
+    check: null,
+  });
+  if (litrpg) {
+    // Same owner as coverLookPads — housing label, STATUS verb, place target when present.
     all.push({
-      label: 'Look around',
-      actionId: 'INTENT_LOOK_AROUND',
+      label: systemStatusChip(state.systemHousing?.housing),
+      actionId: 'INTENT_STATUS',
       entityId: placeEntity,
       slotKind: 'object',
-      salience: 49,
-      required: false,
-      check: dnd ? checkForAction(state, parsePlayerIntent('Look around', state), 'Look around') : undefined,
-    });
-    all.push({
-      label: 'Wait',
-      actionId: 'INTENT_WAIT',
-      entityId: placeEntity,
-      slotKind: 'object',
-      salience: 40,
+      salience: 52,
       required: false,
       check: null,
     });
-    if (litrpg) {
-      // Same owner as coverLookPads — housing label, STATUS verb, place target.
-      all.push({
-        label: systemStatusChip(state.systemHousing?.housing),
-        actionId: 'INTENT_STATUS',
-        entityId: placeEntity,
-        slotKind: 'object',
-        salience: 52,
-        required: false,
-        check: null,
-      });
-    }
   }
   // T10N — one search chip: quest "Search {HERE} for signs" already covers the same action.
   // T10AR — once THIS place is on searchedEmpty (found nothing / already searched), do not

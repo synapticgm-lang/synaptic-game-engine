@@ -256,15 +256,35 @@ export function closedUniverseFallbackChips(
   }
 
   const place = (state.currentLocation ?? '').trim();
-  if (place) {
-    push({
-      label: 'Look around',
-      actionId: 'INTENT_LOOK_AROUND',
-      kind: 'affordance',
-      slotCategory: 'scene',
-      entityId: `place:${place}`,
-    });
-  }
+  const placeEntity = place ? { entityId: `place:${place}` } : {};
+  push({
+    label: 'Inspect the immediate surroundings',
+    actionId: 'INTENT_INSPECT',
+    kind: 'affordance',
+    slotCategory: 'act',
+    ...placeEntity,
+  });
+  push({
+    label: 'Look around',
+    actionId: 'INTENT_LOOK_AROUND',
+    kind: 'affordance',
+    slotCategory: 'scene',
+    ...placeEntity,
+  });
+  push({
+    label: 'Wait',
+    actionId: 'INTENT_WAIT',
+    kind: 'affordance',
+    slotCategory: 'scene',
+    ...placeEntity,
+  });
+  push({
+    label: 'Scout the area',
+    actionId: 'INTENT_SCOUT',
+    kind: 'affordance',
+    slotCategory: 'scene',
+    ...placeEntity,
+  });
 
   const titles = ledgerNeverCastTitles(state);
   const grounded = titles.length
@@ -277,16 +297,13 @@ export function closedUniverseFallbackChips(
   const closedSet = new Set(closed.map((l) => l.toLowerCase()));
   const kept = grounded.filter((c) => closedSet.has(c.label.toLowerCase()));
   if (kept.length) return kept;
-  if (place) {
-    return [{
-      label: 'Look around',
-      actionId: 'INTENT_LOOK_AROUND',
-      kind: 'affordance',
-      slotCategory: 'scene',
-      entityId: `place:${place}`,
-    }];
-  }
-  return [];
+  return [{
+    label: 'Inspect the immediate surroundings',
+    actionId: 'INTENT_INSPECT',
+    kind: 'affordance',
+    slotCategory: 'act',
+    ...placeEntity,
+  }];
 }
 
 /** Label projection of {@link closedUniverseFallbackChips} for callers that still read strings. */

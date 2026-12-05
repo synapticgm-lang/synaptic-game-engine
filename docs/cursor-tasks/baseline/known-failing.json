@@ -40,41 +40,6 @@
         "reason":  "also fails on main 6e5c70b9"
     },
     {
-        "id":  "src/game/fatePick.test.ts \u003e ActionBar — System prompt is its own step \u003e after a class pick: System step clears",
-        "class":  "R",
-        "reason":  "passes on main; fails after typed-pad / offeredPad branch work"
-    },
-    {
-        "id":  "src/game/fatePick.test.ts \u003e ActionBar — System prompt is its own step \u003e after spending waiting stat points:",
-        "class":  "R",
-        "reason":  "passes on main; fails after typed-pad / offeredPad branch work"
-    },
-    {
-        "id":  "src/game/finalOptions.test.ts \u003e finalOptions — exact 4/4/3 scene pad, setup excluded \u003e dnd: mixed setup chips +",
-        "class":  "R",
-        "reason":  "passes on main; fails after typed-pad / offeredPad branch work"
-    },
-    {
-        "id":  "src/game/finalOptions.test.ts \u003e finalOptions — exact 4/4/3 scene pad, setup excluded \u003e LitRPG class offer",
-        "class":  "R",
-        "reason":  "passes on main; fails after typed-pad / offeredPad branch work"
-    },
-    {
-        "id":  "src/game/finalOptions.test.ts \u003e finalOptions — exact 4/4/3 scene pad, setup excluded \u003e litrpg: mixed setup",
-        "class":  "R",
-        "reason":  "passes on main; fails after typed-pad / offeredPad branch work"
-    },
-    {
-        "id":  "src/game/finalOptions.test.ts \u003e finalOptions — exact 4/4/3 scene pad, setup excluded \u003e RPG after Search (live",
-        "class":  "R",
-        "reason":  "passes on main; fails after typed-pad / offeredPad branch work"
-    },
-    {
-        "id":  "src/game/finalOptions.test.ts \u003e finalOptions — exact 4/4/3 scene pad, setup excluded \u003e rpg: mixed setup chips +",
-        "class":  "R",
-        "reason":  "passes on main; fails after typed-pad / offeredPad branch work"
-    },
-    {
         "id":  "src/game/foeArrivalClock.test.ts \u003e foe arrival clock (s75 O) \u003e a move turn on the arrival turn does not bring",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9"
@@ -205,11 +170,6 @@
         "reason":  "also fails on main 6e5c70b9"
     },
     {
-        "id":  "src/game/playtest10cCraftProgression.test.ts \u003e playtest10c — craft progression pads \u003e first look does not",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9"
-    },
-    {
         "id":  "src/game/playtest10cLoiterStitch.test.ts \u003e playtest10c — loiter stitch + writer strip \u003e first look is tier 1;",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9"
@@ -270,11 +230,6 @@
         "reason":  "also fails on main 6e5c70b9"
     },
     {
-        "id":  "src/game/playtest15aPyoaChipsOnly.test.ts \u003e playtest15a — PYOA chips only \u003e rejects typed free text and keeps",
-        "class":  "B",
-        "reason":  "asserts still-wanted behaviour the branch lacks"
-    },
-    {
         "id":  "src/game/playtest18bLastResortPaints.test.ts \u003e playtest18b — last-resort retired (brief 06) \u003e all three turn",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9"
@@ -331,11 +286,6 @@
     },
     {
         "id":  "src/game/playtest29z9jLiveChips.test.ts \u003e 29z9j live chips — alone start \u003e page 1 alone offers search, look",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9"
-    },
-    {
-        "id":  "src/game/playtest30rAntiRepeat.test.ts \u003e playtest30r — anti-repeat + play dump + story do/don’t \u003e",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9"
     },
@@ -565,16 +515,6 @@
         "reason":  "also fails on main 6e5c70b9"
     },
     {
-        "id":  "src/game/playTranscript.test.ts \u003e playTranscript \u003e falls back to last GM offeredChoices when opening is",
-        "class":  "R",
-        "reason":  "passes on main; fails after typed-pad / offeredPad branch work"
-    },
-    {
-        "id":  "src/game/playTranscript.test.ts \u003e playTranscript \u003e preserves offeredChoices on LogEntry via withOfferedChoices",
-        "class":  "R",
-        "reason":  "passes on main; fails after typed-pad / offeredPad branch work"
-    },
-    {
         "id":  "src/game/pr43RiteChipsSurvive.test.ts \u003e PR43 — the open rite keeps both chips on a named SI start \u003e a committed",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9"
@@ -683,11 +623,6 @@
         "id":  "src/game/shopStock.test.ts \u003e shop stock \u003e drops a ware the writer names that is not on today\u0027s shelf",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9"
-    },
-    {
-        "id":  "src/game/simulationistSandbox.test.ts \u003e Simulationist Sandbox \u003e padChoices alone still blocks invent-crowd",
-        "class":  "B",
-        "reason":  "asserts still-wanted behaviour the branch lacks"
     },
     {
         "id":  "src/game/transitStuckLoop.test.ts \u003e TRAINLOOP2 transit-stuck — director + first-fight must keep journey movers",
@@ -808,21 +743,6 @@
         "id":  "src/game/ttMap2.test.ts \u003e q50e-MAP2 read-through exits \u003e (b) a location sheet and no place record offers",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9"
-    },
-    {
-        "id":  "src/game/ttMap2.test.ts \u003e q50-MAP2 seed 19054 opening registers HERE and fills MOVE \u003e (a)(b) summoned-pact",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9"
-    },
-    {
-        "id":  "src/game/ttOcd3.test.ts \u003e q45b-SLOT one chip per slot \u003e opening interior with a hub route fills MOVE (lap T4-T5",
-        "class":  "R",
-        "reason":  "passes on main; fails after typed-pad / offeredPad branch work"
-    },
-    {
-        "id":  "src/game/ttOcd3.test.ts \u003e q45-OCD3 record describes the pad seen this turn \u003e commitOfferedPad leaves offeredPad",
-        "class":  "R",
-        "reason":  "passes on main; fails after typed-pad / offeredPad branch work"
     },
     {
         "id":  "src/game/ttOpt1m.test.ts \u003e q42-OPT1m LitRPG / RPG affordance adapters \u003e missing-chip-kind: talk affordances",
