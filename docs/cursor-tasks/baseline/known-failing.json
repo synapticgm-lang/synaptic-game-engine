@@ -1,0 +1,927 @@
+[
+  {
+    "id": "src/__tests__/timelineTags.test.ts > q72-TIMELINETAGS > D: SAID lines come from the engine answer, identical",
+    "class": "P",
+    "reason": "pins SAID/engine speech tagging; H10 speech layer retired/rewritten repeatedly"
+  },
+  {
+    "id": "src/game/accessibility.acc1d.test.ts > ACC-1d: focus, motion, font > choice and tab controls are real buttons",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/clauseHoldAndTalkLeaf.test.ts > clause check fail-closed > a nonempty claim list that skips a sentence",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/clauseHoldAndTalkLeaf.test.ts > clause check fail-closed > a one-word or punctuation claim does not",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/clauseHoldAndTalkLeaf.test.ts > clause check fail-closed > live and Fate keep the engine page once",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/clauseHoldAndTalkLeaf.test.ts > client and edge writer leaf > talk, look, and travel leaves match, and",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/edgeSharedDrift.test.ts > edgeSharedDrift > gm-turn entry has no undefined identifiers (deno check of",
+    "class": "F",
+    "reason": "flaky deno check in full suite; alone-pass (85 F; brief 86)"
+  },
+  {
+    "id": "src/game/factLeafConsistency.test.ts > fact-leaf system prompt > drops numbered choices, the mechanics log, and",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/factSheet.test.ts > M1 factSheet > keeps a 13th carried item on the sheet when this turn gained it",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/fatePick.test.ts > ActionBar — System prompt is its own step > after a class pick: System step clears",
+    "class": "R",
+    "reason": "passes on main; fails after typed-pad / offeredPad branch work"
+  },
+  {
+    "id": "src/game/fatePick.test.ts > ActionBar — System prompt is its own step > after spending waiting stat points:",
+    "class": "R",
+    "reason": "passes on main; fails after typed-pad / offeredPad branch work"
+  },
+  {
+    "id": "src/game/finalOptions.test.ts > finalOptions — exact 4/4/3 scene pad, setup excluded > dnd: mixed setup chips +",
+    "class": "R",
+    "reason": "passes on main; fails after typed-pad / offeredPad branch work"
+  },
+  {
+    "id": "src/game/finalOptions.test.ts > finalOptions — exact 4/4/3 scene pad, setup excluded > LitRPG class offer",
+    "class": "R",
+    "reason": "passes on main; fails after typed-pad / offeredPad branch work"
+  },
+  {
+    "id": "src/game/finalOptions.test.ts > finalOptions — exact 4/4/3 scene pad, setup excluded > litrpg: mixed setup",
+    "class": "R",
+    "reason": "passes on main; fails after typed-pad / offeredPad branch work"
+  },
+  {
+    "id": "src/game/finalOptions.test.ts > finalOptions — exact 4/4/3 scene pad, setup excluded > RPG after Search (live",
+    "class": "R",
+    "reason": "passes on main; fails after typed-pad / offeredPad branch work"
+  },
+  {
+    "id": "src/game/finalOptions.test.ts > finalOptions — exact 4/4/3 scene pad, setup excluded > rpg: mixed setup chips +",
+    "class": "R",
+    "reason": "passes on main; fails after typed-pad / offeredPad branch work"
+  },
+  {
+    "id": "src/game/foeArrivalClock.test.ts > foe arrival clock (s75 O) > a move turn on the arrival turn does not bring",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/foeArrivalClock.test.ts > foe arrival clock (s75 O) > a parked skirmish foe is saved pending with the",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/foeArrivalClock.test.ts > foe arrival clock (s75 O) > before arrival it is on the threat line only: no",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/foeArrivalClock.test.ts > foe arrival clock (s75 O) > the writer gets the arrival as a settled fact on",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/foeArrivalClock.test.ts > foe arrival clock (s75 O) > the writer naming a parked foe does not bring it",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/foeArrivalClock.test.ts > foe arrival clock (s75 O) > three non-move turns that never name it: live by",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/heirlooms.test.ts > heirlooms > blocks a steal while the owner is here, then records an engine transfer",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/legends.test.ts > legends > drops an unlisted ruin from speech and keeps ordinary talk",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/legends.test.ts > legends > keeps a sheet rumour and a boast, and does not file an unregistered ruin",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/openingCardCompile.test.ts > s80 Root B — the card offer and cast compile from the card slots > every",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/openingCardCompile.test.ts > s80 Root B — the card offer and cast compile from the card slots > the",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/openingReviewFixes.test.ts > PR29 review follow-up > bans only this opening's replaced names and keeps",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/openingReviewFixes.test.ts > PR29 review follow-up > keeps Greyhollow hubs allowed after a Cursed Keep",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/openingRite.test.ts > opening rite refresh after a live instance is attached > rewrites an existing",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/openingRite.test.ts > XP-D1 OPEN chips + writer fact + System window > accept and refuse take scene",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/openingRite.test.ts > XP-D1 OPEN chips + writer fact + System window > compileChoices pins Opening",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/openingRite.test.ts > XP-D1 OPEN chips + writer fact + System window > pins accept chip first without",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/openingRite.test.ts > XP-D1 OPEN cover pin > coverContinuePads keeps card Accept/Refuse when the offer",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/openingRite.test.ts > XP-D1 OPEN cover pin > coverContinuePads pins Registration (accept + refuse) for",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/openingRite.test.ts > XP-D1 OPEN quest profile pick > takes the rite chip when offered, else falls back",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest02aResidualFixes.test.ts > playtest02a — RPG T50 residual fixes > Fix 3: Tighter loiter",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest02zBatch02z.test.ts > Batch 02z — legal pad oracle > named talk pads starve when CAST is",
+    "class": "P",
+    "reason": "pins H3 starve/cooldown/hard-filter pad cull John retired"
+  },
+  {
+    "id": "src/game/playtest02zBatch02z.test.ts > Batch 02z — slim writer packet > live formatter has no SNAPSHOT Location",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest08aRetrospectiveNarrator.test.ts > 08a — Fate/useGame: GM is called after packet exists >",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest08aRetrospectiveNarrator.test.ts > 08a — packet includes kill + lastKill when HP hits 0 >",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest08bStitchGate.test.ts > 08b — authored stitch slots > inspect during a fight yields no canned",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest08dSilentEngine.test.ts > 08d — Silent Engine > composeFreeMudTurn never emits flavor under",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest10cCraftProgression.test.ts > playtest10c — craft progression pads > first look does not",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest10cCraftProgression.test.ts > playtest10c — craft progression pads > PYOA Wait starves wait",
+    "class": "P",
+    "reason": "pins H3 starve/cooldown/hard-filter pad cull John retired"
+  },
+  {
+    "id": "src/game/playtest10cCraftProgression.test.ts > playtest10c — craft progression pads > repeat look around",
+    "class": "P",
+    "reason": "pins H3 starve inspect on repeat look; cooldown/starve retired"
+  },
+  {
+    "id": "src/game/playtest10cLoiterStitch.test.ts > playtest10c — loiter stitch + writer strip > first look is tier 1;",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest10cLoiterStitch.test.ts > playtest10c — loiter stitch + writer strip > same-room inspect ×2",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest10cLoiterStitch.test.ts > playtest10c — loiter stitch + writer strip > second look uses ledger",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest10cLoiterStitch.test.ts > playtest10c — loiter stitch + writer strip > travel / talk / HERE",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest10iCathedralNameWhy.test.ts > playtest10i — cathedral name+why > auto-named page 1 does not",
+    "class": "B",
+    "reason": "asserts still-wanted behaviour the branch lacks"
+  },
+  {
+    "id": "src/game/playtest12aNpcMemory.test.ts > playtest12a — NPC memory first-meet > keeps Who chips during unfinished",
+    "class": "B",
+    "reason": "asserts still-wanted behaviour the branch lacks"
+  },
+  {
+    "id": "src/game/playtest12fTalkEnvelope.test.ts > playtest12f — talk envelope + path labels > E talk facing leads with",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest12fTalkEnvelope.test.ts > playtest12f — talk envelope + path labels > Fate and live send use",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest12gNaturalProse.test.ts > playtest12g — natural prose receipts > Look ×1 / ×2 / ×3 names HERE",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest12gNaturalProse.test.ts > playtest12g — natural prose receipts > Wait ×1 / ×2 is a beat, not",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest12OptionsActionIds.test.ts > brief 12 options carry actionId + writer label >",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest13bWriterAlways.test.ts > playtest13b — writer owns the book after page 1 > live and Fate skip",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest15aPyoaChipsOnly.test.ts > playtest15a — PYOA chips only > rejects typed free text and keeps",
+    "class": "B",
+    "reason": "asserts still-wanted behaviour the branch lacks"
+  },
+  {
+    "id": "src/game/playtest18bLastResortPaints.test.ts > playtest18b — last-resort retired (brief 06) > all three turn",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest27dInfoLayerNpcRecords.test.ts > 27d one record per NPC > left-behind stitch names exactly",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest28aArcDirector.test.ts > playtest28a — ArcDirector + pacing > ChoiceCompiler cooldowns",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest28lWriterTurn.test.ts > 28l model-agnostic writer replies > plain prose and broken JSON both",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest28lWriterTurn.test.ts > 28l writer turn (29z8: one pass) > a thin draft is logged and",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest28oCircling.test.ts > 28o circling > rests an exact action tried here with no progress,",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest29bOptimise.test.ts > playtest29b — optimise after terminal authority > Free T12 durable delta",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest29bOptimise.test.ts > playtest29b — optimise after terminal authority > hard streak interrupt",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest29cFreeHook.test.ts > playtest29c — kit scrub kill + Free-hook recovery > loiter interrupt",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest29hTurnFail.test.ts > playtest29h — opening GM call + turn-fail class > origin covers stay",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest29hTurnFail.test.ts > playtest29h — opening GM call + turn-fail class > sendAction declares",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest29z9jLiveChips.test.ts > 29z9j live chips — alone start > page 1 alone offers search, look",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest30rAntiRepeat.test.ts > playtest30r — anti-repeat + play dump + story do/don’t >",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest31hGapClose.test.ts > playtest31h — gap close P0 ledger owners > P0-2 encounter hard-filters",
+    "class": "P",
+    "reason": "pins H3 starve/cooldown/hard-filter pad cull John retired"
+  },
+  {
+    "id": "src/game/playtest31hGapClose.test.ts > playtest31h — gap close P0 ledger owners > P0-4 PYOA lock drops",
+    "class": "P",
+    "reason": "pins H3 starve/cooldown/hard-filter pad cull John retired"
+  },
+  {
+    "id": "src/game/playtest31hGapClose.test.ts > playtest31h — gap close P0 ledger owners > P1-6 NPC tactic disposition",
+    "class": "P",
+    "reason": "pins H3 starve/cooldown/hard-filter pad cull John retired"
+  },
+  {
+    "id": "src/game/playtest31jCriticBatchCD.test.ts > playtest31jCriticBatchCD > Batch D — stripChoiceList + dual",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest31mNextBatch.test.ts > playtest31mNextBatch > commit gate rejects atmosphere-only / missing",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest31qBatchF.test.ts > playtest31qBatchF > P0 — same-room essay HARD > rejects inspect/wait/scout",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest31rBatchG.test.ts > playtest31rBatchG > G2/G6/G7 — strip + TURN JOB + world-moving pad > after",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest31sGeminiT50P0.test.ts > playtest31sGeminiT50P0 > P0-D — Wall Sergeant dialogue treadmill >",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest31tBatchT.test.ts > playtest31tBatchT > P0-3 — never commit stitch/chrome as the sole beat >",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest31tBatchT.test.ts > playtest31tBatchT > P0-5 — spatial authority + travel yo-yo lock > locks",
+    "class": "P",
+    "reason": "pins H3 starve/cooldown/hard-filter pad cull John retired"
+  },
+  {
+    "id": "src/game/playtest31vBatchV.test.ts > playtest31vBatchV > P0-C — combat purgatory interrupts > detects identical",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtest48StaleScenePad.test.ts > brief 48 — stale scene pad > Pursue picked once in this scene is not",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestBatch91TravelActionId.test.ts > batch91 travel/walk action-id resolution > label:walk on",
+    "class": "B",
+    "reason": "asserts still-wanted behaviour the branch lacks"
+  },
+  {
+    "id": "src/game/playtestCr1.test.ts > CR-1: camp robbing > CR1-a: three stealth checks, then lock, then alarm, in",
+    "class": "F",
+    "reason": "flips run to run; passed in 63x full suite (brief 86 mark F)"
+  },
+  {
+    "id": "src/game/playtestEngine40Fix.test.ts > engine40 opening sheet and cleared foes > drops Follow up thread chips",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestEngine40LiveGuard.test.ts > engine40 live-path option guard > a no-resolver 'Travel toward",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestEngine40LiveGuard.test.ts > engine40 live-path option guard > 'Face the threat' and 'Buy …'",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestOpen2NoProgress.test.ts > XP-D1 OPEN2 no-progress chips > Minor Health Vial Use chip is",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestOpen2NoProgress.test.ts > XP-D1 OPEN2 no-progress chips > simulated inventory-chip spam ends",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestOpen3Xp.test.ts > XP-D1 OPEN3 no-progress filler chips > a dead Search is not re-offered until",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestOpen3Xp.test.ts > XP-D1 OPEN3 no-progress filler chips > OPEN4: same filler label offered at",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestOpen3Xp.test.ts > XP-D1 OPEN3 no-progress filler chips > simulated 50-turn chip stream: no",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestOpen6RootCause.test.ts",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestOpen8TalkAnswer.test.ts > OPEN8 — crowd/role Talk always answered (7402 T5/T6) > empty seats",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestOpen8TalkAnswer.test.ts > OPEN8 — crowd/role Talk always answered (7402 T5/T6) > OPEN7B echo",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestOpen8TalkAnswer.test.ts > OPEN8 — crowd/role Talk always answered (7402 T5/T6) > shared engine",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestOpen8TalkAnswer.test.ts > OPEN8 — crowd/role Talk always answered (7402 T5/T6) > T5 broken",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestOpen8TalkAnswer.test.ts > OPEN8 — crowd/role Talk always answered (7402 T5/T6) > T6 broken",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestOpen9PaceProse.test.ts > XP-D1 OPEN9 Opening Rite pace > accept on first chip lands L2;",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestT10AA.test.ts > T10AA salt-road s9401 Hale answers + Edda loop > b. after Ask-about is picked",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestT10AA.test.ts > T10AA salt-road s9401 Hale answers + Edda loop > b. failed place/contact",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestT10AB.test.ts > T10AB Read / Insight chips > after Read is picked in-scene, Read chip is not",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestT10AG.test.ts > T10AG class pick is progress; Walk on stays on the pad (s9701 T21–T23) > Walk",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestT10AG.test.ts > T10AG hub stall moves the world (s9601 T126–T150 / s9501 T124–T131) > stall at",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestT10AG.test.ts > T10AG stall Walk on even with companions / open threads (s9601 T95–T97) >",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestT10AK.test.ts > T10AK threat / demand reply beats > sealPostWriterProse re-lands a spoken",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestT10AM.test.ts > T10AM chips stay while the addressed NPC remains > after protected stall,",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestT10AM.test.ts > T10AM stall does not eject the addressed listener (s9852 T11) > Ask Brannoc",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestT10AM.test.ts > T10AM stall does not eject the addressed listener (s9852 T11) > hub stall can",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestT10AN.test.ts > T10AN — out of talking range chips + place truth > Ask / Read cult chips are",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestT10RPGLOOP.test.ts > T10COMBO stall Make camp when push-on day is spent (no Exhaustion-6 Walk",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestT10RPGLOOP.test.ts > T10RPGLOOP stall road Walk on registers progress (s9601 T183 Make camp) >",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestT10WARDEN2.test.ts > T10WARDEN2 same-action pad demotion (never reject free text) >",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestT10Z.test.ts > T10Z s9301 entity-madlib / ask / chips / flee / stall > e: stall on empty",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playtestTrainloop5Development.test.ts > TRAINLOOP5 — Director development + unbound social",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/playTranscript.test.ts > playTranscript > falls back to last GM offeredChoices when opening is",
+    "class": "R",
+    "reason": "passes on main; fails after typed-pad / offeredPad branch work"
+  },
+  {
+    "id": "src/game/playTranscript.test.ts > playTranscript > preserves offeredChoices on LogEntry via withOfferedChoices",
+    "class": "R",
+    "reason": "passes on main; fails after typed-pad / offeredPad branch work"
+  },
+  {
+    "id": "src/game/pr43RiteChipsSurvive.test.ts > PR43 — the open rite keeps both chips on a named SI start > a committed",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/pr43RiteChipsSurvive.test.ts > PR43 — the open rite keeps both chips on a named SI start > a name-ask",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/pr43RiteChipsSurvive.test.ts > PR43 — the open rite keeps both chips on a named SI start > the",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/q79JourneyTurnBack.test.ts > brief 79 fault H — the journey keeps Turn back on the bar >",
+    "class": "B",
+    "reason": "asserts still-wanted behaviour the branch lacks"
+  },
+  {
+    "id": "src/game/q79OpeningOfferPad.test.ts > brief 79 fault G — opening offer chips carry action ids >",
+    "class": "B",
+    "reason": "asserts still-wanted behaviour the branch lacks"
+  },
+  {
+    "id": "src/game/q79TalkTarget.test.ts > brief 79 fault E — person chips carry the npc: target > must-fail-first: a",
+    "class": "B",
+    "reason": "asserts still-wanted behaviour the branch lacks"
+  },
+  {
+    "id": "src/game/roadFightOutcome.test.ts > s72 G — a successful flee slips past the meeting > flee from the thugs in",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/roadFightOutcome.test.ts > s72 G — facing a road meeting > Face the thugs rolls the fight the same",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/roomProps.test.ts > filing from checker tags > files a tagged sword, lantern, and cloak as takeable,",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/roomProps.test.ts > room props from a kept narration > does not file a speech boast, and glory words",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/roomProps.test.ts > room props from a kept narration > files a desk, a hung sword, and armour, then",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/s77RootBOpening.test.ts > seed 77 infirmary card compiles its cast, offer and spine > after New Game",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/s77RootCEngineResult.test.ts > s77 Root C: the engine settles the result, one final chip pass > a",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/s77RootDRecord.test.ts > s77 Root D: the record is the story, not warden chrome > when the",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/s77RootFPresence.test.ts > s77 Root F — presence has one writer > arriving in Lowmarket with lm-social",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/s79RootAOneChipList.test.ts > s79 Root A — one chip list per turn > an old save with no stored pad",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/s83RootCNamedTalkChip.test.ts > s83 Root C — named people here keep a talk chip > a person whose own",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/s83RootCNamedTalkChip.test.ts > s83 Root C — named people here keep a talk chip > T16 Lowmarket: the",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/s83RootCNamedTalkChip.test.ts > s83 Root C — named people here keep a talk chip > unrelated topic",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/s85Roots.test.ts > s85 Root A — a foe parked on the road keeps the road chips > replayed T17–T18",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/seed94RepairGaps.test.ts > seed 94 — Inspect the panel is sent as a ledger read > an ordinary inspect",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/shopStock.test.ts > shop stock > drops a ware the writer names that is not on today's shelf",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/simulationistSandbox.test.ts > Simulationist Sandbox > padChoices alone still blocks invent-crowd",
+    "class": "B",
+    "reason": "asserts still-wanted behaviour the branch lacks"
+  },
+  {
+    "id": "src/game/transitStuckLoop.test.ts > TRAINLOOP2 transit-stuck — director + first-fight must keep journey movers",
+    "class": "B",
+    "reason": "asserts still-wanted behaviour the branch lacks"
+  },
+  {
+    "id": "src/game/transitStuckLoop.test.ts > TRAINLOOP2 transit-stuck — every premade tabletop world > opening has a way",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/travelCastPresence.test.ts > travel cast presence > drops the card cast after a move and keeps the",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/travelMoveAndTurnBack.test.ts > fixW travel moves the party; Turn back goes back > Pursue at the",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/travelMoveAndTurnBack.test.ts > fixW travel moves the party; Turn back goes back > Travel toward the",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/travelMoveAndTurnBack.test.ts > fixW travel moves the party; Turn back goes back > Turn back mid-trip",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/travelOutcomeFromEngine.test.ts > s71 C — Outcome comes from the travel engine > a leg that does not",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/travelOutcomeFromEngine.test.ts > s71 C — Outcome comes from the travel engine > Turn back mid-trip",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/travelOutcomeFromEngine.test.ts > s71 C — Outcome comes from the travel engine > Walk on arrives and",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttBuildCamps.test.ts > tt-build-camps: road camps are placed places > the first camp is placed once",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttC1a.test.ts > q37-C1a scene affordances > C1-1: guard + closed door yields person and object chips",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttC1a.test.ts > q37-C1a scene affordances > C1-2: renaming the guard renames the chip; removing the",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttC1a.test.ts > q37-C1a scene affordances > C1-3: at most one movement chip when a person or object is",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttC1a.test.ts > q37-C1a scene affordances > C1-5: opening an unlocked door carries no CheckSpec",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttC1a.test.ts > q37-C1a scene affordances > C1-7 / OPT1-6: no regex literals in sceneAffordances.ts",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttC1a.test.ts > q37-C1a scene affordances > OPT1-1: two NPCs + quest + unvisited exit + merchant get",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttC1b.test.ts > q37-C1b free-input + repeat + cuts > OPT1-4: unchanged-scene optional repeat loses its",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttC1b.test.ts > q37-C1b free-input + repeat + cuts > OPT1-7: activeSituation Stealth is never a",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttCloudSave.test.ts > q59-CLOUDSAVE > legacy NUL keys normalize to the live scene key",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttCloudSave.test.ts > q59-CLOUDSAVE > repeat holds in the same scene and clears when place, people, or",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttFix1.test.ts > root 5 — spawns > no drought fight on a line spoken to someone here",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttFix2.test.ts > item 2 — death ends the run; fight rounds are progress > the harness applies the live",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttG1a.test.ts > q38-G1a TT-G1 + OPT-4 > OPT4-2: salt-road Pick an approach with no Friendly contact",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttMap2.test.ts > q50e-MAP2 read-through exits > (b) a location sheet and no place record offers",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttMap2.test.ts > q50-MAP2 seed 19054 opening registers HERE and fills MOVE > (a)(b) summoned-pact",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttOcd3.test.ts > q45b-SLOT one chip per slot > opening interior with a hub route fills MOVE (lap T4-T5",
+    "class": "R",
+    "reason": "passes on main; fails after typed-pad / offeredPad branch work"
+  },
+  {
+    "id": "src/game/ttOcd3.test.ts > q45-OCD3 record describes the pad seen this turn > commitOfferedPad leaves offeredPad",
+    "class": "R",
+    "reason": "passes on main; fails after typed-pad / offeredPad branch work"
+  },
+  {
+    "id": "src/game/ttOpt1m.test.ts > q42-OPT1m LitRPG / RPG affordance adapters > missing-chip-kind: talk affordances",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttOpt1m.test.ts > q42-OPT1m LitRPG / RPG affordance adapters > OPT1-1 LitRPG: two NPCs + exit +",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttOpt1m.test.ts > q42-OPT1m LitRPG / RPG affordance adapters > OPT1-1 RPG: standing + contact on",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttOpt1m.test.ts > q42-OPT1m LitRPG / RPG affordance adapters > OPT1-1 shared: removing an NPC from the",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttOpt1m.test.ts > q42-OPT1m LitRPG / RPG affordance adapters > OPT1-6: no regex literals in",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttOpt2.test.ts > OPT-2 quest generator (q38-OPT2) > OPT3-2: present NPC goal yields at least one OPT-1",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttOpt4m.test.ts > q42-OPT4m LitRPG/RPG quest route data (OPT-4) > OPT4-2: salt-road Pick an approach",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttOpt6.test.ts > OPT-6 shops in every mode > OPT6-3: resolveShopChip changes gold and inventory;",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttT1b.test.ts > q39-T1b OPT-5 stalls > OPT5-1: turnsSinceProgress over N offers a",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/ttTravel.test.ts > tt-travel — exhaustion (SRD 5.2.1) > q31-L4 — push-on hands Extended Travel + the",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/turnFactLeaf.test.ts > post-check XP and harvest stay where they are > sandbox XP and narrative",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/turnFactLeaf.test.ts > repair train facts stay on the packet snapshot > a mutation after the packet",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/turnFactLeaf.test.ts > writer leaf drops only a repeated fact > client, edge, and the hosted formatter",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/unansweredAsk.test.ts > conversation beat — not look-around only > does not leave Inspect the",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/writerInstructionContentSlot.test.ts > writer instruction never enters ENGINE RESULT content slot >",
+    "class": "L",
+    "reason": "also fails on main 6e5c70b9"
+  },
+  {
+    "id": "src/game/mainGameLane.test.ts > main game lane > fast-travels only to a visited place, adds a mountain turn, and stops inside the allowance",
+    "class": "F",
+    "reason": "failed in 63x full suite; passed 5/5 alone (brief 86)"
+  }
+]
