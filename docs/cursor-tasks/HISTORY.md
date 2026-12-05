@@ -137,6 +137,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 - **What's different now:** the hooks become typed data (briefs 01–04), so parsers are deleted rather than patched.
 - **Note:** the "four opening slices" were already claimed as built in #29. Briefs 01–06 rebuild their foundations, not the features from scratch.
 - **1 Dec 2026, brief 61 walk:** after 57 bound Look/Search/Wait, the opening cover path still prepended bare `"Ask what they want"` with no person chip. Brief 62 owns that leftover; do not re-add phrase recognition (H2).
+- **5 Dec 2026, brief 91:** auto-named cathedral page 1 lost hall-talk Ask because `resolveAskTalkChip` stamped bare `npcId` on engine Talk chips, undoing brief-90 `npc:<Name>`; `liveChips` ghost-dropped Talk before the count owner. `idOf` now matches the affordance target. Guard: `playtest10iCathedralNameWhy` (pin re-approved to `Talk to High Chanter Orel Vane`). q79 TalkTarget stays listed — Hunt/Gather ranking + way-out (`choiceRanking` / `finalOptions`), not this owner.
 
 ### H8. Names, catalog leaks and pronouns
 - **Attempts:**

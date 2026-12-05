@@ -135,7 +135,8 @@ describe('playtest10i — cathedral name+why', () => {
     const pads = resolveOfferedChoices(cathedral({ turn: 1, choices: ['Ask what they want'] }));
     // Setup name is already on the sheet — never re-offer Give your name (brief 33).
     expect(pads.join(' ')).not.toMatch(/Give your name|Refuse to give a name|Random designation/i);
-    expect(pads).toContain('Ask what they want');
+    // Brief 62 — cover Ask is the present person's affordance chip, not a bare "Ask what they want".
+    expect(pads).toContain('Talk to High Chanter Orel Vane');
     expect(pads.length).toBeLessThanOrEqual(4);
     expect(pads.join(' ')).not.toMatch(/Check Status|Wait and watch/i);
   });

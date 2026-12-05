@@ -83,7 +83,13 @@ export function resolveAskTalkChip(
   const present = presentNpcRecords(state).filter(
     (r) => !matchesLastKillName(r.npcName, state.sceneFacts?.lastKill),
   );
-  const idOf = (r: (typeof present)[number]) => (r.npcId || `npc:${r.npcName}`).trim();
+  // Same person target as sceneAffordances: bare record keys → npc:<Name> (brief 90 / 91).
+  const idOf = (r: (typeof present)[number]) => {
+    const name = (r.npcName ?? '').trim();
+    const key = (r.npcId ?? '').trim();
+    if (key.startsWith('npc:') || key.startsWith('foe:')) return key;
+    return name ? `npc:${name}` : key;
+  };
 
   const typedPersonId = (rawId?: string | null): string | null => {
     const id = (rawId ?? '').trim();
@@ -103,7 +109,11 @@ export function resolveAskTalkChip(
   if (fromTyped) {
     const who = fromTyped.replace(/^(?:npc|foe):/, '');
     const hit = present.find(
-      (r) => idOf(r) === fromTyped || r.npcName.toLowerCase() === who.toLowerCase(),
+      (r) =>
+        idOf(r) === fromTyped
+        || r.npcName.toLowerCase() === who.toLowerCase()
+        // person:<bareRecordId>:talk → typedPersonId yields npc:<bareId>; match the record key.
+        || (!!r.npcId && (r.npcId === who || r.npcId === fromTyped)),
     );
     if (!hit) return 'drop';
     return { label: raw, entityId: idOf(hit) };

@@ -190,11 +190,6 @@
         "reason":  "also fails on main 6e5c70b9"
     },
     {
-        "id":  "src/game/playtest10iCathedralNameWhy.test.ts \u003e playtest10i — cathedral name+why \u003e auto-named page 1 does not",
-        "class":  "B",
-        "reason":  "asserts still-wanted behaviour the branch lacks"
-    },
-    {
         "id":  "src/game/playtest12fTalkEnvelope.test.ts \u003e playtest12f — talk envelope + path labels \u003e E talk facing leads with",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9"
