@@ -7,6 +7,7 @@ import {
   loadKnownFailing,
   FAKE_FAIL_ID,
 } from './test-gate-lib.mjs';
+import { collectFailedIds } from './test-gate.mjs';
 
 const listed = [
   { id: 'a.test.ts > suite > hard fail name', class: 'L', reason: 'floor' },
@@ -89,5 +90,19 @@ describe('test-gate-lib', () => {
     const rows = loadKnownFailing(JSON.stringify(listed));
     assert.equal(rows.length, 2);
     assert.equal(rows[0].class, 'L');
+  });
+
+  it('collectFailedIds includes suite load failures with no assertions', () => {
+    const failed = collectFailedIds({
+      testResults: [
+        {
+          name: 'C:/repo/src/game/playtestOpen6RootCause.test.ts',
+          status: 'failed',
+          message: 'snapshot missing',
+          assertionResults: [],
+        },
+      ],
+    });
+    assert.ok(failed.some((id) => id.includes('playtestOpen6RootCause.test.ts')));
   });
 });

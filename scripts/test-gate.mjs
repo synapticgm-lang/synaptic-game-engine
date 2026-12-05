@@ -94,17 +94,21 @@ function collectFailedIds(report) {
   if (Array.isArray(report.testResults)) {
     for (const file of report.testResults) {
       const fileName = (file.name || file.file || '').replace(/\\/g, '/');
-      const rel = fileName.includes('/src/') ? fileName.slice(fileName.indexOf('/src/') + 1) : fileName;
+      let idRel = fileName;
+      const idx = idRel.lastIndexOf('src/');
+      if (idx >= 0) idRel = idRel.slice(idx);
+      idRel = idRel.replace(/^\//, '');
+      let assertionFails = 0;
       for (const t of file.assertionResults || []) {
         if (t.status === 'failed') {
-          const parts = [rel.replace(/^\//, ''), ...(t.ancestorTitles || []), t.title].filter(Boolean);
-          // Prefer vitest-style path relative to repo
-          let idRel = rel;
-          const idx = idRel.lastIndexOf('src/');
-          if (idx >= 0) idRel = idRel.slice(idx);
+          assertionFails += 1;
           const id = [idRel, ...(t.ancestorTitles || []), t.title].filter(Boolean).join(' > ');
           failed.push(normalizeTestId(id));
         }
+      }
+      // Suite load / 0-test file failure (e.g. playtestOpen6RootCause) — list may store the file path only
+      if (assertionFails === 0 && (file.status === 'failed' || file.message)) {
+        failed.push(normalizeTestId(idRel));
       }
     }
     return failed;

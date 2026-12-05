@@ -923,5 +923,20 @@
     "id": "src/game/mainGameLane.test.ts > main game lane > fast-travels only to a visited place, adds a mountain turn, and stops inside the allowance",
     "class": "F",
     "reason": "failed in 63x full suite; passed 5/5 alone (brief 86)"
+  },
+  {
+    "id": "src/game/fordCampExits.test.ts > FORDCAMP registered places always have a way on > every premade bible: opening HERE and every registered open place has exits; spine mapPins link",
+    "class": "F",
+    "reason": "failed in full suite on HEAD gate; alone-pass (brief 86; not in 85 list)"
+  },
+  {
+    "id": "src/game/playtestTrainloop4Travel.test.ts > TRAINLOOP4 B — Travel chip registry labels > sweep: every premade world opening Travel chip label equals registry name and resolves",
+    "class": "F",
+    "reason": "failed in full suite on HEAD gate; alone-pass (brief 86; not in 85 list)"
+  },
+  {
+    "id": "src/game/s84Roots.test.ts > s84 Root A — the exits receipt reads the travel chips' targets > replayed T14 at the shrine: \"Check the exits\" names Cathedral Close and every offered travel chip",
+    "class": "F",
+    "reason": "failed in full suite on HEAD gate; alone-pass (brief 86; not in 85 list)"
   }
 ]
