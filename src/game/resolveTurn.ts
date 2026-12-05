@@ -19,9 +19,11 @@ import {
   callGmRepair,
   type GmResult,
 } from './aiService';
+import { processGmCompletion } from './aiServiceShared';
 import { buildWriterRequest, type WriterRequest } from './masterPrompt';
 import { isUnwrittenLiveOpening, OPENING_PAGE_JSON_SCHEMA } from './openingWriterNotes';
 import { tokenBeatSchemaFor } from './tokenBeatSchema';
+import { LINE_FNS } from './writerContract';
 import {
   commitTalkStageAfterTurn,
   runArcDirectorBeforeGm,
@@ -4472,17 +4474,34 @@ export function createHeadlessTurnHost(
     extractChoicesFromText: () => [] as string[],
   };
   if (opts?.dryRun) {
-    host.callGmOverride = async (state) => {
-      const here = (state.currentLocation ?? 'here').trim() || 'here';
-      const need = state.directorPlan?.need ?? 'none';
-      const stallNote = (state.sceneFacts?.stallWorldFact ?? '').trim();
-      const nextTurn = (state.turn ?? 0) + 1;
-      const text =
-        `T${nextTurn} at ${here}, you acted. The scene held (${need}).`
-        + (stallNote ? ` ${stallNote}` : '');
+    // Brief 96 — same incomplete-GmResult class as brief 65: stub must return processGmCompletion
+    // shape (rolls + imagePrompt). Brief 66: prose must be contract-valid token JSON from the
+    // payload REF ENUM (LINE_FNS + here row), or acceptToken empties the page and commit still skips.
+    host.callGmOverride = async (state, payload) => {
+      const engineMode = state.engineMode ?? 'litrpg';
+      const rows = [...String(payload ?? '').matchAll(/^t(\d+)\s+(\S+)\s+(\S+)\s+"([^"]*)"/gm)].map((m) => ({
+        n: m[1]!,
+        id: m[2]!,
+        kind: m[3]!,
+        display: m[4]!,
+      }));
+      const hereRow =
+        rows.find((r) => r.id.toLowerCase() === 'here')
+        ?? rows.find((r) => r.id.startsWith('place:'))
+        ?? rows[0];
+      const placeFn = LINE_FNS[0]!;
+      const turn = String(payload ?? '').match(/^NOW:\s*T(\d+)/m)?.[1] ?? '';
+      const hereTok = hereRow ? `t${hereRow.n}` : undefined;
+      const refs = hereRow
+        ? [{ tok: hereTok!, id: hereRow.id, use: 'place', display: hereRow.display }]
+        : [];
+      const lines = hereTok
+        ? [{ fn: placeFn, text: turn ? `The beat of turn ${turn} landed at @${hereTok}.` : `The beat landed at @${hereTok}.` }]
+        : [{ fn: placeFn, text: turn ? `The beat of turn ${turn} landed.` : 'The beat landed.' }];
+      const result = processGmCompletion(JSON.stringify({ refs, lines }), engineMode);
       return {
-        text,
-        systemLog: ['Dry run — stub writer, no GM call'],
+        ...result,
+        systemLog: [...(result.systemLog ?? []), 'Dry run — stub writer, no GM call'],
       };
     };
   }
