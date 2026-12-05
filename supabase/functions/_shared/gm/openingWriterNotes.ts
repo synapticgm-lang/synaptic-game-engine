@@ -45,6 +45,10 @@ export function openingPersonTalkActionId(name: string): string {
   return `person:name:${given}:talk`;
 }
 
+/** Brief 70 — opening Look / Wait are union verbs; scene:look / scene:wait are not EngineVerb ids. */
+export const OPENING_LOOK_ACTION_ID = 'INTENT_LOOK_AROUND';
+export const OPENING_WAIT_ACTION_ID = 'INTENT_WAIT';
+
 /** Legal opening action ids for the page-1 writer — must match liveOpening.legalOpeningOptions. */
 export function legalOpeningActionIds(args: {
   offerChips: Array<{ kind: string }>;
@@ -53,9 +57,8 @@ export function legalOpeningActionIds(args: {
   return [
     ...args.offerChips.map((c) => `opening:${c.kind}`),
     ...args.cast.filter((c) => c.name).map((c) => openingPersonTalkActionId(c.name)),
-    // Brief 63 — same union ids as legalOpeningOptions (INTENT_*, not scene:look/wait).
-    'INTENT_LOOK_AROUND',
-    'INTENT_WAIT',
+    OPENING_LOOK_ACTION_ID,
+    OPENING_WAIT_ACTION_ID,
   ].filter(Boolean);
 }
 

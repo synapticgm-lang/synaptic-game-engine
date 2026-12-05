@@ -17,6 +17,8 @@ import {
   failedOpeningPads,
   formatOpeningWriterNotes,
   isStorytellerRetryPage,
+  OPENING_LOOK_ACTION_ID,
+  OPENING_WAIT_ACTION_ID,
   openingChoiceCount,
   openingPersonTalkActionId,
   openingProseLeaksStructuredJson,
@@ -342,9 +344,8 @@ export function legalOpeningOptions(state: GameState): PlayerOption[] {
   // Brief 71 — LitRPG System status is the same affordance source (no hand-built id/label).
   const system = affordances.find((a) => isLitrpgSystemStatusAffordance(state, a));
   if (system) push(system.actionId, system.label, system.entityId);
-  // Union verbs only (brief 63) — scene:look / scene:wait are not EngineVerb ids.
-  if (inst?.placeName) push('INTENT_LOOK_AROUND', `Look around ${inst.placeName}`);
-  push('INTENT_WAIT', 'Wait and listen');
+  if (inst?.placeName) push(OPENING_LOOK_ACTION_ID, `Look around ${inst.placeName}`);
+  push(OPENING_WAIT_ACTION_ID, 'Wait and listen');
   return out;
 }
 
