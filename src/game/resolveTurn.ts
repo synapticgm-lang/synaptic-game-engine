@@ -345,6 +345,7 @@ import {
   ensureSystemReceipt,
   establishmentChoices,
   coverContinuePads,
+  withOpeningPadChips,
   litrpgOpeningSystemPing,
   sanitizeOpeningNarration,
   isOpeningEstablishmentPending,
@@ -354,7 +355,6 @@ import {
   mergePreferredProfileIntoOpening,
   tryHandleQuickResponseButton,
   hallTalkTopics,
-  withOpeningPadChips,
 } from './openingEstablishment';
 import {
   applyOpeningOfferChoice,
@@ -981,15 +981,8 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
       if (finishedSheet && isOpeningEstablishmentPending(built)) {
         const pending = built.openingEstablishment?.pending ?? [];
         const coverChoices = establishmentChoices(pending, built, settingsRef.current);
-        // Brief 63 — same owner as opening pads: every shown cover label needs a chip.
-        const handed = withOpeningPadChips(
-          {
-            ...built,
-            choices: coverChoices,
-            pendingGeneratedOpening: true,
-          },
-          coverChoices,
-        );
+        // Brief 57 opening-pad owner binds the cover chips (every shown cover label needs one).
+        const handed = withOpeningPadChips({ ...built, choices: coverChoices, pendingGeneratedOpening: true });
         stateRef.current = handed;
         setState(handed);
         void persist(handed);
