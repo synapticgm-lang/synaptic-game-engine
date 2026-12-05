@@ -44,10 +44,9 @@ import { opensWithChoiceVerb } from './parser';
 import { classifyRoundAction } from './tabletop/roundActionClass';
 import { pickPcGivenName } from './pcNamePicker';
 import { openingRiteOwnChips, pinOpeningRiteChip } from './openingRite';
-import { openingChoiceCountOf, openingPersonTalkActionId, rewriteOpeningMarkup } from './openingWriterNotes';
+import { openingChoiceCountOf, rewriteOpeningMarkup } from './openingWriterNotes';
 import { collectSceneAffordances } from './sceneAffordances';
 import { riteEntryForState } from './openingRiteFacts';
-import { givenNameOf } from './openingInstance';
 const GENERIC_NAMES = /^(adventurer|survivor|unknown survivor|hero|wanderer|unknown)$/i;
 /**
  * Pack 12: Handle instant quick-response button clicks.
@@ -2249,12 +2248,10 @@ export function coverContinuePads(state: GameState, opts: { pinRite?: boolean } 
   const name = (state.openingEstablishment?.answers?.name ?? state.character?.name ?? '').trim();
   if (name && isLockablePcName(name) && !/unknown survivor/i.test(name)) {
     const lastPlayer = [...(state.log ?? [])].reverse().find((e) => e.role === 'player')?.content ?? '';
-    if (hallTalkAsksWho(lastPlayer)) {
-      return finish(withOfferPads(state, liveCoverPads(state, [...coverAskPads(state), ...coverLookPads(state)])));
-    }
-    return finish(withOfferPads(state, hallTopicAlreadyAnswered(state, 'want')
-      ? liveCoverPads(state, ['Who are you', ...coverLookPads(state)])
-      : liveCoverPads(state, [...coverAskPads(state), ...coverLookPads(state)])));
+    const talk = !hallTalkAsksWho(lastPlayer) && hallTopicAlreadyAnswered(state, 'want')
+      ? ['Who are you']
+      : coverAskPads(state);
+    return finish(withOfferPads(state, liveCoverPads(state, [...talk, ...coverLookPads(state)])));
   }
   // Name given, refused, or randomised already — never re-offer the name cover.
   if (
@@ -2602,23 +2599,6 @@ function repeatsLastPlayerAction(state: GameState, pad: string): boolean {
   if (/^search\b/i.test(pad)) return /\b(?:search|rummage|go through)\b/i.test(last);
   return false;
 }
-/**
- * Brief 62 / 63 — cover Ask is a present-person affordance chip only (never bare "Ask what they want").
- * Prefer agenda, then talk; nobody present → no Ask label. One source: collectSceneAffordances.
- */
-function coverAskPads(state: GameState): string[] {
-  const rows = collectSceneAffordances(state);
-  const agenda = rows.find(
-    (a) => a.slotKind === 'person' && a.actionId.endsWith(':agenda'),
-  );
-  if (agenda?.label) return [agenda.label];
-  const talk = rows.find(
-    (a) => a.slotKind === 'person' && a.actionId.endsWith(':talk'),
-  );
-  if (talk?.label) return [talk.label];
-  return [];
-}
-
 /** Brief 70 — the one Search-HERE affordance predicate (cover pads and the live opening bind list). */
 export function isPlaceSearchAffordance(a: { actionId: string; entityId?: string }): boolean {
   return a.actionId.endsWith(':search') && (a.entityId ?? '').startsWith('place:');
@@ -2656,6 +2636,17 @@ function coverSceneAffordanceChips(state: GameState): Array<{ label: string; act
   take(isPlaceSearchAffordance);
   take((a) => a.actionId === 'INTENT_WAIT' && a.label.trim().toLowerCase() === 'wait');
   return out;
+}
+/**
+ * Brief 62 — the cover talk pad is a present person's affordance chip (never a bare "Ask what they want"):
+ * their agenda row, else their talk row; nobody present, no talk pad.
+ */
+function coverAskPads(state: GameState): string[] {
+  const people = collectSceneAffordances(state).filter((a) => a.slotKind === 'person');
+  const ask = [':agenda', ':talk']
+    .map((end) => people.find((a) => a.actionId.endsWith(end)))
+    .find((a) => a?.label);
+  return ask ? [ask.label] : [];
 }
 /** Non-talk cover pads; talk pads go first and drop out when nobody is there to hear them. */
 function coverLookPads(state: GameState): string[] {
@@ -2719,8 +2710,7 @@ export function withOpeningPadChips(state: GameState, labels?: string[]): GameSt
   if (!choices.length) {
     return { ...state, offeredPad: null };
   }
-  const affRows = collectSceneAffordances(state);
-  const affByLabel = new Map(affRows.map((a) => [a.label.trim().toLowerCase(), a]));
+  const affByLabel = new Map(collectSceneAffordances(state).map((a) => [a.label.trim().toLowerCase(), a]));
   const chips: NonNullable<NonNullable<GameState['offeredPad']>['chips']> = [];
   for (const label of choices) {
     const low = label.toLowerCase();
@@ -2742,10 +2732,7 @@ export function withOpeningPadChips(state: GameState, labels?: string[]): GameSt
       continue;
     }
     const openingAction = openingOfferOrRiteActionId(state, label);
-    if (openingAction) {
-      chips.push({ label, actionId: openingAction, kind: 'opening' });
-      continue;
-    }
+    if (openingAction) chips.push({ label, actionId: openingAction, kind: 'opening' });
     // Brief 66 — no phrase regex / name-substring bind; unbound labels stay without a chip.
   }
   return {
