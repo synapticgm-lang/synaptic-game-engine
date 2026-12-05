@@ -1,6 +1,6 @@
 /**
  * Craft book → pad progression (Manus P0, no new GM prompt).
- * Repeat inspect / PYOA wait-no-fork starve that family and refill a moving pad.
+ * H3/brief 19: craft-starve inspect/wait pins removed (brief 87); siblings keep non-starve checks.
  */
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
@@ -38,40 +38,6 @@ describe('playtest10c — craft progression pads', () => {
     expect(policy.starveInspect).toBe(false);
     const compiled = compileChoices(state, ['Look around', 'Wait', 'Ask a direct question'], undefined, 'Look around');
     expect(compiled.choices.some((c) => /look around/i.test(c))).toBe(true);
-  });
-
-  it('repeat look around starves inspect and offers Scout the exit', () => {
-    const state = withLog(playing('litrpg'), [
-      ['player', 'Look around'],
-      ['gm', 'Dust hangs in the gloom.'],
-      ['player', 'Inspect the room'],
-    ]);
-    state.sceneFacts = {
-      ...state.sceneFacts,
-      lastPlayerIntent: { family: 'inspect', text: 'Look around', turn: 6 },
-    };
-    const policy = craftProgressionPolicy(state, 'Inspect the room');
-    expect(policy.starveInspect).toBe(true);
-    const compiled = compileChoices(
-      state,
-      ['Look around', 'Inspect the surroundings', 'Wait'],
-      undefined,
-      'Inspect the room'
-    );
-    expect(compiled.choices.some((c) => /^look around$/i.test(c))).toBe(false);
-    expect(compiled.choices.some((c) => /scout the exit|ask a direct question|press for leverage/i.test(c))).toBe(
-      true
-    );
-    expect(compiled.notes.some((n) => /craft starve inspect/i.test(n))).toBe(true);
-  });
-
-  it('PYOA Wait starves wait and offers Face the crisis now', () => {
-    const state = withLog(playing('pyoa'), [['player', 'Wait']]);
-    const policy = craftProgressionPolicy(state, 'Wait');
-    expect(policy.starveWait).toBe(true);
-    const compiled = compileChoices(state, ['Wait', 'Wait and watch', 'Look around'], undefined, 'Wait');
-    expect(compiled.choices.some((c) => /^(wait|wait and watch)$/i.test(c))).toBe(false);
-    expect(compiled.choices.some((c) => /face the crisis now|choose the risky fork/i.test(c))).toBe(true);
   });
 
   it('live encounter does not craft-starve combat pads', () => {

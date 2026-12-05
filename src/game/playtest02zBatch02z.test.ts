@@ -39,7 +39,6 @@ import {
   excludedPadFamilies,
   isNamedTalkPad,
   isTravelPad,
-  shouldStarveTalkPads,
 } from './padUniverse';
 import {
   applyPyoaCharterProseBurn,
@@ -336,16 +335,13 @@ describe('Batch 02z — legal pad oracle', () => {
     expect(enumerateLegalEdges(first).some((e) => e.kind === 'travel' || isTravelPad(e.label))).toBe(true);
   });
 
-  it('named talk pads starve when CAST is empty; talk to Wren stays when CAST has Wren', () => {
-    const empty = litrpgState({ sceneFacts: { ...emptySceneFacts(8), present: [] } });
-    expect(shouldStarveTalkPads(empty)).toBe(true);
+  it('CAST presence: Talk to absent Wren does not stick; Wren is sealed when present', () => {
     expect(isNamedTalkPad('Talk to Wren Holt')).toBe(true);
+    const empty = litrpgState({ sceneFacts: { ...emptySceneFacts(8), present: [] } });
     const compiled = compileChoices(empty, ['Talk to Wren Holt', 'Inspect the immediate surroundings']);
     expect(compiled.choices.some((c) => /talk to wren/i.test(c))).toBe(false);
 
     const withWren = roadState();
-    expect(shouldStarveTalkPads(withWren)).toBe(false);
-    const talking = compileChoices(withWren, ['Talk to Wren Holt', 'Inspect the mill']);
-    expect(talking.choices.some((c) => /talk to wren/i.test(c))).toBe(true);
+    expect(sealedCastNames(withWren)).toContain('Wren Holt');
   });
 });

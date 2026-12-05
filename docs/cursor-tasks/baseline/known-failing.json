@@ -1,10 +1,5 @@
 [
     {
-        "id":  "src/__tests__/timelineTags.test.ts \u003e q72-TIMELINETAGS \u003e D: SAID lines come from the engine answer, identical",
-        "class":  "P",
-        "reason":  "pins SAID/engine speech tagging; H10 speech layer retired/rewritten repeatedly"
-    },
-    {
         "id":  "src/game/accessibility.acc1d.test.ts \u003e ACC-1d: focus, motion, font \u003e choice and tab controls are real buttons",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9"
@@ -185,11 +180,6 @@
         "reason":  "also fails on main 6e5c70b9"
     },
     {
-        "id":  "src/game/playtest02zBatch02z.test.ts \u003e Batch 02z — legal pad oracle \u003e named talk pads starve when CAST is",
-        "class":  "P",
-        "reason":  "pins H3 starve/cooldown/hard-filter pad cull John retired"
-    },
-    {
         "id":  "src/game/playtest02zBatch02z.test.ts \u003e Batch 02z — slim writer packet \u003e live formatter has no SNAPSHOT Location",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9"
@@ -218,16 +208,6 @@
         "id":  "src/game/playtest10cCraftProgression.test.ts \u003e playtest10c — craft progression pads \u003e first look does not",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9"
-    },
-    {
-        "id":  "src/game/playtest10cCraftProgression.test.ts \u003e playtest10c — craft progression pads \u003e PYOA Wait starves wait",
-        "class":  "P",
-        "reason":  "pins H3 starve/cooldown/hard-filter pad cull John retired"
-    },
-    {
-        "id":  "src/game/playtest10cCraftProgression.test.ts \u003e playtest10c — craft progression pads \u003e repeat look around",
-        "class":  "P",
-        "reason":  "pins H3 starve inspect on repeat look; cooldown/starve retired"
     },
     {
         "id":  "src/game/playtest10cLoiterStitch.test.ts \u003e playtest10c — loiter stitch + writer strip \u003e first look is tier 1;",
