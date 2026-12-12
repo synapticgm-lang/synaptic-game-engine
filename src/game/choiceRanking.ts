@@ -52,6 +52,7 @@ import {
 import { canOutdoorShortRest } from './recoveryRules';
 import { isCrowdOnlyTalkPad, speakablePresentPeople } from './chromeAuthority';
 import { peopleHere } from './scenePresence';
+import { collectSceneAffordances } from './sceneAffordances';
 
 export type { CirclingMemory } from './types';
 
@@ -752,6 +753,11 @@ export function gatherChip(
   return { label: GATHER_WILDS_CHIP, actionId: 'wilds:gather', kind: 'gather', slotCategory: 'act' };
 }
 
+/** D-97 — a present person's Talk chip (`person:<id>:talk`) is a scene action, not filler: wilds Hunt never takes its slot. */
+export function isPresentPersonTalk(chip: { actionId: string; slotCategory?: string }): boolean {
+  return chip.slotCategory === 'talk' && chip.actionId.startsWith('person:') && chip.actionId.endsWith(':talk');
+}
+
 export function isSeekFightChip(input: string): boolean {
   return actionKey(input) === actionKey(SEEK_FIGHT_CHIP);
 }
@@ -1097,11 +1103,17 @@ export function rankChoices(state: GameState, choices: string[]): { choices: str
         }
       }
       if (huntReady && !list.some((c) => isHuntChip(c))) {
-        // Least useful slot first: dead filler, then idle loiter, and only then a social chip.
+        // Least useful slot first: dead filler, then idle loiter, and only then a social chip
+        // that is not a present person's Talk (D-97).
         const isIdleLoiter = (c: string) => LOITER.has(actionFamily(c)) && !movesOn(state, c, story);
         let fillerIdx = list.findIndex((c) => isFillerNoProgressChip(c));
         if (fillerIdx < 0) fillerIdx = list.findIndex((c) => isIdleLoiter(c));
-        if (fillerIdx < 0) fillerIdx = list.findIndex((c) => actionFamily(c) === 'talk');
+        if (fillerIdx < 0) {
+          const personTalk = new Set(
+            collectSceneAffordances(state).filter(isPresentPersonTalk).map((a) => a.label.toLowerCase())
+          );
+          fillerIdx = list.findIndex((c) => actionFamily(c) === 'talk' && !personTalk.has(c.toLowerCase()));
+        }
         const progressIdx = list.findIndex((c) => movesOn(state, c, story) && !isHuntChip(c));
         const exitIdx = exit ? list.findIndex((c) => c.toLowerCase() === exit.toLowerCase()) : -1;
         const systemIdx = list.findIndex((c) => /^check system\b/i.test(c));

@@ -12,7 +12,15 @@ import {
   isWayOut,
   wayOutMovesPlayer,
 } from './sceneAffordances';
-import { chipProgressScore, gatherChip, huntChip, seekFightChip, seekFightIsWayOn, stepChip } from './choiceRanking';
+import {
+  chipProgressScore,
+  gatherChip,
+  huntChip,
+  isPresentPersonTalk,
+  seekFightChip,
+  seekFightIsWayOn,
+  stepChip,
+} from './choiceRanking';
 import { placeIdForStep } from './questRoutes';
 import { rewardBoxPad } from './rules/achievements';
 import { STAT_SYSTEM_CHOICE_CHIP, statChip, statPointPad } from './rules/abilityPoints';
@@ -374,9 +382,12 @@ export function finalSceneOptionChips(
     const outSet = new Set(out);
     const wayOut = ranked.find((c) => !outSet.has(c) && isMovingWayOut(c));
     if (wayOut) {
+      // D-97: a present person's Talk gives way only when no other non-pinned slot can.
       let replaceAt = -1;
       for (let i = out.length - 1; i >= 0; i--) {
-        if (!pinnedLabels.has(out[i]!.label.toLowerCase())) {
+        if (pinnedLabels.has(out[i]!.label.toLowerCase())) continue;
+        if (replaceAt < 0) replaceAt = i;
+        if (!isPresentPersonTalk(out[i]!)) {
           replaceAt = i;
           break;
         }

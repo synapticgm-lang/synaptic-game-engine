@@ -713,11 +713,6 @@
         "reason":  "load timeout flake; brief 90: 5/5 alone passes (~2s), assertion holds; 89 gate alone-FAIL was test-gate.mjs -t split by shell:true on Windows (79/80/82/83/89 reports)"
     },
     {
-        "id":  "src/game/q79TalkTarget.test.ts \u003e brief 79 fault E — person chips carry the npc: target \u003e must-fail-first: a",
-        "class":  "B",
-        "reason":  "brief 90: typed npc: target fixed at source; committed 4-slot pad still loses Talk to wilds Hunt/Gather (choiceRanking OPEN5/6) + way-out guarantee (different owner)"
-    },
-    {
         "id":  "src/game/roadFightOutcome.test.ts \u003e s72 G — a successful flee slips past the meeting \u003e flee from the thugs in",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",

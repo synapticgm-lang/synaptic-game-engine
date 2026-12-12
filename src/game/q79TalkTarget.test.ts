@@ -9,6 +9,8 @@ import { createInitialState } from './defaults';
 import { commitOfferedTurn } from './playTranscript';
 import { collectSceneAffordances } from './sceneAffordances';
 import { storyChipTargetsAreReal } from './completedEventPacket';
+import { rankChoices } from './choiceRanking';
+import { ensureWildsReady } from './wilds';
 import type { GameState, NpcMemory } from './types';
 
 function hobbAtLowmarket(): GameState {
@@ -44,5 +46,39 @@ describe('brief 79 fault E — person chips carry the npc: target', () => {
     const committed = commitOfferedTurn(hobbAtLowmarket());
     const talk = (committed.offeredPad?.chips ?? []).find((c) => c.label === 'Talk to Hobb Barrow');
     expect(talk?.entityId).toBe('npc:Hobb Barrow');
+  });
+});
+
+describe('brief 97 (D-97) — a present person\'s Talk is not traded for wilds Hunt/Gather', () => {
+  it('the committed LitRPG pad keeps 4 chips with Hunt and Gather beside Talk', () => {
+    const chips = commitOfferedTurn(hobbAtLowmarket()).offeredPad?.chips ?? [];
+    expect(chips).toHaveLength(4);
+    const ids = chips.map((c) => c.actionId);
+    expect(ids).toContain('wilds:hunt');
+    expect(ids).toContain('wilds:gather');
+    expect(ids).toContain('person:town-hobb-barrow:talk');
+  });
+
+  it('the committed pad still has a moving way-out', () => {
+    const chips = commitOfferedTurn(hobbAtLowmarket()).offeredPad?.chips ?? [];
+    expect(chips.some((c) => c.slotCategory === 'move' && c.actionId.startsWith('exit:'))).toBe(true);
+  });
+
+  it('wilds Hunt does not replace a writer-offered Talk to a present person', () => {
+    const ranked = rankChoices(ensureWildsReady(hobbAtLowmarket()), [
+      'Talk to Hobb Barrow',
+      'Travel toward West Wall',
+      'Travel toward The Weighing Cup',
+    ]).choices;
+    expect(ranked).toContain('Talk to Hobb Barrow');
+    expect(ranked).toContain('Hunt the wildlife nearby');
+  });
+
+  it('a wilds pad with no present person still offers Hunt and Gather', () => {
+    const base = hobbAtLowmarket();
+    const alone: GameState = { ...base, npcMemories: [], sceneFacts: { ...base.sceneFacts!, present: [] } };
+    const ids = (commitOfferedTurn(alone).offeredPad?.chips ?? []).map((c) => c.actionId);
+    expect(ids).toContain('wilds:hunt');
+    expect(ids).toContain('wilds:gather');
   });
 });
