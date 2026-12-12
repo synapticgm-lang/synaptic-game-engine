@@ -1,4 +1,4 @@
-﻿# SynapticGM Cursor task pack
+# SynapticGM Cursor task pack
 
 Written 27 November 2026 (Europe/London) by Synapticgm from the living plan, "SynapticGM plan to get the game running" (Grok Bot Page f581bcfa). Main was `9ab6b311` when this pack was written. Line numbers in the briefs come from the 16 Nov patch audit and may have moved, so find code by its name, not its line number.
 
@@ -202,3 +202,7 @@ When Talk fails in a non-round (Story RPG) road meeting, the meeting stays open 
 ### D-93b - After a refused road-meeting Talk, "Talk to <leader>" stays as free dialogue (12 Dec 2026)
 
 D-93a spends the parley chip only. The count owner may still fill the freed slot with the leader's ordinary "Talk to <leader>" chip (from `scenePresence.ts` `roadMeetingPeople`). That chip is plain dialogue: it makes no parley roll, cannot settle or close the meeting, and does not re-open the fight. So the pad after a refused Talk is Face / Pay / Turn back plus the ordinary Talk-to-leader chip (4 in RPG and LitRPG), and no new fourth meeting chip is added. Decided 12 Dec 2026 by Synapticgm as common sense (smallest change; it follows D-93a literally; ranking stays with brief 97); John was told the same day. Owner: `travelJourney.ts` `encounterPadDefs` (Talk approach dropped when talk is refused). Guard: brief 93b red (refused Talk pad keeps Face / Pay / Turn back, no parley chip, Talk-to-leader is dialogue only).
+
+### D-94b - A sentence repair is bound to the turn's REF ENUM and replaces only its own slot (12 Dec 2026)
+
+The one targeted sentence repair (H5/H6, brief 75) no longer comes back as unchecked plain prose. Its request carries the turn's REF ENUM (HERE and present ids) and its reply uses the same tagged token contract as Call 1 lines, so the same id gate that checks Call 1 decides HERE and present people. A reply that fails that gate, or cannot be bound, is dropped: the rejected sentence stays cut, with no second retry and no canned text. A kept repair replaces exactly the rejected sentence in its own slot, found with the shared quote-aware splitter, and is never placed inside another sentence's quoted speech. This supersedes brief 75's "one plain sentence" repair reply. Decided 12 Dec 2026 by Synapticgm (option (a) of the brief 94 question: code owns the page, no prompt-only fix); John said go ahead the same day. Owner: `writerTurn.ts` (`repairRejectedSentences`) with `gmSideRequests.ts` (`renderSentenceRepair`); edge twins by `sync:gm-edge`. Guard: brief 94b reds (tabletop 56002 T5 inn page; tabletop 56002 T15 Sorrel Dale speech splice).
