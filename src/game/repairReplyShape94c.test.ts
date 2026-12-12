@@ -214,6 +214,57 @@ describe('brief 94c — every reply shape the repair request invites is read (D-
   }, 120_000);
 });
 
+describe('brief 94d — bare speech paints with quote marks and a said-tag (D-94d)', () => {
+  beforeAll(() => {
+    installNodeShims();
+  });
+
+  it('must-fail-first: 94d tabletop T14 repaired speech paints with quote marks and Sorrel Dale\'s said-tag', async () => {
+    const { page } = await playCamp(READ_SORREL, T14_BODY, T14_REPAIR);
+    expect(writerQueue.openRouterCalls).toBe(0);
+    const said = 'Sorrel Dale said, "You want the truth, don\'t you. Fine. I was told to watch this stretch. Watching for someone coming up from the keep."';
+    const action = page.indexOf('Jax had read him plain.');
+    const speech = page.indexOf(said);
+    const react = page.indexOf('The others around the fire had gone still and quiet, their eyes on Sorrel Dale and their hands near their belts.');
+    expect(action, page).toBeGreaterThanOrEqual(0);
+    expect(speech, page).toBeGreaterThan(action);
+    expect(react, page).toBeGreaterThan(speech);
+    expect(page.split(said)).toHaveLength(2);
+    expect(quoteMarks(page), page).toBeGreaterThanOrEqual(2);
+    expect(quoteMarks(page) % 2, page).toBe(0);
+    expect(page).not.toMatch(/@t/);
+  }, 120_000);
+
+  it('guard: a Call 1 speech line that already carries the writer\'s own marks and tag paints exactly as written', async () => {
+    const { page } = await playCamp(TALK_SORREL, T13_BODY, T13_REPAIR);
+    const written = 'Edda Coyne set down a bowl and watched Jax without standing. "Well," she said. "The one from the camp."';
+    expect(page, page).toContain(written);
+    expect(page).not.toContain(`said, "${written}`);
+    expect(page).not.toContain('""');
+    expect(page).toContain('Sorrel Dale stayed seated and held up one open hand, fingers spread, palm toward Jax. "We are not chasing you. Look at the fire. We want to trade, that is all."');
+  }, 120_000);
+
+  it('guard: a Call 1 speech line with a sole speaker ref, no speaker_tok and no marks paints with marks and the said-tag', async () => {
+    const bare = T14_BODY
+      .replace('"speaker_tok":"t4"', '"speaker_tok":null')
+      .replace(
+        'Sorrel Dale set his cup down and kept his voice flat: \\"You want the truth, don\'t you. Fine. I was told to watch this stretch. Two days now, watching for someone coming up from the keep.\\"',
+        "You want the truth, don't you. Fine. I was told to watch this stretch. Watching for someone coming up from the keep.",
+      );
+    if (bare === T14_BODY) throw new Error('fixture setup: Call 1 speech not made bare');
+    // Read Sorrel Dale names the speaker, and the same-beat restatement trim then drops the painted said-tag.
+    // Approach keeps the painted line; a later mention polish may shorten the second "Sorrel Dale" to "Sorrel".
+    const { page } = await playCamp({ label: 'Approach the camp', actionId: 'journey:meeting:camp:approach' }, bare, '');
+    const said = /Sorrel(?: Dale)? said, "You want the truth, don't you\. Fine\. I was told to watch this stretch\. Watching for someone coming up from the keep\."/;
+    expect(page, page).toMatch(said);
+    expect(page.match(/said, "You want the truth/g) ?? []).toHaveLength(1);
+    expect(quoteMarks(page), page).toBeGreaterThanOrEqual(2);
+    expect(quoteMarks(page) % 2, page).toBe(0);
+    expect(page).not.toMatch(/@t/);
+    expect(writerQueue.openRouterCalls).toBe(0);
+  }, 120_000);
+});
+
 describe('brief 94c guards — the 94b drops still hold for every object of the reply (D-94b)', () => {
   beforeAll(() => {
     installNodeShims();

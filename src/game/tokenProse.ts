@@ -1143,8 +1143,18 @@ export function renderTokenBeat(beat: TokenBeat, enumRefs: LedgerRef[], opts?: {
     if (isBareTokenStub(line.text)) return '';
     // Literal empty `[]` is an unbound item/name slot — drop the whole line (never strip to "haft of a.").
     if (hasEmptyBracketSlot(line.text) || hasEmptyBracketSlot(line.written ?? '')) return '';
-    // Brief 06: speech is one typed beat rendered once — code does not add quote marks or said-tags.
-    const said = line.written ?? line.text;
+    // Brief 06 / D-94d: speech is one typed beat rendered once. A line that already carries the writer's
+    // marks or tag paints as written. A spoken line with a bound speaker and no written form (bare, or
+    // written cleared) paints once as <Speaker> said, "<words>", with the speaker from the REF ENUM row.
+    const speakerTok = line.speaker_tok?.replace(/^@/, '').toLowerCase() ?? '';
+    const speakerPaint = speakerTok ? nounPaintLabel(byTok.get(speakerTok)?.display) : '';
+    // Single-quoted speech is the writer's own marks. Apostrophes inside a word are not.
+    const ownSingleMarks = /(?:^|[\s,:])['\u2018][^'\u2019]+['\u2019]/.test(line.text);
+    const said = line.written
+      ? line.written
+      : line.spoken && speakerPaint && !ownSingleMarks
+        ? `${speakerPaint} said, "${line.text}"`
+        : line.text;
     const once = dropTypedNameAfterToken(said, (tok) => nounPaintLabel(byTok.get(tok)?.display) || undefined);
     // Bracketed token slots (`[@t1]`): fill from the bound id and drop the brackets — never `[]`.
     let bracketMiss = false;
