@@ -11,7 +11,13 @@ import { engineFactForRepair } from './writerCueLines';
 export type SentenceRepairItem = { sentence: string; flag: string; note?: string };
 
 export type GmRepairPayload =
-  | { kind: 'sentences'; flagged: SentenceRepairItem[]; engineFact: string }
+  | {
+      kind: 'sentences';
+      flagged: SentenceRepairItem[];
+      engineFact: string;
+      /** D-94b — the turn's REF ENUM rows: the reply is one token line per sentence, bound to these rows. */
+      refRows?: string[];
+    }
   | {
       kind: 'answer';
       /** The player's character name ('' when none). */
@@ -27,17 +33,28 @@ export type GmRepairPayload =
 export type FactCheckLine = { n: number; text: string; speech?: boolean; writing?: boolean };
 export type GmCheckPayload = { kind: 'fact-check'; sheet: unknown; lines: FactCheckLine[] };
 
-/** One request: only the flagged sentence(s), why each failed, and the engine fact. */
-function renderSentenceRepair(flagged: SentenceRepairItem[], engineFact: string): string {
+/** One request: only the flagged sentence(s), why each failed, and the engine fact (and, D-94b, the REF ENUM rows). */
+function renderSentenceRepair(flagged: SentenceRepairItem[], engineFact: string, refRows?: string[]): string {
   const many = flagged.length > 1;
+  const bound = !!refRows?.length;
+  const ask = bound
+    ? [
+        `Rewrite ${many ? `these ${flagged.length} sentences` : 'this one sentence'} of your story as token lines. Reply as JSON only, one line per sentence${many ? ', in order' : ''}: {"refs":[{"tok":"tN","use":"actor"}],"lines":[{"fn":"react","text":"<the rewritten sentence>"}]}`,
+        'lines.fn: action|react|hook|speech (a speech line sets speaker_tok to the person speaking). refs.use: speaker|actor|addressed|corpse|prop_used|worn|place.',
+        'Name people and things only as @tN tokens from the REF ENUM rows below; use no other names. The place is already on the page: no place line and no @tN for HERE.',
+      ]
+    : [
+        many
+          ? `Rewrite these ${flagged.length} sentences of your story. Reply with one rewritten sentence per line, in order, as plain prose. No JSON, no numbers, no other text.`
+          : 'Rewrite this one sentence of your story. Reply with only the rewritten sentence as plain prose. No JSON, no other text.',
+      ];
   return [
-    many
-      ? `Rewrite these ${flagged.length} sentences of your story. Reply with one rewritten sentence per line, in order, as plain prose. No JSON, no numbers, no other text.`
-      : 'Rewrite this one sentence of your story. Reply with only the rewritten sentence as plain prose. No JSON, no other text.',
+    ...ask,
     ...flagged.map(
       (f, i) =>
         `${many ? `${i + 1}. ` : ''}Sentence: "${f.sentence}"\n${many ? '   ' : ''}Problem: ${f.flag}${f.note ? ` ${f.note}` : ''}`
     ),
+    ...(bound ? ['REF ENUM:', ...refRows!] : []),
     // T10S — strip Must narrate / PC says cues so a rewrite cannot mirror the player's act onto an NPC.
     `Engine fact: ${engineFactForRepair(engineFact).trim() || 'Keep only what the scene already established.'}`,
   ].join('\n');
@@ -64,7 +81,7 @@ function renderAnswerRepair(p: Extract<GmRepairPayload, { kind: 'answer' }>): st
 }
 
 export function renderRepairRequest(p: GmRepairPayload): string {
-  return p.kind === 'answer' ? renderAnswerRepair(p) : renderSentenceRepair(p.flagged, p.engineFact);
+  return p.kind === 'answer' ? renderAnswerRepair(p) : renderSentenceRepair(p.flagged, p.engineFact, p.refRows);
 }
 
 export function renderCheckRequest(input: { sheet: unknown; lines: FactCheckLine[] }): string {
@@ -100,6 +117,8 @@ export const REPAIR_CAPS = {
   sentence: 1_500,
   flag: 800,
   note: 800,
+  refRows: 80,
+  refRow: 600,
   pc: 120,
   hereItems: 12,
   name: 120,
@@ -141,7 +160,9 @@ export function readRepairPayload(raw: unknown): GmRepairPayload | null {
       if (sentence == null || flag == null || note === null) return null;
       flagged.push(note ? { sentence, flag, note } : { sentence, flag });
     }
-    return { kind: 'sentences', flagged, engineFact };
+    if (r.refRows == null) return { kind: 'sentences', flagged, engineFact };
+    const refRows = strList(r.refRows, REPAIR_CAPS.refRows, REPAIR_CAPS.refRow);
+    return refRows ? { kind: 'sentences', flagged, engineFact, refRows } : null;
   }
   if (r.kind === 'answer') {
     const pc = str(r.pc, REPAIR_CAPS.pc);

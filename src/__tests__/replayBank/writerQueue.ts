@@ -6,8 +6,9 @@
  * Brief 56 — when `text` is empty, build a minimal valid token-prose reply from the packet's own
  * REF ENUM rows so the random walk never needs a recorded tape or a second mock host.
  *
- * Brief 75 — HERE is the REF ENUM id `here` (not kind); callGmRepair takes GmRepairPayload and returns one
- * plain sentence. Brief 78 — each body names its own turn so two turns never share one page.
+ * Brief 75 — HERE is the REF ENUM id `here` (not kind); callGmRepair takes GmRepairPayload. D-94b — a sentence repair
+ * returns token lines bound to the request's REF ENUM rows; the answer / fact-gate repairs return one plain sentence.
+ * Brief 78 — each body names its own turn so two turns never share one page.
  * Opt-in real writer: SGM_WALK_REAL_WRITER=1 delegates to the live aiService seam.
  */
 import { LINE_FNS } from '../../game/writerContract';
@@ -17,7 +18,7 @@ export const writerQueue: {
   text: string;
   payloads: string[];
   recordedPacket?: string;
-  /** Recorded plain-sentence repair reply (brief 80); unset keeps the stock sentence. */
+  /** Recorded repair reply (brief 80), used verbatim apart from @tN remapping; unset keeps the stock reply. */
   repairText?: string;
   /** Counts any attempt to hit OpenRouter (must stay 0 under the double). */
   openRouterCalls: number;
@@ -136,9 +137,14 @@ export function mockAiService(actual: unknown) {
         return act.callGmRepair(state, request, ...rest);
       }
       const { renderRepairRequest } = await import('../../game/gmSideRequests');
-      writerQueue.payloads.push(renderRepairRequest(request));
-      // Live repair mode returns one plain sentence (never token JSON).
-      return writerQueue.repairText ?? 'The repaired sentence stands.';
+      const rendered = renderRepairRequest(request);
+      writerQueue.payloads.push(rendered);
+      // D-94b — a sentence repair carrying REF ENUM rows answers in token lines (recorded @tN move to the replayed rows);
+      // the answer and fact-gate repairs answer in one plain sentence.
+      if (writerQueue.repairText != null) return remapTokens(writerQueue.repairText, writerQueue.recordedPacket, rendered);
+      return request.kind === 'sentences' && request.refRows?.length
+        ? JSON.stringify({ refs: [], lines: request.flagged.map(() => ({ fn: 'react', text: 'The repaired sentence stands.' })) })
+        : 'The repaired sentence stands.';
     },
   };
 }

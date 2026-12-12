@@ -6,6 +6,7 @@ import { searchFoundOf, type FactSheet } from './factSheet';
 import { givePcTheirQuote, stripUnauthorizedNpcSpeech, typedQuoteSpeaker, type PlayerIntent, type PresentSpeaker } from './intentParser';
 import type { CompletedEventPacket, TokenUseRef } from './completedEventPacket';
 import {
+  formatRefEnumForWriter,
   isAlreadyShownStoryReprint,
   isUnaskedCombatClose,
   resolveActionIdFromState,
@@ -15,6 +16,7 @@ import {
   type LedgerRef,
 } from './completedEventPacket';
 import { acceptTokenOrLedgerStory, alreadySaidLines, isCompleteStoryPage, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
+import { readWireBeat } from './tokenBeatSchema';
 import { mintQuoteId } from './sceneBlock';
 import { polishMentions } from './mentionVariety';
 import { isTalkTurn, unresolvedActionReason } from './actionResolution';
@@ -899,7 +901,7 @@ export async function repairMissingAnswer(
   const request = answerRepairPayload(check, speakers, said, turn.prose, backed);
   const sent = !!opts.repair && !turn.repairs?.some((r) => !r.bug?.startsWith('unlocated'));
   const raw = sent ? await opts.repair!(request).catch(() => '') : '';
-  const line = raw.trim() ? repairReplyLines(raw, check, packet, 1)?.[0] : undefined;
+  const line = raw.trim() ? answerReplyLine(raw, check, packet) : undefined;
   const quoted = line?.match(/["“]([^"“”]{3,})["”]/)?.[1] ?? '';
   const bare = line?.replace(/["“][^"“”]*["”]/g, ' ') ?? '';
   const pc = (check.state.character?.name ?? '').trim().split(/\s+/)[0] ?? '';
@@ -947,17 +949,41 @@ function landAnswer<T extends WriterTurnResult>(turn: T, check: DraftCheck, miss
   const prose = sentences.length > 1 ? [sentences[0], line, ...sentences.slice(1)].join(' ') : `${cleaned.trim()} ${line}`.trim();
   return { ...turn, prose, answerRepair: { ...missing, repaired: line }, remaining: writerDraftProblems(prose, check) };
 }
-/** The draft with one sentence swapped for `replacement` ('' drops it), whitespace-tolerant. */
+/**
+ * The draft with one sentence swapped for `replacement` ('' drops it), whitespace-tolerant. The sentence must be
+ * whole sentences of the draft (`splitProseSentences` units); text inside another sentence or its quote is left alone.
+ */
 export function replaceDraftSentence(prose: string, sentence: string, replacement: string): string {
-  const next = prose.replace(new RegExp(sentence.trim().split(/\s+/).map(escRe).join('\\s+')), () => replacement.trim());
-  return next.replace(/[ \t]{2,}/g, ' ').replace(/ +([.,!?])/g, '$1').replace(/^\s+|\s+$/g, '');
+  if (!sentence.trim()) return prose;
+  const starts = new Set<number>();
+  const ends = new Set<number>();
+  let at = 0;
+  for (const unit of splitProseSentences(prose)) {
+    starts.add(at);
+    ends.add(at + unit.length);
+    at += unit.length + 1;
+  }
+  const flatLength = (s: string) => s.replace(/\s+/g, ' ').replace(/^ /, '').length;
+  for (const m of prose.matchAll(new RegExp(sentence.trim().split(/\s+/).map(escRe).join('\\s+'), 'g'))) {
+    const from = flatLength(prose.slice(0, m.index));
+    if (!starts.has(from) || !ends.has(from + m[0].replace(/\s+/g, ' ').length)) continue;
+    const next = `${prose.slice(0, m.index)}${replacement.trim()}${prose.slice(m.index + m[0].length)}`;
+    return next.replace(/[ \t]{2,}/g, ' ').replace(/ +([.,!?])/g, '$1').replace(/^\s+|\s+$/g, '');
+  }
+  return prose;
 }
 /** One request: only the flagged sentence(s), why each failed, and the engine fact — as data (gm-turn builds the prompt). */
 export function sentenceRepairPayload(
   flagged: { sentence: string; flag: string; note?: string }[],
-  engineFact: string
+  engineFact: string,
+  refRows?: string[]
 ): GmRepairPayload {
-  return { kind: 'sentences', flagged: flagged.map((f) => ({ sentence: f.sentence, flag: f.flag, ...(f.note ? { note: f.note } : {}) })), engineFact };
+  return {
+    kind: 'sentences',
+    flagged: flagged.map((f) => ({ sentence: f.sentence, flag: f.flag, ...(f.note ? { note: f.note } : {}) })),
+    engineFact,
+    ...(refRows ? { refRows } : {}),
+  };
 }
 /**
  * Fact-gate id rejection (brief 25): one repair request that names only each span's id fault.
@@ -991,16 +1017,46 @@ export function sentenceRepairRequest(
 ): string {
   return renderRepairRequest(sentenceRepairPayload(flagged, engineFact));
 }
-function repairReplyLines(raw: string, check: DraftCheck, packet: CompletedEventPacket, count: number): string[] | null {
+/** The answer repair's one plain reply sentence (or two); undefined when the reply holds none. */
+function answerReplyLine(raw: string, check: DraftCheck, packet: CompletedEventPacket): string | undefined {
   const rendered = renderWriterDraft(raw, check.state, packet).prose
     || (/^\s*[[{]/.test(raw) ? '' : stripChoiceList(stripActionTags(raw)).trim());
-  if (!rendered) return null;
+  if (!rendered) return undefined;
   // A line wrapped whole in quotes loses them; an attributed reply that opens and closes on a quote keeps them.
   const clean = (s: string) => s.replace(/^\s*(?:\d+[.)]\s*|[-*]\s*)/, '').replace(/^"([^"]*)"$/, '$1').trim();
-  const lines = rendered.split(/\n+/).map(clean).filter(Boolean);
-  if (count > 1) return lines.length === count ? lines : null;
-  const sentences = splitProseSentences(lines.join(' '));
-  return sentences.length >= 1 && sentences.length <= 2 ? [sentences.join(' ')] : null;
+  const sentences = splitProseSentences(rendered.split(/\n+/).map(clean).filter(Boolean).join(' '));
+  return sentences.length >= 1 && sentences.length <= 2 ? sentences.join(' ') : undefined;
+}
+/** The turn's REF ENUM rows as Call 1 prints them: a sentence repair is bound to the same rows (D-94b). */
+function refEnumRows(check: DraftCheck, packet: CompletedEventPacket): string[] {
+  const refs = refEnumOf(check.state, packet);
+  return refs.length ? formatRefEnumForWriter(refs).split('\n').slice(1) : [];
+}
+/**
+ * D-94b — a sentence repair's reply is one token line per flagged sentence, each passing the Call 1 line gate against
+ * this turn's REF ENUM on its own (path `json`). A repair re-places nobody: a place line, or a line bound to HERE, is
+ * dropped (the place line already set HERE). Returns the painted lines, or why the whole reply is dropped.
+ */
+function repairTokenLines(raw: string, check: DraftCheck, packet: CompletedEventPacket, count: number): { lines: string[] } | { bug: string } {
+  const body = raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
+  let wire: ReturnType<typeof readWireBeat> = null;
+  try {
+    wire = body ? readWireBeat(JSON.parse(body)) : null;
+  } catch {
+    wire = null;
+  }
+  if (!wire?.lines.length) return { bug: 'repair reply was not a token line bound to the REF ENUM' };
+  if (wire.lines.length !== count) return { bug: `repair reply had ${wire.lines.length} token lines for ${count} sentences` };
+  const lines: string[] = [];
+  for (const line of wire.lines) {
+    const drawn = renderWriterDraft(JSON.stringify({ refs: wire.refs, lines: [line] }), check.state, packet);
+    if (drawn.path !== 'json' || !drawn.prose) return { bug: `repair reply failed the line gate: ${line.text.slice(0, 200)}` };
+    if (line.fn === 'place' || drawn.refs?.some((r) => r.id === 'here')) {
+      return { bug: 'repair reply re-places the PC: a place line or HERE bound in a repair' };
+    }
+    lines.push(drawn.prose);
+  }
+  return { lines };
 }
 /** One repair request for every gate-rejected / dropped line; failures leave the page and are logged. */
 export async function repairRejectedSentences(
@@ -1041,9 +1097,10 @@ export async function repairRejectedSentences(
       ...f,
       note: [staleLocationRepairNote(check.state, f.sentence), countNote].filter(Boolean).join(' '),
     }));
-    raw = await opts.repair(sentenceRepairPayload(asked, fact)).catch(() => '');
-    lines = raw.trim() ? repairReplyLines(raw, check, packet, flagged.length) : null;
-    bug = raw.trim() ? 'repair reply was not a rewrite of the flagged sentence' : 'repair reply empty';
+    raw = await opts.repair(sentenceRepairPayload(asked, fact, refEnumRows(check, packet))).catch(() => '');
+    const reply = raw.trim() ? repairTokenLines(raw, check, packet, flagged.length) : { bug: 'repair reply empty' };
+    if ('lines' in reply) lines = reply.lines;
+    else bug = reply.bug;
   }
   let prose = turn.prose;
   const repairs: SentenceRepair[] = flagged.map((f, i) => {
