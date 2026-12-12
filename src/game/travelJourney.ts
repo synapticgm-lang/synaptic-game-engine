@@ -598,7 +598,8 @@ function encounterPadDefs(enc: RoadEncounter, terrain: JourneyTerrain, mode?: Ga
   if (demand === 'toll' || demand === 'purse') out.push(TOLL_PASSAGE_DEF);
   if (enc.kind === 'villain') out.push(GO_AROUND_DEF);
   // T10RC8 — out-of-range: Face/Approach stay; Talk-your-way is not a seat (ghost-chip T177).
-  if (typeof enc.distanceFt === 'number' && enc.distanceFt > TALKING_RANGE_FT) {
+  // D-93a — a refused Talk is spent: Face / Pay / Turn back stay.
+  if (enc.talkRefused || (typeof enc.distanceFt === 'number' && enc.distanceFt > TALKING_RANGE_FT)) {
     return out.filter((p) => p.approach !== 'talk');
   }
   return out;
@@ -1542,6 +1543,12 @@ export function settleRoadMeeting(
   const memory = CAMP_MEMORY[outcome];
   const kept = enc.camp && memory ? recordCampOutcome(state, enc.camp.placeId, memory) : state;
   return { ...kept, journey: { ...j, encounter: next } };
+}
+/** D-93a — the meeting's Talk failed outside round combat: the meeting stays open with Talk spent. */
+export function refuseRoadTalk(state: GameState): GameState {
+  const j = state.journey;
+  if (!j?.encounter) return state;
+  return { ...state, journey: { ...j, encounter: { ...j.encounter, talkRefused: true } } };
 }
 /** What a settled fight at a placed camp leaves the camp remembering (a loss leaves it as it was). */
 const CAMP_MEMORY: Partial<Record<Parameters<typeof settleRoadMeeting>[1], RoadCampOutcome>> = {

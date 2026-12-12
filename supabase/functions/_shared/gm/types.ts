@@ -1644,6 +1644,8 @@ export interface RoadEncounter {
   lost?: boolean;
   /** Turn the meeting closed on (won, talked down, fled past or lost): it is still in that turn's beat. */
   closedTurn?: number;
+  /** D-93a — a Talk here failed outside round combat: the meeting still stands and Talk is not offered again. */
+  talkRefused?: boolean;
   /** What the other side wants, shown before anyone fights. */
   want?: string;
   /** How far off it is first seen (SRD 5.2.1 Travel Terrain encounter distance). */
