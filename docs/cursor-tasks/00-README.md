@@ -1,4 +1,4 @@
-# SynapticGM Cursor task pack
+﻿# SynapticGM Cursor task pack
 
 Written 27 November 2026 (Europe/London) by Synapticgm from the living plan, "SynapticGM plan to get the game running" (Grok Bot Page f581bcfa). Main was `9ab6b311` when this pack was written. Line numbers in the briefs come from the 16 Nov patch audit and may have moved, so find code by its name, not its line number.
 
