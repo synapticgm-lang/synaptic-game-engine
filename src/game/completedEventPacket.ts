@@ -1160,6 +1160,7 @@ export function compileRefEnum(
   for (const place of nearbyPlaceNames(state)) add(`place:${slugRefId(place)}`, place, 'place');
   add('here', locationLabel(state), 'place');
   const castNote = openingCastNote(state);
+  const kitTurn = `${opts?.action ?? ''}\n${opts?.engineResult ?? ''}`;
   const castRows: string[] = [];
   for (const name of castMentionNames(state)) {
     if (isNeverCastTitle(name, state)) continue;
@@ -1201,7 +1202,6 @@ export function compileRefEnum(
       add(`corpse:${slugRefId(kill.name)}`, kill.name, 'corpse');
     }
     // Tabletop: worn kit is a ref only on a turn that uses it, so the writer has no kit list to paste.
-    const kitTurn = `${opts?.action ?? ''}\n${opts?.engineResult ?? ''}`;
     for (const item of state.inventory ?? []) {
       if (!item.equipped || !item.name) continue;
       if (state.engineMode === 'dnd' && !turnUsesKit(item.name, kitTurn)) continue;
@@ -1211,10 +1211,16 @@ export function compileRefEnum(
       if (c.name) add(`companion:${slugRefId(c.name)}`, c.name, 'companion');
     }
   }
+  // Carried kit stays on the packet for as long as it is in the bag (same tabletop use rule as worn kit).
   const engineResult = (opts?.engineResult ?? '').toLowerCase();
-  for (const item of engineResult ? state.inventory ?? [] : []) {
-    if (item.equipped || !item.name || !engineResult.includes(item.name.toLowerCase())) continue;
-    add(`kit:${slugRefId(item.name)}`, kitRefDisplay(item.name, state.engineMode === 'dnd'), 'carried', 'the engine result hands it over this turn; carried, not worn');
+  for (const item of state.inventory ?? []) {
+    if (item.equipped || !item.name) continue;
+    const display = kitRefDisplay(item.name, state.engineMode === 'dnd');
+    if (engineResult && engineResult.includes(item.name.toLowerCase())) {
+      add(`kit:${slugRefId(item.name)}`, display, 'carried', 'the engine result hands it over this turn; carried, not worn');
+    } else if (!opts?.hallTalk && (state.engineMode !== 'dnd' || turnUsesKit(item.name, kitTurn))) {
+      add(`kit:${slugRefId(item.name)}`, display, 'carried', 'carried, not worn');
+    }
   }
   const addWindow = (label: string) => {
     if (state.engineMode !== 'litrpg') return;
