@@ -15,7 +15,7 @@ import {
   verbFromActionId,
   type LedgerRef,
 } from './completedEventPacket';
-import { acceptTokenOrLedgerStory, alreadySaidLines, isCompleteStoryPage, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
+import { acceptTokenOrLedgerStory, alreadySaidLines, extractJsonObjects, isCompleteStoryPage, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
 import { readWireBeat } from './tokenBeatSchema';
 import { mintQuoteId } from './sceneBlock';
 import { polishMentions } from './mentionVariety';
@@ -1032,29 +1032,44 @@ function refEnumRows(check: DraftCheck, packet: CompletedEventPacket): string[] 
   const refs = refEnumOf(check.state, packet);
   return refs.length ? formatRefEnumForWriter(refs).split('\n').slice(1) : [];
 }
+type WireBeat = NonNullable<ReturnType<typeof readWireBeat>>;
 /**
- * D-94b — a sentence repair's reply is one token line per flagged sentence, each passing the Call 1 line gate against
- * this turn's REF ENUM on its own (path `json`). A repair re-places nobody: a place line, or a line bound to HERE, is
- * dropped (the place line already set HERE). Returns the painted lines, or why the whole reply is dropped.
+ * D-94b — a sentence repair's reply is token lines bound to this turn's REF ENUM, read as the JSON objects it holds.
+ * Each flagged item gets its rewrite by one rule: N objects for N items, object i is item i (all its lines, in order);
+ * one object with exactly N lines, line i is item i. Any other shape is ambiguous and the reply is dropped.
+ * Every line passes the Call 1 line gate on its own (path `json`). A repair re-places nobody: a place line, or a line
+ * bound to HERE, is dropped (the place line already set HERE). Returns each item's painted rewrite, or why the whole
+ * reply is dropped.
  */
 function repairTokenLines(raw: string, check: DraftCheck, packet: CompletedEventPacket, count: number): { lines: string[] } | { bug: string } {
-  const body = raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
-  let wire: ReturnType<typeof readWireBeat> = null;
-  try {
-    wire = body ? readWireBeat(JSON.parse(body)) : null;
-  } catch {
-    wire = null;
-  }
-  if (!wire?.lines.length) return { bug: 'repair reply was not a token line bound to the REF ENUM' };
-  if (wire.lines.length !== count) return { bug: `repair reply had ${wire.lines.length} token lines for ${count} sentences` };
-  const lines: string[] = [];
-  for (const line of wire.lines) {
-    const drawn = renderWriterDraft(JSON.stringify({ refs: wire.refs, lines: [line] }), check.state, packet);
-    if (drawn.path !== 'json' || !drawn.prose) return { bug: `repair reply failed the line gate: ${line.text.slice(0, 200)}` };
-    if (line.fn === 'place' || drawn.refs?.some((r) => r.id === 'here')) {
-      return { bug: 'repair reply re-places the PC: a place line or HERE bound in a repair' };
+  const beats = extractJsonObjects(raw).map((json) => {
+    try {
+      return readWireBeat(JSON.parse(json));
+    } catch {
+      return null;
     }
-    lines.push(drawn.prose);
+  });
+  if (!beats.length || beats.some((b) => !b?.lines.length)) return { bug: 'repair reply was not a token line bound to the REF ENUM' };
+  const read = beats as WireBeat[];
+  const items: WireBeat[] | null =
+    read.length === count ? read
+    : read.length === 1 && read[0]!.lines.length === count ? read[0]!.lines.map((line) => ({ refs: read[0]!.refs, lines: [line] }))
+    : null;
+  if (!items) {
+    return { bug: `repair reply shape is ambiguous: ${read.length} objects with ${read.map((b) => b.lines.length).join('+')} token lines for ${count} sentences` };
+  }
+  const lines: string[] = [];
+  for (const item of items) {
+    const painted: string[] = [];
+    for (const line of item.lines) {
+      const drawn = renderWriterDraft(JSON.stringify({ refs: item.refs, lines: [line] }), check.state, packet);
+      if (drawn.path !== 'json' || !drawn.prose) return { bug: `repair reply failed the line gate: ${line.text.slice(0, 200)}` };
+      if (line.fn === 'place' || drawn.refs?.some((r) => r.id === 'here')) {
+        return { bug: 'repair reply re-places the PC: a place line or HERE bound in a repair' };
+      }
+      painted.push(drawn.prose);
+    }
+    lines.push(painted.join(' '));
   }
   return { lines };
 }
@@ -1103,13 +1118,16 @@ export async function repairRejectedSentences(
     else bug = reply.bug;
   }
   let prose = turn.prose;
+  // Dropped lines that followed the same kept line land in their own order: each after the rewrite before it.
+  const landedAfter = new Map<string, string>();
   const repairs: SentenceRepair[] = flagged.map((f, i) => {
     const line = lines?.[i];
     // A flagged sentence's rewrite takes its place; a dropped line's goes after the kept line it followed
     // (first when it opened the beat, last when that line is gone).
     const place = (text: string) => {
       if (f.after == null) return replaceDraftSentence(prose, f.sentence, text);
-      const next = f.after ? replaceDraftSentence(prose, f.after, `${f.after} ${text}`) : `${text} ${prose}`;
+      const anchor = landedAfter.get(f.after) ?? f.after;
+      const next = anchor ? replaceDraftSentence(prose, anchor, `${anchor} ${text}`) : `${text} ${prose}`;
       return next !== prose ? next : `${prose} ${text}`;
     };
     // The rewrite fails only for a reason it fails in its draft too (out of context alone is not enough).
@@ -1121,8 +1139,10 @@ export async function repairRejectedSentences(
       : null;
     const unchanged = !!line && line.trim() === f.sentence.trim();
     const ok = !!line && !still && !unchanged;
-    if (ok) prose = place(line!);
-    else if (f.after == null) prose = place('');
+    if (ok) {
+      prose = place(line!);
+      if (f.after != null) landedAfter.set(f.after, line!);
+    } else if (f.after == null) prose = place('');
     return ok
       ? { sentence: f.sentence, flag: f.flag, fact, repaired: line }
       : {

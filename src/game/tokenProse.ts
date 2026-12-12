@@ -85,11 +85,34 @@ export function looksLikeTokenJson(raw: string): boolean {
   const t = (raw ?? '').trim();
   return t.startsWith('{') || /```json/i.test(t) || /"refs"\s*:/.test(t);
 }
-function extractJsonObject(raw: string): string | null {
+function jsonReplyBody(raw: string): string {
   const t = (raw ?? '').trim();
-  if (!t) return null;
   const fenced = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const body = (fenced?.[1] ?? t).trim();
+  return (fenced?.[1] ?? t).trim();
+}
+/** Every complete top-level `{…}` in a reply, in order (one or several objects); braces inside strings do not count. */
+export function extractJsonObjects(raw: string): string[] {
+  const body = jsonReplyBody(raw);
+  const out: string[] = [];
+  let depth = 0;
+  let start = -1;
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inStr = false;
+    } else if (ch === '"' && depth > 0) inStr = true;
+    else if (ch === '{' && depth++ === 0) start = i;
+    else if (ch === '}' && depth > 0 && --depth === 0) out.push(body.slice(start, i + 1));
+  }
+  return out;
+}
+function extractJsonObject(raw: string): string | null {
+  if (!(raw ?? '').trim()) return null;
+  const body = jsonReplyBody(raw);
   const start = body.indexOf('{');
   const end = body.lastIndexOf('}');
   if (start < 0) return null;

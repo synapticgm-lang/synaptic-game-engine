@@ -15,7 +15,7 @@ export type GmRepairPayload =
       kind: 'sentences';
       flagged: SentenceRepairItem[];
       engineFact: string;
-      /** D-94b — the turn's REF ENUM rows: the reply is one token line per sentence, bound to these rows. */
+      /** D-94b — the turn's REF ENUM rows: the reply is one token-line object per sentence, bound to these rows. */
       refRows?: string[];
     }
   | {
@@ -39,7 +39,9 @@ function renderSentenceRepair(flagged: SentenceRepairItem[], engineFact: string,
   const bound = !!refRows?.length;
   const ask = bound
     ? [
-        `Rewrite ${many ? `these ${flagged.length} sentences` : 'this one sentence'} of your story as token lines. Reply as JSON only, one line per sentence${many ? ', in order' : ''}: {"refs":[{"tok":"tN","use":"actor"}],"lines":[{"fn":"react","text":"<the rewritten sentence>"}]}`,
+        many
+          ? `Rewrite these ${flagged.length} sentences of your story as token lines. Reply as JSON only: one JSON object per sentence, in order, one object per text line, each with its own refs and lines: {"refs":[{"tok":"tN","use":"actor"}],"lines":[{"fn":"react","text":"<the rewritten sentence>"}]}`
+          : 'Rewrite this one sentence of your story as token lines. Reply as JSON only, one JSON object: {"refs":[{"tok":"tN","use":"actor"}],"lines":[{"fn":"react","text":"<the rewritten sentence>"}]}',
         'lines.fn: action|react|hook|speech (a speech line sets speaker_tok to the person speaking). refs.use: speaker|actor|addressed|corpse|prop_used|worn|place.',
         'Name people and things only as @tN tokens from the REF ENUM rows below; use no other names. The place is already on the page: no place line and no @tN for HERE.',
       ]
