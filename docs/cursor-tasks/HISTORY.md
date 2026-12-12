@@ -108,6 +108,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
   - 11 Nov PR #31: every live opening draft needed the automatic retry.
   - 11 Nov PR #33: loosened the validators so fewer drafts were rejected.
 - **Why it came back:** a retry hides why the first draft failed (packet framing, a validator false positive), so the root cause was never fixed. John's 11 Oct rule allows one targeted repair that names only the flagged error and is logged. A blind retry is not allowed.
+- **12 Dec 2026, brief 94 fault A (STOP, not fixed):** tabletop 56002 T5 printed "Jax stood at the crossroads…" inside Greyhollow Inn. The one sentence repair went into the right slot (the flagged "The innkeeper nodded from behind the bar."). The repair packet (`gmSideRequests.ts` `renderSentenceRepair`) carries no HERE or present ids, and the apply step (`writerTurn.ts` `repairRejectedSentences`) checks a plain-prose reply only with `sentenceGateProblems` / `plainLineFactProblem`, which have no id for "the crossroads". An id check needs the repair reply bound to the REF ENUM (a repair-contract choice for John); a placement word list is not allowed (H9). No guard test yet.
 
 ### H7. Openings (page 1 and the opening offer)
 - **Churn:** about 246 opening, origin or rite commits since August, for example:
@@ -183,6 +184,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 - **Why it came back:** the writer packet doesn't carry speaker ids, quote ids or what has already been said, so post-filters guessed by word overlap.
 - **Open question for brief 12:** T10ECHO blanked the player's typed words from the packet, which may be why replies don't answer what the player said. Report what you find. Don't silently undo it.
 - **29 Nov 2026 batch #93 live:** `|1|`/`|2|` leaked because they were treated as page text, not the same token slots as `@tN`. Do not add a final-prose regex warden (this entry). The renderer expands or drops the slot.
+- **12 Dec 2026, brief 94 fault B:** a complete speech line arrived cut (tabletop 56002 T1 `Five of them."`, RPG 56001 T10 starting mid-quote, 5 Dec walk). `stripUnauthorizedNpcSpeech` (`intentParser.ts`) split the page with a naive `(?<=[.!?])\s+` regex inside open quotes, and its T10P orphan rule dropped an untagged continuation of a kept NPC quote as invented PC talk. It now uses the shared `splitProseSentences`, and a quote-led sentence directly after a kept NPC quote is that speaker's words, so an utterance is kept or removed whole. Guard: `repairApplyAndSpeech94.test.ts` (live path, recorded bodies).
 
 ### H11. Three copies of the turn, plus edge twins
 - **Evidence:**

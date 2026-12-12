@@ -11,6 +11,7 @@ import { isAggregatePersonToken, isCrowdFillerToken } from './chromeAuthority';
 import { openingCastLabel } from './openingEstablishment';
 import { presentNpcRecords } from './npcRecords';
 import { isJourneyUnderway } from './travelJourney';
+import { splitProseSentences } from './proseSentences';
 
 /**
  * Deleted injection (2026-08-30W). Was `groundPlayerAction` for attack/flee
@@ -835,15 +836,23 @@ export function stripUnauthorizedNpcSpeech(
   next = next.replace(/\s{2,}/g, ' ').replace(/\s+([.,!?])/g, '$1').replace(/([.!?]){2,}/g, '$1').trim();
   if (!next) return next;
   const kept: string[] = [];
-  for (const raw of next.split(/(?<=[.!?])\s+/)) {
+  // Brief 94 — an utterance is one unit: a quote-led sentence with no tag right after a kept NPC quote
+  // ("…," she said. "Camp past it.") is that speaker's words, kept or removed with them.
+  let npcSpeaking = false;
+  for (const raw of splitProseSentences(next)) {
     let s = raw.trim();
     if (!s) continue;
+    const continues: boolean = npcSpeaking;
+    npcSpeaking = false;
     // T10P — invented PC dialogue drops when the player typed no quotes: PC-tagged lines,
     // and orphan quote-led sentences (continuation of invented PC talk).
     // A quote-led sentence cut from a typed quote ("…before. Most of them…") is still that speaker's words.
     const quoted = /["“]/.test(s) ? s.slice(s.search(/["“]/) + 1).split(/["”]/)[0]! : '';
     const typedOwner = typedSpeakerOf(quoted);
-    if (!pcSaid && /["“]/.test(s) && !(typedOwner && !isPcSpeaker(typedOwner, pcFirst))) {
+    const typedNpc = !!typedOwner && !isPcSpeaker(typedOwner, pcFirst);
+    const npcTagged = [...s.matchAll(NPC_SAID_QUOTE)].some((m) => !isPcSpeaker(m[1] ?? '', pcFirst))
+      || [...s.matchAll(TRAILING_SAID_QUOTE)].some((m) => !isPcSpeaker(m[4] ?? '', pcFirst));
+    if (!pcSaid && /["“]/.test(s) && !typedNpc) {
       let invented = false;
       for (const m of s.matchAll(NPC_SAID_QUOTE)) {
         if (isPcSpeaker(m[1] ?? '', pcFirst)) invented = true;
@@ -862,19 +871,11 @@ export function stripUnauthorizedNpcSpeech(
         );
         if (lead.test(s) || mid.test(s)) invented = true;
       }
-      if (!invented && /^["“]/.test(s)) {
-        let npcTagged = false;
-        for (const m of s.matchAll(NPC_SAID_QUOTE)) {
-          if (!isPcSpeaker(m[1] ?? '', pcFirst)) npcTagged = true;
-        }
-        for (const m of s.matchAll(TRAILING_SAID_QUOTE)) {
-          if (!isPcSpeaker(m[4] ?? '', pcFirst)) npcTagged = true;
-        }
-        if (!npcTagged) invented = true;
-      }
+      if (!invented && /^["“]/.test(s) && !npcTagged && !continues) invented = true;
       if (invented) continue;
     }
     if (/["“]/.test(s)) {
+      npcSpeaking = typedNpc || npcTagged || continues;
       kept.push(s);
       continue;
     }
