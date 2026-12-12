@@ -8,7 +8,6 @@ import {
 } from './encounterTerminalFsm';
 import { eventsToEncounterUpdate } from './parser';
 import { runArcDirectorBeforeGm, formatArcStatusReceipts } from './arcDirector';
-import { compileChoices } from './choiceCompiler';
 import { applyStatusFirewall, hasStatusLeak } from './statusFirewall';
 import { scrubInventedLocationChange } from './proseWarden';
 import { detectSocialMilestone, applySocialMilestone } from './socialMilestoneLedger';
@@ -186,33 +185,6 @@ describe('playtest29b — optimise after terminal authority', () => {
       false
     );
     expect(snapBack).toMatch(/continue/i);
-  });
-
-  it('hard streak interrupt drops wait/walk_away/inspect pads', () => {
-    const state = createInitialState(undefined, 'rpg');
-    state.turn = 40;
-    state.log = [
-      { role: 'player', content: 'Walk away', timestamp: 1 },
-      { role: 'gm', content: 'You leave.', timestamp: 2 },
-      { role: 'player', content: 'Walk away', timestamp: 3 },
-      { role: 'gm', content: 'Again.', timestamp: 4 },
-      { role: 'player', content: 'Walk away', timestamp: 5 },
-      { role: 'gm', content: 'Still.', timestamp: 6 },
-      { role: 'player', content: 'Walk away', timestamp: 7 },
-      { role: 'gm', content: 'Yes.', timestamp: 8 },
-      { role: 'player', content: 'Walk away', timestamp: 9 },
-    ];
-    const compiled = compileChoices(state, [
-      'Walk away',
-      'Wait and watch',
-      'Inspect the desk',
-      'Ask a direct question',
-      'Press for leverage',
-    ]);
-    expect(compiled.notes.some((n) => /streak/i.test(n))).toBe(true);
-    expect(compiled.choices.some((c) => /^Walk away$/i.test(c))).toBe(false);
-    expect(compiled.choices.some((c) => /^Wait and watch$/i.test(c))).toBe(false);
-    expect(compiled.choices.some((c) => /^Inspect the desk$/i.test(c))).toBe(false);
   });
 
   it('social talk XP is once-per-node across talk/listen kinds', () => {

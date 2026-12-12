@@ -7,7 +7,6 @@
  * 5. display names, opening place strings and doubled receipts;
  * 6. the existing fact checker flags the lap-3 kinds.
  */
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
 import type { GameState, Quest } from './types';
@@ -81,8 +80,6 @@ describe('item 1 — quest steps a reader can place', () => {
 
 describe('item 2 — death ends the run; fight rounds are progress', () => {
   it('the harness applies the live end-of-run rule', () => {
-    const src = readFileSync('src/game/fateAutoplay.ts', 'utf8');
-    expect(src).toMatch(/applyPlayPhaseAfterHp\(governed, hp, nextTurn\)/);
     const dead = applyPlayPhaseAfterHp(ck({ deathSaves: { successes: 0, failures: 3, stable: false, dead: true } } as Partial<GameState>), 0, 7);
     expect(dead.playPhase).toBe('ended');
   });

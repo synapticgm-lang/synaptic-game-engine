@@ -325,14 +325,6 @@
         "owner":  "state/packet / npc records"
     },
     {
-        "id":  "src/game/playtest28aArcDirector.test.ts \u003e playtest28a — ArcDirector + pacing \u003e ChoiceCompiler cooldowns",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "b",
-        "owner":  "H3",
-        "kindNote":  "expects Cooldown family notes; brief 19 removed option cooldowns"
-    },
-    {
         "id":  "src/game/playtest28lWriterTurn.test.ts \u003e 28l model-agnostic writer replies \u003e plain prose and broken JSON both",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",
@@ -359,14 +351,6 @@
         "reason":  "also fails on main 6e5c70b9",
         "kind":  "a",
         "owner":  "combat / arcDirector encounterCooldown"
-    },
-    {
-        "id":  "src/game/playtest29bOptimise.test.ts \u003e playtest29b — optimise after terminal authority \u003e hard streak interrupt",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "b",
-        "owner":  "H3",
-        "kindNote":  "expects streak notes that drop wait/walk_away/inspect"
     },
     {
         "id":  "src/game/playtest29cFreeHook.test.ts \u003e playtest29c — kit scrub kill + Free-hook recovery \u003e loiter interrupt",
@@ -513,38 +497,6 @@
         "kind":  "b",
         "owner":  "H3",
         "kindNote":  "OPEN2 inventory spam starve/cap pin"
-    },
-    {
-        "id":  "src/game/playtestOpen3Xp.test.ts \u003e XP-D1 OPEN3 no-progress filler chips \u003e a dead Search is not re-offered until",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "b",
-        "owner":  "H3",
-        "kindNote":  "asserts filler Search removed after dead use; brief 19 ranks repeats lower"
-    },
-    {
-        "id":  "src/game/playtestOpen3Xp.test.ts \u003e XP-D1 OPEN3 no-progress filler chips \u003e OPEN4: same filler label offered at",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "b",
-        "owner":  "H3",
-        "kindNote":  "filler offer streak cap"
-    },
-    {
-        "id":  "src/game/playtestOpen3Xp.test.ts \u003e XP-D1 OPEN3 no-progress filler chips \u003e simulated 50-turn chip stream: no",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "b",
-        "owner":  "H3",
-        "kindNote":  "filler label streak cap across stream"
-    },
-    {
-        "id":  "src/game/playtestOpen6RootCause.test.ts",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "c",
-        "owner":  "known-failing listing",
-        "kindNote":  "file-only id (no test title); treat as load/listing miss until retitled"
     },
     {
         "id":  "src/game/playtestOpen8TalkAnswer.test.ts \u003e OPEN8 — crowd/role Talk always answered (7402 T5/T6) \u003e empty seats",
@@ -903,14 +855,6 @@
         "owner":  "pad/ranking / sceneAffordances"
     },
     {
-        "id":  "src/game/ttC1b.test.ts \u003e q37-C1b free-input + repeat + cuts \u003e OPT1-4: unchanged-scene optional repeat loses its",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "b",
-        "owner":  "H3",
-        "kindNote":  "best call (b): unchanged-scene optional repeat removal reads as starve vs brief-19 demotion"
-    },
-    {
         "id":  "src/game/ttC1b.test.ts \u003e q37-C1b free-input + repeat + cuts \u003e OPT1-7: activeSituation Stealth is never a",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",
@@ -937,14 +881,6 @@
         "reason":  "also fails on main 6e5c70b9",
         "kind":  "a",
         "owner":  "combat / drought spawn"
-    },
-    {
-        "id":  "src/game/ttFix2.test.ts \u003e item 2 — death ends the run; fight rounds are progress \u003e the harness applies the live",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "c",
-        "owner":  "autoplay harness",
-        "kindNote":  "pins fate/autoplay wiring of applyPlayPhaseAfterHp"
     },
     {
         "id":  "src/game/ttG1a.test.ts \u003e q38-G1a TT-G1 + OPT-4 \u003e OPT4-2: salt-road Pick an approach with no Friendly contact",

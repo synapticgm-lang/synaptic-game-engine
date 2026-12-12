@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
 import { applyCharacterXpGain } from './characterXp';
 import { commitTalkStageAfterTurn, runArcDirectorBeforeGm } from './arcDirector';
-import { compileChoices, updateChoiceFingerprints } from './choiceCompiler';
 import { calculateDiscoveryXp, discoveryXpAmount } from './discoveryXpLedger';
 import { contractsForState } from './beatContract';
 
@@ -78,25 +77,6 @@ describe('playtest28a — ArcDirector + pacing', () => {
     ]);
     const second = calculateDiscoveryXp('Inspect the cracked wall', state, updated);
     expect(second).toBeNull();
-  });
-
-  it('ChoiceCompiler cooldowns walk-away family after repeated use', () => {
-    const state = createInitialState();
-    state.turn = 20;
-    state.arcDirector = {
-      choiceFingerprints: updateChoiceFingerprints(
-        ['Walk away', 'Walk away', 'Walk away'],
-        19,
-        []
-      ),
-    };
-    const { choices, notes } = compileChoices(state, [
-      'Walk away',
-      'Ask a direct question',
-      'Inspect the gate',
-    ]);
-    expect(choices.some((c) => /walk away/i.test(c))).toBe(false);
-    expect(notes.some((n) => /Cooldown family/i.test(n))).toBe(true);
   });
 
   it('summoned-pact has at least 3 beat contracts', () => {

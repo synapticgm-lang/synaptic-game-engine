@@ -77,6 +77,7 @@ Written 27 November 2026 (Europe/London) by Synapticgm for John's rule: the proj
 - **Why it came back:** the cooldown removed legal options, so pads went short and needed filler (H1), which then repeated.
 - **John's decision (27 Nov):** repeats stay on screen and are ranked lower. Brief 19 removes the cooldown. Never re-add a cooldown, streak cap or starve rule.
 - **5 Dec 2026, brief 87:** deleted craft-starve inspect/wait and talk-starve P pins; rewrote timeline SAID pin to live quoteId scene-block form (H10); kept encounter hard-filter, PYOA branch-lock, NPC tactic drop, and mid-fight travel-lock P pins as live (not H3 cooldowns).
+- **12 Dec 2026, brief 98:** deleted six stale H3 pins and settled the two hygiene items, list entries removed; kept two OPEN2 cases that assert live HP gating and ranking.
 
 ### H4. Prose quality was never judged by a person reading it
 - **Attempts:**
