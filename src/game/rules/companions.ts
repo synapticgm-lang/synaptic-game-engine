@@ -59,14 +59,23 @@ const fighting = (s: GameState) => !!s.activeEncounter || !!s.roundCombat;
 const RECRUIT_LINE =
   /^(?:ask|invite|recruit)\s+(.+?)(?:\s+to\s+(?:join|come with|come along|travel with|ride with|fight with)\b.*)?[.!?]?$/i;
 
-/** A present named NPC this line asks to join, or null. */
-export function recruitTarget(state: GameState, input: string): string | null {
-  if (!companionsAllowed(state)) return null;
+const RECRUIT_ID = 'recruit:';
+
+/** The NPC name this line asks to join: the typed chip id (`recruit:<Name>`), or a typed "ask X to join" line. */
+function recruitWant(input: string): string | null {
   const t = (input ?? '').trim();
+  if (t.startsWith(RECRUIT_ID)) return t.slice(RECRUIT_ID.length).toLowerCase();
   const m = t.match(RECRUIT_LINE);
   if (!m) return null;
   if (!/^recruit\b/i.test(t) && !/\bto\s+(?:join|come with|come along|travel with|ride with|fight with)\b/i.test(t)) return null;
-  const want = m[1]!.trim().replace(/^the\s+/i, '').toLowerCase();
+  return m[1]!.trim().replace(/^the\s+/i, '').toLowerCase();
+}
+
+/** A present named NPC this line asks to join, or null. */
+export function recruitTarget(state: GameState, input: string): string | null {
+  if (!companionsAllowed(state)) return null;
+  const want = recruitWant(input);
+  if (!want) return null;
   const name = presentNpcNames(state).find((n) => n.toLowerCase() === want);
   if (!name || !/^[A-Z]/.test(name)) return null;
   if ((state.companions ?? []).some((c) => c.name.toLowerCase() === want)) return null;
@@ -77,14 +86,22 @@ export function recruitChip(name: string): string {
   return `Ask ${name} to join you`;
 }
 
-/** The party row's recruit chips: present named NPCs whose band is Friendly or better, while the party has room. */
-export function recruitPad(state: GameState): string[] | null {
-  if (!companionsAllowed(state) || fighting(state) || recruitedCompanions(state).length >= PARTY_CAP) return null;
+/**
+ * The party row's recruit chips as typed chips (D-100, `recruit:<Name>`): present named NPCs whose band is Friendly
+ * or better, while the party has room.
+ */
+export function recruitChips(state: GameState): { label: string; actionId: string; kind: 'recruit' }[] {
+  if (!companionsAllowed(state) || fighting(state) || recruitedCompanions(state).length >= PARTY_CAP) return [];
   const taken = new Set((state.companions ?? []).map((c) => c.name.toLowerCase()));
-  const names = presentNpcNames(state).filter(
-    (n) => /^[A-Z]/.test(n) && !taken.has(n.toLowerCase()) && ['friendly', 'allied', 'loyal'].includes(approvalBand(state, n))
-  );
-  return names.length ? names.map(recruitChip) : null;
+  return presentNpcNames(state)
+    .filter((n) => /^[A-Z]/.test(n) && !taken.has(n.toLowerCase()) && ['friendly', 'allied', 'loyal'].includes(approvalBand(state, n)))
+    .map((n) => ({ label: recruitChip(n), actionId: `${RECRUIT_ID}${n}`, kind: 'recruit' as const }));
+}
+
+/** The party row's recruit chip labels. */
+export function recruitPad(state: GameState): string[] | null {
+  const chips = recruitChips(state);
+  return chips.length ? chips.map((c) => c.label) : null;
 }
 
 /** The fighting kind follows the NPC's own role (spell users cast, sharp trades help, everyone else fights). */

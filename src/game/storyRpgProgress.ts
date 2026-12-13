@@ -214,20 +214,35 @@ export function romanceChip(name: string): string {
   return `Tell ${name} how you feel`;
 }
 
-/** Story RPG romance: only with romance subplots on, only for a companion whose approval is Loyal. */
-export function romancePad(state: GameState, romanceOn: boolean): string[] | null {
-  if (!romanceOn || state.engineMode !== 'rpg' || state.activeEncounter || isPlayInputLocked(state)) return null;
+const ROMANCE_ID = 'romance:';
+const RPG_ENDING_ID = 'ending:rpg';
+
+/** Story RPG romance as typed chips (D-100, `romance:<Name>`): only with romance on, only for a Loyal companion. */
+export function romanceChips(state: GameState, romanceOn: boolean): { label: string; actionId: string; kind: 'romance' }[] {
+  if (!romanceOn || state.engineMode !== 'rpg' || state.activeEncounter || isPlayInputLocked(state)) return [];
   const close = new Set((state.npcMemories ?? []).filter((m) => m.disposition === 'romanced').map((m) => m.npcName.toLowerCase()));
-  const names = recruitedCompanions(state)
+  return recruitedCompanions(state)
     .map((c) => c.name)
-    .filter((n) => !close.has(n.toLowerCase()) && approvalBand(state, n) === 'loyal');
-  return names.length ? names.map(romanceChip) : null;
+    .filter((n) => !close.has(n.toLowerCase()) && approvalBand(state, n) === 'loyal')
+    .map((n) => ({ label: romanceChip(n), actionId: `${ROMANCE_ID}${n}`, kind: 'romance' as const }));
+}
+
+/** The romance row's chip labels. */
+export function romancePad(state: GameState, romanceOn: boolean): string[] | null {
+  const chips = romanceChips(state, romanceOn);
+  return chips.length ? chips.map((c) => c.label) : null;
 }
 
 /** Story RPG: the ending chip, offered once the shared ending gates have an eligible ending. */
 export function rpgEndingChip(state: GameState): string | null {
   if (state.engineMode !== 'rpg' || !state.openingEstablishment?.complete || state.activeEncounter || isPlayInputLocked(state)) return null;
   return selectBestEnding((state.campaignBibleId ?? '') as BibleId, state) ? RPG_ENDING_CHIP : null;
+}
+
+/** The ending chip as a typed chip (D-100, `ending:rpg`). */
+export function rpgEndingChips(state: GameState): { label: string; actionId: string; kind: 'ending' }[] {
+  const label = rpgEndingChip(state);
+  return label ? [{ label, actionId: RPG_ENDING_ID, kind: 'ending' }] : [];
 }
 
 /** Commit the best eligible ending and write it in the journal (the ending chip and "Finish" both come here). */
@@ -247,7 +262,7 @@ export function applyStoryRpgTurn(state: GameState, playerInput: string, opts: {
   const receipts: string[] = [];
   let next = state;
 
-  if (chipKey(action) === chipKey(RPG_ENDING_CHIP) && rpgEndingChip(state)) return commitRpgEnding(state)!;
+  if ((action === RPG_ENDING_ID || chipKey(action) === chipKey(RPG_ENDING_CHIP)) && rpgEndingChip(state)) return commitRpgEnding(state)!;
 
   const origin = settleOrigin(state, action);
   if (origin.receipts.length && origin.creationOnly) {
@@ -264,9 +279,9 @@ export function applyStoryRpgTurn(state: GameState, playerInput: string, opts: {
     receipts.push(...origin.receipts);
   }
 
-  const beloved = romancePad(next, !!opts.romance)?.find((c) => chipKey(c) === chipKey(action));
+  const beloved = romanceChips(next, !!opts.romance).find((c) => c.actionId === action || chipKey(c.label) === chipKey(action));
   if (beloved) {
-    const name = beloved.replace(/^Tell /, '').replace(/ how you feel$/, '');
+    const name = beloved.actionId.slice(ROMANCE_ID.length);
     const k = name.toLowerCase();
     const npcMemories = (next.npcMemories ?? []).some((m) => m.npcName.toLowerCase() === k)
       ? (next.npcMemories ?? []).map((m) => (m.npcName.toLowerCase() === k ? { ...m, disposition: 'romanced' as const, lastSeenTurn: next.turn } : m))
