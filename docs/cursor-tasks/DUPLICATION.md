@@ -52,3 +52,8 @@ Written 27 Nov 2026 (UK time) by Synapticgm against main `9ab6b311`, after John 
 - **Content-mode safety text on the edge (D14):** a generated copy only.
 
 Everything else in the table is duplication to delete.
+
+## Progress log (what is already removed; newest last)
+
+- **13 Dec 2026, brief 101 (commit `d31dce88`, local, not pushed).** Duplication removed: `src/game/povRails.ts` (whole file, D11), `src/game/densityValidation.ts` (whole file, D11), `scripts/fate-autoplay/exhaustionTelemetry.ts` (whole file, D11, its only link was a never-called densityValidation import), `src/game/masterPrompt.ts:buildSystemPrompt` alias (D12), `src/game/openingRite.ts:RITE_SCENE_SLOTS` (D5, now `modeProfile(state.engineMode).sceneOptionCount`). No edge twin changed. Still open under D11: `proseWarden.ts` and the other guards (brief 44). Still open under D12: `systemPrompt.ts:buildSystemPrompt` (legacy, test-only) and the `buildContextPrompt` re-export (brief 45).
+- **13 Dec 2026, re-check of D1, D6, D7, D9, D10 on `27a855c6`.** D1 is resolved (resolveTurn owns the turn; lint blocks stage imports in useGame, fateAutoplay and liveDrive; fateAutoplay imports 150 symbols, 53 shared with useGame, down from 248 of 360). D6 is partly resolved (the edge no longer rebuilds the packet; the writer-facing sheets remain, brief 40). D7 is partly resolved (profile has the fields, but 503 inline engineMode comparisons remain in non-test code, brief 41 follow-up). D9 and D10 are fully open (briefs 42 and 43).
