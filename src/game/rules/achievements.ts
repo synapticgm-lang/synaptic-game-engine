@@ -199,16 +199,32 @@ export function rewardBoxesHeld(state: GameState): Item[] {
   return out;
 }
 
-/** The System prompt's box chips: one per tier held, outside a fight. */
-export function rewardBoxPad(state: GameState): string[] | null {
-  if (state.engineMode !== 'litrpg' || fighting(state)) return null;
-  const tiers = BOX_TIERS.filter((t) => rewardBoxesHeld(state).some((i) => boxTierOf(i) === t));
-  return tiers.length ? tiers.map(openBoxChip) : null;
+const OPEN_BOX_ID = 'box:';
+
+function openBoxActionId(tier: BoxTier): string {
+  return `${OPEN_BOX_ID}${tier.toLowerCase()}`;
 }
 
-/** The box this line opens: the chip, or "open/use the box" (a named tier picks that tier, else the first held). */
+/** The held boxes as typed chips (D-99): one per tier held (`box:<tier>`), outside a fight. */
+export function rewardBoxChips(state: GameState): { label: string; actionId: string; kind: 'box' }[] {
+  if (state.engineMode !== 'litrpg' || fighting(state)) return [];
+  const tiers = BOX_TIERS.filter((t) => rewardBoxesHeld(state).some((i) => boxTierOf(i) === t));
+  return tiers.map((t) => ({ label: openBoxChip(t), actionId: openBoxActionId(t), kind: 'box' as const }));
+}
+
+/** The System prompt's box chips: one per tier held, outside a fight. */
+export function rewardBoxPad(state: GameState): string[] | null {
+  const chips = rewardBoxChips(state);
+  return chips.length ? chips.map((c) => c.label) : null;
+}
+
+/** The box this line opens: the typed chip id, or "open/use the box" (a named tier picks that tier, else the first held). */
 function boxForLine(state: GameState, input: string): Item | null {
   const t = (input ?? '').trim();
+  if (t.startsWith(OPEN_BOX_ID)) {
+    const tier = BOX_TIERS.find((b) => openBoxActionId(b) === t);
+    return tier ? (rewardBoxesHeld(state).find((i) => boxTierOf(i) === tier) ?? null) : null;
+  }
   if (!/\b(?:open|use)\b/i.test(t) || !/\b(?:box|chest|reward|loot\s*box)\b/i.test(t)) return null;
   // Bare "Use box" without reward/chest still needs a held reward box name match.
   if (!/\b(?:reward|chest|loot)\b/i.test(t) && !BOX_TIERS.some((b) => new RegExp(`\\b${b}\\b`, 'i').test(t))) {

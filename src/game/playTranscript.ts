@@ -19,7 +19,8 @@ import {
   type OptionCooldownChip,
 } from './sceneAffordances';
 import { fourSlotEngineLabels, shouldSkipFourSlot } from './fourSlotPads';
-import { finalSceneOptionChips, finalSceneOptions, sceneOptionCount } from './finalOptions';
+import { finalSceneOptionChips, finalSceneOptions, sceneOptionCount, type ScenePadChip } from './finalOptions';
+import { systemPromptChips } from './rules/abilityPoints';
 import { failedOpeningPads, isStorytellerRetryPage } from './openingWriterNotes';
 import {
   coverContinuePads,
@@ -228,7 +229,12 @@ export function commitOfferedPad(state: GameState, gmEntryId?: string, storyPros
   const shaped = finalSceneOptionChips(state, candidates);
   if (!shaped.length) return { ...state, offeredPad: null };
   const labels = shaped.map((c) => c.label);
-  const chips: NonNullable<NonNullable<GameState['offeredPad']>['chips']> = shaped.map((c) => {
+  // D-99: the System row's typed chips ride on the pad so a click resolves its id; they are not scene options (labels stay 4/4/3).
+  const shapedIds = new Set(shaped.map((c) => c.actionId));
+  const systemRow: ScenePadChip[] = isStorytellerRetryPage(state)
+    ? []
+    : systemPromptChips(state).filter((c) => !shapedIds.has(c.actionId));
+  const chips: NonNullable<NonNullable<GameState['offeredPad']>['chips']> = [...shaped, ...systemRow].map((c) => {
     const rec: NonNullable<NonNullable<GameState['offeredPad']>['chips']>[number] = {
       label: c.label,
       actionId: c.actionId,

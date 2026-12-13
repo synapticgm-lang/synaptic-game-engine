@@ -401,7 +401,8 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
   const kind = (parts[0] ?? head).trim();
   const tail = (parts[parts.length - 1] ?? '').trim().toLowerCase();
   // Brief 47 — typed action-id shapes from briefs 12/14 (person:/exit:/object:/quest-route:/origin:).
-  if (kind === 'origin' || kind === 'pyoa' || kind === 'class') return 'chose';
+  if (kind === 'origin' || kind === 'pyoa' || kind === 'class' || kind === 'stat') return 'chose';
+  if (kind === 'box') return 'used';
   if (kind === 'bounty') return 'spoke';
   if (kind === 'person' || kind === 'shop') {
     if (tail === 'talk' || tail === 'agenda' || tail === 'insight' || tail === 'press' || tail === 'trade') {

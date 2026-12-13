@@ -151,7 +151,7 @@ export function ActionBar({ state, busy, onAction, engineMode, hidden = false }:
               <button
                 key={label}
                 disabled={busy}
-                onClick={() => onAction(label)}
+                onClick={() => onAction((state.offeredPad?.chips ?? []).find((c) => c.label === label)?.actionId || label)}
                 className="sgm-choice-btn flex min-h-[40px] w-full items-center rounded-lg border border-sky-500/50 bg-slate-900/90 px-3 py-1.5 text-left text-xs font-medium text-sky-100 transition-all hover:bg-sky-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-[32px] sm:w-auto sm:rounded-full sm:px-2.5"
               >
                 {label}

@@ -11,8 +11,8 @@
 import type { AttributeKey, Attributes, Character, GameState } from '../types';
 import { ABILITY_KEYS, abilityMod, classDef, finalScores } from '../tabletop/characterBuild';
 import { hidesPart } from '../systemHousing';
-import { classIdOf, quickStartClass } from './characterClass';
-import { rewardBoxPad } from './achievements';
+import { classIdOf, classOfferChips, quickStartClass } from './characterClass';
+import { rewardBoxChips } from './achievements';
 
 export const ABILITY_SCORE_CAP = 20;
 /** Free stat points a LitRPG character with no sheet earns per level-up. */
@@ -118,15 +118,36 @@ export function statChip(k: AttributeKey): string {
   return `+1 ${k}`;
 }
 
+const STAT_ID = 'stat:';
+const STAT_SYSTEM_CHOICE_ID = `${STAT_ID}system`;
+
 function promptBlocked(state: GameState): boolean {
   return state.engineMode !== 'litrpg' || !!state.activeEncounter || !!state.roundCombat || hidesPart(state.systemHousing, 'level');
 }
 
+/** The waiting points as typed chips (D-99): one per ability under the cap (`stat:<KEY>`), and the System's choice. */
+export function statPointChips(state: GameState): { label: string; actionId: string; kind: 'stat' }[] {
+  if (promptBlocked(state) || unspentStatPoints(state) <= 0) return [];
+  const open = raisable(state.character);
+  if (!open.length) return [];
+  return [
+    ...open.map((k) => ({ label: statChip(k), actionId: `${STAT_ID}${k}`, kind: 'stat' as const })),
+    { label: STAT_SYSTEM_CHOICE_CHIP, actionId: STAT_SYSTEM_CHOICE_ID, kind: 'stat' as const },
+  ];
+}
+
 /** The System prompt's chips while points wait: one per ability under the cap, and the System's choice. */
 export function statPointPad(state: GameState): string[] | null {
-  if (promptBlocked(state) || unspentStatPoints(state) <= 0) return null;
-  const open = raisable(state.character);
-  return open.length ? [...open.map(statChip), STAT_SYSTEM_CHOICE_CHIP] : null;
+  const chips = statPointChips(state);
+  return chips.length ? chips.map((c) => c.label) : null;
+}
+
+/** The typed stat chip id this line is, if any: `stat:system`, or `stat:<KEY>` for one point in KEY. */
+function statSpendFromActionId(input: string): Partial<Attributes> | 'system' | null {
+  if (input === STAT_SYSTEM_CHOICE_ID) return 'system';
+  if (!input.startsWith(STAT_ID)) return null;
+  const key = ABILITY_KEYS.find((k) => `${STAT_ID}${k}` === input);
+  return key ? { [key]: 1 } : null;
 }
 
 const ABILITY_WORDS: Record<AttributeKey, string> = {
@@ -145,6 +166,7 @@ export function statSpendFromInput(state: GameState, input: string): Partial<Att
   if (unspentStatPoints(state) <= 0) return null;
   const t = (input ?? '').replace(/\s+/g, ' ').trim().replace(/[.!]+$/, '');
   if (!t) return null;
+  if (t.startsWith(STAT_ID)) return statSpendFromActionId(t);
   if (t.toLowerCase() === STAT_SYSTEM_CHOICE_CHIP.toLowerCase() || /\blet the system (?:choose|pick|decide|spend)\b/i.test(t)) return 'system';
   const plusForm = /^(?:\+\d+\s+[a-z]+(?:\s*(?:,|and)\s*)?)+$/i.test(t);
   if (!plusForm && !SPEND_VERB.test(t)) return null;
@@ -205,6 +227,17 @@ export interface SystemPrompt {
   chips: string[];
 }
 
+/**
+ * The System prompt row as typed chips (D-99): the class offer first, then waiting stat points, then reward boxes.
+ * The committed offered pad carries these beside the scene chips, so a click on one resolves to its id.
+ */
+export function systemPromptChips(state: GameState): { label: string; actionId: string; kind: string }[] {
+  const cls = classOfferChips(state);
+  if (cls.length) return cls;
+  const stats = statPointChips(state);
+  return stats.length ? stats : rewardBoxChips(state);
+}
+
 /** The one System prompt row above the chips: the class offer first, then waiting stat points, then reward boxes. */
 export function systemPromptPad(state: GameState, classChips: string[] | null): SystemPrompt | null {
   if (classChips) return { heading: 'System — choose a class', chips: classChips };
@@ -213,6 +246,6 @@ export function systemPromptPad(state: GameState, classChips: string[] | null): 
     const n = unspentStatPoints(state);
     return { heading: `System — ${n} stat point${n > 1 ? 's' : ''} to spend`, chips: stats };
   }
-  const boxes = rewardBoxPad(state);
-  return boxes ? { heading: `System — reward box${boxes.length > 1 ? 'es' : ''} to open`, chips: boxes } : null;
+  const boxes = rewardBoxChips(state).map((c) => c.label);
+  return boxes.length ? { heading: `System — reward box${boxes.length > 1 ? 'es' : ''} to open`, chips: boxes } : null;
 }
