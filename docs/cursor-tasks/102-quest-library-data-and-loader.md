@@ -7,6 +7,8 @@
 **Model:** auto (do not switch)  
 **Time cap:** 90 minutes. Nothing live imports the library yet, so no edge twin changes and no deploy.  
 
+Run-order override (13 Dec 2026): Brief 102 is authorised to run before 43 and 42 while 43 is stopped. It changes only three new files and no live behaviour. Brief 103 still waits for 43, 42 and 102.
+
 Read the README (including "Runner protocol"), `CODING.md`, `HISTORY.md` (H16, H18) and `DUPLICATION.md` (skim; no row applies). The Runner protocol is part of this brief.
 
 Base: `local/runner-batch` after 43 and 42 (or `b9f03d63`). Find code by name.
