@@ -1,64 +1,55 @@
-# 42 — One people store keyed by NPC id
+# 42 — One people store keyed by NPC id (D9, step 1)
 
-**Phase:** De-dup (after brief 40)  
-**Depends on:** 03, 40  
-**Who does it:** Cursor, in a fresh chat  
-**Gate:** gm-turn deploy needs John's yes.  
+**Phase:** De-dup, second of the Section 2 queue (run order 43, 42, 102, 103, 104, 105)  
+**Depends on:** 43 merged or committed first (both change `types.ts` and `saveMigration.ts`). Brief 40 is not a prerequisite (README P-1).  
+**Needed by:** Quest Library briefs 103–105  
+**Who does it:** Cursor, one fresh chat, Plan then Implement  
+**Model:** claude-opus-5-5-high (core state change; do not switch)  
+**Time cap:** 90 minutes. **Gate:** edge twins change, so a gm-turn deploy needs John's yes. Never deploy.  
 
-Read `docs/cursor-tasks/00-README.md`, `docs/cursor-tasks/CODING.md`, `docs/cursor-tasks/HISTORY.md` and `docs/cursor-tasks/DUPLICATION.md` first. Their rules apply here and win over anything in this brief.
+Read the README (including "Runner protocol"), `CODING.md`, `HISTORY.md` (H8, H10, H18) and the `DUPLICATION.md` row D9 first. The Runner protocol is part of this brief.
 
-Method: follow CODING.md (house rules for Cursor, root cause first, test first, verify before "done", one source and no duplication). Check DUPLICATION.md for the copies this brief removes.
+Base: `local/runner-batch`, written against `b9f03d63` (PR #103). Find code by name.
 
 ## Goal
-Everything the game knows about a person (identity, role, sheet, memories, mood, whether they're pinned to the cast) lives in one store keyed by NPC id. The other stores become readers of it or are deleted.
+Everything the game remembers about a person lives on one row keyed by NPC id in `state.npcMemories`. The second memory store is folded into it and deleted. No behaviour change.
 
-## Background
-DUPLICATION.md D9. Today: `state.npcMemories`, which has two entry shapes according to the `npcMemoryLedger.ts` header; `npcRecords.ts`; `npcSheet.ts`; `npcRoleRegistry.ts` (1,700 lines); `entityRegistry.ts` (an immutable name registry); `state.personaMood`; `castNpcIds` and `pinnedNpcNames`; and `memorableMoments.ts`. The same person can have a different name, role or memory in different stores, which is one source of wrong-speaker and re-introduction bugs (HISTORY H8, H10).
+## Verified state (13 Dec 2026, b9f03d63)
+- `state.npcMemories: NpcMemory[]` (`types.ts` ~1167) already is the person row: id, name, `disposition`, `facts`, `currentMood`, `roleHint`, `durability`, the sheet fields picked once by `npcSheet.ts`, `said[]`, `meetCount`, `seenVisit`. It stays the one store.
+- The second store: `state.arcDirector.npcMemories: NpcMemoryLedger[]` (`arcDirector.ts` ~192; type in `npcMemoryLedger.ts`: npcId, keyMoments, memories, lastUpdated, dedupeKeys). The old brief called these "two entry shapes"; they are two stores for the same person. `saveMigration.ts` (~252) already normalises ledgers to one shape; keep that as the migration's input.
+- Ledger users, production: `arcDirector.ts`, `npcCrossIntegration.ts` (~66–106), `npcMemoryRetrieval.ts` (~277, ~335), `qualityGovernance.ts` (~389), `evalHarness.ts`, `saveMigration.ts`. Tests: `src/game/__tests__/ws2-wave-b-memory.test.ts`, `ws2-wave-d-cross-integration.test.ts`, `waveA/C/D.test.ts`, fixture `src/game/__fixtures__/companions.ts`.
+- Edge twins: `types.ts` and `npcRecords.ts`. `npcMemory.ts`, `npcMemoryLedger.ts`, `npcSheet.ts` have none.
+- Left alone on purpose (list as follow-up 42b in the plan): `castNpcIds` and `pinnedNpcNames` (21 files), `personaMood` (keyed by place; goes with 43b), the name list in `entityRegistry.ts`, `npcRoleRegistry.ts` (static roles), `memorableMoments.ts`. Reason: the README ~600-line and 90-minute caps.
 
-**Previous attempts:** see HISTORY.md H8, H10. Name guards and renamers were the old fix. Brief 03 moves names to cast data. This brief makes one store own the person, so no guard is needed. Your PR must say how this approach differs from those attempts.
+**Previous attempts:** HISTORY H8 and H10: name guards and renamers per symptom. This brief removes a store, so no guard is needed. The summary must say how it differs.
+
+## What to build
+Red test first, through `resolveTurnHeadless`: after a turn that records a key moment for an NPC (use the route the wave tests already use), the moment is on that person's `NpcMemory` and `state.arcDirector?.npcMemories` does not exist. Add the old-save case: a save with ledgers and social rows loads as one row per npcId. Add the stranger case: a ledger with key moments and no social row must not make that person count as met or present (check `isMetNpc` and the presence readers).
+
+1. Add optional `keyMoments`, `memories`, `lastUpdated`, `dedupeKeys` to `NpcMemory`, reusing the types in `npcMemoryLedger.ts` (move them to `types.ts` only if import direction needs it). The ledger helpers then work on `NpcMemory`; delete `npcMemoryLedger.ts` if nothing remains.
+2. Repoint every user above to one lookup by npcId.
+3. `MAX_NPC_MEMORIES` (`npcMemory.ts` ~719) trims the social list; ledgers were never trimmed. The plan states what trimming does to a trimmed person's moments. If the only fix is a new cap rule, STOP with the plan.
+4. `saveMigration.ts`: migrate ledgers onto rows (create a bare row only if the stranger test stays green), then drop `arcDirector.npcMemories` from the type and defaults.
+5. Run `npm run sync:gm-edge`; list the twins changed.
+
+Tests that fail only because they read `arcDirector.npcMemories` are rewritten in the same commit and listed old -> new. More than 25 changed tests: stop and report the blast radius.
 
 ## Files you may read
-- src/game/types.ts (NPC-related state types)
-- src/game/npcMemory.ts
-- src/game/npcMemoryLedger.ts
-- src/game/npcRecords.ts
-- src/game/npcSheet.ts
-- src/game/entityRegistry.ts
-- src/game/npcRoleRegistry.ts (search by export; don't read it whole)
-
-Open nothing else. If you need another file, stop and name it and why.
+The files named above, `src/game/npcMemory.ts` (search by export), `src/game/npcSheet.ts`, `src/game/questGiver.ts` (`hasOpenAsk` only). Nothing else.
 
 ## Files you may change
-- src/game/npcRecords.ts or src/game/npcMemory.ts becomes the store (pick the one most code already reads; no new parallel file)
-- the other files above (delete, or reduce to readers)
-- src/game/types.ts (one NPC entry type; delete the second memory shape)
-- a save migration in the existing save-load path if old saves carry the old shapes (name the file in your plan; stop if there is none)
-- their tests
-- edge twins only via `npm run sync:gm-edge`
+- `src/game/types.ts`, `npcMemoryLedger.ts` (reduce or delete), `arcDirector.ts`, `npcCrossIntegration.ts`, `npcMemoryRetrieval.ts`, `qualityGovernance.ts`, `evalHarness.ts`, `saveMigration.ts`, `npcMemory.ts`, `defaults.ts` if it seeds the ledger
+- the tests and fixture named above
+- new replay-bank fixture `src/__tests__/replayBank/peopleStore42.bank.ts`
+- twins through sync only; `known-failing.json` only to shrink
 
-Nothing else, and no new files except those listed.
+Not allowed: anything else, the README, `DUPLICATION.md`, `HISTORY.md`, `CODING.md`, the 3 standing untracked files.
 
-## Acceptance criteria
-- One NPC entry type, keyed by id.
-- `npcMemoryLedger`'s second shape is gone.
-- Old saves load (migration test).
-- The PR lists every deleted store under "Duplication removed".
-- Type check and lint pass. `npm run check:gm-edge` prints "edge copies match".
+## Duplication removed
+`arcDirector.ts:ArcDirectorState.npcMemories`, `npcMemoryLedger.ts:NpcMemoryLedger` (as a separate row type), and the two-shape handling in `saveMigration.ts`.
 
-## How to verify
-- Sanity only, not proof: `npm run typecheck`, `npm run lint`, `npm run check:gm-edge`, and the targeted tests (`npx vitest run <changed test files>`).
-- Real check (Synapticgm or John, after review; Cursor does not run it): a 20-turn game with at least three named people. A person checks that names, roles and what each person remembers stay consistent, and that nobody is introduced twice.
+## Checks and commit
+The Runner protocol checks. One local commit: `[42] One people store: key moments and memories live on the NpcMemory row (D9 step 1)`. Summary: `C:\Users\littl\synapticgm-run-logs\42-summary.md`.
 
-## Forbidden
-- Leaving the old copy next to the new single source, or adding any new copy.
-- Running any script, autoplay or live-drive that calls a model.
-- Anything the global rules forbid (word lists, timers, canned text, Fireworks, Gemini, secrets, spend, merging, deploying).
-
-## Suggested model
-Top model to plan; Auto to edit.
-
-## Branch and PR
-- Branch: `cursor/42-dedup-one-people-store` from the latest `main`.
-- PR title: `[42] One people store keyed by NPC id`.
-- PR body: "How this differs from earlier attempts", "Duplication removed" (file:symbol), root cause and failing layer, files changed, what was deleted, sanity results, what the live check should look at, "Structural decisions" (if any), and "gm-turn deploy needed" if `supabase/functions/` changed.
-- One PR for this brief only. Do not merge. Do not deploy.
+## Real check (Synapticgm, after review)
+A person-read 20-turn game in each mode with at least three named people: names, roles and what each remembers stay consistent, nobody is introduced twice, and the options count 4 / 4 / 3.
