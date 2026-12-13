@@ -1,7 +1,7 @@
 # 42 — One people store keyed by NPC id (D9, step 1)
 
 **Phase:** De-dup, second of the Section 2 queue (run order 43, 42, 102, 103, 104, 105)  
-**Depends on:** 43 merged or committed first (both change `types.ts` and `saveMigration.ts`). Brief 40 is not a prerequisite (README P-1).  
+**Depends on:** 43 merged or committed first (both change `types.ts` and `saveMigration.ts`). Brief 40 is not a prerequisite (README D-102).  
 **Needed by:** Quest Library briefs 103–105  
 **Who does it:** Cursor, one fresh chat, Plan then Implement  
 **Model:** claude-opus-5-5-high (core state change; do not switch)  

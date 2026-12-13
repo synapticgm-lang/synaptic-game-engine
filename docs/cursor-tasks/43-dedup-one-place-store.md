@@ -1,7 +1,7 @@
 # 43 — One place store keyed by place id (D10)
 
 **Phase:** De-dup, first of the Section 2 queue (run order 43, 42, 102, 103, 104, 105)  
-**Depends on:** nothing unmerged (brief 40 is not a prerequisite; README proposal P-1)  
+**Depends on:** nothing unmerged (brief 40 is not a prerequisite; README D-102)  
 **Needed by:** 42, 31 and the Quest Library briefs 103–105  
 **Who does it:** Cursor, one fresh chat, Plan then Implement  
 **Model:** claude-opus-5-5-high (core state change; do not switch)  

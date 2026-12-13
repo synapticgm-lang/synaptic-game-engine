@@ -1,7 +1,7 @@
 # 104 — Quest Library C: seeded chain roll, completion bonus and packet facts
 
 **Phase:** Section 2, Quest Library part C (run order 43, 42, 102, 103, 104, 105)  
-**Depends on:** 103 committed (it adds `Quest.blueprintId` and the offer path). README proposal P-Q1 must be recorded as a decision; if it is still listed as proposed, STOP: `STATUS: STOP needs-decision P-Q1`.  
+**Depends on:** 103 committed (it adds `Quest.blueprintId` and the offer path). Decision D-103 is recorded in README (John, 13 Dec 2026, t2362u).  
 **Who does it:** Cursor, one fresh chat, Plan then Implement  
 **Model:** claude-opus-5-5-high (core engine; do not switch)  
 **Time cap:** 90 minutes. **Gate:** edge twins change, so a gm-turn deploy needs John's yes. Never deploy.  
