@@ -10,6 +10,7 @@ export function roadMeetingRef(_state: unknown): { display: string; note: string
 export function roadMeetingOnBeat(_state: unknown): { label: string; count: number } | null { return null; }
 /** The client puts the road meeting event in the engine result; the edge passes the engine result through. */
 export function withRoadMeetingEvent(_state: unknown, engineResult?: string): string { return (engineResult ?? '').trim(); }
+export { journeyVerbForActionId } from './journeyVerb.ts';
 
 /** T10SM1 — real module synced from src/game/roadDeath.ts (no hand-copied death page). */
 export { travelBeatFact, roadDeathBookProse } from './roadDeath.ts';

@@ -156,11 +156,14 @@ export function isFightChip(chip: string): boolean {
   return FIGHT_CHIP.test(chip) && !NOT_FIGHT.test(chip);
 }
 
-/** A parked threat is here: the card carries the existing fight chip. */
-export function withRememberedThreatChip(state: GameState, choices: string[]): string[] {
-  if (!parkedThreatHere(state)) return choices;
-  if (choices.some(isFightChip)) return choices;
-  return [REMEMBERED_FIGHT_CHIP, ...choices].slice(0, 6);
+/**
+ * A parked threat is here: the bar carries the fight chip, typed. The id re-opens the same foe through
+ * the engine fight; it binds no `foe:` target, since the foe is not live until the fight wakes it.
+ */
+export function rememberedThreatChips(state: GameState): { label: string; actionId: string; kind: 'remembered-threat' }[] {
+  const parked = parkedThreatHere(state);
+  if (!parked) return [];
+  return [{ label: REMEMBERED_FIGHT_CHIP, actionId: `fight:foe:${parked.encounter.name}:attack`, kind: 'remembered-threat' }];
 }
 
 const LOITER_PICK = /\b(look around|look over|survey|scout|scan|inspect|examine|study|wait|watch|ready yourself|hold still|keep watch)\b/i;

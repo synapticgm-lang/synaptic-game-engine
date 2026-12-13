@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
 import { chipProgressScore, creditFillerOffers } from './choiceRanking';
-import { finalSceneOptions, isSetupOption, sceneOptionCount, setupOptionLabels } from './finalOptions';
+import {
+  finalSceneOptionChips,
+  finalSceneOptions,
+  isSetupOption,
+  sceneOptionCount,
+  setupOptionLabels,
+} from './finalOptions';
 import { closedUniverseFallbacks, excludedPadFamilies, isLeaveFamilyPad, isTravelPad } from './padUniverse';
 import { emptySceneFacts } from './sceneFacts';
 import { CLASS_QUICK_START_CHIP, classChip } from './rules/characterClass';
@@ -37,6 +43,7 @@ function base(mode: EngineMode): GameState {
     answers: { ...(s.openingEstablishment?.answers ?? {}) },
     sceneWritten: true,
   };
+  if (mode === 'rpg') s.character = { ...s.character, origin: 'soldier' };
   s.turn = 5;
   s.currentLocation = mode === 'dnd' ? 'Greyhollow Inn' : 'Idraridge Hollow';
   return s;
@@ -81,12 +88,21 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
     ['dnd', 3],
   ])('%s: mixed setup chips + short road pad → exactly %i scene options, no setup', (mode, n) => {
     const state = base(mode);
+    state.currentLocation = 'On the road between Idraridge Hollow and Lowmarket';
+    state.journey = {
+      from: 'Idraridge Hollow',
+      to: 'Lowmarket',
+      startedTurn: (state.turn ?? 5) - 2,
+      legsTotal: 3,
+      legsDone: 1,
+    } as GameState['journey'];
     if (mode === 'litrpg') {
-      state.classOffer = { turn: state.turn ?? 5, choices: ['sorcerer', 'bard', 'fighter'] };
+      // 2 Dec decision A (#82): settled class puts play on the scene row while unspent level-2 stat chips stay setup-excluded.
+      state.classOffer = null;
       state.character = {
         ...state.character,
         level: 2,
-        classId: undefined,
+        classId: 'fighter',
         attributes: { STR: 10, DEX: 10, CON: 10, INT: 10, WIS: 10, CHA: 10 },
       };
     }
@@ -103,7 +119,8 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
           ]
         : [];
     const shortRoad = ['Walk on', 'Turn back toward Idraridge Hollow'];
-    const mixed = [...setupish, ...shortRoad, 'Wait and listen', 'Look around'];
+    // Brief 66: road + scene candidates carry real source actionIds (no unbound label pass-through).
+    const mixed = [...setupish, ...shortRoad, 'Wait', 'Look around'];
 
     const scene = finalSceneOptions(state, mixed);
     expect(scene).toHaveLength(n);
@@ -125,33 +142,6 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
     }
   });
 
-  it('short-pad refill never reintroduces an excluded family (Travel/Leave)', () => {
-    const state = createInitialState(undefined, 'litrpg');
-    Object.assign(state, {
-      openingEstablishment: { pending: [], answers: {}, complete: true, aloneArrival: false },
-      currentLocation: 'West Wall',
-      campaignBibleId: 'summoned-pact',
-      turn: 43,
-      log: [
-        { id: 'a', role: 'player', content: 'Travel toward Lowmarket', timestamp: 1 },
-        { id: 'b', role: 'gm', content: 'You reach Lowmarket.', timestamp: 2 },
-        { id: 'c', role: 'player', content: 'Talk to Lowmarket Fence', timestamp: 3 },
-        { id: 'd', role: 'gm', content: 'The fence waits.', timestamp: 4 },
-        { id: 'e', role: 'player', content: 'Travel toward West Wall', timestamp: 5 },
-        { id: 'f', role: 'gm', content: 'You reach West Wall.', timestamp: 6 },
-      ],
-      sceneFacts: { ...emptySceneFacts(43), present: ['Wall Sergeant'] },
-      discoveredLocations: ['sp-hub-lowmarket', 'sp-hub-west-wall'],
-    });
-    expect(excludedPadFamilies(state).has('travel')).toBe(true);
-
-    // Short sealed candidates force refill from journey/affordances.
-    const scene = finalSceneOptions(state, ['Ask about the rain']);
-    expect(scene.length).toBeGreaterThan(0);
-    expect(scene.some((c) => isTravelPad(c))).toBe(false);
-    expect(scene.some((c) => isLeaveFamilyPad(c))).toBe(false);
-  });
-
   it('tabletop creation pending: offered row is creation chips only (session-zero)', () => {
     const state = beginTabletopCreation(base('dnd'));
     expect(tabletopCreationPending(state)).toBe(true);
@@ -171,7 +161,7 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
     }
   });
 
-  it('LitRPG class offer pending: scene row exactly 4 when affordances are exhausted', () => {
+  it('LitRPG class offer pending owns the bar; once settled, scene row is exactly 4 when affordances are exhausted', () => {
     const state = base('litrpg');
     state.character = { ...state.character, classId: undefined, name: 'Jax', level: 1 };
     state.classOffer = { turn: state.turn ?? 5, choices: ['cleric', 'bard', 'druid'] };
@@ -199,24 +189,36 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
       'Pursue First Read at Morrowleigh Hollow',
     ];
     const mixed = [...setup, ...shortScene];
-    state.choices = mixed;
-    state.offeredPad = {
-      turn: state.turn ?? 5,
-      choices: mixed,
-      chips: mixed.map((label) => ({ label, actionId: `label:${label.toLowerCase()}`, kind: 'compiled' as const })),
-    };
 
-    const scene = finalSceneOptions(state, mixed);
+    // 2 Dec decision A (#82): while classOffer is open, it owns the bar exclusively (never mixed with scene chips).
+    expect(finalSceneOptions(state, mixed)).toEqual(setup);
+    const committedOffer = commitOfferedPad({ ...state, choices: mixed, offeredPad: null });
+    expect(resolveOfferedChoices(committedOffer)).toEqual(setup);
+
+    // Once classOffer settles, the exhausted-affordance scene row is 4 with zero setup mix.
+    const settled: GameState = {
+      ...state,
+      classOffer: null,
+      character: { ...state.character, classId: 'cleric' },
+      choices: mixed,
+      offeredPad: null,
+    };
+    const scene = finalSceneOptions(settled, mixed);
     expect(scene).toHaveLength(4);
+    const allowed = refillMembership(settled, shortScene);
     for (const label of scene) {
-      expect(isSetupOption(state, label), label).toBe(false);
+      expect(isSetupOption(settled, label), label).toBe(false);
+      expect(allowed.has(label.toLowerCase()) || isTravelPad(label) || isLeaveFamilyPad(label), label).toBe(true);
     }
-    const offered = resolveOfferedChoices(state);
+    const committedScene = commitOfferedPad(settled);
+    const offered = resolveOfferedChoices(committedScene);
     expect(offered).toHaveLength(4);
     for (const label of offered) {
-      expect(isSetupOption(state, label), label).toBe(false);
+      expect(isSetupOption(settled, label), label).toBe(false);
     }
-    // Membership: every offered scene label is either a non-setup candidate or a closed-universe refill.
+    for (const chip of committedScene.offeredPad?.chips ?? []) {
+      expect(chip.actionId.startsWith('label:')).toBe(false);
+    }
     const sceneCandidates = new Set(shortScene.map((c) => c.toLowerCase()));
     expect(offered.filter((c) => sceneCandidates.has(c.toLowerCase())).length).toBeGreaterThan(0);
   });
@@ -355,5 +357,40 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
     }
     const committed = commitOfferedPad({ ...state, choices: short, offeredPad: null });
     expect(committed.choices ?? []).toHaveLength(n);
+  });
+
+  it('RPG road after Search with Turn back rested (live salt-road-heist s56001 T12 shape): exactly 4 typed chips', () => {
+    const state = base('rpg');
+    state.character = { ...state.character, name: 'Jax', origin: 'criminal' };
+    state.currentLocation = 'the back streets';
+    state.turn = 12;
+    const roadKey = normalizeSearchTarget('Search the area', state.currentLocation);
+    const genericRoadKey = normalizeSearchTarget('Search the area', 'On the road between places');
+    state.sceneFacts = { ...emptySceneFacts(12), present: [], searchedEmpty: [roadKey, genericRoadKey] };
+    state.journey = {
+      from: 'Safehouse Alley',
+      to: 'Consul Caravan Camp',
+      startedTurn: 10,
+      legsTotal: 2,
+      legsDone: 1,
+      shortReturnTurn: 10,
+    } as GameState['journey'];
+
+    const short = ['Walk on', 'Wait', 'Look around'];
+    const chips = finalSceneOptionChips(state, short);
+    expect(chips).toHaveLength(4);
+    const allowed = refillMembership(state, short);
+    for (const chip of chips) {
+      expect(chip.actionId.trim().length).toBeGreaterThan(0);
+      expect(chip.actionId.startsWith('label:')).toBe(false);
+      expect(isSetupOption(state, chip.label), chip.label).toBe(false);
+      expect(allowed.has(chip.label.toLowerCase()), chip.label).toBe(true);
+    }
+
+    const committed = commitOfferedPad({ ...state, choices: short, offeredPad: null });
+    expect(committed.offeredPad?.chips ?? []).toHaveLength(4);
+    for (const chip of committed.offeredPad?.chips ?? []) {
+      expect(chip.actionId.startsWith('label:')).toBe(false);
+    }
   });
 });

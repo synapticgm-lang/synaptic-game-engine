@@ -8,6 +8,7 @@ import { BUILD_STAMP } from './runManifest';
 import { STAGNATION_MID_WRITER_ENABLED } from './writerPolicy';
 import { createInitialState } from './defaults';
 import { compileChoices } from './choiceCompiler';
+import { commitOfferedTurn } from './playTranscript';
 import { resolveEngineFight } from './engineFight';
 import { runArcDirectorBeforeGm } from './arcDirector';
 import {
@@ -138,11 +139,11 @@ describe('29y — remembered danger', () => {
     expect(lost.placeThreats?.[placeThreatKey(CHURCH)]?.encounter.hp).toBe(9);
   });
 
-  it('leaving and coming back still offers the fight chip; elsewhere it does not', () => {
-    const away = compileChoices(withParked(INN), ['Look around', 'Wait a moment'], undefined, 'Look around');
-    expect(away.choices).not.toContain(REMEMBERED_FIGHT_CHIP);
-    const back = compileChoices(withParked(CHURCH), ['Look around', 'Wait a moment'], undefined, 'Travel toward Greyhollow Church');
-    expect(back.choices[0]).toBe(REMEMBERED_FIGHT_CHIP);
+  it('leaving and coming back still offers the fight chip on the bar; elsewhere it does not', () => {
+    const bar = (s: GameState) => (commitOfferedTurn({ ...s, offeredPad: null }).offeredPad?.chips ?? []);
+    expect(bar(withParked(INN)).map((c) => c.label)).not.toContain(REMEMBERED_FIGHT_CHIP);
+    const back = bar(withParked(CHURCH)).find((c) => c.label === REMEMBERED_FIGHT_CHIP);
+    expect(back?.actionId).toBe('fight:foe:Sleepless Bell-Warden:attack');
   });
 
   it('the fight chip re-engages the same foe through the existing engine fight', () => {

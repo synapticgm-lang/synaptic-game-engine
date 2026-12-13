@@ -559,6 +559,27 @@ export function checkTurn(row, packet, page = '') {
   return flags;
 }
 
+/**
+ * Map ai-player-browser / Saturday aliases onto the canonical factCheck fields.
+ * Fills only when the canonical key is missing; still leave empty prose empty (caller skips).
+ */
+export function normalizeTurnRow(row) {
+  const out = { ...row };
+  if (!out.gmText && out.gmStory != null) out.gmText = out.gmStory;
+  if (!out.playerInput && out.playerAction != null) out.playerInput = out.playerAction;
+  if (!out.location) {
+    if (out.place != null && String(out.place).trim()) out.location = out.place;
+    else if (out.placeId != null) out.location = out.placeId;
+  }
+  const hasChoices = Array.isArray(out.choices) && out.choices.length;
+  const hasOptions = Array.isArray(out.options) && out.options.length;
+  if (!hasChoices && !hasOptions) {
+    if (Array.isArray(out.chips) && out.chips.length) out.choices = out.chips;
+    else if (Array.isArray(out.chipsSeen) && out.chipsSeen.length) out.choices = out.chipsSeen;
+  }
+  return out;
+}
+
 /** The opening page the run's transcript prints as Turn 0 (turns.jsonl starts after it). */
 export function pageOne(dir) {
   const tf = join(dir, 'transcript.md');
@@ -576,7 +597,8 @@ function main() {
   const rows = readFileSync(join(dir, 'turns.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   const turns = [];
   let page = pageOne(dir);
-  for (const row of rows) {
+  for (const raw of rows) {
+    const row = normalizeTurnRow(raw);
     const before = page;
     page += `\n${row.gmText ?? ''}`;
     if (args.turn && row.turn !== args.turn) continue;

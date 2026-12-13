@@ -3,7 +3,8 @@
  * Attack: the auto-fight resolver (simulateCombat) settles the whole fight this turn. The engine rolls,
  * applies damage, ends the encounter, pays XP (xpRules) and loot (loot profiles, difficulty applied).
  * Flee / parley: one engine d20 check. Success ends the encounter; failure means the foe forces the
- * fight and the same resolver settles it. The writer only describes the facts.
+ * fight and the same resolver settles it, except a failed road-meeting Talk outside round combat (D-93a),
+ * which leaves the meeting open with Talk spent. The writer only describes the facts.
  * A built tabletop character (SRD sheet) fights round by round instead: tabletop/roundFight plays one round per turn.
  */
 import type { ActiveEncounter, GameState } from './types';
@@ -23,7 +24,7 @@ import { applyPlayPhaseAfterHp } from './playPhase';
 import { approachFromInput, approachOpener, approachReceipt, meleeApproach } from './fightApproach';
 import { parkedThreatHere, wakeParkedThreat } from './placeThreats';
 import { formatLootStatusLine } from './lootTableRegistry';
-import { isRoadFoe, meetingMoveBase, roadFoeForEngine, roadMeetingMove, roadMeetingOver, settleRoadMeeting } from './travelJourney';
+import { isRoadFoe, meetingMoveBase, refuseRoadTalk, roadFoeForEngine, roadMeetingMove, roadMeetingOver, settleRoadMeeting } from './travelJourney';
 import { applyWildsHuntBudget, isChallengeHuntKill, killScale } from './rules/xpPace';
 import { HUNT_DEATH_COOLDOWN_TURNS } from './rules/wildlifeConfig';
 import { applyWildsKillExtras } from './wildlifeActions';
@@ -418,7 +419,8 @@ export function resolveEngineFight(state: GameState, playerInput: string): Engin
     ?? (pending ? arrivePendingEncounter(pending, state.turn) : null)
     ?? (parked ? wakeParkedThreat(parked) : road);
   if (!raw || !input) return null;
-  // q74-GATE: failure cost is this roll (forces the fight), never text in the chip label.
+  // q74-GATE: failure cost is this roll, never text in the chip label. A failed flee forces the fight; D-93a: a failed
+  // road-meeting Talk outside round combat spends Talk and leaves the meeting open (no fight that turn).
   const act = meetingMoveBase(input);
   // Tabletop: once the rounds have begun every input is this round's action; a live foe also takes Dodge / Hide / …
   const inRounds = roundMode && !!state.activeEncounter && state.roundCombat?.encounterName === state.activeEncounter.name;
@@ -492,6 +494,15 @@ export function resolveEngineFight(state: GameState, playerInput: string): Engin
         ? `You broke away from ${enc.name} and got clear.`
         : `${enc.name} accepted terms and stood down.`;
       return { state: next, receipts, facts: `${FACTS_HEAD} ${what}` };
+    }
+    if (meetingMove === 'parley' && !roundMode) {
+      receipts.push(`Parley failed: ${enc.name} would not take terms`);
+      return {
+        state: refuseRoadTalk(state),
+        receipts,
+        facts: `ENGINE OUTCOME (facts): You tried to talk ${enc.name} down and failed. No terms were agreed and no blow was struck; the meeting with ${enc.name} still stands in the road.`,
+        noTerminal: true,
+      };
     }
     if (!roundMode) receipts.push(`Fight: ${enc.name} forces the fight`);
   }

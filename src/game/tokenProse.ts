@@ -85,11 +85,34 @@ export function looksLikeTokenJson(raw: string): boolean {
   const t = (raw ?? '').trim();
   return t.startsWith('{') || /```json/i.test(t) || /"refs"\s*:/.test(t);
 }
-function extractJsonObject(raw: string): string | null {
+function jsonReplyBody(raw: string): string {
   const t = (raw ?? '').trim();
-  if (!t) return null;
   const fenced = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const body = (fenced?.[1] ?? t).trim();
+  return (fenced?.[1] ?? t).trim();
+}
+/** Every complete top-level `{…}` in a reply, in order (one or several objects); braces inside strings do not count. */
+export function extractJsonObjects(raw: string): string[] {
+  const body = jsonReplyBody(raw);
+  const out: string[] = [];
+  let depth = 0;
+  let start = -1;
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inStr = false;
+    } else if (ch === '"' && depth > 0) inStr = true;
+    else if (ch === '{' && depth++ === 0) start = i;
+    else if (ch === '}' && depth > 0 && --depth === 0) out.push(body.slice(start, i + 1));
+  }
+  return out;
+}
+function extractJsonObject(raw: string): string | null {
+  if (!(raw ?? '').trim()) return null;
+  const body = jsonReplyBody(raw);
   const start = body.indexOf('{');
   const end = body.lastIndexOf('}');
   if (start < 0) return null;
@@ -205,8 +228,8 @@ function readSpeechLine(line: TokenLine, refs: TokenUseRef[]): TokenLine {
     : null;
   let words: string;
   let bare = false;
-  // The writer's own tag with narration past a said-verb and adverb is a whole sentence, kept to paint as written.
-  const written = quoted.length && tagTok === speaker && outside.split(' ').filter((w) => w.length > 2 && !w.includes('@')).length > 2;
+  // Quote marks on the line are the writer's own: the line paints as written, marks and tag included.
+  const written = quoted.length > 0;
   if (quoted.length) {
     words = quoted.map((q, i) => (i < quoted.length - 1 ? q.replace(/,$/, '.') : q)).join(' ');
   } else if (tagged) {
@@ -570,10 +593,12 @@ function toksInText(text: string): string[] {
   const seen = new Set<string>();
   // Prefer `@tN`; also count bare `tN` so unresolved digits never reach the book as holes.
   // `|N|` is painted or dropped as a slot; it must not drop the whole sentence (name already on the page).
-  const re = /@t(\d+)\b|\b(?<!@)t(\d+)\b/g;
+  // The `@t` sigil with no number is still a token: it names no REF ENUM row, so it never binds or paints.
+  const re = /@t(\d+)\b|@t(?!\d)|\b(?<!@)t(\d+)\b/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text ?? ''))) {
-    const id = `t${m[1] ?? m[2]}`;
+    const n = m[1] ?? m[2];
+    const id = n ? `t${n}` : 't';
     if (seen.has(id)) continue;
     seen.add(id);
     found.push(id);
@@ -1061,7 +1086,13 @@ function nounPaintLabel(display: string | undefined): string {
   return bare ? t : '';
 }
 
-function paintDisplay(row: { display: string; klass?: string }, text: string, offset: number, possessive: string): string {
+function paintDisplay(
+  row: { display: string; klass?: string },
+  text: string,
+  offset: number,
+  possessive: string,
+  writerArticle: boolean,
+): string {
   const display = nounPaintLabel(row.display);
   if (!display) return '';
   // "the Stair Descent inside @t1" with display "Cathedral Undercroft — Stair Descent": the room is already written.
@@ -1072,7 +1103,9 @@ function paintDisplay(row: { display: string; klass?: string }, text: string, of
   }
   // "onto the @t2" with display "a ruined bathhouse": the writer's determiner already starts the phrase.
   // Never return an empty paint (article-only rows used to blank "The @tN in Place" → "The in Place").
-  if (ARTICLE_RE.test(display) && hasDeterminerBefore(text, offset)) {
+  // A place paints its one REF ENUM display; only the writer's own article right before the token replaces its article.
+  const phraseBegun = row.klass === 'place' ? writerArticle : hasDeterminerBefore(text, offset);
+  if (ARTICLE_RE.test(display) && phraseBegun) {
     return display.replace(ARTICLE_RE, '').trim();
   }
   const thing = row.klass === 'kit' || row.klass === 'carried' || row.klass === 'prop' || row.klass === 'window';
@@ -1110,8 +1143,18 @@ export function renderTokenBeat(beat: TokenBeat, enumRefs: LedgerRef[], opts?: {
     if (isBareTokenStub(line.text)) return '';
     // Literal empty `[]` is an unbound item/name slot — drop the whole line (never strip to "haft of a.").
     if (hasEmptyBracketSlot(line.text) || hasEmptyBracketSlot(line.written ?? '')) return '';
-    // Brief 06: speech is one typed beat rendered once — code does not add quote marks or said-tags.
-    const said = line.written ?? line.text;
+    // Brief 06 / D-94d: speech is one typed beat rendered once. A line that already carries the writer's
+    // marks or tag paints as written. A spoken line with a bound speaker and no written form (bare, or
+    // written cleared) paints once as <Speaker> said, "<words>", with the speaker from the REF ENUM row.
+    const speakerTok = line.speaker_tok?.replace(/^@/, '').toLowerCase() ?? '';
+    const speakerPaint = speakerTok ? nounPaintLabel(byTok.get(speakerTok)?.display) : '';
+    // Single-quoted speech is the writer's own marks. Apostrophes inside a word are not.
+    const ownSingleMarks = /(?:^|[\s,:])['\u2018][^'\u2019]+['\u2019]/.test(line.text);
+    const said = line.written
+      ? line.written
+      : line.spoken && speakerPaint && !ownSingleMarks
+        ? `${speakerPaint} said, "${line.text}"`
+        : line.text;
     const once = dropTypedNameAfterToken(said, (tok) => nounPaintLabel(byTok.get(tok)?.display) || undefined);
     // Bracketed token slots (`[@t1]`): fill from the bound id and drop the brackets — never `[]`.
     let bracketMiss = false;
@@ -1147,7 +1190,7 @@ export function renderTokenBeat(beat: TokenBeat, enumRefs: LedgerRef[], opts?: {
         // Line filter already drops unresolved toks; keep the raw token only as a last resort.
         // `|N|` with no row is an ordinal id the writer left in the page — drop the slot, keep the name.
         if (!nounPaintLabel(row?.display)) return pipeN ? '' : _m;
-        const paint = paintDisplay(row!, src, offset + (art?.length ?? 0), possessive);
+        const paint = paintDisplay(row!, src, offset + (art?.length ?? 0), possessive, !!art);
         if (!paint.trim()) return pipeN ? '' : _m;
         painted.add(row!.display);
         // A display that brings its own determiner ("one frightened priest") takes no second article.
@@ -1190,7 +1233,7 @@ export function collapseEchoedLabel(text: string, display: string): string {
     (_m, det: string | undefined) => det ?? ''
   );
   // T10R — "left the shrine on a wayside shrine on the Valespire road": short place noun + "on" + full display.
-  // Shared placeShortForm head ("the shrine") before the painted place collapses to one mention.
+  // The label's head noun ("the shrine") before the painted place collapses to one mention.
   {
     const shortNoun = (() => {
       // Last content word before an "on/at/of/in …" tail inside the place label.
@@ -1419,13 +1462,38 @@ export function paintTokensOrDrop(text: string, display: (tok: string) => string
   for (const label of paintedLabels) next = collapseEchoedLabel(next, label);
   return tidy(next);
 }
-/** The accepted speech lines of a beat: the declared speaker's ledger row and the words, tokens painted. */
-export function spokenLinesOf(beat: TokenBeat, enumRefs: LedgerRef[]): SpokenLine[] {
-  const rowOf = (tok: string) => {
+function beatRowOf(beat: TokenBeat, enumRefs: LedgerRef[]): (tok: string) => LedgerRef | undefined {
+  return (tok: string) => {
     const t = tok.replace(/^@/, '').toLowerCase();
     const ref = beat.refs.find((r) => r.tok.replace(/^@/, '').toLowerCase() === t);
     return ref ? findEnum(enumRefs, ref.tok, ref.id) : findEnum(enumRefs, t);
   };
+}
+/** A quoted span on an accepted line whose speaker_tok the writer typed, and that speaker's ledger row. */
+export interface TypedQuote {
+  speakerId: string;
+  speaker: string;
+  quote: string;
+}
+/** Every quote on an accepted line with a typed speaker_tok, whatever the line's fn, tokens painted. */
+export function typedQuotesOf(beat: TokenBeat, enumRefs: LedgerRef[]): TypedQuote[] {
+  const rowOf = beatRowOf(beat, enumRefs);
+  const out: TypedQuote[] = [];
+  for (const line of beat.lines) {
+    if (!line.speaker_tok) continue;
+    const row = rowOf(line.speaker_tok);
+    if (!row?.display) continue;
+    const painted = (line.written ?? line.text).replace(/@t(\d+)\b/gi, (_m, n: string) => rowOf(`t${n}`)?.display ?? '');
+    for (const m of painted.matchAll(QUOTED_RE)) {
+      const quote = tidy(m[1] ?? '');
+      if (quote) out.push({ speakerId: row.id, speaker: row.display, quote });
+    }
+  }
+  return out;
+}
+/** The accepted speech lines of a beat: the declared speaker's ledger row and the words, tokens painted. */
+export function spokenLinesOf(beat: TokenBeat, enumRefs: LedgerRef[]): SpokenLine[] {
+  const rowOf = beatRowOf(beat, enumRefs);
   const out: SpokenLine[] = [];
   for (const line of beat.lines) {
     if (!line.spoken || !line.speaker_tok) continue;
@@ -1475,6 +1543,8 @@ export function acceptTokenOrLedgerStory(
   refs?: TokenUseRef[];
   /** Token JSON paths only: the accepted speech lines (empty when nobody spoke). */
   speech?: SpokenLine[];
+  /** Token JSON paths only: each quote on an accepted line with a typed speaker_tok. */
+  quotes?: TypedQuote[];
   /** json-partial only: each line the gate dropped, painted, with its reason and the kept line it followed. */
   dropped?: DroppedLine[];
   usedLastResort: boolean;
@@ -1504,6 +1574,7 @@ export function acceptTokenOrLedgerStory(
           notes: ['token-json'],
           refs: beat.refs,
           speech: spokenLinesOf(beat, enumRefs),
+          quotes: typedQuotesOf(beat, enumRefs),
           usedLastResort: false,
         };
       }
@@ -1561,6 +1632,7 @@ export function acceptTokenOrLedgerStory(
         notes: ['token-partial'],
         refs: bestPartial.beat.refs,
         speech: spokenLinesOf(bestPartial.beat, enumRefs),
+        quotes: typedQuotesOf(bestPartial.beat, enumRefs),
         ...(dropped.length ? { dropped } : {}),
         usedLastResort: false,
       };

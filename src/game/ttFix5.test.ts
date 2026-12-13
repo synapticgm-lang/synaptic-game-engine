@@ -161,7 +161,8 @@ describe('tt-fix-5 N3 the gate keeps correct sentences', () => {
     const out = await repairRejectedSentences({ prose } as unknown as WriterTurnResult, {
       packet: s.completedEvent as never,
       check,
-      repair: async () => bad,
+      // D-94b — the same sentence handed back as a token line.
+      repair: async () => JSON.stringify({ refs: [], lines: [{ fn: 'react', text: bad }] }),
     });
     expect(out.prose).not.toContain(bad);
     expect(out.repairs?.[0]?.bug).toMatch(/unchanged/);

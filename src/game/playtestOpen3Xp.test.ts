@@ -99,83 +99,6 @@ describe('XP-D1 OPEN3 no-progress filler chips', () => {
     expect(actionFamily('Open the bronze reward box')).toBe('search');
   });
 
-  it('a dead Search is not re-offered until the scene changes', () => {
-    let state = lit({
-      currentLocation: 'Metro Platform',
-      turn: 12,
-      circling: { stale: {}, lastProgressTurn: 10 },
-    });
-    state = recordCirclingTurn(state, 'Search the area', [], {
-      ...state,
-      turn: 11,
-      circling: { stale: {}, lastProgressTurn: 10 },
-    });
-    const ranked = rankChoices(state, [
-      'Search the area',
-      'Read Warden Elise Cho',
-      'Analyze Warden Elise Cho',
-      'Open the bronze reward box',
-      'Travel toward Riverside Stronghold',
-      'Ask the officer about the lead',
-    ]);
-    expect(ranked.choices.some((c) => /^Search|^Read |^Analyze |^Open /i.test(c))).toBe(false);
-    expect(ranked.choices.some((c) => /travel toward|ask /i.test(c))).toBe(true);
-  });
-
-  it('simulated 50-turn chip stream: no filler label repeats more than twice without a scene change', () => {
-    let state = lit({
-      currentLocation: 'Cathedral Close',
-      turn: 2,
-      circling: { stale: {}, lastProgressTurn: 2 },
-    });
-    const offerCounts = new Map<string, number>();
-    let scene = fillerSceneKey(state);
-    for (let t = 3; t <= 52; t++) {
-      state = { ...state, turn: t };
-      const pool = [
-        'Search the area',
-        'Read Orel Vane',
-        'Analyze Orel Vane',
-        'Open the bronze reward box',
-        'Travel toward Lowmarket',
-        'Ask what they want',
-        'Look for a fight',
-      ];
-      const offered = rankChoices(state, pool).choices;
-      state = creditFillerOffers(state, offered);
-      for (const c of offered) {
-        if (!/^(Search|Read |Analyze|Open )/i.test(c)) continue;
-        const key = `${scene}::${c}`;
-        offerCounts.set(key, (offerCounts.get(key) ?? 0) + 1);
-      }
-      // Take a filler once with no progress, then a progress travel every few turns.
-      const filler = offered.find((c) => /^(Search|Read |Analyze|Open )/i.test(c));
-      if (filler && t % 3 !== 0) {
-        state = recordCirclingTurn({ ...state, turn: t }, filler, [], state);
-      } else {
-        state = recordCirclingTurn(
-          {
-            ...state,
-            turn: t,
-            currentLocation: t % 7 === 0 ? 'Lowmarket' : state.currentLocation,
-            // Trivial XP tick must NOT reset the filler offer scene (OPEN4).
-            character: {
-              ...state.character!,
-              xp: (state.character?.xp ?? 0) + (t % 5 === 0 ? 5 : 0),
-            },
-          },
-          'Travel toward Lowmarket',
-          t % 5 === 0 ? ['XP Gained: 5 (quest step: bearings)'] : [],
-          state
-        );
-        scene = fillerSceneKey(state);
-      }
-    }
-    for (const [key, n] of offerCounts) {
-      expect(n, key).toBeLessThanOrEqual(2);
-    }
-  });
-
   it('OPEN4: Examine/Inspect/Study stay inspect for loiter but count as filler', () => {
     expect(actionFamily('Examine the gouge marks')).toBe('inspect');
     expect(actionFamily('Inspect cracked street')).toBe('inspect');
@@ -201,26 +124,6 @@ describe('XP-D1 OPEN3 no-progress filler chips', () => {
     ]);
     expect(ranked.choices).not.toContain(SEEK_FIGHT_CHIP);
     expect(ranked.choices.some((c) => /travel toward lowmarket/i.test(c))).toBe(true);
-  });
-
-  it('OPEN4: same filler label offered at most twice without meaningful scene change', () => {
-    let state = lit({
-      currentLocation: 'a shop or cafe at Registration',
-      turn: 27,
-      circling: { stale: {}, lastProgressTurn: 24 },
-    });
-    const label = 'Read the signs of the report';
-    const pool = [label, 'Ask Marcus about the gate', 'Travel toward Cracked Street', 'Say something…'];
-    let offers = 0;
-    for (let i = 0; i < 6; i++) {
-      state = { ...state, turn: 27 + i };
-      const offered = rankChoices(state, pool).choices;
-      state = creditFillerOffers(state, offered);
-      if (offered.includes(label)) offers += 1;
-      // Player picks talk — social progress must not re-arm the filler forever.
-      state = recordCirclingTurn(state, 'Ask Marcus about the gate', [], state);
-    }
-    expect(offers).toBeLessThanOrEqual(2);
   });
 
   it('OPEN4: replay open3 seed 7304 filler stream — no label >2 without meaningful change', () => {

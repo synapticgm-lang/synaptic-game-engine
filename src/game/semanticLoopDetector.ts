@@ -986,6 +986,8 @@ export function guardFinalProse(
     isThisTurnsEvent?: (sentence: string) => boolean;
     fightSettled?: boolean;
     minKeep?: number;
+    /** True when quoted words are a typed speech line (speaker_tok) whose speaker the speech strip kept. */
+    isTypedSpeech?: (quoted: string) => boolean;
   }
 ): { text: string; dropped: string[] } {
   const body = (draft ?? '').replace(/\s+/g, ' ').trim();
@@ -993,6 +995,8 @@ export function guardFinalProse(
   const keepRefrain = playerAsksRepeat(playerInput) || playerAsksContinuation(playerInput);
   const minKeep = opts?.minKeep ?? 1;
   const isEvent = opts?.isThisTurnsEvent ?? (() => false);
+  const isTypedSpeech = opts?.isTypedSpeech ?? (() => false);
+  const isBareStub = (quoted: string) => isBareQuoteFragment(quoted) && !isTypedSpeech(quoted);
   const dropped: string[] = [];
   let next = body;
 
@@ -1014,7 +1018,7 @@ export function guardFinalProse(
       let frag = false;
       let m: RegExpExecArray | null;
       while ((m = SAID_QUOTE_RE.exec(s)) != null) {
-        if (isBareQuoteFragment(m[2] ?? '')) {
+        if (isBareStub(m[2] ?? '')) {
           frag = true;
           break;
         }
@@ -1022,7 +1026,7 @@ export function guardFinalProse(
       // Also catch trailing `"…," Name said` with a fragment.
       if (!frag) {
         const trail = s.match(/["\u201c]([^"\u201d]+)["\u201d]\s*,?\s*(?:[A-Z][\w'-]*(?:\s+[A-Z][\w'-]*){0,3})\s+said/i);
-        if (trail && isBareQuoteFragment(trail[1] ?? '')) frag = true;
+        if (trail && isBareStub(trail[1] ?? '')) frag = true;
       }
       if (frag && !isEvent(s)) {
         dropped.push(s);

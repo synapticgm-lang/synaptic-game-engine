@@ -67,7 +67,7 @@ describe('no raw System STATUS / readout text for LitRPG writers', () => {
     }
   });
 
-  it('Read the device / Check Status ENGINE RESULT is change-only — never a sheet run', () => {
+  it('Read the device / Check Status: the change rides the DEVICE chrome line, ENGINE RESULT carries no receipt', () => {
     const state = litrpg({
       systemHousing: clampSystemHousing({
         housing: 'worn_device',
@@ -80,16 +80,13 @@ describe('no raw System STATUS / readout text for LitRPG writers', () => {
       },
     });
     const typed = resolveTypedFreeText(state, 'Read the device');
-    expect(typed.engineResult).toMatch(/First read|Changed since|Nothing changed/i);
-    expect(typed.engineResult).not.toMatch(/System readout:/i);
-    expect(typed.engineResult).not.toMatch(/Name:\s*—/);
-    expect(typed.engineResult).not.toMatch(/Mark: Pactborn/);
-    expect(typed.engineResult).not.toMatch(/STR 14/);
+    // Brief 82 R3: the change reaches the writer once, on the DEVICE line; ENGINE RESULT carries no receipt.
+    expect(typed.engineResult).toBe('');
 
     const facing = formatWriterFacingEvent(buildCompletedEventPacket(state, 'Read the device'));
     expect(facing).not.toMatch(/Name:\s*—;\s*\d+;/);
     expect(facing).not.toMatch(/System readout:/i);
-    expect(facing).toMatch(/DEVICE \(game chrome/);
+    expect(facing).toMatch(/DEVICE \(game chrome[^\n]*\): (?:First read|Changed since|Nothing changed)/i);
   });
 
   it('painted system window lines always keep a non-empty label', () => {

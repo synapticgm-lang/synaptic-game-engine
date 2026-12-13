@@ -26,7 +26,7 @@ import {
 import { isClosedScenePersonPad } from './closedScenePerson';
 import { isObjectPersonPad, ledgerSlotPeople } from './slotGlue';
 import { isLastKillTalkPad, matchesLastKillName } from './combatAuthority';
-import { isMetNpc, presentNpcRecords } from './npcRecords';
+import { presentNpcRecords } from './npcRecords';
 import { spineEngineChipLabels } from './pyoaSpine';
 import { enumerateLegalEdges as enumerateBeatEdges, edgesToChoiceLabels as beatEdgeLabels } from './choiceEdge';
 import { enumerateLegalEdges as enumerateGraphEdges, edgesToChoiceLabels as graphEdgeLabels } from './graphChoices';
@@ -43,7 +43,7 @@ import { isJourneyStepLine, isJourneyUnderway, journeyPads } from './travelJourn
 import { travelEngineChip } from './rules/travelDay';
 import { checkForAction, type CheckSpec } from './checkMath';
 import { isDying } from './tabletop/roundFight';
-import { roundCombatChips, roundFightEngineAction } from './tabletop/combatChips';
+import { dyingPadChips, roundCombatChips, roundFightEngineAction } from './tabletop/combatChips';
 import { firstFightChoiceSet } from './rules/firstFightChoice';
 import { parsePlayerIntent } from './intentParser';
 import {
@@ -79,10 +79,17 @@ export function resolveAskTalkChip(
 ): { label: string; entityId: string } | 'drop' | null {
   const raw = (label ?? '').replace(/\s+/g, ' ').trim();
   if (!raw) return null;
-  const present = presentNpcRecords(state)
-    .filter(isMetNpc)
-    .filter((r) => !matchesLastKillName(r.npcName, state.sceneFacts?.lastKill));
-  const idOf = (r: (typeof present)[number]) => (r.npcId || `npc:${r.npcName}`).trim();
+  // D-90a: every present record is addressable, met or not (same people the affordance builder chips).
+  const present = presentNpcRecords(state).filter(
+    (r) => !matchesLastKillName(r.npcName, state.sceneFacts?.lastKill),
+  );
+  // Same person target as sceneAffordances: bare record keys → npc:<Name> (brief 90 / 91).
+  const idOf = (r: (typeof present)[number]) => {
+    const name = (r.npcName ?? '').trim();
+    const key = (r.npcId ?? '').trim();
+    if (key.startsWith('npc:') || key.startsWith('foe:')) return key;
+    return name ? `npc:${name}` : key;
+  };
 
   const typedPersonId = (rawId?: string | null): string | null => {
     const id = (rawId ?? '').trim();
@@ -102,7 +109,11 @@ export function resolveAskTalkChip(
   if (fromTyped) {
     const who = fromTyped.replace(/^(?:npc|foe):/, '');
     const hit = present.find(
-      (r) => idOf(r) === fromTyped || r.npcName.toLowerCase() === who.toLowerCase(),
+      (r) =>
+        idOf(r) === fromTyped
+        || r.npcName.toLowerCase() === who.toLowerCase()
+        // person:<bareRecordId>:talk → typedPersonId yields npc:<bareId>; match the record key.
+        || (!!r.npcId && (r.npcId === who || r.npcId === fromTyped)),
     );
     if (!hit) return 'drop';
     return { label: raw, entityId: idOf(hit) };
@@ -524,30 +535,8 @@ export function engineChips(state: GameState, storyProse = ''): EngineChip[] {
   if (lastEngineChips?.state === state && lastEngineChips.key === key) return lastEngineChips.chips;
   // q73-DYING: while death saves run, the only builders are the death-save, potion and present-ally chips.
   if (isDying(state)) {
-    const dying: EngineChip[] = [];
-    const seenDying = new Set<string>();
-    for (const raw of roundCombatChips(state) ?? []) {
-      const label = sanitizeChoiceLabel(raw);
-      if (!label) continue;
-      const low = label.toLowerCase();
-      if (seenDying.has(low)) continue;
-      seenDying.add(low);
-      const stabilise = low.startsWith('ask ');
-      const potion = low.startsWith('drink');
-      const action = potion ? 'dying:potion' : stabilise ? `dying:stabilise:${low}` : 'dying:death-save';
-      const check: CheckSpec | null = stabilise
-        ? { kind: 'skill', ability: 'WIS', dc: 10, dcShown: true, adv: 'normal' }
-        : null;
-      dying.push({
-        label,
-        action,
-        kind: 'dying',
-        check,
-        entityId: stabilise ? label : undefined,
-        slotCategory: 'act',
-      });
-    }
-    lastEngineChips = { state, key, chips: dying, labels: seenDying };
+    const dying = dyingPadChips(state);
+    lastEngineChips = { state, key, chips: dying, labels: new Set(dying.map((c) => c.label.toLowerCase())) };
     return dying;
   }
   // TRAINLOOP3 — live tabletop fight: roundCombatChips own the pad and must bind as fight:* so

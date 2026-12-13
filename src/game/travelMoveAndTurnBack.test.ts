@@ -1,6 +1,6 @@
 /**
  * fixW — travel must move HERE; Turn back must face the origin in the packet.
- * Structural: commitTravel + movementFact / withMoveDestination, not one seed's prose.
+ * Structural: commitTravel + movementFact, not one seed's prose.
  */
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
@@ -14,7 +14,6 @@ import { isStreetMap } from './placeAuthority';
 import { buildCompletedEventPacket, movementFact } from './completedEventPacket';
 import { commitTravel, travelOutcome, UNDERWAY_HERE } from './travelJourney';
 import { recordCirclingTurn } from './choiceRanking';
-import { withMoveDestination } from './writerTurn';
 import type { GameState } from './types';
 
 const BIBLE = 'salt-road-heist';
@@ -110,7 +109,7 @@ describe('fixW travel moves the party; Turn back goes back', () => {
     expect(move).not.toMatch(/No move this turn/i);
   });
 
-  it('Turn back mid-trip arrives at origin and the packet / stamp face the origin', () => {
+  it('Turn back mid-trip arrives at origin and the packet faces the origin', () => {
     const start = rpgAt(ORIGIN, 4);
     const out = afterTravel(start, `Travel toward ${CAMP}`);
     expect(out.state.journey || out.state.currentLocation === UNDERWAY_HERE || isRoadish(out.state)).toBeTruthy();
@@ -143,13 +142,6 @@ describe('fixW travel moves the party; Turn back goes back', () => {
     const move = movementFact(back.state, `Turn back toward ${ORIGIN}`);
     expect(move).toMatch(/Moved this turn|Turned back this turn/i);
     expect(move.toLowerCase()).not.toContain(`toward ${CAMP.toLowerCase()}`);
-    const stamped = withMoveDestination(
-      back.state,
-      'The lane stayed quiet under the morning light.'
-    );
-    expect(stamped.toLowerCase()).toContain(ORIGIN.toLowerCase());
-    expect(stamped.toLowerCase()).not.toContain(`toward ${CAMP.toLowerCase()}`);
-    expect(stamped.toLowerCase()).not.toContain(`headed toward ${CAMP.toLowerCase()}`);
   });
 
   it('Pursue at the journey origin while underway turns back to that place', () => {

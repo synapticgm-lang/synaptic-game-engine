@@ -306,7 +306,6 @@ interface CommittedIds {
   gearIds: Set<string>;
   grantedIds: Set<string>;
   deadIds: Set<string>;
-  noMove: boolean;
 }
 
 function addDerived(
@@ -380,13 +379,7 @@ function committedIds(sheet: FactSheet, refEnum?: LedgerRef[]): CommittedIds {
   for (const worn of sheet.gear?.worn ?? []) gearIds.add(`kit:${slugRefId(worn)}`.toLowerCase());
   for (const carried of sheet.gear?.carrying ?? []) gearIds.add(`kit:${slugRefId(carried)}`.toLowerCase());
 
-  const beatText = [
-    sheet.beat?.engineResult ?? '',
-    ...(sheet.beat?.steps ?? []).map((s) => `${s.outcome} ${s.detail ?? ''}`),
-  ].join(' ');
-  const noMove = /No move this turn|Do not narrate leaving/i.test(beatText);
-
-  return { byId, gearIds, grantedIds, deadIds, noMove };
+  return { byId, gearIds, grantedIds, deadIds };
 }
 
 export interface BoundIdFault {
@@ -505,14 +498,6 @@ export function boundIdFaults(
       faults.push({
         ref,
         reason: `inventory id not on gear or grant: ${ref.id}`,
-        display: row.display || ref.id,
-      });
-      continue;
-    }
-    if (ref.use === 'place' && committed.noMove && id !== 'here') {
-      faults.push({
-        ref,
-        reason: `move while the beat says no move: ${ref.id}`,
         display: row.display || ref.id,
       });
       continue;
@@ -672,17 +657,25 @@ function finish(source: string, spans: FactSpan[], pieces: Piece[], recentProse:
       continue;
     }
     const adjacent = !prev || i === prevIndex + 1;
-    let slice = source.slice(piece.start, piece.end);
-    let termAt = -1;
-    for (let p = piece.end; p < source.length; p++) {
-      if (/[.!?…]/.test(source[p]!)) {
-        termAt = p;
-        break;
+    // The next kept original piece continues this sentence through the source gap. Anything else (a cut, a
+    // repaired host, the end) closes this piece at its own boundary: the clause joint ("," ";" ":") before the
+    // cut belongs to the cut, and the sentence's own stop closes the clause.
+    const next = kept[kept.findIndex((k) => k.i === i) + 1];
+    const continues = !!next && next.i === i + 1 && spans[next.i]!.reason !== 'repaired';
+    let end = piece.end;
+    if (!continues) while (end > piece.start && /[\s,;:]/.test(source[end - 1]!)) end -= 1;
+    let slice = source.slice(piece.start, end);
+    if (!continues && !/[.!?…]["”'’)\]]*$/.test(slice)) {
+      let stop = '';
+      for (let p = piece.end; p < source.length; p++) {
+        if (/[.!?…]/.test(source[p]!)) {
+          stop = source[p]!;
+          break;
+        }
+        if (source[p] === '\n') break;
       }
-      if (source[p] === '\n') break;
+      slice += stop || (end < piece.end || next ? '.' : '');
     }
-    const laterKept = kept.some(({ i: k }) => k > i && termAt >= 0 && pieces[k]!.start <= termAt);
-    if (!laterKept && termAt >= 0 && !/[.!?…]$/.test(slice.trim())) slice += source[termAt]!;
 
     if (!prev) {
       // First kept piece that starts mid-clause was already filtered; still refuse a lowercase lead.
@@ -691,17 +684,13 @@ function finish(source: string, spans: FactSpan[], pieces: Piece[], recentProse:
     } else if (adjacent) {
       prose += source.slice(prev.end, piece.start) + slice;
     } else {
-      // Cut between kept spans: close an incomplete prior clause, never glue with ",." / ". and".
-      prose = prose.replace(/[,:;]\s*$/, '');
-      if (prose && !/[.!?…]\s*$/.test(prose)) prose += '.';
       if (prose && !/\s$/.test(prose)) prose += ' ';
       prose += capStart(slice);
     }
     prev = piece;
     prevIndex = i;
   }
-  // A trailing comma-clause whose continuation was cut is not a finished sentence.
-  prose = prose.replace(/[,:;]\s*$/, '.').replace(/\.\s*\./g, '.').trim();
+  prose = prose.trim();
   return {
     prose,
     withheld: !prose,
@@ -781,21 +770,6 @@ export async function applyFactGate(args: {
 
   const spans: FactSpan[] = pieces.map((piece, i) => judge(piece.text, `s${i + 1}`));
 
-  // Orphan faults (bound id wrong but display not found in a span): attach to the first narration span.
-  const located = new Set(
-    faults
-      .filter((f) => spans.some((s) => spanHitsDisplay(s.text, f.display) || spanHitsDisplay(s.text, f.ref.tok)))
-      .map((f) => f.reason),
-  );
-  for (const fault of faults) {
-    if (located.has(fault.reason)) continue;
-    const host = spans.find((s) => !s.speech && !s.writing) ?? spans[0];
-    if (!host || host.verdict === 'new/wrong') continue;
-    host.verdict = 'new/wrong';
-    host.reason = fault.reason;
-    host.route = 'new/wrong';
-  }
-
   const objectNotes: FactObjectNote[] = [];
   const factOn = (args.factCheckEnabled ?? isFactCheckEnabled()) && !!args.factCheck;
   // Ids already decided every span. The batched checker runs only on explicit candidates
@@ -855,14 +829,14 @@ export async function applyFactGate(args: {
     const bad = spans.filter((s) => s.verdict === 'new/wrong');
     if (bad.length) {
       // One request listing each flagged line and its id reason only.
-      const raw = (await args.repair(bad)) ?? '';
-      const repaired = segmentFactSpans(raw).map((text, i) => judge(text, `r${i + 1}`));
-      const saved = repaired.filter((s) => s.verdict === 'colour' || s.verdict === 'allowed');
-      if (saved.length) {
+      const reply = ((await args.repair(bad)) ?? '').trim();
+      const repaired = segmentFactSpans(reply).map((text, i) => judge(text, `r${i + 1}`));
+      // The reply is one rewrite: it lands whole, or not at all when any piece is still wrong.
+      if (repaired.length && repaired.every((s) => s.verdict === 'colour' || s.verdict === 'allowed')) {
         const first = spans.findIndex((s) => s.verdict === 'new/wrong');
         const host = spans[first];
         if (host) {
-          host.text = saved.map((s) => s.text).join('. ');
+          host.text = reply;
           host.verdict = 'allowed';
           host.reason = 'repaired';
         }
@@ -874,13 +848,22 @@ export async function applyFactGate(args: {
           }
         });
         // Mark siblings covered by the host repair as removed from the page.
-        for (const s of spans) {
-          if (s === host) continue;
-          if (bad.some((b) => b.id === s.id)) {
+        // The reply is a whole sentence, so it stands for the host's whole source sentence: the
+        // original clauses of that sentence ("… and running their hands …") never stay beside it.
+        const hostPiece = host ? pieces[first]! : null;
+        const hostSentence = hostPiece
+          ? sentencePieces(args.prose, speechRanges(args.prose, people)).find(
+              (s) => s.start <= hostPiece.start && hostPiece.end <= s.end,
+            )
+          : undefined;
+        spans.forEach((s, i) => {
+          if (s === host) return;
+          const inHostSentence = !!hostSentence && pieces[i]!.start >= hostSentence.start && pieces[i]!.end <= hostSentence.end;
+          if (inHostSentence || bad.some((b) => b.id === s.id)) {
             s.verdict = 'new/wrong';
             s.reason = 'replaced by repair';
           }
-        }
+        });
       }
     }
   }

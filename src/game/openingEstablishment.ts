@@ -291,8 +291,9 @@ export function establishmentChoices(
   }
   const chips: string[] = [];
   if (current.kind === 'name') {
-    // Give / Refuse stay the name cover's own answers; a random designation and names fill the pad.
-    chips.push('Give your name', 'Refuse to give a name', 'Random designation');
+    // Refuse + Random designation are real answers; seeded names fill the mode pad.
+    // Free text still locks a typed name — do not spend a slot on focus-only "Give your name".
+    chips.push('Refuse to give a name', 'Random designation');
     for (const s of current.suggestions ?? []) {
       if (/random\s+(?:designation|name)/i.test(s) || PLACE_SUGGESTION.test(s)) continue;
       if (!chips.includes(s)) chips.push(s);
@@ -1793,19 +1794,26 @@ export function isLiveOpeningOfferLabel(state: GameState, label: string): boolea
     .map((c) => c.label)
     .some((l) => l.replace(/\s+/g, ' ').trim().toLowerCase().replace(/[’]/g, "'") === want);
 }
-/** One accept + one refuse from the minted typed-offer chips while the offer is live. */
-export function openingOfferPads(state: GameState): string[] {
+/** One accept + one refuse as typed chips while the offer is live (minted instance chips, else the card offer). */
+export function openingOfferChips(state: GameState): { label: string; actionId: 'opening:accept' | 'opening:refuse'; kind: 'opening' }[] {
+  const typed = (accept: string, refuse: string) => [
+    { label: accept, actionId: 'opening:accept' as const, kind: 'opening' as const },
+    { label: refuse, actionId: 'opening:refuse' as const, kind: 'opening' as const },
+  ];
   const chips = state.openingEstablishment?.instance?.offerChips;
   if (chips?.length) {
     if (!openOpeningOffer(state)) return [];
     const accept = chips.find((c) => c.kind === 'accept');
     const refuse = chips.find((c) => c.kind === 'refuse');
     if (!accept || !refuse) return [];
-    return [accept.label, refuse.label];
+    return typed(accept.label, refuse.label);
   }
   const offer = openOpeningOffer(state);
   if (!offer) return [];
-  return [offer.accept || `Accept the ${offer.noun}`, offer.refuse || `Refuse the ${offer.noun}`];
+  return typed(offer.accept || `Accept the ${offer.noun}`, offer.refuse || `Refuse the ${offer.noun}`);
+}
+export function openingOfferPads(state: GameState): string[] {
+  return openingOfferChips(state).map((c) => c.label);
 }
 /** The first person or group of the card's "Who is here" slot, as printed. */
 function openingLeadSlot(state: GameState): string {
@@ -2240,12 +2248,10 @@ export function coverContinuePads(state: GameState, opts: { pinRite?: boolean } 
   const name = (state.openingEstablishment?.answers?.name ?? state.character?.name ?? '').trim();
   if (name && isLockablePcName(name) && !/unknown survivor/i.test(name)) {
     const lastPlayer = [...(state.log ?? [])].reverse().find((e) => e.role === 'player')?.content ?? '';
-    if (hallTalkAsksWho(lastPlayer)) {
-      return finish(withOfferPads(state, liveCoverPads(state, ['Ask what they want', ...coverLookPads(state)])));
-    }
-    return finish(withOfferPads(state, hallTopicAlreadyAnswered(state, 'want')
-      ? liveCoverPads(state, ['Who are you', ...coverLookPads(state)])
-      : liveCoverPads(state, ['Ask what they want', ...coverLookPads(state)])));
+    const talk = !hallTalkAsksWho(lastPlayer) && hallTopicAlreadyAnswered(state, 'want')
+      ? ['Who are you']
+      : coverAskPads(state);
+    return finish(withOfferPads(state, liveCoverPads(state, [...talk, ...coverLookPads(state)])));
   }
   // Name given, refused, or randomised already — never re-offer the name cover.
   if (
@@ -2593,6 +2599,22 @@ function repeatsLastPlayerAction(state: GameState, pad: string): boolean {
   if (/^search\b/i.test(pad)) return /\b(?:search|rummage|go through)\b/i.test(last);
   return false;
 }
+/** Brief 70 — the one Search-HERE affordance predicate (cover pads and the live opening bind list). */
+export function isPlaceSearchAffordance(a: { actionId: string; entityId?: string }): boolean {
+  return a.actionId.endsWith(':search') && (a.entityId ?? '').startsWith('place:');
+}
+
+/** Brief 71 — the one LitRPG System-status affordance predicate (cover pads and the live opening bind list). */
+export function isLitrpgSystemStatusAffordance(
+  state: Pick<GameState, 'engineMode'>,
+  a: { actionId: string },
+): boolean {
+  return (
+    isLitrpgSystemPanelMode(state)
+    && (a.actionId === 'INTENT_STATUS' || a.actionId === 'INTENT_INSPECT_PANEL')
+  );
+}
+
 /**
  * Brief 57 — cover Look / Search / Wait / LitRPG status from collectSceneAffordances only.
  * Call-time use of the import (not module init) keeps the graphChoices cycle safe.
@@ -2609,13 +2631,22 @@ function coverSceneAffordanceChips(state: GameState): Array<{ label: string; act
     seen.add(low);
     out.push({ label: hit.label, actionId: hit.actionId, entityId: hit.entityId });
   };
-  if (isLitrpgSystemPanelMode(state)) {
-    take((a) => a.actionId === 'INTENT_STATUS' || a.actionId === 'INTENT_INSPECT_PANEL');
-  }
+  take((a) => isLitrpgSystemStatusAffordance(state, a));
   take((a) => a.actionId === 'INTENT_LOOK_AROUND' && a.label.trim().toLowerCase() === 'look around');
-  take((a) => /:search$/i.test(a.actionId) && (a.entityId ?? '').startsWith('place:'));
+  take(isPlaceSearchAffordance);
   take((a) => a.actionId === 'INTENT_WAIT' && a.label.trim().toLowerCase() === 'wait');
   return out;
+}
+/**
+ * Brief 62 — the cover talk pad is a present person's affordance chip (never a bare "Ask what they want"):
+ * their agenda row, else their talk row; nobody present, no talk pad.
+ */
+function coverAskPads(state: GameState): string[] {
+  const people = collectSceneAffordances(state).filter((a) => a.slotKind === 'person');
+  const ask = [':agenda', ':talk']
+    .map((end) => people.find((a) => a.actionId.endsWith(end)))
+    .find((a) => a?.label);
+  return ask ? [ask.label] : [];
 }
 /** Non-talk cover pads; talk pads go first and drop out when nobody is there to hear them. */
 function coverLookPads(state: GameState): string[] {
@@ -2679,28 +2710,30 @@ export function withOpeningPadChips(state: GameState, labels?: string[]): GameSt
   if (!choices.length) {
     return { ...state, offeredPad: null };
   }
-  const affByLabel = new Map(
-    collectSceneAffordances(state).map((a) => [a.label.trim().toLowerCase(), a]),
-  );
+  const affByLabel = new Map(collectSceneAffordances(state).map((a) => [a.label.trim().toLowerCase(), a]));
   const chips: NonNullable<NonNullable<GameState['offeredPad']>['chips']> = [];
   for (const label of choices) {
     const low = label.toLowerCase();
     const aff = affByLabel.get(low);
     // collectSceneAffordances already kept only chips that pass storyChipTargetsAreReal.
     if (aff) {
+      let entityId = aff.entityId?.trim() || undefined;
+      // Brief 66 — exit chips carry place: entity ids for the packet target check.
+      if (aff.slotKind === 'exit' && entityId && !entityId.includes(':')) {
+        entityId = `place:${entityId}`;
+      }
       chips.push({
         label,
         actionId: aff.actionId,
-        entityId: aff.entityId,
+        entityId,
         kind: 'affordance',
         slotCategory: aff.slotCategory,
       });
       continue;
     }
     const openingAction = openingOfferOrRiteActionId(state, label);
-    if (openingAction) {
-      chips.push({ label, actionId: openingAction, kind: 'opening' });
-    }
+    if (openingAction) chips.push({ label, actionId: openingAction, kind: 'opening' });
+    // Brief 66 — no phrase regex / name-substring bind; unbound labels stay without a chip.
   }
   return {
     ...state,

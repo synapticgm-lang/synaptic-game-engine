@@ -11,7 +11,7 @@ import {
   paintTokensOrDrop,
   salvageTokenJsonProse,
 } from './tokenProse';
-import { renderWriterDraft, withMoveDestination } from './writerTurn';
+import { renderWriterDraft } from './writerTurn';
 import type { GameState } from './types';
 
 const personRefs: LedgerRef[] = [
@@ -45,21 +45,6 @@ describe('broken pages: incomplete writes are not book pages', () => {
         'Piers Barrow looked the newcomer over once and then pointed up the road toward the waystation gate.',
       ),
     ).toBe(true);
-  });
-
-  it('withMoveDestination does not glue arrival onto a name-only fragment', () => {
-    const state = movedState('Avice Wainwright', 'Greyhollow Church');
-    expect(withMoveDestination(state, 'Avice Wainwright')).toBe('Avice Wainwright');
-    expect(withMoveDestination(state, 'Avice Wainwright')).not.toMatch(/reached.*Avice Wainwright$/);
-  });
-
-  it('withMoveDestination still stamps arrival onto a real page that never names the place', () => {
-    const state = movedState('Avice Wainwright', 'Greyhollow Church');
-    const body =
-      'The nave was quiet. Dust hung in the coloured light from the high windows, and no one stepped forward to greet them.';
-    const out = withMoveDestination(state, body);
-    expect(out.startsWith('Avice Wainwright reached Greyhollow Church.')).toBe(true);
-    expect(out).toContain('The nave was quiet.');
   });
 
   it('salvageTokenJsonProse does not paint an unclosed mid-cut text field as a finished sentence', () => {

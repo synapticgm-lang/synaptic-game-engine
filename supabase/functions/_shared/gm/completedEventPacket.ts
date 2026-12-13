@@ -27,7 +27,7 @@ import {
   placeFirstSight,
 } from './outdoorHubs.ts';
 import { nearbyPlaceNames } from './placeNames.ts';
-import { isJourneyUnderway, isRoadLabel, isTripHere, meetingMoveBase, roadMeetingRef, travelBeatFact, withRoadMeetingEvent, writerEngineResult } from './travelJourney.ts';
+import { isJourneyUnderway, isRoadLabel, isTripHere, journeyVerbForActionId, meetingMoveBase, roadMeetingRef, travelBeatFact, withRoadMeetingEvent, writerEngineResult } from './travelJourney.ts';
 import { hasWriterCueChrome } from './writerCueLines.ts';
 import { peopleHere } from './scenePresence.ts';
 import { isBookForbiddenLedgerLine } from './ledgerToProse.ts';
@@ -401,14 +401,16 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
   const kind = (parts[0] ?? head).trim();
   const tail = (parts[parts.length - 1] ?? '').trim().toLowerCase();
   // Brief 47 — typed action-id shapes from briefs 12/14 (person:/exit:/object:/quest-route:/origin:).
-  if (kind === 'origin') return 'chose';
+  if (kind === 'origin' || kind === 'pyoa' || kind === 'class') return 'chose';
+  if (kind === 'bounty') return 'spoke';
   if (kind === 'person' || kind === 'shop') {
     if (tail === 'talk' || tail === 'agenda' || tail === 'insight' || tail === 'press' || tail === 'trade') {
       return 'spoke';
     }
     return null;
   }
-  if (kind === 'exit' || kind === 'journey' || kind === 'travel') return 'traveled';
+  if (kind === 'journey') return journeyVerbForActionId(id) as EngineVerb | null;
+  if (kind === 'exit' || kind === 'travel') return 'traveled';
   if (kind === 'object' || kind === 'item' || kind === 'prop') {
     if (tail === 'search' || tail === 'loot') return 'inspected';
     if (tail === 'use') return 'used';
@@ -474,6 +476,11 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
     return 'inspected';
   }
   if (kind === 'INTENT_WAIT' || kind === 'INTENT_REST') return 'waited';
+  if (kind === 'scene') {
+    if (tail === 'look') return 'inspected';
+    if (tail === 'wait') return 'waited';
+    return null;
+  }
   if (kind === 'INTENT_LOOT') return 'looted';
   if (kind === 'dying' && id.includes('potion')) return 'used';
   // Typed journey onward ids (brief 91) — not a catch-all for every label:.
@@ -1153,6 +1160,7 @@ export function compileRefEnum(
   for (const place of nearbyPlaceNames(state)) add(`place:${slugRefId(place)}`, place, 'place');
   add('here', locationLabel(state), 'place');
   const castNote = openingCastNote(state);
+  const kitTurn = `${opts?.action ?? ''}\n${opts?.engineResult ?? ''}`;
   const castRows: string[] = [];
   for (const name of castMentionNames(state)) {
     if (isNeverCastTitle(name, state)) continue;
@@ -1194,7 +1202,6 @@ export function compileRefEnum(
       add(`corpse:${slugRefId(kill.name)}`, kill.name, 'corpse');
     }
     // Tabletop: worn kit is a ref only on a turn that uses it, so the writer has no kit list to paste.
-    const kitTurn = `${opts?.action ?? ''}\n${opts?.engineResult ?? ''}`;
     for (const item of state.inventory ?? []) {
       if (!item.equipped || !item.name) continue;
       if (state.engineMode === 'dnd' && !turnUsesKit(item.name, kitTurn)) continue;
@@ -1204,10 +1211,16 @@ export function compileRefEnum(
       if (c.name) add(`companion:${slugRefId(c.name)}`, c.name, 'companion');
     }
   }
+  // Carried kit stays on the packet for as long as it is in the bag (same tabletop use rule as worn kit).
   const engineResult = (opts?.engineResult ?? '').toLowerCase();
-  for (const item of engineResult ? state.inventory ?? [] : []) {
-    if (item.equipped || !item.name || !engineResult.includes(item.name.toLowerCase())) continue;
-    add(`kit:${slugRefId(item.name)}`, kitRefDisplay(item.name, state.engineMode === 'dnd'), 'carried', 'the engine result hands it over this turn; carried, not worn');
+  for (const item of state.inventory ?? []) {
+    if (item.equipped || !item.name) continue;
+    const display = kitRefDisplay(item.name, state.engineMode === 'dnd');
+    if (engineResult && engineResult.includes(item.name.toLowerCase())) {
+      add(`kit:${slugRefId(item.name)}`, display, 'carried', 'the engine result hands it over this turn; carried, not worn');
+    } else if (!opts?.hallTalk && (state.engineMode !== 'dnd' || turnUsesKit(item.name, kitTurn))) {
+      add(`kit:${slugRefId(item.name)}`, display, 'carried', 'carried, not worn');
+    }
   }
   const addWindow = (label: string) => {
     if (state.engineMode !== 'litrpg') return;
@@ -1482,7 +1495,10 @@ export function buildCompletedEventPacket(
   const actionId = resolveActionIdFromState(state, action) ?? undefined;
   const verb = resolveVerbFromState(state, action);
   const target = extractTarget(action, state);
-  const targetIds = extractTargetIds(state, action, actionId);
+  // A fight this turn's own mechanics ended (fled, or the killing blow) has no live foe to bind.
+  const encounterEndedThisTurn = !!extras?.priorState?.activeEncounter && !state.activeEncounter;
+  const targetIds = extractTargetIds(state, action, actionId)
+    .filter((id) => !(encounterEndedThisTurn && id.startsWith('foe:')));
   const location = locationLabel(state);
   const kill = state.sceneFacts?.lastKill;
   const justKilled =
@@ -1713,7 +1729,7 @@ function movementLine(state: GameState, stay: string): string {
   if (movedNow && from) {
     const pc = (state.character?.name ?? '').trim() || 'The player character';
     const walk = c?.tripArrivalTurn === state.turn
-      ? ` ${pc} left ${from} on an earlier turn: the arrival is one sentence, with no account of the walk or how long it took, and never a step out of ${from}.`
+      ? ` ${pc} left ${from} on an earlier turn: the arrival is one sentence, ${pc} walked the last stretch into ${here}, never how long the trip took, and never a step out of ${from}.`
       : '';
     return `Moved this turn: from ${from} to ${here}. Narrate one arrival at ${here}; nothing more happens at ${from}.${walk}`;
   }

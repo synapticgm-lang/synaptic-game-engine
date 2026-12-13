@@ -17,8 +17,6 @@ import {
   formatOpeningCardChrome,
   formatPointerCardForSnapshot,
   inferWhoCountFromHook,
-  openingInventBudgetZero,
-  stripOpeningInventQuota,
 } from './openingPointerCard';
 import { buildOpeningSceneMandate } from './openingEstablishment';
 import { seedOpeningSceneFacts } from './sceneFacts';
@@ -183,15 +181,8 @@ describe('playtest31lOpeningAuthority', () => {
     expect(state.sceneFacts?.lastKill?.remains).toBe(true);
   });
 
-  it('invent budget strips extra names on first GM-continue', () => {
+  it('rejects a first GM-continue that wakes on an Earth street', () => {
     const state = summonedState();
-    expect(openingInventBudgetZero(state)).toBe(true);
-    const bloated =
-      'Orel Vane watches. Then Mayor Gribble of Westport and Lady Fen walk in from Earth Mall.';
-    const stripped = stripOpeningInventQuota(state, bloated, 0);
-    expect(stripped).not.toMatch(/Westport/);
-    expect(stripped).not.toMatch(/Gribble/);
-
     const street = classifyOpeningContinue(
       state,
       'You wake on an ordinary street. The mall lights flicker.'
@@ -219,17 +210,6 @@ describe('playtest31lOpeningAuthority', () => {
       "The first handler clears her throat. 'We need someone here to write. Someone to take a name.' " +
       "<i>She speaks again. Someone has left a half-empty cup of festival tea on a crate.</i> " +
       "One of them repeats themselves. They are still waiting.";
-    const stripped = stripOpeningInventQuota(state, festival, 0);
-    expect(stripped).not.toMatch(/someone here rectangular/i);
-    expect(stripped).not.toMatch(/someone here of them/i);
-    expect(stripped).not.toMatch(/someone here are still/i);
-    expect(stripped).not.toMatch(/<i>|<\/i>/i);
-    expect(stripped).toMatch(/Soft rectangular light/);
-    expect(stripped).toMatch(/She speaks again/);
-    expect(stripped).toMatch(/Someone has left/);
-    expect(stripped).toMatch(/They are still waiting/);
-    expect(stripped).toMatch(/We need someone here to write/);
-
     const classified = classifyOpeningContinue(state, festival);
     expect(classified.prose).not.toMatch(/someone here rectangular/i);
     expect(classified.prose).not.toMatch(/<i>|<\/i>/i);

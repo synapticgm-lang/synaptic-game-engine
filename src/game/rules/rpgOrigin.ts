@@ -35,10 +35,19 @@ export function originSetupCatalog(): string[] {
   return [...BACKGROUNDS.map((b) => originChip(b.id)), ORIGIN_QUICK_START_CHIP];
 }
 
-/** The origin row's chips: every SRD background and Quick start. Hidden in a fight. */
+/** The origin row as typed chips: every SRD background (`origin:<id>`) and Quick start. Hidden in a fight. */
+export function originPadChips(state: GameState): { label: string; actionId: string; kind: 'origin' }[] {
+  if (!isOriginOpen(state) || state.activeEncounter || state.roundCombat) return [];
+  return [
+    ...BACKGROUNDS.map((b) => ({ label: originChip(b.id), actionId: `origin:${b.id}`, kind: 'origin' as const })),
+    { label: ORIGIN_QUICK_START_CHIP, actionId: 'origin:quick-start', kind: 'origin' as const },
+  ];
+}
+
+/** The origin row's chip labels. */
 export function originPad(state: GameState): string[] | null {
-  if (!isOriginOpen(state) || state.activeEncounter || state.roundCombat) return null;
-  return originSetupCatalog();
+  const chips = originPadChips(state);
+  return chips.length ? chips.map((c) => c.label) : null;
 }
 
 /** Quick start: a background picked by seed (the same save always gets the same one). */

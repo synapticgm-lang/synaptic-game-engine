@@ -4,7 +4,7 @@
  * a LitRPG character with no sheet carries it on `character.classId`.
  *
  * LitRPG presenter: the System names the class, gives its role and one starting skill rank, and offers
- * the choice when the tutorial ends. A housing that hides the level gets its class by seed, silently.
+ * the choice when the tutorial ends. A housing that hides the level gets its class by seed at New Game, silently.
  */
 import type { Character, GameState, TabletopClassId } from '../types';
 import { CLASSES, PREGENS, classDef, seedNumber } from '../tabletop/characterBuild';
@@ -87,10 +87,25 @@ export function isClassOfferOpen(state: GameState): boolean {
   return state.engineMode === 'litrpg' && !classIdOf(state.character) && !!state.classOffer?.choices?.length;
 }
 
+const CLASS_QUICK_START_ID = 'class:quick-start';
+
+function classActionId(id: TabletopClassId): string {
+  return `class:${id}`;
+}
+
+/** The offer as typed chips: each offered class (`class:<id>`) and Quick start. Hidden in a fight. */
+export function classOfferChips(state: GameState): { label: string; actionId: string; kind: 'class' }[] {
+  if (!isClassOfferOpen(state) || state.activeEncounter || state.roundCombat) return [];
+  return [
+    ...state.classOffer!.choices.map((id) => ({ label: classChip(id), actionId: classActionId(id), kind: 'class' as const })),
+    { label: CLASS_QUICK_START_CHIP, actionId: CLASS_QUICK_START_ID, kind: 'class' as const },
+  ];
+}
+
 /** The System prompt's chips while the offer is open: the offered classes and Quick start. */
 export function classOfferPad(state: GameState): string[] | null {
-  if (!isClassOfferOpen(state) || state.activeEncounter || state.roundCombat) return null;
-  return [...state.classOffer!.choices.map(classChip), CLASS_QUICK_START_CHIP];
+  const chips = classOfferChips(state);
+  return chips.length ? chips.map((c) => c.label) : null;
 }
 
 const PICK_VERB = /\b(?:choose|chose|pick|take|select|become|accept|be|class)\b/i;
@@ -100,8 +115,10 @@ export function classFromInput(state: GameState, input: string): TabletopClassId
   if (!isClassOfferOpen(state)) return null;
   const t = (input ?? '').replace(/\s+/g, ' ').trim();
   if (!t) return null;
-  if (/^quick start\b/i.test(t) || /\blet the system (?:choose|pick|decide)\b/i.test(t)) return 'quick';
-  const chip = state.classOffer!.choices.find((id) => classChip(id).toLowerCase() === t.toLowerCase().replace(/[.!]+$/, ''));
+  if (t === CLASS_QUICK_START_ID || /^quick start\b/i.test(t) || /\blet the system (?:choose|pick|decide)\b/i.test(t)) return 'quick';
+  const chip = state.classOffer!.choices.find(
+    (id) => classActionId(id) === t || classChip(id).toLowerCase() === t.toLowerCase().replace(/[.!]+$/, ''),
+  );
   if (chip) return chip;
   if (!PICK_VERB.test(t)) return null;
   for (const c of CLASSES) {
@@ -155,8 +172,17 @@ function takeClass(state: GameState, id: TabletopClassId, how: 'chosen' | 'assig
 }
 
 /**
+ * New Game, once the campaign character is on the save: a housing that hides the level takes the Quick start
+ * class here, silently. This is the only place that class is assigned; no later pick sets it.
+ */
+export function settleCreationClass(state: GameState): GameState {
+  if (state.engineMode !== 'litrpg' || classIdOf(state.character) || !hidesPart(state.systemHousing, 'level')) return state;
+  return applyCharacterClass(state, quickStartClass(state)).state;
+}
+
+/**
  * LitRPG class, before the writer: take the class this line picks, or open the System's offer when the tutorial
- * has ended. A housing that hides the level takes the Quick start class silently. Other modes: nothing.
+ * has ended. A housing that hides the level never opens the offer (its class is set at creation). Other modes: nothing.
  */
 export function settleClassChoice(state: GameState, input: string): ClassSettle {
   const none: ClassSettle = { state, receipts: [], settled: false };
@@ -168,9 +194,7 @@ export function settleClassChoice(state: GameState, input: string): ClassSettle 
     return none;
   }
   if (!tutorialEnded(state) || state.activeEncounter || state.roundCombat) return none;
-  if (hidesPart(state.systemHousing, 'level')) {
-    return { state: applyCharacterClass(state, quickStartClass(state)).state, receipts: [], settled: false };
-  }
+  if (hidesPart(state.systemHousing, 'level')) return none;
   const choices = offeredClasses(state);
   return {
     state: { ...state, classOffer: { turn: state.turn ?? 0, choices } },

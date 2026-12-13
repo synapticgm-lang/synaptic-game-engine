@@ -7,11 +7,18 @@
 import type { GameState, LogEntry, PlayerOption, Quest, Settings } from './types';
 import { openingInstanceOf, givenNameOf, escapeRe } from './openingInstance';
 import { beginTabletopCreation } from './tabletop/creationFlow';
-import { isLitrpgSystemPanelMode } from './openingEstablishment';
+import {
+  isLitrpgSystemPanelMode,
+  isLitrpgSystemStatusAffordance,
+  isPlaceSearchAffordance,
+} from './openingEstablishment';
+import { collectSceneAffordances } from './sceneAffordances';
 import {
   failedOpeningPads,
   formatOpeningWriterNotes,
   isStorytellerRetryPage,
+  OPENING_LOOK_ACTION_ID,
+  OPENING_WAIT_ACTION_ID,
   openingChoiceCount,
   openingPersonTalkActionId,
   openingProseLeaksStructuredJson,
@@ -311,17 +318,17 @@ function isCommaSeparatedProperNounList(title: string, state: GameState): boolea
   return parts.every((p) => isLockedTitlePart(state, p));
 }
 
-/** Legal opening actions from typed offer chips + cast talk + look/wait — not prose regex invent. */
+/** Legal opening actions from typed offer chips + cast talk + Search HERE + look/wait — not prose regex invent. */
 export function legalOpeningOptions(state: GameState): PlayerOption[] {
   const inst = openingInstanceOf(state);
   const out: PlayerOption[] = [];
   const seen = new Set<string>();
-  const push = (actionId: string, label: string) => {
+  const push = (actionId: string, label: string, entityId?: string) => {
     const id = (actionId ?? '').trim();
     const lab = (label ?? '').replace(/\s+/g, ' ').trim();
     if (!id || !lab || seen.has(id)) return;
     seen.add(id);
-    out.push({ actionId: id, label: lab });
+    out.push(entityId ? { actionId: id, label: lab, entityId } : { actionId: id, label: lab });
   };
   for (const c of inst?.offerChips ?? []) {
     push(`opening:${c.kind}`, c.label);
@@ -330,8 +337,15 @@ export function legalOpeningOptions(state: GameState): PlayerOption[] {
     if (!member.name) continue;
     push(openingPersonTalkActionId(member.name), askPadFor(member.name, '', state));
   }
-  if (inst?.placeName) push('scene:look', `Look around ${inst.placeName}`);
-  push('scene:wait', 'Wait and listen');
+  // Brief 70 — Search HERE is the scene affordance row (one source), not a label list.
+  const affordances = collectSceneAffordances(state);
+  const search = affordances.find(isPlaceSearchAffordance);
+  if (search) push(search.actionId, search.label, search.entityId);
+  // Brief 71 — LitRPG System status is the same affordance source (no hand-built id/label).
+  const system = affordances.find((a) => isLitrpgSystemStatusAffordance(state, a));
+  if (system) push(system.actionId, system.label, system.entityId);
+  if (inst?.placeName) push(OPENING_LOOK_ACTION_ID, `Look around ${inst.placeName}`);
+  push(OPENING_WAIT_ACTION_ID, 'Wait and listen');
   return out;
 }
 
@@ -355,14 +369,15 @@ export function bindOpeningOptions(
       const hit = byLabel.get(label.toLowerCase());
       if (!hit || used.has(hit.actionId)) continue;
       used.add(hit.actionId);
-      out.push({ actionId: hit.actionId, label });
+      out.push({ ...hit, label });
       continue;
     }
     const actionId = (raw.actionId ?? '').trim();
     const label = (raw.label ?? '').replace(/\s+/g, ' ').trim();
-    if (!actionId || !label || !byId.has(actionId) || used.has(actionId)) continue;
+    const hit = byId.get(actionId);
+    if (!actionId || !label || !hit || used.has(actionId)) continue;
     used.add(actionId);
-    out.push({ actionId, label });
+    out.push({ ...hit, label });
   }
   for (const o of legal) {
     if (used.has(o.actionId)) continue;
@@ -613,7 +628,7 @@ export function buildFailedStorytellerPage(
             kind: 'story-retry',
           })),
         },
-        pendingWriterRetry: { act: pendingAct },
+        pendingWriterRetry: { act: pendingAct, ...(state.offeredPad ? { pad: state.offeredPad } : {}) },
         pendingGeneratedOpening: false,
       }
     : {
@@ -644,26 +659,36 @@ export function buildFailedStorytellerPage(
   };
 }
 
-/** True when the player tapped the one honest Try again chip. */
-export function isStorytellerRetryChip(input: string): boolean {
-  return (input ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === STORYTELLER_RETRY_CHIP.toLowerCase();
+/** Brief 70 — the click is a Try again chip on the shown pad, by the chip kind the failed page wrote. */
+export function isStorytellerRetryChip(state: GameState, click: string): boolean {
+  const id = (click ?? '').trim();
+  if (!id) return false;
+  return (state.offeredPad?.chips ?? []).some(
+    (c) => c.actionId === id && (c.kind === 'story-retry' || c.kind === 'opening-retry'),
+  );
 }
 
 export function applySuccessfulLiveOpening(
   state: GameState,
   prose: string,
-  extras?: { pads?: Array<string | PlayerOption>; journalTitle?: string }
+  extras?: { pads?: Array<string | PlayerOption>; journalTitle?: string; padTurn?: number }
 ): GameState {
   // parse (caller) → rewrite markup → leak gate
   const clean = rewriteOpeningMarkup(prose, state.engineMode).trim();
   if (isBlankOpeningProse(clean) || openingProseLeaksStructuredJson(clean)) {
     return applyFailedLiveOpening(state);
   }
-  const bound = bindOpeningOptions(state, extras?.pads ?? []);
+  // Brief 70 — bind against the place this commit writes, so Search HERE targets that place.
+  const placed: GameState = {
+    ...state,
+    currentLocation: openingInstanceOf(state)?.placeName || state.currentLocation,
+  };
+  const bound = bindOpeningOptions(placed, extras?.pads ?? []);
   const pads = bound.map((o) => o.label);
   const chips = bound.map((o) => ({
     label: o.label,
     actionId: o.actionId,
+    ...(o.entityId ? { entityId: o.entityId } : {}),
     kind: o.actionId.startsWith('opening:') ? 'opening' : 'compiled',
   }));
   // Quest text from typed beats + minted names only — ignore writer journalTitle / prose.
@@ -674,10 +699,10 @@ export function applySuccessfulLiveOpening(
   if (idx >= 0) quests[idx] = journal;
   else quests.unshift(journal);
   const visible = quests.map((q) => hideCatalogStarter(q, privateSpineId));
-  const turn = state.turn ?? 0;
+  // Brief 66 — stamp offeredPad at the turn paintLiveOpeningPage will commit (pass padTurn).
+  const turn = extras?.padTurn ?? state.turn ?? 0;
   return {
-    ...state,
-    currentLocation: openingInstanceOf(state)?.placeName || state.currentLocation,
+    ...placed,
     quests: visible,
     choices: pads,
     offeredPad: { turn, choices: pads, chips },

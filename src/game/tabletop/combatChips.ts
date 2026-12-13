@@ -8,6 +8,8 @@
  * Action when a feature grants one, Movement, one free object interaction; speech is free (not a chip).
  */
 import type { GameState } from '../types';
+import type { CheckSpec } from '../checkMath';
+import type { EngineChip } from '../choicePipeline';
 import { presentNpcNames } from '../npcRelationships';
 import { ARMOR_TABLE, hasClassFeature, sheetSpellcasting, untrainedArmor, WEAPON_DICE } from './characterBuild';
 import { spellRoundChips } from './spellCasting';
@@ -333,4 +335,35 @@ export function roundCombatChips(state: GameState): string[] | null {
   if (state.roundCombat?.useMenu) return fightUseMenuChips(state);
   // Next-turn pad: refresh spent economy so Attack / Disengage are never an empty list.
   return collapseFightChips(legalFightActionsThisRound(stateForNextRoundFightPad(state)), limit);
+}
+
+/**
+ * q73-DYING: the dying pad as typed chips (death save, potion, present-ally stabilise).
+ * Callers check `isDying` first; one builder for engineChips and the scene pad owner.
+ */
+export function dyingPadChips(state: GameState): EngineChip[] {
+  const out: EngineChip[] = [];
+  const seen = new Set<string>();
+  for (const raw of roundCombatChips(state) ?? []) {
+    const label = raw.replace(/\s+/g, ' ').trim();
+    if (!label) continue;
+    const low = label.toLowerCase();
+    if (seen.has(low)) continue;
+    seen.add(low);
+    const stabilise = low.startsWith('ask ');
+    const potion = low.startsWith('drink');
+    const action = potion ? 'dying:potion' : stabilise ? `dying:stabilise:${low}` : 'dying:death-save';
+    const check: CheckSpec | null = stabilise
+      ? { kind: 'skill', ability: 'WIS', dc: 10, dcShown: true, adv: 'normal' }
+      : null;
+    out.push({
+      label,
+      action,
+      kind: 'dying',
+      check,
+      entityId: stabilise ? label : undefined,
+      slotCategory: 'act',
+    });
+  }
+  return out;
 }

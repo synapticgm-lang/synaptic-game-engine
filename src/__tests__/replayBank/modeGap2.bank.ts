@@ -143,11 +143,11 @@ describe('replay bank mode-gap 2 (LitRPG class)', () => {
     expect(r.settled, 'the player\'s own action still reaches the writer').toBe(false);
   });
 
-  it('[litrpg s76 | mode-gap 2] a leftover pocket (level hidden): class by seed, silently — no STATUS line, no chips, nothing shown', () => {
+  it('[litrpg s76 | mode-gap 2] a leftover pocket (level hidden): no pick takes a class (set at New Game) — no STATUS line, no chips, nothing shown', () => {
     const s = ended(calm(P));
     expect(s.systemHousing?.housing).toBe('leftover_pocket');
     const r = turn(s, 'Look around');
-    expect(classIdOf(r.state.character)).toBe(quickStartClass(s));
+    expect(classIdOf(r.state.character)).toBeUndefined();
     expect(r.status.join('\n')).not.toMatch(/Class/);
     expect(classOfferPad(r.state)).toBeNull();
     expect(progressPanel(r.state).className).toBeNull();

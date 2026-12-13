@@ -1,15 +1,14 @@
 /**
- * T10AK — travel departure names engine destination after post-writer drops; threat/demand
- * wordless freeze is not an answer; a visible act that answers a tell/demand is.
- * Evidence: tabletop s9831 T10–T11; salt-road s9832 T5–T8.
+ * T10AK — threat/demand wordless freeze is not an answer; a visible act that answers a tell/demand is.
+ * Evidence: salt-road s9832 T5–T8.
  */
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
-import type { GameState, NpcMemory, TravelJourney } from './types';
+import type { GameState, NpcMemory } from './types';
 import { emptySceneFacts } from './sceneFacts';
 import { demandActAnswered, ensureSpokenAnswer, stripSpeakerSilence } from './spokenAnswer';
 import { checkActionFollowed } from './turnCheck';
-import { sealPostWriterProse, withMoveDestination } from './writerTurn';
+import { sealPostWriterProse } from './writerTurn';
 
 function mem(over: Partial<NpcMemory> & { npcName: string }): NpcMemory {
   return {
@@ -22,34 +21,6 @@ function mem(over: Partial<NpcMemory> & { npcName: string }): NpcMemory {
     aliases: [],
     ...over,
   } as NpcMemory;
-}
-
-function tabletopRoad(over: Partial<GameState> = {}): GameState {
-  const s = createInitialState(undefined, 'dnd') as GameState;
-  const journey = {
-    from: 'Keep Gate',
-    to: 'Greyhollow Inn',
-    ground: 'Open road',
-    terrain: 'road',
-    legsDone: 1,
-    legsTotal: 2,
-    hoursPerLeg: 2,
-    startedTurn: 11,
-    encounter: null,
-  } as TravelJourney;
-  return {
-    ...s,
-    engineMode: 'dnd',
-    campaignBibleId: 'cursed-keep',
-    character: { ...s.character!, name: 'Jax', hp: 12, maxHp: 12, level: 1 },
-    turn: 11,
-    currentLocation: 'On the road between places',
-    journey,
-    circling: { movedTurn: 11, lastLocation: 'On the road between places', prevPlace: 'Keep Gate' },
-    sceneFacts: { ...emptySceneFacts(), crowd: 'none', present: [], props: [], crowdCount: 0 },
-    openingEstablishment: { pending: [], answers: { name: 'Jax' }, complete: true, sceneWritten: true },
-    ...over,
-  } as GameState;
 }
 
 function lockpickDoor(over: Partial<GameState> = {}): GameState {
@@ -88,40 +59,6 @@ function lockpickDoor(over: Partial<GameState> = {}): GameState {
     ...over,
   } as GameState;
 }
-
-describe('T10AK travel departure names Greyhollow Inn', () => {
-  it('withMoveDestination / sealPostWriterProse name the journey destination when prose omitted it', () => {
-    const state = tabletopRoad();
-    const prose =
-      'Jax left Keep Gate behind and walked out onto the open road with the greatsword resting easy in their hands. The road stayed quiet and gave Jax nothing back, and no other traveller came near enough to hail.';
-    const line = 'Travel toward Greyhollow Inn';
-    expect(withMoveDestination(state, prose)).toMatch(/Greyhollow Inn/i);
-    const sealed = sealPostWriterProse(state, prose, line);
-    expect(sealed.prose).toMatch(/Greyhollow Inn/i);
-    // CirclingMemory requires stale + lastProgressTurn; only override lastLocation for the departure snapshot.
-    const before: GameState = {
-      ...state,
-      currentLocation: 'Keep Gate',
-      journey: null,
-      circling: {
-        ...(state.circling ?? { stale: {}, lastProgressTurn: 0 }),
-        lastLocation: 'Keep Gate',
-      },
-    };
-    const after = state;
-    expect(checkActionFollowed(before, after, line, sealed.prose).p0.some((f) => f.kind === 'ignored-action')).toBe(
-      false,
-    );
-  });
-
-  it('seal recovers the destination after a post-writer drop of the only dest sentence', () => {
-    const state = tabletopRoad();
-    const afterDrop =
-      'Jax left Keep Gate behind and walked out onto the open road with the greatsword resting easy in their hands. The road stayed quiet and gave Jax nothing back, and no other traveller came near enough to hail.';
-    const sealed = sealPostWriterProse(state, afterDrop, 'Travel toward Greyhollow Inn');
-    expect(sealed.prose).toMatch(/toward Greyhollow Inn/i);
-  });
-});
 
 describe('T10AK threat / demand reply beats', () => {
   const kickTell =

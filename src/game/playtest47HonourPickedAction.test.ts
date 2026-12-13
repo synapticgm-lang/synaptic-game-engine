@@ -82,7 +82,7 @@ describe('brief 47 honour the picked action', () => {
     expect(facing).toMatch(/PLAYER: \(already shown in UI/);
   });
 
-  it('Read the signs rumor routes stamp a sign id, not skill:, and resolve as read not search', () => {
+  it('LitRPG Analyze rumor routes stamp a system id, not skill:, and resolve as read not search', () => {
     const base = createInitialState(undefined, 'litrpg') as GameState;
     const seeded: GameState = {
       ...base,
@@ -108,11 +108,12 @@ describe('brief 47 honour the picked action', () => {
     const quest = floored.quest ?? (floored.state.quests ?? []).find((q) => (q.objectives ?? []).some((o) => (o.routes ?? []).length));
     expect(quest).toBeTruthy();
     const routes = (quest!.objectives ?? []).flatMap((o) => o.routes ?? []);
-    const readSign = routes.find((r) => /Read the signs of/i.test(r.label ?? ''));
+    expect(routes.some((r) => /Read the signs of/i.test(r.label ?? ''))).toBe(false);
+    const readSign = routes.find((r) => /^Analyze /i.test(r.label ?? ''));
     expect(readSign).toBeTruthy();
-    expect(readSign!.entityId).toMatch(/^sign:/);
+    expect(readSign!.entityId).toMatch(/^system:/);
     expect(readSign!.entityId).not.toMatch(/^skill:/);
-    expect(readSign!.id).toMatch(/-sign$/);
+    expect(readSign!.id).toMatch(/-system$/);
 
     const stepId = (quest!.objectives ?? []).find((o) => (o.routes ?? []).some((r) => r.id === readSign!.id))!.id;
     const actionId = `quest-route:${quest!.id}:${stepId}:${readSign!.id}`;
@@ -141,7 +142,7 @@ describe('brief 47 honour the picked action', () => {
     expect(packet.verb).toBe('read');
     const facing = formatWriterFacingEvent(packet);
     expect(facing).toMatch(new RegExp(`ACTION ID:\\s*${actionId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
-    expect(facing).toMatch(/TARGET IDS:\s*sign:/);
+    expect(facing).toMatch(/TARGET IDS:\s*system:/);
   });
 
   it('Ask chips bind a present CAST entity id; nameless Ask is not offered when CAST is plural or empty', () => {

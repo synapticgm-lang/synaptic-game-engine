@@ -30,7 +30,6 @@ import { harvestNarrativeIntoLedger } from './narrativeHarvest';
 import { harvestVignetteIntoSceneFacts } from './vignetteLock';
 import { emptySceneFacts } from './sceneFacts';
 import { tickEncounterTerminal } from './encounterTerminalFsm';
-import { compileChoices } from './choiceCompiler';
 import { applyStructuralEvents } from './structuralEvents';
 import { detectCombatPurgatoryHard } from './semanticLoopDetector';
 import { rewriteInvalidReferences, extractEntityContext, validateEntityReferences } from './typedEntityValidator';
@@ -227,48 +226,6 @@ describe('playtest31vBatchV', () => {
       expect(move).not.toMatch(/commit to a stake/i);
       expect(move).not.toMatch(/Vault under fire/i);
       expect(move).not.toMatch(/offers nothing new/i);
-    });
-
-    it('starves travel after hub walk/travel treadmill without live combat', () => {
-      let state = createInitialState(undefined, 'litrpg');
-      state = {
-        ...state,
-        openingEstablishment: { pending: [], answers: {}, complete: true, aloneArrival: false },
-        currentLocation: 'West Wall',
-        campaignBibleId: 'summoned-pact',
-        turn: 43,
-        log: [
-          { id: 'a', role: 'player', content: 'Travel toward Lowmarket', timestamp: 1 },
-          { id: 'b', role: 'gm', content: 'You reach Lowmarket.', timestamp: 2 },
-          { id: 'c', role: 'player', content: 'Travel toward West Wall', timestamp: 3 },
-          { id: 'd', role: 'gm', content: 'You reach West Wall.', timestamp: 4 },
-          { id: 'e', role: 'player', content: 'Walk away with consequence', timestamp: 5 },
-          { id: 'f', role: 'gm', content: 'You linger.', timestamp: 6 },
-        ],
-        sceneFacts: { ...emptySceneFacts(43), present: ['Wall Sergeant'] },
-      } as GameState;
-      const compiled = compileChoices(
-        state,
-        [
-          'Walk away with consequence',
-          'Leave through the nearest exit',
-          'Travel toward Lowmarket',
-          'Walk the battlement',
-        ],
-        undefined,
-        'Walk away with consequence'
-      );
-      // 28g: a quiet hub keeps one exit chip under the yo-yo lock, never back along the treadmill.
-      const travel = compiled.choices.filter((c) => /^Travel toward/i.test(c));
-      expect(travel.length).toBeLessThanOrEqual(1);
-      expect(travel.some((c) => /Lowmarket|West Wall/i.test(c))).toBe(false);
-      expect(compiled.choices.some((c) => /^Walk away|^Leave through/i.test(c))).toBe(false);
-      // Lock B: Wall Sergeant is not CAST, so the world-moving pad is an inspect, not a talk.
-      // OPEN5: on an outdoor LitRPG pad the Hunt chip may take that world-moving slot instead.
-      expect(
-        compiled.choices.includes('Inspect the immediate surroundings')
-          || compiled.choices.some((c) => /^Hunt the wildlife nearby$/i.test(c))
-      ).toBe(true);
     });
   });
 

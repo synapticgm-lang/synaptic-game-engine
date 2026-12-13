@@ -19,9 +19,11 @@ import {
   callGmRepair,
   type GmResult,
 } from './aiService';
+import { processGmCompletion } from './aiServiceShared';
 import { buildWriterRequest, type WriterRequest } from './masterPrompt';
 import { isUnwrittenLiveOpening, OPENING_PAGE_JSON_SCHEMA } from './openingWriterNotes';
 import { tokenBeatSchemaFor } from './tokenBeatSchema';
+import { LINE_FNS } from './writerContract';
 import {
   commitTalkStageAfterTurn,
   runArcDirectorBeforeGm,
@@ -345,6 +347,7 @@ import {
   ensureSystemReceipt,
   establishmentChoices,
   coverContinuePads,
+  withOpeningPadChips,
   litrpgOpeningSystemPing,
   sanitizeOpeningNarration,
   isOpeningEstablishmentPending,
@@ -359,10 +362,8 @@ import {
   applyOpeningOfferChoice,
 } from './openingOffer';
 import {
-  classifyOpeningContinue,
   compactTrafficGist,
   formatOpeningCardChrome,
-  openingInventBudgetZero,
 } from './openingPointerCard';
 import {
   applyOpeningRiteTurn,
@@ -714,6 +715,7 @@ import {
   resolveWriterTierForTurn,
 } from './writerPolicy';
 import {
+  engineFactWithSearchFound,
   factGateIdRejectionRepairs,
   factGateIdRepairPayload,
   runWriterTurnWithFightRetry,
@@ -925,6 +927,8 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
     }
     let current = stateRef.current;
     if (!current) return;
+    // Brief 70 — the click as sent, before input is reassigned (Try again by chip kind).
+    const retryClick = isStorytellerRetryChip(current, input);
     if (current.pendingTurn) {
       addToast('Accept, edit, or discard the pending turn first.', 'info');
       pinBlockedDraft(input);
@@ -979,12 +983,8 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
       if (finishedSheet && isOpeningEstablishmentPending(built)) {
         const pending = built.openingEstablishment?.pending ?? [];
         const coverChoices = establishmentChoices(pending, built, settingsRef.current);
-        const handed: GameState = {
-          ...built,
-          choices: coverChoices,
-          offeredPad: { turn: built.turn ?? 0, choices: coverChoices },
-          pendingGeneratedOpening: true,
-        };
+        // Brief 57 opening-pad owner binds the cover chips (every shown cover label needs one).
+        const handed = withOpeningPadChips({ ...built, choices: coverChoices, pendingGeneratedOpening: true });
         stateRef.current = handed;
         setState(handed);
         void persist(handed);
@@ -999,6 +999,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
     // T10W — Story RPG origin is session-zero (like tabletop inn-book): chip / named pick / Quick start
     // applies with no turn advance; free text falls through and Quick-starts inside applyStoryRpgTurn.
     // Brief 47 — origin / Quick start must paint a new page (or fall through to the writer), never silent return.
+    let originReceipts: string[] = [];
     {
       const originStep = stepOriginCreation(current, input);
       if (originStep) {
@@ -1067,6 +1068,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
         }
         // Page 1 already on the book: fall through so the writer paints a new beat for this pick.
         // Keep the origin chip on offeredPad so resolveActionIdFromState / target ids honour it.
+        originReceipts = originStep.receipts;
         current = next;
         stateRef.current = current;
         setState(current);
@@ -1162,10 +1164,11 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
       busy
     });
     // Brief 06 — Try again after a story writer miss re-sends the same act once (no hidden retry).
-    if (isStorytellerRetryChip(input) && current.pendingWriterRetry?.act) {
-      const act = current.pendingWriterRetry.act;
+    if (retryClick && current.pendingWriterRetry?.act) {
+      const { act, pad } = current.pendingWriterRetry;
       const cleared: GameState = {
         ...current,
+        ...(pad ? { offeredPad: pad, choices: pad.choices } : {}),
         pendingWriterRetry: null,
         log: (current.log ?? []).filter(
           (e) => e.content !== STORYTELLER_RETRY_MESSAGE && e.content !== PACKET_INVARIANT_RETRY_MESSAGE,
@@ -1562,7 +1565,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
           && liveCurrent.engineMode !== 'pyoa'
           && (
             !!liveCurrent.openingEstablishment?.sceneWriteError
-            || isStorytellerRetryChip(contentSanitized)
+            || retryClick
             || (
               liveCurrent.openingEstablishment?.complete === true
               && !!liveCurrent.pendingGeneratedOpening
@@ -1598,7 +1601,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
           && (
             openingState.openingEstablishment?.complete === true
             || !!openingState.openingEstablishment?.sceneWriteError
-            || isStorytellerRetryChip(contentSanitized)
+            || retryClick
           );
         if (wantsLivePage) {
           const painted = await paintLiveOpeningPage(openingState, settingsRef.current);
@@ -2006,6 +2009,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
         ...(systemsArc?.systemReceipts ?? []),
         ...(systemsArc?.fightFacts ? [systemsArc.fightFacts] : []),
         ...offerTurn.receipts,
+        ...originReceipts,
         ...dungeonTurn.receipts,
         ...storyTurn.receipts,
         ...(tabletopTurn.facts ?? []),
@@ -2380,7 +2384,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
                       liveCurrent,
                       factGateIdRepairPayload(
                         spans.map((s) => ({ text: s.text, reason: s.reason })),
-                        engineFact
+                        engineFactWithSearchFound(sheet.searchFound, engineFact)
                       ),
                       settingsRef.current,
                       turnAbort.signal,
@@ -2431,12 +2435,6 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
             completedEvent: { ...liveCurrent.completedEvent, tokenRefs: writerTurn.refs },
           };
           stateRef.current = liveCurrent;
-        }
-        if (openingInventBudgetZero(liveCurrent)) {
-          const gated = classifyOpeningContinue(liveCurrent, result.text);
-          if (gated.prose && gated.prose !== result.text) {
-            result = { ...result, text: gated.prose };
-          }
         }
         // q57-AIPSRV — one writer_turn ai_traffic row (fire-and-forget; Free MUD / authored book skip this block).
         logWriterTurn({
@@ -4353,8 +4351,9 @@ export async function paintLiveOpeningPage(
     return { state: page.state, prose: page.prose, failed: true, unlocks: [] };
   }
   // Scene quest is built from typed beats inside applySuccessfulLiveOpening — do not pass writer titles.
-  const applied = applySuccessfulLiveOpening(state, prose, { pads: result.pads });
+  // Brief 66 — stamp offeredPad at the committed turn here (no post-paint restamp).
   const turn = (state.turn ?? 0) + 1;
+  const applied = applySuccessfulLiveOpening(state, prose, { pads: result.pads, padTurn: turn });
   const unlocks = newlyRevealedQuests(state.quests ?? [], applied.quests ?? []);
   const gmBase: LogEntry = {
     id: uid(),
@@ -4371,6 +4370,7 @@ export async function paintLiveOpeningPage(
   const gm = withLitrpgSystemWindow(
     withOfferedChoices(gmBase, {
       ...applied,
+      turn,
       choices: applied.choices,
       log: [...(applied.log ?? []), gmBase],
     }),
@@ -4474,17 +4474,34 @@ export function createHeadlessTurnHost(
     extractChoicesFromText: () => [] as string[],
   };
   if (opts?.dryRun) {
-    host.callGmOverride = async (state) => {
-      const here = (state.currentLocation ?? 'here').trim() || 'here';
-      const need = state.directorPlan?.need ?? 'none';
-      const stallNote = (state.sceneFacts?.stallWorldFact ?? '').trim();
-      const nextTurn = (state.turn ?? 0) + 1;
-      const text =
-        `T${nextTurn} at ${here}, you acted. The scene held (${need}).`
-        + (stallNote ? ` ${stallNote}` : '');
+    // Brief 96 — same incomplete-GmResult class as brief 65: stub must return processGmCompletion
+    // shape (rolls + imagePrompt). Brief 66: prose must be contract-valid token JSON from the
+    // payload REF ENUM (LINE_FNS + here row), or acceptToken empties the page and commit still skips.
+    host.callGmOverride = async (state, payload) => {
+      const engineMode = state.engineMode ?? 'litrpg';
+      const rows = [...String(payload ?? '').matchAll(/^t(\d+)\s+(\S+)\s+(\S+)\s+"([^"]*)"/gm)].map((m) => ({
+        n: m[1]!,
+        id: m[2]!,
+        kind: m[3]!,
+        display: m[4]!,
+      }));
+      const hereRow =
+        rows.find((r) => r.id.toLowerCase() === 'here')
+        ?? rows.find((r) => r.id.startsWith('place:'))
+        ?? rows[0];
+      const placeFn = LINE_FNS[0]!;
+      const turn = String(payload ?? '').match(/^NOW:\s*T(\d+)/m)?.[1] ?? '';
+      const hereTok = hereRow ? `t${hereRow.n}` : undefined;
+      const refs = hereRow
+        ? [{ tok: hereTok!, id: hereRow.id, use: 'place', display: hereRow.display }]
+        : [];
+      const lines = hereTok
+        ? [{ fn: placeFn, text: turn ? `The beat of turn ${turn} landed at @${hereTok}.` : `The beat landed at @${hereTok}.` }]
+        : [{ fn: placeFn, text: turn ? `The beat of turn ${turn} landed.` : 'The beat landed.' }];
+      const result = processGmCompletion(JSON.stringify({ refs, lines }), engineMode);
       return {
-        text,
-        systemLog: ['Dry run — stub writer, no GM call'],
+        ...result,
+        systemLog: [...(result.systemLog ?? []), 'Dry run — stub writer, no GM call'],
       };
     };
   }

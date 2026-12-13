@@ -403,7 +403,7 @@ export function buildFactSheet(
 }
 
 /** Brief 51 — surface the Search commit on the sheet for the id gate and writer. */
-function searchFoundOf(state: GameState): FactSheet['searchFound'] {
+export function searchFoundOf(state: Pick<GameState, 'sceneFacts'>): FactSheet['searchFound'] {
   const facts = state.sceneFacts;
   if (!facts) return undefined;
   if (facts.searchFoundNothing === true) return { ids: [...(facts.searchFoundIds ?? [])], nothing: true };

@@ -7,7 +7,7 @@ import { createInitialState } from './defaults';
 import { advancePyoaSpine, ensurePyoaSpine } from './pyoaSpine';
 import { applySandboxXpAwards } from './sandboxXp';
 import { recycledSentencesIn, trimRecycledSentences } from './semanticLoopDetector';
-import { placeShortForm, polishMentions, repairLabelArticles, varyRepeatMentions } from './mentionVariety';
+import { polishMentions, repairLabelArticles, varyRepeatMentions } from './mentionVariety';
 import type { LedgerRef } from './completedEventPacket';
 
 function thornferryState() {
@@ -68,15 +68,12 @@ describe('playtest28u1XpRepeats', () => {
     expect(trimRecycledSentences(prior, [prior]).text).toBe(prior);
   });
 
-  it('second mentions of a full label take the short form', () => {
-    expect(placeShortForm('the ferry inn at Thornferry')).toBe('the inn');
-    expect(placeShortForm('The road east toward Highmark')).toBe('the road');
-    expect(placeShortForm('West Wall')).toBeNull();
+  it('second mentions of a person take the short form; a place keeps its full label (John Q5)', () => {
     const out = varyRepeatMentions(
       'Jax stood in The Quiet Bell chapel. Wren Holt waited. The Quiet Bell chapel was cold, and Wren Holt spoke of Magistrate Pell. Magistrate Pell was waiting.',
       refs
     );
-    expect(out).toBe('Jax stood in The Quiet Bell chapel. Wren Holt waited. The chapel was cold, and Wren spoke of Magistrate Pell. Magistrate Pell was waiting.');
+    expect(out).toBe('Jax stood in The Quiet Bell chapel. Wren Holt waited. The Quiet Bell chapel was cold, and Wren spoke of Magistrate Pell. Magistrate Pell was waiting.');
   });
 
   it('article glue around labels is repaired', () => {

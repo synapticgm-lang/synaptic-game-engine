@@ -19,7 +19,7 @@ import {
   type OptionCooldownChip,
 } from './sceneAffordances';
 import { fourSlotEngineLabels, shouldSkipFourSlot } from './fourSlotPads';
-import { finalSceneOptions, sceneOptionCount } from './finalOptions';
+import { finalSceneOptionChips, finalSceneOptions, sceneOptionCount } from './finalOptions';
 import { failedOpeningPads, isStorytellerRetryPage } from './openingWriterNotes';
 import {
   coverContinuePads,
@@ -138,8 +138,10 @@ export function resolveOfferedChoices(state: GameState): string[] {
   // Tabletop inn-book creation is session-zero (same as origin): creation chips only, no scene refill.
   if (tabletopCreationPending(state)) return creationChips(state);
   // Setup (class / stats / reward box) stays on the System row in ActionBar — never merge into the scene pad.
-  const chips = storedTurnPad(state) ?? compileOfferedChoices(state);
-  return finalSceneOptions(state, chips);
+  // Brief 66 — when this turn already committed a pad, show it verbatim (no count refill / label rebind).
+  const stored = storedTurnPad(state);
+  if (stored) return stored;
+  return finalSceneOptions(state, compileOfferedChoices(state));
 }
 
 function compileOfferedChoices(rawState: GameState): string[] {
@@ -220,122 +222,22 @@ export function withOfferedChoices(entry: LogEntry, stateForPad: GameState): Log
 
 /** Commit the offered pad for this turn. q45b-SLOT: slot fill is the last step (replaces way-out truncation). */
 export function commitOfferedPad(state: GameState, gmEntryId?: string, storyProse = ''): GameState {
-  const offered = state.playPhase === 'ended' ? [] : resolveOfferedChoices({ ...state, offeredPad: null });
-  if (!offered.length) return { ...state, offeredPad: null };
-  const engines = engineChips(state, storyProse);
-  const aff = collectSceneAffordances(state);
-  const pad: OptionCooldownChip[] = [];
-  for (let i = 0; i < offered.length; i++) {
-    const label = offered[i]!;
-    if (isFreeInputChip(label)) {
-      const say = label.trim() === FREE_INPUT_SAY;
-      pad.push({
-        label,
-        actionId: say ? 'free-input:say' : 'free-input:do',
-        kind: 'free-input',
-        rank: offered.length - i,
-      });
-      continue;
-    }
-    const low = label.trim().toLowerCase();
-    let actionId = '';
-    let kind = '';
-    let slotKind: AffordanceSlotKind | undefined;
-    let slotCategory: import('./sceneAffordances').SlotCategory | undefined;
-    let entityId: string | undefined;
-    let required = false;
-    let rank = offered.length - i;
-    for (let e = 0; e < engines.length; e++) {
-      const chip = engines[e]!;
-      if (chip.label.trim().toLowerCase() !== low) continue;
-      actionId = chip.action;
-      kind = chip.kind;
-      slotCategory = chip.slotCategory;
-      entityId = chip.entityId;
-      break;
-    }
-    // Brief 12 — writer wording that shares an engine action id keeps that id (not label:…).
-    if (!actionId) {
-      const bound = boundEngineChip(label, state, storyProse);
-      if (bound?.action) {
-        actionId = bound.action;
-        kind = bound.kind || kind;
-        if (bound.slotCategory) slotCategory = bound.slotCategory;
-        if (bound.entityId) entityId = bound.entityId;
-      }
-    }
-    for (let a = 0; a < aff.length; a++) {
-      const row = aff[a]!;
-      if (row.label.trim().toLowerCase() !== low && row.actionId !== actionId) continue;
-      slotKind = row.slotKind;
-      if (row.slotCategory) slotCategory = row.slotCategory;
-      if (row.entityId) entityId = row.entityId;
-      required = row.required;
-      rank = row.salience;
-      if (!actionId) {
-        actionId = row.actionId;
-        kind = 'affordance';
-      }
-      break;
-    }
-    // FOURSLOT2 — keep every offered label; missing actionId gets a stable label: id so
-    // four-slot fallbacks (Rest / Defend / Look) survive commit instead of shrinking the pad.
-    if (!actionId) {
-      actionId = 'label:' + low;
-      kind = kind || 'compiled';
-    }
-    pad.push({ label, actionId, kind: kind || 'compiled', slotKind, slotCategory, entityId, required, rank });
-  }
-  const cooled = applyOptionCooldown(state, pad);
-  if (!cooled.length) return { ...state, offeredPad: null };
-  // FOURSLOT — reshape cooled candidates into exactly four engine slots (+ free-input).
-  // FOURSLOT2 — always reshape through the four-slot owner (including short pads).
-  // Preserve affordance actionIds when the label survives; assign label: ids for new fallbacks.
-  let cooledFinal = cooled;
-  if (!shouldSkipFourSlot(state)) {
-    const cooledLabels = cooled.map((row) => row.label);
-    // Pin rite accept/refuse into candidates first; finalSceneOptions is the last count owner.
-    const four = finalSceneOptions(state, pinOpenRiteChips(state, cooledLabels));
-    const byLow = new Map(cooled.map((row) => [row.label.trim().toLowerCase(), row]));
-    const reshaped: typeof cooled = [];
-    const seen = new Set<string>();
-    for (const label of four) {
-      const k = label.trim().toLowerCase();
-      if (seen.has(k)) continue;
-      seen.add(k);
-      const prev = byLow.get(k);
-      if (prev) {
-        reshaped.push(prev);
-        continue;
-      }
-      const travelMove =
-        wayOutMovesPlayer(state, label)
-        || isJourneyOnwardLine(label)
-        || /^(?:travel|leave|turn back)\b/i.test(label);
-      reshaped.push({
-        label,
-        actionId: isFreeInputChip(label)
-          ? (label.trim() === FREE_INPUT_SAY ? 'free-input:say' : 'free-input:do')
-          : ('label:' + k),
-        kind: isFreeInputChip(label) ? 'free-input' : 'compiled',
-        rank: reshaped.length,
-        ...(travelMove ? { slotCategory: 'move' as const } : {}),
-      });
-    }
-    if (fourSlotEngineLabels(reshaped.map((row) => row.label)).length >= sceneOptionCount(state.engineMode) || reshaped.length) {
-      cooledFinal = reshaped;
-    }
-  }
-  const labels: string[] = [];
-  const chips: NonNullable<NonNullable<GameState['offeredPad']>['chips']> = [];
-  for (let i = 0; i < cooledFinal.length; i++) {
-    const row = cooledFinal[i]!;
-    const rec: (typeof chips)[number] = { label: row.label, actionId: row.actionId, kind: row.kind };
-    if (row.slotCategory) rec.slotCategory = row.slotCategory;
-    if (row.cooldownReturn === true) rec.cooldownReturn = true;
-    chips.push(rec);
-    labels.push(row.label);
-  }
+  if (state.playPhase === 'ended') return { ...state, offeredPad: null };
+  // Brief 66 — one typed owner; store chips as-is (no label: stamps, regex bind, or drop-after).
+  const candidates = resolveOfferedChoices({ ...state, offeredPad: null });
+  const shaped = finalSceneOptionChips(state, candidates);
+  if (!shaped.length) return { ...state, offeredPad: null };
+  const labels = shaped.map((c) => c.label);
+  const chips: NonNullable<NonNullable<GameState['offeredPad']>['chips']> = shaped.map((c) => {
+    const rec: NonNullable<NonNullable<GameState['offeredPad']>['chips']>[number] = {
+      label: c.label,
+      actionId: c.actionId,
+      kind: c.kind || 'compiled',
+    };
+    if (c.slotCategory) rec.slotCategory = c.slotCategory;
+    if (c.entityId) rec.entityId = c.entityId;
+    return rec;
+  });
   const cooldowns = updateCooldowns(labels, state.turn ?? 0, new Map(Object.entries(state.qualityGovernance?.optionCooldowns ?? {})));
   const log = [...(state.log ?? [])];
   const byId = gmEntryId ? log.findIndex((e) => e?.role === 'gm' && e.id === gmEntryId) : -1;
@@ -350,6 +252,7 @@ export function commitOfferedPad(state: GameState, gmEntryId?: string, storyPros
     qualityGovernance: { ...(state.qualityGovernance ?? {}), optionCooldowns: Object.fromEntries(cooldowns) },
   };
 }
+
 /** q43-OCD — pad, stamp recentOfferedActions, rebind stored pad, then replay hash. */
 export function commitOfferedTurn(state: GameState, gmEntryId?: string, storyProse = ''): GameState {
   // XP-D1 OPEN6 — persist wilds/region stock before pads are compiled into the offered record / snapshot.

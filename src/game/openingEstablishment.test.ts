@@ -9,8 +9,6 @@ import {
   ensureStarterLookCharacter,
   establishmentChoices,
   harvestEarthOriginFromProse,
-  isGiveNameCoverChip,
-  isNameCoverChip,
   isNameOriginKitCoverChoice,
   isOpeningSetupChipLabel,
   mergePreferredProfileIntoOpening,
@@ -284,6 +282,29 @@ describe('name cover — refuse / give chip / no canned book page', () => {
     };
   }
 
+  it('LitRPG name step offers four real distinct choices, not a focus-only Give your name', () => {
+    const before = nameOnlyBeforeLive();
+    const chips = establishmentChoices(
+      [{ id: 'name', kind: 'name', question: 'What name?' }],
+      before
+    );
+    // Live tape 2026-11-28T04-46-51 T1 wasted a slot on Give your name beside Jax.
+    expect(chips).toHaveLength(4);
+    expect(chips).not.toContain('Give your name');
+    expect(chips).toContain('Refuse to give a name');
+    expect(chips).toContain('Random designation');
+    const lowers = chips.map((c) => c.toLowerCase());
+    expect(new Set(lowers).size).toBe(chips.length);
+    const namePicks = chips.filter(
+      (c) => c !== 'Refuse to give a name' && c !== 'Random designation'
+    );
+    expect(namePicks.length).toBeGreaterThanOrEqual(1);
+    for (const n of namePicks) {
+      expect(n.trim().length).toBeGreaterThan(0);
+      expect(n).not.toMatch(/give your name|refuse to give/i);
+    }
+  });
+
   it('refusing a leftover name step does not keep a name question', async () => {
     const before = nameOnlyBeforeLive();
     const result = await applyOpeningAnswer(before, 'Refuse to give a name');
@@ -292,16 +313,6 @@ describe('name cover — refuse / give chip / no canned book page', () => {
     const pads = coverContinuePads(result.state).join(' | ');
     expect(pads).not.toMatch(/Give your name/i);
     expect(pads).not.toMatch(/Refuse to give a name/i);
-  });
-
-  it('Give your name does not keep a name cover in the story', async () => {
-    expect(isNameCoverChip('Give your name')).toBe(true);
-    expect(isGiveNameCoverChip('Give your name')).toBe(true);
-    const before = nameOnlyBeforeLive();
-    const result = await applyOpeningAnswer(before, 'Give your name');
-    expect(result.state.character.name).toBe('Unknown Survivor');
-    expect(result.state.openingEstablishment?.pending.some((p) => p.kind === 'name')).toBe(false);
-    expect(coverContinuePads(result.state).join(' | ')).not.toMatch(/Give your name/i);
   });
 
   it('an empty look becomes everyday street clothes', () => {

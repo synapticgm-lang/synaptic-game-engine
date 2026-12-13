@@ -39,11 +39,12 @@ import { engageAddressedInHereSpot } from './hereSpot';
 import { isLedgerReadAction, resolveItemIdFromState } from './completedEventPacket';
 import { ledgerChangeFact, ledgerReadChanges, ledgerSheetLine } from './litrpgSystemWindow';
 import { buildClauseWriterFact } from './writerCueLines';
+import { searchFoundOf } from './factSheet';
 import { proseSaysEmpty } from './chipRules';
 import { listenersOnEmptyText, peopleHere } from './scenePresence';
 import { resolveNpcRecord } from './npcRecords';
 import { travelEngineChip } from './rules/travelDay';
-import { isJourneyStepLine, isJourneyUnderway } from './travelJourney';
+import { isJourneyStepLine, isJourneyUnderway, journeyVerbForActionId } from './travelJourney';
 
 function isPersonInsightLabel(clause: string): boolean {
   return /^read\s+\S/i.test((clause ?? '').trim());
@@ -441,6 +442,18 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
     || intent.kind === 'rest'
     || intent.kind === 'cast';
 
+  // One owner for a Search: this turn's search commit (looseItems) already decided the find before the spine.
+  const searched = intent.kind === 'search' ? searchFoundOf(state) : undefined;
+  if (searched) {
+    return {
+      tried,
+      done: true,
+      reason: searched.nothing ? 'found nothing' : 'found',
+      engineResult: clauseWriterFact(step, false, here, state),
+      economySlot: slot,
+    };
+  }
+
   if (actionable && canRoll) {
     const check = runPlayerCheck(state, intent, clause);
     const outcome = check.isSuccess ? 'success' : 'failure';
@@ -500,13 +513,18 @@ export function resolveTypedFreeText(state: GameState, input: string): TypedFree
   // T10AQ / T10LOOP — journey engine chips (Push on / Make camp / Travel on / jobs) and
   // journey step lines (Walk on / Turn back) are settled by commitTravel. Do not open Speech
   // event / NPC reaction slots, and never mark Walk on as an unplaced move.
+  // A typed journey move id stays settled on the leg that ends the trip (the spine runs after commitTravel).
   const journeyChip = travelEngineChip(raw);
   const j = engaged.journey;
+  const journeyMoveId = journeyVerbForActionId(raw) === 'traveled' && raw.split(':')[1] !== 'meeting';
   const journeyStep =
-    !!j
-    && isJourneyUnderway(engaged)
-    && j.legsDone < j.legsTotal
-    && (!!journeyChip || isJourneyStepLine(raw));
+    journeyMoveId
+    || (
+      !!j
+      && isJourneyUnderway(engaged)
+      && j.legsDone < j.legsTotal
+      && (!!journeyChip || isJourneyStepLine(raw))
+    );
   if (journeyStep) {
     const intentRead = parsePlayerSteps(raw, sheetContextFromState(engaged));
     return {
@@ -531,8 +549,9 @@ export function resolveTypedFreeText(state: GameState, input: string): TypedFree
   const hostile = hostileParleyContext(live);
 
   // T10V — System ping / panel read: the engine's plate answers (location, mark, quest track).
-  // Free text is never rejected; the readout is code-owned (systemWindow), never a sheet dump
-  // into ENGINE RESULT (writers pasted Name: —; 1;: incomplete into prose).
+  // Free text is never rejected; the readout is code-owned (systemWindow) and reaches the writer only
+  // on the packet's chrome line (ledgerChanges). ENGINE RESULT carries none of it: a repair handed the
+  // readout as its engine fact pasted the receipt into prose.
   if (isLedgerReadAction(raw) && ledgerSheetLine(live)) {
     const changes = ledgerReadChanges(live);
     const fact = ledgerChangeFact(changes);
@@ -546,7 +565,7 @@ export function resolveTypedFreeText(state: GameState, input: string): TypedFree
     return {
       receipts: [`done: system readout`],
       facts: [fact],
-      engineResult: fact,
+      engineResult: '',
       intentRead,
       stepResults: [one],
       lastAddressee,

@@ -11,6 +11,7 @@ import { isAggregatePersonToken, isCrowdFillerToken } from './chromeAuthority.ts
 import { openingCastLabel } from './openingEstablishment.ts';
 import { presentNpcRecords } from './npcRecords.ts';
 import { isJourneyUnderway } from './travelJourney.ts';
+import { splitProseSentences } from './proseSentences.ts';
 
 /**
  * Deleted injection (2026-08-30W). Was `groundPlayerAction` for attack/flee
@@ -126,6 +127,9 @@ export function playerTypedDialogue(action: string): boolean {
 /** Words that make a line talk: one family for the intent parse and the event packet's verb. */
 export const TALK_VERB = /\b(ask|tell|speak|talk|shout|yell|call out|persuade|intimidate|negotiate|greet)\b/i;
 
+/** The observe rule that is a Wait: the PC holds still, so nothing is looked over or found. */
+export const WAIT_INTENT_LABEL = 'Wait';
+
 const RULES: { kind: IntentKind; re: RegExp; label: string }[] = [
   // T10AB — bare "escape" matched "cut off Silas's escape" as player flee; require PC flee verbs.
   { kind: 'flee', re: /\b(flee|run away|retreat|back away)\b|\bi\s+escape\b|\bescape\s+(?:the|from|to|into)\b/i, label: 'Flee / disengage' },
@@ -147,7 +151,7 @@ const RULES: { kind: IntentKind; re: RegExp; label: string }[] = [
   // Brief 20 — travel / wait are plain action ids (move / observe), not free-text "other".
   // Wait only: bare "hold" must not steal "hold the door" / "hold him" into observe.
   { kind: 'move', re: /\b(go|move|walk|travel|sneak|climb|enter|leave|head|approach|edge toward)\b/i, label: 'Move' },
-  { kind: 'observe', re: /\b(wait|pause|stand\s+still)\b/i, label: 'Wait' },
+  { kind: 'observe', re: /\b(wait|pause|stand\s+still)\b/i, label: WAIT_INTENT_LABEL },
   { kind: 'rest', re: /\b(rest|sleep|camp|recover|bandage)\b/i, label: 'Rest' },
 ];
 
@@ -727,6 +731,20 @@ function normalizePresentSpeakers(present: Array<string | PresentSpeaker>): Pres
   return out;
 }
 
+function foldQuote(s: string): string {
+  return s.replace(/["“”]/g, '').replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/** The speaker the writer typed (token line speaker_tok) for these quoted words, if they are part of a typed quote. */
+export function typedQuoteSpeaker(
+  typed: ReadonlyArray<{ speaker: string; quote: string }>,
+  words: string,
+): string | undefined {
+  const fold = foldQuote(words);
+  if (!fold) return undefined;
+  return typed.find((t) => foldQuote(t.quote).includes(fold))?.speaker;
+}
+
 /**
  * Drop NPC-attributed lines whose speaker id is not seated (or not the open reaction slot).
  * Brief 26: no word-overlap / chip-echo phrase filter — speaker id decides.
@@ -739,9 +757,12 @@ export function stripUnauthorizedNpcSpeech(
   engineFact?: string,
   /** People actually in the scene (name and/or speaker id). */
   present: Array<string | PresentSpeaker> = [],
+  /** Quotes whose speaker the writer typed (token line speaker_tok): those words are judged by that speaker, not a tag word. */
+  typed: ReadonlyArray<{ speaker: string; quote: string }> = [],
 ): string {
   const text = (prose ?? '').replace(/\s+/g, ' ').trim();
   if (!text) return prose ?? '';
+  const typedSpeakerOf = (words: string) => typedQuoteSpeaker(typed, words);
   const seated = normalizePresentSpeakers(present);
   const presentFold = seated.map((p) => foldSpeech(p.name)).filter((p) => p.length >= 3);
   const presentIds = new Set(seated.map((p) => p.id.toLowerCase()).filter(Boolean));
@@ -804,23 +825,34 @@ export function stripUnauthorizedNpcSpeech(
   };
 
   let next = text;
-  next = next.replace(NPC_SAID_QUOTE, (full, speaker: string) =>
-    drop(speaker) ? '' : full,
+  next = next.replace(NPC_SAID_QUOTE, (full, speaker: string, _v: string, _s: string, _o: string, quote: string) =>
+    drop(typedSpeakerOf(quote) ?? speaker) ? '' : full,
   );
-  next = next.replace(TRAILING_SAID_QUOTE, (full, _o: string, _quote: string, _c: string, speaker: string) =>
-    drop(speaker) ? '' : full,
+  next = next.replace(TRAILING_SAID_QUOTE, (full, _o: string, quote: string, _c: string, speaker: string) =>
+    drop(typedSpeakerOf(quote) ?? speaker) ? '' : full,
   );
   // T10O — after a quote is stripped, collapse double stops and drop empty speech shells
   // ("Jax … spoke.." / "said what they had come to say" with no remaining quote).
   next = next.replace(/\s{2,}/g, ' ').replace(/\s+([.,!?])/g, '$1').replace(/([.!?]){2,}/g, '$1').trim();
   if (!next) return next;
   const kept: string[] = [];
-  for (const raw of next.split(/(?<=[.!?])\s+/)) {
+  // Brief 94 — an utterance is one unit: a quote-led sentence with no tag right after a kept NPC quote
+  // ("…," she said. "Camp past it.") is that speaker's words, kept or removed with them.
+  let npcSpeaking = false;
+  for (const raw of splitProseSentences(next)) {
     let s = raw.trim();
     if (!s) continue;
+    const continues: boolean = npcSpeaking;
+    npcSpeaking = false;
     // T10P — invented PC dialogue drops when the player typed no quotes: PC-tagged lines,
     // and orphan quote-led sentences (continuation of invented PC talk).
-    if (!pcSaid && /["“]/.test(s)) {
+    // A quote-led sentence cut from a typed quote ("…before. Most of them…") is still that speaker's words.
+    const quoted = /["“]/.test(s) ? s.slice(s.search(/["“]/) + 1).split(/["”]/)[0]! : '';
+    const typedOwner = typedSpeakerOf(quoted);
+    const typedNpc = !!typedOwner && !isPcSpeaker(typedOwner, pcFirst);
+    const npcTagged = [...s.matchAll(NPC_SAID_QUOTE)].some((m) => !isPcSpeaker(m[1] ?? '', pcFirst))
+      || [...s.matchAll(TRAILING_SAID_QUOTE)].some((m) => !isPcSpeaker(m[4] ?? '', pcFirst));
+    if (!pcSaid && /["“]/.test(s) && !typedNpc) {
       let invented = false;
       for (const m of s.matchAll(NPC_SAID_QUOTE)) {
         if (isPcSpeaker(m[1] ?? '', pcFirst)) invented = true;
@@ -839,19 +871,11 @@ export function stripUnauthorizedNpcSpeech(
         );
         if (lead.test(s) || mid.test(s)) invented = true;
       }
-      if (!invented && /^["“]/.test(s)) {
-        let npcTagged = false;
-        for (const m of s.matchAll(NPC_SAID_QUOTE)) {
-          if (!isPcSpeaker(m[1] ?? '', pcFirst)) npcTagged = true;
-        }
-        for (const m of s.matchAll(TRAILING_SAID_QUOTE)) {
-          if (!isPcSpeaker(m[4] ?? '', pcFirst)) npcTagged = true;
-        }
-        if (!npcTagged) invented = true;
-      }
+      if (!invented && /^["“]/.test(s) && !npcTagged && !continues) invented = true;
       if (invented) continue;
     }
     if (/["“]/.test(s)) {
+      npcSpeaking = typedNpc || npcTagged || continues;
       kept.push(s);
       continue;
     }

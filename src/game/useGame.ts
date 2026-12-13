@@ -240,6 +240,7 @@ import { withHouseRules } from './rules/houseRules';
 import { modeProfile } from './rules/modeProfile';
 import { applyAwayRest } from './rules/awayRest';
 import { realEncounterCr } from './rules/srdMonsters';
+import { settleCreationClass } from './rules/characterClass';
 import { buildAwayRecap } from './awayRecap';
 import { finishMainQuest, keepPlayingAfterMainQuest } from './mainQuestEnd';
 
@@ -2023,7 +2024,7 @@ export function useGame() {
       systemPersonality:
         engineMode === 'litrpg' ? resolveLitrpgSystemPersonality(systemPersonality) : undefined,
     });
-    const sealedNewState = ensureSealedOpeningBag(rawNewState, openingPromptsRaw);
+    const sealedNewState = ensureSealedOpeningBag(settleCreationClass(rawNewState), openingPromptsRaw);
     const pinnedNames = aloneArrival
       ? []
       : resolveOpeningPinnedNames(

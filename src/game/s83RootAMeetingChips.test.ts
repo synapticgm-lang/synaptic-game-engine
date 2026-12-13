@@ -1,7 +1,8 @@
 /**
  * Root A (seed 83) — a road meeting's own talk / slip chip resolves through the existing checks.
- * Talk runs the parley check, slip / skirt / hide runs the flee check. Success closes the meeting,
- * failure forces the fight. No live GM call.
+ * Talk runs the parley check, slip / skirt / hide runs the flee check. Success closes the meeting.
+ * A failed flee forces the fight; a failed Talk outside round combat keeps the meeting with Talk spent (D-93a).
+ * No live GM call.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createInitialState } from './defaults';
@@ -77,10 +78,16 @@ describe('s83 Root A — a meeting chip resolves through the existing checks', (
     expect(pads).not.toContain('Face the thugs');
   });
 
-  it('a parley failure starts the fight', () => {
+  it('a parley failure keeps the meeting with Talk spent', () => {
     const t = rollUntil(meetingOnStretch(), 'Talk your way past the thugs', /^Check failure\.$/);
-    expect(t.fight!.receipts).toContain('Fight: the thugs forces the fight');
-    expect(t.fight!.receipts.some((r) => /^Fight: (VICTORY|DEFEAT) vs the thugs/.test(r))).toBe(true);
+    expect(t.fight!.receipts).toContain('Parley failed: the thugs would not take terms');
+    expect(t.fight!.receipts.some((r) => /^Fight: /.test(r))).toBe(false);
+    expect(t.state.activeEncounter ?? null).toBeNull();
+    expect(t.state.journey?.encounter?.talkRefused).toBe(true);
+    expect(t.state.journey?.encounter?.engaged).toBeFalsy();
+    const pads = journeyPads(t.state);
+    expect(pads).toContain('Face the thugs');
+    expect(pads).not.toContain('Talk your way past the thugs');
   });
 
   it('a slip chip runs the flee check and a clean break escapes the meeting', () => {

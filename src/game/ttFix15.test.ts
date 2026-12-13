@@ -80,7 +80,10 @@ describe('2 — one repair request holds every dropped line; a failed one leaves
   };
 
   it('both dropped lines go in one request; passing rewrites go back after the line they followed', async () => {
-    const { out, asked } = await run('Jax listened to the wind.\nThe gate stayed shut.');
+    // D-94b — the reply is one token line per sentence.
+    const { out, asked } = await run(
+      JSON.stringify({ refs: [], lines: [{ fn: 'react', text: 'Jax listened to the wind.' }, { fn: 'hook', text: 'The gate stayed shut.' }] }),
+    );
     expect(asked).toHaveLength(1);
     expect(asked[0]).toContain('A dragon roared overhead.');
     expect(asked[0]).toContain('Three guards marched past.');

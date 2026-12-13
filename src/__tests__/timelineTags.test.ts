@@ -295,9 +295,9 @@ describe('q72-TIMELINETAGS', () => {
     const a = formatSceneBlock(s);
     const b = formatSceneBlock(s);
     expect(a).toContain('the chanter: wants the paper read aloud');
-    expect(a).toContain('Cutha Hask already said (food, T214): "asked for food"');
+    expect(a).toMatch(/Cutha Hask \[q:[^\]]+\] already said \(food, T214\): "asked for food"/);
     expect(a).toBe(b);
-    // Prose stub yields nothing
+    // Prose harvest retired — spokenLines is a no-op
     expect(spokenLines('"I am a brand new invented line," said the fog.')).toEqual([]);
   });
 

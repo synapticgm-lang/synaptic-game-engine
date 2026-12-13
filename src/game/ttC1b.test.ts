@@ -15,8 +15,6 @@ import { enumerateLegalEdges } from './choiceEdge';
 import { presentNpcForPads } from './npcTopicFsm';
 import { checkChipKinds, CHIP_RESOLVERS } from './chipCheck';
 import {
-  allocateAffordanceSlots,
-  collectSceneAffordances,
   FREE_INPUT_DO,
   FREE_INPUT_SAY,
   isFreeInputChip,
@@ -138,26 +136,6 @@ describe('q37-C1b free-input + repeat + cuts', () => {
       recentOfferedActions: s.recentOfferedActions,
     };
     expect(isOptionRepeat(moved, waitId)).toBe(false);
-  });
-
-  it('OPT1-4: unchanged-scene optional repeat loses its slot to a fresher affordance', () => {
-    const s0 = campScene({
-      optionSceneKey: { placeId: 'Camp', presentIds: ['npc-scout'], eventSeq: 2 },
-    });
-    const all = collectSceneAffordances(s0);
-    const optional = all.find((a) => !a.required && a.slotKind === 'object');
-    expect(optional).toBeTruthy();
-    let s = s0;
-    for (let t = 1; t <= 5; t++) {
-      s = {
-        ...stampRecentOfferedActions(s, [optional!.actionId]),
-        turn: t,
-        optionSceneKey: { placeId: 'Camp', presentIds: ['npc-scout'], eventSeq: 2 },
-      };
-    }
-    expect(isOptionRepeat(s, optional!.actionId)).toBe(true);
-    const slots = allocateAffordanceSlots(all, 5, s);
-    expect(slots.every((c) => c.actionId !== optional!.actionId)).toBe(true);
   });
 
   it('OPT1-2: encounter contract with affordances emits no Scout/Ready', () => {

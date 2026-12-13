@@ -17,7 +17,7 @@ import { stepChip } from './choiceRanking';
 import { peopleHere } from './chipLegality';
 import { isGiverName } from './questGiver';
 import { hubsForBibleId, matchHub } from './outdoorHubs';
-import { parsePlayerIntent, type IntentKind } from './intentParser';
+import { parsePlayerIntent, WAIT_INTENT_LABEL, type IntentKind } from './intentParser';
 
 const chipKey = (s: string) => (s ?? '').replace(/\s+/g, ' ').replace(/[.!?]+$/, '').trim().toLowerCase();
 const bare = (s: string) => chipKey(s).replace(/^(?:the|a|an)\s+/, '');
@@ -129,7 +129,7 @@ export function actionMatchesObjective(step: QuestObjective, action: string): bo
   // Item / find: naming the object, or a find/inspect class action at the spot (spot is the caller's gate).
   // Talk/ask never completes a find step by itself (person routes use applyQuestRouteOutcome).
   if (MEET_KINDS.has(intent.kind)) return false;
-  return named || FIND_KINDS.has(intent.kind);
+  return named || (FIND_KINDS.has(intent.kind) && intent.label !== WAIT_INTENT_LABEL);
 }
 
 /** The engine's find / meet this turn: every active quest's open step whose target the player takes at its spot. */

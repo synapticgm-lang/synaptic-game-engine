@@ -76,7 +76,9 @@ describe('brief 06 slice 3 — writer miss → honest Try again', () => {
     expect(page.offeredChoices).toEqual([STORYTELLER_RETRY_CHIP]);
     expect(page.state.choices).toEqual([STORYTELLER_RETRY_CHIP]);
     expect(page.state.turn).toBe(3);
-    expect(page.state.pendingWriterRetry).toEqual({ act: 'Look around' });
+    expect(page.state.pendingWriterRetry).toEqual(
+      prior.offeredPad ? { act: 'Look around', pad: prior.offeredPad } : { act: 'Look around' },
+    );
     expect(page.state.openingEstablishment?.sceneWritten).toBe(true);
     const lastGm = [...(page.state.log ?? [])].reverse().find((e) => e.role === 'gm');
     expect(lastGm?.content).toBe(STORYTELLER_RETRY_MESSAGE);
@@ -85,11 +87,13 @@ describe('brief 06 slice 3 — writer miss → honest Try again', () => {
   it('Try again chip re-sends the same pending act (no automatic retry)', () => {
     const prior = storyState({ turn: 3 });
     const page = buildFailedStorytellerPage(prior, { pendingAct: 'Ask what they want' });
-    expect(isStorytellerRetryChip(STORYTELLER_RETRY_CHIP)).toBe(true);
+    const chip = page.state.offeredPad?.chips?.find((c) => c.label === STORYTELLER_RETRY_CHIP);
+    expect(isStorytellerRetryChip(page.state, chip!.actionId)).toBe(true);
+    expect(isStorytellerRetryChip(page.state, STORYTELLER_RETRY_CHIP)).toBe(false);
     expect(page.state.pendingWriterRetry?.act).toBe('Ask what they want');
     const act = page.state.pendingWriterRetry!.act;
     expect(act).toBe('Ask what they want');
-    expect(isStorytellerRetryChip(act)).toBe(false);
+    expect(isStorytellerRetryChip(page.state, act)).toBe(false);
   });
 
   it('opening miss still uses the same failed-page owner', () => {

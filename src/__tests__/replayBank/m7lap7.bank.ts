@@ -1,6 +1,6 @@
 /**
  * Multi lap 7 — a settled fight told in plain win words is not re-asked, and the turn check reads it as
- * the blow (or the answer to the parley that forced it); fact-checker cases on saved lap 6–7 turns.
+ * the blow; a failed road parley forces no fight (D-93a); fact-checker cases on saved lap 6–7 turns.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -51,13 +51,13 @@ describe('replay bank multi lap 7', () => {
     expect(p0).not.toContain('ignored-action');
   });
 
-  it('[m7 s156fl T8 | lap 7 Root A] a parley that forced a won fight: "emerged victorious" commits, and the forced fight is the answer', () => {
+  it('[m7 s156fl T8 | lap 7 Root A, D-93a] a failed road parley forces no fight: the meeting stays open with Talk spent', () => {
     expect(G.input(8)).toBe('Talk your way past the thugs');
-    const fight = terminalFightOutcome(G.after(8).completedEvent?.engineResult);
-    expect(fight).toMatchObject({ outcome: 'victory', forced: true, forcedBy: 'parley' });
-    expect(G.prose(8)).toMatch(/forced a fight/);
-    const p0 = checkActionFollowed(G.before(8), G.after(8), G.input(8), G.prose(8)).p0.map((f) => f.kind);
-    expect(p0).not.toContain('ignored-action');
+    const fact = G.after(8).completedEvent?.engineResult ?? '';
+    expect(fact).toMatch(/Parley check: [^.]*— failure/);
+    expect(terminalFightOutcome(fact)).toBeNull();
+    expect(G.after(8).activeEncounter ?? null).toBeNull();
+    expect(G.after(8).journey?.encounter?.talkRefused).toBe(true);
   });
 
   it('[m7 | lap 7 Root A] a talk with no fight and no answer still flags', () => {

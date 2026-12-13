@@ -21,7 +21,7 @@ import {
 } from './storyRpgProgress';
 import { enumerateLegalEdges } from './graphChoices';
 import { exitPlaceNames } from './placeNames';
-import { canonicalTravelDest, isTravelDestHere, placeExitRows } from './placeRegistry';
+import { canonicalTravelDest, isJourneyLegEnd, isTravelDestHere, placeExitRows } from './placeRegistry';
 import { openRouteView, placeIdForStep, presentPersonForRoute } from './questRoutes';
 import { mainSpineQuest } from './questPlay';
 import { mentionsName, peopleHere } from './scenePresence';
@@ -208,7 +208,7 @@ export function recordedTravelDestinations(state: GameState): PlaceExitRow[] {
       // FORDCAMP sibling — exit already on the place record, not a quest description.
       if (!isLeadPlaceCopy(raw) || raw.split(' ').filter(Boolean).length < 5) label = raw;
     }
-    if (!label) continue;
+    if (!label || isJourneyLegEnd(state, label)) continue;
     const key = label.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
@@ -223,7 +223,7 @@ export function recordedTravelDestinations(state: GameState): PlaceExitRow[] {
     ?? (isLeadPlaceCopy(rawDest) ? null : rawDest);
   if (!dest) return rows;
   // OPEN9 — quest-pin Travel must not target HERE (articles / aliases).
-  if (!(state.currentLocation ?? '').trim() || isTravelDestHere(state, dest)) {
+  if (!(state.currentLocation ?? '').trim() || isTravelDestHere(state, dest) || isJourneyLegEnd(state, dest)) {
     return rows;
   }
   if (seen.has(dest.toLowerCase())) return rows;
@@ -343,8 +343,10 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     const name = plainSecondPersonRoleName(rawName);
     // T10Q5R — never chip a missing / empty-room / placeholder seat (Nobody, blank name).
     if (!name || isEmptyRoomPersonSlot(name)) continue;
-    const entityId = canonical.npcId || `npc:${name}`;
-    if (seenPersonEntity.has(entityId)) continue;
+    const personKey = canonical.npcId || `npc:${name}`;
+    // A bare record id (`town-hobb-barrow`) reads as `place:` in storyChipTargetsAreReal; the target is typed npc:.
+    const entityId = personKey.startsWith('npc:') ? personKey : `npc:${name}`;
+    if (seenPersonEntity.has(personKey)) continue;
     let sameSeat = false;
     for (let s = 0; s < seenPersonName.length; s++) {
       const seated = seenPersonName[s]!;
@@ -354,13 +356,13 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
       }
     }
     if (sameSeat) continue;
-    seenPersonEntity.add(entityId);
+    seenPersonEntity.add(personKey);
     seenPersonName.push(name);
-    const m = canonical.npcId === raw.npcId ? raw : { ...raw, ...canonical, npcName: name, npcId: entityId };
+    const m = canonical.npcId === raw.npcId ? raw : { ...raw, ...canonical, npcName: name, npcId: personKey };
     const talk = `Talk to ${name}`;
     all.push({
       label: talk,
-      actionId: `person:${entityId}:talk`,
+      actionId: `person:${personKey}:talk`,
       entityId,
       slotKind: 'person',
       salience: 80 - i,
@@ -368,7 +370,7 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
       check: withModeCheck ? checkForAction(state, parsePlayerIntent(talk, state), talk) : undefined,
     });
     if (dnd) {
-      const insightId = `person:${entityId}:insight`;
+      const insightId = `person:${personKey}:insight`;
       if (!personChipExhausted(state, insightId)) {
         const insight = `Read ${name}`;
         all.push({
@@ -382,7 +384,7 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
         });
       }
     } else if (litrpg) {
-      const skillId = `person:${entityId}:skill`;
+      const skillId = `person:${personKey}:skill`;
       if (!personChipExhausted(state, skillId)) {
         const skill = `Read ${name}`;
         all.push({
@@ -398,7 +400,7 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
       const system = `Analyze ${name}`;
       all.push({
         label: system,
-        actionId: `person:${entityId}:system`,
+        actionId: `person:${personKey}:system`,
         entityId,
         slotKind: 'person',
         salience: 64 - i,
@@ -406,7 +408,7 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
         check: null,
       });
     } else if (rpg) {
-      const standingId = `person:${entityId}:standing`;
+      const standingId = `person:${personKey}:standing`;
       // T10AA + T10AB: Press standing with no outcome must not loop; drop after one pick in this scene or when exhausted.
       if (pickedCountInScene(state, standingId) < 1 && !personChipExhausted(state, standingId)) {
         const standing = `Press your standing with ${name}`;
@@ -421,7 +423,7 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
         });
       }
       if (contactNames?.has(name.toLowerCase()) && openStep) {
-        const contactId = `person:${entityId}:contact`;
+        const contactId = `person:${personKey}:contact`;
         if (!personChipExhausted(state, contactId)) {
           const contact = contactChip(name, openStep);
           all.push({
@@ -439,7 +441,7 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     if (m.goal?.motivation && (m.goal.topic || m.goal.target || m.need)) {
       // Brief 53 — Ask label from agenda.topic only (npcChipWant).
       const about = npcChipWant(m);
-      const agendaId = `person:${entityId}:agenda`;
+      const agendaId = `person:${personKey}:agenda`;
       // T10AA + T10AB: same Ask-about with no quest tick yields to travel / next lead (Edda loop); both guards apply.
       if (about && pickedCountInScene(state, agendaId) < 1 && !personChipExhausted(state, agendaId)) {
         const agenda = `Ask ${name} about ${about}`;
@@ -461,7 +463,7 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
   const forward = forwardThreadAffordance(state);
   if (forward && pickedCountInScene(state, forward.actionId) < 1) {
     const askSame = all.some(
-      (a) => a.actionId.endsWith(':agenda') && a.entityId === forward.entityId,
+      (a) => a.actionId === `person:${forward.entityId}:agenda`,
     );
     if (!askSame) {
       all.push({
@@ -646,7 +648,10 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
       // OPEN9 — never offer Travel to the place the player is already in (articles / aliases).
       if (isTravelDestHere(state, dest)) continue;
       const chip = `Travel toward ${dest}`;
-      const entityId = exitEntityId(row) || dest;
+      const rawEntityId = exitEntityId(row) || dest;
+      const entityId = storyChipTargetsAreReal(state, `exit:${rawEntityId}:travel`, rawEntityId)
+        ? rawEntityId
+        : dest;
       const questBoost = !!questTravelDest && dest.toLowerCase() === questTravelDest;
       all.push({
         label: chip,
@@ -692,7 +697,7 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
       const dest = (names[i] ?? '').trim();
       if (!dest || !isPlaceOpenForExit(state, dest)) continue;
       // OPEN9 — exitPlaceNames refill must not re-inject Travel-to-HERE.
-      if (isTravelDestHere(state, dest)) continue;
+      if (isTravelDestHere(state, dest) || isJourneyLegEnd(state, dest)) continue;
       const entityId = dest;
       all.push({
         label: `Travel toward ${dest}`,
@@ -778,38 +783,36 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
   }
   const place = (state.currentLocation ?? '').trim();
   const placeEntity = place ? `place:${place}` : '';
-  // Brief 57 — Look / Wait / Search (and LitRPG status) share this affordance source with the opening pad.
-  if (placeEntity) {
+  // Brief 57 / 88 — Look / Wait (and LitRPG status) are always-legal scene affordances even before a place is named.
+  all.push({
+    label: 'Look around',
+    actionId: 'INTENT_LOOK_AROUND',
+    entityId: placeEntity,
+    slotKind: 'object',
+    salience: 49,
+    required: false,
+    check: dnd ? checkForAction(state, parsePlayerIntent('Look around', state), 'Look around') : undefined,
+  });
+  all.push({
+    label: 'Wait',
+    actionId: 'INTENT_WAIT',
+    entityId: placeEntity,
+    slotKind: 'object',
+    salience: 40,
+    required: false,
+    check: null,
+  });
+  if (litrpg) {
+    // Same owner as coverLookPads — housing label, STATUS verb, place target when present.
     all.push({
-      label: 'Look around',
-      actionId: 'INTENT_LOOK_AROUND',
+      label: systemStatusChip(state.systemHousing?.housing),
+      actionId: 'INTENT_STATUS',
       entityId: placeEntity,
       slotKind: 'object',
-      salience: 49,
-      required: false,
-      check: dnd ? checkForAction(state, parsePlayerIntent('Look around', state), 'Look around') : undefined,
-    });
-    all.push({
-      label: 'Wait',
-      actionId: 'INTENT_WAIT',
-      entityId: placeEntity,
-      slotKind: 'object',
-      salience: 40,
+      salience: 52,
       required: false,
       check: null,
     });
-    if (litrpg) {
-      // Same owner as coverLookPads — housing label, STATUS verb, place target.
-      all.push({
-        label: systemStatusChip(state.systemHousing?.housing),
-        actionId: 'INTENT_STATUS',
-        entityId: placeEntity,
-        slotKind: 'object',
-        salience: 52,
-        required: false,
-        check: null,
-      });
-    }
   }
   // T10N — one search chip: quest "Search {HERE} for signs" already covers the same action.
   // T10AR — once THIS place is on searchedEmpty (found nothing / already searched), do not
@@ -1302,7 +1305,7 @@ export function applyOptionCooldown<T extends OptionCooldownChip>(state: GameSta
     const names = exitPlaceNames(state);
     for (let i = 0; i < names.length; i++) {
       const dest = (names[i] ?? '').trim();
-      if (!dest || !isPlaceOpenForExit(state, dest)) continue;
+      if (!dest || !isPlaceOpenForExit(state, dest) || isJourneyLegEnd(state, dest)) continue;
       raw.push({
         label: `Travel toward ${dest}`,
         actionId: `exit:${dest}:travel`,

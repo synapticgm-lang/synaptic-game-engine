@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
 import { validateActionHard } from './actionValidation';
 import { findHardItemUseClaims } from './suggestionValidation';
-import { placeShortForm, polishMentions } from './mentionVariety';
+import { polishMentions } from './mentionVariety';
 import { npcChipWant } from './openThreads';
 import { classifyTokenLine, type TokenBeat, type TokenLine } from './tokenProse';
 import { stripUnauthorizedNpcSpeech } from './intentParser';
@@ -132,8 +132,7 @@ describe('T10O stub / truncate / chip / place', () => {
     expect(want).not.toMatch(/^I need\b/i);
   });
 
-  it('Barred Oak Gate short form is the gate; polishMentions shortens later runs', () => {
-    expect(placeShortForm('Barred Oak Gate')).toBe('the gate');
+  it('Barred Oak Gate keeps its full label on every mention (John Q5)', () => {
     const refs: LedgerRef[] = [
       { tok: 't1', id: 'here', display: 'Barred Oak Gate', klass: 'place' },
     ];
@@ -141,7 +140,7 @@ describe('T10O stub / truncate / chip / place', () => {
       'Jax hopped at Barred Oak Gate. Both watched Barred Oak Gate wait. The bars behind Barred Oak Gate threw shadows.';
     const out = polishMentions(prose, refs);
     const full = (out.match(/Barred Oak Gate/g) ?? []).length;
-    expect(full).toBe(1);
-    expect(out).toMatch(/the gate/i);
+    expect(full).toBe(3);
+    expect(out).not.toMatch(/the gate/i);
   });
 });

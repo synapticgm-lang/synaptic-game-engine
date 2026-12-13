@@ -196,6 +196,8 @@ describe('playtest12a — NPC memory first-meet', () => {
       npcMemories: metAldous(1),
     });
     const compiled = compileChoices(state, ['Ask who he is', 'Wait and watch']);
-    expect(compiled.choices.some((c) => /ask who he is/i.test(c))).toBe(true);
+    // Brief 66: a bare label has no source id, so the met person's typed talk chip is the Who chip.
+    expect(compiled.choices).toContain('Talk to Father Aldous');
+    expect(compiled.notes.some((n) => /Met-before intro drop/i.test(n))).toBe(false);
   });
 });

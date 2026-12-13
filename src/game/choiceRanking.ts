@@ -52,6 +52,7 @@ import {
 import { canOutdoorShortRest } from './recoveryRules';
 import { isCrowdOnlyTalkPad, speakablePresentPeople } from './chromeAuthority';
 import { peopleHere } from './scenePresence';
+import { collectSceneAffordances } from './sceneAffordances';
 
 export type { CirclingMemory } from './types';
 
@@ -361,7 +362,9 @@ function triedAgo(state: GameState, chip: string): number | null {
 export function recordCirclingTurn(state: GameState, playerInput: string, receipts: string[], before?: GameState): GameState {
   const mem: CirclingMemory = state.circling ?? { stale: {}, lastProgressTurn: state.turn ?? 0 };
   const here = (state.currentLocation ?? '').replace(/\s+/g, ' ').trim();
-  const moved = !!mem.lastLocation && here !== mem.lastLocation;
+  // The first recorded turn has no memory yet: HERE at the start of the turn is where it began.
+  const lastHere = mem.lastLocation ?? before?.currentLocation?.replace(/\s+/g, ' ').trim();
+  const moved = !!lastHere && here !== lastHere;
   // HERE stays the road label for a whole trip; a new leg or a reroute is still a move.
   const j = state.journey;
   const leg = j && j.legsDone < j.legsTotal ? `${j.from}>${j.to}>${j.startedTurn}>${j.legsDone}` : undefined;
@@ -400,7 +403,7 @@ export function recordCirclingTurn(state: GameState, playerInput: string, receip
     ? [...priorPlaces.filter((p) => p !== key), key].slice(-RECENT_PLACES)
     : priorPlaces;
   const recentFamilies = [...(mem.recentFamilies ?? []), fam].slice(-3);
-  const offRoad = moved && isRoadLabel(mem.lastLocation);
+  const offRoad = moved && isRoadLabel(lastHere);
   // Road → stretch origin is a turn-back even when recentPlaces never held A→B→A
   // (underway HERE is a road label; short return via TURN_BACK / commitTravel).
   const stretchFrom = (before?.journey?.from ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -414,7 +417,7 @@ export function recordCirclingTurn(state: GameState, playerInput: string, receip
     );
   const left = offRoad
     ? before?.journey?.from || mem.lastLeg?.split('>')[0] || mem.prevPlace
-    : mem.lastLocation;
+    : lastHere;
   // H3 / John 27 Nov: never block filler families after a dead Search/Use — counts feed ranking only.
   const placeOfferKey = fillerOfferPlaceKey(state);
   let fillerOfferSceneKey = mem.fillerOfferSceneKey;
@@ -719,6 +722,42 @@ export const GATHER_WILDS_CHIP = 'Gather herbs and resources nearby';
 /** XP-D1 OPEN6 — turn in enough mats for a gather-quest objective. */
 export const HAND_OVER_MATERIALS_CHIP = 'Hand over the materials';
 
+/** Wilds pads: LitRPG + Story RPG may Gather; only LitRPG may Hunt (tabletop dnd / PYOA see neither). */
+function wildsOpen(state: GameState): boolean {
+  return state.openingEstablishment?.complete === true
+    && isOutdoorWildsPlace(state)
+    && gatherModeOk(state)
+    && !state.activeEncounter
+    && !state.activeDungeon;
+}
+
+const wildsHere = (state: GameState) => ensureGatherPouch(ensureRegionResources(ensureWilds(state)));
+
+/** OPEN5 — Hunt as a typed chip: LitRPG wilds with stock the player is paid for (OPEN7: not when all of it is gray). */
+export function huntChip(
+  state: GameState,
+): { label: string; actionId: string; kind: 'hunt'; slotCategory: 'act' } | null {
+  if (!wildsOpen(state) || !huntModeOk(state)) return null;
+  const s = wildsHere(state);
+  if (!wildsHasStock(s) || !wildsHasNonGrayStock(s)) return null;
+  return { label: HUNT_WILDS_CHIP, actionId: 'wilds:hunt', kind: 'hunt', slotCategory: 'act' };
+}
+
+/** OPEN6 — Gather as a typed chip: resource nodes in stock and a pouch that can take another material. */
+export function gatherChip(
+  state: GameState,
+): { label: string; actionId: string; kind: 'gather'; slotCategory: 'act' } | null {
+  if (!wildsOpen(state)) return null;
+  const s = wildsHere(state);
+  if (!hasNodeStock(s) || !canAddMaterials(s, 1).ok) return null;
+  return { label: GATHER_WILDS_CHIP, actionId: 'wilds:gather', kind: 'gather', slotCategory: 'act' };
+}
+
+/** D-97 — a present person's Talk chip (`person:<id>:talk`) is a scene action, not filler: wilds Hunt never takes its slot. */
+export function isPresentPersonTalk(chip: { actionId: string; slotCategory?: string }): boolean {
+  return chip.slotCategory === 'talk' && chip.actionId.startsWith('person:') && chip.actionId.endsWith(':talk');
+}
+
 export function isSeekFightChip(input: string): boolean {
   return actionKey(input) === actionKey(SEEK_FIGHT_CHIP);
 }
@@ -799,11 +838,13 @@ function canSeekFight(state: GameState): boolean {
 }
 
 /**
- * No way on offered (revisits only, or stuck in place): one chip that moves the game on —
+ * No way on offered (revisits only, or stuck in place): what moves the game on —
  * the best unvisited hub (quest-linked first), else a fight where the mode allows combat,
  * else (stuck with no travel at all) the least recent hub.
  */
-function wayOnChip(state: GameState, list: string[], story: string | null): string | null {
+type WayOn = { travel: string } | { seekFight: true };
+
+function wayOn(state: GameState, list: string[], story: string | null): WayOn | null {
   const mem = state.circling;
   if (!mem || state.activeDungeon || state.openingEstablishment?.complete === false) return null;
   if (list.some((c) => movesOn(state, c, story))) return null;
@@ -824,13 +865,32 @@ function wayOnChip(state: GameState, list: string[], story: string | null): stri
       r: (h.linkedQuestIds?.some((id) => active.has(id)) ? 0 : 4) + (recent.some((p) => samePlace(h.name.toLowerCase(), p)) ? 1 : 0),
     }));
   const fresh = others.filter((o) => !o.visited).sort((a, b) => a.r - b.r || a.i - b.i)[0]?.h;
-  if (fresh) return `Travel toward ${fresh.name}`;
+  if (fresh) return { travel: `Travel toward ${fresh.name}` };
   // 29z1 — standing still is not a reason to fight while an unanswered talk is on offer.
   const talkOpen = list.some((c) => actionFamily(c) === 'talk' && triedAgo(state, c) == null);
-  if (canSeekFight(state) && (revisitsOnly || !talkOpen)) return SEEK_FIGHT_CHIP;
+  if (canSeekFight(state) && (revisitsOnly || !talkOpen)) return { seekFight: true };
   if (list.some((c) => travelDest(c) || /^(?:enter|next unexplored room)\b/i.test(c))) return null;
   const old = others.sort((a, b) => a.r - b.r || a.i - b.i)[0]?.h;
-  return old ? `Travel toward ${old.name}` : null;
+  return old ? { travel: `Travel toward ${old.name}` } : null;
+}
+
+function wayOnChip(state: GameState, list: string[], story: string | null): string | null {
+  const w = wayOn(state, list, story);
+  return w && 'travel' in w ? w.travel : null;
+}
+
+/** OPEN5 — Seek Fight as a typed chip, wherever a fight can be sought. */
+export function seekFightChip(
+  state: GameState,
+): { label: string; actionId: string; kind: 'seek-fight'; slotCategory: 'act' } | null {
+  if (state.activeEncounter || state.openingEstablishment?.complete === false || !canSeekFight(state)) return null;
+  return { label: SEEK_FIGHT_CHIP, actionId: 'wilds:seek-fight', kind: 'seek-fight', slotCategory: 'act' };
+}
+
+/** 28x — nothing on the bar moves the game on and no unvisited hub is left: the fight is the way on. */
+export function seekFightIsWayOn(state: GameState, offered: string[]): boolean {
+  const w = wayOn(state, offered, storyChip(state));
+  return !!w && 'seekFight' in w;
 }
 
 const JOB_CHIP = /\b(?:accept|take (?:on |up )?(?:the )?(?:job|work|quest|contract|bounty)|job|quest|contract|bounty)\b/i;
@@ -992,26 +1052,15 @@ export function rankChoices(state: GameState, choices: string[]): { choices: str
   // H3 / John 27 Nov: when hurt (or after hunt defeat), Hunt/Seek stay legal and rank lower; Rest injects high.
   // OPEN7 — do not push Hunt when every live slot is gray to the player.
   {
-    const openingDone = state.openingEstablishment?.complete === true;
-    const outdoor = isOutdoorWildsPlace(state);
     const deathCd =
       typeof state.wildsHuntDeathCooldownUntilTurn === 'number'
       && (state.turn ?? 0) < state.wildsHuntDeathCooldownUntilTurn;
     const hurt =
       isHurtHp(state.character?.hp ?? 0, state.character?.maxHp ?? 0) || deathCd;
-    // Wilds pads: LitRPG + Story RPG may Gather; only LitRPG may Hunt (tabletop dnd / PYOA see neither).
-    const canWilds =
-      openingDone
-      && outdoor
-      && gatherModeOk(state)
-      && !state.activeEncounter
-      && !state.activeDungeon;
-    const canHunt = canWilds && huntModeOk(state);
-    let huntReady = false;
-    if (canWilds) {
-      let s = ensureGatherPouch(ensureRegionResources(ensureWilds(state)));
+    if (wildsOpen(state)) {
+      const s = wildsHere(state);
       const hasPayStock = wildsHasNonGrayStock(s);
-      huntReady = canHunt && wildsHasStock(s) && hasPayStock;
+      const huntReady = huntChip(state) !== null;
       if (hurt) {
         // Recovery chips: Rest / Make camp / Walk back — Hunt/Seek stay, ranked lower in chipProgressScore.
         // Gather only when safe (no live guard stock — ambush risk). Keep Gather when clear.
@@ -1054,11 +1103,17 @@ export function rankChoices(state: GameState, choices: string[]): { choices: str
         }
       }
       if (huntReady && !list.some((c) => isHuntChip(c))) {
-        // Least useful slot first: dead filler, then idle loiter, and only then a social chip.
+        // Least useful slot first: dead filler, then idle loiter, and only then a social chip
+        // that is not a present person's Talk (D-97).
         const isIdleLoiter = (c: string) => LOITER.has(actionFamily(c)) && !movesOn(state, c, story);
         let fillerIdx = list.findIndex((c) => isFillerNoProgressChip(c));
         if (fillerIdx < 0) fillerIdx = list.findIndex((c) => isIdleLoiter(c));
-        if (fillerIdx < 0) fillerIdx = list.findIndex((c) => actionFamily(c) === 'talk');
+        if (fillerIdx < 0) {
+          const personTalk = new Set(
+            collectSceneAffordances(state).filter(isPresentPersonTalk).map((a) => a.label.toLowerCase())
+          );
+          fillerIdx = list.findIndex((c) => actionFamily(c) === 'talk' && !personTalk.has(c.toLowerCase()));
+        }
         const progressIdx = list.findIndex((c) => movesOn(state, c, story) && !isHuntChip(c));
         const exitIdx = exit ? list.findIndex((c) => c.toLowerCase() === exit.toLowerCase()) : -1;
         const systemIdx = list.findIndex((c) => /^check system\b/i.test(c));
@@ -1081,9 +1136,7 @@ export function rankChoices(state: GameState, choices: string[]): { choices: str
       // Gather when the region has resource nodes in stock.
       // OPEN6/OPEN7 — do not offer Gather when the pouch cannot take another material (pad would only fail).
       // OPEN9 — pin Gather near the front (after Rest / quest / Check System) so it beats aimless Walk.
-      const hasNodes = hasNodeStock(s);
-      const pouchCanTake = canAddMaterials(s, 1).ok;
-      if (hasNodes && outdoor && pouchCanTake && !list.some((c) => isGatherChip(c))) {
+      if (gatherChip(state) && !list.some((c) => isGatherChip(c))) {
         const gatherSlot = list.findIndex(
           (c) =>
             (isFillerNoProgressChip(c) || /^walk on\b/i.test(c))

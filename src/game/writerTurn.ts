@@ -2,9 +2,11 @@
 import { renderRepairRequest, type GmRepairPayload } from './gmSideRequests';
 import { openingCastFacts } from './npcSheet';
 import type { GameState } from './types';
-import { givePcTheirQuote, stripUnauthorizedNpcSpeech, type PlayerIntent, type PresentSpeaker } from './intentParser';
+import { searchFoundOf, type FactSheet } from './factSheet';
+import { givePcTheirQuote, stripUnauthorizedNpcSpeech, typedQuoteSpeaker, type PlayerIntent, type PresentSpeaker } from './intentParser';
 import type { CompletedEventPacket, TokenUseRef } from './completedEventPacket';
 import {
+  formatRefEnumForWriter,
   isAlreadyShownStoryReprint,
   isUnaskedCombatClose,
   resolveActionIdFromState,
@@ -13,7 +15,8 @@ import {
   verbFromActionId,
   type LedgerRef,
 } from './completedEventPacket';
-import { acceptTokenOrLedgerStory, alreadySaidLines, isCompleteStoryPage, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, type DroppedLine, type SpokenLine, type TokenAcceptPath } from './tokenProse';
+import { acceptTokenOrLedgerStory, alreadySaidLines, extractJsonObjects, isCompleteStoryPage, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
+import { readWireBeat } from './tokenBeatSchema';
 import { mintQuoteId } from './sceneBlock';
 import { polishMentions } from './mentionVariety';
 import { isTalkTurn, unresolvedActionReason } from './actionResolution';
@@ -28,7 +31,6 @@ import {
 } from './beatCommitGate';
 import { terminalFightOutcome, terminalOutcomeSentence } from './engineResult';
 import { narratesPcInThirdPerson, pcPov, pcStorySubject } from './narrativePov';
-import { isLockablePcName } from './pcNameAuthority';
 import { dropsFightRoll } from './engineFactGate';
 import { escRe } from './engineFactPatterns';
 import { splitProseSentences } from './proseSentences';
@@ -55,7 +57,7 @@ import { authoredTopicsFor } from './manusTopicBanks';
 import { openingCastNames, shortCardWant } from './openingEstablishment';
 import { isOfferRefuseLine } from './openingOffer';
 import { scrubOpeningTurnProse } from './openingCatalogGuard';
-import { isRoadLabel, roadMeetingOpenerLines, writerEngineResult } from './travelJourney';
+import { roadMeetingOpenerLines, writerEngineResult } from './travelJourney';
 import { engineFactForRepair } from './writerCueLines';
 import { isGiverName } from './questGiver';
 import { motiveAnswer, motiveLinesOf } from './npcSheet';
@@ -71,6 +73,8 @@ export type WriterDraft = {
   refs?: TokenUseRef[];
   /** Token JSON drafts only: the accepted speech lines. */
   speech?: SpokenLine[];
+  /** Token JSON drafts only: each quote whose speaker the writer typed. */
+  quotes?: TypedQuote[];
   /** Lines the token line gate dropped; they go into the turn's one repair request. */
   dropped?: DroppedLine[];
   /** Typed side-job proposals from the writer contract (never the main quest). */
@@ -133,7 +137,7 @@ export function renderWriterDraft(raw: string, state: GameState, packet?: Comple
   if (proseBreaksWriterContract(prose)) {
     return { prose: '', path: accepted.path };
   }
-  const { refs, speech, dropped } = accepted;
+  const { refs, speech, quotes, dropped } = accepted;
   const stamped = stampSpeechQuoteIds(speech, state.turn ?? 0);
   const proposals = contract.proposals;
   return {
@@ -141,6 +145,7 @@ export function renderWriterDraft(raw: string, state: GameState, packet?: Comple
     path: accepted.path,
     refs,
     ...(stamped ? { speech: stamped } : {}),
+    ...(quotes?.length ? { quotes } : {}),
     ...(dropped ? { dropped } : {}),
     ...(proposals?.length ? { proposals } : {}),
   };
@@ -179,17 +184,13 @@ export function stampSpeechQuoteIds(speech: SpokenLine[] | undefined, turn: numb
  * Brief 51 — writer-facing Search commit: found-ids or found-nothing.
  * Empty when this turn did not commit a Search result.
  */
-export function searchFoundWriterLine(state: {
-  sceneFacts?: { searchFoundIds?: string[]; searchFoundNothing?: boolean } | null;
-}): string | null {
-  const facts = state.sceneFacts;
-  if (!facts) return null;
-  if (facts.searchFoundNothing === true) return 'FOUND: nothing';
-  if (Array.isArray(facts.searchFoundIds) && facts.searchFoundIds.length) {
-    return `FOUND IDS: ${facts.searchFoundIds.join(', ')}`;
-  }
-  if (Array.isArray(facts.searchFoundIds)) return 'FOUND: nothing';
-  return null;
+export function searchFoundWriterLine(state: Pick<GameState, 'sceneFacts'>): string | null {
+  return searchFoundRecordLine(searchFoundOf(state));
+}
+/** The same line from the turn's frozen record (FactSheet.searchFound). */
+function searchFoundRecordLine(found: FactSheet['searchFound']): string | null {
+  if (!found) return null;
+  return found.nothing || !found.ids.length ? 'FOUND: nothing' : `FOUND IDS: ${found.ids.join(', ')}`;
 }
 
 function unresolvedProblem(why: string, playerInput: string, engineFact: string): string {
@@ -325,12 +326,16 @@ export function writerTurnIssues(rawIssues: readonly string[], notes: readonly s
   return [...out];
 }
 /** Merge Brief 51 Search FOUND line into the engine fact the writer/repair path reads. */
+export function engineFactWithSearchFound(found: FactSheet['searchFound'], engineFact: string): string {
+  const line = searchFoundRecordLine(found);
+  const fact = (engineFact ?? '').trim();
+  if (!line || /\bFOUND(?:\s+IDS)?:/i.test(fact)) return engineFact;
+  // Lock first: engineFactForRepair keeps only the roll from text after a cue head.
+  return fact ? `${line};\n${fact}` : line;
+}
 function checkWithSearchFound(check: DraftCheck): DraftCheck {
-  const line = searchFoundWriterLine(check.state);
-  if (!line) return check;
-  const fact = (check.engineFact ?? '').trim();
-  if (/\bFOUND(?:\s+IDS)?:/i.test(fact)) return check;
-  return { ...check, engineFact: fact ? `${fact}\n${line}` : line };
+  const engineFact = engineFactWithSearchFound(searchFoundOf(check.state), check.engineFact);
+  return engineFact === check.engineFact ? check : { ...check, engineFact };
 }
 
 /** Render + check one draft (no rewrite). Blocking problems are handled by runWriterTurnWithFightRetry. */
@@ -345,7 +350,7 @@ export function runWriterTurn(opts: {
   const problems = writerDraftProblems(first.prose, check);
   if (!first.prose) return { ...first, outcome: 'empty', problems, remaining: problems, firstDraft: '' };
   // Brief 06: speech is the typed beat only — do not append canned said-lines.
-  const finished = finishCommittedProse(first.prose, check, packet);
+  const finished = finishCommittedProse(first.prose, check, packet, first.quotes);
   // T10RC8 — seat-list final page; Absent-speaker lines never ship.
   // OPEN7B — strip act-echo openings before accept (product fix; gate stays strict).
   // OPEN8 — crowd/role Talk must show an answer or acknowledged absence.
@@ -572,9 +577,7 @@ export async function runWriterTurnWithFightRetry(opts: {
   const turn = await runWriterTurnFightOnly(opts);
   if (turn.outcome !== 'accepted' || turn.path === 'last-resort') return turn;
   const answered = await repairMissingAnswer(await repairRejectedSentences(turn, opts), opts);
-  const placed = withMoveDestination(opts.check.state, answered.prose);
-  let done: WriterTurnRetryResult =
-    placed === answered.prose ? answered : { ...answered, prose: placed, remaining: writerDraftProblems(placed, opts.check) };
+  let done: WriterTurnRetryResult = answered;
   if (opts.check.state.engineMode === 'dnd') {
     const prose = capBeatWords(done.prose, TABLETOP_BEAT_WORDS, opts.check.state);
     if (prose !== done.prose) done = { ...done, prose, remaining: writerDraftProblems(prose, opts.check) };
@@ -691,21 +694,19 @@ export async function runWriterTurnWithFightRetry(opts: {
   return { ...done, draftRetry: 'retried', fightDraft };
 }
 /**
- * T10AK — after post-writer stages (clause normalize / warden / words-guard) can drop a destination
- * sentence or a spoken answer, re-seal from the engine record: name the journey destination, and
- * ensure a present addressee's reply (or demand-act) is still on the page.
+ * T10AK — after post-writer stages (clause normalize / warden / words-guard) can drop a spoken answer,
+ * re-seal from the engine record: ensure a present addressee's reply (or demand-act) is still on the page.
  */
 export function sealPostWriterProse(
   state: GameState,
   prose: string,
   playerInput: string,
 ): { prose: string; spoken?: SpokenAnswer } {
-  const placed = withMoveDestination(state, prose);
   // Brief 06: do not append canned speech after the typed beat.
   // T10RC8 — after every append/repair/warden seal: drop unseated speaker attribution.
   // OPEN7B — strip act-echo openings on the sealed page too.
   // OPEN8 — crowd/role Talk answer seal on the sealed page.
-  const seated = dropUnseatedSpeakerLines(state, placed);
+  const seated = dropUnseatedSpeakerLines(state, prose);
   const answered = ensureCrowdOrRoleTalkAnswered(
     dropInventedPcSpeechOnNonTalk(
       dropPlayerActEchoOpening(seated, playerInput),
@@ -715,45 +716,9 @@ export function sealPostWriterProse(
     state,
     playerInput,
   );
-  // FOURSLOT5 — echo strip can peel the destination sentence after withMoveDestination;
-  // re-stamp so arrival prose always names the place (deterministic, no AI re-roll).
   return {
-    prose: scrubOpeningTurnProse(state, withMoveDestination(state, answered)),
+    prose: scrubOpeningTurnProse(state, answered),
   };
-}
-
-/** Engine moved the player this turn but the beat never names where to — add one plain sentence. */
-export function withMoveDestination(state: GameState, prose: string): string {
-  const c = state.circling;
-  const body = (prose ?? '').replace(/\s+/g, ' ').trim();
-  if (!body || c?.movedTurn == null || c.movedTurn !== state.turn) return prose;
-  // Arrival is a lead sentence on a real page — never glue onto a name-only / mid-cut scrap
-  // ("Avice reached X. Avice" after stitch removal left only the fragment).
-  if (!isCompleteStoryPage(body)) return prose;
-  const j = state.journey;
-  // Trip arrival / turn-back this turn: always paint HERE, never a stale forward journey.to
-  // (live Turn back arrived at origin while the stamp still said "toward {forward}").
-  const arrivalThisTurn =
-    c.tripArrivalTurn === state.turn || c.shortReturnTurn === state.turn;
-  const underway = !!j && j.legsDone < j.legsTotal && !arrivalThisTurn;
-  const dest = (underway ? j!.to : state.currentLocation ?? '').replace(/\s+/g, ' ').trim();
-  if (!dest || isRoadLabel(dest)) return prose;
-  const low = body.toLowerCase();
-  // T10Y — dungeon "parent — Room": name the room leaf. Skipping every em-dash dest left Coolant Trench unnamed.
-  const leafParts = dest.split(/\s*[—–]\s*|\s+-\s+/);
-  const roomLeaf = leafParts.length >= 2 ? (leafParts[leafParts.length - 1] ?? '').trim() : '';
-  const paintTo = roomLeaf || dest;
-  if (paintTo.length > 2 && low.includes(paintTo.toLowerCase())) return prose;
-  // Placeholder sheet names ("Adventurer") are not a locked PC name — never stamp them into the book.
-  const rawName = (state.character?.name ?? '').trim();
-  const pc = isLockablePcName(rawName) ? rawName : 'They';
-  // T10Q — streets terrain is town travel; do not paste the journey "back streets" leg label as a sentence.
-  const line = underway
-    ? j!.terrain === 'streets'
-      ? `${pc} headed toward ${paintTo} through the town.`
-      : `${pc} was on the ${j!.ground.toLowerCase()} toward ${paintTo}.`
-    : `${pc} reached ${paintTo}.`;
-  return `${line} ${body}`;
 }
 const wordCount = (s: string) => (s.match(/[A-Za-z0-9][\w'’-]*/g) ?? []).length;
 /** Drop trailing sentences until the beat fits the word cap (spoken / dest / first two stay). */
@@ -936,7 +901,7 @@ export async function repairMissingAnswer(
   const request = answerRepairPayload(check, speakers, said, turn.prose, backed);
   const sent = !!opts.repair && !turn.repairs?.some((r) => !r.bug?.startsWith('unlocated'));
   const raw = sent ? await opts.repair!(request).catch(() => '') : '';
-  const line = raw.trim() ? repairReplyLines(raw, check, packet, 1)?.[0] : undefined;
+  const line = raw.trim() ? answerReplyLine(raw, check, packet) : undefined;
   const quoted = line?.match(/["“]([^"“”]{3,})["”]/)?.[1] ?? '';
   const bare = line?.replace(/["“][^"“”]*["”]/g, ' ') ?? '';
   const pc = (check.state.character?.name ?? '').trim().split(/\s+/)[0] ?? '';
@@ -984,17 +949,41 @@ function landAnswer<T extends WriterTurnResult>(turn: T, check: DraftCheck, miss
   const prose = sentences.length > 1 ? [sentences[0], line, ...sentences.slice(1)].join(' ') : `${cleaned.trim()} ${line}`.trim();
   return { ...turn, prose, answerRepair: { ...missing, repaired: line }, remaining: writerDraftProblems(prose, check) };
 }
-/** The draft with one sentence swapped for `replacement` ('' drops it), whitespace-tolerant. */
+/**
+ * The draft with one sentence swapped for `replacement` ('' drops it), whitespace-tolerant. The sentence must be
+ * whole sentences of the draft (`splitProseSentences` units); text inside another sentence or its quote is left alone.
+ */
 export function replaceDraftSentence(prose: string, sentence: string, replacement: string): string {
-  const next = prose.replace(new RegExp(sentence.trim().split(/\s+/).map(escRe).join('\\s+')), () => replacement.trim());
-  return next.replace(/[ \t]{2,}/g, ' ').replace(/ +([.,!?])/g, '$1').replace(/^\s+|\s+$/g, '');
+  if (!sentence.trim()) return prose;
+  const starts = new Set<number>();
+  const ends = new Set<number>();
+  let at = 0;
+  for (const unit of splitProseSentences(prose)) {
+    starts.add(at);
+    ends.add(at + unit.length);
+    at += unit.length + 1;
+  }
+  const flatLength = (s: string) => s.replace(/\s+/g, ' ').replace(/^ /, '').length;
+  for (const m of prose.matchAll(new RegExp(sentence.trim().split(/\s+/).map(escRe).join('\\s+'), 'g'))) {
+    const from = flatLength(prose.slice(0, m.index));
+    if (!starts.has(from) || !ends.has(from + m[0].replace(/\s+/g, ' ').length)) continue;
+    const next = `${prose.slice(0, m.index)}${replacement.trim()}${prose.slice(m.index + m[0].length)}`;
+    return next.replace(/[ \t]{2,}/g, ' ').replace(/ +([.,!?])/g, '$1').replace(/^\s+|\s+$/g, '');
+  }
+  return prose;
 }
 /** One request: only the flagged sentence(s), why each failed, and the engine fact — as data (gm-turn builds the prompt). */
 export function sentenceRepairPayload(
   flagged: { sentence: string; flag: string; note?: string }[],
-  engineFact: string
+  engineFact: string,
+  refRows?: string[]
 ): GmRepairPayload {
-  return { kind: 'sentences', flagged: flagged.map((f) => ({ sentence: f.sentence, flag: f.flag, ...(f.note ? { note: f.note } : {}) })), engineFact };
+  return {
+    kind: 'sentences',
+    flagged: flagged.map((f) => ({ sentence: f.sentence, flag: f.flag, ...(f.note ? { note: f.note } : {}) })),
+    engineFact,
+    ...(refRows ? { refRows } : {}),
+  };
 }
 /**
  * Fact-gate id rejection (brief 25): one repair request that names only each span's id fault.
@@ -1028,16 +1017,61 @@ export function sentenceRepairRequest(
 ): string {
   return renderRepairRequest(sentenceRepairPayload(flagged, engineFact));
 }
-function repairReplyLines(raw: string, check: DraftCheck, packet: CompletedEventPacket, count: number): string[] | null {
+/** The answer repair's one plain reply sentence (or two); undefined when the reply holds none. */
+function answerReplyLine(raw: string, check: DraftCheck, packet: CompletedEventPacket): string | undefined {
   const rendered = renderWriterDraft(raw, check.state, packet).prose
     || (/^\s*[[{]/.test(raw) ? '' : stripChoiceList(stripActionTags(raw)).trim());
-  if (!rendered) return null;
+  if (!rendered) return undefined;
   // A line wrapped whole in quotes loses them; an attributed reply that opens and closes on a quote keeps them.
   const clean = (s: string) => s.replace(/^\s*(?:\d+[.)]\s*|[-*]\s*)/, '').replace(/^"([^"]*)"$/, '$1').trim();
-  const lines = rendered.split(/\n+/).map(clean).filter(Boolean);
-  if (count > 1) return lines.length === count ? lines : null;
-  const sentences = splitProseSentences(lines.join(' '));
-  return sentences.length >= 1 && sentences.length <= 2 ? [sentences.join(' ')] : null;
+  const sentences = splitProseSentences(rendered.split(/\n+/).map(clean).filter(Boolean).join(' '));
+  return sentences.length >= 1 && sentences.length <= 2 ? sentences.join(' ') : undefined;
+}
+/** The turn's REF ENUM rows as Call 1 prints them: a sentence repair is bound to the same rows (D-94b). */
+function refEnumRows(check: DraftCheck, packet: CompletedEventPacket): string[] {
+  const refs = refEnumOf(check.state, packet);
+  return refs.length ? formatRefEnumForWriter(refs).split('\n').slice(1) : [];
+}
+type WireBeat = NonNullable<ReturnType<typeof readWireBeat>>;
+/**
+ * D-94b — a sentence repair's reply is token lines bound to this turn's REF ENUM, read as the JSON objects it holds.
+ * Each flagged item gets its rewrite by one rule: N objects for N items, object i is item i (all its lines, in order);
+ * one object with exactly N lines, line i is item i. Any other shape is ambiguous and the reply is dropped.
+ * Every line passes the Call 1 line gate on its own (path `json`). A repair re-places nobody: a place line, or a line
+ * bound to HERE, is dropped (the place line already set HERE). Returns each item's painted rewrite, or why the whole
+ * reply is dropped.
+ */
+function repairTokenLines(raw: string, check: DraftCheck, packet: CompletedEventPacket, count: number): { lines: string[] } | { bug: string } {
+  const beats = extractJsonObjects(raw).map((json) => {
+    try {
+      return readWireBeat(JSON.parse(json));
+    } catch {
+      return null;
+    }
+  });
+  if (!beats.length || beats.some((b) => !b?.lines.length)) return { bug: 'repair reply was not a token line bound to the REF ENUM' };
+  const read = beats as WireBeat[];
+  const items: WireBeat[] | null =
+    read.length === count ? read
+    : read.length === 1 && read[0]!.lines.length === count ? read[0]!.lines.map((line) => ({ refs: read[0]!.refs, lines: [line] }))
+    : null;
+  if (!items) {
+    return { bug: `repair reply shape is ambiguous: ${read.length} objects with ${read.map((b) => b.lines.length).join('+')} token lines for ${count} sentences` };
+  }
+  const lines: string[] = [];
+  for (const item of items) {
+    const painted: string[] = [];
+    for (const line of item.lines) {
+      const drawn = renderWriterDraft(JSON.stringify({ refs: item.refs, lines: [line] }), check.state, packet);
+      if (drawn.path !== 'json' || !drawn.prose) return { bug: `repair reply failed the line gate: ${line.text.slice(0, 200)}` };
+      if (line.fn === 'place' || drawn.refs?.some((r) => r.id === 'here')) {
+        return { bug: 'repair reply re-places the PC: a place line or HERE bound in a repair' };
+      }
+      painted.push(drawn.prose);
+    }
+    lines.push(painted.join(' '));
+  }
+  return { lines };
 }
 /** One repair request for every gate-rejected / dropped line; failures leave the page and are logged. */
 export async function repairRejectedSentences(
@@ -1078,18 +1112,22 @@ export async function repairRejectedSentences(
       ...f,
       note: [staleLocationRepairNote(check.state, f.sentence), countNote].filter(Boolean).join(' '),
     }));
-    raw = await opts.repair(sentenceRepairPayload(asked, fact)).catch(() => '');
-    lines = raw.trim() ? repairReplyLines(raw, check, packet, flagged.length) : null;
-    bug = raw.trim() ? 'repair reply was not a rewrite of the flagged sentence' : 'repair reply empty';
+    raw = await opts.repair(sentenceRepairPayload(asked, fact, refEnumRows(check, packet))).catch(() => '');
+    const reply = raw.trim() ? repairTokenLines(raw, check, packet, flagged.length) : { bug: 'repair reply empty' };
+    if ('lines' in reply) lines = reply.lines;
+    else bug = reply.bug;
   }
   let prose = turn.prose;
+  // Dropped lines that followed the same kept line land in their own order: each after the rewrite before it.
+  const landedAfter = new Map<string, string>();
   const repairs: SentenceRepair[] = flagged.map((f, i) => {
     const line = lines?.[i];
     // A flagged sentence's rewrite takes its place; a dropped line's goes after the kept line it followed
     // (first when it opened the beat, last when that line is gone).
     const place = (text: string) => {
       if (f.after == null) return replaceDraftSentence(prose, f.sentence, text);
-      const next = f.after ? replaceDraftSentence(prose, f.after, `${f.after} ${text}`) : `${text} ${prose}`;
+      const anchor = landedAfter.get(f.after) ?? f.after;
+      const next = anchor ? replaceDraftSentence(prose, anchor, `${anchor} ${text}`) : `${text} ${prose}`;
       return next !== prose ? next : `${prose} ${text}`;
     };
     // The rewrite fails only for a reason it fails in its draft too (out of context alone is not enough).
@@ -1101,8 +1139,10 @@ export async function repairRejectedSentences(
       : null;
     const unchanged = !!line && line.trim() === f.sentence.trim();
     const ok = !!line && !still && !unchanged;
-    if (ok) prose = place(line!);
-    else if (f.after == null) prose = place('');
+    if (ok) {
+      prose = place(line!);
+      if (f.after != null) landedAfter.set(f.after, line!);
+    } else if (f.after == null) prose = place('');
     return ok
       ? { sentence: f.sentence, flag: f.flag, fact, repaired: line }
       : {
@@ -1176,7 +1216,12 @@ export function healDanglingQuoteOpen(prose: string): string {
     .trim();
 }
 
-export function normalizeCommittedProse(prose: string, check: DraftCheck, packet?: CompletedEventPacket): string {
+export function normalizeCommittedProse(
+  prose: string,
+  check: DraftCheck,
+  packet?: CompletedEventPacket,
+  quotes: TypedQuote[] = []
+): string {
   let next = prose ?? '';
   if (!next.trim()) return next;
   const refs = refEnumOf(check.state, packet);
@@ -1188,6 +1233,7 @@ export function normalizeCommittedProse(prose: string, check: DraftCheck, packet
     pc,
     check.engineFact,
     presentSpeakersForStrip(check.state),
+    quotes,
   );
   if (!playerAsksRepeat(check.playerInput) && !/<[^>]+>/.test(next)) {
     const isEvent = thisTurnsEventCheck(check, refs);
@@ -1215,6 +1261,8 @@ export function normalizeCommittedProse(prose: string, check: DraftCheck, packet
       isThisTurnsEvent: isEvent,
       fightSettled,
       minKeep: 1,
+      // Runs after stripUnauthorizedNpcSpeech, which already dropped typed quotes from absent speakers.
+      isTypedSpeech: (quoted) => !!typedQuoteSpeaker(quotes, quoted),
     }).text;
   }
   // T10O — stray period after a quote that already closed on ?/!/… (`?"."`).
@@ -1232,8 +1280,13 @@ export function normalizeCommittedProse(prose: string, check: DraftCheck, packet
   return polishMentions(next, refs, check.state);
 }
 /** Drop already-told sentences (keep ≥2) and name full labels once. */
-export function finishCommittedProse(prose: string, check: DraftCheck, packet?: CompletedEventPacket): string {
-  return normalizeCommittedProse(prose, check, packet);
+export function finishCommittedProse(
+  prose: string,
+  check: DraftCheck,
+  packet?: CompletedEventPacket,
+  quotes: TypedQuote[] = []
+): string {
+  return normalizeCommittedProse(prose, check, packet, quotes);
 }
 /** Keep sentences that tell this turn's own move or the PC doing the chosen action. */
 export function thisTurnsEventCheck(

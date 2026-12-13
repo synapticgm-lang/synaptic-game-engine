@@ -93,7 +93,6 @@ import { isLastKillTalkPad, matchesLastKillName } from './combatAuthority';
 import { tagTriggerPads } from './tagTrigger';
 import { pinStoryChipInTop, rankChoices } from './choiceRanking';
 import { openingRiteIsOpen, pinOpeningRiteChip } from './openingRite';
-import { withRememberedThreatChip } from './placeThreats';
 import { isJourneyUnderway, withJourneyPads, withMarchWarnPads } from './travelJourney';
 import { ENGINE_COMBAT_CHIP } from './chipLegality';
 /** A fight move only the engine's live encounter can answer (same test as `chipProblem`). */
@@ -1322,12 +1321,6 @@ export function compileChoices(
     const named = keepNamedTalkChip(state, finalChoices, () => true);
     if (named !== finalChoices) notes.push('Named person talk chip');
     finalChoices = named;
-  }
-  // 29y — a threat remembered at this place keeps the fight chip on the card.
-  if (!engaged && !coverCombatLock) {
-    const withThreat = withRememberedThreatChip(state, finalChoices);
-    if (withThreat !== finalChoices) notes.push('Remembered threat: fight chip');
-    finalChoices = withThreat;
   }
   // T10AD / TT-C1 — sealed-beat graph replace + cooldown must not drop Say/Do free-input
   // into a Travel-only dead end while a present NPC was addressable (round 9g T7).

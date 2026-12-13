@@ -116,7 +116,8 @@ export function formatPerspectiveRule(pov: PcPov): string {
 
 /**
  * Lap 13 — the system prompt for a sentence repair: no story packet and no JSON schema, so the reply
- * is the rewritten sentence(s) only (client direct path and gm-turn `repair` mode).
+ * is the rewritten sentence(s) only (client direct path and gm-turn `repair` mode). The request names the
+ * reply's format: token lines for a sentence repair (D-94b), plain prose for the others.
  */
 export function sentenceRepairSystemPrompt(
   pc: { name?: string | null; gender?: string | null } | null | undefined,
@@ -124,7 +125,7 @@ export function sentenceRepairSystemPrompt(
 ): string {
   return [
     'You fix sentences in a story you wrote. Rewrite only the sentence(s) the request gives so they agree with the engine fact; they go back in the same place in the story.',
-    'Output only the rewritten sentence(s) as plain prose. No JSON, no tags, no headers, no notes, no other sentences.',
+    'Output only the rewritten sentence(s), in the format the request asks for. No tags, no headers, no notes, no other sentences.',
     '',
     formatPerspectiveRule(pcPov(pc, perspective)),
   ].join('\n');

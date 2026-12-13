@@ -240,13 +240,16 @@ function bareSchemaKeyQuotedValueLine(text: string): boolean {
 }
 
 /**
- * True when player-facing prose breaks the contract (tags or structured JSON leaked into the book).
+ * True when player-facing prose breaks the contract (tags, structured JSON, or a REF token not in the
+ * contract's one-sigil `@tN` form leaked into the book).
  * Does not rewrite or strip — reject only (no leak-strip; HISTORY H10).
  */
 export function proseBreaksWriterContract(prose: string): boolean {
   const text = prose ?? '';
   if (!text.trim()) return false;
   if (/<\/?[A-Za-z]/.test(text)) return true;
+  // `@@t2@@` is not the contract's token: the painter would read the inner `@t2` and print the outer marks.
+  if (/@@|@t\d+@/.test(text)) return true;
   for (const line of text.split(/\n/)) {
     const trimmed = line.replace(/^\s+/, '');
     // Diegetic LitRPG registrar line the UI already paints; not a writer tag.
