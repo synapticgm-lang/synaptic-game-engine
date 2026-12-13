@@ -17,6 +17,7 @@ import {
 import {
   type OpeningRiteEntry,
 } from './openingRiteTable';
+import { modeProfile } from './rules/modeProfile';
 import type { GameState, Quest } from './types';
 
 export {
@@ -336,13 +337,12 @@ export function applyOpeningRiteTurn(
   return { state: next, receipts: [] };
 }
 
-/** LitRPG-only rite (see file header) — always the LitRPG scene count from finalOptions. */
-const RITE_SCENE_SLOTS = 4;
 const isFreeInputPad = (c: string) => /^(?:say something|do something else)\b/i.test((c ?? '').trim());
 
 /**
  * Pin the accept chip first while the rite is open. Accept (and refuse, if pinned)
- * take scene slots: the scene list stays at 4, dropping the last (weakest) pads.
+ * take scene slots: the scene list stays at the mode's scene count (4 for LitRPG, where the rite runs),
+ * dropping the last (weakest) pads.
  * Free-input chips stay after the scene pads and do not count.
  */
 export function pinOpeningRiteChip(state: GameState, choices: string[]): string[] {
@@ -364,7 +364,7 @@ export function pinOpeningRiteChip(state: GameState, choices: string[]): string[
     if (r >= 0) list.splice(r, 1);
     list.splice(Math.min(at, list.length), 0, refuse);
   }
-  return [...list.slice(0, RITE_SCENE_SLOTS), ...free];
+  return [...list.slice(0, modeProfile(state.engineMode).sceneOptionCount), ...free];
 }
 
 /** Chip families that move the story (quest-profile preference after rite / story pin). */

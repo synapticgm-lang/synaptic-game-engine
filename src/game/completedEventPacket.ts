@@ -11,6 +11,7 @@ import { narratesPcInThirdPerson, pcPov, pcStorySubject, povExample } from './na
 import { cleanPlaceLabel, playerFacingLocation, proseRoomPlace, underwayHereLabel } from './locationName';
 import { isCrowdFillerToken, isSystemWindowLabel, realPresentPeople } from './chromeAuthority';
 import { selectRecentLogForContext } from './sceneContextTail';
+import { parsePlayerIntent, type IntentKind } from './intentParser';
 import { formatInfoSheet } from './infoSheet';
 import { buildFactSheet, formatFactSheetForWriter, inventoryGainedThisTurn, type FactSheet } from './factSheet';
 import { formatRefRecords, formatSceneBlock, matchesOpeningWords, mentionFromScene, recalledSaidLines } from './sceneBlock';
@@ -387,6 +388,61 @@ function lastPlayerAction(state: GameState, playerInput?: string): string {
 /** TT31 — a tabletop beat is a short table description: at most this many words (asked in the packet, cut on commit). */
 export const TABLETOP_BEAT_WORDS = 100;
 
+const TYPED_LINE_KIND = 'typed';
+const INTENT_KINDS: Record<IntentKind, true> = {
+  observe: true,
+  move: true,
+  talk: true,
+  attack: true,
+  use_item: true,
+  cast: true,
+  rest: true,
+  search: true,
+  flee: true,
+  refuse: true,
+  other: true,
+};
+
+function isIntentKind(raw: string): raw is IntentKind {
+  return Object.prototype.hasOwnProperty.call(INTENT_KINDS, raw);
+}
+
+/** D-100 — the verb for a typed-box line, from the engine's own intent kind (travel extras decide the move result). */
+function typedLineVerb(kind: IntentKind): EngineVerb {
+  switch (kind) {
+    case 'talk':
+    case 'refuse':
+      return 'spoke';
+    case 'observe':
+    case 'search':
+      return 'inspected';
+    case 'attack':
+      return 'attacked';
+    case 'flee':
+      return 'fled';
+    case 'rest':
+      return 'waited';
+    case 'use_item':
+    case 'cast':
+    case 'other':
+      return 'used';
+    case 'move':
+      return 'traveled';
+    default: {
+      const never: never = kind;
+      return never;
+    }
+  }
+}
+
+/**
+ * D-100 — the one id a free-typing-box line gets when it matches no committed chip: `typed:<IntentKind>` from the
+ * engine's own parsePlayerIntent. Clicks never come here, so a label-only button still fails missing-action-id.
+ */
+export function typedLineActionId(state: GameState, line: string): string {
+  return `${TYPED_LINE_KIND}:${parsePlayerIntent(line, state).kind}`;
+}
+
 /**
  * Brief 14 / 55 — map a legal engine action id to the closed EngineVerb union.
  * Unknown kinds are null (invalid), never a catch-all "acted".
@@ -403,7 +459,10 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
   // Brief 47 — typed action-id shapes from briefs 12/14 (person:/exit:/object:/quest-route:/origin:).
   if (kind === 'origin' || kind === 'pyoa' || kind === 'class' || kind === 'stat') return 'chose';
   if (kind === 'box') return 'used';
-  if (kind === 'bounty') return 'spoke';
+  if (kind === 'bounty' || kind === 'recruit' || kind === 'romance') return 'spoke';
+  if (kind === 'ending') return 'chose';
+  if (kind === 'pickup') return 'looted';
+  if (kind === TYPED_LINE_KIND) return isIntentKind(tail) ? typedLineVerb(tail) : null;
   if (kind === 'person' || kind === 'shop') {
     if (tail === 'talk' || tail === 'agenda' || tail === 'insight' || tail === 'press' || tail === 'trade') {
       return 'spoke';
@@ -913,6 +972,8 @@ export type PacketBuildExtras = {
   loot?: string[];
   /** Inventory before this turn's commits. Gains are derived; callers do not hand-write loot. */
   priorState?: GameState;
+  /** D-100 — the line came from the free-typing box (never a click): a line on no chip gets `typed:<IntentKind>`. */
+  typed?: boolean;
 };
 function liveEncounterHp(state: GameState): { current: number; max: number } | undefined {
   const enc = state.activeEncounter;
@@ -1493,8 +1554,10 @@ export function buildCompletedEventPacket(
   const riteOffer = openingRiteWriterOffer(state);
   state = stateForRiteWriter(state);
   const action = lastPlayerAction(state, playerInput);
-  const actionId = resolveActionIdFromState(state, action) ?? undefined;
-  const verb = resolveVerbFromState(state, action);
+  const chipId = resolveActionIdFromState(state, action);
+  const typedId = !chipId && extras?.typed && action.trim() ? typedLineActionId(state, action) : null;
+  const actionId = chipId ?? typedId ?? undefined;
+  const verb = typedId ? verbFromActionId(typedId) : resolveVerbFromState(state, action);
   const target = extractTarget(action, state);
   // A fight this turn's own mechanics ended (fled, or the killing blow) has no live foe to bind.
   const encounterEndedThisTurn = !!extras?.priorState?.activeEncounter && !state.activeEncounter;

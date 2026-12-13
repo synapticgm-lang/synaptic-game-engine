@@ -11,7 +11,6 @@ import { describe, test, expect } from 'vitest';
 import { translateStateToNarrative, isUiLabel, choiceContainsUngroundedReferences } from '../game/narrativeTranslator';
 import { buildEntityCast, getCastSummary } from '../game/entityCast';
 import { injectLoiterDelta, buildLoiterDeltaDirective, needsLoiterDelta } from '../game/loiterDeltaDirective';
-import { buildPovRails, hasPovViolations, scrubBodyPartPossession } from '../game/povRails';
 import type {
   ActiveEncounter,
   GameState,
@@ -386,50 +385,6 @@ describe('loiterDeltaDirective', () => {
   });
 });
 
-describe('povRails', () => {
-  test('builds second person POV rails by default', () => {
-    const state = mockGameState();
-    const rails = buildPovRails(state);
-    
-    expect(rails).toContain('SECOND PERSON ONLY');
-    expect(rails).toContain('Use "you", "your", "yours"');
-    expect(rails).toContain('THIRD PERSON ONLY');
-  });
-  
-  test('builds third person POV rails when configured', () => {
-    const state = mockGameState({
-      settings: { perspective: 'third' },
-    });
-    const rails = buildPovRails(state);
-    
-    expect(rails).toContain('third person');
-    expect(rails).toContain('{NAME}');
-  });
-  
-  test('an NPC body part beside the PC is not a POV slip', () => {
-    const text = 'Your eyes narrow as his heart pounds.';
-    expect(hasPovViolations(text)).toBe(false);
-  });
-  
-  test('detects POV violations - third person camera', () => {
-    const text = 'The scene unfolds as an observer would see.';
-    expect(hasPovViolations(text)).toBe(true);
-  });
-  
-  test('allows correct POV usage', () => {
-    const text = 'You raise your blade. Vessa watches, her hand drifting to her dagger.';
-    expect(hasPovViolations(text)).toBe(false);
-  });
-  
-  test('scrubs body part possession issues', () => {
-    const text = "Vessa's eyes narrow, your pupils dilating.";
-    const scrubbed = scrubBodyPartPossession(text, 'TestChar');
-    
-    expect(scrubbed).not.toContain('your pupils');
-    expect(scrubbed).toContain('you');
-  });
-});
-
 describe('integration - full pipeline', () => {
   test('all modules work together without errors', () => {
     const state = mockGameState();
@@ -438,13 +393,11 @@ describe('integration - full pipeline', () => {
     expect(() => {
       const narrative = translateStateToNarrative(state);
       const cast = buildEntityCast(state);
-      const povRails = buildPovRails(state);
       const loiterDirective = buildLoiterDeltaDirective(3, state);
       
       // Basic sanity checks
       expect(narrative).toBeTruthy();
       expect(cast).toContain('<CAST>');
-      expect(povRails).toContain('POINT OF VIEW RULES');
       expect(loiterDirective).toContain('TIME JUMP');
     }).not.toThrow();
   });

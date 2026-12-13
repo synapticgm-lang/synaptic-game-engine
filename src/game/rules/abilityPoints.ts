@@ -13,6 +13,9 @@ import { ABILITY_KEYS, abilityMod, classDef, finalScores } from '../tabletop/cha
 import { hidesPart } from '../systemHousing';
 import { classIdOf, classOfferChips, quickStartClass } from './characterClass';
 import { rewardBoxChips } from './achievements';
+import { recruitChips } from './companions';
+import { romanceChips, rpgEndingChips } from '../storyRpgProgress';
+import { pickupChips } from '../looseItems';
 
 export const ABILITY_SCORE_CAP = 20;
 /** Free stat points a LitRPG character with no sheet earns per level-up. */
@@ -227,15 +230,27 @@ export interface SystemPrompt {
   chips: string[];
 }
 
-/**
- * The System prompt row as typed chips (D-99): the class offer first, then waiting stat points, then reward boxes.
- * The committed offered pad carries these beside the scene chips, so a click on one resolves to its id.
- */
-export function systemPromptChips(state: GameState): { label: string; actionId: string; kind: string }[] {
+/** The System prompt row as typed chips (D-99): the class offer first, then waiting stat points, then reward boxes. */
+function systemRowChips(state: GameState): { label: string; actionId: string; kind: string }[] {
   const cls = classOfferChips(state);
   if (cls.length) return cls;
   const stats = statPointChips(state);
   return stats.length ? stats : rewardBoxChips(state);
+}
+
+/**
+ * Every row chip outside the scene pad as typed chips: the System row (D-99), then the recruit, romance, ending and
+ * floor pick-up rows (D-100). The committed offered pad carries these beside the scene chips, so a click on one
+ * resolves to its id. Romance chips ride whatever the setting; the row and the settle check it.
+ */
+export function systemPromptChips(state: GameState): { label: string; actionId: string; kind: string }[] {
+  return [
+    ...systemRowChips(state),
+    ...recruitChips(state),
+    ...romanceChips(state, true),
+    ...rpgEndingChips(state),
+    ...pickupChips(state),
+  ];
 }
 
 /** The one System prompt row above the chips: the class offer first, then waiting stat points, then reward boxes. */

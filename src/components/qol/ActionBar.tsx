@@ -85,6 +85,9 @@ export function ActionBar({ state, busy, onAction, engineMode, hidden = false }:
     pageOwnsAlone
   );
 
+  // D-99 / D-100: System, recruit, romance and ending rows send the committed chip's typed id.
+  const sendRowChip = (label: string) => onAction((state.offeredPad?.chips ?? []).find((c) => c.label === label)?.actionId || label);
+
   const handleFatesPick = () => {
     const label = pickFateChoice(fatePickPool(
       actions,
@@ -110,7 +113,7 @@ export function ActionBar({ state, busy, onAction, engineMode, hidden = false }:
         <ChipRow testId="contact-row" heading="Another way through — someone here could see to it (it costs their goodwill)" chips={contacts} tone="border-teal-500/40 text-teal-100" busy={busy} onAction={onAction} />
       )}
       {romance && (
-        <ChipRow testId="romance-row" heading="Someone close to you" chips={romance} tone="border-rose-500/40 text-rose-100" busy={busy} onAction={onAction} />
+        <ChipRow testId="romance-row" heading="Someone close to you" chips={romance} tone="border-rose-500/40 text-rose-100" busy={busy} onAction={sendRowChip} />
       )}
       {(party || recruits.length > 0) && (
         <div className="sgm-info-panel rounded-lg border border-emerald-500/40 bg-slate-950/90 px-3 py-2" data-testid="party-row">
@@ -121,7 +124,7 @@ export function ActionBar({ state, busy, onAction, engineMode, hidden = false }:
                 <button
                   key={label}
                   disabled={busy}
-                  onClick={() => onAction(label)}
+                  onClick={() => sendRowChip(label)}
                   className="sgm-choice-btn flex min-h-[40px] w-full items-center rounded-lg border border-emerald-500/50 bg-slate-900/90 px-3 py-1.5 text-left text-xs font-medium text-emerald-100 transition-all hover:bg-emerald-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-[32px] sm:w-auto sm:rounded-full sm:px-2.5"
                 >
                   {label}
@@ -136,7 +139,7 @@ export function ActionBar({ state, busy, onAction, engineMode, hidden = false }:
           <div className="mb-1.5 text-[11px] font-medium text-amber-200">Your main quest is done. Keep playing, or end the story.</div>
           <button
             disabled={busy}
-            onClick={() => onAction(endingChip)}
+            onClick={() => sendRowChip(endingChip)}
             className="sgm-choice-btn flex min-h-[40px] w-full items-center rounded-lg border border-amber-500/50 bg-slate-900/90 px-3 py-1.5 text-left text-xs font-medium text-amber-100 transition-all hover:bg-amber-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-[32px] sm:w-auto sm:rounded-full sm:px-2.5"
           >
             {endingChip}
@@ -151,7 +154,7 @@ export function ActionBar({ state, busy, onAction, engineMode, hidden = false }:
               <button
                 key={label}
                 disabled={busy}
-                onClick={() => onAction((state.offeredPad?.chips ?? []).find((c) => c.label === label)?.actionId || label)}
+                onClick={() => sendRowChip(label)}
                 className="sgm-choice-btn flex min-h-[40px] w-full items-center rounded-lg border border-sky-500/50 bg-slate-900/90 px-3 py-1.5 text-left text-xs font-medium text-sky-100 transition-all hover:bg-sky-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-[32px] sm:w-auto sm:rounded-full sm:px-2.5"
               >
                 {label}

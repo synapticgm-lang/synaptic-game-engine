@@ -855,11 +855,18 @@ function saveHabit(actionText: string, gmResponseText: string) {
   }
 }
 
+/** D-100 — a failure page keeps the typed-box source of its act, so Try again resends it as typed. */
+function keepTypedSource<T extends { state: GameState }>(page: T, typed: boolean): T {
+  const retry = page.state.pendingWriterRetry;
+  return typed && retry ? { ...page, state: { ...page.state, pendingWriterRetry: { ...retry, typed: true } } } : page;
+}
+
 /**
  * Live play turn. useGame sendAction is a thin caller that builds the host and calls this.
  * No behaviour change vs the former inline sendAction body.
+ * `typed` is true only for a line from the free-typing box (D-100); clicks leave it false.
  */
-export async function resolveTurn(host: LiveTurnHost, input: string): Promise<void> {
+export async function resolveTurn(host: LiveTurnHost, input: string, typed = false): Promise<void> {
   const {
     stateRef,
     setState,
@@ -1166,6 +1173,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
     // Brief 06 — Try again after a story writer miss re-sends the same act once (no hidden retry).
     if (retryClick && current.pendingWriterRetry?.act) {
       const { act, pad } = current.pendingWriterRetry;
+      typed = current.pendingWriterRetry.typed === true;
       const cleared: GameState = {
         ...current,
         ...(pad ? { offeredPad: pad, choices: pad.choices } : {}),
@@ -1482,6 +1490,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
       if (turnInFlightRef.current) setTurnPhase('resolving');
     }, 900);
     lastInputRef.current = input;
+    if (host.lastInputTypedRef) host.lastInputTypedRef.current = typed;
     setLastInput(input);
     const lastGmText = lastGmForGround;
     saveHabit(sanitizedInput, lastGmText);
@@ -2030,6 +2039,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string): Promise<vo
         travel: travelOutcome(travelCommit, hereBeforeMove, liveCurrent),
         reader: readerFlags(settingsRef.current),
         priorState: priorStateForGear,
+        typed,
       });
       liveCurrent = preparedEvent.state;
       stateRef.current = liveCurrent;
@@ -2226,10 +2236,10 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
             detail: invariant.detail ?? null,
           });
           refundSpentTextTurn();
-          const page = buildFailedStorytellerPage(stateAtTurnStart, {
+          const page = keepTypedSource(buildFailedStorytellerPage(stateAtTurnStart, {
             pendingAct: sanitizedInput,
             message: PACKET_INVARIANT_RETRY_MESSAGE,
-          });
+          }), typed);
           stateRef.current = page.state;
           setState(page.state);
           void persist(page.state);
@@ -3033,7 +3043,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
           turn: stateAtTurnStart.turn,
         });
         refundSpentTextTurn();
-        const page = buildFailedStorytellerPage(stateAtTurnStart, { pendingAct: sanitizedInput });
+        const page = keepTypedSource(buildFailedStorytellerPage(stateAtTurnStart, { pendingAct: sanitizedInput }), typed);
         stateRef.current = page.state;
         setState(page.state);
         void persist(page.state);
@@ -4314,6 +4324,8 @@ type HeadlessTurnOpts = {
   dryRun?: boolean;
   /** Optional live-opening writer override (tests / live-drive). */
   liveOpeningWriter?: import('./liveOpening').LiveOpeningWriter;
+  /** D-100 — the input came from the free-typing box (never a click). */
+  typed?: boolean;
 };
 
 function applyStateUpdate(
@@ -4523,6 +4535,6 @@ export async function resolveTurnHeadless(
       : 'free',
   );
   const host = createHeadlessTurnHost(state, settings, opts);
-  await resolveTurn(host, input);
+  await resolveTurn(host, input, !!opts?.typed);
   return host.stateRef.current ?? state;
 }

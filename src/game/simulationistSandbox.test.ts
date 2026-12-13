@@ -6,7 +6,7 @@ import { CURRENT_SAVE_REPAIR_REVISION } from './dungeonMobLedger';
 import { assembleEnginePads, inventsPresenceOnEmptyScene } from './choicePipeline';
 import { applyPathDensity, classifyPath } from './stanceDensity';
 import { formatFluidProseRailsForPrompt } from './fluidProseRails';
-import { buildSystemPrompt } from './masterPrompt';
+import { buildMasterPrompt } from './masterPrompt';
 import type { GameState } from './types';
 
 function baseState(overrides: Partial<GameState> = {}): GameState {
@@ -133,17 +133,17 @@ describe('Engine Mode DNA', () => {
     expect(formatFluidProseRailsForPrompt('pyoa')).toMatch(/gamebook narrator/i);
   });
 
-  it('buildSystemPrompt injects mode DNA for each engine (no CHOICE_TIER rules)', () => {
+  it('buildMasterPrompt injects mode DNA for each engine (no CHOICE_TIER rules)', () => {
     const settings = createDefaultSettings();
     for (const mode of ['litrpg', 'dnd', 'rpg', 'pyoa'] as const) {
-      const prompt = buildSystemPrompt(createInitialState('DNA', mode), settings, []);
+      const prompt = buildMasterPrompt(createInitialState('DNA', mode), settings, []);
       expect(prompt).toMatch(/ENGINE MODE DNA/);
       expect(prompt).toMatch(/OPTIONS BY LEGAL ACTION ID/);
       expect(prompt).not.toMatch(/4-TIER CHOICE PIPELINE/);
     }
-    expect(buildSystemPrompt(createInitialState('A', 'litrpg'), settings, [])).toMatch(/Impartial physics/);
-    expect(buildSystemPrompt(createInitialState('B', 'dnd'), settings, [])).toMatch(/Fail forward/);
-    expect(buildSystemPrompt(createInitialState('C', 'rpg'), settings, [])).toMatch(/Moral leverage/);
-    expect(buildSystemPrompt(createInitialState('D', 'pyoa'), settings, [])).toMatch(/Inventory gating/);
+    expect(buildMasterPrompt(createInitialState('A', 'litrpg'), settings, [])).toMatch(/Impartial physics/);
+    expect(buildMasterPrompt(createInitialState('B', 'dnd'), settings, [])).toMatch(/Fail forward/);
+    expect(buildMasterPrompt(createInitialState('C', 'rpg'), settings, [])).toMatch(/Moral leverage/);
+    expect(buildMasterPrompt(createInitialState('D', 'pyoa'), settings, [])).toMatch(/Inventory gating/);
   });
 });

@@ -138,9 +138,24 @@ export function parkInventoryOnNode(state: GameState, itemId: string, label: str
 }
 
 const PICKUP_RE = /^pick\s+up\s+(.+)$/i;
+const PICKUP_ID = 'pickup:';
 
+/** The floor bar's items as typed chips (D-100, `pickup:<item id>`). */
+export function pickupChips(state: GameState): { label: string; actionId: string; kind: 'pickup' }[] {
+  const dungeon = state.activeDungeon;
+  if (!isExplorableDungeon(dungeon)) return [];
+  return (currentDungeonNode(dungeon)?.hidden?.looseItems ?? []).map((l) => ({
+    label: `Pick up ${l.label}`,
+    actionId: `${PICKUP_ID}${l.id}`,
+    kind: 'pickup' as const,
+  }));
+}
+
+/** The loose item this line picks up: the item id from a `pickup:` chip id, or the label from "Pick up X". */
 export function parseLooseItemPickup(actionText: string): string | null {
-  const m = actionText.trim().match(PICKUP_RE);
+  const t = actionText.trim();
+  if (t.startsWith(PICKUP_ID)) return t.slice(PICKUP_ID.length) || null;
+  const m = t.match(PICKUP_RE);
   return m?.[1]?.trim() ?? null;
 }
 

@@ -112,7 +112,8 @@ interface Props {
   comicReadingDirection?: ComicReadingDirection;
   imagesGenerating?: number;
   canRewind: boolean;
-  onSend: (input: string) => void;
+  /** `typed` is true only for a line from the free-typing box (D-100); clicks leave it unset. */
+  onSend: (input: string, typed?: boolean) => void;
   onDismissPendingRepair?: () => void;
   onToggleRolls: () => void;
   onRetry: () => void;
@@ -300,7 +301,7 @@ export function CenterPanel({ state, busy, turnPhase = 'idle', streamingReveal =
     if (isPyoaChipsOnly) return;
     if (!input.trim()) return;
     // q75r: never silently no-op on busy/pendingTurn — sendAction toasts / restores with feedback.
-    onSend(input);
+    onSend(input, true);
     setInput('');
   };
 
@@ -544,7 +545,8 @@ export function CenterPanel({ state, busy, turnPhase = 'idle', streamingReveal =
             <RepairBanner
               pending={state.pendingRepair}
               busy={busy}
-              onPick={onSend}
+              // D-100: a pick that clarifies the player's own typed line resends that line as typed.
+              onPick={(opt) => onSend(opt, (state.pendingRepair?.situation as string | undefined) !== 'unsupported')}
               onDismiss={onDismissPendingRepair}
             />
           )}

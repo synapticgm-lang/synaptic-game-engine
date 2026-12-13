@@ -508,6 +508,7 @@ export function useGame() {
   const [retryStatus, setRetryStatus] = useState<string | null>(null);
   const [lastInput, setLastInput] = useState('');
   const lastInputRef = useRef('');
+  const lastInputTypedRef = useRef(false);
   const [restoreDraft, setRestoreDraft] = useState<string | null>(null);
   const [currentImages, setCurrentImages] = useState<string[]>([]);
   const [showSettings, setShowSettings] = useState(false);
@@ -1669,7 +1670,8 @@ export function useGame() {
     void persist(next);
     if (choice === 'finish') setShowNewGame(true);
   });
-  const sendAction = useCallbackRef(async (input: string) => {
+  /** `typed` is true only for a line from the free-typing box (D-100). */
+  const sendAction = useCallbackRef(async (input: string, typed = false) => {
     const host: LiveTurnHost = {
       stateRef,
       setState,
@@ -1682,6 +1684,7 @@ export function useGame() {
       turnAbortRef,
       snapshotRef,
       lastInputRef,
+      lastInputTypedRef,
       phaseTimersRef,
       postCommitTurnEffectsRef,
       comicModeRef,
@@ -1716,7 +1719,7 @@ export function useGame() {
       paintLiveOpeningPage,
       extractChoicesFromText,
     };
-    await resolveTurn(host, input);
+    await resolveTurn(host, input, typed);
   });
   const acceptPendingTurn = useCallbackRef(() => {
     const previous = stateRef.current;
@@ -2998,7 +3001,7 @@ export function useGame() {
     restoreDraft,
     clearRestoreDraft: () => setRestoreDraft(null),
     lastSavedTurn,
-    retryAction: () => { if (lastInput.trim()) sendAction(lastInput); },
+    retryAction: () => { if (lastInput.trim()) sendAction(lastInput, lastInputTypedRef.current); },
     retryPanelImage,
     retryMemorableImage,
     acceptBeautyOffer,
