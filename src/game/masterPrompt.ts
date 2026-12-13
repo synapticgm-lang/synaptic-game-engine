@@ -661,8 +661,5 @@ export function buildWriterRequest(
   };
 }
 
-// Re-export for compatibility
-export { buildMasterPrompt as buildSystemPrompt };
-
 // Re-export context prompt builder from original systemPrompt.ts
 export { buildContextPrompt };

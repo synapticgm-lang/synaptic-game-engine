@@ -21,7 +21,7 @@ import {
 } from './beatContract';
 import { buildContextPrompt } from './systemPrompt';
 import { buildCompletedEventPacket } from './completedEventPacket';
-import { buildSystemPrompt } from './masterPrompt';
+import { buildMasterPrompt } from './masterPrompt';
 import { formatCraftSnapshotLines } from './craftBookCompiler';
 import { createDefaultSettings } from './defaults';
 import {
@@ -211,8 +211,8 @@ describe('Batch 02z — slim writer packet', () => {
       },
     });
     const settings = createDefaultSettings();
-    const live = buildSystemPrompt(state, settings, []);
-    const kid = buildSystemPrompt(state, { ...settings, contentMode: 'kid' }, []);
+    const live = buildMasterPrompt(state, settings, []);
+    const kid = buildMasterPrompt(state, { ...settings, contentMode: 'kid' }, []);
     for (const text of [live, kid]) {
       expect(text).not.toMatch(/GROUND TRUTH CHARACTER/);
       expect(text).not.toMatch(/Equipped Gear:/);
