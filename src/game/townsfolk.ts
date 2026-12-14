@@ -19,6 +19,7 @@ import { nameWords, pickPersonName } from './personNames';
 import { ensureNpcAgenda } from './npcMemory';
 import { applyCompanionOwnActions } from './companionAgency';
 import { peopleHere } from './chipLegality';
+import { isExplorableDungeon } from './placeAuthority';
 
 /** How many generated people a place can hold. Tuning, not a measured balance pass. A camp, inn, or town keeps at least one person; a cell or road may be empty. */
 export const PLACE_POPULATION: Record<SheetPlace, { min: number; max: number }> = {
@@ -78,7 +79,7 @@ export function seedTownsfolkHere(state: GameState): GameState {
   );
   const count = populationFor(place, rng);
   // A dungeon's rooms hold its foes and loot, not townsfolk. An empty roll adds nobody.
-  if (state.activeDungeon || count === 0) return { ...state, townsfolkPlaces: [...done, key] };
+  if (isExplorableDungeon(state.activeDungeon) || count === 0) return { ...state, townsfolkPlaces: [...done, key] };
   const taken = takenNames(state);
   const people: NpcMemory[] = [];
   for (let i = 0; i < count; i++) {

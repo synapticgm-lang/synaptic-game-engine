@@ -5,9 +5,17 @@
  * from the repair's Engine fact, which was this turn's ENGINE RESULT: every open quest step at the spot, ticked
  * by the Wait as a find. The red replays the recorded T1-T4 bodies on the live path.
  * Brief 84 P4: a quest that opens on the Wait turn may add open steps; only a step open before the Wait must stay open.
+ * Brief 107b (D-108): two Reach into the pocket turns at Cathedral Close come before the recorded T4 Wait.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { baseSettings, installNodeShims, LITRPG_56000_82, newLitrpg56000, playRecorded } from './rpg56001Walk83v';
+import {
+  baseSettings,
+  installNodeShims,
+  LITRPG_56000_82,
+  LITRPG_56000_82_POCKET_TWICE,
+  newLitrpg56000,
+  playRecorded,
+} from './rpg56001Walk83v';
 import { writerQueue } from './writerQueue';
 
 vi.mock('../../game/aiService', async (orig) => (await import('./writerQueue')).mockAiService(await orig()));
@@ -22,7 +30,12 @@ const openSteps = (state: Awaited<ReturnType<typeof playRecorded>>) =>
 describe('brief 83 N3 — a Wait finds no quest step', () => {
   it('must-fail-first: 82 all-mode LitRPG T4 Wait carries no quest step as its engine result and ticks none', async () => {
     let state = newLitrpg56000();
-    state = await playRecorded(state, baseSettings(), [LITRPG_56000_82.t1, LITRPG_56000_82.t2, LITRPG_56000_82.t3]);
+    state = await playRecorded(state, baseSettings(), [
+      LITRPG_56000_82.t1,
+      LITRPG_56000_82.t2,
+      LITRPG_56000_82.t3,
+      ...LITRPG_56000_82_POCKET_TWICE,
+    ]);
     expect(state.currentLocation, 'fixture setup: T3 did not reach Cathedral Close').toBe('Cathedral Close');
     const before = openSteps(state);
     const stepText = (state.quests ?? []).flatMap((q) => (q.objectives ?? []).filter((o) => !o.completed).map((o) => o.description.trim()));

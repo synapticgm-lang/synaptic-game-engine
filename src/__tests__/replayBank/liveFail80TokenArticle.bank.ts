@@ -4,6 +4,8 @@
  * "Jax's boots found @t3 as they turned away from @t1" (t3 here place "the back streets") painted as
  * "Jax's boots found back streets". The possessive three words back belongs to "boots", not to the token,
  * but the renderer read it as the token's determiner and dropped the display's own article.
+ * Brief 107b (D-108): the recorded T4 Wait at Cathedral Close is not offered on arrival now that a townsperson
+ * is there; T4 is Reach into the pocket, which also ticks no quest step, never rolls and does not move.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createDefaultSettings } from '../../game/defaults';
@@ -89,7 +91,7 @@ describe('brief 80 fault F — a painted place keeps its display article', () =>
     await pick((id) => id === 'exit:sp-hub-cathedral-close:travel');
     await pick((id) => id === 'INTENT_STATUS');
     await pick((id) => id === 'journey:onward');
-    await pick((id) => id === 'INTENT_WAIT');
+    await pick((id) => id === 'INTENT_STATUS');
     writerQueue.text = T5_BODY;
     writerQueue.recordedPacket = T5_PACKET;
     await pick((id) => id === 'exit:sp-hub-contract-hall:travel');

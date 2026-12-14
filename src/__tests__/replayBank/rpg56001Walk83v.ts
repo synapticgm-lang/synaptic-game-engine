@@ -194,3 +194,20 @@ export const LITRPG_56000_82: Record<'t1' | 't2' | 't3' | 't4', RecordedTurn> = 
     repair: 'Jax got their bearings in this ruin — what still stood, which way out, what the pocket showed.',
   },
 };
+
+const POCKET_AT_CLOSE: RecordedTurn = {
+  pick: (s) => {
+    const hit = (s.offeredPad?.chips ?? []).find((c) => c.actionId === 'INTENT_STATUS');
+    if (!hit) throw new Error(`fixture setup: no INTENT_STATUS on pad ${JSON.stringify(s.offeredPad?.chips ?? [])}`);
+    return hit.label;
+  },
+  packet: '',
+  body: '',
+};
+
+/**
+ * Brief 107b (D-108): Cathedral Close now has a townsperson whose Talk chip takes Wait's slot on arrival. Two
+ * Reach into the pocket turns (no quest step, no roll, no move; double's default reply) between the recorded T3
+ * and T4 bring Wait back, so the recorded T4 Wait still plays at Cathedral Close.
+ */
+export const LITRPG_56000_82_POCKET_TWICE: RecordedTurn[] = [POCKET_AT_CLOSE, POCKET_AT_CLOSE];

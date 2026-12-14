@@ -4,6 +4,8 @@
  * Close, Walk on, Look around (tutorial ends at level 2), then `INTENT_STATUS` (Reach into the pocket)
  * silently set `classId` (null -> fighter). John's decision (2 Dec): the class is settled once at creation.
  * Picks are found by typed action id on the committed pad, never by label text.
+ * Brief 107b (D-108): Cathedral Close now has a townsperson whose Talk chip takes Look around's slot on
+ * arrival, so the walk Searches there instead; Search ticks quest steps and ends the tutorial the same way.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createDefaultSettings } from '../../game/defaults';
@@ -77,7 +79,7 @@ describe('brief 79 fault A — class is not a side effect of a status pick', () 
     };
     await pick((id) => id === 'exit:sp-hub-cathedral-close:travel');
     await pick((id) => id === 'journey:onward');
-    await pick((id) => id === 'INTENT_LOOK_AROUND');
+    await pick((id) => id === 'object:place:Cathedral Close:search');
     expect(tutorialEnded(state), 'fixture setup: tutorial over before the status pick').toBe(true);
     const before = classIdOf(state.character);
     await pick((id) => id === 'INTENT_STATUS');

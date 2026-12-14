@@ -5,6 +5,8 @@
  * T6 Search had spent a 0.25 h slice of the 0.5 h leg; the pocket pick spent the second slice, finished
  * the leg and moved the PC to Contract Hall before the packet check. T2 made the same pick on the same
  * kind of road (no slice spent yet) and passed. Picks are found by typed action id on the committed pad.
+ * Brief 107b (D-108): the recorded T4 Wait at Cathedral Close is not offered on arrival now that a townsperson
+ * is there; T4 is Reach into the pocket, which also ticks no quest step, never rolls and does not move.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createDefaultSettings } from '../../game/defaults';
@@ -78,7 +80,7 @@ describe('brief 80 fault A — a status pick on the road stays on the road', () 
     await pick((id) => id === 'exit:sp-hub-cathedral-close:travel');
     await pick((id) => id === 'INTENT_STATUS');
     await pick((id) => id === 'journey:onward');
-    await pick((id) => id === 'INTENT_WAIT');
+    await pick((id) => id === 'INTENT_STATUS');
     await pick((id) => id === 'exit:sp-hub-contract-hall:travel');
     await pick((id) => id === `object:place:${UNDERWAY_HERE}:search`);
     await pick((id) => id === 'INTENT_LOOK_AROUND');

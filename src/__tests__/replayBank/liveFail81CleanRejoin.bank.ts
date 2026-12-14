@@ -88,13 +88,13 @@ const LIT_T9_REPAIR = 'Jax held their ground along the gutter.\nBehind it the Ca
 /**
  * 56017's own T1–T8 picks diverge from the recorded pads on the double at T2, so the recorded T9 body is played
  * at the same journey state (HERE "the back streets", Cathedral Close behind, Contract Hall ahead) reached by
- * 56000's recorded picks (liveFail80TokenArticle).
+ * 56000's recorded picks (liveFail80TokenArticle; since brief 107b, Reach into the pocket at Cathedral Close).
  */
 const LIT_56000_PICKS: Array<(id: string) => boolean> = [
   (id) => id === 'exit:sp-hub-cathedral-close:travel',
   (id) => id === 'INTENT_STATUS',
   (id) => id === 'journey:onward',
-  (id) => id === 'INTENT_WAIT',
+  (id) => id === 'INTENT_STATUS',
   (id) => id === 'exit:sp-hub-contract-hall:travel',
 ];
 

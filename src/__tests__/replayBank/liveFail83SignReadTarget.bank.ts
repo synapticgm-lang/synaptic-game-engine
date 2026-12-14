@@ -5,9 +5,17 @@
  * The red reads the committed T4 bar (`commitOfferedTurn` via `resolveTurnHeadless`) from the recorded bodies.
  * Brief 84 P5: after P4 the T4 Wait ticks no step, so the bar no longer shows the sign read; the hub quests
  * committed that turn still carry `-sign` routes, which the second case reads.
+ * Brief 107b (D-108): two Reach into the pocket turns at Cathedral Close come before the recorded T4 Wait.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { baseSettings, installNodeShims, LITRPG_56000_82, newLitrpg56000, playRecorded } from './rpg56001Walk83v';
+import {
+  baseSettings,
+  installNodeShims,
+  LITRPG_56000_82,
+  LITRPG_56000_82_POCKET_TWICE,
+  newLitrpg56000,
+  playRecorded,
+} from './rpg56001Walk83v';
 
 vi.mock('../../game/aiService', async (orig) => (await import('./writerQueue')).mockAiService(await orig()));
 
@@ -19,6 +27,7 @@ describe('brief 83 N4 — no chip reads a sign the scene does not have', () => {
       LITRPG_56000_82.t1,
       LITRPG_56000_82.t2,
       LITRPG_56000_82.t3,
+      ...LITRPG_56000_82_POCKET_TWICE,
       LITRPG_56000_82.t4,
     ]);
     expect(state.currentLocation, 'fixture setup: T4 is not at Cathedral Close').toBe('Cathedral Close');
@@ -33,6 +42,7 @@ describe('brief 83 N4 — no chip reads a sign the scene does not have', () => {
       LITRPG_56000_82.t1,
       LITRPG_56000_82.t2,
       LITRPG_56000_82.t3,
+      ...LITRPG_56000_82_POCKET_TWICE,
       LITRPG_56000_82.t4,
     ]);
     const routes = (state.quests ?? [])
