@@ -498,10 +498,7 @@ export function buildLocalAreaMap(
   const rawHere = place.replace(/\s+/g, ' ').trim();
   const extras = uniqueNames(landmarks.filter((n) => n.toLowerCase() !== rawHere.toLowerCase()));
   const rawLabel = usableStreetLabel(rawHere) ? rawHere : extras[0] || 'Local streets';
-  const essayHere =
-    rawLabel.length > 28
-    || /\balone in\b|\boff the\b|\bsomewhere\b|\bburnt husk\b|\bhalf-collapsed\b/i.test(rawLabel);
-  const here = essayHere ? shortBuildingTitle(rawLabel) : rawLabel;
+  const here = localAreaTitle(rawLabel);
   const names = uniqueNames([
     here,
     ...extras.filter(
@@ -549,6 +546,23 @@ export function buildLocalAreaMap(
   };
 }
 
+function localAreaTitle(label: string): string {
+  const essay =
+    label.length > 28
+    || /\balone in\b|\boff the\b|\bsomewhere\b|\bburnt husk\b|\bhalf-collapsed\b/i.test(label);
+  return essay ? shortBuildingTitle(label) : label;
+}
+
+/**
+ * A usable HERE names another place than this street map. HERE is the map's place when it is the title, the
+ * title HERE would get, or "title — pin" after a pin move.
+ */
+function streetMapIsElsewhere(dungeon: ActiveDungeonState, here: string): boolean {
+  if (!usableStreetLabel(here) || !usableStreetLabel(dungeon.dungeonName)) return false;
+  const title = dungeon.dungeonName.toLowerCase();
+  return ![here, dungeonTitle(here), localAreaTitle(here)].some((name) => name.toLowerCase() === title);
+}
+
 /** Heuristic: named buildings that can open a seeded micro-dungeon. */
 export function lookLikeEntrance(name: string): boolean {
   return /\b(store|shop|mart|tesco|ruins?|warehouse|bunker|basement|mall|station|garage|tower|facility|lab|clinic|hospital|school|church|temple|cave|dungeon|complex|depot|yard|factory|plant)\b/i.test(
@@ -556,13 +570,17 @@ export function lookLikeEntrance(name: string): boolean {
   );
 }
 
-/** Drop dummy Cover/Side street nodes and junk titles (Every Mind, First Blood) from a saved street map. */
+/**
+ * Drop dummy Cover/Side street nodes and junk titles (Every Mind, First Blood) from a saved street map.
+ * A usable HERE naming another place gets that place's own map.
+ */
 export function presentLocalAreaMap(
   dungeon: ActiveDungeonState,
   fallbackPlace?: string
 ): ActiveDungeonState {
   if (!isStreetMap(dungeon)) return dungeon;
   const fallbackRaw = (fallbackPlace ?? '').replace(/\s+/g, ' ').trim();
+  if (streetMapIsElsewhere(dungeon, fallbackRaw)) return buildLocalAreaMap(fallbackRaw, [], dungeon.parentCoordinates);
   const fallback = usableStreetLabel(fallbackRaw)
     ? fallbackRaw
     : usableStreetLabel(dungeon.dungeonName)
@@ -1922,9 +1940,10 @@ export function resolvePlayAreaMap(
     if (drawn && (existing.siteName ?? existing.dungeonName) === here) return existing;
     return opts?.underground ? opts.underground(here) : (existing ?? null);
   }
+  const street = existing && isStreetMap(existing) && !streetMapIsElsewhere(existing, here) ? existing : null;
   if (opts?.allowInterior === false) {
-    if (existing && isStreetMap(existing)) {
-      next = presentLocalAreaMap(existing, here || existing.dungeonName);
+    if (street) {
+      next = presentLocalAreaMap(street, here || street.dungeonName);
       for (const named of landmarks) next = addLandmarkToLocalMap(next, named);
     } else if (here || existing) {
       next = buildLocalAreaMap(
@@ -1961,8 +1980,8 @@ export function resolvePlayAreaMap(
         };
       }
     }
-  } else if (existing && isStreetMap(existing)) {
-    next = presentLocalAreaMap(existing, here || existing.dungeonName);
+  } else if (street) {
+    next = presentLocalAreaMap(street, here || street.dungeonName);
     for (const named of landmarks) next = addLandmarkToLocalMap(next, named);
     // Fog hub pins until visited (keep here + prior non-hub visits + visited hubs).
     if (opts?.visitedLandmarkNames) {
