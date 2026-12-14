@@ -16,6 +16,7 @@ import { normalizeLedgerEntry } from './npcMemoryLedger';
 import { setPlayPhase } from './playPhase';
 import { applyPresenceFacts, withMemoryPresentFlag } from './presentAuthority';
 import { repairCampaignStoryName } from './storySave';
+import { isRoadLabel } from './travelJourney';
 
 export type SaveRepairSeverity = 'cosmetic' | 'semantic';
 
@@ -235,6 +236,15 @@ export function applySaveRepair(state: GameState): SaveRepairResult {
       state: named,
       dirty: true,
       notes: [...result.notes, 'campaign storyName encoding/date repaired'],
+    };
+  }
+  const circling = result.state.circling;
+  if (circling?.openingPlace && isRoadLabel(circling.openingPlace)) {
+    result = {
+      ...result,
+      state: { ...result.state, circling: { ...circling, openingPlace: undefined } },
+      dirty: true,
+      notes: [...result.notes, 'road label cleared from the opening place'],
     };
   }
   const errors = applyErrorRepairs(result.state);

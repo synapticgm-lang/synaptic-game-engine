@@ -19,7 +19,7 @@ import type { CirclingMemory, GameState, QuestObjective } from './types';
 import { hubsForBibleId, matchHub, outdoorHubTravelChoices, questTravelSite } from './outdoorHubs';
 import { isMetNpc, presentNpcRecords } from './npcRecords';
 import { engineAllowsCombat } from './beatContract';
-import { isRoadLabel } from './travelJourney';
+import { isRoadLabel, isTripHere } from './travelJourney';
 import { giverIsHere, isTalkStageObjective, talkStageGiver } from './questGiver';
 import { hallTopicAlreadyAnswered } from './openingEstablishment';
 import { modeProfile } from './rules/modeProfile';
@@ -427,6 +427,10 @@ export function recordCirclingTurn(state: GameState, playerInput: string, receip
     fillerOfferSceneKey = undefined;
     fillerOfferCounts = {};
   }
+  // Where the run began: the opening card's place, else HERE at the start of the first recorded turn; never a road.
+  const cardPlace = (state.openingEstablishment?.card?.place ?? '').replace(/\s+/g, ' ').trim();
+  const startHere = !mem.lastLocation && lastHere && !isTripHere(before ?? state, lastHere) ? lastHere : undefined;
+  const openingPlace = mem.openingPlace || (cardPlace && !isRoadLabel(cardPlace) ? cardPlace : startHere);
   return {
     ...state,
     circling: {
@@ -443,7 +447,7 @@ export function recordCirclingTurn(state: GameState, playerInput: string, receip
       movedTurn: moved || legMoved ? state.turn ?? 0 : mem.movedTurn,
       lastLeg: leg,
       shortReturnTurn: turnedBack ? state.turn ?? 0 : moved ? undefined : mem.shortReturnTurn,
-      openingPlace: mem.openingPlace ?? (state.circling ? undefined : here || undefined),
+      openingPlace,
       lastDeadActResult: progressed ? undefined : (deadKey || mem.lastDeadActResult),
       fillerBlockSceneKey: undefined,
       fillerBlockedFamilies: [],
