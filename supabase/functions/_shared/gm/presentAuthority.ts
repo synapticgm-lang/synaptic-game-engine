@@ -48,14 +48,16 @@ function nameKey(n: string): string {
   return (n ?? '').trim().toLowerCase();
 }
 
+/** Every word of the shorter name is a whole word of the longer ("Torin" / "Captain Torin"; not "Essa" / "Nessa"). */
 function samePerson(a: string, b: string): boolean {
   const x = nameKey(a);
   const y = nameKey(b);
   if (!x || !y) return false;
   if (x === y) return true;
-  const x0 = x.split(/\s+/)[0] ?? '';
-  const y0 = y.split(/\s+/)[0] ?? '';
-  return (!!x0 && (y.includes(x0) || x.includes(y0))) || (!!y0 && x.includes(y0));
+  const xs = x.split(/\s+/);
+  const ys = y.split(/\s+/);
+  const [short, long] = xs.length <= ys.length ? [xs, ys] : [ys, xs];
+  return short.every((w) => long.includes(w));
 }
 
 function memoryMatchesRef(m: NpcMemory, ref: string): boolean {
