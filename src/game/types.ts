@@ -586,6 +586,8 @@ export interface Quest {
   openLeads?: string[];
   /** Provenance for Simple Why? (bible seed, story beat, System notice). */
   provenance?: string;
+  /** Brief 103 — Quest Library blueprint this quest was built from (an NPC offer or problem cue). */
+  blueprintId?: string;
   // Pack 12 Urgency Tracking
   urgency?: QuestUrgency;
   deadline?: number;  // turn number for urgent reminder
@@ -2244,6 +2246,27 @@ export interface NpcMemory {
   speechRegister?: string;
   /** OPT-3 — agenda engine steps advanced (pressure clock); 0 = initial. */
   agendaStep?: number;
+  /** Brief 103 — this person's quest offer or raised problem (one at a time; questOffers.ts owns it). */
+  cue?: QuestCue;
+  /** Brief 103 — visits this person already rolled an unprompted offer / a talk cue on, and problem tags already raised. */
+  offerRolls?: { ambient?: string; talk?: string; raised?: string[] };
+}
+/**
+ * Brief 103 — an unprompted offer (ambient) or a problem raised in conversation (talk), bound to real places.
+ * flavour: raised but nothing could bind (no offer); offered: the chip is up this visit; quiet: the scene ended.
+ */
+export interface QuestCue {
+  source: 'ambient' | 'talk';
+  blueprintId: string;
+  tag?: string;
+  turn: number;
+  /** currentVisitKey of the scene visit it was raised on. */
+  visit: string;
+  state: 'flavour' | 'offered' | 'accepted' | 'quiet';
+  /** Where the quest is given (HERE's record name) and where its target sits; bound at offer time. */
+  place?: string;
+  targetPlace?: string;
+  questId?: string;
 }
 /**
  * Doran and Parberry 2011 motivation classes (quest structure). Bound target lives on NpcGoal.target.

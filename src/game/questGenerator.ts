@@ -29,6 +29,7 @@ import { replayPreFeature } from './replaySeam';
 import { hubsForBibleId, matchHub } from './outdoorHubs';
 import type { WriterQuestProposal, WriterQuestStrategy } from './writerContract';
 import { QUEST_STRATEGIES } from './writerContract';
+import { questBlueprint } from '../data/quests/questLibrary';
 
 /** Open-quest floor (default 1). Not a turn timer — hub jobs ignore this. */
 export const QUEST_FLOOR = 1;
@@ -131,6 +132,10 @@ type SideQuestSeed = {
   motivation: DoranMotivation;
   topic: string;
   questId: string;
+  /** Brief 103 — Quest Library blueprint (title, provenance); strategy comes from its engineStrategy. */
+  blueprintId?: string;
+  /** Brief 103 — where the bound target sits (the middle step; a delivery's end). Defaults to `place`. */
+  targetPlace?: string;
 };
 
 function hookForStrategy(strategy: QuestStrategyId): LazyGmHookRow {
@@ -162,7 +167,9 @@ function generateSideQuest(state: GameState, seed: SideQuestSeed): {
       }
     }
   }
-  const target = strategy === 'deliver' ? deliverDest : place;
+  const target = strategy === 'deliver' ? seed.targetPlace ?? deliverDest : place;
+  const away = strategy === 'deliver' ? place : seed.targetPlace ?? place;
+  const blueprint = seed.blueprintId ? questBlueprint(seed.blueprintId) : undefined;
 
   let hookText = '';
   let foe = 'foe';
@@ -224,6 +231,11 @@ function generateSideQuest(state: GameState, seed: SideQuestSeed): {
       provenance = `OPT-2m RPG personal favour; strategy ${strategy}; Datasworn (${DATASWORN_CREDIT}); trouble "${trouble.text}"; turning point "${turning.text}"; standing stake → ${faction}`;
     }
   }
+  if (blueprint) {
+    name = blueprint.title;
+    hookText = blueprint.title;
+    provenance = `${provenance}; Quest Library ${blueprint.id}`;
+  }
 
   const routeSets: QuestRoute[][] = [];
   const objectLabels =
@@ -234,7 +246,7 @@ function generateSideQuest(state: GameState, seed: SideQuestSeed): {
         : strategy === 'recover'
           ? (['the missing goods', 'the cache trail', 'the recovered goods'] as const)
           : (['the rumor', 'the signs', 'the proof'] as const);
-  const placeForStep = [place, place, strategy === 'deliver' ? target : place];
+  const placeForStep = [place, away, strategy === 'deliver' ? target : place];
   for (let s = 0; s < 3; s++) {
     const pid = `${questId}-s${s + 1}`;
     const placeFor = placeForStep[s]!;
@@ -277,7 +289,7 @@ function generateSideQuest(state: GameState, seed: SideQuestSeed): {
         ? [`Learn where the ${foe} threatens ${place}`, `Confront the ${foe}`, `Report back to ${giver}`]
         : strategy === 'recover'
           ? [`Ask ${giver} what was taken`, `Track the cache past the ${foe}`, `Return the goods to ${giver}`]
-          : [`Hear ${giver}'s concern (${concern})`, `Study the signs at ${place}`, `Bring proof to ${giver}`];
+          : [`Hear ${giver}'s concern (${concern})`, `Study the signs at ${away}`, `Bring proof to ${giver}`];
 
   const objectives: QuestObjective[] = [];
   for (let s = 0; s < 3; s++) {
@@ -307,6 +319,7 @@ function generateSideQuest(state: GameState, seed: SideQuestSeed): {
     objectives,
     rewards,
     provenance,
+    ...(blueprint ? { blueprintId: blueprint.id } : {}),
     whatNext: objectives[0]?.description,
   };
 
@@ -328,6 +341,27 @@ function generateSideQuest(state: GameState, seed: SideQuestSeed): {
     quest,
     notes,
   };
+}
+
+/** Brief 103 — a Quest Library blueprint built for one giver at bound places; the step shape is its engineStrategy's. */
+export function generateLibraryQuest(
+  state: GameState,
+  seed: { blueprintId: string; giver: string; place: string; targetPlace: string; questId: string; motivation?: DoranMotivation },
+): { state: GameState; quest: Quest | null; notes: string[] } {
+  const blueprint = questBlueprint(seed.blueprintId);
+  if (!blueprint || !QUEST_STRATEGIES.includes(blueprint.engineStrategy as QuestStrategyId)) {
+    return { state, quest: null, notes: [`library quest skipped: no strategy for ${seed.blueprintId}`] };
+  }
+  return generateSideQuest(state, {
+    strategy: blueprint.engineStrategy as QuestStrategyId,
+    place: seed.place,
+    targetPlace: seed.targetPlace,
+    giver: seed.giver,
+    motivation: seed.motivation ?? 'Knowledge',
+    topic: '',
+    questId: seed.questId,
+    blueprintId: blueprint.id,
+  });
 }
 
 function pickPatron(state: GameState): NpcMemory | null {
@@ -407,6 +441,11 @@ export function offerHubSideJobs(state: GameState): {
   return { state: next, quests: added, notes };
 }
 
+/** An open quest is active and in the player's journal (a hidden quest is not open). */
+export function isOpenQuest(q: Quest): boolean {
+  return q.status === 'active' && q.revealed !== false;
+}
+
 /**
  * Patron fill when the journal has no open quest yet (non-hub). No turn spacing.
  * Hubs use offerHubSideJobs instead (several side jobs, main never pushed).
@@ -427,12 +466,7 @@ export function ensureQuestFloor(state: GameState): {
     return { state: live, quest: hubOut.quests[0] ?? null, notes };
   }
 
-  let open = 0;
-  const quests = live.quests ?? [];
-  for (let i = 0; i < quests.length; i++) {
-    const q = quests[i]!;
-    if (q.status === 'active' && q.revealed !== false) open++;
-  }
+  const open = (live.quests ?? []).filter(isOpenQuest).length;
   if (open >= QUEST_FLOOR) return { state: live, quest: null, notes };
 
   const patron = pickPatron(live);

@@ -566,6 +566,7 @@ import {
 import {
   resolveShopChip,
 } from './shopChips';
+import { applyQuestOfferTurn } from './questOffers';
 import {
   grantLevelSkills,
 } from './skillGates';
@@ -1990,6 +1991,11 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         liveCurrent = shopTurn.state;
         pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...shopTurn.receipts];
       }
+      const questOfferTurn = dyingTurn ? null : applyQuestOfferTurn(liveCurrent, sanitizedInput);
+      if (questOfferTurn) {
+        liveCurrent = questOfferTurn.state;
+        pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...questOfferTurn.receipts];
+      }
       if (inspirationTurn) {
         pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...inspirationTurn.receipts];
       }
@@ -2023,6 +2029,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         ...storyTurn.receipts,
         ...(tabletopTurn.facts ?? []),
         ...(shopTurn?.facts ?? []),
+        ...(questOfferTurn?.receipts ?? []),
         ...nudge.receipts,
         ...(travelCommit ? travelEngineLines(travelCommit) : []),
         ...(spine.engineResult ? [spine.engineResult] : []),
@@ -2036,6 +2043,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         xp: arcXp,
         engineResult: engineFact,
         readerStepResults: readerStepResults.length ? readerStepResults : undefined,
+        questCues: questOfferTurn?.cues,
         travel: travelOutcome(travelCommit, hereBeforeMove, liveCurrent),
         reader: readerFlags(settingsRef.current),
         priorState: priorStateForGear,

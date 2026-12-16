@@ -272,6 +272,8 @@ export interface CompletedEventPacket {
    * Claims and system text stay off this list.
    */
   readerStepResults?: Array<{ tried: string; done: boolean; reason: string }>;
+  /** Brief 103 — a problem a person raised or work they offered this turn; voiced, never declared a quest. */
+  questCues?: string[];
   exitNames?: string[];
   /** 29y — did the state move this turn: the story narrates only the move the engine committed. */
   movement?: string;
@@ -459,7 +461,7 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
   // Brief 47 — typed action-id shapes from briefs 12/14 (person:/exit:/object:/quest-route:/origin:).
   if (kind === 'origin' || kind === 'pyoa' || kind === 'class' || kind === 'stat') return 'chose';
   if (kind === 'box') return 'used';
-  if (kind === 'bounty' || kind === 'recruit' || kind === 'romance') return 'spoke';
+  if (kind === 'bounty' || kind === 'recruit' || kind === 'romance' || kind === 'quest-offer') return 'spoke';
   if (kind === 'ending') return 'chose';
   if (kind === 'pickup') return 'looted';
   if (kind === TYPED_LINE_KIND) return isIntentKind(tail) ? typedLineVerb(tail) : null;
@@ -962,6 +964,8 @@ export type PacketBuildExtras = {
   engineResult?: string;
   /** M2 — ordered reader step outcomes for FactSheet beat lines. */
   readerStepResults?: Array<{ tried: string; done: boolean; reason: string }>;
+  /** Brief 103 — this turn's raised problems and offers (`questOffers.applyQuestOfferTurn`). */
+  questCues?: string[];
   /** The travel engine's commit this turn: the only source of 'arrived' / 'set out' and the other travel results. */
   travel?: {
     arrived: boolean;
@@ -1709,6 +1713,7 @@ export function buildCompletedEventPacket(
     ledgerRead: ledgerRead || undefined,
     engineResult: withRoadMeetingEvent(state, extras?.engineResult) || undefined,
     readerStepResults: extras?.readerStepResults?.length ? extras.readerStepResults : undefined,
+    questCues: extras?.questCues?.length ? extras.questCues : undefined,
     movement,
     destinationRef,
   };
@@ -1747,6 +1752,7 @@ export function handedWriterText(state: GameState, packet: Partial<CompletedEven
     ...engineLines,
     packet.movement ?? '',
     ...(packet.ledgerChanges ?? []),
+    ...(packet.questCues ?? []).map((cue) => `QUEST CUE: ${cue}`),
     player ? `PLAYER: ${player}` : '',
     ...(packet.allowlist ?? []),
   ].filter(Boolean).join('\n');
@@ -2049,6 +2055,10 @@ export function formatWriterFacingEvent(
   if (packet.gates?.length) lines.push(`LOCKS:\n${packet.gates.join('\n')}`);
   if (packet.cardWant) lines.push(`What they want (their own reason; the answer says it in their words): ${packet.cardWant}`);
   if (packet.cardOffer) lines.push(`What they offer (still open; the player has not taken it): ${packet.cardOffer}`);
+  // Brief 103 — a problem raised or work offered; the "Offer to help" chip is the only way it becomes a quest.
+  for (const cue of packet.questCues ?? []) {
+    lines.push(`QUEST CUE (engine fact; they say this in their own words; never declare a quest, reward or completion): ${cue}`);
+  }
   if (packet.playerPronounRail) lines.push(packet.playerPronounRail);
   if (packet.pcNameClash) lines.push(packet.pcNameClash);
   if (packet.establishedOpeningScene) lines.push(packet.establishedOpeningScene);

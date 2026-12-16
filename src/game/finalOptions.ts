@@ -41,6 +41,7 @@ import { openingOfferChips } from './openingEstablishment';
 import { spinePadChips } from './pyoaSpine';
 import { tagTriggerChips } from './tagTrigger';
 import { rememberedThreatChips } from './placeThreats';
+import { questOfferChips } from './questOffers';
 import { dyingPadChips } from './tabletop/combatChips';
 import { isDying } from './tabletop/roundFight';
 
@@ -393,6 +394,24 @@ export function finalSceneOptionChips(
         }
       }
       if (replaceAt >= 0) out[replaceAt] = wayOut;
+    }
+  }
+
+  // D-105: a pending "Offer to help" takes the lowest-ranked slot that is not pinned, a Talk or the only way out.
+  const offer = questOfferChips(state)[0];
+  if (offer && !seen.has(offer.label.toLowerCase())) {
+    if (out.length < n) {
+      out.push(offer);
+    } else {
+      const movingWaysOut = out.filter(isMovingWayOut).length;
+      for (let i = out.length - 1; i >= 0; i--) {
+        const c = out[i]!;
+        if (reserved.has(c) || pinnedLabels.has(c.label.toLowerCase())) continue;
+        if (c.slotCategory === 'talk' || isPresentPersonTalk(c)) continue;
+        if (movingWaysOut <= 1 && isMovingWayOut(c)) continue;
+        out[i] = offer;
+        break;
+      }
     }
   }
 
