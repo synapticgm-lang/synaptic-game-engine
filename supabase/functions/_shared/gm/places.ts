@@ -168,16 +168,9 @@ export function resolvePlace(
 
 /** Closed places are not travel exits until an event reopens them. */
 export function isPlaceOpenForExit(state: GameState, placeName: string): boolean {
-  const want = (placeName ?? '').trim().toLowerCase();
+  const want = (placeName ?? '').trim();
   if (!want) return false;
-  const places = state.places ?? [];
-  for (let i = 0; i < places.length; i++) {
-    const p = places[i]!;
-    const n = (p.name ?? '').trim().toLowerCase();
-    if (n === want || (p.id ?? '').toLowerCase() === want) {
-      return p.arcStatus !== 'closed';
-    }
-  }
-  return true;
+  const p = resolvePlace(state.places, want);
+  return !p || (!p.closed && p.arcStatus !== 'closed');
 }
 

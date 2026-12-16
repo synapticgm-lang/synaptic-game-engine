@@ -148,3 +148,35 @@ describe('queue g1 review — typed travel keeps the closed-place rule; one card
     expect(checked).toEqual(expected);
   }, 120_000);
 });
+
+describe('queue g2 review — the closed-place rule reads the record, its closed flag and its aliases', () => {
+  beforeAll(() => installNodeShims());
+
+  it('must-fail-first: typed travel does not enter an Undercroft sealed by its closed flag', async () => {
+    const { state } = await atCathedralClose();
+    const sealed = {
+      ...state,
+      places: (state.places ?? []).map((p) => (p.name === 'Cathedral Undercroft' ? { ...p, closed: true } : p)),
+    };
+    const moved = await resolveTurnHeadless(sealed, settings(), 'Travel toward Cathedral Undercroft', { dryRun: false, typed: true });
+    expect(moved.currentLocation).toBe('Cathedral Close');
+    expect(moved.journey?.to ?? null).not.toBe('Cathedral Undercroft');
+  }, 120_000);
+
+  it("must-fail-first: typed travel does not enter a closed Undercroft named by one of its record's aliases", async () => {
+    const { state } = await atCathedralClose();
+    const alias = 'Old Crypt Stair';
+    const aliased = {
+      ...state,
+      places: (state.places ?? []).map((p) => {
+        if (p.name === 'Cathedral Undercroft') return { ...p, aliases: [...(p.aliases ?? []), alias], arcStatus: 'closed' as const };
+        if (p.name === 'Cathedral Close') return { ...p, exits: (p.exits ?? []).map((e) => (e === 'Cathedral Undercroft' ? alias : e)) };
+        return p;
+      }),
+    };
+    expect(aliased.places.find((p) => p.name === 'Cathedral Close')?.exits).toContain(alias);
+    const moved = await resolveTurnHeadless(aliased, settings(), `Travel toward ${alias}`, { dryRun: false, typed: true });
+    expect(moved.currentLocation).toBe('Cathedral Close');
+    expect(moved.journey ?? null).toBeNull();
+  }, 120_000);
+});
