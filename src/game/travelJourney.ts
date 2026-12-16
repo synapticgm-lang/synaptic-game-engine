@@ -77,6 +77,7 @@ import { deriveTabletopSheet } from './tabletop/characterBuild';
 import { blockWithinXp, statBlockForEncounter } from './rules/srdMonsters';
 import { encounterXpBudget, foesWithinBudget } from './xpRules';
 import {
+  hasWholeHubPhrase,
   hubsForBibleId,
   isLeaveSceneAction,
   matchHub,
@@ -100,7 +101,7 @@ import { resolveActionIdFromState, verbFromActionId } from './completedEventPack
 import { resolveCampRob } from './lockAttempt';
 import { recordPersonSeen, tag } from './timeline';
 import { isLockablePcName } from './pcNameAuthority';
-import { isSpeechOrProtest } from './intentParser';
+import { isSpeechOrProtest, parsePlayerIntent } from './intentParser';
 import { inferIntent, PlayerIntent } from './intentEnums';
 import { convertWriterCueFact, hasWriterCueChrome, plainFromWriterCueSentence } from './writerCueLines';
 import { isBookForbiddenLedgerLine, ledgerLineToBookProse } from './ledgerToProse';
@@ -2344,6 +2345,16 @@ function storyPlaceTravelDest(state: GameState, input: string, here: string): st
   return hit.name;
 }
 
+/** A typed move that names exactly one of HERE's recorded exits, whatever verb phrase it uses (D-113). */
+function typedExitNamed(state: GameState, input: string, here: string): string | null {
+  if (parsePlayerIntent(input, state).kind !== 'move') return null;
+  const named = (resolvePlace(state.places, here)?.exits ?? []).filter((e) => {
+    const rec = resolvePlace(state.places, e);
+    return [e, ...(rec?.aliases ?? [])].some((n) => hasWholeHubPhrase(input, n));
+  });
+  return named.length === 1 ? named[0]!.trim() : null;
+}
+
 /** Leaving a mapped place heads to another mapped place, never back into the room you came out of. */
 function leaveDestination(state: GameState, here: string): string | null {
   // s82 Root C — the road (or this trip's HERE words) is never a place to leave for.
@@ -2784,10 +2795,15 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
       : state;
   const clickId = parseTravelActionId(input);
   const idDest = clickId?.kind === 'to' ? clickId.dest : null;
-  const hub = idDest ? matchHub(hubsForBibleId(nestFixed.campaignBibleId), idDest) : typedHub(input, nestFixed.campaignBibleId);
+  const hubs = hubsForBibleId(nestFixed.campaignBibleId);
+  const typed = idDest ? null : typedHub(input, nestFixed.campaignBibleId);
+  const namedExit = !idDest && !typed && here && !parkedOnRoad ? typedExitNamed(nestFixed, input, here) : null;
+  const hub = idDest ? matchHub(hubs, idDest) : typed ?? (namedExit ? matchHub(hubs, namedExit) : null);
   // FORDCAMP sibling — hubless story-place exits (Village Moot from Overgrown Station) are on the
   // place record, not the hub bank. Resolve them before within-place spots so Travel toward X moves.
-  const placeDest = !hub && !idDest && here ? storyPlaceTravelDest(nestFixed, input, here) : null;
+  const placeDest = !hub && !idDest && here
+    ? storyPlaceTravelDest(nestFixed, input, here) ?? namedExit
+    : null;
   // OPEN9 — typed dest label even when storyPlaceTravelDest nulls same-place (so already-here answers).
   const typedDestLabel =
     idDest

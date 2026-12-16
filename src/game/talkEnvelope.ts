@@ -20,6 +20,7 @@ import {
 import { shouldUseSilentMudTurn } from './freeMudPresentation';
 import { resolveLitRpgFolkStamp } from '@/data/quests/litrpgMainSpines';
 import { authoredTopicForState } from './manusTopicBanks';
+import { isOpeningCastSpeaker } from './spokenAnswer';
 
 export type ResponsePath = 'A' | 'B' | 'C' | 'D' | 'E';
 export type WriterOutcome = 'accepted' | 'retry' | 'fallback';
@@ -80,11 +81,12 @@ export function legalAddresseeFact(state: GameState, playerInput: string): strin
     state,
   });
   if (hallTalkAsksWho(playerInput)) return clip(quote, 180);
+  const topic = authoredTopicForState(state, who, playerInput);
+  if (who && !isOpeningCastSpeaker(state, who)) return clip(topic, 180);
   if (hallTalkAsksWant(playerInput)) {
     return clip([shortCardWant(state), shortCardOffer(state)].filter(Boolean).join(' '), 180);
   }
   if (hallTalkAsksRefuse(playerInput)) return clip(shortCardCost(state), 180);
-  const topic = authoredTopicForState(state, who, playerInput);
   return clip([shortCardWant(state), shortCardOffer(state)].filter(Boolean).join(' ') || topic || quote, 180);
 }
 

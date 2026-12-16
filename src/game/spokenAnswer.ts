@@ -77,6 +77,14 @@ const sameSpeaker = (a: string, b: string) => {
   return false;
 };
 
+/** The opening card's want, offer and cost belong to its own cast only (D-112). */
+export function isOpeningCastSpeaker(state: GameState, label: string): boolean {
+  return (
+    openingCastNames(state).some((n) => sameSpeaker(n, label))
+    || sameSpeaker(openingCastLabel(state), label)
+  );
+}
+
 function speakersHere(state: GameState): Speaker[] {
   // T10AA — same universe as turnCheck/peopleHere (road companions in sceneFacts.present
   // + presentNpcRecords). Prefer records when known; never drop a present walker because
@@ -487,10 +495,7 @@ function spokenExchangeLine(
     }
   }
 
-  const cast = openingCastNames(state);
-  const isCast =
-    cast.some((n) => sameSpeaker(n, speaker.label)) ||
-    sameSpeaker(openingCastLabel(state), speaker.label);
+  const isCast = isOpeningCastSpeaker(state, speaker.label);
   const want = isCast ? shortCardWant(state).replace(/\s+/g, ' ').trim() : '';
   if (want && !speakerAlreadyTold(state, speaker, want)) return quotedReply(speaker, want);
 
