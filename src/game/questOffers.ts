@@ -1,7 +1,8 @@
 /**
  * Brief 103 — Quest Library offers: most people never offer work unprompted (D-104), a giver sometimes does
  * (D-103), and anyone with a role pool may raise a problem on the first Talk of a visit (D-106). An offer is one
- * "Offer to help" chip in the exact pad (D-105); only the click builds the quest. Seeded, replay-stable.
+ * "Offer to help" chip in the exact pad (D-105); its quest is built and validated when offered, and only the click
+ * puts it in the journal (D-117). Seeded, replay-stable.
  *
  * Slots bind by structure, never by words: the giver slot is the person; a slot with no placement or `@here`
  * is HERE's record; `@nearby-place` is one of HERE's recorded open exits. Any other placement cannot bind,
@@ -16,16 +17,16 @@ import {
   type QuestBlueprint,
 } from '../data/quests/questLibrary';
 import { QUEST_OFFER_CLASSES, type NpcOfferClass } from '../data/quests/questOfferClasses';
-import { resolveOfferedChipFromState, verbFromActionId } from './completedEventPacket';
+import { isPersonTalkActionId, resolveOfferedChipFromState } from './completedEventPacket';
 import { currentVisitKey } from './npcMemory';
 import { presentNpcRecords, resolveNpcRecord } from './npcRecords';
 import { resolvePlace, isPlaceOpenForExit } from './places';
-import { generateLibraryQuest, isOpenQuest } from './questGenerator';
+import { commitGeneratedQuest, generateLibraryQuest, isOpenQuest } from './questGenerator';
 import { hasOpenAsk, isGiverName } from './questGiver';
 import { replayPreFeature } from './replaySeam';
 import { createHashRng, type Rng } from './seededRng';
 import { questListHidden } from './systemHousing';
-import type { GameState, NpcMemory, PlaceRecord, QuestCue } from './types';
+import type { GameState, NpcMemory, PlaceRecord, Quest, QuestCue } from './types';
 
 /** D-103 — the pack gives these only as sentences; this is their one numeric source. */
 export const AMBIENT_OFFER_MODIFIERS = {
@@ -187,16 +188,17 @@ function buildFor(state: GameState, person: NpcMemory, bp: QuestBlueprint, bindi
   });
 }
 
-/** The first candidate that binds and builds a valid quest, with its binding. */
+/** The first candidate that binds and builds a valid quest, with that quest (D-117: built once, here). */
 function firstBound(
   state: GameState,
   person: NpcMemory,
   candidates: QuestBlueprint[],
   visit: string,
-): { bp: QuestBlueprint; binding: Binding } | null {
+): { bp: QuestBlueprint; quest: Quest } | null {
   for (const bp of candidates) {
     const binding = bindBlueprint(state, bp, createHashRng(state.seed, person.npcId, visit, bp.id, 'bind'));
-    if (binding && buildFor(state, person, bp, binding, state.turn ?? 0).quest) return { bp, binding };
+    const quest = binding ? buildFor(state, person, bp, binding, state.turn ?? 0).quest : null;
+    if (quest) return { bp, quest };
   }
   return null;
 }
@@ -264,7 +266,7 @@ function rollTalkCue(state: GameState, person: NpcMemory, visit: string): CueLin
     turn: state.turn ?? 0,
     visit,
     state: offer ? 'offered' : 'flavour',
-    ...(offer ? { place: offer.binding.place, targetPlace: offer.binding.targetPlace } : {}),
+    ...(offer ? { quest: offer.quest } : {}),
   };
   next = withCue(next, person.npcId, (m) => ({ ...m, cue, offerRolls: { ...m.offerRolls, raised: [...raised, tag] } }));
   return { state: next, cues: [`${person.npcName} raised a problem: ${cueMatter(cue, ranked[0]!)}`] };
@@ -295,8 +297,7 @@ function rollAmbientOffers(state: GameState, visit: string): CueLines {
       turn: state.turn ?? 0,
       visit,
       state: 'offered',
-      place: offer.binding.place,
-      targetPlace: offer.binding.targetPlace,
+      quest: offer.quest,
     };
     next = withCue(next, person.npcId, (m) => ({ ...m, cue }));
     cues.push(`${person.npcName} has work to offer: ${cueMatter(cue, offer.bp)}`);
@@ -310,7 +311,7 @@ function quietEarlierVisits(state: GameState, visit: string): GameState {
   if (!(state.npcMemories ?? []).some(stale)) return state;
   return {
     ...state,
-    npcMemories: (state.npcMemories ?? []).map((m) => (stale(m) ? { ...m, cue: { ...m.cue!, state: 'quiet' as const } } : m)),
+    npcMemories: (state.npcMemories ?? []).map((m) => (stale(m) ? { ...m, cue: { ...m.cue!, state: 'quiet' as const, quest: undefined } } : m)),
   };
 }
 
@@ -332,17 +333,17 @@ function acceptOffer(state: GameState, actionId: string, visit: string): { state
   const person = id ? (state.npcMemories ?? []).find((m) => m.npcId === id.npcId) : undefined;
   const cue = person?.cue;
   const bp = id ? questBlueprint(id.blueprintId) : undefined;
-  if (!person || !cue || !bp || cue.state !== 'offered' || cue.visit !== visit || cue.blueprintId !== bp.id) {
+  if (!person || !cue?.quest || !bp || cue.state !== 'offered' || cue.visit !== visit || cue.blueprintId !== bp.id) {
     return { state, receipts: [], cues: [] };
   }
-  const here = state.currentLocation ?? '';
-  const built = buildFor(state, person, bp, { place: cue.place ?? here, targetPlace: cue.targetPlace ?? cue.place ?? here }, state.turn ?? 0);
-  if (!built.quest) return { state, receipts: [], cues: [] };
-  const questId = built.quest.id;
-  const next = withCue(built.state, person.npcId, (m) => ({ ...m, cue: { ...cue, state: 'accepted', questId } }));
+  const turn = state.turn ?? 0;
+  const quest: Quest = { ...cue.quest, revealedTurn: turn, activatedTurn: turn };
+  const taken: QuestCue = { ...cue, state: 'accepted', questId: quest.id };
+  delete taken.quest;
+  const next = withCue(commitGeneratedQuest(state, quest), person.npcId, (m) => ({ ...m, cue: taken }));
   return {
     state: next,
-    receipts: questListHidden(state.systemHousing) ? [] : [`Quest: ${built.quest.name} (for ${person.npcName})`],
+    receipts: questListHidden(state.systemHousing) ? [] : [`Quest: ${quest.name} (for ${person.npcName})`],
     cues: [`${person.npcName} took your offer of help with: ${cueMatter(cue, bp)}`],
   };
 }
@@ -359,7 +360,7 @@ export function questOfferChips(state: GameState): Array<{
   const out: ReturnType<typeof questOfferChips> = [];
   for (const m of presentNpcRecords(state)) {
     const cue = (state.npcMemories ?? []).find((r) => r.npcId === m.npcId)?.cue;
-    if (cue?.state !== 'offered' || cue.visit !== visit) continue;
+    if (cue?.state !== 'offered' || cue.visit !== visit || !cue.quest) continue;
     out.push({
       label: `Offer to help ${m.npcName}`,
       actionId: `${OFFER_PREFIX}${m.npcId}:${cue.blueprintId}`,
@@ -394,7 +395,7 @@ export function applyQuestOfferTurn(
     cues.push(...accepted.cues);
   }
   next = quietEarlierVisits(next, visit);
-  const spokenTo = actionId.startsWith('person:') && verbFromActionId(actionId) === 'spoke' && chip?.entityId?.startsWith('npc:')
+  const spokenTo = isPersonTalkActionId(actionId) && chip?.entityId?.startsWith('npc:')
     ? resolveNpcRecord(next, chip.entityId.slice(4))
     : undefined;
   if (spokenTo) {

@@ -2263,9 +2263,9 @@ export interface QuestCue {
   /** currentVisitKey of the scene visit it was raised on. */
   visit: string;
   state: 'flavour' | 'offered' | 'accepted' | 'quiet';
-  /** Where the quest is given (HERE's record name) and where its target sits; bound at offer time. */
-  place?: string;
-  targetPlace?: string;
+  /** The quest built and validated at offer time; accepting commits exactly this quest (D-117). */
+  quest?: Quest;
+  /** Set on accept; the quest then lives only in `GameState.quests`. */
   questId?: string;
 }
 /**

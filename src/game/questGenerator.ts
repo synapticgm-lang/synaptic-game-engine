@@ -329,17 +329,16 @@ function generateSideQuest(state: GameState, seed: SideQuestSeed): {
     return { state, quest: null, notes };
   }
 
-  const nextQuests = (state.quests ?? []).slice();
-  nextQuests.push(quest);
   notes.push(`quest generated: ${quest.id}`);
+  return { state: commitGeneratedQuest(state, quest), quest, notes };
+}
+
+/** Puts a quest the generator built into the journal (a library offer commits the quest it built at offer time). */
+export function commitGeneratedQuest(state: GameState, quest: Quest): GameState {
   return {
-    state: {
-      ...state,
-      quests: nextQuests,
-      questGen: { lastTurn: turn, unboundLog: state.questGen?.unboundLog ?? [] },
-    },
-    quest,
-    notes,
+    ...state,
+    quests: [...(state.quests ?? []), quest],
+    questGen: { lastTurn: state.turn ?? 0, unboundLog: state.questGen?.unboundLog ?? [] },
   };
 }
 

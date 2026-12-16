@@ -445,6 +445,12 @@ export function typedLineActionId(state: GameState, line: string): string {
   return `${TYPED_LINE_KIND}:${parsePlayerIntent(line, state).kind}`;
 }
 
+/** A person's Talk chip (`person:<id>:talk`); their Ask-about, Read and Press chips are other person actions. */
+export function isPersonTalkActionId(actionId: string | null | undefined): boolean {
+  const id = actionId ?? '';
+  return id.startsWith('person:') && id.endsWith(':talk');
+}
+
 /**
  * Brief 14 / 55 — map a legal engine action id to the closed EngineVerb union.
  * Unknown kinds are null (invalid), never a catch-all "acted".

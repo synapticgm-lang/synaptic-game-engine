@@ -12,6 +12,9 @@ import { resolveTurnHeadless } from '../../game/resolveTurn';
 import { enableAutoplayTestLab } from '../../game/testLab';
 import { setActiveSubscriptionTier } from '../../game/subscriptionTiers';
 import { resolvePlace } from '../../game/places';
+import { currentVisitKey } from '../../game/npcMemory';
+import { TALK_CUE_CHANCE } from '../../game/questOffers';
+import { createHashRng } from '../../game/seededRng';
 import type { GameState, NpcMemory, Settings } from '../../game/types';
 import { resetWriterQueue, writerQueue } from './writerQueue';
 
@@ -138,5 +141,79 @@ describe('brief 103 — quiet NPC offers and conversation cues (live path)', () 
       expect(resolvePlace(accepted.places, o.placeId ?? ''), `${o.description} @ ${o.placeId}`).toBeTruthy();
     }
     expect(offerChips(accepted)).toEqual([]);
+  }, 300_000);
+});
+
+/** World seeds where `npcId`'s first-Talk roll raises a cue this visit and their unprompted roll does not offer. */
+function talkCueSeeds(state: GameState, npcId: string, count: number): string[] {
+  const visit = currentVisitKey(state);
+  const out: string[] = [];
+  for (let seed = 1; seed < 20000 && out.length < count; seed++) {
+    const s = String(seed);
+    if (createHashRng(s, npcId, visit, 'talk')() < TALK_CUE_CHANCE && createHashRng(s, npcId, visit, 'offer')() > 0.5) out.push(s);
+  }
+  return out;
+}
+
+describe('g6 review — the cue roll is Talk-only (D-106); an offer is the quest built at offer time (D-117)', () => {
+  beforeAll(() => installNodeShims());
+
+  it('must-fail-first: reading a person (an insight chip, verb spoke) neither spends nor raises their first-Talk cue', async () => {
+    resetWriterQueue();
+    enableAutoplayTestLab('free');
+    setActiveSubscriptionTier('free');
+    let state = stampOpening(buildNewGameState({ bibleId: 'cursed-keep', characterName: 'Jax', seed: 56002, personality: 'chilled-gm', engineMode: 'dnd' }).state);
+    state = await pick(state, 'exit:ck-hub-inn:travel');
+    for (let i = 0; i < 6 && state.currentLocation !== 'Greyhollow Inn'; i++) {
+      const step = (state.offeredPad?.chips ?? []).find((c) => c.actionId === 'journey:onward' || /^journey:meeting:.*:slip$/.test(c.actionId));
+      if (!step) break;
+      state = await pick(state, step.actionId);
+    }
+    expect(state.currentLocation).toBe('Greyhollow Inn');
+    const bryn = 'town-bryn-ingram';
+    state = {
+      ...state,
+      seed: talkCueSeeds(state, bryn, 1)[0]!,
+      npcMemories: (state.npcMemories ?? []).map((m) => (m.npcId === bryn ? { ...m, roleHint: 'innkeeper', offerRolls: undefined } : m)),
+    };
+    const sentBefore = writerQueue.payloads.length;
+    const read = await pick(state, `person:${bryn}:insight`);
+    const afterRead = (read.npcMemories ?? []).find((m) => m.npcId === bryn)!;
+    expect(writerQueue.payloads.slice(sentBefore).join('\n')).not.toMatch(/Bryn Ingram raised a problem/);
+    expect(afterRead.cue).toBeUndefined();
+    expect(afterRead.offerRolls?.talk).toBeUndefined();
+
+    const talkBefore = writerQueue.payloads.length;
+    const talked = await pick(read, `person:${bryn}:talk`);
+    expect(writerQueue.payloads.slice(talkBefore).join('\n')).toMatch(/Bryn Ingram raised a problem/);
+    expect((talked.npcMemories ?? []).find((m) => m.npcId === bryn)!.cue?.source).toBe('talk');
+  }, 300_000);
+
+  it('must-fail-first: accepting an offer a turn later commits the exact quest validated when it was offered', async () => {
+    const base = await atCathedralClose();
+    const nessa = 'town-nessa-ashford';
+    let talked: GameState | null = null;
+    for (const seed of talkCueSeeds(base, nessa, 10)) {
+      const state = {
+        ...base,
+        seed,
+        npcMemories: (base.npcMemories ?? []).map((m) => (m.npcId === nessa ? { ...m, roleHint: 'innkeeper', offerRolls: undefined } : m)),
+      };
+      const after = await pick(state, `person:${nessa}:talk`);
+      if (offerChips(after).length) talked = after;
+      if (talked) break;
+    }
+    expect(talked, 'no seeded visit offered').toBeTruthy();
+    const offered = (talked!.npcMemories ?? []).find((m) => m.npcId === nessa)!.cue;
+    expect(offered?.state).toBe('offered');
+    expect(offered?.quest?.id).toBeTruthy();
+    const waited = await pick(talked!, 'INTENT_STATUS');
+    expect(waited.turn ?? 0).toBeGreaterThan(talked!.turn ?? 0);
+    const offer = offerChips(waited)[0]!;
+    const accepted = await resolveTurnHeadless(waited, settings(), offer.label, { dryRun: false });
+    const quest = (accepted.quests ?? []).find((q) => q.blueprintId === offered!.blueprintId)!;
+    expect(quest.id).toBe(offered!.quest!.id);
+    expect(quest.objectives).toEqual(offered!.quest!.objectives);
+    expect((accepted.npcMemories ?? []).find((m) => m.npcId === nessa)!.cue).toMatchObject({ state: 'accepted', questId: quest.id });
   }, 300_000);
 });

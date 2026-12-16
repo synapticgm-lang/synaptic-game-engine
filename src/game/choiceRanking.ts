@@ -53,6 +53,7 @@ import { canOutdoorShortRest } from './recoveryRules';
 import { isCrowdOnlyTalkPad, speakablePresentPeople } from './chromeAuthority';
 import { peopleHere } from './scenePresence';
 import { collectSceneAffordances } from './sceneAffordances';
+import { isPersonTalkActionId } from './completedEventPacket';
 
 export type { CirclingMemory } from './types';
 
@@ -759,7 +760,7 @@ export function gatherChip(
 
 /** D-97 — a present person's Talk chip (`person:<id>:talk`) is a scene action, not filler: wilds Hunt never takes its slot. */
 export function isPresentPersonTalk(chip: { actionId: string; slotCategory?: string }): boolean {
-  return chip.slotCategory === 'talk' && chip.actionId.startsWith('person:') && chip.actionId.endsWith(':talk');
+  return chip.slotCategory === 'talk' && isPersonTalkActionId(chip.actionId);
 }
 
 export function isSeekFightChip(input: string): boolean {
