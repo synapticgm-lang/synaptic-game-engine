@@ -9,12 +9,14 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createDefaultSettings } from '../../game/defaults';
 import { buildNewGameState, stampOpening } from '../../game/fateAutoplay';
-import { shortCardOffer, shortCardWant } from '../../game/openingEstablishment';
+import { openingCastLabel, openingCastNames, shortCardOffer, shortCardWant } from '../../game/openingEstablishment';
 import { resolveTurnHeadless } from '../../game/resolveTurn';
 import { ORIGIN_QUICK_START_CHIP } from '../../game/rules/rpgOrigin';
+import { isOpeningCastSpeaker } from '../../game/spokenAnswer';
 import { enableAutoplayTestLab } from '../../game/testLab';
 import { setActiveSubscriptionTier } from '../../game/subscriptionTiers';
 import { legalAddresseeFact } from '../../game/talkEnvelope';
+import { backedAnswerFacts } from '../../game/writerTurn';
 import type { EngineMode, GameState, Settings } from '../../game/types';
 import { resetWriterQueue, writerQueue } from './writerQueue';
 
@@ -103,5 +105,46 @@ describe('queue g1 — opening card lines stay with the card; typed travel to a 
     const asked = await resolveTurnHeadless(state, settings(), 'Ask about the Cathedral Undercroft', { dryRun: false, typed: true });
     expect(asked.currentLocation).toBe('Cathedral Close');
     expect(asked.journey ?? null).toBeNull();
+  }, 120_000);
+});
+
+describe('queue g1 review — typed travel keeps the closed-place rule; one card-cast check', () => {
+  beforeAll(() => installNodeShims());
+
+  const closeUndercroft = (state: GameState): GameState => {
+    const places = state.places ?? [];
+    expect(places.some((p) => p.name === 'Cathedral Undercroft')).toBe(true);
+    return { ...state, places: places.map((p) => (p.name === 'Cathedral Undercroft' ? { ...p, arcStatus: 'closed' as const } : p)) };
+  };
+
+  for (const line of ['Go down into the Cathedral Undercroft', 'Travel toward Cathedral Undercroft']) {
+    it(`must-fail-first: typed "${line}" does not enter a closed Undercroft`, async () => {
+      const { state } = await atCathedralClose();
+      const moved = await resolveTurnHeadless(closeUndercroft(state), settings(), line, { dryRun: false, typed: true });
+      expect(moved.currentLocation).toBe('Cathedral Close');
+      expect(moved.journey?.to ?? null).not.toBe('Cathedral Undercroft');
+    }, 120_000);
+  }
+
+  it("must-fail-first: the writer's backed answer lines give the card want to exactly the speakers D-112 calls card cast", async () => {
+    const rpg = await resolveTurnHeadless(newGame(56001, 'rpg', 'salt-road-heist'), settings(), ORIGIN_QUICK_START_CHIP, { dryRun: false });
+    const games = [rpg, newGame(56002, 'dnd', 'cursed-keep'), newGame(56002, 'dnd', 'summoned-pact')];
+    const checked: Array<{ who: string; backed: boolean }> = [];
+    const expected: Array<{ who: string; backed: boolean }> = [];
+    for (const state of games) {
+      const want = shortCardWant(state);
+      if (!want) continue;
+      const names = [openingCastLabel(state), ...openingCastNames(state)];
+      const forms = [...new Set(names.flatMap((n) => {
+        const words = n.split(/\s+/);
+        return [n, words[0] ?? '', words[words.length - 1] ?? ''];
+      }).filter((n) => n.length > 2))];
+      for (const who of forms) {
+        checked.push({ who, backed: backedAnswerFacts(state, who).includes(want) });
+        expected.push({ who, backed: isOpeningCastSpeaker(state, who) });
+      }
+    }
+    expect(new Set(checked.map((c) => c.who)).size).toBeGreaterThan(2);
+    expect(checked).toEqual(expected);
   }, 120_000);
 });

@@ -84,7 +84,7 @@ import {
   parseTravelDestination,
   resolveLeaveSceneDestination,
 } from './outdoorHubs';
-import { dungeonRoomPlace, resolvePlace } from './places';
+import { dungeonRoomPlace, isPlaceOpenForExit, resolvePlace } from './places';
 import { fuzzyTypedPhrase } from './typedNameMatch';
 import { findSettlement } from './worldMapAuthority';
 import { engineAllowsCombat } from './beatContract';
@@ -2842,7 +2842,7 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
       facts: [`You are already at ${here || alreadyCandidate}. Nothing to travel toward.`],
     };
   }
-  if (!dest) {
+  if (!dest || !isPlaceOpenForExit(nestFixed, dest)) {
     return unchanged(nestFixed.journey ? { ...nestFixed, journey: null } : nestFixed);
   }
   const moved = goTo({ ...nestFixed, journey: null }, here, dest);

@@ -52,7 +52,7 @@ import {
 } from './semanticLoopDetector';
 import { stripActionTags, stripChoiceList } from './parser';
 import type { WriterRawIssue } from './openRouterChat';
-import { stripSpeakerSilence, type SpokenAnswer } from './spokenAnswer';
+import { isOpeningCastSpeaker, stripSpeakerSilence, type SpokenAnswer } from './spokenAnswer';
 import { authoredTopicsFor } from './manusTopicBanks';
 import { openingCastNames, shortCardWant } from './openingEstablishment';
 import { isOfferRefuseLine } from './openingOffer';
@@ -796,7 +796,7 @@ export function backedAnswerFacts(state: GameState, name: string): string[] {
   const facts = authoredTopicsFor(name).map((t) => t.line);
   // OP-1: a road meeting's speaker is backed by its opener idea's gist.
   facts.push(...roadMeetingOpenerLines(state, name));
-  if (openingCastNames(state).some((n) => sameName(n, name))) {
+  if (isOpeningCastSpeaker(state, name)) {
     facts.push(shortCardWant(state));
   }
   // Their story role and the offer they brought: the live writer answers from these.

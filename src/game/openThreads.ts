@@ -32,6 +32,7 @@ import {
 
 export { isGmFacingNote, npcChipWant, npcGoalPersonHere };
 export { STALL_N };
+export { isPlaceOpenForExit } from './places';
 
 /**
  * T10DIR — late-bound planDirector (director imports collectOpenThreads from this file;
@@ -270,21 +271,6 @@ export function collectOpenThreads(state: GameState): OpenThread[] {
     if (!threadResolutionMet(state, out[i]!)) kept.push(out[i]!);
   }
   return kept;
-}
-
-/** Closed places are not travel exits until an event reopens them. */
-export function isPlaceOpenForExit(state: GameState, placeName: string): boolean {
-  const want = (placeName ?? '').trim().toLowerCase();
-  if (!want) return false;
-  const places = state.places ?? [];
-  for (let i = 0; i < places.length; i++) {
-    const p = places[i]!;
-    const n = (p.name ?? '').trim().toLowerCase();
-    if (n === want || (p.id ?? '').toLowerCase() === want) {
-      return p.arcStatus !== 'closed';
-    }
-  }
-  return true;
 }
 
 /** Apply a place arc event (cleared / closed / reopened / new threat / new trader). */
