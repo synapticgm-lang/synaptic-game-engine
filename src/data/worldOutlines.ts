@@ -28,10 +28,16 @@ export interface WorldOutlineSettlement {
   questTags?: string[];
 }
 
+/** What kind of world an outline is. An unpinned story only draws fantasy outlines; a modern one needs a bible pin (D-116). */
+export type WorldOutlineSetting = 'fantasy' | 'modern';
+
+const UNPINNED_SETTING: WorldOutlineSetting = 'fantasy';
+
 export interface WorldOutlineDef {
   id: string;
   name: string;
   description: string;
+  setting: WorldOutlineSetting;
   modes: EngineMode[];
   startingRegionId: string;
   regions: WorldOutlineRegion[];
@@ -44,6 +50,7 @@ export const WORLD_OUTLINES: WorldOutlineDef[] = [
     name: 'The Crescent Isles',
     description:
       'A broken ring of islands around a calm inner sea. Trade lanes hug the coasts; the outer reefs are unmarked.',
+    setting: 'fantasy',
     modes: ['litrpg', 'rpg', 'dnd'],
     startingRegionId: 'harbor-ring',
     regions: [
@@ -71,6 +78,7 @@ export const WORLD_OUTLINES: WorldOutlineDef[] = [
     name: 'The Spine Marches',
     description:
       'A long mountain chain divides wet western valleys from dry eastern steppe. Passes are few and contested.',
+    setting: 'fantasy',
     modes: ['litrpg', 'rpg', 'dnd'],
     startingRegionId: 'lowgate',
     regions: [
@@ -99,6 +107,7 @@ export const WORLD_OUTLINES: WorldOutlineDef[] = [
     name: 'Grid Metro Sprawl',
     description:
       'A modern city broken into districts after Integration. Streets are mapped; dead zones are not.',
+    setting: 'modern',
     modes: ['litrpg'],
     startingRegionId: 'central-ward',
     regions: [
@@ -125,6 +134,7 @@ export const WORLD_OUTLINES: WorldOutlineDef[] = [
     name: 'Shatter Coast',
     description:
       'Ragged mainland coast with fjords inland and a chain of storm islands offshore. Saltmar is the cliff-city capital.',
+    setting: 'fantasy',
     modes: ['dnd', 'rpg', 'litrpg'],
     startingRegionId: 'saltmar',
     regions: [
@@ -170,8 +180,9 @@ export function pickWorldOutline(
     return getWorldOutlineById(pinnedId) ?? null;
   }
   if (engineMode === 'pyoa') return null;
-  const pool = WORLD_OUTLINES.filter((o) => o.modes.includes(engineMode));
-  const list = pool.length ? pool : WORLD_OUTLINES.filter((o) => o.modes.includes('litrpg'));
+  const unpinned = WORLD_OUTLINES.filter((o) => o.setting === UNPINNED_SETTING);
+  const pool = unpinned.filter((o) => o.modes.includes(engineMode));
+  const list = pool.length ? pool : unpinned.filter((o) => o.modes.includes('litrpg'));
   if (!list.length) return null;
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;

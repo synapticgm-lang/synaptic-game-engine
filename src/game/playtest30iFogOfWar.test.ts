@@ -14,7 +14,7 @@ import {
   detectAndDiscoverLocations,
   getDiscoveredSettlements,
 } from './locationDiscovery';
-import { hubTravelTargets, outdoorHubTravelChoices, SUMMONED_PACT_HUBS } from './outdoorHubs';
+import { hubTravelTargets, outdoorHubTravelChoices } from './outdoorHubs';
 import { seedStateFromCampaignBible } from './campaignSeed';
 import { getCampaignBibleById } from '@/data/campaigns';
 import { seedWorldAtlas } from './worldAtlas';
@@ -67,9 +67,9 @@ describe('Pack 12 Fog-of-War', () => {
     });
 
     it('a ward whose id is not its name is still discovered from the sentence', () => {
-      const state = createInitialState('Test', 'litrpg', undefined, 'fog-2');
-      const bible = getCampaignBibleById('summoned-pact');
-      const withAtlas = seedWorldAtlas({ ...state, campaignBibleId: 'summoned-pact' }, bible!);
+      const state = createInitialState('Test', 'dnd', undefined, 'fog-2');
+      const bible = getCampaignBibleById('shattered-coast');
+      const withAtlas = seedWorldAtlas({ ...state, campaignBibleId: 'shattered-coast' }, bible!);
       const [a, b, c, unseen] = withAtlas.worldAtlas!.settlements.map((x) => x.name);
       expect(a).toBe('Saltmar');
       expect(b).toBe('Upper Ward');
