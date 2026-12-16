@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { compileRefEnum, formatWriterFacingEvent } from './completedEventPacket';
+import { resolvePlace } from './places';
 import { prepareWriterInputWithTownsfolk, seedTownsfolkHere, townsfolkWriterLines } from './townsfolk';
-import type { GameState, NpcMemory } from './types';
+import type { GameState, NpcMemory, PlaceRecord } from './types';
+
+/** D-107: only a place with a record gets townsfolk. Midnight Well has none unless a test adds it. */
+const INN: PlaceRecord = { id: 'place_greyhollow-inn', name: 'Greyhollow Inn' };
+const WELL: PlaceRecord = { id: 'place_midnight-well', name: 'Midnight Well' };
 
 const ALDOUS: NpcMemory = {
   npcId: 'ck-aldous',
@@ -18,6 +23,7 @@ function state(over: Partial<GameState> = {}): GameState {
     currentLocation: 'Midnight Well',
     campaignBibleId: 'cursed-keep',
     npcMemories: [ALDOUS],
+    places: [INN],
     openingEstablishment: { pending: [], answers: {}, complete: true, sceneWritten: true },
     sceneFacts: {},
     inventory: [],
@@ -26,18 +32,31 @@ function state(over: Partial<GameState> = {}): GameState {
   } as unknown as GameState;
 }
 
-/** Opening place seen once, then the player walks to the inn. */
+/** Opening place (no record, so nobody) seen once, then the player walks to the inn. */
 function atInn(): GameState {
   const opened = seedTownsfolkHere(state());
   return seedTownsfolkHere({ ...opened, turn: 5, currentLocation: 'Greyhollow Inn' });
 }
 
 describe('townsfolk', () => {
-  it('the opening place is the card’s: nobody is added there', () => {
-    const s = state();
-    const seeded = seedTownsfolkHere(s);
-    expect(seeded.npcMemories).toEqual([ALDOUS]);
-    expect(seeded.townsfolkPlaces).toEqual(['midnight well']);
+  it('the opening place gets its townsfolk from the first scene (D-109)', () => {
+    const seeded = seedTownsfolkHere(state({ places: [WELL, INN] }));
+    const town = seeded.npcMemories!.filter((m) => m.sheet);
+    expect(town.length).toBeGreaterThanOrEqual(1);
+    for (const m of town) expect(m.location).toBe('Midnight Well');
+    expect(resolvePlace(seeded.places, 'Midnight Well')?.townsfolkSeeded).toBe(true);
+  });
+
+  it('an alone opening stays quiet for its first stay and fills on the first return (D-109)', () => {
+    const alone = state({
+      places: [WELL, INN],
+      openingEstablishment: { pending: [], answers: {}, complete: true, sceneWritten: true, aloneArrival: true },
+      circling: { stale: {}, lastProgressTurn: 3, openingPlace: 'Midnight Well', lastLocation: 'Midnight Well' },
+    } as Partial<GameState>);
+    expect(seedTownsfolkHere(alone)).toEqual(alone);
+    const back = seedTownsfolkHere({ ...alone, turn: 9, circling: { ...alone.circling!, movedTurn: 9 } });
+    expect(back.npcMemories!.filter((m) => m.sheet && m.location === 'Midnight Well').length).toBeGreaterThanOrEqual(1);
+    expect(resolvePlace(back.places, 'Midnight Well')?.townsfolkSeeded).toBe(true);
   });
 
   it('a new place gets its people once, each with a sheet, saved at that place', () => {
@@ -121,7 +140,7 @@ describe('townsfolk', () => {
       activeEncounter: { name: 'Keep Wraith' } as GameState['activeEncounter'],
     });
     expect(fight.npcMemories).toEqual([ALDOUS]);
-    expect(fight.townsfolkPlaces).toEqual(['midnight well']);
+    expect(resolvePlace(fight.places, 'Greyhollow Inn')?.townsfolkSeeded).toBeFalsy();
     const road = seedTownsfolkHere({
       ...opened,
       currentLocation: 'Back streets',

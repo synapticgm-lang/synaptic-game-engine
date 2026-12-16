@@ -139,12 +139,12 @@ describe('RC-AR1 present means backed', () => {
   });
 
   it('seedTownsfolkHere people (sheet only) are backed by motiveLinesOf without a saved copy', () => {
-    // First call records the opening place empty; second visit to a new place fills townsfolk.
+    // D-107: only a place with a record is filled; the opening yard has none, West Wall Market has one.
     const open = seedTownsfolkHere(
       rpg({
         currentLocation: 'Opening Yard',
         seed: 'q31-rcar1',
-        townsfolkPlaces: undefined,
+        places: [{ id: 'place_west-wall-market', name: 'West Wall Market' }],
         npcMemories: [],
       })
     );

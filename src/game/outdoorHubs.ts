@@ -8,7 +8,7 @@
  */
 
 import type { CampaignBible } from '@/data/campaigns/types';
-import type { GameState, PlaceRecord, Quest } from './types';
+import type { GameState, PlaceKind, PlaceRecord, Quest } from './types';
 import { excludedPadFamilies } from './padUniverse';
 import { dungeonRoomPlace, placeIdFromName, resolvePlace } from './places';
 import { isTripHere } from './travelJourney';
@@ -31,6 +31,8 @@ export interface OutdoorHub {
   aliasRecords?: HubAlias[];
   /** Explicit lair row. Never inferred from prose or a blurb. */
   lairArchetype?: 'hoard';
+  /** D-110 — what the place is; copied onto its place record. Absent means a settled place (town). */
+  kind?: PlaceKind;
 }
 
 /** Label strings from authored aliasRecords (one source). */
@@ -44,14 +46,14 @@ export const SUMMONED_PACT_HUBS: OutdoorHub[] = [
   { id: 'sp-hub-weighing-cup', name: 'The Weighing Cup', blurb: 'Inn and rumor house near the cathedral close.', threatTier: 1, aliasRecords: [{ id: 'sp-hub-weighing-cup-a-weighing-cup', label: 'Weighing Cup' }] },
   { id: 'sp-hub-contract-hall', name: 'Contract Hall', blurb: 'Notice-board and Crown job postings.', threatTier: 1, linkedQuestIds: ['sp-quest-1'], aliasRecords: [{ id: 'sp-hub-contract-hall-a-the-contract-hall', label: 'the Contract Hall' }] },
   { id: 'sp-hub-cathedral-close', name: 'Cathedral Close', blurb: 'Courtyard and kitchens around Valespire Cathedral.', threatTier: 1, linkedQuestIds: ['sp-quest-side-child'], aliasRecords: [{ id: 'sp-hub-cathedral-close-a-the-close', label: 'the close', generic: true }] },
-  { id: 'sp-hub-undercroft', name: 'Cathedral Undercroft', blurb: 'Numbered dungeon floors under the cathedral.', threatTier: 2, aliasRecords: [{ id: 'sp-hub-undercroft-a-undercroft', label: 'Undercroft' }] },
+  { id: 'sp-hub-undercroft', name: 'Cathedral Undercroft', blurb: 'Numbered dungeon floors under the cathedral.', threatTier: 2, kind: 'dungeon', aliasRecords: [{ id: 'sp-hub-undercroft-a-undercroft', label: 'Undercroft' }] },
   { id: 'sp-hub-palace', name: 'Palace Approach', blurb: 'Guarded approach to Pellane\'s palace ledgers.', threatTier: 2, linkedQuestIds: ['sp-quest-special-ledger'], aliasRecords: [{ id: 'sp-hub-palace-a-the-palace', label: 'the palace', generic: true }, { id: 'sp-hub-palace-a-valespire-palace', label: 'Valespire Palace' }] },
-  { id: 'sp-hub-cinderflow', name: 'Cinderflow Road', blurb: 'East road toward Ash Court territory.', threatTier: 3, linkedQuestIds: ['sp-quest-special-other'], aliasRecords: [{ id: 'sp-hub-cinderflow-a-the-cinderflow', label: 'the Cinderflow' }] },
+  { id: 'sp-hub-cinderflow', name: 'Cinderflow Road', blurb: 'East road toward Ash Court territory.', threatTier: 3, kind: 'road', linkedQuestIds: ['sp-quest-special-other'], aliasRecords: [{ id: 'sp-hub-cinderflow-a-the-cinderflow', label: 'the Cinderflow' }] },
   { id: 'sp-hub-harbor', name: 'Harbor Quay', blurb: 'Grain ships, smugglers, and quay gossip.', threatTier: 2, linkedQuestIds: ['sp-quest-harbor-harker'], aliasRecords: [{ id: 'sp-hub-harbor-a-the-quay', label: 'the quay', generic: true }, { id: 'sp-hub-harbor-a-valespire-harbor', label: 'Valespire harbor' }] },
-  { id: 'sp-hub-war-camp', name: 'Pellane War Camp', blurb: 'Banner-smoke and quartermaster crates beyond the walls.', threatTier: 2, aliasRecords: [{ id: 'sp-hub-war-camp-a-war-camp', label: 'war camp' }, { id: 'sp-hub-war-camp-a-the-war-camp', label: 'the war camp' }] },
+  { id: 'sp-hub-war-camp', name: 'Pellane War Camp', blurb: 'Banner-smoke and quartermaster crates beyond the walls.', threatTier: 2, kind: 'camp', aliasRecords: [{ id: 'sp-hub-war-camp-a-war-camp', label: 'war camp' }, { id: 'sp-hub-war-camp-a-the-war-camp', label: 'the war camp' }] },
   { id: 'sp-hub-kitchen-saint', name: 'Kitchen Saint Alley', blurb: 'Bread steam and quiet charity behind the close.', threatTier: 1, linkedQuestIds: ['sp-quest-side-child', 'sp-quest-pip-loaf'], aliasRecords: [{ id: 'sp-hub-kitchen-saint-a-kitchen-saint', label: 'Kitchen Saint' }, { id: 'sp-hub-kitchen-saint-a-kitchen-alley', label: 'kitchen alley' }] },
   { id: 'sp-hub-mireglass', name: 'Mireglass March', blurb: 'Reed water and false reflections east of the Cinderflow.', threatTier: 2, linkedQuestIds: ['sp-quest-price-calling', 'sp-quest-price-reflection', 'sp-quest-price-route', 'sp-quest-reed-rook'], aliasRecords: [{ id: 'sp-hub-mireglass-a-the-march', label: 'the March', generic: true }, { id: 'sp-hub-mireglass-a-mireglass', label: 'Mireglass' }] },
-  { id: 'sp-hub-cinderwake', name: 'Cinderwake Trail', blurb: 'Ash-heat road and pursuit tracks toward the Ash Court.', threatTier: 3, linkedQuestIds: ['sp-quest-cinder-pursuit', 'sp-quest-cinder-caravan', 'sp-quest-cinder-evidence'], aliasRecords: [{ id: 'sp-hub-cinderwake-a-cinderwake', label: 'Cinderwake' }, { id: 'sp-hub-cinderwake-a-the-ash-trail', label: 'the ash trail' }] },
+  { id: 'sp-hub-cinderwake', name: 'Cinderwake Trail', blurb: 'Ash-heat road and pursuit tracks toward the Ash Court.', threatTier: 3, kind: 'road', linkedQuestIds: ['sp-quest-cinder-pursuit', 'sp-quest-cinder-caravan', 'sp-quest-cinder-evidence'], aliasRecords: [{ id: 'sp-hub-cinderwake-a-cinderwake', label: 'Cinderwake' }, { id: 'sp-hub-cinderwake-a-the-ash-trail', label: 'the ash trail' }] },
   { id: 'sp-hub-sump-court', name: 'The Sump Court', blurb: 'Below-street contracts, illegal bindings, and ferry prices.', threatTier: 2, linkedQuestIds: ['sp-quest-sump-bindings', 'sp-quest-sump-leverage', 'sp-quest-sump-ferry'], aliasRecords: [{ id: 'sp-hub-sump-court-a-sump-court', label: 'Sump Court' }, { id: 'sp-hub-sump-court-a-the-sump', label: 'the Sump' }] },
   { id: 'sp-hub-hollow-engine', name: 'Hollow Engine', blurb: 'A dead machine-hall under the city — power, alert, containment.', threatTier: 3, linkedQuestIds: ['sp-quest-hollow-power', 'sp-quest-hollow-contain'], aliasRecords: [{ id: 'sp-hub-hollow-engine-a-the-engine', label: 'the Engine', generic: true }, { id: 'sp-hub-hollow-engine-a-hollow-engine-halls', label: 'Hollow Engine halls' }] },
   { id: 'sp-hub-argent', name: 'The Argent Ledger', blurb: 'A mobile license desk — rank, audits, and rival contracts.', threatTier: 2, linkedQuestIds: ['sp-quest-argent-license', 'sp-quest-argent-audit'], aliasRecords: [{ id: 'sp-hub-argent-a-argent-ledger', label: 'Argent Ledger' }, { id: 'sp-hub-argent-a-the-ledger-wagon', label: 'the Ledger wagon' }] },
@@ -75,7 +77,7 @@ export const HERO_AWAKENING_HUBS: OutdoorHub[] = [
 /** System Integration — modern / store-dungeon / riverside urban. */
 export const SYSTEM_INTEGRATION_HUBS: OutdoorHub[] = [
   { id: 'si-hub-street', name: 'Cracked Street', blurb: 'Your Integration start — cracked asphalt and a blue panel.', threatTier: 1, linkedQuestIds: ['si-quest-1'], aliasRecords: [{ id: 'si-hub-street-a-cracked-city-street', label: 'cracked city street' }, { id: 'si-hub-street-a-the-street', label: 'the street' }] },
-  { id: 'si-hub-store', name: 'Convenience Store Dungeon', blurb: 'Tier-1 micro-dungeon seeded into a corner shop.', threatTier: 2, linkedQuestIds: ['si-quest-1'], aliasRecords: [{ id: 'si-hub-store-a-the-store', label: 'the store' }, { id: 'si-hub-store-a-convenience-store', label: 'convenience store' }] },
+  { id: 'si-hub-store', name: 'Convenience Store Dungeon', blurb: 'Tier-1 micro-dungeon seeded into a corner shop.', threatTier: 2, kind: 'dungeon', linkedQuestIds: ['si-quest-1'], aliasRecords: [{ id: 'si-hub-store-a-the-store', label: 'the store' }, { id: 'si-hub-store-a-convenience-store', label: 'convenience store' }] },
   { id: 'si-hub-riverside', name: 'Riverside Stronghold', blurb: 'Sanctioned hub — housing, crafting, Wave duty.', threatTier: 2, linkedQuestIds: ['si-quest-2'], aliasRecords: [{ id: 'si-hub-riverside-a-riverside', label: 'Riverside' }, { id: 'si-hub-riverside-a-the-stronghold', label: 'the stronghold' }] },
   { id: 'si-hub-corridor', name: 'Contested Corridor', blurb: 'Two-hour run between street and Riverside.', threatTier: 2, aliasRecords: [{ id: 'si-hub-corridor-a-the-corridor', label: 'the corridor' }] },
   { id: 'si-hub-wave-wall', name: 'Wave Wall', blurb: 'Reinforced perimeter waiting for the next surge.', threatTier: 2, linkedQuestIds: ['si-quest-3'], aliasRecords: [{ id: 'si-hub-wave-wall-a-the-wall', label: 'the wall', generic: true }, { id: 'si-hub-wave-wall-a-hub-wall', label: 'hub wall' }] },
@@ -101,7 +103,7 @@ export const GATEBREAK_WARD_HUBS: OutdoorHub[] = [
 export const ASCENDING_SPIRE_HUBS: OutdoorHub[] = [
   { id: 'as-hub-gate', name: 'Spire Gate Plaza', blurb: 'Permits, intel buyers, and the black tower.', threatTier: 1, linkedQuestIds: ['ascending-spire-quest-1'], aliasRecords: [{ id: 'as-hub-gate-a-spire-gate', label: 'Spire Gate' }, { id: 'as-hub-gate-a-the-plaza', label: 'the plaza' }] },
   { id: 'as-hub-board', name: 'Ranking Board', blurb: 'Public climb ranks — fame and assassins.', threatTier: 1, aliasRecords: [{ id: 'as-hub-board-a-the-board', label: 'the board' }, { id: 'as-hub-board-a-climber-board', label: 'climber board' }] },
-  { id: 'as-hub-camp', name: 'Climber Camp', blurb: 'Tents and ration brick smoke outside the gate.', threatTier: 1, aliasRecords: [{ id: 'as-hub-camp-a-the-camp', label: 'the camp', generic: true }] },
+  { id: 'as-hub-camp', name: 'Climber Camp', blurb: 'Tents and ration brick smoke outside the gate.', threatTier: 1, kind: 'camp', aliasRecords: [{ id: 'as-hub-camp-a-the-camp', label: 'the camp', generic: true }] },
   { id: 'as-hub-floor1', name: 'Floor 1 Antechamber', blurb: 'First sealed biome before the Floor Warden.', threatTier: 2, linkedQuestIds: ['ascending-spire-quest-1'], aliasRecords: [{ id: 'as-hub-floor1-a-floor-1', label: 'Floor 1' }, { id: 'as-hub-floor1-a-antechamber', label: 'antechamber' }] },
   { id: 'as-hub-broker', name: 'Map Broker Stall', blurb: 'Verified floor intel for Spire Coin.', threatTier: 1, aliasRecords: [{ id: 'as-hub-broker-a-map-broker', label: 'map broker' }, { id: 'as-hub-broker-a-broker-stall', label: 'broker stall' }] },
   { id: 'as-hub-rival', name: 'Rival Guild Tent', blurb: 'Cheerful climbers who may steal your clear.', threatTier: 2, aliasRecords: [{ id: 'as-hub-rival-a-rival-tent', label: 'rival tent' }, { id: 'as-hub-rival-a-guild-tent', label: 'guild tent' }] },
@@ -136,12 +138,12 @@ export const INKBOUND_ACADEMY_HUBS: OutdoorHub[] = [
 /** Void Audience — spectacle, performance, Threshold / Resonance. */
 export const VOID_AUDIENCE_HUBS: OutdoorHub[] = [
   { id: 'va-hub-auditor', name: "Auditor's Desk", blurb: 'Void negotiation — Flaws, Boons, and Cosmic Favor.', threatTier: 1, linkedQuestIds: ['va-quest-1'], aliasRecords: [{ id: 'va-hub-auditor-a-the-auditor', label: 'the Auditor' }, { id: 'va-hub-auditor-a-void-desk', label: 'void desk' }] },
-  { id: 'va-hub-inn', name: 'Threshold Inn', blurb: 'Pellara\'s shelter for unusual arrivals.', threatTier: 1, linkedQuestIds: ['va-quest-2'], aliasRecords: [{ id: 'va-hub-inn-a-the-inn', label: 'the inn', generic: true }, { id: 'va-hub-inn-a-pellara-s-inn', label: 'Pellara\'s inn' }] },
+  { id: 'va-hub-inn', name: 'Threshold Inn', blurb: 'Pellara\'s shelter for unusual arrivals.', threatTier: 1, kind: 'inn', linkedQuestIds: ['va-quest-2'], aliasRecords: [{ id: 'va-hub-inn-a-the-inn', label: 'the inn', generic: true }, { id: 'va-hub-inn-a-pellara-s-inn', label: 'Pellara\'s inn' }] },
   { id: 'va-hub-node', name: 'Threshold Node Plaza', blurb: 'Crystalline Node and Caster Drenn\'s suspicion.', threatTier: 2, linkedQuestIds: ['va-quest-3'], aliasRecords: [{ id: 'va-hub-node-a-the-node', label: 'the Node' }, { id: 'va-hub-node-a-threshold-node', label: 'Threshold Node' }] },
   { id: 'va-hub-stage', name: 'Resonance Stage', blurb: 'Spectacle ground — Audience CF loves a performance.', threatTier: 2, aliasRecords: [{ id: 'va-hub-stage-a-the-stage', label: 'the stage' }, { id: 'va-hub-stage-a-resonance-stage', label: 'resonance stage' }] },
   { id: 'va-hub-gallery', name: 'Gallery Viewing Tier', blurb: 'Metaphor seats for The Gallery\'s combat taste.', threatTier: 1, aliasRecords: [{ id: 'va-hub-gallery-a-gallery-tier', label: 'gallery tier' }, { id: 'va-hub-gallery-a-viewing-tier', label: 'viewing tier' }] },
   { id: 'va-hub-reborn', name: 'Reborn Meeting Ground', blurb: 'Eye-shimmer meetings — Kael and other trials.', threatTier: 2, linkedQuestIds: ['va-quest-3'], aliasRecords: [{ id: 'va-hub-reborn-a-reborn-ground', label: 'reborn ground' }, { id: 'va-hub-reborn-a-trial-meet', label: 'trial meet' }] },
-  { id: 'va-hub-scout', name: 'Academy Scout Camp', blurb: 'Solenne\'s scouts sniff anomalous mana signatures.', threatTier: 2, aliasRecords: [{ id: 'va-hub-scout-a-scout-camp', label: 'scout camp' }, { id: 'va-hub-scout-a-academy-camp', label: 'academy camp' }] },
+  { id: 'va-hub-scout', name: 'Academy Scout Camp', blurb: 'Solenne\'s scouts sniff anomalous mana signatures.', threatTier: 2, kind: 'camp', aliasRecords: [{ id: 'va-hub-scout-a-scout-camp', label: 'scout camp' }, { id: 'va-hub-scout-a-academy-camp', label: 'academy camp' }] },
   { id: 'va-hub-mana', name: 'Wild Mana Field Edge', blurb: 'Flee path when Threshold gets too watched.', threatTier: 3, aliasRecords: [{ id: 'va-hub-mana-a-mana-field', label: 'mana field' }, { id: 'va-hub-mana-a-wild-field', label: 'wild field' }] },
 ];
 
@@ -154,7 +156,7 @@ export const HOLLOW_CORE_HUBS: OutdoorHub[] = [
   { id: 'hc-hub-face', name: 'Excavation Face', blurb: 'Mana-hungry dig — grow or starve the hollow.', threatTier: 2, aliasRecords: [{ id: 'hc-hub-face-a-dig-face', label: 'dig face' }, { id: 'hc-hub-face-a-excavation', label: 'excavation' }] },
   { id: 'hc-hub-border', name: 'Rival Core Border', blurb: 'Other cores press your territory seams.', threatTier: 3, aliasRecords: [{ id: 'hc-hub-border-a-core-border', label: 'core border' }, { id: 'hc-hub-border-a-rival-border', label: 'rival border' }] },
   { id: 'hc-hub-hunter', name: 'Hunter Staging Shelf', blurb: 'Guild scouts stage capture kits above your roof.', threatTier: 2, aliasRecords: [{ id: 'hc-hub-hunter-a-hunter-shelf', label: 'hunter shelf' }, { id: 'hc-hub-hunter-a-bren-shelf', label: 'bren shelf' }] },
-  { id: 'hc-hub-heart', name: 'Hollow Heart Vault', blurb: 'Empty-heart motif chamber — theme binding waits.', threatTier: 2, aliasRecords: [{ id: 'hc-hub-heart-a-hollow-heart', label: 'hollow heart' }, { id: 'hc-hub-heart-a-heart-vault', label: 'heart vault' }] },
+  { id: 'hc-hub-heart', name: 'Hollow Heart Vault', blurb: 'Empty-heart motif chamber — theme binding waits.', threatTier: 2, kind: 'dungeon', aliasRecords: [{ id: 'hc-hub-heart-a-hollow-heart', label: 'hollow heart' }, { id: 'hc-hub-heart-a-heart-vault', label: 'heart vault' }] },
 ];
 
 /** Dungeon Transport — transit platforms, routes, safe rooms. */
@@ -166,13 +168,13 @@ export const DUNGEON_TRANSPORT_HUBS: OutdoorHub[] = [
   { id: 'dt-hub-safe', name: 'Safe Room Rest Shrine', blurb: 'Rest Cycle chamber — door only opens outward.', threatTier: 1, linkedQuestIds: ['dt-quest-3'], aliasRecords: [{ id: 'dt-hub-safe-a-safe-room', label: 'safe room' }, { id: 'dt-hub-safe-a-rest-shrine', label: 'rest shrine' }] },
   { id: 'dt-hub-merchant', name: 'Wandering Merchant Stall', blurb: 'Silent inflated prices between floors.', threatTier: 1, aliasRecords: [{ id: 'dt-hub-merchant-a-merchant-stall', label: 'merchant stall' }, { id: 'dt-hub-merchant-a-wandering-merchant', label: 'wandering merchant' }] },
   { id: 'dt-hub-log', name: 'Descent Log Alcove', blurb: 'Previous delver messages — Kira\'s voice in stone.', threatTier: 1, aliasRecords: [{ id: 'dt-hub-log-a-log-alcove', label: 'log alcove' }, { id: 'dt-hub-log-a-descent-log', label: 'descent log' }] },
-  { id: 'dt-hub-shaft', name: 'Abyssal Transit Shaft', blurb: 'Only-down elevator of stairs between biomes.', threatTier: 2, aliasRecords: [{ id: 'dt-hub-shaft-a-transit-shaft', label: 'transit shaft' }, { id: 'dt-hub-shaft-a-descent-shaft', label: 'descent shaft' }] },
+  { id: 'dt-hub-shaft', name: 'Abyssal Transit Shaft', blurb: 'Only-down elevator of stairs between biomes.', threatTier: 2, kind: 'dungeon', aliasRecords: [{ id: 'dt-hub-shaft-a-transit-shaft', label: 'transit shaft' }, { id: 'dt-hub-shaft-a-descent-shaft', label: 'descent shaft' }] },
   { id: 'dt-hub-seam', name: 'Seam Crawlspace', blurb: 'Hairline template mismatch — rumor of a way up.', threatTier: 3, linkedQuestIds: ['dt-quest-4'], aliasRecords: [{ id: 'dt-hub-seam-a-the-seam', label: 'the seam' }, { id: 'dt-hub-seam-a-crawlspace', label: 'crawlspace' }] },
 ];
 
 /** Cursed Keep — flagship tabletop (thin). */
 export const CURSED_KEEP_HUBS: OutdoorHub[] = [
-  { id: 'ck-hub-inn', name: 'Greyhollow Inn', blurb: 'Last coach stop — warm ale, cold silence.', threatTier: 1, linkedQuestIds: ['ck-quest-1', 'ck-quest-elara-inn'], aliasRecords: [{ id: 'ck-hub-inn-a-the-inn', label: 'the inn', generic: true }, { id: 'ck-hub-inn-a-greyhollow-tavern', label: 'Greyhollow Tavern' }, { id: 'ck-hub-inn-a-the-tavern', label: 'the tavern', generic: true }] },
+  { id: 'ck-hub-inn', name: 'Greyhollow Inn', blurb: 'Last coach stop — warm ale, cold silence.', threatTier: 1, kind: 'inn', linkedQuestIds: ['ck-quest-1', 'ck-quest-elara-inn'], aliasRecords: [{ id: 'ck-hub-inn-a-the-inn', label: 'the inn', generic: true }, { id: 'ck-hub-inn-a-greyhollow-tavern', label: 'Greyhollow Tavern' }, { id: 'ck-hub-inn-a-the-tavern', label: 'the tavern', generic: true }] },
   { id: 'ck-hub-church', name: 'Greyhollow Church', blurb: 'Father Aldous and six sleepless nights.', threatTier: 1, linkedQuestIds: ['ck-quest-2'], aliasRecords: [{ id: 'ck-hub-church-a-the-church', label: 'the church', generic: true }, { id: 'ck-hub-church-a-the-chapel', label: 'the chapel', generic: true }] },
   { id: 'ck-hub-gate', name: 'Keep Gate', blurb: 'Chained gate on the granite hill — footprints stop here.', threatTier: 2, linkedQuestIds: ['ck-quest-1', 'ck-quest-dain-watch'], aliasRecords: [{ id: 'ck-hub-gate-a-the-keep-gate', label: 'the keep gate' }, { id: 'ck-hub-gate-a-greymark-gate', label: 'Greymark gate' }] },
   { id: 'ck-hub-graveyard', name: 'Greyhollow Graveyard', blurb: 'Fresh graves opened from the inside.', threatTier: 2, linkedQuestIds: ['ck-quest-2'], aliasRecords: [{ id: 'ck-hub-graveyard-a-the-graveyard', label: 'the graveyard', generic: true }, { id: 'ck-hub-graveyard-a-the-churchyard', label: 'the churchyard', generic: true }, { id: 'ck-hub-graveyard-a-greyhollow-churchyard', label: 'Greyhollow churchyard' }] },
@@ -183,7 +185,7 @@ export const CURSED_KEEP_HUBS: OutdoorHub[] = [
 /** Salt Road Heist — flagship story-RPG (thin). */
 export const SALT_ROAD_HUBS: OutdoorHub[] = [
   { id: 'sr-hub-waystation', name: 'Salt Road Waystation', blurb: 'Staging point before the Consul\'s caravan.', threatTier: 1, linkedQuestIds: ['salt-road-heist-quest-1', 'sr-quest-yara-page'], aliasRecords: [{ id: 'sr-hub-waystation-a-the-waystation', label: 'the waystation', generic: true }, { id: 'sr-hub-waystation-a-salt-road', label: 'Salt Road' }] },
-  { id: 'sr-hub-caravan', name: 'Consul Caravan Camp', blurb: 'Guards, sealed crates, and the tax ledger.', threatTier: 2, linkedQuestIds: ['salt-road-heist-quest-1', 'sr-quest-gideon-claim'], aliasRecords: [{ id: 'sr-hub-caravan-a-caravan-camp', label: 'caravan camp' }, { id: 'sr-hub-caravan-a-the-caravan', label: 'the caravan' }] },
+  { id: 'sr-hub-caravan', name: 'Consul Caravan Camp', blurb: 'Guards, sealed crates, and the tax ledger.', threatTier: 2, kind: 'camp', linkedQuestIds: ['salt-road-heist-quest-1', 'sr-quest-gideon-claim'], aliasRecords: [{ id: 'sr-hub-caravan-a-caravan-camp', label: 'caravan camp' }, { id: 'sr-hub-caravan-a-the-caravan', label: 'the caravan' }] },
   { id: 'sr-hub-safehouse', name: 'Safehouse Alley', blurb: 'Vessa\'s bribe-priced bolt-hole.', threatTier: 1, aliasRecords: [{ id: 'sr-hub-safehouse-a-the-safehouse', label: 'the safehouse', generic: true }, { id: 'sr-hub-safehouse-a-vessa-s-alley', label: 'Vessa\'s alley' }] },
   { id: 'sr-hub-fence', name: 'Harbor Fence', blurb: 'Coast buyers for hot ledgers.', threatTier: 2, aliasRecords: [{ id: 'sr-hub-fence-a-the-fence', label: 'the fence', generic: true }, { id: 'sr-hub-fence-a-harbor-buyer', label: 'harbor buyer' }] },
   { id: 'sr-hub-market', name: 'Bribe Market', blurb: 'Every favor has a Salt Road price.', threatTier: 1, linkedQuestIds: ['sr-quest-yara-page'], aliasRecords: [{ id: 'sr-hub-market-a-the-bribe-market', label: 'the bribe market' }] },
@@ -397,7 +399,8 @@ function hubToPlace(
     mapCanonical: true,
     biome: settle?.biome,
     allowsDungeon: settle?.allowsDungeon,
-    regionId: settle?.regionId };
+    regionId: settle?.regionId,
+    ...(hub.kind ? { kind: hub.kind } : {}) };
 }
 
 /** Seed hub places on New Game without overwriting visited arcs. Joins atlas settlements when names match. */
@@ -428,6 +431,7 @@ export function seedOutdoorHubPlaces(
               biome: p.biome ?? place.biome,
               regionId: p.regionId ?? place.regionId,
               allowsDungeon: p.allowsDungeon ?? place.allowsDungeon,
+              ...(p.kind ?? place.kind ? { kind: p.kind ?? place.kind } : {}),
               aliases: Array.from(new Set([...(p.aliases ?? []), ...(place.aliases ?? [])])).slice(0, 12) }
           : p
       );
@@ -436,6 +440,19 @@ export function seedOutdoorHubPlaces(
     }
   }
   return next;
+}
+
+/** D-110 — records saved before hub kinds existed take their hub's kind. Same array when nothing changes. */
+export function withHubPlaceKinds(places: PlaceRecord[] | undefined, bibleId: string | null | undefined): PlaceRecord[] | undefined {
+  const hubs = hubsForBibleId(bibleId);
+  let changed = false;
+  const next = (places ?? []).map((p) => {
+    const kind = p.kind ? undefined : matchHub(hubs, p.name)?.kind;
+    if (!kind) return p;
+    changed = true;
+    return { ...p, kind };
+  });
+  return changed ? next : places;
 }
 
 /** Hub names for Local map pins (fogged until visited). Prefer bible bank; fall back to places. */

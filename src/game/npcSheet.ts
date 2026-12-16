@@ -14,7 +14,7 @@ import {
   MANUS_SR_NPCS,
   MANUS_TF_NPCS,
 } from '../data/campaigns/manusHonestRoster';
-import type { GameState, NpcMemory, NpcSheet } from './types';
+import type { GameState, NpcMemory, NpcSheet, PlaceKind } from './types';
 import type { NpcRole } from './npcRoleRegistry';
 import { NPC_ROLE_REGISTRY } from './npcRoleRegistry';
 import { isEmptyRoomPersonSlot } from './chromeAuthority';
@@ -33,7 +33,7 @@ type Archetype = {
   speechPatterns: { formality: string; tone: string };
 };
 
-export type SheetPlace = 'cell' | 'dungeon' | 'camp' | 'road' | 'inn' | 'town';
+export type SheetPlace = PlaceKind;
 
 /** How an archetype's tone reads. A part inherits the moods of the archetype it came from. */
 type Mood = 'cheer' | 'warm' | 'strain' | 'afraid' | 'threat' | 'bored';

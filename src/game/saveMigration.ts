@@ -17,6 +17,8 @@ import { setPlayPhase } from './playPhase';
 import { applyPresenceFacts, withMemoryPresentFlag } from './presentAuthority';
 import { repairCampaignStoryName } from './storySave';
 import { isRoadLabel } from './travelJourney';
+import { markTownsfolkSeeded } from './placeRegistry';
+import { withHubPlaceKinds } from './outdoorHubs';
 
 export type SaveRepairSeverity = 'cosmetic' | 'semantic';
 
@@ -33,6 +35,17 @@ function defaultPlayPhase(state: GameState): { playPhase: PlayPhase; changed: bo
     return { playPhase: state.playPhase, changed: false };
   }
   return { playPhase: 'live', changed: true };
+}
+
+/** D-107 — old saves: each `townsfolkPlaces` entry with a place record flags it; the rest are dropped, then the list. */
+function migrateTownsfolkPlaces(state: GameState): GameState {
+  if (!('townsfolkPlaces' in state)) return state;
+  const { townsfolkPlaces, ...rest } = state as GameState & { townsfolkPlaces?: unknown };
+  let next = rest as GameState;
+  for (const name of Array.isArray(townsfolkPlaces) ? townsfolkPlaces : []) {
+    if (typeof name === 'string') next = markTownsfolkSeeded(next, name);
+  }
+  return next;
 }
 
 function repairNpcRecords(state: GameState): { state: GameState; changed: boolean } {
@@ -245,6 +258,24 @@ export function applySaveRepair(state: GameState): SaveRepairResult {
       state: { ...result.state, circling: { ...circling, openingPlace: undefined } },
       dirty: true,
       notes: [...result.notes, 'road label cleared from the opening place'],
+    };
+  }
+  const kinded = withHubPlaceKinds(result.state.places, result.state.campaignBibleId);
+  if (kinded !== result.state.places) {
+    result = {
+      ...result,
+      state: { ...result.state, places: kinded },
+      dirty: true,
+      notes: [...result.notes, 'hub place kinds set on place records'],
+    };
+  }
+  const townsfolkFlags = migrateTownsfolkPlaces(result.state);
+  if (townsfolkFlags !== result.state) {
+    result = {
+      ...result,
+      state: townsfolkFlags,
+      dirty: true,
+      notes: [...result.notes, 'townsfolkPlaces moved onto place records'],
     };
   }
   const errors = applyErrorRepairs(result.state);

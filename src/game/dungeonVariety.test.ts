@@ -477,6 +477,8 @@ describe('place population', () => {
       campaignBibleId: 'cursed-keep',
       seed: 'pop-seed',
       npcMemories: [witness],
+      // D-107: only a place with a record is filled; Midnight Well has none here.
+      places: [{ id: 'place_greyhollow-inn', name: 'Greyhollow Inn' }],
       openingEstablishment: { pending: [], answers: {}, complete: true, sceneWritten: true },
       sceneFacts: {},
       inventory: [],

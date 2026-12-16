@@ -156,6 +156,7 @@ export function placeRoadCamp(
   const place: PlaceRecord = {
     id: placeIdFromName(name),
     name,
+    kind: 'camp',
     allowsDungeon: true,
     dungeonRef: card.dungeonName,
     dungeonCard: { ...card, nodes } as ActiveDungeonState,

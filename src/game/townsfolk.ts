@@ -1,15 +1,15 @@
 /**
- * Engine-made townsfolk: the first time the player reaches a place after the opening, code puts
+ * Engine-made townsfolk: the first time the player is settled at a place with a record, code puts
  * 1–2 people there (name, job, sheet) and saves them with that location. They come back on a
  * revisit, count as present through their location, and so enter the REF ENUM like anyone here.
- * The opening place is the card's: it is never filled.
+ * The opening place is filled from the first scene, unless the player starts alone (D-109).
  */
 import type { GameState, NpcMemory } from './types';
 import type { CompletedEventPacket, LedgerRef, PacketBuildExtras } from './completedEventPacket';
 import { formatWriterFacingEvent, prepareRetrospectiveWriterInput } from './completedEventPacket';
 import { buildTalkEnvelope } from './talkEnvelope';
 import { presentNpcRecords } from './npcRecords';
-import { ensureNpcSheet, npcSheetWriterLine, pickNpcSheet, sheetPlaceFor, type SheetPlace } from './npcSheet';
+import { ensureNpcSheet, npcSheetWriterLine, pickNpcSheet, type SheetPlace } from './npcSheet';
 import { createHashRng } from './seededRng';
 import { recordStanceFromAction } from './npcStance';
 import { commitRescueAction, seatRescueDwellers } from './dungeonRescue';
@@ -20,6 +20,7 @@ import { ensureNpcAgenda } from './npcMemory';
 import { applyCompanionOwnActions } from './companionAgency';
 import { peopleHere } from './chipLegality';
 import { isExplorableDungeon } from './placeAuthority';
+import { isTravelDestHere, markTownsfolkSeeded, placeKindAt, townsfolkSeededAt } from './placeRegistry';
 
 /** How many generated people a place can hold. Tuning, not a measured balance pass. A camp, inn, or town keeps at least one person; a cell or road may be empty. */
 export const PLACE_POPULATION: Record<SheetPlace, { min: number; max: number }> = {
@@ -53,46 +54,55 @@ function takenNames(state: GameState): Set<string> {
   return out;
 }
 
+/** D-109: an opening where the player starts alone stays quiet until they first leave; townsfolk come on the first return. */
+function quietAloneOpeningStay(state: GameState): boolean {
+  if (state.openingEstablishment?.aloneArrival !== true) return false;
+  return state.circling?.movedTurn == null && isTravelDestHere(state, state.circling?.openingPlace);
+}
+
 /**
- * First visit to a place after the opening: add its townsfolk and remember the place.
- * The first place ever seen is recorded empty — the opening card owns it.
+ * First settled visit to a place with a record: add its townsfolk and flag the record (D-107, D-109).
+ * The opening place is seeded like any other, except during an alone opening's first stay. A place with no record gets nobody.
+ * The population band and the sheets follow the record's kind, never the name (D-110).
  */
 export function seedTownsfolkHere(state: GameState): GameState {
   const here = (state.currentLocation ?? '').trim();
   if (!here) return state;
-  const key = placeKey(here);
-  const done = state.townsfolkPlaces;
-  if (!done) return { ...state, townsfolkPlaces: [key] };
-  if (done.includes(key)) return state;
+  if (townsfolkSeededAt(state, here)) return state;
   // A fight or a walk between places has its own people; fill the place when the player is settled there.
   if (state.activeEncounter) return state;
   const j = state.journey;
   if (j && j.legsDone < j.legsTotal) return state;
+  if (quietAloneOpeningStay(state)) return state;
+  const flagged = markTownsfolkSeeded(state, here);
+  if (flagged === state) return state;
+  const place = placeKindAt(flagged, here);
+  if (!place) return flagged;
 
-  const place = sheetPlaceFor(here);
+  const key = placeKey(here);
   // Game seed first: the same hub must not mint the same people on every New Game (H8 / D16).
   const rng = createHashRng(
     'townsfolk',
-    state.seed ?? state.saveId ?? '',
-    state.campaignBibleId ?? '',
+    flagged.seed ?? flagged.saveId ?? '',
+    flagged.campaignBibleId ?? '',
     key
   );
   const count = populationFor(place, rng);
   // A dungeon's rooms hold its foes and loot, not townsfolk. An empty roll adds nobody.
-  if (isExplorableDungeon(state.activeDungeon) || count === 0) return { ...state, townsfolkPlaces: [...done, key] };
-  const taken = takenNames(state);
+  if (isExplorableDungeon(flagged.activeDungeon) || count === 0) return flagged;
+  const taken = takenNames(flagged);
   const people: NpcMemory[] = [];
   for (let i = 0; i < count; i++) {
     const name = pickPersonName(rng, taken);
     if (!name) continue;
-    const sheet = pickNpcSheet(name, place, { campaignId: state.campaignBibleId });
+    const sheet = pickNpcSheet(name, place, { campaignId: flagged.campaignBibleId });
     people.push(
       ensureNpcAgenda({
         npcId: `town-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
         npcName: name,
         disposition: 'unknown',
         facts: [],
-        lastSeenTurn: state.turn,
+        lastSeenTurn: flagged.turn,
         met: false,
         location: here,
         sheet,
@@ -105,11 +115,7 @@ export function seedTownsfolkHere(state: GameState): GameState {
       }),
     );
   }
-  return {
-    ...state,
-    townsfolkPlaces: [...done, key],
-    npcMemories: [...(state.npcMemories ?? []), ...people],
-  };
+  return { ...flagged, npcMemories: [...(flagged.npcMemories ?? []), ...people] };
 }
 
 /** Sheet lines for the engine-made people here, each led by the REF ENUM token the writer must use. */

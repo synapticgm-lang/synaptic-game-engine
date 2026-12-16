@@ -10,6 +10,7 @@ import { openDungeonCard } from '../../game/dungeonCard';
 import { buildNewGameState, stampOpening } from '../../game/fateAutoplay';
 import { sheetPlaceFor } from '../../game/npcSheet';
 import { isExplorableDungeon } from '../../game/placeAuthority';
+import { resolvePlace } from '../../game/places';
 import { resolveTurnHeadless } from '../../game/resolveTurn';
 import { enableAutoplayTestLab } from '../../game/testLab';
 import { setActiveSubscriptionTier } from '../../game/subscriptionTiers';
@@ -115,7 +116,7 @@ describe('brief 107 — only an explorable dungeon stops townsfolk (D-108)', () 
     expect(townsfolkAt(arrived, here), `map set on arrival at ${here}: ${mapKind(arrived)}`).not.toHaveLength(0);
   });
 
-  it('guard: an explorable dungeon still seeds nobody and records the place', () => {
+  it('guard: an explorable dungeon still seeds nobody and makes no place record (D-107)', () => {
     const s0 = createInitialState(undefined, 'dnd') as GameState;
     const base = {
       ...s0,
@@ -126,7 +127,6 @@ describe('brief 107 — only an explorable dungeon stops townsfolk (D-108)', () 
       openingEstablishment: { pending: [], answers: {}, ...(s0.openingEstablishment ?? {}), complete: true },
       character: { ...s0.character, name: 'Jax' },
       currentLocation: 'Keep Gate',
-      townsfolkPlaces: ['the opening place'],
     } as unknown as GameState;
     const opened = openDungeonCard(base, 'Keep Gate');
     const room = opened.currentLocation ?? '';
@@ -135,6 +135,8 @@ describe('brief 107 — only an explorable dungeon stops townsfolk (D-108)', () 
     const seeded = seedTownsfolkHere(opened);
     expect(townsfolkAt(seeded, room)).toEqual([]);
     expect(seeded.npcMemories ?? []).toEqual(opened.npcMemories ?? []);
-    expect(seeded.townsfolkPlaces).toEqual(['the opening place', room.toLowerCase()]);
+    // D-107: the room has no place record, so nothing is flagged and no record is made for it.
+    expect(resolvePlace(opened.places, room)).toBeFalsy();
+    expect(seeded.places).toEqual(opened.places);
   });
 });

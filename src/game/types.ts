@@ -1197,8 +1197,6 @@ export interface GameState {
   sceneFacts?: SceneFacts;
   /** P-5e: things the story brought across from another world (a summoned person's kit and the like). */
   crossedOver?: string[];
-  /** Places the engine already filled with townsfolk (first entry is the opening place, which the card owns). */
-  townsfolkPlaces?: string[];
   previousSceneFacts?: SceneFacts;
   /**
    * Order M steps 5–6 — compact Previous scene (pinned promises/threats/names/clues only).
@@ -2489,11 +2487,16 @@ export interface ScenePrevious {
   summary: string;
 }
 /** Durable Place record (Pack 4/5) — single authority for name + tiers. */
+/** D-110 — what a place is for the people it holds. Authored where the record is made; never read from the name. */
+export type PlaceKind = 'town' | 'inn' | 'camp' | 'road' | 'cell' | 'dungeon';
+
 export interface PlaceRecord {
   id: string;
   name: string;
   loreName?: string;
   aliases?: string[];
+  /** D-110 — place kind from authored data (hub bank, road camp). Absent means a settled place (town). */
+  kind?: PlaceKind;
   dangerTier?: MapTier;
   /** Durable zone threat when the place registry owns it. */
   threatTier?: number;
@@ -2541,6 +2544,8 @@ export interface PlaceRecord {
   questCards?: SettlementQuestCard[];
   /** 29q — set once the two seed cards were stamped; never stamp again. */
   questCardsSeeded?: boolean;
+  /** D-107 / D-109 — the engine already placed its townsfolk here. */
+  townsfolkSeeded?: boolean;
   /** q72 — compressed summary of the last completed stay at this place. */
   lastVisitSummary?: string;
   /** q72 — turn range of the last completed stay. */

@@ -2,7 +2,7 @@
  * q50-MAP2 — one registration entry and one exits reader for playable places.
  * No atlas row, no biome/kind invent, no discoveredLocations write, no prose parsing.
  */
-import type { GameState, PlaceExitRow, PlaceRecord } from './types';
+import type { GameState, PlaceExitRow, PlaceKind, PlaceRecord } from './types';
 import { dungeonRoomPlace, placeIdFromName, resolvePlace } from './places';
 import { hubTravelTargets, hubsForBibleId, matchHub } from './outdoorHubs';
 import { isJourneyUnderway, isRoadLabel, isTripHere } from './travelJourney';
@@ -54,6 +54,34 @@ export function canonicalPlaceKey(state: GameState, raw: string | null | undefin
   const hit = resolvePlace(state.places, t);
   if (hit?.name) return barePlaceKey(hit.name);
   return bare;
+}
+
+/** D-107 — the record a townsfolk place name resolves to. Never makes one: no record, no townsfolk. */
+function townsfolkRecord(state: GameState, name: string | null | undefined): PlaceRecord | null {
+  const raw = tidy(name);
+  if (!raw) return null;
+  return resolvePlace(state.places, raw) ?? resolvePlace(state.places, canonicalPlaceKey(state, raw));
+}
+
+/** True when the engine already placed townsfolk at this place's record (aliases share it). */
+export function townsfolkSeededAt(state: GameState, name: string | null | undefined): boolean {
+  return !!townsfolkRecord(state, name)?.townsfolkSeeded;
+}
+
+/** D-110 — the kind on this place's record (a record with none is a settled place, D-108). Null when no record resolves. */
+export function placeKindAt(state: GameState, name: string | null | undefined): PlaceKind | null {
+  const rec = townsfolkRecord(state, name);
+  return rec ? rec.kind ?? 'town' : null;
+}
+
+/** Flag the record for this place townsfolk-seeded. Same state when no record resolves or it is already flagged. */
+export function markTownsfolkSeeded(state: GameState, name: string | null | undefined): GameState {
+  const rec = townsfolkRecord(state, name);
+  if (!rec || rec.townsfolkSeeded) return state;
+  return {
+    ...state,
+    places: (state.places ?? []).map((p) => (p.id === rec.id ? { ...p, townsfolkSeeded: true } : p)),
+  };
 }
 
 /**

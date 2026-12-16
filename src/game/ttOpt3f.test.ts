@@ -111,7 +111,7 @@ describe('OPT-3 fields (q37-OPT3f)', () => {
       engineMode: 'dnd',
       campaignBibleId: 'cursed-keep',
       currentLocation: 'Greyhollow Inn',
-      townsfolkPlaces: ['elsewhere'],
+      places: [...(state.places ?? []), { id: 'place_greyhollow-inn', name: 'Greyhollow Inn' }],
       openingEstablishment: { ...(state.openingEstablishment ?? {}), complete: true } as GameState['openingEstablishment'],
       npcMemories: [],
     };

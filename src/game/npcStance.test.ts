@@ -30,7 +30,7 @@ function state(memories: NpcMemory[], turn = 5): GameState {
     campaignBibleId: 'cursed-keep',
     character: { name: 'Jax' },
     npcMemories: memories,
-    townsfolkPlaces: ['midnight well', 'keep cells'],
+    places: [{ id: 'place_keep-cells', name: CELL, townsfolkSeeded: true }],
     openingEstablishment: { pending: [], answers: {}, complete: true, sceneWritten: true },
     sceneFacts: {},
     inventory: [],
