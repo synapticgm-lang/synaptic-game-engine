@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
 import type { GameState, NpcMemory } from './types';
 import { ensureSpokenAnswer } from './spokenAnswer';
+import { motiveLinesFor, pickNpcSheet, sheetPlaceFor } from './npcSheet';
 import { givePcTheirQuote } from './intentParser';
 import { checkActionFollowed, peopleHere, placeSaysEmpty } from './turnCheck';
 import { applyCommittedNarrative, emptySceneFacts, extractSceneFacts } from './sceneFacts';
@@ -119,7 +120,9 @@ describe('T10AI crowd / role reply beats (s9811 / s9813)', () => {
     expect(out.answer.status).toBe('added');
     expect(out.prose).toMatch(/exhausted faces|miller/i);
     expect(out.prose).toMatch(/["\u201c].+["\u201d]/);
-    expect(out.prose).toMatch(/way past|hunters|watching|voice|direction|need|rest/i);
+    // D-115: the reply is the miller's sheet motive for the lane's kind (no record, so settled), not a road walker's line.
+    const sheet = pickNpcSheet('the miller', sheetPlaceFor(state), { campaignId: state.campaignBibleId });
+    expect(out.prose).toContain(motiveLinesFor(sheet.motive)[0] ?? sheet.motive);
     expect(checkActionFollowed(state, state, ask, out.prose).p0.some((f) => f.kind === 'ignored-action')).toBe(
       false,
     );

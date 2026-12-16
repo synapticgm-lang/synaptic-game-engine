@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import archetypes from '../../docs/research/manus-next-stage/npc-personalities.json';
 import { ensureNpcSheet, npcSheetWriterLine, pickNpcSheet, sheetPlaceFor } from './npcSheet';
-import type { GameState, NpcMemory } from './types';
+import type { GameState, NpcMemory, PlaceRecord } from './types';
 
 const CHEER = /\b(?:cheerful|bright|playful|hopeful|optimistic|contagious|animated|enthusiastic|excited|funny|bold|hearty|affable|boastful|charming|teasing|trusting|theatrical|impulsive)\b/;
 const NAMES = Array.from({ length: 150 }, (_, i) => `Townsfolk ${i}`);
@@ -47,13 +47,13 @@ describe('npc sheet', () => {
   it('parts come from different archetypes, and the place picks from its own job list', () => {
     const s = pickNpcSheet('Wat Miller', 'road');
     expect(['courier', 'merchant', 'refugee', 'bandit', 'herald', 'rival', 'informant', 'guide']).toContain(s.job);
-    expect(sheetPlaceFor('Cathedral Undercroft')).toBe('dungeon');
-    expect(sheetPlaceFor('Greyhollow Inn')).toBe('inn');
-    expect(sheetPlaceFor('Pellane War Camp')).toBe('camp');
   });
 
   it('the same person returns the same sheet on the next turn', () => {
-    const first = ensureNpcSheet(state([], 'Greyhollow Inn'), 'Wat Miller');
+    const inn: PlaceRecord = { id: 'place_greyhollow-inn', name: 'Greyhollow Inn', kind: 'inn', mapScale: 'street', arcStatus: 'open', exits: [] };
+    const atInn = { ...state([], 'Greyhollow Inn'), places: [inn] } as GameState;
+    expect(sheetPlaceFor(atInn)).toBe('inn');
+    const first = ensureNpcSheet(atInn, 'Wat Miller');
     const sheet = first.npcMemories!.find((m) => m.npcName === 'Wat Miller')!.sheet!;
     expect(sheet.job).toBeTruthy();
     const moved = { ...first, turn: 4, currentLocation: 'Back streets' } as GameState;

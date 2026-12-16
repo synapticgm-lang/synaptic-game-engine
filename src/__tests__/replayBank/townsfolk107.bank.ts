@@ -131,7 +131,7 @@ describe('brief 107 — only an explorable dungeon stops townsfolk (D-108)', () 
     const opened = openDungeonCard(base, 'Keep Gate');
     const room = opened.currentLocation ?? '';
     expect(isExplorableDungeon(opened.activeDungeon)).toBe(true);
-    expect(sheetPlaceFor(room)).toBe('town');
+    expect(sheetPlaceFor(opened, room)).toBe('town');
     const seeded = seedTownsfolkHere(opened);
     expect(townsfolkAt(seeded, room)).toEqual([]);
     expect(seeded.npcMemories ?? []).toEqual(opened.npcMemories ?? []);

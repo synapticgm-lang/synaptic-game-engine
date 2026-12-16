@@ -513,7 +513,7 @@ function spokenExchangeLine(
   }
 
   // T10AA — road walkers / empty memory: seed-stable sheet motive (same as ensureNpcSheet).
-  const sheet = pickNpcSheet(speaker.label, sheetPlaceFor(state.currentLocation), {
+  const sheet = pickNpcSheet(speaker.label, sheetPlaceFor(state), {
     campaignId: state.campaignBibleId,
     roleHint: memory?.roleHint,
   });

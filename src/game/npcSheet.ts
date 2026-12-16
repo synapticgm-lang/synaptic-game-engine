@@ -19,7 +19,9 @@ import type { NpcRole } from './npcRoleRegistry';
 import { NPC_ROLE_REGISTRY } from './npcRoleRegistry';
 import { isEmptyRoomPersonSlot } from './chromeAuthority';
 import { createHashRng, keyedRng } from './seededRng';
-import { roadMeetingSpeaker } from './travelJourney';
+import { isTripHere, roadMeetingSpeaker } from './travelJourney';
+import { placeKindAt } from './placeRegistry';
+import { dungeonRoomPlace } from './places';
 import type { SpokenLine } from './tokenProse';
 import { agendaFromRole, ensureNpcAgenda } from './npcMemory';
 import { maybeGrantHeirloom } from './heirlooms';
@@ -122,14 +124,14 @@ function placeFit(place: SheetPlace, job: NpcRole): { drop: (p: Part) => boolean
   return { drop: () => false };
 }
 
-export function sheetPlaceFor(location: string | null | undefined): SheetPlace {
-  const hay = (location ?? '').toLowerCase();
-  if (/\b(?:cell|cells|jail|gaol|cage|prison|stocks|lock-?up)\b/.test(hay)) return 'cell';
-  if (/\b(?:dungeon|crypt|crypts|undercroft|catacomb|cave|cavern|vault|barrow|tomb|shaft)\b/.test(hay)) return 'dungeon';
-  if (/\bcamp\b|\bbivouac\b|\bpalisade\b/.test(hay)) return 'camp';
-  if (/\b(?:road|lane|track|trail|path|highway|pass|ford)\b/.test(hay)) return 'road';
-  if (/\b(?:inn|tavern|alehouse|taproom|hostel)\b/.test(hay)) return 'inn';
-  return 'town';
+/**
+ * D-110 / D-115 — the place a sheet is picked for: the trip's own HERE is the road, a dungeon room is its dungeon's record,
+ * and any other place is its record's kind. A place with no record is settled (D-111). Never read from the place name.
+ */
+export function sheetPlaceFor(state: GameState, location?: string | null): SheetPlace {
+  const where = location ?? state.currentLocation;
+  if (isTripHere(state, where)) return 'road';
+  return placeKindAt(state, dungeonRoomPlace(state, where) ?? where) ?? 'town';
 }
 
 const AUTHORED_NAMES: ReadonlySet<string> = new Set(
@@ -223,7 +225,7 @@ export function ensureNpcSheet(state: GameState, name: string, location?: string
   if (memory?.sheet) return state;
   // Opening people: their job is the offer they brought (story role + offer), not a random town job.
   const cast = openingCastFacts(state, name);
-  const picked = pickNpcSheet(name, sheetPlaceFor(location ?? state.currentLocation), {
+  const picked = pickNpcSheet(name, sheetPlaceFor(state, location), {
     campaignId: state.campaignBibleId,
     roleHint: cast ? 'quest-patron' : memory?.roleHint,
     bindTarget: cast?.offer,
