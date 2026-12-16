@@ -2494,6 +2494,8 @@ export type PlaceKind = (typeof PLACE_KINDS)[number];
 /** Kinds the writer may give a place it introduces (`newPlaces[].kind`): a place kind, or a place it found shut. */
 export const WRITER_CLOSED_PLACE_KINDS = ['closed', 'sealed'] as const;
 export const WRITER_PLACE_KINDS = [...PLACE_KINDS, ...WRITER_CLOSED_PLACE_KINDS] as const;
+export type WriterClosedPlaceKind = (typeof WRITER_CLOSED_PLACE_KINDS)[number];
+export type WriterPlaceKind = (typeof WRITER_PLACE_KINDS)[number];
 
 export interface PlaceRecord {
   id: string;

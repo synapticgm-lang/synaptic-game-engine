@@ -82,12 +82,17 @@ describe('q50-MAP2 seed 19054 opening registers HERE and fills MOVE', () => {
     const opened = stampOpening(state);
     const writerPlace = 'a side lane off Lowmarket';
     const withPlaces = applyWriterNewPlaces(opened, [
-      { name: writerPlace, kind: 'street', exitsTo: ['Lowmarket', 'West Wall'] },
+      { name: writerPlace, kind: 'town', exitsTo: ['Lowmarket', 'West Wall'] },
     ]);
     const place = resolvePlace(withPlaces.places, writerPlace);
     expect(place).toBeTruthy();
     expect(placeExits(withPlaces, writerPlace).length).toBeGreaterThan(0);
     expect(placeExits(withPlaces, writerPlace)).toContain('Lowmarket');
+
+    const offList = newPlacesFromWriterPayload(
+      JSON.stringify({ newPlaces: [{ name: writerPlace, kind: 'street', exitsTo: ['Lowmarket'] }] })
+    );
+    expect(offList).toEqual([]);
 
     const proseOnly = applyWriterNewPlaces(
       opened,

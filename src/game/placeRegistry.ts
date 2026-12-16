@@ -2,13 +2,27 @@
  * q50-MAP2 — one registration entry and one exits reader for playable places.
  * No atlas row, no biome/kind invent, no discoveredLocations write, no prose parsing.
  */
-import { PLACE_KINDS, WRITER_CLOSED_PLACE_KINDS, type GameState, type PlaceExitRow, type PlaceKind, type PlaceRecord } from './types';
+import {
+  WRITER_CLOSED_PLACE_KINDS,
+  WRITER_PLACE_KINDS,
+  type GameState,
+  type PlaceExitRow,
+  type PlaceKind,
+  type PlaceRecord,
+  type WriterClosedPlaceKind,
+  type WriterPlaceKind,
+} from './types';
 import { dungeonRoomPlace, placeIdFromName, resolvePlace } from './places';
 import { hubTravelTargets, hubsForBibleId, matchHub } from './outdoorHubs';
 import { isJourneyUnderway, isRoadLabel, isTripHere } from './travelJourney';
 import { placeScale } from './placeAuthority';
 
-export type WriterNewPlace = { name?: string; kind?: string; exitsTo?: string[] };
+/** One `newPlaces` row as the writer schema requires it (`openRouterChat.ts` `withWriterNewPlaces`). */
+export type WriterNewPlace = { name: string; kind: WriterPlaceKind; exitsTo: string[] };
+
+function isClosedWriterKind(kind: WriterPlaceKind): kind is WriterClosedPlaceKind {
+  return WRITER_CLOSED_PLACE_KINDS.some((k) => k === kind);
+}
 
 function tidy(name: string | undefined | null): string {
   return (name ?? '').replace(/\s+/g, ' ').trim();
@@ -574,8 +588,8 @@ export function applyWriterNewPlaces(
     const row = newPlaces[i]!;
     const placeName = tidy(row.name);
     if (placeName.length < 3) continue;
-    const writerKind = (row.kind ?? '').toLowerCase();
-    if (WRITER_CLOSED_PLACE_KINDS.some((k) => k === writerKind)) {
+    const writerKind = row.kind;
+    if (isClosedWriterKind(writerKind)) {
       if (resolvePlace(next.places, placeName)) continue;
       const parentHub = parentHubOf(next, placeName, next.currentLocation);
       next = {
@@ -599,7 +613,7 @@ export function applyWriterNewPlaces(
     }
     const validated: string[] = [];
     const seen = new Set<string>();
-    const want = row.exitsTo ?? [];
+    const want = row.exitsTo;
     for (let j = 0; j < want.length; j++) {
       const e = tidy(want[j]);
       const key = e.toLowerCase();
@@ -610,8 +624,8 @@ export function applyWriterNewPlaces(
       seen.add(key);
       validated.push(asHub?.name ?? asPlace?.name ?? e);
     }
-    if (row.exitsTo && row.exitsTo.length > 0 && validated.length === 0) continue;
-    next = ensurePlaceOnMap(next, placeName, next.currentLocation, PLACE_KINDS.find((k) => k === writerKind));
+    if (want.length > 0 && validated.length === 0) continue;
+    next = ensurePlaceOnMap(next, placeName, next.currentLocation, writerKind);
     if (!validated.length) continue;
     const place = resolvePlace(next.places, placeName);
     if (!place || place.closed || place.arcStatus === 'closed') continue;
@@ -623,6 +637,16 @@ export function applyWriterNewPlaces(
     };
   }
   return next;
+}
+
+/** A row off the writer schema (a kind not on `WRITER_PLACE_KINDS`, a missing name or exits list) is dropped, never guessed. */
+function writerNewPlaceRow(raw: unknown): WriterNewPlace | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { name, kind, exitsTo } = raw as Record<string, unknown>;
+  if (typeof name !== 'string' || typeof kind !== 'string') return null;
+  if (!Array.isArray(exitsTo) || !exitsTo.every((e) => typeof e === 'string')) return null;
+  const known = WRITER_PLACE_KINDS.find((k) => k === kind.toLowerCase());
+  return known ? { name, kind: known, exitsTo } : null;
 }
 
 /** Structured newPlaces from a writer JSON body (never from prose). */
@@ -640,5 +664,6 @@ export function newPlacesFromWriterPayload(raw: unknown): WriterNewPlace[] | und
   }
   if (!obj || typeof obj !== 'object') return undefined;
   const places = (obj as { newPlaces?: unknown }).newPlaces;
-  return Array.isArray(places) ? (places as WriterNewPlace[]) : undefined;
+  if (!Array.isArray(places)) return undefined;
+  return places.map(writerNewPlaceRow).filter((row): row is WriterNewPlace => row !== null);
 }

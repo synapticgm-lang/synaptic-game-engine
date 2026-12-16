@@ -146,4 +146,15 @@ describe('queue g3 — a place the writer registers carries the kind the writer 
     expect(placeKindAt(after, 'Salt Road Waystation')).toBe(placeKindAt(start, 'Salt Road Waystation'));
     expect(placeKindAt(after, 'Consul Caravan Camp')).toBe('camp');
   }, 120_000);
+
+  it('must-fail-first (g3 review): a writer row whose kind is off the newPlaces list registers nothing', async () => {
+    const start = await atWaystation();
+    writerQueue.text = writerBody([
+      { name: 'Tanner Lane', kind: 'street', exitsTo: ['Salt Road Waystation'] },
+      { name: 'Sunken Toll Crypt', kind: 'dungeon', exitsTo: ['Salt Road Waystation'] },
+    ]);
+    const after = await resolveTurnHeadless(start, settings(), lookLabel(start), { dryRun: false });
+    expect(resolvePlace(after.places, 'Tanner Lane')).toBeNull();
+    expect(placeKindAt(after, 'Sunken Toll Crypt')).toBe('dungeon');
+  }, 120_000);
 });
