@@ -2,7 +2,7 @@
  * q50-MAP2 — one registration entry and one exits reader for playable places.
  * No atlas row, no biome/kind invent, no discoveredLocations write, no prose parsing.
  */
-import type { GameState, PlaceExitRow, PlaceKind, PlaceRecord } from './types';
+import { PLACE_KINDS, WRITER_CLOSED_PLACE_KINDS, type GameState, type PlaceExitRow, type PlaceKind, type PlaceRecord } from './types';
 import { dungeonRoomPlace, placeIdFromName, resolvePlace } from './places';
 import { hubTravelTargets, hubsForBibleId, matchHub } from './outdoorHubs';
 import { isJourneyUnderway, isRoadLabel, isTripHere } from './travelJourney';
@@ -505,8 +505,8 @@ function closeRemappedDescriptionPlace(state: GameState, rawIn: string, canon: s
   return changed ? { ...state, places } : state;
 }
 
-/** Sole registration entry. No-op when closed or exits already filled. */
-export function ensurePlaceOnMap(state: GameState, name?: string | null, from?: string | null): GameState {
+/** Sole registration entry. No-op when closed or exits already filled. `kind` goes only on a record made here (D-110). */
+export function ensurePlaceOnMap(state: GameState, name?: string | null, from?: string | null, kind?: PlaceKind): GameState {
   const rawIn = tidy(name ?? state.currentLocation);
   if (!rawIn || isRoadLabel(rawIn) || isTripHere(state, rawIn)) return state;
   if (dungeonRoomPlace(state, rawIn)) return state;
@@ -552,6 +552,7 @@ export function ensurePlaceOnMap(state: GameState, name?: string | null, from?: 
     id: placeIdFromName(hubName),
     name: hubName,
     aliases: Array.from(new Set([hubName, raw])).slice(0, 12),
+    ...(kind ? { kind } : {}),
     mapScale: 'street',
     arcStatus: 'open',
     exits,
@@ -573,9 +574,8 @@ export function applyWriterNewPlaces(
     const row = newPlaces[i]!;
     const placeName = tidy(row.name);
     if (placeName.length < 3) continue;
-    const closed =
-      (row.kind ?? '').toLowerCase() === 'closed' || (row.kind ?? '').toLowerCase() === 'sealed';
-    if (closed) {
+    const writerKind = (row.kind ?? '').toLowerCase();
+    if (WRITER_CLOSED_PLACE_KINDS.some((k) => k === writerKind)) {
       if (resolvePlace(next.places, placeName)) continue;
       const parentHub = parentHubOf(next, placeName, next.currentLocation);
       next = {
@@ -611,7 +611,7 @@ export function applyWriterNewPlaces(
       validated.push(asHub?.name ?? asPlace?.name ?? e);
     }
     if (row.exitsTo && row.exitsTo.length > 0 && validated.length === 0) continue;
-    next = ensurePlaceOnMap(next, placeName, next.currentLocation);
+    next = ensurePlaceOnMap(next, placeName, next.currentLocation, PLACE_KINDS.find((k) => k === writerKind));
     if (!validated.length) continue;
     const place = resolvePlace(next.places, placeName);
     if (!place || place.closed || place.arcStatus === 'closed') continue;

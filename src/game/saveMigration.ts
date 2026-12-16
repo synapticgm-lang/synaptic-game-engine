@@ -18,7 +18,7 @@ import { applyPresenceFacts, withMemoryPresentFlag } from './presentAuthority';
 import { repairCampaignStoryName } from './storySave';
 import { isRoadLabel } from './travelJourney';
 import { markTownsfolkSeeded } from './placeRegistry';
-import { withHubPlaceKinds } from './outdoorHubs';
+import { withSourcePlaceKinds } from './outdoorHubs';
 
 export type SaveRepairSeverity = 'cosmetic' | 'semantic';
 
@@ -260,13 +260,13 @@ export function applySaveRepair(state: GameState): SaveRepairResult {
       notes: [...result.notes, 'road label cleared from the opening place'],
     };
   }
-  const kinded = withHubPlaceKinds(result.state.places, result.state.campaignBibleId);
+  const kinded = withSourcePlaceKinds(result.state.places, result.state.campaignBibleId);
   if (kinded !== result.state.places) {
     result = {
       ...result,
       state: { ...result.state, places: kinded },
       dirty: true,
-      notes: [...result.notes, 'hub place kinds set on place records'],
+      notes: [...result.notes, 'hub and atlas place kinds set on place records'],
     };
   }
   const townsfolkFlags = migrateTownsfolkPlaces(result.state);

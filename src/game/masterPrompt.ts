@@ -10,7 +10,7 @@
  * This replaces the scattered rule soup in systemPrompt.ts with a clear hierarchy.
  */
 
-import type { GameState, Settings, LoreCard } from './types';
+import { WRITER_PLACE_KINDS, type GameState, type Settings, type LoreCard } from './types';
 import { formatGmVoiceForPrompt, resolveVoiceIdForState } from './gmVoiceProfile';
 import { formatMaturityRules } from './maturity';
 import { KID_MODE_RULES, ADULT_MODE_RULES, NSFW_CAMPAIGN_RULES } from './contentModeRules';
@@ -609,7 +609,7 @@ export function assembleWriterSystemPrompt(
   }
   // q50-MAP2 — structured places only; never invent geography from prose. Always include newPlaces (use []).
   systemPrompt +=
-    `\n\n[NEW PLACES]\nWhen you introduce a new reachable place this turn, put it in JSON field newPlaces: [{name, kind, exitsTo}] with exitsTo naming only known hubs. If none, newPlaces: []. Never rely on prose alone to register a place.`;
+    `\n\n[NEW PLACES]\nWhen you introduce a new reachable place this turn, put it in JSON field newPlaces: [{name, kind, exitsTo}] with kind one of ${WRITER_PLACE_KINDS.join(' | ')} and exitsTo naming only known hubs. If none, newPlaces: []. Never rely on prose alone to register a place.`;
   return systemPrompt;
 }
 

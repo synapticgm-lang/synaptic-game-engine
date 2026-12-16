@@ -4,7 +4,7 @@
  */
 
 import type { WorldOutlineDef, WorldOutlineSettlement } from './worldOutlines.ts';
-import type { GameState, PlaceRecord, WorldAtlasState } from './types.ts';
+import type { GameState, PlaceKind, PlaceRecord, WorldAtlasState } from './types.ts';
 import { placeIdFromName } from './placeUtils.ts';
 import { seedSettlementQuestCards } from './settlementQuestCards.ts';
 
@@ -112,7 +112,24 @@ export function looksLikeGeographyInvent(name: string): boolean {
   );
 }
 
-/** Seed atlas settlements into PlaceRecord[] at New Game. */
+/**
+ * D-114 — the place kind an atlas settlement kind authors. A ruin is abandoned, so it starts empty (D-108).
+ * Shore and landmark cover inns, piers, camps and lifts alike, so they author no kind (D-111 reads them as settled).
+ */
+const SETTLEMENT_PLACE_KINDS: Partial<Record<WorldOutlineSettlement['kind'], PlaceKind>> = {
+  city: 'town',
+  town: 'town',
+  village: 'town',
+  district: 'town',
+  fort: 'town',
+  ruin: 'dungeon',
+};
+
+export function placeKindForSettlement(kind: string | null | undefined): PlaceKind | undefined {
+  return kind ? SETTLEMENT_PLACE_KINDS[kind as WorldOutlineSettlement['kind']] : undefined;
+}
+
+/** Seed atlas settlements into PlaceRecord[] at New Game. A record the atlas makes takes the atlas kind; one it joins keeps its own (D-111). */
 export function seedWorldMapPlaces(
   places: PlaceRecord[] | undefined,
   atlas: WorldAtlasState | null | undefined,
@@ -129,9 +146,11 @@ export function seedWorldMapPlaces(
         p.name.toLowerCase() === s.name.toLowerCase() ||
         p.aliases?.some((a) => a.toLowerCase() === s.name.toLowerCase())
     );
+    const kind = existing ? undefined : placeKindForSettlement(s.kind);
     const place: PlaceRecord = {
       id: existing?.id ?? id,
       name: s.name,
+      ...(kind ? { kind } : {}),
       loreName: s.name,
       aliases: Array.from(
         new Set([...(existing?.aliases ?? []), ...(s.aliases ?? []), s.name, s.id])

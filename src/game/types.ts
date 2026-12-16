@@ -2488,7 +2488,12 @@ export interface ScenePrevious {
 }
 /** Durable Place record (Pack 4/5) — single authority for name + tiers. */
 /** D-110 — what a place is for the people it holds. Authored where the record is made; never read from the name. */
-export type PlaceKind = 'town' | 'inn' | 'camp' | 'road' | 'cell' | 'dungeon';
+export const PLACE_KINDS = ['town', 'inn', 'camp', 'road', 'cell', 'dungeon'] as const;
+export type PlaceKind = (typeof PLACE_KINDS)[number];
+
+/** Kinds the writer may give a place it introduces (`newPlaces[].kind`): a place kind, or a place it found shut. */
+export const WRITER_CLOSED_PLACE_KINDS = ['closed', 'sealed'] as const;
+export const WRITER_PLACE_KINDS = [...PLACE_KINDS, ...WRITER_CLOSED_PLACE_KINDS] as const;
 
 export interface PlaceRecord {
   id: string;

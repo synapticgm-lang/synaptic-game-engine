@@ -13,6 +13,7 @@ import { excludedPadFamilies } from './padUniverse';
 import { dungeonRoomPlace, placeIdFromName, resolvePlace } from './places';
 import { isTripHere } from './travelJourney';
 import { placeScale } from './placeAuthority';
+import { placeKindForSettlement } from './worldMapAuthority';
 
 export interface HubAlias {
   id: string;
@@ -442,12 +443,17 @@ export function seedOutdoorHubPlaces(
   return next;
 }
 
-/** D-110 — records saved before hub kinds existed take their hub's kind. Same array when nothing changes. */
-export function withHubPlaceKinds(places: PlaceRecord[] | undefined, bibleId: string | null | undefined): PlaceRecord[] | undefined {
+/**
+ * D-110 / D-114 — records saved before place kinds existed take their source's kind: a hub record its hub's, any other
+ * record its atlas settlement's. Same array when nothing changes.
+ */
+export function withSourcePlaceKinds(places: PlaceRecord[] | undefined, bibleId: string | null | undefined): PlaceRecord[] | undefined {
   const hubs = hubsForBibleId(bibleId);
   let changed = false;
   const next = (places ?? []).map((p) => {
-    const kind = p.kind ? undefined : matchHub(hubs, p.name)?.kind;
+    if (p.kind) return p;
+    const hub = matchHub(hubs, p.name);
+    const kind = hub ? hub.kind : placeKindForSettlement(p.settlementKind);
     if (!kind) return p;
     changed = true;
     return { ...p, kind };

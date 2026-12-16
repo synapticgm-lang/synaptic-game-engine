@@ -13,6 +13,7 @@ import {
   type TrainLogJob,
   type TrainLogRow,
 } from './trainLog';
+import { WRITER_PLACE_KINDS } from './types';
 
 type ChatPart = { text?: unknown } | string;
 
@@ -468,7 +469,7 @@ function withWriterNewPlaces(schema: Record<string, unknown>): Record<string, un
       additionalProperties: false,
       properties: {
         name: { type: 'string' },
-        kind: { type: 'string' },
+        kind: { type: 'string', enum: [...WRITER_PLACE_KINDS] },
         exitsTo: { type: 'array', items: { type: 'string' } },
       },
       required: ['name', 'kind', 'exitsTo'],
