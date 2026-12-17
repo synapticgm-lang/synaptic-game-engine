@@ -41,8 +41,8 @@ export function mentionsName(text: string, name: string): boolean {
 }
 
 const ROAD_PEOPLE_KINDS = new Set(['traveler', 'meeting', 'thugs', 'camp', 'villain']);
-/** Group meetings keep the kind label seated beside the leader name (ttPres thugs). */
-const ROAD_GROUP_KINDS = new Set(['thugs', 'camp']);
+/** Group meetings keep the kind label seated beside the leader name (ttPres thugs). A camp's label is a place, not a person (D-122). */
+const ROAD_GROUP_KINDS = new Set(['thugs']);
 
 // T10RC6fix3 — seat list is pure on a frozen state object; chipProblem / legalChips
 // call peopleHere once per chip. Memoize on the state so one turn pays once.
@@ -58,13 +58,15 @@ export function roadMeetingPeople(state: GameState): string | null {
   if (!ROAD_PEOPLE_KINDS.has(enc.kind)) return null;
   // T10RC1 — beyond talking range is not seated (same isOutOfTalkingRange / awayFrom gate).
   const label = roadMeetingLabel(enc.kind);
-  const who = (enc.name ?? '').trim() || label;
+  // D-122 — "a camp" is the place label, never a seated person; only a named keeper speaks.
+  const who = (enc.name ?? '').trim() || (enc.kind === 'camp' ? '' : label);
+  if (!who) return null;
   if (typeof enc.distanceFt === 'number' && enc.distanceFt > TALKING_RANGE_FT) return null;
   if (isOutOfTalkingRange(state, who)) return null;
   return who;
 }
 
-/** Group label for a live in-range meeting (thugs / camp) when distinct from the leader name. */
+/** Group label for a live in-range meeting (thugs) when distinct from the leader name. */
 function roadMeetingGroupLabel(state: GameState): string | null {
   const enc = state.journey?.encounter;
   if (!enc || !ROAD_GROUP_KINDS.has(enc.kind)) return null;
