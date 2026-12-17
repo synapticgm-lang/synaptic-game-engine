@@ -4,15 +4,15 @@
  * an unregistered label is keyed by a slug of its own name. The engine picks every
  * species, level, and kill; the AI only narrates what the engine hands it.
  */
-import type { GameState, PlaceRecord } from './types';
+import type { GameState, PlaceRecord, WildsSlot, WildsStock } from './types';
 import {
   speciesForBiome,
   creatureLevel,
   type BehaviourTag,
-  type CreatureKind,
   type CreatureSpeciesRow,
-  type PrimaryDrop,
 } from '../data/creatureTables';
+
+export type { WildsSlot, WildsStock };
 import { biomeKey, HUB_TEXT_BIOMES } from '../data/dungeonBiomes';
 import { ensureRegionBands, ensureRegionResources, resolvePlaceRegionId, regionBand } from './regionLevels';
 import { isInteriorPlace, isExplorableDungeon } from './placeAuthority';
@@ -28,32 +28,6 @@ import {
   WORLD_MAX_CREATURE_LEVEL,
   tierForLevel,
 } from './rules/wildlifeConfig';
-
-export interface WildsSlot {
-  speciesId: string;
-  name: string;
-  level: number;
-  kind: CreatureKind;
-  behaviour: BehaviourTag;
-  elite?: boolean;
-  rare?: boolean;
-  stock: number;
-  maxStock: number;
-  skinnable: boolean;
-  primaryDrop: PrimaryDrop;
-}
-
-export interface WildsStock {
-  placeId: string;
-  regionId: string;
-  slots: WildsSlot[];
-  /** World-clock hour (day*24 + hour) the stock was last topped up. */
-  lastRefillHour: number;
-  /** Gathering stays safe until this world hour after the guards were cleared. */
-  guardClearedUntilHour?: number;
-  /** The "area is quiet" notice was shown for this grace window (guardClearedUntilHour value). */
-  quietShownFor?: number;
-}
 
 const MAX_SLOTS = 5;
 /** Rare slots come back one unit per this many ordinary refill units. */

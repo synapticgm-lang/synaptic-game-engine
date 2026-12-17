@@ -199,8 +199,9 @@ export function seat(state: GameState, npcRefOrNames: string | string[]): GameSt
     // applyExitedToPresent would otherwise strip the name we just seated (shouldExit stayed true).
     if (row.shouldExit || row.exitReason) {
       changed = true;
-      const { shouldExit: _sx, exitReason: _er, ...rest } = row;
-      row = { ...rest, present: true };
+      row = { ...row, present: true };
+      delete row.shouldExit;
+      delete row.exitReason;
     }
     if (!here || (row.location ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === hereKey) {
       return row;

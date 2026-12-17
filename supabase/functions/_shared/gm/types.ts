@@ -7,6 +7,13 @@ type ComicTextAnchor =
   | 'bottom-left'
   | 'bottom-right'
   | 'bottom-center';
+
+/** XP-D1 OPEN5 — creature kind on a wilds stock slot (same unions as creatureTables). */
+export type WildsCreatureKind = 'beast' | 'humanoid' | 'undead' | 'monster';
+/** XP-D1 OPEN5 — behaviour tag on a wilds stock slot. */
+export type WildsBehaviourTag = 'passive' | 'skittish' | 'aggressive' | 'pack' | 'territorial';
+/** XP-D1 OPEN5 — primary drop on a wilds stock slot. */
+export type WildsPrimaryDrop = 'hide' | 'coin' | 'gear';
 export type Rarity = 'Common' | 'Uncommon' | 'Rare' | 'Epic' | 'Legendary';
 
 export interface ShopStockRow {
@@ -1016,6 +1023,41 @@ export type PlayerOption = {
   entityId?: string;
 };
 
+/** XP-D1 OPEN5 — one species row in a place's wilds stock. */
+export interface WildsSlot {
+  speciesId: string;
+  name: string;
+  level: number;
+  kind: WildsCreatureKind;
+  behaviour: WildsBehaviourTag;
+  elite?: boolean;
+  rare?: boolean;
+  stock: number;
+  maxStock: number;
+  skinnable: boolean;
+  primaryDrop: WildsPrimaryDrop;
+}
+
+/** XP-D1 OPEN5 — wilds creature stock for one place id. */
+export interface WildsStock {
+  placeId: string;
+  regionId: string;
+  slots: WildsSlot[];
+  /** World-clock hour (day*24 + hour) the stock was last topped up. */
+  lastRefillHour: number;
+  /** Gathering stays safe until this world hour after the guards were cleared. */
+  guardClearedUntilHour?: number;
+  /** The "area is quiet" notice was shown for this grace window (guardClearedUntilHour value). */
+  quietShownFor?: number;
+}
+
+/** XP-D1 OPEN5 — gatherable node stock for one place id. */
+export interface NodeStock {
+  placeId: string;
+  nodes: Array<{ id: string; kind: 'ore' | 'herb'; tier: number; stock: number; maxStock: number }>;
+  lastRefillHour: number;
+}
+
 export interface GameState {
   /** Save generation. Clients reject anything below CURRENT_SAVE_VERSION. */
   version: number;
@@ -1392,17 +1434,10 @@ export interface GameState {
       herbId?: string;
     }
   >;
-  /** XP-D1 OPEN5 — wilds creature stock per place id (WildsStock shape, see game/wilds.ts). Absent = not seeded yet. */
-  wildsByPlace?: Record<string, any>;
+  /** XP-D1 OPEN5 — wilds creature stock per place id. Absent = not seeded yet. */
+  wildsByPlace?: Record<string, WildsStock>;
   /** XP-D1 OPEN5 — gatherable node stock per place id. Absent = not seeded yet. */
-  nodeStockByPlace?: Record<
-    string,
-    {
-      placeId: string;
-      nodes: Array<{ id: string; kind: 'ore' | 'herb'; tier: number; stock: number; maxStock: number }>;
-      lastRefillHour: number;
-    }
-  >;
+  nodeStockByPlace?: Record<string, NodeStock>;
   /**
    * XP-D1 OPEN5/OPEN7 — wilds hunt XP earned at the current player level (resets on level-up).
    * OPEN7: report-only (counts / XP earned); never refuses or reduces pay.
