@@ -1,5 +1,6 @@
 import type { ShopItem } from './cosmeticCatalog';
 import { SHOP_CATALOG, THEME_ITEMS, shopItemById } from './cosmeticCatalog';
+import { deriveThemeTokens } from './themeContrast';
 
 const GOOGLE_FONT_QUERY: Record<string, string> = {
   Inter: 'Inter:wght@400;500;600',
@@ -236,11 +237,7 @@ export function applyUiThemeToDocument(
   const p = theme?.preview;
   const root = document.documentElement;
   if (!p) {
-    root.style.removeProperty('--sgm-accent');
-    root.style.removeProperty('--sgm-bg');
-    root.style.removeProperty('--sgm-panel');
-    root.style.removeProperty('--sgm-text');
-    root.style.removeProperty('--sgm-muted');
+    clearDerivedThemeVars(root);
     root.style.removeProperty('--sgm-font-ui');
     root.style.removeProperty('--sgm-font-story');
     root.style.removeProperty('--sgm-font-display');
@@ -257,11 +254,36 @@ export function applyUiThemeToDocument(
     delete root.dataset.sgmMaterial;
     return;
   }
-  root.style.setProperty('--sgm-accent', p.accent);
-  root.style.setProperty('--sgm-bg', p.bg);
-  root.style.setProperty('--sgm-panel', p.panel);
-  root.style.setProperty('--sgm-text', p.text);
-  root.style.setProperty('--sgm-muted', p.muted);
+  // UI-3 — derive semantic tokens (contrast floors) from the five catalog colours.
+  const tokens = deriveThemeTokens({
+    accent: p.accent,
+    bg: p.bg,
+    panel: p.panel,
+    text: p.text,
+    muted: p.muted,
+  });
+  root.style.setProperty('--sgm-accent', tokens.accent);
+  root.style.setProperty('--sgm-bg', tokens.bg);
+  root.style.setProperty('--sgm-panel', tokens.panel);
+  root.style.setProperty('--sgm-text', tokens.text);
+  root.style.setProperty('--sgm-muted', tokens.textMuted);
+  root.style.setProperty('--sgm-accent-text', tokens.accentText);
+  root.style.setProperty('--sgm-on-accent', tokens.onAccent);
+  root.style.setProperty('--sgm-surface-1', tokens.surface1);
+  root.style.setProperty('--sgm-surface-2', tokens.surface2);
+  root.style.setProperty('--sgm-surface-3', tokens.surface3);
+  root.style.setProperty('--sgm-border', tokens.border);
+  root.style.setProperty('--sgm-border-strong', tokens.borderStrong);
+  root.style.setProperty('--sgm-focus', tokens.focus);
+  root.style.setProperty('--sgm-btn-bg', tokens.btnBg);
+  root.style.setProperty('--sgm-btn-hover', tokens.btnHover);
+  root.style.setProperty('--sgm-btn-active', tokens.btnActive);
+  root.style.setProperty('--sgm-btn-disabled', tokens.btnDisabled);
+  root.style.setProperty('--sgm-radius-panel', tokens.radiusPanel);
+  root.style.setProperty('--sgm-radius-btn', tokens.radiusBtn);
+  root.style.setProperty('--sgm-border-w', tokens.borderW);
+  root.style.setProperty('--sgm-motion-fast', tokens.motionFast);
+  root.style.setProperty('--sgm-motion-slow', tokens.motionSlow);
   const fontUi = extras?.font?.preview?.fontUi ?? p.fontUi;
   const fontStory = readablePlayStoryStack(extras?.font?.preview?.fontStory ?? p.fontStory);
   const displayStack =
@@ -318,4 +340,33 @@ export function applySettingsCosmetics(settings: {
   turnFrameCosmeticId?: string;
 }): void {
   applyUiThemeToDocument(themeBySettingsId(settings.uiThemeId), resolveThemeKitExtras(settings));
+}
+
+function clearDerivedThemeVars(root: HTMLElement): void {
+  for (const name of [
+    '--sgm-accent',
+    '--sgm-bg',
+    '--sgm-panel',
+    '--sgm-text',
+    '--sgm-muted',
+    '--sgm-accent-text',
+    '--sgm-on-accent',
+    '--sgm-surface-1',
+    '--sgm-surface-2',
+    '--sgm-surface-3',
+    '--sgm-border',
+    '--sgm-border-strong',
+    '--sgm-focus',
+    '--sgm-btn-bg',
+    '--sgm-btn-hover',
+    '--sgm-btn-active',
+    '--sgm-btn-disabled',
+    '--sgm-radius-panel',
+    '--sgm-radius-btn',
+    '--sgm-border-w',
+    '--sgm-motion-fast',
+    '--sgm-motion-slow',
+  ]) {
+    root.style.removeProperty(name);
+  }
 }
