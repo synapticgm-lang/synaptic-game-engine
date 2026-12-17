@@ -6,7 +6,7 @@
  * chain bonus beside its completion XP (sandboxXp). The writer is never told a reward.
  */
 import { QUEST_LIBRARY, questBlueprint, rolePool, type QuestBlueprint } from '../data/quests/questLibrary';
-import { inMode, npcPoolRole, offerable } from './questOffers';
+import { bindsWhereGiverIs, inMode, npcPoolRole, offerable } from './questOffers';
 import { isGiverName } from './questGiver';
 import { isOpenQuest } from './questGenerator';
 import { replayPreFeature } from './replaySeam';
@@ -122,7 +122,10 @@ export function chainChance(state: GameState, quest: Quest, bp: QuestBlueprint, 
   return Math.max(lo, Math.min(hi, chance));
 }
 
-/** Weighted 3 for the outcome's edge list, 1 for the giver's role pool or a shared scenario; mode and repeat policy filter. */
+/**
+ * Weighted 3 for the outcome's edge list, 1 for the giver's role pool or a shared scenario; mode and repeat policy
+ * filter, and a draw that cannot bind where the giver is (D-117) is set aside and drawn again.
+ */
 export function pickFollowOn(
   state: GameState,
   bp: QuestBlueprint,
@@ -140,18 +143,18 @@ export function pickFollowOn(
     ...QUEST_LIBRARY.blueprints.filter((p) => (p.scenarios ?? []).some((s) => scenarios.has(s))),
   ];
   for (const p of pool) if (!weights.has(p.id)) weights.set(p.id, POOL_WEIGHT);
-  const eligible = [...weights.keys()]
+  let eligible = [...weights.keys()]
     .sort()
     .map((id) => questBlueprint(id))
     .filter((p): p is QuestBlueprint => !!p && inMode(state, p) && offerable(state, p, giver.npcName, null));
-  const total = eligible.reduce((sum, p) => sum + weights.get(p.id)!, 0);
-  if (!total) return null;
-  let r = rng() * total;
-  for (const p of eligible) {
-    r -= weights.get(p.id)!;
-    if (r < 0) return p;
+  while (eligible.length) {
+    const total = eligible.reduce((sum, p) => sum + weights.get(p.id)!, 0);
+    let r = rng() * total;
+    const drawn = eligible.find((p) => (r -= weights.get(p.id)!) < 0) ?? eligible[eligible.length - 1]!;
+    if (bindsWhereGiverIs(state, giver, drawn)) return drawn;
+    eligible = eligible.filter((p) => p !== drawn);
   }
-  return eligible[eligible.length - 1]!;
+  return null;
 }
 
 const resolvedNow = (before: Map<string, Quest>, q: Quest): boolean =>

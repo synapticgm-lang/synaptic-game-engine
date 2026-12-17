@@ -209,6 +209,12 @@ function firstBound(
   return null;
 }
 
+/** Whether this blueprint binds and builds a valid quest where this person is (a chain checks its follow-on with this). */
+export function bindsWhereGiverIs(state: GameState, person: NpcMemory, bp: QuestBlueprint): boolean {
+  const at = person.location && resolvePlace(state.places, person.location) ? { ...state, currentLocation: person.location } : state;
+  return !!firstBound(at, person, [bp], currentVisitKey(at));
+}
+
 function withCue(state: GameState, npcId: string, patch: (m: NpcMemory) => NpcMemory): GameState {
   return { ...state, npcMemories: (state.npcMemories ?? []).map((m) => (m.npcId === npcId ? patch(m) : m)) };
 }

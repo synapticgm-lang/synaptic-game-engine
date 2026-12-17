@@ -166,6 +166,23 @@ describe('brief 104 — seeded chain roll, capped completion bonus, packet facts
     expect(followOn?.chain).toEqual({ id: CHAIN_ID, step: 2 });
   }, 600_000);
 
+  it('g7 review must-fail-first: a chain rolls on only to a follow-on that binds where its giver is, so it is offered on their next turn', async () => {
+    const start = await storyRpgStart();
+    const fixture = chainAtLastStep(start, 'Sefa Elder', 'elder', 1, true);
+    const { quest } = fixture;
+    // World seed 4 chains this quest, and its first follow-on draw is GRD-07 (fragments @3-places), which D-117 cannot bind.
+    const { state, label } = await lastStepRoute({ ...fixture.state, seed: '4' }, quest);
+    const done = await turn(state, label);
+    expect(done.quests!.find((q) => q.id === quest.id)!.chain).toEqual({ id: CHAIN_ID, step: 1, next: 'chained' });
+    const giver = done.npcMemories!.find((m) => m.npcName === 'Sefa Elder')!;
+    const settle = (done.offeredPad?.chips ?? []).find((c) => c.actionId === 'INTENT_WAIT' || c.actionId === 'INTENT_LOOK_AROUND')!;
+    const offered = await turn(done, settle.label);
+    const cue = offered.npcMemories!.find((m) => m.npcId === giver.npcId)!.cue!;
+    expect(cue).toMatchObject({ source: 'chain', state: 'offered' });
+    expect(cue.visit).not.toBe('');
+    expect((offered.offeredPad?.chips ?? []).some((c) => c.actionId === `quest-offer:${giver.npcId}:${cue.blueprintId}`)).toBe(true);
+  }, 600_000);
+
   it('must-fail-first: the final quest of a three-quest chain pays +20% of its completion XP and one extra loot roll, as receipts only', async () => {
     const start = await storyRpgStart();
     const fixture = chainAtLastStep(start, 'Sefa Elder', 'elder', 3, false);

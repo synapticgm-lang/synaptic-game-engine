@@ -27,9 +27,13 @@ describe('brief 104 — quest chains', () => {
     expect(finalChainBonus([quests[0]!, { ...quests[2]!, status: 'failed' }], { ...quests[2]!, status: 'failed' })).toBeNull();
   });
 
-  it('over 2000 seeded resolutions the chain rate matches the blueprint chainChance', () => {
+  it('over 2000 seeded resolutions, with follow-ons that bind where the giver is, the chain rate matches the blueprint chainChance', () => {
     const bp = QUEST_LIBRARY.blueprints.find((b) => b.modes.includes('litrpg') && b.chain.onSuccessUnlocks.length > 0)!;
-    const giver = { npcId: 'npc-gale', npcName: 'Gale', disposition: 'neutral', facts: [], lastSeenTurn: 0 } as unknown as NpcMemory;
+    const giver = { npcId: 'npc-gale', npcName: 'Gale', disposition: 'neutral', facts: [], lastSeenTurn: 0, location: 'Gale Hollow' } as unknown as NpcMemory;
+    const places = [
+      { id: 'place_gale-hollow', name: 'Gale Hollow', exits: ['Gale Ridge'] },
+      { id: 'place_gale-ridge', name: 'Gale Ridge', exits: ['Gale Hollow'] },
+    ];
     const active = { id: 'q1', name: 'A job', type: 'side', status: 'active', giver: 'Gale', blueprintId: bp.id, objectives: [] } as unknown as Quest;
     let chained = 0;
     for (let i = 0; i < 2000; i++) {
@@ -37,6 +41,8 @@ describe('brief 104 — quest chains', () => {
         engineMode: 'litrpg',
         seed: `rate-${i}`,
         turn: 9,
+        currentLocation: 'Gale Hollow',
+        places,
         quests: [{ ...active, status: 'completed' }],
         npcMemories: [giver],
       } as unknown as GameState;
