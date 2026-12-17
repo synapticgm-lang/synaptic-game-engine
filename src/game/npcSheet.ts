@@ -257,6 +257,7 @@ export function ensureNpcSheet(state: GameState, name: string, location?: string
     facts: [],
     lastSeenTurn: state.turn,
     met: true,
+    ...(where ? { location: where } : {}),
     sheet,
     goal: sheet.goal,
     need: sheet.need,
