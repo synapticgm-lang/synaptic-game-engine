@@ -1990,3 +1990,101 @@ html.sgm-readable-font body {
   word-spacing: 0.16em;
 }
 /* ===== end ACC-1 ===== */
+
+/* ===== UI-4: shared button / chip block (44 px targets, four states) ===== */
+.sgm-btn,
+.sgm-chip,
+button.sgm-choice-btn {
+  --sgm-btn-face: var(--sgm-btn-bg, var(--sgm-accent, #22d3ee));
+  --sgm-btn-ink: var(--sgm-on-accent, #0f172a);
+  min-height: 44px;
+  padding: 0.5rem 0.85rem;
+  border-radius: var(--sgm-radius-btn, 0.5rem);
+  border-width: var(--sgm-border-w, 1px);
+  border-style: solid;
+  border-color: var(--sgm-border-strong, color-mix(in srgb, var(--sgm-accent, #22d3ee) 45%, transparent));
+  background-color: color-mix(in srgb, var(--sgm-panel, #0f172a) 88%, var(--sgm-btn-face) 12%);
+  color: var(--sgm-text, #e2e8f0);
+  transition:
+    background-color var(--sgm-motion-fast, 120ms) ease,
+    border-color var(--sgm-motion-fast, 120ms) ease,
+    color var(--sgm-motion-fast, 120ms) ease,
+    transform var(--sgm-motion-fast, 120ms) ease,
+    opacity var(--sgm-motion-fast, 120ms) ease;
+}
+.sgm-btn:hover:not(:disabled),
+.sgm-chip:hover:not(:disabled),
+button.sgm-choice-btn:hover:not(:disabled) {
+  background-color: var(--sgm-btn-hover, color-mix(in srgb, var(--sgm-accent, #22d3ee) 35%, var(--sgm-panel, #0f172a)));
+  border-color: var(--sgm-accent, #22d3ee);
+  color: var(--sgm-text, #e2e8f0);
+}
+.sgm-btn:active:not(:disabled),
+.sgm-chip:active:not(:disabled),
+button.sgm-choice-btn:active:not(:disabled) {
+  background-color: var(--sgm-btn-active, color-mix(in srgb, var(--sgm-accent, #22d3ee) 48%, var(--sgm-panel, #0f172a)));
+  transform: translateY(1px);
+}
+.sgm-btn:disabled,
+.sgm-chip:disabled,
+button.sgm-choice-btn:disabled {
+  background-color: var(--sgm-btn-disabled, color-mix(in srgb, var(--sgm-panel, #0f172a) 70%, var(--sgm-muted, #64748b)));
+  border-color: var(--sgm-border, transparent);
+  color: var(--sgm-muted, #64748b);
+  opacity: 1;
+  cursor: not-allowed;
+}
+.sgm-btn:focus-visible,
+.sgm-chip:focus-visible,
+button.sgm-choice-btn:focus-visible {
+  outline: 3px solid var(--sgm-focus, var(--sgm-accent, #22d3ee));
+  outline-offset: 2px;
+}
+.sgm-btn-primary {
+  background-color: var(--sgm-btn-bg, var(--sgm-accent, #22d3ee));
+  color: var(--sgm-on-accent, #0f172a);
+  border-color: var(--sgm-accent, #22d3ee);
+}
+.sgm-btn-danger {
+  border-color: color-mix(in srgb, #ef4444 55%, var(--sgm-border-strong, transparent));
+}
+
+/* ===== UI-5: six frame families (token colours only; SVG corners optional) ===== */
+html[data-sgm-frame-family='plain-line'] .sgm-turn-frame,
+html[data-sgm-frame-family='plain-line'] .sgm-info-panel {
+  border-radius: var(--sgm-radius-panel, 0.75rem);
+  border-color: var(--sgm-border-strong, color-mix(in srgb, var(--sgm-accent) 40%, transparent));
+  box-shadow: inset 0 0 0 1px var(--sgm-border, transparent);
+}
+html[data-sgm-frame-family='tech'] .sgm-turn-frame,
+html[data-sgm-frame-family='tech'] .sgm-info-panel {
+  border-radius: 0.25rem;
+  border-color: var(--sgm-accent, currentColor);
+  clip-path: polygon(0 8px, 8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px));
+}
+html[data-sgm-frame-family='ornate'] .sgm-turn-frame,
+html[data-sgm-frame-family='ornate'] .sgm-info-panel {
+  border-radius: 1rem;
+  border-width: 2px;
+  border-color: var(--sgm-border-strong, var(--sgm-accent));
+  background-image: linear-gradient(180deg, var(--sgm-surface-2, var(--sgm-panel)), var(--sgm-surface-1, var(--sgm-bg)));
+}
+html[data-sgm-frame-family='organic'] .sgm-turn-frame,
+html[data-sgm-frame-family='organic'] .sgm-info-panel {
+  border-radius: 1.25rem 0.5rem 1.25rem 0.5rem;
+  border-color: var(--sgm-border, var(--sgm-accent));
+}
+html[data-sgm-frame-family='heavy'] .sgm-turn-frame,
+html[data-sgm-frame-family='heavy'] .sgm-info-panel {
+  border-radius: 0.35rem;
+  border-width: 3px;
+  border-color: var(--sgm-border-strong, var(--sgm-accent));
+  box-shadow: inset 0 0 0 2px var(--sgm-border, transparent);
+}
+html[data-sgm-frame-family='gothic'] .sgm-turn-frame,
+html[data-sgm-frame-family='gothic'] .sgm-info-panel {
+  border-radius: 0;
+  border-color: var(--sgm-border-strong, var(--sgm-accent));
+  box-shadow: 0 0 0 1px var(--sgm-border, transparent), inset 0 0 24px color-mix(in srgb, var(--sgm-bg) 55%, transparent);
+}
+/* ===== end UI-4 / UI-5 ===== */

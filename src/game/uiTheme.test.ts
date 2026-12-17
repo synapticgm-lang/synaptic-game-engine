@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { shopItemById } from './cosmeticCatalog';
+import { shopItemById, THEME_ITEMS } from './cosmeticCatalog';
 import {
   equippedSetLabel,
   equippedSetName,
+  frameFamilyForTheme,
   MATERIAL_THEME_KEYS,
   resolveThemeKitExtras,
   themeAtmosphereUrl,
@@ -240,5 +241,17 @@ describe('premium kit tokens', () => {
     expect(themeCoinColor('dwarf-forgehall')).toBe('#f59e0b');
     expect(themeCoinColor('integration-blue')).toBe('#fbbf24');
     expect(themeCoinColor(undefined)).toBe('#fbbf24');
+  });
+
+  it('UI-5: every catalog theme maps to one of six frame families', () => {
+    const families = new Set(['plain-line', 'tech', 'ornate', 'organic', 'heavy', 'gothic']);
+    for (const item of THEME_ITEMS) {
+      const fam = frameFamilyForTheme(item.themeKey);
+      expect(families.has(fam), `${item.themeKey} -> ${fam}`).toBe(true);
+    }
+    expect(frameFamilyForTheme('integration-blue')).toBe('plain-line');
+    expect(frameFamilyForTheme('cyborg-chassis')).toBe('tech');
+    expect(frameFamilyForTheme('dwarf-forgehall')).toBe('heavy');
+    expect(frameFamilyForTheme('vampire-nocturne')).toBe('gothic');
   });
 });

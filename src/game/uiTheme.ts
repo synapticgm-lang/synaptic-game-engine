@@ -148,6 +148,40 @@ export type MaterialThemeKey = (typeof MATERIAL_THEME_KEYS)[number];
 
 const MATERIAL_THEME_KEY_SET = new Set<string>(MATERIAL_THEME_KEYS);
 
+/** UI-5 — six frame families; colours come from tokens, not per-theme hex. */
+export type FrameFamily = 'plain-line' | 'tech' | 'ornate' | 'organic' | 'heavy' | 'gothic';
+
+const FRAME_FAMILY_BY_THEME: Record<string, FrameFamily> = {
+  'integration-blue': 'plain-line',
+  'parchment-ledger': 'plain-line',
+  'noir-crimson': 'plain-line',
+  'glass-spire': 'plain-line',
+  'neon-protocol': 'tech',
+  'phosphor-terminal': 'tech',
+  'cyborg-chassis': 'tech',
+  'high-elf-spire': 'ornate',
+  'angelic-radiance': 'ornate',
+  'dark-elf-umbrance': 'ornate',
+  'fae-glamour': 'ornate',
+  'wood-elf-grove': 'organic',
+  'dragon-hoard': 'organic',
+  'merfolk-abyss': 'organic',
+  'dwarf-forgehall': 'heavy',
+  'orc-warcamp': 'heavy',
+  'goblin-scrapheap': 'heavy',
+  'bone-reliquary': 'gothic',
+  'undead-ossuary': 'gothic',
+  'infernal-pact': 'gothic',
+  'vampire-nocturne': 'gothic',
+  'ember-depths': 'gothic',
+  'phoenix-ashrise': 'gothic',
+};
+
+export function frameFamilyForTheme(themeKey: string | undefined): FrameFamily {
+  if (themeKey && FRAME_FAMILY_BY_THEME[themeKey]) return FRAME_FAMILY_BY_THEME[themeKey]!;
+  return 'plain-line';
+}
+
 /** Undead keeps legacy panel-ash.png filename from the first AI pass. */
 function panelFileForTheme(themeKey: string): string {
   return themeKey === 'undead-ossuary' ? 'panel-ash.png' : 'panel.png';
@@ -248,6 +282,7 @@ export function applyUiThemeToDocument(
     root.style.removeProperty('--sgm-atmosphere');
     root.style.removeProperty('--sgm-frame-filigree');
     delete root.dataset.sgmFrame;
+    delete root.dataset.sgmFrameFamily;
     delete root.dataset.sgmDice;
     delete root.dataset.sgmTexture;
     delete root.dataset.sgmTheme;
@@ -316,6 +351,7 @@ export function applyUiThemeToDocument(
   root.dataset.sgmTheme = themeKey;
   root.dataset.sgmFrame =
     extras?.frame?.frameSkin?.style ?? p.frameStyle ?? 'plain';
+  root.dataset.sgmFrameFamily = frameFamilyForTheme(themeKey);
   root.dataset.sgmTexture = p.texture ?? 'plain';
   if (isMaterialThemeKey(themeKey)) root.dataset.sgmMaterial = '1';
   else delete root.dataset.sgmMaterial;
