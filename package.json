@@ -39,6 +39,7 @@
     "ai-player-smoke": "node scripts/ai-player-browser/run.mjs --smoke",
     "ai-player-t10": "node scripts/ai-player-browser/run.mjs",
     "codemap": "node scripts/codemap.mjs",
+    "ui:shots": "node scripts/ui-shots/manifest.mjs",
     "prepush": "node scripts/codemap.mjs"
   },
   "dependencies": {

@@ -39,7 +39,7 @@ Shipped. Commit `68b3c585`, stamp `2026-10-14m`. Live `https://www.synapticgm.co
 - The all-MiniLM-L6-v2 embedding model: the upstream licence is said to be Apache-2.0, but that is not confirmed.
 - The LanguageTool public API terms. Only the npm package is credited.
 - FLUX output attribution terms.
-- The art in `public/`: 69 png, 2 jpg and 10 svg (theme packs, backgrounds, maps), whose origin is not recorded.
+- The art in `public/`: 69 png, 2 jpg and 10 svg (theme packs, backgrounds, maps), whose origin is not recorded. Theme-folder inventory and loader notes: `docs/ui/theme-art-provenance.md` (UI-0).
 - Bangers, which `credits-sources.md` lists under fonts but which is not in `credits.ts`. It was not added, because its use is not confirmed.
 
 ## Tests
