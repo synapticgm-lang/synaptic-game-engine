@@ -105,14 +105,15 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800/80 bg-black/20">
           <div className="flex items-center gap-3">
             <span className="sgm-info-accent font-mono text-[10px] uppercase tracking-[0.2em]">System</span>
-            <h2 className="sgm-info-heading text-xl font-bold tracking-wide uppercase">
+            <h2 className="sgm-modal-header sgm-info-heading text-xl font-bold tracking-wide uppercase">
               Quest Journal
             </h2>
           </div>
           <button
             data-dismiss=""
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-white rounded-lg transition-colors"
+            className="sgm-modal-close p-2 text-slate-400 hover:text-white rounded-lg transition-colors"
+            aria-label="Close quest journal"
           >
             ✕
           </button>

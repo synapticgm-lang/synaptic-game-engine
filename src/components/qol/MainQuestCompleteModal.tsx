@@ -20,14 +20,15 @@ export function MainQuestCompleteModal({ prompt, litrpg, busy, onContinue, onFin
             <p key={i}>{line}</p>
           ))}
         </div>
-        <h2 className="mb-4 text-center text-lg font-semibold text-amber-100">{MAIN_QUEST_DONE_TITLE}</h2>
+        <h2 className="sgm-modal-header mb-4 text-center text-lg font-semibold text-amber-100">{MAIN_QUEST_DONE_TITLE}</h2>
+        <div className="sgm-modal-divider mb-4" aria-hidden />
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
           <button
             type="button"
             data-dismiss=""
             disabled={busy}
             onClick={onContinue}
-            className="rounded-md bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-600 disabled:opacity-40"
+            className="sgm-btn sgm-btn-primary min-h-[44px] rounded-md bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-600 disabled:cursor-not-allowed"
           >
             {ONE_MORE_TURN}
           </button>
@@ -35,7 +36,7 @@ export function MainQuestCompleteModal({ prompt, litrpg, busy, onContinue, onFin
             type="button"
             disabled={busy}
             onClick={onFinish}
-            className="rounded-md border border-slate-600 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+            className="sgm-btn min-h-[44px] rounded-md border border-slate-600 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed"
           >
             {FINISH_AND_NEW_GAME}
           </button>

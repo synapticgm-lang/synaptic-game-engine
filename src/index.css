@@ -2088,3 +2088,99 @@ html[data-sgm-frame-family='gothic'] .sgm-info-panel {
   box-shadow: 0 0 0 1px var(--sgm-border, transparent), inset 0 0 24px color-mix(in srgb, var(--sgm-bg) 55%, transparent);
 }
 /* ===== end UI-4 / UI-5 ===== */
+
+/* ===== UI-6: prose page ===== */
+.sgm-prose,
+.sgm-prose-face {
+  font-size: 1rem; /* 16 px at default root */
+  line-height: 1.6;
+  color: var(--sgm-text, #e2e8f0);
+}
+.sgm-prose {
+  max-width: 66ch;
+  margin-inline: auto;
+}
+.sgm-prose p + p,
+.sgm-prose-face.sgm-prose-gap {
+  margin-top: 0.85em;
+}
+.sgm-turn-meta,
+.sgm-status-head {
+  font-size: 0.75rem; /* 12 px floor */
+  line-height: 1.4;
+  color: var(--sgm-muted, #94a3b8);
+}
+.sgm-scene-break {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 1.25rem 0;
+  color: var(--sgm-border-strong, var(--sgm-accent, #22d3ee));
+  font-size: 0.75rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.sgm-scene-break::before,
+.sgm-scene-break::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--sgm-border, currentColor);
+  max-width: 4rem;
+}
+
+/* ===== UI-7a: modal shell ===== */
+.sgm-modal-header {
+  font-family: var(--sgm-font-display, var(--sgm-font-ui, ui-sans-serif, system-ui, sans-serif));
+  color: var(--sgm-text, #e2e8f0);
+}
+.sgm-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--sgm-radius-btn, 0.5rem);
+  color: var(--sgm-muted, #94a3b8);
+  transition: color var(--sgm-motion-fast, 120ms) ease, background-color var(--sgm-motion-fast, 120ms) ease;
+}
+.sgm-modal-close:hover {
+  color: var(--sgm-text, #e2e8f0);
+  background-color: color-mix(in srgb, var(--sgm-panel, #0f172a) 70%, transparent);
+}
+.sgm-modal-divider {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--sgm-border-strong, var(--sgm-accent, #22d3ee)),
+    transparent
+  );
+}
+
+/* ===== UI-7b: HUD + LitRPG system window ===== */
+.sgm-hud {
+  background-color: color-mix(in srgb, var(--sgm-bg, #020617) 82%, transparent);
+  border-color: var(--sgm-border, color-mix(in srgb, var(--sgm-accent, #22d3ee) 28%, transparent));
+  color: var(--sgm-text, #e2e8f0);
+}
+.sgm-hud-brand {
+  font-family: var(--sgm-font-display, var(--sgm-font-ui, ui-sans-serif, system-ui, sans-serif));
+  color: var(--sgm-accent-text, var(--sgm-accent, #22d3ee));
+}
+[data-sgm-system-window] {
+  border: 1px solid var(--sgm-border-strong, var(--sgm-accent, #22d3ee));
+  background: color-mix(in srgb, var(--sgm-panel, #0f172a) 92%, var(--sgm-bg, #020617));
+  box-shadow: inset 0 0 0 1px var(--sgm-border, transparent);
+}
+.sgm-system-window-corner {
+  border-color: var(--sgm-accent, #22d3ee);
+}
+.sgm-system-window-head {
+  color: var(--sgm-accent-text, var(--sgm-accent, #22d3ee));
+}
+.sgm-system-window-line {
+  color: var(--sgm-text, #e2e8f0);
+}
+/* ===== end UI-6 / UI-7 ===== */

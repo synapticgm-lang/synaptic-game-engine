@@ -281,8 +281,13 @@ export function SettingsModal({ settings, storyName, engineMode, gameState, onSa
         <div className="sgm-turn-frame-bar h-1 w-full shrink-0" />
         {/* Sticky Header */}
         <div className="sgm-frame-header flex shrink-0 items-center justify-between border-b border-slate-700 bg-slate-900 px-5 py-4">
-          <h2 id={titleId} className="sgm-info-heading font-serif text-lg text-slate-100">Settings</h2>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-200 transition-colors" data-modal-initial-focus>
+          <h2 id={titleId} className="sgm-modal-header sgm-info-heading font-serif text-lg text-slate-100">Settings</h2>
+          <button
+            onClick={onClose}
+            className="sgm-modal-close text-slate-400 hover:text-slate-200 transition-colors"
+            aria-label="Close settings"
+            data-modal-initial-focus
+          >
             <X size={20} />
           </button>
         </div>

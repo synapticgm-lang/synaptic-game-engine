@@ -17,7 +17,7 @@ import { GmResponseFeedback } from './GmResponseFeedback';
 import { LitrpgSystemWindowPanel } from './LitrpgSystemWindow';
 import { RollLine, RollHintLine } from './RollDie';
 import {
-  ChevronRight, ChevronDown, Zap, Sword, Shield, Sparkles,
+  ChevronRight, Zap, Sword, Shield, Sparkles,
   TrendingUp, Skull, Heart, Dice5, Eye, EyeOff, Terminal,
 } from 'lucide-react';
 
@@ -236,7 +236,7 @@ function DmNarration({ entry, engineMode, statVerbosity, showTurnAsk, streamingR
           {entry.presentation === 'mud-receipt' ? (
             <div className="space-y-3">
               {(entry.flavorQuote || entry.content)?.trim() ? (
-                <p className="sgm-prose-face font-serif text-sm italic leading-relaxed text-slate-300/95">
+                <p className="sgm-prose sgm-prose-face font-serif italic text-slate-300/95">
                   {(entry.flavorQuote || entry.content).trim()}
                 </p>
               ) : (
@@ -252,7 +252,7 @@ function DmNarration({ entry, engineMode, statVerbosity, showTurnAsk, streamingR
               if (seg.type === 'system') return <InlineSystemTag key={i} text={seg.text} />;
               const isLast = i === segments.length - 1;
               return (
-                <p key={i} className="sgm-prose-face mb-3 font-serif text-sm leading-relaxed text-slate-200 last:mb-0">
+                <p key={i} className="sgm-prose sgm-prose-face sgm-prose-gap mb-3 font-serif text-slate-200 last:mb-0">
                   {seg.text}
                   {isRevealing && isLast && (
                     <span className="ml-0.5 inline-block h-3.5 w-0.5 animate-pulse bg-crimson-400/70 align-text-bottom" aria-hidden />
@@ -277,7 +277,7 @@ function DmNarration({ entry, engineMode, statVerbosity, showTurnAsk, streamingR
 
         {hasSystemLog && (hasRealGmStory(entry) || entry.presentation === 'mud-receipt') && (
           <div className={`border-t px-4 py-2 ${entry.presentation === 'mud-receipt' ? 'border-emerald-500/40 bg-emerald-950/30' : 'sgm-status-panel'}`}>
-            <div className={`mb-1 flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.18em] ${entry.presentation === 'mud-receipt' ? 'text-emerald-300' : 'sgm-status-head'}`}>
+            <div className={`sgm-turn-meta mb-1 flex items-center gap-1 font-mono uppercase tracking-[0.18em] ${entry.presentation === 'mud-receipt' ? 'text-emerald-300' : 'sgm-status-head'}`}>
               <Terminal size={10} />
               {entry.presentation === 'mud-receipt' ? 'Receipt' : 'Status'}
               <span className={`font-sans normal-case tracking-normal text-[9px] ${entry.presentation === 'mud-receipt' ? 'text-emerald-300/70' : 'opacity-70'}`}>
