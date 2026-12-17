@@ -18,6 +18,7 @@ import { finalSceneOptions, sceneOptionCount, isSetupOption } from '../../game/f
 import { resolveOfferedChoices } from '../../game/playTranscript';
 import { ORIGIN_QUICK_START_CHIP, originPad } from '../../game/rules/rpgOrigin';
 import { CLASS_QUICK_START_CHIP, classOfferPad } from '../../game/rules/characterClass';
+import { currentVisitKey } from '../../game/npcMemory';
 import { resolveTurnHeadless } from '../../game/resolveTurn';
 import { pinDice } from '../../game/seededRng';
 import { isStorytellerRetryPage } from '../../game/openingWriterNotes';
@@ -590,6 +591,29 @@ describe('replay bank random walk (brief 56)', () => {
       prevChipActionIds: null,
     });
     expect(repeat?.check).toBe('packet-repeat');
+
+    // Brief 105 — a library offer shown beside the exact pad, and an unprompted offer from a class-none person.
+    const offerState = {
+      ...base.state,
+      npcMemories: [
+        {
+          npcId: 'town-ada-reed',
+          npcName: 'Ada Reed',
+          location: 'Ortleholt Road',
+          roleHint: 'guildmaster',
+          disposition: 'neutral',
+          facts: [],
+          lastSeenTurn: 1,
+          cue: { source: 'ambient', blueprintId: 'GLD-01', turn: 1, visit: currentVisitKey(base.state), state: 'offered', quest: { id: 'q-ada' } },
+        },
+      ],
+    } as unknown as GameState;
+    const scene = { ...base, packet: null, pickedActionId: 'INTENT_WAIT', pickedLabel: 'Wait', state: offerState };
+    const inPad = ['a', 'b', 'c', 'quest-offer:town-ada-reed:GLD-01'];
+    expect(checkWalkInvariants(scene)?.check).toBe('quest-offer-outside-pad');
+    expect(checkWalkInvariants({ ...scene, chipActionIds: inPad })).toBeNull();
+    const quiet = { ...offerState, npcMemories: offerState.npcMemories!.map((m) => ({ ...m, roleHint: 'child' })) };
+    expect(checkWalkInvariants({ ...scene, chipActionIds: inPad, state: quiet })?.check).toBe('class-none-offer');
   });
 
   /**

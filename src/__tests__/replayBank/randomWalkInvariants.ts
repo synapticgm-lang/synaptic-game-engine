@@ -6,6 +6,7 @@ import type { CompletedEventPacket } from '../../game/completedEventPacket';
 import { checkPacketInvariants, targetIdExistsInState } from '../../game/completedEventPacket';
 import { sceneOptionCount, isSetupOption } from '../../game/finalOptions';
 import { mainQuestEndPrompt } from '../../game/mainQuestEnd';
+import { npcOfferClass, questOfferChips } from '../../game/questOffers';
 import type { GameState } from '../../game/types';
 
 export type WalkInvariantId =
@@ -17,7 +18,9 @@ export type WalkInvariantId =
   | 'empty-slot'
   | 'xp-loot-in-prose-packet'
   | 'search-found'
-  | 'opening-journal-as-main-end';
+  | 'opening-journal-as-main-end'
+  | 'quest-offer-outside-pad'
+  | 'class-none-offer';
 
 export type WalkInvariantFailure = {
   check: WalkInvariantId;
@@ -127,7 +130,16 @@ export function checkWalkInvariants(snap: WalkTurnSnapshot): WalkInvariantFailur
     if (n > 0 && n !== want) {
       return { check: 'option-count', detail: `got ${n} want ${want}` };
     }
+    // Brief 105 / D-105 — a library offer takes a slot inside the exact pad; it is never shown beside it.
+    const outside = questOfferChips(state).find((chip) => !snap.chipActionIds.includes(chip.actionId));
+    if (outside) return { check: 'quest-offer-outside-pad', detail: outside.actionId };
   }
+
+  // Brief 105 / D-104 — a class-none person never makes an unprompted offer.
+  const loud = (state.npcMemories ?? []).find(
+    (m) => m.cue?.source === 'ambient' && (m.cue.state === 'offered' || m.cue.state === 'accepted') && npcOfferClass(m) === 'none',
+  );
+  if (loud) return { check: 'class-none-offer', detail: `${loud.npcId}:${loud.cue!.blueprintId}` };
 
   if (packet) {
     if ((packet.outcome as string) === 'unchanged') {
