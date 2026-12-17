@@ -22,11 +22,11 @@ import { peopleHere } from './chipLegality';
 import { isExplorableDungeon } from './placeAuthority';
 import { isTravelDestHere, markTownsfolkSeeded, placeKindAt, townsfolkSeededAt } from './placeRegistry';
 
-/** How many generated people a place can hold. Tuning, not a measured balance pass. A camp, inn, or town keeps at least one person; a cell or road may be empty. */
+/** How many generated people a place can hold. Tuning, not a measured balance pass. A camp, inn, or town keeps at least one person; a cell may be empty; a road never holds townsfolk (D-107 / D-121). */
 export const PLACE_POPULATION: Record<SheetPlace, { min: number; max: number }> = {
   cell: { min: 0, max: 1 },
   dungeon: { min: 0, max: 0 },
-  road: { min: 0, max: 1 },
+  road: { min: 0, max: 0 },
   camp: { min: 1, max: 2 },
   inn: { min: 1, max: 3 },
   town: { min: 1, max: 3 },

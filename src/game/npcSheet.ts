@@ -19,7 +19,7 @@ import type { NpcRole } from './npcRoleRegistry';
 import { NPC_ROLE_REGISTRY } from './npcRoleRegistry';
 import { isEmptyRoomPersonSlot } from './chromeAuthority';
 import { createHashRng, keyedRng } from './seededRng';
-import { isTripHere, roadMeetingSpeaker } from './travelJourney';
+import { isRoadLabel, isTripHere, roadMeetingSpeaker } from './travelJourney';
 import { placeKindAt } from './placeRegistry';
 import { dungeonRoomPlace } from './places';
 import type { SpokenLine } from './tokenProse';
@@ -250,6 +250,10 @@ export function ensureNpcSheet(state: GameState, name: string, location?: string
       npcMemories: list.map((m) => (m === memory ? saved : m)),
     };
   }
+  // D-107 / D-121 — a road leg invents no town-* record. Camp and meeting people stay as ephemeral
+  // `road:` present rows (`presentNpcRecords`); spoken answers use the meeting / ephemeral sheet path.
+  const at = (where ?? '').trim();
+  if (at && (isRoadLabel(at) || isTripHere(state, at))) return state;
   const fresh = knowLegends(state, maybeGrantHeirloom(state, ensureNpcAgenda({
     npcId: `town-${key.replace(/[^a-z0-9]+/g, '-').slice(0, 24)}`,
     npcName: name.trim(),
