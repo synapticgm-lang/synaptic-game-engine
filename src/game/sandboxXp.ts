@@ -42,6 +42,7 @@ import { stepChip } from './choiceRanking';
 import { hidesPart } from './systemHousing';
 import { settleDeeds } from './rules/achievements';
 import { isOpeningRiteQuestId } from './openingRite';
+import { finalChainBonus } from './questChain';
 
 /** Reference LitRPG milestone amounts under the old key names (drip keys are 0). */
 export const SANDBOX_XP = {
@@ -71,6 +72,8 @@ export interface SandboxXpResult {
   items: Item[];
   /** STATUS lines for loot, LitRPG achievements ("Achievement: …") and titles ("Title earned: …"). */
   lootNotes: string[];
+  /** Brief 104 — coin from a chain bonus treasure roll (tabletop chests hold coin). */
+  gold: number;
   /** 29s — NPC relationships after a witnessed deed this turn; undefined when none changed. */
   npcRelationships?: NonNullable<GameState['arcDirector']>['npcRelationships'];
 }
@@ -263,8 +266,8 @@ export function applySandboxXpAwards(
     count?: number,
     foeLevel?: number,
     extra?: { contentLevel?: number; repeatShare?: number; alsoKeys?: string[] }
-  ) => {
-    if (hasAward(awardKeys, key)) return;
+  ): number => {
+    if (hasAward(awardKeys, key)) return 0;
     awardKeys.push(key);
     for (const k of extra?.alsoKeys ?? []) {
       if (!hasAward(awardKeys, k)) awardKeys.push(k);
@@ -282,14 +285,15 @@ export function applySandboxXpAwards(
     });
     if (r.amount <= 0) {
       if (r.detail === NO_CR_XP_REASON) xpNotes.push(`XP: none (${label} — ${r.detail})`);
-      return;
+      return 0;
     }
     if (SMALL_KINDS.has(kind)) {
-      if (awardKeys.filter((k) => k.startsWith(smallDayPrefix)).length >= SMALL_XP_PER_DAY) return;
+      if (awardKeys.filter((k) => k.startsWith(smallDayPrefix)).length >= SMALL_XP_PER_DAY) return 0;
       awardKeys.push(`${smallDayPrefix}${key}`);
     }
     xp += r.amount;
     xpNotes.push(`XP Gained: ${r.amount} (${label}${r.detail ? ` — ${r.detail}` : ''})`);
+    return r.amount;
   };
 
   const loc = opts.locationName ?? state.currentLocation;
@@ -411,6 +415,7 @@ export function applySandboxXpAwards(
   // A quest born this turn (floor bounty / favour / reveal) is not in questsBefore — still pay when
   // stages or completion flip on this turn. Spacing-window deferrals never swallow XP.
   const beforeById = new Map(opts.questsBefore.map((q) => [q.id, q]));
+  const completedNow: Array<{ quest: Quest; paid: number }> = [];
   for (const after of opts.questsAfter) {
     // XP-D1 OPEN2 — Opening Rite fill is the only L1→L2 pay for that quest; never also
     // pay quest-step / quest-complete / First Steps off the rite journal row.
@@ -445,11 +450,12 @@ export function applySandboxXpAwards(
       // Per-quest-id idempotency (one instance never pays twice) + giver::task identity ladder.
       const n = countIdentityCompletions(awardKeys, identity);
       const share = mode === 'dnd' || mode === 'pyoa' ? 1 : repeatShare(n);
-      pay(`quest-complete:${after.id}`, 'questComplete', `quest complete: ${after.name}`, undefined, undefined, undefined, {
+      const paid = pay(`quest-complete:${after.id}`, 'questComplete', `quest complete: ${after.name}`, undefined, undefined, undefined, {
         contentLevel: qLevel,
         repeatShare: share,
         alsoKeys: mode === 'dnd' || mode === 'pyoa' ? [] : [questCompleteRepeatKey(identity, n)],
       });
+      completedNow.push({ quest: after, paid });
     }
   }
 
@@ -457,6 +463,39 @@ export function applySandboxXpAwards(
   const lootNotes: string[] = [];
   const items: Item[] = [];
   let npcRelationships: NonNullable<GameState['arcDirector']>['npcRelationships'] | undefined;
+  let gold = 0;
+
+  // Brief 104 — the final quest of a chain pays the capped chain bonus on its engine completion XP (after the
+  // repeat ladder), plus the row's extra loot roll at the chain's highest band. Tabletop keeps SRD XP as written.
+  for (const { quest, paid } of completedNow) {
+    const bonus = finalChainBonus(opts.questsAfter, quest);
+    const key = `chain-bonus:${quest.chain?.id}`;
+    if (!bonus || hasAward(awardKeys, key)) continue;
+    awardKeys.push(key);
+    const label = `chain bonus: ${bonus.length} quests`;
+    const extraXp = mode === 'dnd' ? 0 : Math.round(paid * bonus.xpPct);
+    if (extraXp > 0) {
+      xp += extraXp;
+      xpNotes.push(`XP Gained: ${extraXp} (${label}, +${Math.round(bonus.xpPct * 100)}%)`);
+    }
+    if (!bonus.extraLoot) continue;
+    const loot = rollLoot({
+      profile: chestProfileForGrade(1),
+      state,
+      seed: `${state.seed ?? 'seed'}:${key}`,
+      tier: bonus.band,
+      rarityStep: bonus.rarityStep,
+      maxRarity: bonus.maxRarity,
+    });
+    for (const item of loot.items) {
+      items.push(item);
+      lootNotes.push(`Loot: [${item.rarity}] ${item.name} (${label})`);
+    }
+    if (loot.gold > 0) {
+      gold += loot.gold;
+      lootNotes.push(`Gold: +${loot.gold} (${label})`);
+    }
+  }
   const cardLocations = [opts.previousLocationName, loc];
   const chipCard = settlementCardForChip({ ...state, places }, action, cardLocations);
   if (chipCard) {
@@ -560,6 +599,7 @@ export function applySandboxXpAwards(
     places,
     items,
     lootNotes,
+    gold,
     npcRelationships,
   };
 }

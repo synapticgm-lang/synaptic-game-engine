@@ -593,6 +593,8 @@ export interface Quest {
   provenance?: string;
   /** Brief 103 — Quest Library blueprint this quest was built from (an NPC offer or problem cue). */
   blueprintId?: string;
+  /** Brief 104 — the chain this library quest belongs to (questChain.ts owns it). */
+  chain?: QuestChainRecord;
   // Pack 12 Urgency Tracking
   urgency?: QuestUrgency;
   deadline?: number;  // turn number for urgent reminder
@@ -2260,13 +2262,25 @@ export interface NpcMemory {
  * Brief 103 — an unprompted offer (ambient) or a problem raised in conversation (talk), bound to real places.
  * flavour: raised but nothing could bind (no offer); offered: the chip is up this visit; quiet: the scene ended.
  */
+/**
+ * Brief 104 — a library quest's place in its chain: the chain id (its first quest's id), the step (1 = first),
+ * and, once it resolved, whether the seeded roll chained on (a follow-on was offered) or the chain ended here.
+ */
+export interface QuestChainRecord {
+  id: string;
+  step: number;
+  next?: 'chained' | 'ended';
+}
 export interface QuestCue {
-  source: 'ambient' | 'talk';
+  /** chain: a follow-on offered when the giver's earlier library quest resolved (brief 104). */
+  source: 'ambient' | 'talk' | 'chain';
   blueprintId: string;
   tag?: string;
   turn: number;
-  /** currentVisitKey of the scene visit it was raised on. */
+  /** currentVisitKey of the scene visit it was raised on; empty while a chain follow-on waits for the giver's next visit. */
   visit: string;
+  /** A chain follow-on: the earlier quest it follows and how that quest ended. */
+  follows?: { questId: string; name: string; outcome: 'success' | 'failure' };
   state: 'flavour' | 'offered' | 'accepted' | 'quiet';
   /** The quest built and validated at offer time; accepting commits exactly this quest (D-117). */
   quest?: Quest;

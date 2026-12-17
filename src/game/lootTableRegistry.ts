@@ -589,6 +589,9 @@ export function rollLoot(input: {
    * rare*) get itemLevel = creatureLevel ± 2. Chests keep the area-level rule; tabletop ignores it.
    */
   creatureLevel?: number;
+  /** Brief 104 — a chain bonus roll lifts each rolled rarity this many tiers, never above maxRarity (tabletop ignores it). */
+  rarityStep?: number;
+  maxRarity?: Rarity;
 }): LootRollResult {
   const { profile, state } = input;
   const row = LOOT_PROFILES[profile];
@@ -703,6 +706,13 @@ export function rollLoot(input: {
       for (let i = 0; i < rarities.length; i++) {
         if (rarityIdx(rarities[i]!) > rarityIdx(rpgCap)) rarities[i] = rpgCap;
       }
+    }
+  }
+  if (input.rarityStep) {
+    const top = rarityIdx(input.maxRarity ?? LOOT_RARITIES[LOOT_RARITIES.length - 1]!);
+    for (let i = 0; i < rarities.length; i++) {
+      const lifted = Math.min(top, rarityIdx(rarities[i]!) + input.rarityStep);
+      if (lifted > rarityIdx(rarities[i]!)) rarities[i] = LOOT_RARITIES[lifted]!;
     }
   }
   if (rarities.some((r) => r === 'Epic' || r === 'Legendary')) pity = 0;

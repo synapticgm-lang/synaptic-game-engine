@@ -567,6 +567,7 @@ import {
   resolveShopChip,
 } from './shopChips';
 import { applyQuestOfferTurn } from './questOffers';
+import { applyQuestChainTurn } from './questChain';
 import {
   grantLevelSkills,
 } from './skillGates';
@@ -3583,7 +3584,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         npcMemories: socialLedger.npcMemories,
         sceneFacts: socialLedger.sceneFacts ?? workingState.sceneFacts,
       };
-      const npcMemoriesSocial = socialLedger.npcMemories ?? npcMemoriesWithRel;
+      let npcMemoriesSocial = socialLedger.npcMemories ?? npcMemoriesWithRel;
       const statusReveal = tutorialAdv.progress.fullStatusUnlocked
         ? 'full'
         : nextTurn >= 5
@@ -3781,6 +3782,14 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
             }
           }
         }
+        // Brief 104 — a library quest resolves in the engine stage or by an accepted quest event, so its chain is
+        // rolled here, where both have landed and before its completion (and any chain bonus) is paid.
+        const chained = applyQuestChainTurn(
+          { ...workingState, quests: updatedQuests, npcMemories: npcMemoriesSocial },
+          questsAtTurnStart
+        );
+        updatedQuests = chained.quests ?? updatedQuests;
+        npcMemoriesSocial = chained.npcMemories ?? npcMemoriesSocial;
         const sandboxXp = applySandboxXpAwards(
           {
             ...workingState,
@@ -3822,6 +3831,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
           ...workingState,
           sandboxAwardKeys: sandboxKeys,
           places,
+          ...(sandboxXp.gold > 0 ? { gold: (workingState.gold ?? liveCurrent.gold ?? 0) + sandboxXp.gold } : {}),
         };
       }
       // Cascade level-ups for ledger + sandbox XP this turn (code-owned progression).

@@ -2,7 +2,7 @@
  * P1.3 - Quest Completion Schema
  * 
  * Every quest gets entry condition, active obstacle, progress signal, terminal success/failure,
- * reward/cost, and follow-on hook.
+ * reward/cost, and its chain record (brief 104).
  * 
  * Not: Just add quest-tied options.
  * 
@@ -12,7 +12,7 @@
  * - PYOA: ≥1 mutually exclusive crisis fork by T30
  */
 
-import type { GameState, Quest } from './types';
+import type { GameState, Quest, QuestChainRecord } from './types';
 
 export interface QuestCompletionSchema {
   questId: string;
@@ -29,8 +29,8 @@ export interface QuestCompletionSchema {
   rewards: QuestReward[];
   /** Costs for failure */
   costs: QuestCost[];
-  /** Follow-on hook - what unlocks after */
-  followOnHook?: string;
+  /** Brief 104 — the quest's chain record (questChain.ts rolls the follow-on when it resolves). */
+  chain?: QuestChainRecord;
   /** Turn quest was revealed */
   revealedTurn: number;
   /** Last turn with quest-related option */
@@ -142,14 +142,6 @@ export function buildQuestSchema(quest: Quest, state: GameState): QuestCompletio
     });
   }
   
-  // Follow-on hook
-  let followOnHook: string | undefined;
-  if (quest.type === 'main') {
-    followOnHook = 'Unlocks next story chapter';
-  } else if (quest.type === 'side') {
-    followOnHook = 'May unlock related side quests or NPC interactions';
-  }
-  
   return {
     questId: quest.id,
     questName: quest.name,
@@ -159,7 +151,7 @@ export function buildQuestSchema(quest: Quest, state: GameState): QuestCompletio
     terminalStates,
     rewards,
     costs,
-    followOnHook,
+    ...(quest.chain ? { chain: quest.chain } : {}),
     revealedTurn: state.turn, // Approximate - should track from quest reveal
   };
 }

@@ -2,7 +2,8 @@
  * Brief 103 — Quest Library offers: most people never offer work unprompted (D-104), a giver sometimes does
  * (D-103), and anyone with a role pool may raise a problem on the first Talk of a visit (D-106). An offer is one
  * "Offer to help" chip in the exact pad (D-105); its quest is built and validated when offered, and only the click
- * puts it in the journal (D-117). Seeded, replay-stable.
+ * puts it in the journal (D-117). A chain follow-on (brief 104, questChain.ts) waits on its giver and is offered
+ * here on their next visit. Seeded, replay-stable.
  *
  * Slots bind by structure, never by words: the giver slot is the person; a slot with no placement or `@here`
  * is HERE's record; `@nearby-place` is one of HERE's recorded open exits. Any other placement cannot bind,
@@ -26,7 +27,7 @@ import { hasOpenAsk, isGiverName } from './questGiver';
 import { replayPreFeature } from './replaySeam';
 import { createHashRng, type Rng } from './seededRng';
 import { questListHidden } from './systemHousing';
-import type { GameState, NpcMemory, PlaceRecord, Quest, QuestCue } from './types';
+import type { GameState, NpcMemory, PlaceRecord, Quest, QuestChainRecord, QuestCue } from './types';
 
 /** D-103 — the pack gives these only as sentences; this is their one numeric source. */
 export const AMBIENT_OFFER_MODIFIERS = {
@@ -69,6 +70,7 @@ export function npcOfferClass(person: NpcMemory): NpcOfferClass {
 }
 
 const isOffer = (c: QuestCue | undefined): boolean => c?.state === 'offered' || c?.state === 'accepted';
+const waitingFollowOn = (c: QuestCue | undefined): boolean => c?.source === 'chain' && c.state === 'offered' && !c.visit;
 
 function visitCues(state: GameState, visit: string): QuestCue[] {
   const out: QuestCue[] = [];
@@ -112,7 +114,7 @@ function lastOfferArchetype(state: GameState): string | null {
 }
 
 /** Mode, repeat policy and "not the same archetype as the last offer". */
-function offerable(state: GameState, bp: QuestBlueprint, giver: string, lastArchetype: string | null): boolean {
+export function offerable(state: GameState, bp: QuestBlueprint, giver: string, lastArchetype: string | null): boolean {
   if (bp.archetype === lastArchetype) return false;
   const built = (state.quests ?? []).filter((q) => q.blueprintId === bp.id);
   if (bp.repeatPolicy === 'once') return built.length === 0;
@@ -120,7 +122,7 @@ function offerable(state: GameState, bp: QuestBlueprint, giver: string, lastArch
   return true;
 }
 
-function inMode(state: GameState, bp: QuestBlueprint): boolean {
+export function inMode(state: GameState, bp: QuestBlueprint): boolean {
   const mode = libraryMode(state.engineMode);
   return !!mode && bp.modes.includes(mode);
 }
@@ -188,17 +190,21 @@ function buildFor(state: GameState, person: NpcMemory, bp: QuestBlueprint, bindi
   });
 }
 
-/** The first candidate that binds and builds a valid quest, with that quest (D-117: built once, here). */
+/**
+ * The first candidate that binds and builds a valid quest, with that quest (D-117: built once, here). A fresh
+ * offer starts its own chain; a follow-on is the next step of the chain it follows (brief 104).
+ */
 function firstBound(
   state: GameState,
   person: NpcMemory,
   candidates: QuestBlueprint[],
   visit: string,
+  chain?: QuestChainRecord,
 ): { bp: QuestBlueprint; quest: Quest } | null {
   for (const bp of candidates) {
     const binding = bindBlueprint(state, bp, createHashRng(state.seed, person.npcId, visit, bp.id, 'bind'));
-    const quest = binding ? buildFor(state, person, bp, binding, state.turn ?? 0).quest : null;
-    if (quest) return { bp, quest };
+    const built = binding ? buildFor(state, person, bp, binding, state.turn ?? 0).quest : null;
+    if (built) return { bp, quest: { ...built, chain: chain ?? { id: built.id, step: 1 } } };
   }
   return null;
 }
@@ -242,7 +248,7 @@ function rollTalkCue(state: GameState, person: NpcMemory, visit: string): CueLin
   let next = withCue(state, person.npcId, (m) => ({ ...m, offerRolls: { ...m.offerRolls, talk: visit } }));
   const role = npcPoolRole(person);
   const raised = person.offerRolls?.raised ?? [];
-  const holdsOffer = person.cue?.visit === visit && isOffer(person.cue);
+  const holdsOffer = (person.cue?.visit === visit && isOffer(person.cue)) || waitingFollowOn(person.cue);
   const reachable = role && !holdsOffer && !personBlocked(state, person) ? talkCandidates(role, raised).filter((bp) => inMode(state, bp)) : [];
   if (!reachable.length) return { state: next, cues: [] };
   const rng = createHashRng(state.seed, person.npcId, visit, 'talk');
@@ -282,7 +288,7 @@ function rollAmbientOffers(state: GameState, visit: string): CueLines {
     next = withCue(next, person.npcId, (m) => ({ ...m, offerRolls: { ...m.offerRolls, ambient: visit } }));
     const unprompted = visitCues(next, visit).filter((c) => c.source === 'ambient' && isOffer(c)).length;
     if (!mode || unprompted >= UNPROMPTED_OFFERS_PER_VISIT || pendingOffer(next, visit)) continue;
-    if (personBlocked(next, person) || hasOpenAsk(next, person.npcName)) continue;
+    if (personBlocked(next, person) || hasOpenAsk(next, person.npcName) || waitingFollowOn(person.cue)) continue;
     const chance = ambientOfferChance(next, person);
     const rng = createHashRng(state.seed, person.npcId, visit, 'offer');
     if (chance <= 0 || rng() >= chance) continue;
@@ -305,9 +311,34 @@ function rollAmbientOffers(state: GameState, visit: string): CueLines {
   return { state: next, cues };
 }
 
+/**
+ * A follow-on waiting on its giver (brief 104) is offered on the first turn they are present: built at HERE now,
+ * as the next step of the chain, with the "follows" fact for the writer.
+ */
+function surfaceFollowOns(state: GameState, visit: string): CueLines {
+  let next = state;
+  const cues: string[] = [];
+  for (const seen of presentNpcRecords(state)) {
+    const person = (next.npcMemories ?? []).find((m) => m.npcId === seen.npcId);
+    const cue = person?.cue;
+    const bp = cue ? questBlueprint(cue.blueprintId) : undefined;
+    if (!person || !bp || cue?.source !== 'chain' || cue.state !== 'offered' || cue.visit || !cue.follows) continue;
+    if (personBlocked(next, person) || pendingOffer(next, visit)) continue;
+    const earlier = (next.quests ?? []).find((q) => q.id === cue.follows!.questId);
+    const chain = { id: earlier?.chain?.id ?? cue.follows.questId, step: (earlier?.chain?.step ?? 1) + 1 };
+    const offer = firstBound(next, person, [bp], visit, chain);
+    if (!offer) continue;
+    next = withCue(next, person.npcId, (m) => ({ ...m, cue: { ...cue, visit, turn: next.turn ?? 0, quest: offer.quest } }));
+    const ended = cue.follows.outcome === 'success' ? 'succeeded' : 'failed';
+    cues.push(`${person.npcName} has more work to offer: ${bp.hookConcept} (follows: ${cue.follows.name}, which ${ended})`);
+  }
+  return { state: next, cues };
+}
+
 /** Offers and cues left from an earlier visit go quiet; the chip only lives in the visit that raised it. */
 function quietEarlierVisits(state: GameState, visit: string): GameState {
-  const stale = (m: NpcMemory) => m.cue && m.cue.visit !== visit && (m.cue.state === 'offered' || m.cue.state === 'flavour');
+  const stale = (m: NpcMemory) =>
+    m.cue && !!m.cue.visit && m.cue.visit !== visit && (m.cue.state === 'offered' || m.cue.state === 'flavour');
   if (!(state.npcMemories ?? []).some(stale)) return state;
   return {
     ...state,
@@ -373,8 +404,8 @@ export function questOfferChips(state: GameState): Array<{
 }
 
 /**
- * One turn of brief 103: accept a clicked offer, quiet earlier visits, the first-Talk cue for the person spoken
- * to, then the ambient roll for everyone present who has not rolled this visit. `cues` are the writer's
+ * One turn of brief 103: accept a clicked offer, quiet earlier visits, offer any follow-on whose giver is here
+ * (brief 104), the first-Talk cue for the person spoken to, then the ambient roll for everyone present who has not rolled this visit. `cues` are the writer's
  * QUEST CUE lines; `receipts` are engine results.
  */
 export function applyQuestOfferTurn(
@@ -395,6 +426,9 @@ export function applyQuestOfferTurn(
     cues.push(...accepted.cues);
   }
   next = quietEarlierVisits(next, visit);
+  const followOns = surfaceFollowOns(next, visit);
+  next = followOns.state;
+  cues.push(...followOns.cues);
   const spokenTo = isPersonTalkActionId(actionId) && chip?.entityId?.startsWith('npc:')
     ? resolveNpcRecord(next, chip.entityId.slice(4))
     : undefined;
