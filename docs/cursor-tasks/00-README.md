@@ -329,6 +329,10 @@ Cursor call, queue g job g9, 17 Dec 2026 (Self-solve, under D-107). `presentNpcR
 
 Cursor call, queue g job g10, 17 Dec 2026 (Self-solve). `scenePresence.ts` seated the road-meeting kind label beside the leader for camps (`ROAD_GROUP_KINDS` included `camp`), so `peopleHere` and the packet's `present:` person rows listed "a camp" on the road. Camps are removed from the group-label set (thugs stay); `roadMeetingPeople` no longer falls back to the place label when a camp has no named keeper. Brief 109 whole-word harvest matching is unchanged. One-line reason: the camp label names a place on the stretch, not a speaker. Guard: `src/__tests__/replayBank/campPersonG10.bank.ts`.
 
+### D-123 (Cursor call) - The opening scene already has a map for HERE (17 Dec 2026)
+
+Cursor call, queue g job g11, 17 Dec 2026 (Self-solve, under briefs 106 and 108). `stampOpening` never called `resolvePlayAreaMap`, so turn 1 showed map none until the first `resolveTurn` built `activeDungeon`. It now builds the same street or interior map for the opening HERE that a later turn would (landmarks, camera interior rule, vessel, underground). One-line reason: 106 says the opening place is where the run began, and 108 says a street map follows HERE — the first scene is already THERE. Guard: `src/__tests__/replayBank/openingMapG11.bank.ts`.
+
 ### Proposed decisions (NOT decided: John to confirm)
 
 Written 13 Dec 2026 by Synapticgm while drafting briefs 43, 42 and 102–105 (John t2361u: "Go ahead"). The entry below becomes a D- entry only after John confirms it; Cursor must not treat it as a ledger entry. The earlier proposals P-Q1, P-Q2, P-Q3 and P-Q5 were approved by John on 13 Dec 2026 (t2362u) and are now D-103 to D-106 above. The Quest Library numbers come from research pack v0.3 (`C:\Users\littl\synapticgm-research\quest-library\`, spec 03 sections 8–10), which John asked for on 13 Dec (t2356u chain roll and bonus, t2357u quiet NPCs and conversation cues, recorded in the chat notes at 14:03 and 14:06 UK).
