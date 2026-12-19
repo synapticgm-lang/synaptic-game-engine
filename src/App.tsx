@@ -11,7 +11,7 @@ import { applySettingsCosmetics } from '@/game/uiTheme';
 import { canOpenMerchant } from '@/game/merchant';
 import { applyAccessibilityToDocument } from '@/game/accessibility';
 import { ensureTestCosmeticUnlock } from '@/game/cosmeticEntitlements';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { Hud } from '@/components/Hud';
 import { LeftDrawer } from '@/components/LeftDrawer';
 import { RightDrawer } from '@/components/RightDrawer';
@@ -62,6 +62,10 @@ export default function App() {
   const [showAutoFightTip, setShowAutoFightTip] = useState(false);
   const [showPlayerLinesTip, setShowPlayerLinesTip] = useState(false);
   const [characterInitialTab, setCharacterInitialTab] = useState<'character' | 'sheet'>('character');
+  const [statSpendPickerOpen, setStatSpendPickerOpen] = useState(false);
+  const onStatSpendPickerOpenChange = useCallback((open: boolean) => {
+    setStatSpendPickerOpen(open);
+  }, []);
 
   useEffect(() => {
     if (!game.showLoadingOverlay) { setElapsed(0); return; }
@@ -480,6 +484,8 @@ export default function App() {
               game.setShowCharacterWindow(true);
             }}
             onOpenSystemNotices={game.openSystemNotices}
+            statSpendPickerOpen={statSpendPickerOpen}
+            onStatSpendPickerOpenChange={onStatSpendPickerOpenChange}
           />
           </div>
           {(() => {
@@ -704,6 +710,7 @@ export default function App() {
             initialTab={characterInitialTab}
             onStateChange={(newState) => game.updateGameState(newState)}
             onToast={game.addToast}
+            onSpendStatPoints={() => setStatSpendPickerOpen(true)}
           />
         </Suspense>
       )}

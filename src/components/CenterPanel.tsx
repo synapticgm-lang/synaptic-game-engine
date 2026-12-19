@@ -22,6 +22,8 @@ import { logger } from '@/game/logger';
 import { ComicGrid } from './comic/ComicGrid';
 import { NarrativeView } from './NarrativeView';
 import { ActionBar } from './qol/ActionBar';
+import { scrollPlayLogToNewProse } from '@/game/playLogScroll';
+import { unspentStatPoints } from '@/game/rules/abilityPoints';
 import { isGiveNameCoverChip } from '@/game/openingEstablishment';
 import { LooseItemsBar } from './qol/LooseItemsBar';
 import { RewindBar } from './qol/RewindBar';
@@ -135,6 +137,9 @@ interface Props {
   onOpenCharacterSheet?: (tab: 'sheet') => void;
   /** XP-D1 OPEN3 — clear Check System unread (free; no turn). */
   onOpenSystemNotices?: () => void;
+  /** D-127: Yes / Check System / character sheet opened the existing stat-point picker. */
+  statSpendPickerOpen?: boolean;
+  onStatSpendPickerOpenChange?: (open: boolean) => void;
   onRetryPanelImage?: (entryId: string, panelIndex: number) => void;
   onRetryMemorableImage?: (entryId: string) => void;
   onUpdatePanelOverlay?: (entryId: string, panelIndex: number, edit: ComicOverlayEdit) => void;
@@ -152,13 +157,16 @@ interface Props {
   onDismissWelcomeBack?: () => void;
 }
 
-export function CenterPanel({ state, busy, turnPhase = 'idle', streamingReveal = null, error, errorKind, currentImage, bgImage, bgOpacity, showRolls, engineMode, diceAnimation, statVerbosity, voice, comicMode, narrativeMode, artStylePreset, comicLayout = 'paged', comicReadingDirection = 'ltr', imagesGenerating = 0, canRewind, onSend, onDismissPendingRepair, onToggleRolls, onStartListening, onStopListening, onStopSpeaking, onRetry, onOpenApiSettings, onRewind, onAcceptPendingTurn, onDiscardPendingTurn, onRerollPendingTurn, onEditPendingNarrative, onToggleComicMode, sessionPresentationLocked = false, onAutoFight, onOpenCharacter, onOpenCharacterSheet, onOpenSystemNotices, onRetryPanelImage, onRetryMemorableImage, onUpdatePanelOverlay, restoreDraft, onRestoreDraftConsumed, onAcceptBeautyOffer, onDismissBeautyOffer, contentMode, showPlayerLines = false, onUseBuiltSheet, welcomeBackRecap = null, onDismissWelcomeBack }: Props) {
+export function CenterPanel({ state, busy, turnPhase = 'idle', streamingReveal = null, error, errorKind, currentImage, bgImage, bgOpacity, showRolls, engineMode, diceAnimation, statVerbosity, voice, comicMode, narrativeMode, artStylePreset, comicLayout = 'paged', comicReadingDirection = 'ltr', imagesGenerating = 0, canRewind, onSend, onDismissPendingRepair, onToggleRolls, onStartListening, onStopListening, onStopSpeaking, onRetry, onOpenApiSettings, onRewind, onAcceptPendingTurn, onDiscardPendingTurn, onRerollPendingTurn, onEditPendingNarrative, onToggleComicMode, sessionPresentationLocked = false, onAutoFight, onOpenCharacter, onOpenCharacterSheet, onOpenSystemNotices, statSpendPickerOpen = false, onStatSpendPickerOpenChange, onRetryPanelImage, onRetryMemorableImage, onUpdatePanelOverlay, restoreDraft, onRestoreDraftConsumed, onAcceptBeautyOffer, onDismissBeautyOffer, contentMode, showPlayerLines = false, onUseBuiltSheet, welcomeBackRecap = null, onDismissWelcomeBack }: Props) {
   const [input, setInput] = useState('');
   const [sttNoticeOpen, setSttNoticeOpen] = useState(false);
   const inbox = systemNoticeInboxOf(state);
   const [unreadSystemNotices, setUnreadSystemNotices] = useState(0);
   const [recentSystemNotices, setRecentSystemNotices] = useState<string[]>([]);
   const [systemNoticeOpen, setSystemNoticeOpen] = useState(false);
+  const [statSpendAskDismissed, setStatSpendAskDismissed] = useState(false);
+  const waitingStatPoints = unspentStatPoints(state);
+  const prevWaitingStatPoints = useRef(waitingStatPoints);
   const lastCountedNoticeGmId = useRef<string | null>(null);
   const actionInputRef = useRef<HTMLTextAreaElement>(null);
   const onMicStart = () => {
@@ -277,17 +285,27 @@ export function CenterPanel({ state, busy, turnPhase = 'idle', streamingReveal =
   }, [restoreDraft]);
 
   useEffect(() => {
-    logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' });
+    const t = window.setTimeout(() => {
+      scrollPlayLogToNewProse(logRef.current);
+    }, 80);
+    return () => window.clearTimeout(t);
   }, [state.log, state.pendingTurn, busy]);
 
   useEffect(() => {
-    const el = logRef.current;
-    if (!el) return;
-    const t = window.setTimeout(() => {
-      el.scrollIntoView({ block: 'end', behavior: 'smooth' });
-    }, 80);
-    return () => window.clearTimeout(t);
-  }, [state.log.length]);
+    setStatSpendAskDismissed(false);
+    onStatSpendPickerOpenChange?.(false);
+  }, [state.saveId, onStatSpendPickerOpenChange]);
+
+  useEffect(() => {
+    if (waitingStatPoints <= 0) {
+      setStatSpendAskDismissed(false);
+      onStatSpendPickerOpenChange?.(false);
+    } else if (waitingStatPoints > prevWaitingStatPoints.current) {
+      setStatSpendAskDismissed(false);
+      onStatSpendPickerOpenChange?.(false);
+    }
+    prevWaitingStatPoints.current = waitingStatPoints;
+  }, [waitingStatPoints, onStatSpendPickerOpenChange]);
 
   useEffect(() => {
     if (!isDnd || diceAnimation === 'static' || !busy) return;
@@ -389,6 +407,7 @@ export function CenterPanel({ state, busy, turnPhase = 'idle', streamingReveal =
                 <LogRow
                   key={entry.id}
                   entry={entry}
+                  newestProse={entry.id === lastGmId}
                   lorebook={state.lorebook}
                   showSystemLog={showSystemLog}
                   statVerbosity={statVerbosity}
@@ -610,6 +629,13 @@ export function CenterPanel({ state, busy, turnPhase = 'idle', streamingReveal =
           <ActionBar
             state={state}
             busy={busy || !!state.pendingTurn}
+            statSpendPickerOpen={statSpendPickerOpen}
+            statSpendAskDismissed={statSpendAskDismissed}
+            onStatSpendYes={() => onStatSpendPickerOpenChange?.(true)}
+            onStatSpendNo={() => {
+              setStatSpendAskDismissed(true);
+              onStatSpendPickerOpenChange?.(false);
+            }}
             onAction={(action) => {
               // Name-cover Give focuses the existing free-text box (same ref as STT); no send / GM line.
               if (
@@ -759,6 +785,12 @@ export function CenterPanel({ state, busy, turnPhase = 'idle', streamingReveal =
             if (onOpenCharacterSheet) onOpenCharacterSheet('sheet');
             else onOpenCharacter();
           }}
+          unspentStatPoints={waitingStatPoints}
+          onSpendStatPoints={() => {
+            setSystemNoticeOpen(false);
+            setStatSpendAskDismissed(false);
+            onStatSpendPickerOpenChange?.(true);
+          }}
         />
       )}
     </div>
@@ -766,7 +798,7 @@ export function CenterPanel({ state, busy, turnPhase = 'idle', streamingReveal =
   );
 }
 
-function LogRow({ entry, lorebook, showSystemLog, statVerbosity, engineMode, showTurnAsk, streamingReveal, onAcceptBeautyOffer, onDismissBeautyOffer, onRetryMemorableImage, contentMode, saveId, bibleId, log, ttsEnabled = false, voiceSpeaking = false, speakingEntryId = null, onSpeakEntry, onStopSpeaking }: { entry: LogEntry; lorebook?: LoreCard[]; showSystemLog: boolean; statVerbosity: StatVerbosity; engineMode: EngineMode; showTurnAsk: boolean; streamingReveal?: StreamingRevealState | null; onAcceptBeautyOffer?: (entryId: string) => void; onDismissBeautyOffer?: (entryId: string) => void; onRetryMemorableImage?: (entryId: string) => void; contentMode?: string | null; saveId?: string | null; bibleId?: string | null; log?: LogEntry[]; ttsEnabled?: boolean; voiceSpeaking?: boolean; speakingEntryId?: string | null; onSpeakEntry?: (entryId: string, text: string) => void; onStopSpeaking?: () => void }) {
+function LogRow({ entry, lorebook, showSystemLog, statVerbosity, engineMode, showTurnAsk, streamingReveal, onAcceptBeautyOffer, onDismissBeautyOffer, onRetryMemorableImage, contentMode, saveId, bibleId, log, ttsEnabled = false, voiceSpeaking = false, speakingEntryId = null, onSpeakEntry, onStopSpeaking, newestProse = false }: { entry: LogEntry; lorebook?: LoreCard[]; showSystemLog: boolean; statVerbosity: StatVerbosity; engineMode: EngineMode; showTurnAsk: boolean; streamingReveal?: StreamingRevealState | null; onAcceptBeautyOffer?: (entryId: string) => void; onDismissBeautyOffer?: (entryId: string) => void; onRetryMemorableImage?: (entryId: string) => void; contentMode?: string | null; saveId?: string | null; bibleId?: string | null; log?: LogEntry[]; ttsEnabled?: boolean; voiceSpeaking?: boolean; speakingEntryId?: string | null; onSpeakEntry?: (entryId: string, text: string) => void; onStopSpeaking?: () => void; newestProse?: boolean }) {
   const { text: displayContent, isRevealing } = resolveRevealContent(entry.id, entry.content, streamingReveal);
   // Classic memorable plate: a rare, GM-flagged full-page illustration — rendered large and
   // distinct from the routine text log, instead of only surfacing via the small image strip.
@@ -859,7 +891,7 @@ function LogRow({ entry, lorebook, showSystemLog, statVerbosity, engineMode, sho
   return (
     <div className="space-y-1.5">
       {hasRealGmStory(entry) && (
-        <div className="sgm-prose-face rounded-lg border border-slate-700/80 bg-slate-950/92 px-4 py-3 shadow-lg shadow-black/40 backdrop-blur-sm">
+        <div className="sgm-prose-face rounded-lg border border-slate-700/80 bg-slate-950/92 px-4 py-3 shadow-lg shadow-black/40 backdrop-blur-sm" data-sgm-new-prose={newestProse ? 'true' : undefined}>
           <FormattedText content={displayContent} lorebook={lorebook} />
           <LitrpgSystemWindowPanel window={entry.systemWindow} />
           {isRevealing && (

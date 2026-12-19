@@ -11,9 +11,11 @@ interface Props {
   engineMode?: EngineMode;
   onClose: () => void;
   onOpenCharacterSheet: () => void;
+  unspentStatPoints?: number;
+  onSpendStatPoints?: () => void;
 }
 
-export function SystemNoticeWindow({ open, lines, engineMode, onClose, onOpenCharacterSheet }: Props) {
+export function SystemNoticeWindow({ open, lines, engineMode, onClose, onOpenCharacterSheet, unspentStatPoints = 0, onSpendStatPoints }: Props) {
   if (!open) return null;
   const heading = engineMode === 'rpg' ? 'Notices' : 'System window';
   return (
@@ -56,6 +58,19 @@ export function SystemNoticeWindow({ open, lines, engineMode, onClose, onOpenCha
           )}
         </div>
         <div className="relative flex flex-wrap items-center gap-2">
+          {unspentStatPoints > 0 && onSpendStatPoints ? (
+            <button
+              type="button"
+              data-testid="system-notice-spend-stats"
+              onClick={() => {
+                onSpendStatPoints();
+                onClose();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md border border-sky-500/50 bg-sky-950/50 px-3 py-1.5 text-[11px] font-medium text-sky-100 hover:bg-sky-900/60"
+            >
+              Spend stat points
+            </button>
+          ) : null}
           <button
             type="button"
             data-testid="system-notice-character-sheet"

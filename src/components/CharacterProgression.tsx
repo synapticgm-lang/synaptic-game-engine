@@ -8,13 +8,15 @@ import { Sparkles, ScrollText, Shield, Zap, Star, Package } from 'lucide-react';
 
 interface Props {
   state: GameState;
+  /** D-127: opens the existing ActionBar stat-point picker. */
+  onSpendStatPoints?: () => void;
 }
 
 /** Progress follows the save's mode and only shows the save's own numbers. */
-export function CharacterProgression({ state }: Props) {
+export function CharacterProgression({ state, onSpendStatPoints }: Props) {
   return (
     <div className="flex-1 overflow-y-auto p-3 sm:p-4">
-      {state.engineMode === 'dnd' ? <DndMode state={state} /> : <StatusMode state={state} />}
+      {state.engineMode === 'dnd' ? <DndMode state={state} /> : <StatusMode state={state} onSpendStatPoints={onSpendStatPoints} />}
     </div>
   );
 }
@@ -119,21 +121,37 @@ function DndMode({ state }: { state: GameState }) {
 
 /* ============ LITRPG / STORY RPG ============ */
 
-function StatusMode({ state }: { state: GameState }) {
+function StatusMode({ state, onSpendStatPoints }: { state: GameState; onSpendStatPoints?: () => void }) {
   const p = useMemo(() => progressPanel(state), [state]);
 
   return (
     <div className="space-y-5">
+      {p.statPointsToSpend > 0 && (
+        <section data-testid="progress-stat-spend">
+          <h3 className="sgm-info-heading mb-2 flex items-center gap-1.5 text-xs uppercase tracking-wider">
+            <Zap size={13} />
+            Stat points
+            <span className="ml-auto text-[10px] normal-case text-sky-300" data-testid="progress-stat-points">
+              {p.statPointsToSpend} point{p.statPointsToSpend > 1 ? 's' : ''} to spend
+            </span>
+          </h3>
+          {onSpendStatPoints ? (
+            <button
+              type="button"
+              data-testid="progress-spend-stats"
+              onClick={onSpendStatPoints}
+              className="mb-2 inline-flex min-h-[44px] items-center rounded-md border border-sky-500/50 bg-sky-950/50 px-3 py-1.5 text-[11px] font-medium text-sky-100 hover:bg-sky-900/60"
+            >
+              Spend stat points
+            </button>
+          ) : null}
+        </section>
+      )}
       {p.attributes.length > 0 && (
         <section>
           <h3 className="sgm-info-heading mb-2 flex items-center gap-1.5 text-xs uppercase tracking-wider">
             <Zap size={13} />
             Attributes
-            {p.statPointsToSpend > 0 && (
-              <span className="ml-auto text-[10px] normal-case text-sky-300" data-testid="progress-stat-points">
-                {p.statPointsToSpend} point{p.statPointsToSpend > 1 ? 's' : ''} to spend
-              </span>
-            )}
           </h3>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {p.attributes.map((s) => (

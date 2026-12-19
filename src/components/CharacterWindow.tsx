@@ -37,6 +37,8 @@ interface Props {
   /** Persist equip/unequip taps into the live save (same path as MerchantWindow). */
   onStateChange?: (next: GameState) => void;
   onToast?: (message: string, type?: 'info' | 'success' | 'error') => void;
+  /** D-127: saved stat points open the existing ActionBar picker. */
+  onSpendStatPoints?: () => void;
 }
 
 function LegsIcon({ size = 22, className }: { size?: number; className?: string }) {
@@ -582,7 +584,7 @@ function PaperDoll({
   );
 }
 
-export function CharacterWindow({ isOpen, onClose, state, settings, initialTab, onStateChange, onToast }: Props) {
+export function CharacterWindow({ isOpen, onClose, state, settings, initialTab, onStateChange, onToast, onSpendStatPoints }: Props) {
   const [sidePanelOpen, setSidePanelOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<BottomTab>(initialTab ?? 'character');
   const [inspect, setInspect] = useState<{ item: Item; slotKey: WornDisplaySlot } | null>(null);
@@ -705,8 +707,37 @@ export function CharacterWindow({ isOpen, onClose, state, settings, initialTab, 
               )}
               {activeTab === 'titles' && <StoryPlatesTab state={state} />}
               {activeTab === 'dnd' && <DndSheet state={state} />}
-              {activeTab === 'sheet' && <CharacterSheetView state={state} uiThemeId={settings.uiThemeId} />}
-              {activeTab === 'progression' && <CharacterProgression state={state} />}
+              {activeTab === 'sheet' && (
+                <>
+                  {progressPanel(state).statPointsToSpend > 0 && onSpendStatPoints ? (
+                    <button
+                      type="button"
+                      data-testid="sheet-spend-stats"
+                      onClick={() => {
+                        onSpendStatPoints();
+                        onClose();
+                      }}
+                      className="mb-3 inline-flex min-h-[44px] items-center rounded-md border border-sky-500/50 bg-sky-950/50 px-3 py-1.5 text-[11px] font-medium text-sky-100 hover:bg-sky-900/60"
+                    >
+                      Spend stat points
+                    </button>
+                  ) : null}
+                  <CharacterSheetView state={state} uiThemeId={settings.uiThemeId} />
+                </>
+              )}
+              {activeTab === 'progression' && (
+                <CharacterProgression
+                  state={state}
+                  onSpendStatPoints={
+                    onSpendStatPoints
+                      ? () => {
+                          onSpendStatPoints();
+                          onClose();
+                        }
+                      : undefined
+                  }
+                />
+              )}
             </div>
           )}
 

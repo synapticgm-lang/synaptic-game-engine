@@ -6,7 +6,7 @@ import { resolveOfferedChoices } from '@/game/playTranscript';
 import { actionBarSceneActions, fatePickPool, pickFateChoice } from '@/game/fatePick';
 import { isStorytellerRetryPage } from '@/game/openingWriterNotes';
 import { classOfferPad } from '@/game/rules/characterClass';
-import { systemPromptPad } from '@/game/rules/abilityPoints';
+import { statPointPad, systemPromptPad } from '@/game/rules/abilityPoints';
 import { partyHeading, recruitPad } from '@/game/rules/companions';
 import { romanceAllowed, romancePad, rpgEndingChip, storyRpgContactPad } from '@/game/storyRpgProgress';
 import { originPad } from '@/game/rules/rpgOrigin';
@@ -46,14 +46,42 @@ interface ActionBarProps {
   engineMode?: EngineMode;
   /** When true, choice buttons are collapsed (mobile screen space). */
   hidden?: boolean;
+  /** D-127: Yes, Check System or the character sheet opened the existing stat-point picker. */
+  statSpendPickerOpen?: boolean;
+  /** D-127: No kept the unspent point; hide the ask and leave the scene options. */
+  statSpendAskDismissed?: boolean;
+  onStatSpendYes?: () => void;
+  onStatSpendNo?: () => void;
 }
 
-export function ActionBar({ state, busy, onAction, engineMode, hidden = false }: ActionBarProps) {
+export function ActionBar({
+  state,
+  busy,
+  onAction,
+  engineMode,
+  hidden = false,
+  statSpendPickerOpen = false,
+  statSpendAskDismissed = false,
+  onStatSpendYes,
+  onStatSpendNo,
+}: ActionBarProps) {
   // Free typing has its own box: no "Say something… / Do something else…" buttons.
   const actions = visibleActionChips(resolveOfferedChoices(state));
   // Miss page owns the bar alone (same idea as LitRPG System / #74) — no scene mix.
   const pageOwnsAlone = isStorytellerRetryPage(state);
-  const systemPrompt = pageOwnsAlone ? null : systemPromptPad(state, classOfferPad(state));
+  const classChips = classOfferPad(state);
+  const waitingStatChips = classChips ? null : statPointPad(state);
+  const showStatAsk = !!waitingStatChips && !statSpendPickerOpen && !statSpendAskDismissed;
+  const showStatPicker = !!waitingStatChips && statSpendPickerOpen;
+  const systemPrompt = pageOwnsAlone
+    ? null
+    : classChips
+      ? systemPromptPad(state, classChips)
+      : showStatPicker
+        ? systemPromptPad(state, null)
+        : waitingStatChips
+          ? null
+          : systemPromptPad(state, null);
   const party = pageOwnsAlone ? null : partyHeading(state);
   const recruits = pageOwnsAlone ? [] : (recruitPad(state) ?? []);
   const endingChip = pageOwnsAlone ? null : rpgEndingChip(state);
@@ -100,7 +128,7 @@ export function ActionBar({ state, busy, onAction, engineMode, hidden = false }:
     onAction(chip?.actionId || label);
   };
 
-  if (hidden || (actions.length === 0 && !systemPrompt && !party && !recruits.length && !origins && !creationRow.length && !contacts.length && !romance)) return null;
+  if (hidden || (actions.length === 0 && !systemPrompt && !showStatAsk && !party && !recruits.length && !origins && !creationRow.length && !contacts.length && !romance)) return null;
 
   return (
     <div className="flex flex-col gap-1.5 pb-2">
@@ -145,6 +173,29 @@ export function ActionBar({ state, busy, onAction, engineMode, hidden = false }:
           >
             {endingChip}
           </button>
+        </div>
+      )}
+      {showStatAsk && (
+        <div className="sgm-info-panel rounded-lg border border-sky-500/50 bg-slate-950/90 px-3 py-2" data-testid="stat-spend-ask">
+          <div className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-sky-300">Spend stat points now?</div>
+          <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onStatSpendYes?.()}
+              className="sgm-chip sgm-choice-btn flex min-h-[44px] w-full items-center rounded-lg border border-sky-500/50 bg-slate-900/90 px-3 py-1.5 text-left text-xs font-medium text-sky-100 transition-all hover:bg-sky-700 hover:text-white disabled:cursor-not-allowed sm:w-auto sm:rounded-full sm:px-2.5"
+            >
+              Yes
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onStatSpendNo?.()}
+              className="sgm-chip sgm-choice-btn flex min-h-[44px] w-full items-center rounded-lg border border-sky-500/50 bg-slate-900/90 px-3 py-1.5 text-left text-xs font-medium text-sky-100 transition-all hover:bg-sky-700 hover:text-white disabled:cursor-not-allowed sm:w-auto sm:rounded-full sm:px-2.5"
+            >
+              No
+            </button>
+          </div>
         </div>
       )}
       {systemPrompt && systemChips.length > 0 && (

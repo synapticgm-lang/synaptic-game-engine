@@ -79,7 +79,7 @@ describe('fatePickPool — System setup when open', () => {
 });
 
 describe('ActionBar — System prompt is its own step', () => {
-  it('stat points pending: rendered rows = System row only (no scene beside it)', () => {
+  it('stat points pending: the picker chips still own the bar once Yes opens it', () => {
     const state = litrpgOpened({
       classOffer: null,
       character: {
@@ -92,6 +92,7 @@ describe('ActionBar — System prompt is its own step', () => {
     const system = systemPromptPad(state, classOfferPad(state));
     expect(system).not.toBeNull();
     expect(system!.chips).toContain(STAT_SYSTEM_CHOICE_CHIP);
+    // D-127: ActionBar passes these chips only after Yes / later spend. Autoplay still uses fatePickPool.
     expect(setupOwnsActionBar(system!.chips, false)).toBe(true);
     expect(actionBarSceneActions(SCENE4, system!.chips, false)).toEqual([]);
     expect(fatePickPool([...SCENE4], system!.chips)).toEqual(system!.chips);
