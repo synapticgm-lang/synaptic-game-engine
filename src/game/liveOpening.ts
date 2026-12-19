@@ -13,6 +13,7 @@ import {
   isLitrpgSystemPanelMode,
   isLitrpgSystemStatusAffordance,
   isPlaceSearchAffordance,
+  sanitizeLockedNameBeat,
 } from './openingEstablishment';
 import { mergeHubLandmarks, visitedHubLandmarkNames } from './outdoorHubs';
 import { collectSceneAffordances } from './sceneAffordances';
@@ -702,7 +703,8 @@ export function applySuccessfulLiveOpening(
   extras?: { pads?: Array<string | PlayerOption>; journalTitle?: string; padTurn?: number }
 ): GameState {
   // parse (caller) → rewrite markup → leak gate
-  const clean = rewriteOpeningMarkup(prose, state.engineMode).trim();
+  const rewritten = rewriteOpeningMarkup(prose, state.engineMode).trim();
+  const clean = sanitizeLockedNameBeat(state, rewritten);
   if (isBlankOpeningProse(clean) || openingProseLeaksStructuredJson(clean)) {
     return applyFailedLiveOpening(state);
   }

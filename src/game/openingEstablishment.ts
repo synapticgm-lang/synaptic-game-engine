@@ -43,7 +43,8 @@ import { parsePlayerIntent } from './intentParser';
 import { opensWithChoiceVerb } from './parser';
 import { classifyRoundAction } from './tabletop/roundActionClass';
 import { pickPcGivenName } from './pcNamePicker';
-import { openingRiteOwnChips, pinOpeningRiteChip } from './openingRite';
+import { isNameAskStep, openingRiteOwnChips, pinOpeningRiteChip } from './openingRite';
+import { splitProseSentences } from './proseSentences';
 import { openingChoiceCountOf, rewriteOpeningMarkup } from './openingWriterNotes';
 import { collectSceneAffordances } from './sceneAffordances';
 import { riteEntryForState } from './openingRiteFacts';
@@ -2406,7 +2407,7 @@ const LOCKED_NAME_ASK_STRIP =
   /(?:\s+The panel waits on a name\.)?(?:\s+What (?:name do you (?:give(?: them| it)?|enter|lock)|name does it take|do you enter|do they call you|do you call yourself|name shall[^?]{0,24}|name does (?:this|the)[^?]{0,32})[^?]{0,64}\?)\s*$/i;
 /** Drop page-1 / cover name-ask tails once a lockable name is already set. */
 export function stripLockedNameAsk(body: string): string {
-  return (body ?? '')
+  const stripped = (body ?? '')
     .replace(LOCKED_NAME_ASK_STRIP, '')
     .replace(/\s+The panel waits on a name\.\s*$/i, '')
     .replace(/\b(?:and )?(?:barks|asks|shouts|waits) for a name\b[^.?!]{0,80}[.?!]/gi, '')
@@ -2414,11 +2415,35 @@ export function stripLockedNameAsk(body: string): string {
     .replace(/\s{2,}/g, ' ')
     .replace(/\s+\./g, '.')
     .trim();
+  // Same detector as proseAsksForPcName: drop any remaining sentence it already flags.
+  const kept = splitProseSentences(stripped).filter((s) => !proseAsksForPcName(s));
+  return kept.join(' ').replace(/\s{2,}/g, ' ').trim();
 }
 export function sanitizeLockedNameBeat(state: GameState, body: string): string {
   if (!lockedOpeningPcName(state) || !body) return body;
   if (!proseAsksForPcName(body)) return body;
   return stripLockedNameAsk(body);
+}
+/**
+ * Writer-facing opening fact once the setup name is locked.
+ * Drops the typed name-ask rite step labels (id segment `name`) and then runs
+ * the one locked-name clean-up. Unnamed openings keep the naming step.
+ */
+export function writerFacingOpeningFact(state: GameState, text?: string): string | undefined {
+  const raw = (text ?? '').replace(/\s+/g, ' ').trim();
+  if (!raw) return undefined;
+  if (!lockedOpeningPcName(state)) return raw;
+  let next = raw;
+  const bible = resolveActiveCampaignBible(state);
+  const steps = resolveOpeningHookPick(bible, state.seed)?.rite?.steps ?? [];
+  for (const step of steps) {
+    if (!isNameAskStep(step)) continue;
+    const label = (step.label ?? '').replace(/\s+/g, ' ').trim();
+    if (!label) continue;
+    next = next.split(label).join(' ').replace(/\s+/g, ' ').trim();
+  }
+  next = sanitizeLockedNameBeat(state, next);
+  return next || undefined;
 }
 /** Name / identity cover is still the job — pending queue or incomplete lock. */
 export function isOpeningIdentityCover(state: GameState): boolean {

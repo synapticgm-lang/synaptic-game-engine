@@ -12,6 +12,7 @@ import {
   openingChoiceCount,
 } from './openingWriterNotes';
 import { openingRiteWriterOffer } from './openingRiteFacts';
+import { writerFacingOpeningFact } from './openingEstablishment';
 import { genderNoun } from './personNames';
 import { resolvePerspective } from './narrativePov';
 import { classDef } from './tabletop/characterBuild';
@@ -120,10 +121,10 @@ export function buildOpeningRequest(
     placeKind: inst.placeKind,
     cast,
     alone: inst.alone,
-    situation: inst.situation || undefined,
-    pressing: inst.pressing,
-    how: inst.how,
-    whoYouAre: inst.whoYouAre,
+    situation: writerFacingOpeningFact(state, inst.situation),
+    pressing: writerFacingOpeningFact(state, inst.pressing),
+    how: writerFacingOpeningFact(state, inst.how),
+    whoYouAre: writerFacingOpeningFact(state, inst.whoYouAre),
     offerSummary: inst.offerSummary,
     offerChips: inst.offerChips ?? [],
     offerItemNotes: inst.offerItemNotes,

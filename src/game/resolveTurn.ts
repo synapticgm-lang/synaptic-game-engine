@@ -350,6 +350,7 @@ import {
   withOpeningPadChips,
   litrpgOpeningSystemPing,
   sanitizeOpeningNarration,
+  sanitizeLockedNameBeat,
   isOpeningEstablishmentPending,
   isOpeningCoverTurn,
   shouldStitchOpeningContinue,
@@ -4374,6 +4375,8 @@ export async function paintLiveOpeningPage(
   let prose = stripChoiceList(result.prose);
   // parse (writeLiveOpening) → rewrite markup → leak gate
   prose = ensureSystemReceipt(state, sanitizeOpeningNarration(prose));
+  // h3 — the existing locked-name clean-up runs on a normal opening page, not only writer-miss fallback.
+  prose = sanitizeLockedNameBeat(state, prose);
   prose = enforcePerspective(prose, settings, state.character.name);
   if (settings.contentMode === 'kid') prose = filterKidModeText(prose);
   if (isBlankOpeningProse(prose) || openingProseLeaksStructuredJson(prose)) {

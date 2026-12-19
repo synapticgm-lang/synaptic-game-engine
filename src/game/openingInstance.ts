@@ -20,7 +20,7 @@ import { createHashRng, hashSeed, type Rng } from './seededRng';
 import { genderForPersonName, NAME_HONORIFIC, pickPersonName, type PersonGender } from './personNames';
 import { campaignCanonicalHubNames, campaignHubLabels } from './outdoorHubs';
 import { applyPresenceFacts } from './presentAuthority';
-import { offerRecordFromTypedData } from './openingEstablishment';
+import { offerRecordFromTypedData, writerFacingOpeningFact } from './openingEstablishment';
 
 /** A hook snapshot the instance mint can read without importing the hook-deck tree. */
 export interface OpeningHookSnapshot extends Partial<OpeningHookTypedData> {
@@ -411,7 +411,7 @@ export function attachOpeningInstance(
     ...(hook.catalogNpcNames ?? []),
     ...(hook.castNpcIds ?? []).map((id) => catalogById[id!] ?? ''),
   ].filter(Boolean);
-  const instance = existing ?? mintOpeningInstance(
+  const minted = existing ?? mintOpeningInstance(
     { ...hook, catalogNpcNames },
     hookKey(state),
     {
@@ -420,6 +420,14 @@ export function attachOpeningInstance(
       catalogById,
     }
   );
+  // Setup already locked the name: writer-facing instance facts drop the naming step.
+  const instance = {
+    ...minted,
+    situation: writerFacingOpeningFact(state, minted.situation) || minted.placeKind,
+    pressing: writerFacingOpeningFact(state, minted.pressing),
+    how: writerFacingOpeningFact(state, minted.how),
+    whoYouAre: writerFacingOpeningFact(state, minted.whoYouAre),
+  };
   const est = state.openingEstablishment;
   const pinned = instance.cast.map((c) => c.name);
   const memories = patchRoster(state.npcMemories, instance, est?.castNpcIds);

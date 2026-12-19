@@ -126,7 +126,7 @@ function riteStepsForState(state: GameState): Array<{ id: string; label: string 
 }
 
 /** Name-ask steps are keyed in data (id segment `name`), not by parsing the label. */
-function isNameAskStep(step: { id: string; label: string }): boolean {
+export function isNameAskStep(step: { id: string; label: string }): boolean {
   return /(^|-)name($|-)/i.test(step.id);
 }
 
