@@ -12,6 +12,7 @@ import {
   resolveActionIdFromState,
   TABLETOP_BEAT_WORDS,
   tokenUseMatchesClass,
+  unboundFoundLootIds,
   verbFromActionId,
   type LedgerRef,
 } from './completedEventPacket';
@@ -1041,7 +1042,12 @@ type WireBeat = NonNullable<ReturnType<typeof readWireBeat>>;
  * bound to HERE, is dropped (the place line already set HERE). Returns each item's painted rewrite, or why the whole
  * reply is dropped.
  */
-function repairTokenLines(raw: string, check: DraftCheck, packet: CompletedEventPacket, count: number): { lines: string[] } | { bug: string } {
+function repairTokenLines(
+  raw: string,
+  check: DraftCheck,
+  packet: CompletedEventPacket,
+  count: number,
+): { lines: string[]; refs: TokenUseRef[] } | { bug: string } {
   const beats = extractJsonObjects(raw).map((json) => {
     try {
       return readWireBeat(JSON.parse(json));
@@ -1059,6 +1065,8 @@ function repairTokenLines(raw: string, check: DraftCheck, packet: CompletedEvent
     return { bug: `repair reply shape is ambiguous: ${read.length} objects with ${read.map((b) => b.lines.length).join('+')} token lines for ${count} sentences` };
   }
   const lines: string[] = [];
+  const refs: TokenUseRef[] = [];
+  const seen = new Set<string>();
   for (const item of items) {
     const painted: string[] = [];
     for (const line of item.lines) {
@@ -1068,10 +1076,16 @@ function repairTokenLines(raw: string, check: DraftCheck, packet: CompletedEvent
         return { bug: 'repair reply re-places the PC: a place line or HERE bound in a repair' };
       }
       painted.push(drawn.prose);
+      for (const ref of drawn.refs ?? []) {
+        const key = (ref.id ?? '').trim().toLowerCase();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        refs.push(ref);
+      }
     }
     lines.push(painted.join(' '));
   }
-  return { lines };
+  return { lines, refs };
 }
 /** One repair request for every gate-rejected / dropped line; failures leave the page and are logged. */
 export async function repairRejectedSentences(
@@ -1093,6 +1107,13 @@ export async function repairRejectedSentences(
     const flag = plainLineFactProblem(d.sentence, check.state, packet) ?? sentenceGateProblem(check.state, d.sentence, check.playerInput) ?? `it failed the line check (${d.reason})`;
     flagged.push({ sentence: d.sentence, flag, after: d.after });
   }
+  // Job h5 — a newly found loot id on the packet must be bound on the page. Missing binds join this one repair.
+  const missingLoot = unboundFoundLootIds(packet, turn.refs);
+  if (missingLoot.length) {
+    const lootFlag = `newly found loot missing: ${missingLoot.join(', ')}`;
+    if (flagged[0] && flagged[0].after == null) flagged[0] = { ...flagged[0], flag: `${flagged[0].flag}; ${lootFlag}` };
+    else flagged.unshift({ sentence: all[0] ?? turn.prose, flag: lootFlag });
+  }
   if (!flagged.length) {
     return wholeProblems.length
       ? { ...turn, repairs: [{ sentence: turn.prose.slice(0, 200), flag: wholeProblems[0]!, fact: check.engineFact, bug: 'unlocated: no sentence or pair fails the gate' }] }
@@ -1105,6 +1126,7 @@ export async function repairRejectedSentences(
     ? 'Name every one of those ways out, or give no number of ways at all.'
     : '';
   let lines: string[] | null = null;
+  let repairRefs: TokenUseRef[] = [];
   let bug = 'no repair path';
   let raw = '';
   if (opts.repair) {
@@ -1116,6 +1138,7 @@ export async function repairRejectedSentences(
     const reply = raw.trim() ? repairTokenLines(raw, check, packet, flagged.length) : { bug: 'repair reply empty' };
     if ('lines' in reply) lines = reply.lines;
     else bug = reply.bug;
+    if ('refs' in reply) repairRefs = reply.refs;
   }
   let prose = turn.prose;
   // Dropped lines that followed the same kept line land in their own order: each after the rewrite before it.
@@ -1138,21 +1161,30 @@ export async function repairRejectedSentences(
         ?? plainLineFactProblem(line, check.state, packet)
       : null;
     const unchanged = !!line && line.trim() === f.sentence.trim();
-    const ok = !!line && !still && !unchanged;
+    const lootStillMissing =
+      /newly found loot missing:/i.test(f.flag)
+      && unboundFoundLootIds(packet, [...(turn.refs ?? []), ...repairRefs]).length > 0;
+    const ok = !!line && !still && !unchanged && !lootStillMissing;
     if (ok) {
       prose = place(line!);
       if (f.after != null) landedAfter.set(f.after, line!);
-    } else if (f.after == null) prose = place('');
+    } else if (f.after == null && !lootStillMissing) prose = place('');
     return ok
       ? { sentence: f.sentence, flag: f.flag, fact, repaired: line }
       : {
           sentence: f.sentence, flag: f.flag, fact,
           ...(line ? { repaired: line } : {}),
-          bug: still ? `repair failed the gate${unchanged ? ' (returned unchanged)' : ''}: ${still}` : unchanged ? 'repair returned the sentence unchanged' : bug,
+          bug: lootStillMissing
+            ? 'repair left newly found loot unbound'
+            : still ? `repair failed the gate${unchanged ? ' (returned unchanged)' : ''}: ${still}` : unchanged ? 'repair returned the sentence unchanged' : bug,
           ...(!line && raw.trim() ? { reply: raw.trim().slice(0, 600) } : {}),
         };
   });
-  return { ...turn, prose, repairs, remaining: writerDraftProblems(prose, check) };
+  const keptRepair = repairs.some((r) => r.repaired && !r.bug);
+  const refs = keptRepair
+    ? [...(turn.refs ?? []), ...repairRefs.filter((r) => !(turn.refs ?? []).some((old) => old.id.toLowerCase() === r.id.toLowerCase()))]
+    : turn.refs;
+  return { ...turn, prose, refs, repairs, remaining: writerDraftProblems(prose, check) };
 }
 async function runWriterTurnFightOnly(opts: {
   firstRaw: string;

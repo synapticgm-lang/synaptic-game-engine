@@ -2008,14 +2008,14 @@ export function formatWriterFacingEvent(
       );
     }
   }
-  // Brief 51 — Search commit: bind only these find ids (or narrate found-nothing).
+  // Brief 51 / h5 — Search commit: bind each found id (or narrate found-nothing), and say how or where.
   {
     const sf = packet.factSheet?.searchFound;
     if (sf) {
       lines.push(
         sf.nothing || !sf.ids.length
           ? 'FOUND: nothing — do not bind a kit or person id as a find this beat.'
-          : `FOUND IDS: ${sf.ids.join(', ')} — bind only these as finds.`,
+          : `FOUND IDS: ${sf.ids.join(', ')} — bind each of these as a find this beat, and say how or where it was found from the ENGINE RESULT.`,
       );
     }
   }
@@ -2044,7 +2044,11 @@ export function formatWriterFacingEvent(
     lines.push(`Corpse: ${packet.lastKill.name}.`);
   }
   if (packet.xp > 0) lines.push(`XP: ${packet.xp}.`);
-  if (packet.loot.length) lines.push(`Loot: ${packet.loot.join(', ')}.`);
+  if (packet.loot.length) {
+    lines.push(
+      `Loot: ${packet.loot.join(', ')}. Bind each newly gained item on this page, and say how or where it was found when the ENGINE RESULT or FOUND IDS say.`,
+    );
+  }
   if (packet.witnesses.length) lines.push(`Witnesses: ${packet.witnesses.join(', ')}.`);
   // q72: one SCENE block replaces overlapping PEOPLE / INFO SHEETS / HOW THEY ARE NOW / MENTION dumps.
   if (packet.sceneBlock) {
@@ -2410,4 +2414,40 @@ export function prepareRetrospectiveWriterInput(
     packet,
     writerFacing: formatWriterFacingEvent(packet),
   };
+}
+
+/** Newly found kit ids this turn: Search commit ids, plus packet Loot names that map to REF ENUM kit rows. */
+export function requiredFoundLootIds(packet: CompletedEventPacket): string[] {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  const add = (id: string) => {
+    const key = (id ?? '').trim().toLowerCase();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    ids.push(id.trim());
+  };
+  const found = packet.factSheet?.searchFound;
+  if (found && !found.nothing) {
+    for (const id of found.ids ?? []) add(id);
+  }
+  for (const name of packet.loot ?? []) {
+    const want = name.trim().toLowerCase();
+    if (!want) continue;
+    const row = (packet.refEnum ?? []).find(
+      (r) =>
+        (r.klass === 'kit' || r.klass === 'carried')
+        && (r.display.trim().toLowerCase() === want || r.id.trim().toLowerCase() === want),
+    );
+    if (row) add(row.id);
+  }
+  return ids;
+}
+
+/** Required found-loot ids the writer did not bind. Empty refs leave every required id unbound. */
+export function unboundFoundLootIds(
+  packet: CompletedEventPacket,
+  refs: TokenUseRef[] | undefined,
+): string[] {
+  const bound = new Set((refs ?? []).map((r) => (r.id ?? '').trim().toLowerCase()).filter(Boolean));
+  return requiredFoundLootIds(packet).filter((id) => !bound.has(id.toLowerCase()));
 }
