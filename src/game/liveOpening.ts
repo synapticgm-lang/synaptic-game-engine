@@ -7,12 +7,17 @@
 import type { GameState, LogEntry, PlayerOption, Quest, Settings } from './types';
 import { openingInstanceOf, givenNameOf, escapeRe } from './openingInstance';
 import { beginTabletopCreation } from './tabletop/creationFlow';
+import { previewDungeonCard } from './dungeonCard';
+import { resolvePlayAreaMap } from './mapEngine';
 import {
   isLitrpgSystemPanelMode,
   isLitrpgSystemStatusAffordance,
   isPlaceSearchAffordance,
 } from './openingEstablishment';
+import { mergeHubLandmarks, visitedHubLandmarkNames } from './outdoorHubs';
 import { collectSceneAffordances } from './sceneAffordances';
+import { cameraAllowsInteriorMap } from './travelAuthority';
+import { placeVessel } from './vesselPlace';
 import {
   failedOpeningPads,
   formatOpeningWriterNotes,
@@ -44,6 +49,29 @@ export {
 
 function retryLogId(): string {
   return Math.random().toString(36).slice(2, 11);
+}
+
+/**
+ * D-123 / D-124 — the opening scene already has a street or interior map for HERE.
+ * One helper for every opening commit: live paint (`applySuccessfulLiveOpening`) and the walk stamp.
+ */
+export function withOpeningPlayAreaMap(state: GameState): GameState {
+  const here = (state.currentLocation ?? '').trim();
+  if (!here || state.activeDungeon) return state;
+  const areaMap = resolvePlayAreaMap(
+    null,
+    here,
+    mergeHubLandmarks([], state, here),
+    state.currentCoordinates,
+    state.seed || state.saveId || 'opening',
+    {
+      visitedLandmarkNames: visitedHubLandmarkNames(state),
+      allowInterior: cameraAllowsInteriorMap(state),
+      underground: (site) => previewDungeonCard(state, site),
+      vessel: placeVessel(state, here),
+    },
+  );
+  return areaMap ? { ...state, activeDungeon: areaMap } : state;
 }
 
 /** Sentinel only — page-1 content lives in openingRequest via buildContextPrompt (brief 05). */
@@ -701,7 +729,7 @@ export function applySuccessfulLiveOpening(
   const visible = quests.map((q) => hideCatalogStarter(q, privateSpineId));
   // Brief 66 — stamp offeredPad at the turn paintLiveOpeningPage will commit (pass padTurn).
   const turn = extras?.padTurn ?? state.turn ?? 0;
-  return {
+  return withOpeningPlayAreaMap({
     ...placed,
     quests: visible,
     choices: pads,
@@ -719,7 +747,7 @@ export function applySuccessfulLiveOpening(
           kind: (c.actionId === 'opening:accept' ? 'accept' : 'refuse') as 'accept' | 'refuse',
         })),
     },
-  };
+  });
 }
 
 type OpeningDraft = { prose: string; options: Array<string | PlayerOption>; journalTitle: string; structured: boolean };

@@ -113,14 +113,9 @@ import {
   seedOutdoorHubPlaces,
   hubsForBible,
   hubLinkedQuestCount,
-  mergeHubLandmarks,
-  visitedHubLandmarkNames,
 } from './outdoorHubs';
 import { ensurePlaceOnMap } from './placeRegistry';
-import { resolvePlayAreaMap } from './mapEngine';
-import { cameraAllowsInteriorMap } from './travelAuthority';
-import { placeVessel } from './vesselPlace';
-import { previewDungeonCard } from './dungeonCard';
+import { withOpeningPlayAreaMap } from './liveOpening';
 
 
 
@@ -836,25 +831,8 @@ export function stampOpening(state: GameState): GameState {
   };
   // Brief 57 — bind action ids onto the opening pad without four-slot reshape (keeps Search/Look).
   const opened = withOpeningPadChips(next, labels);
-  // D-123 / briefs 106+108 — the opening scene already has a map for HERE (street or interior).
-  // resolveTurn only built activeDungeon after the first pick, so turn 1 showed map none.
-  const here = (opened.currentLocation ?? '').trim();
-  if (!here || opened.activeDungeon) return opened;
-  const landmarks = mergeHubLandmarks([], opened, here);
-  const areaMap = resolvePlayAreaMap(
-    null,
-    here,
-    landmarks,
-    opened.currentCoordinates,
-    opened.seed || opened.saveId || 'opening',
-    {
-      visitedLandmarkNames: visitedHubLandmarkNames(opened),
-      allowInterior: cameraAllowsInteriorMap(opened),
-      underground: (site) => previewDungeonCard(opened, site),
-      vessel: placeVessel(opened, here),
-    },
-  );
-  return areaMap ? { ...opened, activeDungeon: areaMap } : opened;
+  // D-123 / D-124 — one helper at every opening commit (walk stamp and live paint).
+  return withOpeningPlayAreaMap(opened);
 }
 /** Extract quest unlocks from this turn by comparing quest arrays. */
 function extractQuestUnlocksFromTurn(prev: GameState, next: GameState): string[] {

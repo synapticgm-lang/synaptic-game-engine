@@ -333,6 +333,14 @@ Cursor call, queue g job g10, 17 Dec 2026 (Self-solve). `scenePresence.ts` seate
 
 Cursor call, queue g job g11, 17 Dec 2026 (Self-solve, under briefs 106 and 108). `stampOpening` never called `resolvePlayAreaMap`, so turn 1 showed map none until the first `resolveTurn` built `activeDungeon`. It now builds the same street or interior map for the opening HERE that a later turn would (landmarks, camera interior rule, vessel, underground). One-line reason: 106 says the opening place is where the run began, and 108 says a street map follows HERE — the first scene is already THERE. Guard: `src/__tests__/replayBank/openingMapG11.bank.ts`.
 
+### D-124 (Cursor call) - The live opening paint uses the same HERE map helper as the walk stamp (19 Dec 2026)
+
+Cursor call, queue h job h1 (g11 review), 19 Dec 2026 (Self-solve, under D-123 and briefs 106 and 108). `paintLiveOpeningPage` / `applySuccessfulLiveOpening` is the live New Game path and never called `resolvePlayAreaMap`, so a player's turn 1 still showed map none after D-123 (H18: stampOpening green, live paint red). One helper `withOpeningPlayAreaMap` now runs at every opening commit: live paint and `stampOpening`. One-line reason: D-123 says the first scene already has a map for HERE, and stampOpening is not the live path. Guard: `src/__tests__/replayBank/openingMapG11.bank.ts` live paint tests.
+
+### D-125 (Cursor call) - A street or interior map of HERE is still the opening scene (19 Dec 2026)
+
+Cursor call, queue h job h1 (after D-124), 19 Dec 2026 (Self-solve). `formatEstablishedOpeningScene` dropped the page-1 camera on any `activeDungeon`, so after D-124 the Register-turn writer lost ESTABLISHED SCENE. A play-area map of HERE is not leaving; only an explorable dungeon, a journey, a different currentLocation, or `prevPlace` is. One-line reason: D-123/D-124 put a street or interior map on the first scene, and that map is still this scene. Guard: `pcNamePicker.test.ts` plus `openingProseContinuity.test.ts` Register turn.
+
 ### Proposed decisions (NOT decided: John to confirm)
 
 Written 13 Dec 2026 by Synapticgm while drafting briefs 43, 42 and 102–105 (John t2361u: "Go ahead"). The entry below becomes a D- entry only after John confirms it; Cursor must not treat it as a ledger entry. The earlier proposals P-Q1, P-Q2, P-Q3 and P-Q5 were approved by John on 13 Dec 2026 (t2362u) and are now D-103 to D-106 above. The Quest Library numbers come from research pack v0.3 (`C:\Users\littl\synapticgm-research\quest-library\`, spec 03 sections 8–10), which John asked for on 13 Dec (t2356u chain roll and bonus, t2357u quiet NPCs and conversation cues, recorded in the chat notes at 14:03 and 14:06 UK).

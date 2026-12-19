@@ -4,6 +4,7 @@
  */
 import type { GameState } from './types';
 import { isCampaignHubToken } from './outdoorHubs';
+import { isExplorableDungeon } from './placeAuthority';
 import { genderNoun, isNameTitleWord, NAME_HONORIFIC } from './personNames';
 import { pcPov } from './narrativePov';
 import { modeProfile } from './rules/modeProfile';
@@ -116,12 +117,13 @@ export function formatPcNameClashRail(state: GameState, bibleNpcNames?: string[]
   return `${pc} is the player character. ${who} in this story is a different person who shares the name: never merge them, and never give ${pc} that person's history, role or lines.`;
 }
 
-/** Keep page 1's actual camera, not just the minted place label, until the player leaves. */
+/** Keep page 1's actual camera, not just the minted place label, until the player leaves.
+ *  D-125 — a street or interior map of HERE (D-123 / D-124) is still this scene. */
 export function formatEstablishedOpeningScene(state: GameState): string {
   const est = state.openingEstablishment;
   const inst = est?.instance;
   if (state.engineMode === 'pyoa' || !est?.sceneWritten || !est.sceneProse || !inst) return '';
-  if (state.activeDungeon || state.journey || state.circling?.prevPlace) return '';
+  if (isExplorableDungeon(state.activeDungeon) || state.journey || state.circling?.prevPlace) return '';
   if (state.currentLocation?.trim().toLowerCase() !== inst.placeName.trim().toLowerCase()) return '';
   return [
     `ESTABLISHED SCENE: ${inst.placeName} (${inst.placeKind}).`,
@@ -564,6 +566,7 @@ export function openingProseLeaksStructuredJson(prose: string): boolean {
  * upstream; this no longer converts system/auditor markup tags into book text.
  */
 export function rewriteOpeningMarkup(text: string, _engineMode?: string): string {
+  void _engineMode;
   return text ?? '';
 }
 

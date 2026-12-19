@@ -196,4 +196,46 @@ describe('per-race PC name bank', () => {
     expect(text).toMatch(/ESTABLISHED SCENE/);
     expect(text).not.toMatch(/Registration/);
   });
+
+  it('a street map of HERE is still the established opening scene (D-125)', () => {
+    const si = newGameState('hero-awakening', { seed: 's-3' });
+    const inst = { placeName: 'The Yard', placeKind: 'yard', cast: [], situation: 'yard', offerChips: [], alone: true };
+    const text = formatEstablishedOpeningScene({
+      ...si,
+      currentLocation: 'The Yard',
+      activeDungeon: {
+        blueprintId: 'local-area',
+        dungeonName: 'The Yard',
+        tier: 3,
+        currentZLevel: 0,
+        currentNodeId: 'yard',
+        visitedNodeIds: [],
+        clearedNodeIds: [],
+        nodes: [],
+      },
+      openingEstablishment: { ...si.openingEstablishment!, sceneWritten: true, sceneProse: 'Page one.', instance: inst },
+    } as unknown as GameState);
+    expect(text).toMatch(/ESTABLISHED SCENE/);
+  });
+
+  it('an explorable dungeon is not the established opening scene', () => {
+    const si = newGameState('hero-awakening', { seed: 's-3' });
+    const inst = { placeName: 'The Yard', placeKind: 'yard', cast: [], situation: 'yard', offerChips: [], alone: true };
+    const text = formatEstablishedOpeningScene({
+      ...si,
+      currentLocation: 'The Yard',
+      activeDungeon: {
+        blueprintId: 'first-blood',
+        dungeonName: 'The Yard',
+        tier: 1,
+        currentZLevel: 0,
+        currentNodeId: 'entry',
+        visitedNodeIds: [],
+        clearedNodeIds: [],
+        nodes: [],
+      },
+      openingEstablishment: { ...si.openingEstablishment!, sceneWritten: true, sceneProse: 'Page one.', instance: inst },
+    } as unknown as GameState);
+    expect(text).not.toMatch(/ESTABLISHED SCENE/);
+  });
 });
