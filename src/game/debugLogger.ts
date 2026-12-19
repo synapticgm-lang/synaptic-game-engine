@@ -333,20 +333,8 @@ class DebugLogger {
 
   public isAutoDownloadOnError(): boolean {
     if (typeof localStorage === 'undefined') return false;
-    const raw = localStorage.getItem(AUTO_DOWNLOAD_KEY);
-    if (raw === '1') return true;
-    if (raw === '0') return false;
-    // Default on when Test Lab flag is present so founder playtests get a file without pasting.
-    try {
-      const lab = localStorage.getItem('synapticgm-test-lab');
-      if (lab) {
-        const parsed = JSON.parse(lab) as { enabled?: boolean };
-        if (parsed?.enabled) return true;
-      }
-    } catch {
-      /* ignore */
-    }
-    return false;
+    // Explicit opt-in only. Test Lab is not consent to download the error log.
+    return localStorage.getItem(AUTO_DOWNLOAD_KEY) === '1';
   }
 
   public setAutoDownloadOnError(on: boolean): void {
