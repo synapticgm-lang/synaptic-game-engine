@@ -2184,3 +2184,64 @@ html[data-sgm-frame-family='gothic'] .sgm-info-panel {
   color: var(--sgm-text, #e2e8f0);
 }
 /* ===== end UI-6 / UI-7 ===== */
+
+/* ===== UI-10: per-mode trim (the equipped theme still owns the colours) ===== */
+html[data-sgm-mode='litrpg'] {
+  --sgm-mode-trim: var(--sgm-accent, currentColor);
+}
+html[data-sgm-mode='rpg'] {
+  --sgm-mode-trim: color-mix(in srgb, var(--sgm-coin, var(--sgm-accent)) 75%, var(--sgm-accent, currentColor));
+}
+html[data-sgm-mode='tabletop'] {
+  --sgm-mode-trim: color-mix(in srgb, var(--sgm-text, currentColor) 55%, var(--sgm-panel, transparent));
+}
+html[data-sgm-mode] .sgm-turn-frame-bar {
+  background: linear-gradient(to right, var(--sgm-mode-trim), transparent) !important;
+}
+html[data-sgm-mode] .sgm-turn-frame > div.border-b > span.font-serif,
+html[data-sgm-mode] .sgm-hud-brand {
+  color: var(--sgm-mode-trim);
+  border-bottom: 1px solid var(--sgm-mode-trim);
+}
+/* LitRPG: system notch on the header plate label. */
+html[data-sgm-mode='litrpg'] .sgm-turn-frame > div.border-b > span.font-serif,
+html[data-sgm-mode='litrpg'] .sgm-hud-brand {
+  letter-spacing: 0.12em;
+  padding-right: 0.6em;
+  border-bottom-style: dashed;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 4px), calc(100% - 6px) 100%, 0 100%);
+}
+/* RPG: warm gold rule under the header plate label. */
+html[data-sgm-mode='rpg'] .sgm-turn-frame > div.border-b > span.font-serif,
+html[data-sgm-mode='rpg'] .sgm-hud-brand {
+  font-style: italic;
+  border-bottom-width: 2px;
+  border-bottom-style: solid;
+}
+/* Tabletop: parchment rule under the header plate label. */
+html[data-sgm-mode='tabletop'] .sgm-turn-frame > div.border-b > span.font-serif,
+html[data-sgm-mode='tabletop'] .sgm-hud-brand {
+  letter-spacing: 0.04em;
+  border-bottom-width: 3px;
+  border-bottom-style: double;
+}
+
+/* ===== UI-10: Kid Mode layer on top of the equipped theme ===== */
+html[data-sgm-kid='1'] .sgm-prose,
+html[data-sgm-kid='1'] .sgm-prose-face {
+  font-size: 1.125rem; /* 18 px at the default root; text scale only grows it */
+}
+html[data-sgm-kid='1'] .sgm-btn,
+html[data-sgm-kid='1'] .sgm-chip,
+html[data-sgm-kid='1'] button.sgm-choice-btn,
+html[data-sgm-kid='1'] .sgm-modal-close {
+  min-height: 56px;
+  min-width: 56px;
+  border-radius: var(--sgm-radius-btn, 1rem);
+}
+html[data-sgm-kid='1'] .sgm-turn-frame,
+html[data-sgm-kid='1'] .sgm-info-panel {
+  border-radius: var(--sgm-radius-panel, 1.25rem);
+  clip-path: none;
+}
+/* ===== end UI-10 ===== */

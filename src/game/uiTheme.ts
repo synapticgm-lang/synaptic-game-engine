@@ -1,6 +1,40 @@
 import type { ShopItem } from './cosmeticCatalog';
 import { SHOP_CATALOG, THEME_ITEMS, shopItemById } from './cosmeticCatalog';
 import { deriveThemeTokens } from './themeContrast';
+import type { ContentMode, EngineMode } from './types';
+
+/** UI-10 — document attribute values for the per-mode trim. Tabletop's engine id is `dnd`. */
+export type SgmModeAttribute = 'litrpg' | 'rpg' | 'tabletop';
+
+export function sgmModeAttribute(mode: EngineMode | undefined): SgmModeAttribute | undefined {
+  if (mode === 'litrpg') return 'litrpg';
+  if (mode === 'dnd') return 'tabletop';
+  if (mode === 'rpg' || mode === 'pyoa') return 'rpg';
+  return undefined;
+}
+
+/** Gothic frame skins used by the gothic (horror) frame family. */
+const GOTHIC_FRAME_STYLES = new Set(['bone', 'velvet', 'sulfur', 'ember']);
+
+const uiLayer: { mode?: SgmModeAttribute; kid: boolean } = { kid: false };
+
+function writeUiLayerAttributes(root: HTMLElement): void {
+  if (uiLayer.mode) root.dataset.sgmMode = uiLayer.mode;
+  else delete root.dataset.sgmMode;
+  if (uiLayer.kid) root.dataset.sgmKid = '1';
+  else delete root.dataset.sgmKid;
+}
+
+/**
+ * UI-10 — set `data-sgm-mode` and `data-sgm-kid` on <html>. The Kid layer sits on top of
+ * the equipped theme; it does not replace the saved theme.
+ */
+export function applyUiModeLayer(layer: { engineMode?: EngineMode; contentMode?: ContentMode }): void {
+  uiLayer.mode = sgmModeAttribute(layer.engineMode);
+  uiLayer.kid = layer.contentMode === 'kid';
+  if (typeof document === 'undefined') return;
+  writeUiLayerAttributes(document.documentElement);
+}
 
 const GOOGLE_FONT_QUERY: Record<string, string> = {
   Inter: 'Inter:wght@400;500;600',
@@ -287,6 +321,7 @@ export function applyUiThemeToDocument(
     delete root.dataset.sgmTexture;
     delete root.dataset.sgmTheme;
     delete root.dataset.sgmMaterial;
+    writeUiLayerAttributes(root);
     return;
   }
   // UI-3 — derive semantic tokens (contrast floors) from the five catalog colours.
@@ -301,7 +336,10 @@ export function applyUiThemeToDocument(
   root.style.setProperty('--sgm-bg', tokens.bg);
   root.style.setProperty('--sgm-panel', tokens.panel);
   root.style.setProperty('--sgm-text', tokens.text);
-  root.style.setProperty('--sgm-muted', tokens.textMuted);
+  root.style.setProperty(
+    '--sgm-muted',
+    uiLayer.kid ? `color-mix(in srgb, ${tokens.textMuted} 55%, ${tokens.text})` : tokens.textMuted,
+  );
   root.style.setProperty('--sgm-accent-text', tokens.accentText);
   root.style.setProperty('--sgm-on-accent', tokens.onAccent);
   root.style.setProperty('--sgm-surface-1', tokens.surface1);
@@ -314,8 +352,8 @@ export function applyUiThemeToDocument(
   root.style.setProperty('--sgm-btn-hover', tokens.btnHover);
   root.style.setProperty('--sgm-btn-active', tokens.btnActive);
   root.style.setProperty('--sgm-btn-disabled', tokens.btnDisabled);
-  root.style.setProperty('--sgm-radius-panel', tokens.radiusPanel);
-  root.style.setProperty('--sgm-radius-btn', tokens.radiusBtn);
+  root.style.setProperty('--sgm-radius-panel', uiLayer.kid ? '1.25rem' : tokens.radiusPanel);
+  root.style.setProperty('--sgm-radius-btn', uiLayer.kid ? '1rem' : tokens.radiusBtn);
   root.style.setProperty('--sgm-border-w', tokens.borderW);
   root.style.setProperty('--sgm-motion-fast', tokens.motionFast);
   root.style.setProperty('--sgm-motion-slow', tokens.motionSlow);
@@ -349,9 +387,11 @@ export function applyUiThemeToDocument(
   const themeKey = theme?.themeKey ?? 'integration-blue';
   root.style.setProperty('--sgm-coin', themeCoinColor(themeKey));
   root.dataset.sgmTheme = themeKey;
-  root.dataset.sgmFrame =
-    extras?.frame?.frameSkin?.style ?? p.frameStyle ?? 'plain';
-  root.dataset.sgmFrameFamily = frameFamilyForTheme(themeKey);
+  const frameStyle = extras?.frame?.frameSkin?.style ?? p.frameStyle ?? 'plain';
+  const frameFamily = frameFamilyForTheme(themeKey);
+  const kidSwapsHorror = uiLayer.kid && (frameFamily === 'gothic' || GOTHIC_FRAME_STYLES.has(frameStyle));
+  root.dataset.sgmFrame = kidSwapsHorror ? 'plain' : frameStyle;
+  root.dataset.sgmFrameFamily = kidSwapsHorror ? 'plain-line' : frameFamily;
   root.dataset.sgmTexture = p.texture ?? 'plain';
   if (isMaterialThemeKey(themeKey)) root.dataset.sgmMaterial = '1';
   else delete root.dataset.sgmMaterial;
@@ -361,12 +401,13 @@ export function applyUiThemeToDocument(
   const atmosphere = themeAtmosphereUrl(themeKey);
   if (atmosphere) root.style.setProperty('--sgm-atmosphere', `url('${atmosphere}')`);
   else root.style.removeProperty('--sgm-atmosphere');
-  const frameFiligree = themeFrameFiligreeUrl(themeKey);
+  const frameFiligree = kidSwapsHorror ? undefined : themeFrameFiligreeUrl(themeKey);
   if (frameFiligree) root.style.setProperty('--sgm-frame-filigree', `url('${frameFiligree}')`);
   else root.style.removeProperty('--sgm-frame-filigree');
   const diceMaterial = extras?.dice?.diceSkin?.material ?? p.diceMaterial;
   if (diceMaterial) root.dataset.sgmDice = diceMaterial;
   else delete root.dataset.sgmDice;
+  writeUiLayerAttributes(root);
 }
 
 export function applySettingsCosmetics(settings: {

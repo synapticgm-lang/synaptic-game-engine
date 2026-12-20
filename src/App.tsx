@@ -7,7 +7,7 @@ import { isAloneArrivalOpening } from '@/game/openingEstablishment';
 import { peopleHere } from '@/game/chipLegality';
 import { useGame } from '@/game/useGame';
 import { useBgImage } from '@/game/useBgImage';
-import { applySettingsCosmetics } from '@/game/uiTheme';
+import { applySettingsCosmetics, applyUiModeLayer } from '@/game/uiTheme';
 import { canOpenMerchant } from '@/game/merchant';
 import { applyAccessibilityToDocument } from '@/game/accessibility';
 import { ensureTestCosmeticUnlock } from '@/game/cosmeticEntitlements';
@@ -79,8 +79,17 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    // UI-10: mode trim and Kid Mode layer ride on the equipped theme.
+    applyUiModeLayer({ engineMode: game.state?.engineMode, contentMode: game.settings.contentMode });
     applySettingsCosmetics(game.settings);
-  }, [game.settings.uiThemeId, game.settings.fontPackId, game.settings.diceCosmeticId, game.settings.turnFrameCosmeticId]);
+  }, [
+    game.settings.uiThemeId,
+    game.settings.fontPackId,
+    game.settings.diceCosmeticId,
+    game.settings.turnFrameCosmeticId,
+    game.settings.contentMode,
+    game.state?.engineMode,
+  ]);
 
   // ACC-1: text size, contrast, motion and font are applied once, centrally, on <html>.
   useEffect(() => {
