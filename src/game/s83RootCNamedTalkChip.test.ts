@@ -34,6 +34,8 @@ function atLowmarket(): GameState {
     currentLocation: 'Lowmarket',
     journey: undefined,
     activeEncounter: undefined,
+    // D-123/D-124 give the opening a map of Contract Hall. On the live path the map follows HERE, and at Lowmarket it is named Lowmarket.
+    activeDungeon: s.activeDungeon ? { ...s.activeDungeon, dungeonName: 'Lowmarket' } : undefined,
     npcMemories: [...(s.npcMemories ?? []), met('town-osric-coyne', 'Osric Coyne', 'keeper'), met('town-maud-pike', 'Maud Pike', 'artisan')],
     sceneFacts: { ...s.sceneFacts!, present: ['Osric Coyne', 'Maud Pike'] },
     log: [
