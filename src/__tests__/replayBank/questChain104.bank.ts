@@ -211,6 +211,11 @@ describe('brief 104 — seeded chain roll, capped completion bonus, packet facts
     expect(lines.some((l) => /^XP Gained: \d+ \(chain bonus/.test(l))).toBe(false);
     expect(lines.some((l) => /^Loot: \[\w+\] .+ \(chain bonus: 3 quests\)$/.test(l))).toBe(true);
     const coin = Number(lines.map((l) => l.match(/^Gold: \+(\d+) \(chain bonus: 3 quests\)$/)?.[1]).find(Boolean) ?? 0);
-    expect(done.gold).toBe((state.gold ?? 0) + coin);
+    // D-144 (j9): the completion also pays level-scaled quest gold and the chain's +20% on it.
+    const questGold = lines
+      .map((l) => Number(l.match(/^Gold: \+(\d+) \((?:quest complete: |chain bonus: 3 quests, \+20%\))/)?.[1] ?? 0))
+      .reduce((a, b) => a + b, 0);
+    expect(questGold).toBeGreaterThan(0);
+    expect(done.gold).toBe((state.gold ?? 0) + coin + questGold);
   }, 600_000);
 });

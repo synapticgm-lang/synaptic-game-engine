@@ -8,7 +8,7 @@
  */
 
 import type { GameEvent } from './parser';
-import type { ActiveEncounter, GameState, Item, NpcMemory, Quest } from './types';
+import type { ActiveEncounter, FactionStanding, GameState, Item, NpcMemory, Quest } from './types';
 import { hubAliasLabels, hubsForBibleId, matchHub } from './outdoorHubs';
 import { milestoneAreaOpts } from './placeAuthority';
 import {
@@ -19,7 +19,8 @@ import {
   takeSettlementQuestCard,
 } from './settlementQuestCards';
 import { applyWitnessedDeed, presentNpcNames } from './npcRelationships';
-import { detectStanceTreatment } from './factionStandings';
+import { addStandingSteps, detectStanceTreatment, questStandingTarget } from './factionStandings';
+import { replayPreFeature } from './replaySeam';
 import { parsePlayerIntent } from './intentParser';
 import { placeIdFromName } from './places';
 import { getSpineNode } from './pyoaSpine';
@@ -76,6 +77,20 @@ export interface SandboxXpResult {
   gold: number;
   /** 29s — NPC relationships after a witnessed deed this turn; undefined when none changed. */
   npcRelationships?: NonNullable<GameState['arcDirector']>['npcRelationships'];
+  /** D-144 — the one standing store after a chain standing bonus; undefined when none changed. */
+  factionStandings?: FactionStanding[];
+}
+
+/**
+ * D-144 — quest completion gold, scaled by player level: 5 gold per level. The research note
+ * (property-and-rent) puts early quests at about 5 to 12 gold, mid-level at about 25 to 55 and
+ * high-level at 100 or more, which is 5 gold times the level at levels 1-2, 5-11 and 20.
+ */
+export const QUEST_GOLD_PER_LEVEL = 5;
+
+export function questCompletionGold(playerLevel: number, repeatShare = 1): number {
+  const level = Math.max(1, Math.floor(playerLevel || 1));
+  return Math.max(1, Math.round(QUEST_GOLD_PER_LEVEL * level * repeatShare));
 }
 
 function hasAward(keys: string[] | undefined, key: string): boolean {
@@ -415,7 +430,7 @@ export function applySandboxXpAwards(
   // A quest born this turn (floor bounty / favour / reveal) is not in questsBefore — still pay when
   // stages or completion flip on this turn. Spacing-window deferrals never swallow XP.
   const beforeById = new Map(opts.questsBefore.map((q) => [q.id, q]));
-  const completedNow: Array<{ quest: Quest; paid: number }> = [];
+  const completedNow: Array<{ quest: Quest; paid: number; share: number }> = [];
   for (const after of opts.questsAfter) {
     // XP-D1 OPEN2 — Opening Rite fill is the only L1→L2 pay for that quest; never also
     // pay quest-step / quest-complete / First Steps off the rite journal row.
@@ -455,7 +470,7 @@ export function applySandboxXpAwards(
         repeatShare: share,
         alsoKeys: mode === 'dnd' || mode === 'pyoa' ? [] : [questCompleteRepeatKey(identity, n)],
       });
-      completedNow.push({ quest: after, paid });
+      completedNow.push({ quest: after, paid, share });
     }
   }
 
@@ -496,6 +511,34 @@ export function applySandboxXpAwards(
       lootNotes.push(`Gold: +${loot.gold} (${label})`);
     }
   }
+  // D-144 — every quest completed this turn pays level-scaled gold; the final quest of a chain adds the
+  // chain's gold percentage on it, and a chain of 4-5 adds its standing step. Receipts are STATUS lines only.
+  let factionStandings: FactionStanding[] | undefined;
+  if (!replayPreFeature()) {
+    for (const { quest, share } of completedNow) {
+      const goldKey = `quest-gold:${quest.id}`;
+      if (hasAward(awardKeys, goldKey)) continue;
+      awardKeys.push(goldKey);
+      const base = questCompletionGold(level, share);
+      gold += base;
+      lootNotes.push(`Gold: +${base} (quest complete: ${quest.name})`);
+      const bonus = finalChainBonus(opts.questsAfter, quest);
+      if (!bonus) continue;
+      const label = `chain bonus: ${bonus.length} quests`;
+      const extraGold = Math.round(base * bonus.goldPct);
+      if (extraGold > 0) {
+        gold += extraGold;
+        lootNotes.push(`Gold: +${extraGold} (${label}, +${Math.round(bonus.goldPct * 100)}%)`);
+      }
+      if (bonus.standingSteps <= 0) continue;
+      const standings = factionStandings ?? state.worldLedger?.factionStandings;
+      const target = questStandingTarget(quest, standings, loc);
+      if (!target) continue;
+      factionStandings = addStandingSteps(standings, target, bonus.standingSteps, `Chain of ${bonus.length} quests completed.`);
+      lootNotes.push(`Standing: +${bonus.standingSteps} with ${target.name} (${label})`);
+    }
+  }
+
   const cardLocations = [opts.previousLocationName, loc];
   const chipCard = settlementCardForChip({ ...state, places }, action, cardLocations);
   if (chipCard) {
@@ -601,5 +644,6 @@ export function applySandboxXpAwards(
     lootNotes,
     gold,
     npcRelationships,
+    factionStandings,
   };
 }

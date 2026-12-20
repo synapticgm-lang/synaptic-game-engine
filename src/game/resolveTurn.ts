@@ -3823,6 +3823,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
           }
         );
         if (sandboxXp.npcRelationships) deedRelationships = sandboxXp.npcRelationships;
+        if (sandboxXp.factionStandings) worldLedger = { ...worldLedger, factionStandings: sandboxXp.factionStandings };
         const sandboxNotes = [...sandboxXp.notes];
         systemNoticeFeed.push(...(sandboxXp.noticeNotes ?? sandboxXp.notes), ...sandboxXp.lootNotes);
         const sandboxKeys = sandboxXp.awardKeys;

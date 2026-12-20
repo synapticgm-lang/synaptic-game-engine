@@ -4,7 +4,8 @@
  */
 
 import type { CampaignBible } from '@/data/campaigns/types';
-import type { FactionStanding, FactionStandingLevel, WorldLedger } from './types';
+import type { FactionStanding, FactionStandingLevel, Quest, WorldLedger } from './types';
+import { questBlueprint } from '@/data/quests/questLibrary';
 import { normalizeWorldLedger } from './worldSim';
 
 export function standingFromInfluence(influence: number): FactionStandingLevel {
@@ -558,6 +559,75 @@ const QUEST_FACTION_DELTAS: Record<
     complete: [{ id: 'descent-delvers', delta: 8 }, { id: 'spire-merchants', delta: -2 }],
   },
 };
+
+export type StandingTarget = { id: string; name: string; kind: NonNullable<FactionStanding['kind']> };
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/**
+ * D-144 — who receives a quest's standing: the giver, the town or location, or a guild or faction, as the
+ * quest's own data indicates. A library quest's blueprint giver slot names a guild or faction, or a giver that
+ * is no person (the System, the world, a notice board), which stands for the location; otherwise the standing
+ * goes to the giver. A quest outside the library uses the faction its standing stake names.
+ */
+export function questStandingTarget(
+  quest: Quest,
+  standings: FactionStanding[] | undefined,
+  here: string | undefined,
+): StandingTarget | null {
+  const stake = quest.blueprintId ? '' : quest.rewards?.standingStake?.faction?.trim();
+  if (stake) {
+    const known = (standings ?? []).find((f) => f.name.toLowerCase() === stake.toLowerCase() || f.id === stake);
+    if (known) return { id: known.id, name: known.name, kind: known.kind ?? 'faction' };
+    return { id: `faction:${slug(stake)}`, name: stake, kind: 'faction' };
+  }
+  const giver = (quest.giver ?? '').trim();
+  const slot = (questBlueprint(quest.blueprintId ?? '')?.worldSlots ?? [])
+    .find((s) => s.startsWith('giver:'))
+    ?.slice('giver:'.length)
+    .toLowerCase() ?? '';
+  const place = (quest.location ?? here ?? '').trim();
+  if (/^(system|none\(|notice-board)/.test(slot)) {
+    return place ? { id: `place:${slug(place)}`, name: place, kind: 'place' } : null;
+  }
+  if (/\bguild/.test(slot)) {
+    const name = giver ? `${giver}'s guild` : 'Guild';
+    return { id: `guild:${slug(name)}`, name, kind: 'guild' };
+  }
+  if (/\bfaction/.test(slot)) {
+    const contact = giver ? matchFactionContact(giver) : null;
+    const known = contact ? (standings ?? []).find((f) => f.id === contact.factionId) : undefined;
+    if (known) return { id: known.id, name: known.name, kind: 'faction' };
+    const name = giver ? `${giver}'s faction` : 'Faction';
+    return { id: `faction:${slug(name)}`, name, kind: 'faction' };
+  }
+  if (giver) {
+    const contact = matchFactionContact(giver);
+    const known = contact ? (standings ?? []).find((f) => f.id === contact.factionId) : undefined;
+    if (known) return { id: known.id, name: known.name, kind: 'faction' };
+    return { id: `person:${slug(giver)}`, name: giver, kind: 'person' };
+  }
+  return place ? { id: `place:${slug(place)}`, name: place, kind: 'place' } : null;
+}
+
+/** D-144 — move one standing row in the one standing store by `steps`, adding the row when it is new. */
+export function addStandingSteps(
+  standings: FactionStanding[] | undefined,
+  target: StandingTarget,
+  steps: number,
+  note: string,
+): FactionStanding[] {
+  const list = [...(standings ?? [])];
+  const at = list.findIndex((f) => f.id === target.id);
+  if (at >= 0) {
+    list[at] = withStanding(list[at]!, steps, note);
+    return list;
+  }
+  return [
+    ...list,
+    withStanding({ id: target.id, name: target.name, standing: 'neutral', influence: 0, kind: target.kind }, steps, note),
+  ];
+}
 
 export function mutateFactionOnQuestEvent(
   standings: FactionStanding[] | undefined,

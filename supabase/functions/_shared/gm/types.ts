@@ -810,6 +810,8 @@ export interface FactionStanding {
   standing: FactionStandingLevel;
   influence?: number;
   notes?: string;
+  /** D-144 — whose standing this row holds when it is not a guild or faction: the quest giver, or a town or location. */
+  kind?: 'faction' | 'guild' | 'person' | 'place';
 }
 /** How hard the sandbox hits — prompt tone only; numbers stay on the ledger. */
 export type PowerScaling = 'gritty' | 'balanced' | 'overpowered';
