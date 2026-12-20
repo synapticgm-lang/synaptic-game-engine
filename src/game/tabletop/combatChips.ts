@@ -361,7 +361,8 @@ export function dyingPadChips(state: GameState): EngineChip[] {
       action,
       kind: 'dying',
       check,
-      entityId: stabilise ? label : undefined,
+      // The label is the chip's sentence ("Ask <name> to stabilise you"), not an entity id.
+      // The packet reads a chip's entityId as a target id, so the sentence failed missing-target.
       slotCategory: 'act',
     });
   }

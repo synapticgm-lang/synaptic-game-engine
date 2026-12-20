@@ -550,7 +550,9 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
     return null;
   }
   if (kind === 'INTENT_LOOT') return 'looted';
-  if (kind === 'dying' && id.includes('potion')) return 'used';
+  // The dying pad's typed chips (death save, present-ally stabilise, healing potion) are all resolved by
+  // resolveDeathSaveTurn. The potion already mapped to 'used'; the other two dying actions share that verb.
+  if (kind === 'dying' && (parts[1] === 'potion' || parts[1] === 'death-save' || parts[1] === 'stabilise')) return 'used';
   // Typed journey onward ids (brief 91) — not a catch-all for every label:.
   if (kind === 'label') {
     if (tail === 'walk on' || tail === 'travel on' || tail === 'press on') return 'traveled';
