@@ -57,6 +57,8 @@ export interface OpeningRequest {
   settlementName?: string;
   retiredNames: string[];
   optionCount: number;
+  /** Brief 111 — ids from the one opening legal list (openingWriterNotes.legalOpeningActionIds). */
+  legalActionIds: string[];
   perspective: NarrativePerspective;
   pronounRail: string;
   pcNameClashRail: string;
@@ -134,6 +136,7 @@ export function buildOpeningRequest(
     settlementName: inst.settlementName,
     retiredNames: inst.retiredNames ?? [],
     optionCount: openingChoiceCount(state),
+    legalActionIds: legalOpeningActionIds(state),
     perspective: pov,
     pronounRail: formatPlayerPronounRail(state),
     pcNameClashRail: formatPcNameClashRail(state),
@@ -162,7 +165,7 @@ export function formatOpeningRequest(req: OpeningRequest): string {
   const offer = req.offerSummary
     ? `THE OFFER must be unmistakable in the prose: ${req.offerSummary}`
     : '';
-  const legalIds = legalOpeningActionIds({ offerChips: req.offerChips, cast: req.cast });
+  const legalIds = req.legalActionIds;
   const optionHint =
     `options: exactly ${n} objects { actionId, label }. actionId MUST be one of: ${legalIds.join(', ')}. `
     + `Word the label yourself; keep the offer clear when actionId is opening:accept or opening:refuse.`;

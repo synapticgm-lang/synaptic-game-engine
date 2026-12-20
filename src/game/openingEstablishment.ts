@@ -45,9 +45,16 @@ import { classifyRoundAction } from './tabletop/roundActionClass';
 import { pickPcGivenName } from './pcNamePicker';
 import { isNameAskStep, openingRiteOwnChips, pinOpeningRiteChip } from './openingRite';
 import { splitProseSentences } from './proseSentences';
-import { openingChoiceCountOf, rewriteOpeningMarkup } from './openingWriterNotes';
+import {
+  isLitrpgSystemStatusAffordance,
+  isPlaceSearchAffordance,
+  openingChoiceCountOf,
+  rewriteOpeningMarkup,
+} from './openingWriterNotes';
 import { collectSceneAffordances } from './sceneAffordances';
 import { riteEntryForState } from './openingRiteFacts';
+
+export { isLitrpgSystemStatusAffordance, isPlaceSearchAffordance };
 const GENERIC_NAMES = /^(adventurer|survivor|unknown survivor|hero|wanderer|unknown)$/i;
 /**
  * Pack 12: Handle instant quick-response button clicks.
@@ -2624,21 +2631,7 @@ function repeatsLastPlayerAction(state: GameState, pad: string): boolean {
   if (/^search\b/i.test(pad)) return /\b(?:search|rummage|go through)\b/i.test(last);
   return false;
 }
-/** Brief 70 — the one Search-HERE affordance predicate (cover pads and the live opening bind list). */
-export function isPlaceSearchAffordance(a: { actionId: string; entityId?: string }): boolean {
-  return a.actionId.endsWith(':search') && (a.entityId ?? '').startsWith('place:');
-}
-
-/** Brief 71 — the one LitRPG System-status affordance predicate (cover pads and the live opening bind list). */
-export function isLitrpgSystemStatusAffordance(
-  state: Pick<GameState, 'engineMode'>,
-  a: { actionId: string },
-): boolean {
-  return (
-    isLitrpgSystemPanelMode(state)
-    && (a.actionId === 'INTENT_STATUS' || a.actionId === 'INTENT_INSPECT_PANEL')
-  );
-}
+/** Brief 70 / 71 — the Search-HERE and LitRPG System-status predicates live in questRoutes, beside the affordance rows they select (brief 111). */
 
 /**
  * Brief 57 — cover Look / Search / Wait / LitRPG status from collectSceneAffordances only.

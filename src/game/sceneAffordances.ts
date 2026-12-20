@@ -7,7 +7,7 @@
  * the result." Roll only when uncertain; a certain open (unlocked door) carries no CheckSpec.
  * Labels stay the plain action (feature-groups-plan §4). No word lists or label regexes.
  */
-import type { GameState, PlaceExitRow, QuestRoute } from './types';
+import type { GameState, PlaceExitRow } from './types';
 import { isEmptyRoomPersonSlot } from './chromeAuthority';
 import { checkForAction, type CheckSpec } from './checkMath';
 import { parsePlayerIntent } from './intentParser';
@@ -22,7 +22,13 @@ import {
 import { enumerateLegalEdges } from './graphChoices';
 import { exitPlaceNames } from './placeNames';
 import { canonicalTravelDest, isJourneyLegEnd, isTravelDestHere, placeExitRows } from './placeRegistry';
-import { openRouteView, placeIdForStep, presentPersonForRoute } from './questRoutes';
+import {
+  openRouteView,
+  placeIdForStep,
+  placeSearchAffordanceRow,
+  routeAffordanceChips,
+  systemStatusAffordanceRow,
+} from './questRoutes';
 import { mainSpineQuest } from './questPlay';
 import { mentionsName, peopleHere } from './scenePresence';
 import { applyGraphExitTravel } from './mapEngine';
@@ -42,11 +48,8 @@ import {
 } from './tabletop/combatChips';
 import { choiceCountLimitOf } from './rules/houseRules';
 import { activeHereSpot, stepCloserChip } from './hereSpot';
-import { isSearchTargetEmpty, normalizeSearchTarget } from './searchContinuity';
 import { isRewardBox } from './rules/achievements';
 import { storyChipTargetsAreReal } from './completedEventPacket';
-import { systemStatusChip } from './systemHousing';
-
 function isRewardBoxItem(item: { id?: string; name?: string } | null | undefined): boolean {
   return isRewardBox(item as Parameters<typeof isRewardBox>[0]);
 }
@@ -481,93 +484,19 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     }
   }
   const openRoutes = openRouteView(state);
-  const routeRows = openRoutes?.rows ?? [];
-  const hereNow = peopleHere(state);
-  const herePlace = (state.currentLocation ?? '').trim().toLowerCase();
-  let placeSearchHere = false;
-  if (routeRows.length && openRoutes) {
-    const stepRoutes = openRoutes.step.routes ?? [];
-    for (let i = 0; i < routeRows.length; i++) {
-      const row = routeRows[i]!;
-      let route: QuestRoute | null = null;
-      for (let r = 0; r < stepRoutes.length; r++) {
-        if ((stepRoutes[r]!.label ?? '').trim() === row.label) {
-          route = stepRoutes[r]!;
-          break;
-        }
-      }
-      if (route?.failed) continue;
-      const stepPlaceRaw = (openRoutes.step.placeId ?? openRoutes.step.place ?? '').trim();
-      const stepHasPlace = !!stepPlaceRaw;
-      const stepPlace = (stepPlaceRaw || route?.placeId || '').trim().toLowerCase();
-      const routePlace = (route?.placeId ?? stepPlace).trim().toLowerCase();
-      // Contact with nobody Friendly stays offered: pick fails once, then `failed` skips re-offer (OPT4-2).
-      if (route?.kind === 'person') {
-        const bound = presentPersonForRoute(state, route);
-        if (!bound) continue;
-        // Authored approach labels stay; rewrite only when a generic witness binds to a present speaker.
-        const authored = (row.label ?? '').trim();
-        const label =
-          authored && mentionsName(authored, bound.name)
-            ? authored
-            : `Ask ${bound.name} about the lead`;
-        all.push({
-          label,
-          actionId: row.actionId,
-          entityId: bound.entityId,
-          slotKind: 'quest',
-          slotCategory: 'talk',
-          salience: 90 - i,
-          required: true,
-          check: withModeCheck ? checkForAction(state, parsePlayerIntent(label, state), label) : undefined,
-        });
-        continue;
-      }
-      // T10Q — object chips only where the object is; arrival look only at its place.
-      // Approach place leads (Scout camp from Waystation) stay when placeId ≠ HERE (T10N).
-      if (route?.kind === 'object') {
-        if (routePlace && herePlace && routePlace !== herePlace) continue;
-      }
-      if (route?.kind === 'place' && (route.entityId ?? '').trim() === 'place:arrival') {
-        if (routePlace && herePlace && routePlace !== herePlace) continue;
-      }
-      // Placed open-step Search off-site → travel chip below. Placeless approach routes stay.
-      if (
-        route?.kind === 'place' &&
-        stepHasPlace &&
-        routePlace &&
-        herePlace &&
-        routePlace !== herePlace
-      ) {
-        continue;
-      }
-      if (route && (route.kind === 'place' || route.kind === 'object')) {
-        if (routePlace && herePlace && routePlace === herePlace) {
-          placeSearchHere = true;
-          // TRAINLOOP5 — do not re-offer Search HERE after searchedEmpty (run-14 gatehouse loop).
-          // Plain includes only (no regex — ttC1a / OPT1-6 ban).
-          const routeLabelLow = (row.label ?? '').toLowerCase();
-          if (routeLabelLow.includes('search')) {
-            const searchKey = normalizeSearchTarget(row.label, state.currentLocation ?? '');
-            if (
-              isSearchTargetEmpty(state.sceneFacts, searchKey)
-              || isSearchTargetEmpty(state.sceneFacts, `loc:${herePlace}`)
-              || isSearchTargetEmpty(state.sceneFacts, 'here')
-            ) {
-              continue;
-            }
-          }
-        }
-      }
+  const routeAffordances = routeAffordanceChips(state);
+  const placeSearchHere = routeAffordances.placeSearchHere;
+  if (routeAffordances.hasRoutes) {
+    for (const chip of routeAffordances.chips) {
       all.push({
-        label: row.label,
-        actionId: row.actionId,
-        entityId: row.entityId,
+        label: chip.label,
+        actionId: chip.actionId,
+        entityId: chip.entityId,
         slotKind: 'quest',
-        slotCategory: 'scene',
-        salience: 90 - i,
+        slotCategory: chip.slotCategory,
+        salience: chip.salience,
         required: true,
-        check: withModeCheck ? checkForAction(state, parsePlayerIntent(row.label, state), row.label) : undefined,
+        check: withModeCheck ? checkForAction(state, parsePlayerIntent(chip.label, state), chip.label) : undefined,
       });
     }
     // T10AC — off-site quest placeId is folded into recordedTravelDestinations (same list as
@@ -802,12 +731,11 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     required: false,
     check: null,
   });
-  if (litrpg) {
+  const systemRow = systemStatusAffordanceRow(state);
+  if (systemRow) {
     // Same owner as coverLookPads — housing label, STATUS verb, place target when present.
     all.push({
-      label: systemStatusChip(state.systemHousing?.housing),
-      actionId: 'INTENT_STATUS',
-      entityId: placeEntity,
+      ...systemRow,
       slotKind: 'object',
       salience: 52,
       required: false,
@@ -817,21 +745,15 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
   // T10N — one search chip: quest "Search {HERE} for signs" already covers the same action.
   // T10AR — once THIS place is on searchedEmpty (found nothing / already searched), do not
   // re-offer Search as a fresh chip (s9601 T158→T162 / Safehouse alley loops).
-  if (place && !placeSearchHere) {
-    const label = 'Search the area';
-    const searchKey = normalizeSearchTarget(label, place);
-    if (!isSearchTargetEmpty(state.sceneFacts, searchKey)) {
-      const entityId = `place:${place}`;
-      all.push({
-        label,
-        actionId: `object:${entityId}:search`,
-        entityId,
-        slotKind: 'object',
-        salience: 50,
-        required: false,
-        check: dnd ? checkForAction(state, parsePlayerIntent(label, state), label) : undefined,
-      });
-    }
+  const searchRow = placeSearchAffordanceRow(state, placeSearchHere);
+  if (searchRow) {
+    all.push({
+      ...searchRow,
+      slotKind: 'object',
+      salience: 50,
+      required: false,
+      check: dnd ? checkForAction(state, parsePlayerIntent(searchRow.label, state), searchRow.label) : undefined,
+    });
   }
   for (let i = 0; i < all.length; i++) {
     const a = all[i]!;

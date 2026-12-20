@@ -156,7 +156,7 @@ describe('brief 12 options carry actionId + writer label', () => {
     const legal = legalOpeningOptions(oren);
     expect(legal.some((o) => o.actionId === talkId)).toBe(true);
 
-    const prompted = legalOpeningActionIds({ offerChips: inst.offerChips, cast: inst.cast });
+    const prompted = legalOpeningActionIds(oren);
     expect(prompted).toContain(talkId);
     expect(prompted).not.toContain('person:name:brother:talk');
   });

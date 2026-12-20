@@ -13,7 +13,10 @@
 import type { EngineMode, GameState, NpcMemory, Quest, QuestObjective, QuestRoute, QuestRouteKind } from './types';
 import { mainSpineQuest } from './questPlay';
 import { presentNpcRecords, resolveNpcRecord } from './npcRecords';
-import { peopleHere } from './scenePresence';
+import { mentionsName, peopleHere } from './scenePresence';
+import { isSearchTargetEmpty, normalizeSearchTarget } from './searchContinuity';
+import { storyChipTargetsAreReal } from './completedEventPacket';
+import { systemStatusChip } from './systemHousing';
 
 const PERSON: ReadonlySet<QuestRouteKind> = new Set(['person', 'contact', 'standing']);
 const PLACE_OBJ: ReadonlySet<QuestRouteKind> = new Set(['place', 'object']);
@@ -313,6 +316,187 @@ export function openRouteView(state: GameState, actionLabel?: string): OpenRoute
   }
   const facts = leads.length ? [`Open leads (${quest.name}): ${leads.join('; ')}`] : [];
   return { quest, step, idx, leads, facts, rows, routeByLabel };
+}
+
+export type RouteAffordanceChip = {
+  label: string;
+  actionId: string;
+  entityId: string;
+  slotCategory: 'talk' | 'scene';
+  salience: number;
+};
+
+/**
+ * The open-step route chips that collectSceneAffordances offers, and whether one of them
+ * is a place or object route at HERE (which stands in for the generic Search HERE chip).
+ * One source for the affordance list and for the opening legal list (brief 111).
+ */
+export function routeAffordanceChips(state: GameState): {
+  hasRoutes: boolean;
+  chips: RouteAffordanceChip[];
+  placeSearchHere: boolean;
+} {
+  const openRoutes = openRouteView(state);
+  const routeRows = openRoutes?.rows ?? [];
+  const herePlace = (state.currentLocation ?? '').trim().toLowerCase();
+  const chips: RouteAffordanceChip[] = [];
+  let placeSearchHere = false;
+  const hasRoutes = routeRows.length > 0 && !!openRoutes;
+  if (hasRoutes && openRoutes) {
+    const stepRoutes = openRoutes.step.routes ?? [];
+    for (let i = 0; i < routeRows.length; i++) {
+      const row = routeRows[i]!;
+      let route: QuestRoute | null = null;
+      for (let r = 0; r < stepRoutes.length; r++) {
+        if ((stepRoutes[r]!.label ?? '').trim() === row.label) {
+          route = stepRoutes[r]!;
+          break;
+        }
+      }
+      if (route?.failed) continue;
+      const stepPlaceRaw = (openRoutes.step.placeId ?? openRoutes.step.place ?? '').trim();
+      const stepHasPlace = !!stepPlaceRaw;
+      const stepPlace = (stepPlaceRaw || route?.placeId || '').trim().toLowerCase();
+      const routePlace = (route?.placeId ?? stepPlace).trim().toLowerCase();
+      // Contact with nobody Friendly stays offered: pick fails once, then `failed` skips re-offer (OPT4-2).
+      if (route?.kind === 'person') {
+        const bound = presentPersonForRoute(state, route);
+        if (!bound) continue;
+        // Authored approach labels stay; rewrite only when a generic witness binds to a present speaker.
+        const authored = (row.label ?? '').trim();
+        const label =
+          authored && mentionsName(authored, bound.name)
+            ? authored
+            : `Ask ${bound.name} about the lead`;
+        chips.push({
+          label,
+          actionId: row.actionId,
+          entityId: bound.entityId,
+          slotCategory: 'talk',
+          salience: 90 - i,
+        });
+        continue;
+      }
+      // T10Q — object chips only where the object is; arrival look only at its place.
+      // Approach place leads (Scout camp from Waystation) stay when placeId ≠ HERE (T10N).
+      if (route?.kind === 'object') {
+        if (routePlace && herePlace && routePlace !== herePlace) continue;
+      }
+      if (route?.kind === 'place' && (route.entityId ?? '').trim() === 'place:arrival') {
+        if (routePlace && herePlace && routePlace !== herePlace) continue;
+      }
+      // Placed open-step Search off-site → travel chip below. Placeless approach routes stay.
+      if (
+        route?.kind === 'place' &&
+        stepHasPlace &&
+        routePlace &&
+        herePlace &&
+        routePlace !== herePlace
+      ) {
+        continue;
+      }
+      if (route && (route.kind === 'place' || route.kind === 'object')) {
+        if (routePlace && herePlace && routePlace === herePlace) {
+          placeSearchHere = true;
+          // TRAINLOOP5 — do not re-offer Search HERE after searchedEmpty (run-14 gatehouse loop).
+          // Plain includes only (no regex — ttC1a / OPT1-6 ban).
+          const routeLabelLow = (row.label ?? '').toLowerCase();
+          if (routeLabelLow.includes('search')) {
+            const searchKey = normalizeSearchTarget(row.label, state.currentLocation ?? '');
+            if (
+              isSearchTargetEmpty(state.sceneFacts, searchKey)
+              || isSearchTargetEmpty(state.sceneFacts, `loc:${herePlace}`)
+              || isSearchTargetEmpty(state.sceneFacts, 'here')
+            ) {
+              continue;
+            }
+          }
+        }
+      }
+      chips.push({
+        label: row.label,
+        actionId: row.actionId,
+        entityId: row.entityId,
+        slotCategory: 'scene',
+        salience: 90 - i,
+      });
+    }
+  }
+  return { hasRoutes, chips, placeSearchHere };
+}
+
+/** The LitRPG System status row that collectSceneAffordances pushes (Brief 71). */
+export function systemStatusAffordanceRow(
+  state: GameState,
+): { label: string; actionId: string; entityId: string } | null {
+  if (state.engineMode !== 'litrpg') return null;
+  const place = (state.currentLocation ?? '').trim();
+  return {
+    label: systemStatusChip(state.systemHousing?.housing),
+    actionId: 'INTENT_STATUS',
+    entityId: place ? `place:${place}` : '',
+  };
+}
+
+/**
+ * The generic Search the area row that collectSceneAffordances pushes.
+ * T10N — a quest route at HERE already covers the same action.
+ * T10AR — once THIS place is on searchedEmpty, do not re-offer Search as a fresh chip.
+ */
+export function placeSearchAffordanceRow(
+  state: GameState,
+  placeSearchHere: boolean,
+): { label: string; actionId: string; entityId: string } | null {
+  const place = (state.currentLocation ?? '').trim();
+  if (!place || placeSearchHere) return null;
+  const label = 'Search the area';
+  const searchKey = normalizeSearchTarget(label, place);
+  if (isSearchTargetEmpty(state.sceneFacts, searchKey)) return null;
+  const entityId = `place:${place}`;
+  return { label, actionId: `object:${entityId}:search`, entityId };
+}
+
+/** Brief 70 — the one Search-HERE affordance predicate (cover pads and the opening legal list). */
+export function isPlaceSearchAffordance(a: { actionId: string; entityId?: string }): boolean {
+  return a.actionId.endsWith(':search') && (a.entityId ?? '').startsWith('place:');
+}
+
+/** Brief 71 — the one LitRPG System-status affordance predicate (cover pads and the opening legal list). */
+export function isLitrpgSystemStatusAffordance(
+  state: Pick<GameState, 'engineMode'>,
+  a: { actionId: string },
+): boolean {
+  return (
+    state.engineMode === 'litrpg'
+    && (a.actionId === 'INTENT_STATUS' || a.actionId === 'INTENT_INSPECT_PANEL')
+  );
+}
+
+/**
+ * Brief 111 — the Search HERE row and the LitRPG System status row that
+ * collectSceneAffordances emits, after the same Brief 55 target filter.
+ * Search is the first matching row in the order collectSceneAffordances pushes them:
+ * quest route rows, then System status, then the generic Search the area row.
+ */
+export function openingSceneAffordanceRows(state: GameState): {
+  search?: { label: string; actionId: string; entityId: string };
+  system?: { label: string; actionId: string; entityId: string };
+} {
+  const routes = routeAffordanceChips(state);
+  const rows: Array<{ label: string; actionId: string; entityId: string }> = routes.chips.map((c) => ({
+    label: c.label,
+    actionId: c.actionId,
+    entityId: c.entityId,
+  }));
+  const systemRow = systemStatusAffordanceRow(state);
+  if (systemRow) rows.push(systemRow);
+  const searchRow = placeSearchAffordanceRow(state, routes.placeSearchHere);
+  if (searchRow) rows.push(searchRow);
+  const real = rows.filter((a) => storyChipTargetsAreReal(state, a.actionId, a.entityId));
+  return {
+    search: real.find(isPlaceSearchAffordance),
+    system: real.find((a) => isLitrpgSystemStatusAffordance(state, a)),
+  };
 }
 
 /**

@@ -11,22 +11,17 @@ import { previewDungeonCard } from './dungeonCard';
 import { resolvePlayAreaMap } from './mapEngine';
 import {
   isLitrpgSystemPanelMode,
-  isLitrpgSystemStatusAffordance,
-  isPlaceSearchAffordance,
   sanitizeLockedNameBeat,
 } from './openingEstablishment';
 import { mergeHubLandmarks, visitedHubLandmarkNames } from './outdoorHubs';
-import { collectSceneAffordances } from './sceneAffordances';
 import { cameraAllowsInteriorMap } from './travelAuthority';
 import { placeVessel } from './vesselPlace';
 import {
   failedOpeningPads,
   formatOpeningWriterNotes,
   isStorytellerRetryPage,
-  OPENING_LOOK_ACTION_ID,
-  OPENING_WAIT_ACTION_ID,
+  legalOpeningOptionRows,
   openingChoiceCount,
-  openingPersonTalkActionId,
   openingProseLeaksStructuredJson,
   readOpeningStructuredOutput,
   retiredNameNeedles,
@@ -347,35 +342,14 @@ function isCommaSeparatedProperNounList(title: string, state: GameState): boolea
   return parts.every((p) => isLockedTitlePart(state, p));
 }
 
-/** Legal opening actions from typed offer chips + cast talk + Search HERE + look/wait — not prose regex invent. */
+/**
+ * Legal opening actions from the one opening legal list (brief 111, openingWriterNotes.legalOpeningOptionRows):
+ * typed offer chips, cast talk, Search HERE, LitRPG System status and look/wait.
+ */
 export function legalOpeningOptions(state: GameState): PlayerOption[] {
-  const inst = openingInstanceOf(state);
-  const out: PlayerOption[] = [];
-  const seen = new Set<string>();
-  const push = (actionId: string, label: string, entityId?: string) => {
-    const id = (actionId ?? '').trim();
-    const lab = (label ?? '').replace(/\s+/g, ' ').trim();
-    if (!id || !lab || seen.has(id)) return;
-    seen.add(id);
-    out.push(entityId ? { actionId: id, label: lab, entityId } : { actionId: id, label: lab });
-  };
-  for (const c of inst?.offerChips ?? []) {
-    push(`opening:${c.kind}`, c.label);
-  }
-  for (const member of inst?.cast ?? []) {
-    if (!member.name) continue;
-    push(openingPersonTalkActionId(member.name), askPadFor(member.name, '', state));
-  }
-  // Brief 70 — Search HERE is the scene affordance row (one source), not a label list.
-  const affordances = collectSceneAffordances(state);
-  const search = affordances.find(isPlaceSearchAffordance);
-  if (search) push(search.actionId, search.label, search.entityId);
-  // Brief 71 — LitRPG System status is the same affordance source (no hand-built id/label).
-  const system = affordances.find((a) => isLitrpgSystemStatusAffordance(state, a));
-  if (system) push(system.actionId, system.label, system.entityId);
-  if (inst?.placeName) push(OPENING_LOOK_ACTION_ID, `Look around ${inst.placeName}`);
-  push(OPENING_WAIT_ACTION_ID, 'Wait and listen');
-  return out;
+  return legalOpeningOptionRows(state).map(({ talkName, ...row }) =>
+    talkName ? { ...row, label: askPadFor(talkName, '', state) } : row,
+  );
 }
 
 /**

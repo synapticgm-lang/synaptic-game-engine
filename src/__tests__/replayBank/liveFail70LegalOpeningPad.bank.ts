@@ -176,9 +176,8 @@ describe('brief 70 live opening pad: one typed legal source, committed turn, Try
         expect(systemChips, `${row.engineMode} pad has no System status chip`).toEqual([]);
       }
       // D22 drift: the writer's prompt ids are legal on the bind list.
-      const inst = state.openingEstablishment?.instance;
       const legalIds = new Set(legalOpeningOptions(state).map((o) => o.actionId));
-      for (const id of legalOpeningActionIds({ offerChips: inst?.offerChips ?? [], cast: inst?.cast ?? [] })) {
+      for (const id of legalOpeningActionIds(state)) {
         expect(legalIds.has(id), `prompt id ${id} is on legalOpeningOptions`).toBe(true);
       }
       if (row.engineMode === 'rpg') {

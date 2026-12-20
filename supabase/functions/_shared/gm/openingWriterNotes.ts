@@ -2,8 +2,15 @@
  * Slim opening-page-1 notes for the writer packet and system prompt.
  * Imports types only so the edge graph stays capped (no hook decks).
  */
-import type { GameState } from './types.ts';
+import type { GameState, PlayerOption } from './types.ts';
+import {
+  isLitrpgSystemStatusAffordance,
+  isPlaceSearchAffordance,
+  openingSceneAffordanceRows,
+} from './questRoutes.ts';
 import { isCampaignHubToken } from './outdoorHubs.ts';
+
+export { isLitrpgSystemStatusAffordance, isPlaceSearchAffordance };
 import { isExplorableDungeon } from './placeAuthority.ts';
 import { genderNoun, isNameTitleWord, NAME_HONORIFIC } from './personNames.ts';
 import { pcPov } from './narrativePov.ts';
@@ -50,17 +57,47 @@ export function openingPersonTalkActionId(name: string): string {
 export const OPENING_LOOK_ACTION_ID = 'INTENT_LOOK_AROUND';
 export const OPENING_WAIT_ACTION_ID = 'INTENT_WAIT';
 
-/** Legal opening action ids for the page-1 writer — must match liveOpening.legalOpeningOptions. */
-export function legalOpeningActionIds(args: {
-  offerChips: Array<{ kind: string }>;
-  cast: Array<{ name: string }>;
-}): string[] {
-  return [
-    ...args.offerChips.map((c) => `opening:${c.kind}`),
-    ...args.cast.filter((c) => c.name).map((c) => openingPersonTalkActionId(c.name)),
-    OPENING_LOOK_ACTION_ID,
-    OPENING_WAIT_ACTION_ID,
-  ].filter(Boolean);
+/** A legal opening row. A cast Talk row carries its person's name; the live list words that label. */
+export type OpeningLegalRow = PlayerOption & { talkName?: string };
+
+/**
+ * Brief 111 (D22) — the one legal opening list: typed offer chips, cast Talk, Search HERE,
+ * LitRPG System status, Look and Wait. Search and System status are the rows
+ * collectSceneAffordances emits, chosen by the shared predicates above.
+ * liveOpening.legalOpeningOptions and the page-1 writer id list both read this.
+ */
+export function legalOpeningOptionRows(state: GameState): OpeningLegalRow[] {
+  const inst = state.openingEstablishment?.instance;
+  const out: OpeningLegalRow[] = [];
+  const seen = new Set<string>();
+  const push = (actionId: string, label: string, entityId?: string, talkName?: string) => {
+    const id = (actionId ?? '').trim();
+    const lab = (label ?? '').replace(/\s+/g, ' ').trim();
+    if (!id || (!lab && !talkName) || seen.has(id)) return;
+    seen.add(id);
+    const row: OpeningLegalRow = entityId ? { actionId: id, label: lab, entityId } : { actionId: id, label: lab };
+    if (talkName) row.talkName = talkName;
+    out.push(row);
+  };
+  for (const c of inst?.offerChips ?? []) {
+    push(`opening:${c.kind}`, c.label);
+  }
+  for (const member of inst?.cast ?? []) {
+    if (!member.name) continue;
+    push(openingPersonTalkActionId(member.name), '', undefined, member.name);
+  }
+  // Search HERE and LitRPG System status are the rows collectSceneAffordances emits (briefs 70 and 71).
+  const { search, system } = openingSceneAffordanceRows(state);
+  if (search) push(search.actionId, search.label, search.entityId);
+  if (system) push(system.actionId, system.label, system.entityId);
+  if (inst?.placeName) push(OPENING_LOOK_ACTION_ID, `Look around ${inst.placeName}`);
+  push(OPENING_WAIT_ACTION_ID, 'Wait and listen');
+  return out;
+}
+
+/** Legal opening action ids for the page-1 writer: the ids of legalOpeningOptionRows. */
+export function legalOpeningActionIds(state: GameState): string[] {
+  return legalOpeningOptionRows(state).map((o) => o.actionId);
 }
 
 /**
@@ -155,7 +192,7 @@ export function formatOpeningPage1Rail(state: GameState): string {
   const retiredNames = distinctiveRetiredNames(inst.retiredNames);
   const retired = retiredNames.length ? `Do not use retired catalog names: ${retiredNames.slice(0, 24).join(', ')}.` : '';
   const offer = inst.offerSummary ? `THE OFFER must be unmistakable in the prose: ${inst.offerSummary}` : '';
-  const legalIds = legalOpeningActionIds({ offerChips: inst.offerChips, cast: inst.cast });
+  const legalIds = legalOpeningActionIds(state);
   const optionHint =
     `options: exactly ${n} objects { actionId, label }. actionId MUST be one of: ${legalIds.join(', ')}. `
     + `Word the label yourself; keep the offer clear when actionId is opening:accept or opening:refuse.`;
