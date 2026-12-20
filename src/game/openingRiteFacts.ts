@@ -22,6 +22,13 @@ export interface OpeningRiteState {
   xpPaid?: number;
   /** Turn number on the save when completed. */
   completedAtTurn?: number;
+  /**
+   * D-139: the accept and refuse labels of this rite as the pad shows them, written by
+   * ensureOpeningRite so the opening legal list (edge twin) can offer the same chips.
+   * null means the accept has no label once the name is set.
+   */
+  acceptLabel?: string | null;
+  refuseLabel?: string | null;
 }
 
 export function riteEntryForState(
@@ -67,9 +74,46 @@ export function stateForRiteWriter(state: GameState): GameState {
   return { ...state, inventory: (state.inventory ?? []).filter((i) => !i.grantedByOpeningRite) };
 }
 
-/** Writer fact: pending offer the opening prose must end on. */
+/**
+ * D-139: the player is in the starting area while HERE is the place the opening started in
+ * (or a deck or room of it) and no journey is under way. Same place test as the opening offer chips.
+ */
+export function inOpeningStartingArea(
+  state: Pick<GameState, 'currentLocation' | 'openingEstablishment' | 'activeDungeon' | 'journey'>,
+): boolean {
+  if (state.journey && state.journey.legsDone < state.journey.legsTotal) return false;
+  const key = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const head = (s: string | undefined) => key((s ?? '').split(/\s+[—–]\s+/)[0]);
+  const place = head(state.openingEstablishment?.instance?.placeName || state.openingEstablishment?.card?.place);
+  if (!place) return true;
+  if (head(state.currentLocation) === place) return true;
+  const d = state.activeDungeon;
+  return !!(d && [d.dungeonName, d.siteName].some((n) => head(n) === place));
+}
+
+/**
+ * D-139: typed accept / refuse chips of the open rite for the opening legal list, while the rite is
+ * undecided and the player is in the starting area. A card with its own offer owns its accept and refuse.
+ */
+export function openingRiteOpeningChips(
+  state: GameState,
+): { label: string; actionId: 'opening:accept' | 'opening:refuse' }[] {
+  if (!openingRiteIsOpen(state) || !inOpeningStartingArea(state)) return [];
+  const oe = state.openingEstablishment;
+  if (oe?.instance?.offerChips?.length || oe?.card?.offer) return [];
+  const rite = state.openingRite!;
+  const out: { label: string; actionId: 'opening:accept' | 'opening:refuse' }[] = [];
+  if (rite.acceptLabel) out.push({ label: rite.acceptLabel, actionId: 'opening:accept' });
+  if (rite.refuseLabel && rite.refuseLabel !== rite.acceptLabel) {
+    out.push({ label: rite.refuseLabel, actionId: 'opening:refuse' });
+  }
+  return out;
+}
+
+/** Writer fact: pending offer the opening prose must end on, only in the starting area (D-139). */
 export function openingRiteWriterOffer(state: GameState): string | null {
   if (!openingRiteIsOpen(state)) return null;
+  if (!inOpeningStartingArea(state)) return null;
   const entry = riteEntryForState(state);
   if (!entry) return null;
   const pending = (state.inventory ?? []).filter((i) => i.grantedByOpeningRite).map((i) => i.name);

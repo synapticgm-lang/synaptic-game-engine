@@ -95,6 +95,8 @@ import {
   openingCastNote,
 } from './openingEstablishment.ts';
 import {
+  inOpeningStartingArea,
+  openingRiteIsOpen,
   stateForRiteWriter,
   openingRiteRefuseWriterFact,
   openingRiteWriterOffer,
@@ -1711,7 +1713,10 @@ export function buildCompletedEventPacket(
     answerOffer: shortCardOffer(state) || undefined,
     cardWant: askedWantAtCard ? shortCardWant(state) || undefined : undefined,
     cardOffer: askedWantAtCard && openOpeningOffer(state) ? shortCardOffer(state) || undefined : undefined,
-    openingRiteOffer: riteOffer || state.sceneFacts?.openingRiteOffer || undefined,
+    openingRiteOffer:
+      riteOffer
+      || (openingRiteIsOpen(state) && !inOpeningStartingArea(state) ? undefined : state.sceneFacts?.openingRiteOffer)
+      || undefined,
     playerPronounRail: formatPlayerPronounRail(state) || undefined,
     pcNameClash: formatPcNameClashRail(state) || undefined,
     establishedOpeningScene: formatEstablishedOpeningScene(state) || undefined,

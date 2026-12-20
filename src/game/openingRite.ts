@@ -7,8 +7,10 @@ import { applyCharacterXpGain } from './characterXp';
 import { levelBar } from './rules/xpPace';
 import { isLockablePcName } from './pcNameAuthority';
 import { getCampaignBibleById } from '@/data/campaigns';
-import { resolveOpeningHookPick } from './openingEstablishment';
+import { proseAsksForPcName, resolveOpeningHookPick } from './openingEstablishment';
 import {
+  inOpeningStartingArea,
+  openingRiteOpeningChips,
   openingRiteIsOpen,
   openingRiteRefuseWriterFact,
   openingRiteWriterOffer,
@@ -106,7 +108,15 @@ export function ensureOpeningRite(state: GameState): GameState {
     quests,
     openingRite: state.openingRite?.done
       ? state.openingRite
-      : { id, done: false, turn: state.openingRite?.turn ?? 0, title: entry.title },
+      : {
+          ...state.openingRite,
+          id,
+          done: false,
+          turn: state.openingRite?.turn ?? 0,
+          title: entry.title,
+          acceptLabel: openingRiteAcceptChip({ ...state, openingRite: { id, done: false, turn: 0 } }),
+          refuseLabel: openingRiteRefuseChip({ ...state, openingRite: { id, done: false, turn: 0 } }),
+        },
   };
 }
 
@@ -144,7 +154,16 @@ export function riteAcceptLabelForState(state: GameState, chip: string): string 
       // No name-ask in data — keep the table chip as authored.
       return chip;
     }
-    if (!kept.length) return null;
+    // D-139: the name step is gone once the name is set, but the rite's own decision remains.
+    // Only an accept chip that is itself one of those name-ask steps drops out.
+    if (!kept.length) {
+      const low = chip.replace(/\s+/g, ' ').trim().toLowerCase();
+      const onlyName = steps.some(
+        (s) => isNameAskStep(s) && (s.label ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low,
+      );
+      // An accept chip that still asks for the name stays dropped (D-126).
+      return onlyName || proseAsksForPcName(chip) ? null : chip;
+    }
     const rest = kept.map((s) => s.label).join(' and ');
     const label = rest.charAt(0).toUpperCase() + rest.slice(1);
     return /\s/.test(label) ? label : `${label} as ${name}`;
@@ -171,6 +190,8 @@ export function openingRiteRefuseChip(state: GameState): string | null {
  */
 export function openingRiteOwnChips(state: GameState): string[] {
   if (!openingRiteIsOpen(state)) return [];
+  // D-139: the pact choice is offered only while the player is in the starting area.
+  if (!inOpeningStartingArea(state)) return [];
   const oe = state.openingEstablishment;
   if (oe?.instance?.offerChips?.length || oe?.card?.offer) return [];
   return [openingRiteAcceptChip(state), openingRiteRefuseChip(state)].filter((c): c is string => !!c);
@@ -323,10 +344,17 @@ export function applyOpeningRiteTurn(
   };
 
   const shownAccept = openingRiteAcceptChip(next);
+  const input = (playerInput ?? '').replace(/\s+/g, ' ').trim();
+  // A click arrives as the offered chip's action id (Brief 14); read the rite's own chip it names.
+  const clicked = openingRiteOpeningChips(next).find((c) => c.actionId === input);
   const kind =
-    shownAccept && shownAccept.toLowerCase() === (playerInput ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
+    clicked?.actionId === 'opening:accept'
       ? 'accept'
-      : classifyOpeningRiteInput(playerInput, entry);
+      : clicked?.actionId === 'opening:refuse'
+        ? 'refuse'
+        : shownAccept && shownAccept.toLowerCase() === input.toLowerCase()
+          ? 'accept'
+          : classifyOpeningRiteInput(playerInput, entry);
   const offerTaken = next.openingEstablishment?.offerTaken;
   if (kind === 'accept' || (kind === 'none' && offerTaken === 'accepted')) {
     return completeRite(next, entry, { forced: false, turnCount });

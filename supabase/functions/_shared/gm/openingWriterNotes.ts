@@ -15,7 +15,7 @@ import { isExplorableDungeon } from './placeAuthority.ts';
 import { genderNoun, isNameTitleWord, NAME_HONORIFIC } from './personNames.ts';
 import { pcPov } from './narrativePov.ts';
 import { modeProfile } from './rules/modeProfile.ts';
-import { openingRiteWriterOffer } from './openingRiteFacts.ts';
+import { openingRiteOpeningChips, openingRiteWriterOffer } from './openingRiteFacts.ts';
 import { proseBreaksWriterContract, writerPlainInstructions } from './writerContract.ts';
 /** Strict OpenRouter json_schema — owned by writerContract (brief 28). */
 export { OPENING_PAGE_JSON_SCHEMA } from './writerContract.ts';
@@ -82,6 +82,8 @@ export function legalOpeningOptionRows(state: GameState): OpeningLegalRow[] {
   for (const c of inst?.offerChips ?? []) {
     push(`opening:${c.kind}`, c.label);
   }
+  // D-139: the open rite's own Sign / Refuse chips lead the opening list while undecided in the starting area.
+  for (const c of openingRiteOpeningChips(state)) push(c.actionId, c.label);
   for (const member of inst?.cast ?? []) {
     if (!member.name) continue;
     push(openingPersonTalkActionId(member.name), '', undefined, member.name);
