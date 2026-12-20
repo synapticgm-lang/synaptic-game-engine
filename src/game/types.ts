@@ -2489,18 +2489,11 @@ export interface CirclingMemory {
    */
   lastDeadActResult?: string;
   /**
-   * XP-D1 OPEN3 — scene key when a Search/Read/Analyze/Open chip paid no progress.
-   * Matching filler chips stay suppressed until the scene key changes.
-   */
-  fillerBlockSceneKey?: string;
-  /** Filler action families blocked under fillerBlockSceneKey (search / open). */
-  fillerBlockedFamilies?: string[];
-  /**
    * XP-D1 OPEN4 — meaningful scene key for filler *offer* counts (place/quest/fight/kit/level/NPC;
    * not raw XP). Resets when the key changes.
    */
   fillerOfferSceneKey?: string;
-  /** Filler label actionKey → times offered under fillerOfferSceneKey (cap 2). */
+  /** Filler label actionKey → times offered under fillerOfferSceneKey (ranking only; H3). */
   fillerOfferCounts?: Record<string, number>;
 }
 /** O1-C — compact cleared-interior record (map as walked + item deltas; no foes). */

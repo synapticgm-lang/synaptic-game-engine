@@ -56,11 +56,6 @@ import {
   stampRecentOfferedActions,
 } from './sceneAffordances';
 import {
-  actionFamily,
-  fillerOfferExhausted,
-  fillerOfferPlaceKey,
-  fillerSceneKey,
-  isFillerNoProgressChip,
   isGatherChip,
   isHuntChip,
   isSeekFightChip,
@@ -1527,30 +1522,16 @@ export function assembleEnginePads(
     } else {
       // Wilds first so a crowded CAST cannot starve Hunt / Gather / Seek Fight.
       takeWildsFromMerged(out, seen);
-      // OPEN6 filler family cap on affordance rebuild — LitRPG / Story RPG only.
       // H3 / John 27 Nov: no REPEAT_COOLDOWN_TURNS — never starve inspect/search by offer count.
-      const applyFillerCap =
-        state.engineMode === 'litrpg' || state.engineMode === 'rpg';
       const aff = allocateAffordanceSlots(collectSceneAffordances(state), undefined, state);
       for (let i = 0; i < aff.length; i++) {
         const label = sanitizeChoiceLabel(aff[i]!.label);
         if (!label) continue;
-        if (applyFillerCap && fillerOfferExhausted(state, label)) continue;
-        const blocked = state.circling?.fillerBlockedFamilies;
-        if (
-          applyFillerCap
-          && blocked?.length
-          && state.circling?.fillerBlockSceneKey
-          && blocked.includes(actionFamily(label))
-        ) {
-          continue;
-        }
         pushUnique(out, seen, label);
       }
       for (let i = 0; i < merged.length; i++) {
         const label = sanitizeChoiceLabel(merged[i]!);
         if (!label || isFreeInputChip(label) || isWildsEngineChip(label)) continue;
-        if (applyFillerCap && fillerOfferExhausted(state, label)) continue;
         if (!isLegalEnginePad(label, state, storyProse)) continue;
         if (out.length >= n + 1) break;
         pushUnique(out, seen, label);
@@ -1575,9 +1556,6 @@ export function assembleEnginePads(
       if (!has) cappedEnd.push(label);
     }
   }
-  // XP-D1 OPEN7 — hard filler family cap ≤2 at the END of every pad path (journey / affordance /
-  // hand-built). Free text never blocked. Hunt / Gather / Seek / Check System / quest / Travel stay.
-  cappedEnd = enforceFillerFamilyCap(cappedEnd, state);
   // FOURSLOT6 — seal before final count so a post-filter strip cannot leave a short pad
   // (8101 journey shorts / 8103 T38 lone Seek). finalSceneOptions refill also requires
   // isFourSlotLegal (02i/02w — never re-birth Travel/Leave after starve).
@@ -1593,54 +1571,6 @@ export function assembleEnginePads(
     }
   }
   return cappedEnd;
-}
-
-/**
- * OPEN7 / OPEN8 / OPEN9 — one final owner for Search/Read/Analyze/Open/Inspect/Look family offer cap.
- * Drops filler labels whose family is exhausted or blocked for this place (OPEN9 place key).
- * OPEN8 — also counts within this pad list so two Open boxes cannot both land when the
- * family is already at 1, and three cannot land when counts are fresh (cap ≤2 total).
- * Never strips Hunt, Gather, Seek Fight, Check System, quest-progress, Travel, or free-input.
- */
-export function enforceFillerFamilyCap(choices: string[], state: GameState): string[] {
-  if (state.engineMode !== 'litrpg' && state.engineMode !== 'rpg') return choices;
-  const sceneKey = fillerSceneKey(state);
-  const placeOfferKey = fillerOfferPlaceKey(state);
-  const blocked =
-    state.circling?.fillerBlockSceneKey === sceneKey
-    && state.circling.fillerBlockedFamilies?.length
-      ? new Set(state.circling.fillerBlockedFamilies)
-      : null;
-  const mem = state.circling;
-  const samePlace = !!mem?.fillerOfferSceneKey && mem.fillerOfferSceneKey === placeOfferKey;
-  const running: Record<string, number> = {};
-  if (samePlace && mem?.fillerOfferCounts) {
-    for (const [k, v] of Object.entries(mem.fillerOfferCounts)) {
-      if (k.startsWith('fam:')) running[k] = v ?? 0;
-    }
-  }
-  const out: string[] = [];
-  for (const raw of choices) {
-    const label = (raw ?? '').trim();
-    if (!label) continue;
-    if (isHuntChip(label) || isGatherChip(label) || isSeekFightChip(label)) {
-      out.push(label);
-      continue;
-    }
-    if (/^check system\b/i.test(label) || isFreeInputChip(label) || !isFillerNoProgressChip(label)) {
-      out.push(label);
-      continue;
-    }
-    const fam = actionFamily(label);
-    if (blocked?.has(fam)) continue;
-    if (fillerOfferExhausted(state, label)) continue;
-    const famKey = `fam:${fam}`;
-    const prior = running[famKey] ?? 0;
-    if (prior >= 2) continue;
-    running[famKey] = prior + 1;
-    out.push(label);
-  }
-  return out;
 }
 
 export interface ChoicePipelineResult {

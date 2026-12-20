@@ -66,8 +66,6 @@ for (const m of runs) {
     },
     circling: {
       recentFamilies: c.recentFamilies ?? [],
-      fillerBlockedFamilies: c.fillerBlockedFamilies ?? [],
-      fillerBlockSceneKey: c.fillerBlockSceneKey ?? null,
       fillerOfferSceneKey: c.fillerOfferSceneKey ?? null,
       fillerOfferCounts: c.fillerOfferCounts ?? {},
     },

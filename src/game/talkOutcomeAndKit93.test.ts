@@ -31,10 +31,7 @@ describe('brief 93 fault B — carried kit stays on the writer packet', () => {
     const settings = baseSettings();
     let state = newRpg56001();
     state = await resolveTurnHeadless(state, settings, ORIGIN_QUICK_START_CHIP, { dryRun: false });
-    // Today's opening pad leads with Talk; the waystation Search chip is offered after a look and a wait.
-    for (const pick of ['Look around', 'Wait']) {
-      state = await resolveTurnHeadless(state, settings, chipWhere(state, (c) => c.label === pick), { dryRun: false });
-    }
+    // D-132 (H3): the filler-family cap is gone, so the waystation Search chip is offered straight after Quick start.
     const search = chipWhere(state, (c) => c.actionId.startsWith('object:place:') && c.actionId.endsWith(':search'));
     state = await resolveTurnHeadless(state, settings, search, { dryRun: false });
     const sword = (state.inventory ?? []).find((i) => i.name === 'Longsword');

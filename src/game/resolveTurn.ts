@@ -4105,11 +4105,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
           String(mergedState.completedEvent?.engineResult ?? ''),
         ], p.progressed);
       }
-      // OPEN8 — final filler cap after every injection path, then credit so the next turn holds ≤2.
-      {
-        const { enforceFillerFamilyCap } = await import('./choicePipeline');
-        heardChoices = enforceFillerFamilyCap(heardChoices, mergedState);
-      }
+      // H3: credit offered filler so repeats rank lower; nothing drops them from the pad.
       if (!authoredBook) {
         heardChoices = shapeLiveTurnPad(mergedState, heardChoices);
       }

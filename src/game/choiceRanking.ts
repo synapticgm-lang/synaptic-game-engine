@@ -315,23 +315,12 @@ export function creditFillerOffers(state: GameState, offered: string[]): GameSta
       ...mem,
       fillerOfferSceneKey: offerSceneKey,
       fillerOfferCounts: offerCounts,
-      // Cleared: offer-cap no longer starves families (H3).
-      fillerBlockedFamilies: [],
-      fillerBlockSceneKey: undefined,
     },
   };
 }
 
 function isFreeInputChipLabel(chip: string): boolean {
   return /^(?:say something|do something else)/i.test((chip ?? '').trim());
-}
-
-/**
- * H3 / John 27 Nov: never exhaust a filler chip by offer count.
- * Kept for callers; always false so repeats stay on the pad and rank lower.
- */
-export function fillerOfferExhausted(_state: GameState, _chip: string): boolean {
-  return false;
 }
 
 const LOITER = new Set(['inspect', 'wait', 'look']);
@@ -450,8 +439,6 @@ export function recordCirclingTurn(state: GameState, playerInput: string, receip
       shortReturnTurn: turnedBack ? state.turn ?? 0 : moved ? undefined : mem.shortReturnTurn,
       openingPlace,
       lastDeadActResult: progressed ? undefined : (deadKey || mem.lastDeadActResult),
-      fillerBlockSceneKey: undefined,
-      fillerBlockedFamilies: [],
       fillerOfferSceneKey,
       fillerOfferCounts,
     },

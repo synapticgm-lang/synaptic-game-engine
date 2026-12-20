@@ -39,8 +39,8 @@ import {
   isHuntPad,
 } from './rules/wildlifeConfig';
 import {
+  chipProgressScore,
   creditFillerOffers,
-  fillerOfferExhausted,
   fillerSceneKey,
   isFillerNoProgressChip,
   rankChoices,
@@ -426,12 +426,15 @@ describe('OPEN5 19 — H3: filler repeats stay; offer count never exhausts a chi
     const a = 'Read the signs of the rumor';
     const b = 'Read the report on the rumor';
     const c = 'Read the proof of the rumor';
+    const fresh = chipProgressScore(state, a);
     state = creditFillerOffers(state, [a]);
     state = creditFillerOffers(state, [b]);
     state = creditFillerOffers(state, [c]);
-    expect(fillerOfferExhausted(state, a)).toBe(false);
-    expect(fillerOfferExhausted(state, b)).toBe(false);
-    expect(fillerOfferExhausted(state, c)).toBe(false);
+    // H3: offers only feed ranking, so a repeated filler ranks lower and stays available.
+    for (const chip of [a, b, c]) {
+      expect(chipProgressScore(state, chip), chip).toBeGreaterThan(fresh);
+    }
+    expect(state.circling?.fillerOfferCounts?.['fam:search']).toBe(3);
   });
 
   it('Hunt / Seek Fight stay legal after many offers', () => {
@@ -440,7 +443,8 @@ describe('OPEN5 19 — H3: filler repeats stay; offer count never exhausts a chi
     for (let i = 0; i < 4; i += 1) {
       state = creditFillerOffers(state, [HUNT_PAD, 'Gather herbs and resources nearby', SEEK_FIGHT_CHIP, 'Say something…']);
     }
-    expect(fillerOfferExhausted(state, HUNT_PAD)).toBe(false);
-    expect(fillerOfferExhausted(state, SEEK_FIGHT_CHIP)).toBe(false);
+    const ranked = rankChoices(state, [HUNT_PAD, 'Gather herbs and resources nearby', SEEK_FIGHT_CHIP]).choices;
+    expect(ranked).toContain(HUNT_PAD);
+    expect(ranked).toContain(SEEK_FIGHT_CHIP);
   });
 });
