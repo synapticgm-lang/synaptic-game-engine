@@ -1,5 +1,9 @@
-/** Named companion join + approval (Story RPG / LitRPG). Bands only; tabletop has no recruit path. */
+/**
+ * Named companion join + approval (Story RPG / LitRPG), and tabletop recruiting under the standard tabletop rules
+ * (D-140, D-141): companions or sidekicks won over in play, and hirelings hired for daily coin (unskilled or skilled).
+ */
 import type { Companion, GameState, SidekickKind } from '../types';
+import { formatCp, payCoins, purseGold, shopPriceCp, tabletopCoins } from './coins';
 import type { Disposition } from '../npcRelationships';
 import { presentNpcNames, shiftStoredRelationship, storedRelationshipFor, type StoredShift } from '../npcRelationships';
 import { storedDisposition } from '../checkRules';
@@ -38,7 +42,31 @@ const BAND_LABEL: Record<Disposition, string> = {
 const JOINS: ReadonlySet<Disposition> = new Set(['neutral', 'friendly', 'allied', 'loyal']);
 
 export function companionsAllowed(state: Pick<GameState, 'engineMode'>): boolean {
-  return state.engineMode === 'rpg' || state.engineMode === 'litrpg';
+  return state.engineMode === 'rpg' || state.engineMode === 'litrpg' || state.engineMode === 'dnd';
+}
+
+/** Tabletop hirelings: SRD 5.2.1 services, "Skilled hireling, per day" and "Untrained hireling, per day". */
+export type HirelingGrade = 'unskilled' | 'skilled';
+const HIRELING_SERVICE: Record<HirelingGrade, string> = {
+  unskilled: 'Untrained hireling, per day',
+  skilled: 'Skilled hireling, per day',
+};
+
+/** The daily wage in copper, read from the SRD services table. */
+export function hirelingDailyCp(grade: HirelingGrade): number {
+  return shopPriceCp(HIRELING_SERVICE[grade]) ?? 0;
+}
+
+const tabletop = (state: Pick<GameState, 'engineMode'>) => state.engineMode === 'dnd';
+/** The in-game day that `advanceClock` moves when time passes midnight. */
+const worldDay = (state: GameState) => Math.max(0, Math.floor(Number(state.worldDay ?? 0)) || 0);
+
+/** Pay copper exactly from the tabletop coins, so 2 SP is paid as 2 SP and never rounded up to 1 GP. */
+function payFromPurse(state: GameState, cp: number): GameState | null {
+  const left = payCoins(tabletopCoins(state), cp);
+  if (!left) return null;
+  const nextGold = purseGold(left);
+  return { ...state, gold: nextGold, purse: { coins: left, gold: nextGold } };
 }
 
 export function recruitedCompanions(state: Pick<GameState, 'companions'>): Companion[] {
@@ -60,10 +88,26 @@ const RECRUIT_LINE =
   /^(?:ask|invite|recruit)\s+(.+?)(?:\s+to\s+(?:join|come with|come along|travel with|ride with|fight with)\b.*)?[.!?]?$/i;
 
 const RECRUIT_ID = 'recruit:';
+const HIRE_ID = 'recruit:hire:';
+/** A tabletop hire request from the typed chip id `recruit:hire:<grade>:<Name>`. */
+function hireWant(input: string): { name: string; grade: HirelingGrade } | null {
+  const t = (input ?? '').trim();
+  if (!t.startsWith(HIRE_ID)) return null;
+  const [grade, ...rest] = t.slice(HIRE_ID.length).split(':');
+  const name = rest.join(':').trim();
+  if ((grade !== 'unskilled' && grade !== 'skilled') || !name) return null;
+  return { name: name.toLowerCase(), grade };
+}
+
+export function hireChip(name: string, grade: HirelingGrade): string {
+  const article = grade === 'unskilled' ? 'an' : 'a';
+  return `Hire ${name} as ${article} ${grade} hireling (${formatCp(hirelingDailyCp(grade))} per day)`;
+}
 
 /** The NPC name this line asks to join: the typed chip id (`recruit:<Name>`), or a typed "ask X to join" line. */
 function recruitWant(input: string): string | null {
   const t = (input ?? '').trim();
+  if (t.startsWith(HIRE_ID)) return null;
   if (t.startsWith(RECRUIT_ID)) return t.slice(RECRUIT_ID.length).toLowerCase();
   const m = t.match(RECRUIT_LINE);
   if (!m) return null;
@@ -93,9 +137,20 @@ export function recruitChip(name: string): string {
 export function recruitChips(state: GameState): { label: string; actionId: string; kind: 'recruit' }[] {
   if (!companionsAllowed(state) || fighting(state) || recruitedCompanions(state).length >= PARTY_CAP) return [];
   const taken = new Set((state.companions ?? []).map((c) => c.name.toLowerCase()));
-  return presentNpcNames(state)
-    .filter((n) => /^[A-Z]/.test(n) && !taken.has(n.toLowerCase()) && ['friendly', 'allied', 'loyal'].includes(approvalBand(state, n)))
+  const present = presentNpcNames(state).filter((n) => /^[A-Z]/.test(n) && !taken.has(n.toLowerCase()));
+  const join = present
+    .filter((n) => ['friendly', 'allied', 'loyal'].includes(approvalBand(state, n)))
     .map((n) => ({ label: recruitChip(n), actionId: `${RECRUIT_ID}${n}`, kind: 'recruit' as const }));
+  if (!tabletop(state)) return join;
+  const hire = present
+    .flatMap((n) =>
+      (['unskilled', 'skilled'] as const).map((grade) => ({
+        label: hireChip(n, grade),
+        actionId: `${HIRE_ID}${grade}:${n}`,
+        kind: 'recruit' as const,
+      })),
+    );
+  return [...join, ...hire];
 }
 
 /** The party row's recruit chip labels. */
@@ -169,6 +224,75 @@ function writeShift(state: GameState, name: string, shift: StoredShift, kind: 'i
     before: r.before,
     after: r.after,
   };
+}
+
+/** Tabletop hireling chip: pays the first day's SRD wage and the hireling travels with the player. */
+function settleHire(state: GameState, input: string): CompanionSettle | null {
+  if (!tabletop(state) || fighting(state)) return null;
+  const want = hireWant(input);
+  if (!want) return null;
+  const name = presentNpcNames(state).find((n) => n.toLowerCase() === want.name);
+  if (!name || !/^[A-Z]/.test(name)) return null;
+  if ((state.companions ?? []).some((c) => c.name.toLowerCase() === want.name)) return null;
+  if (recruitedCompanions(state).length >= PARTY_CAP) {
+    return {
+      state,
+      receipts: [`Companion: ${name} cannot be hired — your party is full.`],
+      facts: [`${name} was not hired: the player already travels with ${recruitedCompanions(state)[0]!.name}.`],
+    };
+  }
+  const cp = hirelingDailyCp(want.grade);
+  const paid = payFromPurse(state, cp);
+  if (!paid) {
+    return {
+      state,
+      receipts: [`Companion: ${name} was not hired — the ${want.grade} wage is ${formatCp(cp)} per day and you cannot pay it.`],
+      facts: [`${name} was not hired, because the player could not pay the ${want.grade} hireling's daily wage of ${formatCp(cp)}.`],
+    };
+  }
+  const base = makeCompanion(paid, name);
+  const hireling: Companion = {
+    ...base,
+    role: `${want.grade === 'skilled' ? 'Skilled' : 'Unskilled'} hireling`,
+    maintenanceCost: `${formatCp(cp)} per day`,
+    notes: `${name} is hired as ${want.grade === 'unskilled' ? 'an' : 'a'} ${want.grade} hireling for ${formatCp(cp)} per day.`,
+    hireling: want.grade,
+    hirelingPaidDay: worldDay(paid),
+  };
+  return {
+    state: { ...paid, companions: [...(paid.companions ?? []), hireling] },
+    receipts: [`Companion: ${name} is hired as ${want.grade === 'unskilled' ? 'an' : 'a'} ${want.grade} hireling for ${formatCp(cp)} per day.`],
+    facts: [`${name} agreed to be hired as ${want.grade === 'unskilled' ? 'an' : 'a'} ${want.grade} hireling for ${formatCp(cp)} per day and now travels with the player.`],
+  };
+}
+
+/** Each new day a hireling's wage is due; a hireling who cannot be paid leaves. */
+function settleHirelingWages(state: GameState): CompanionSettle {
+  let working = state;
+  const receipts: string[] = [];
+  const facts: string[] = [];
+  if (!tabletop(state)) return { state, receipts, facts };
+  const day = worldDay(state);
+  for (const c of state.companions ?? []) {
+    if (!c.hireling || !c.recruited) continue;
+    const paidDay = c.hirelingPaidDay ?? day;
+    const days = day - paidDay;
+    if (days <= 0) continue;
+    const cp = hirelingDailyCp(c.hireling) * days;
+    const paid = payFromPurse(working, cp);
+    if (!paid) {
+      working = { ...working, companions: (working.companions ?? []).filter((x) => x.id !== c.id) };
+      receipts.push(`Companion: ${c.name} left — you could not pay the wage of ${formatCp(cp)}.`);
+      facts.push(`${c.name} left the player's service because the wage of ${formatCp(cp)} could not be paid.`);
+      continue;
+    }
+    working = {
+      ...paid,
+      companions: (paid.companions ?? []).map((x) => (x.id === c.id ? { ...x, hirelingPaidDay: day } : x)),
+    };
+    receipts.push(`Companion: paid ${c.name} ${formatCp(cp)} for ${days === 1 ? '1 day' : `${days} days`}.`);
+  }
+  return { state: working, receipts, facts };
 }
 
 /** "Ask Vessa to join you": the engine decides from the NPC's band. Neutral or better joins; Wary or Hostile refuses. */
@@ -354,8 +478,16 @@ export function settleCompanions(
 ): CompanionSettle {
   const none: CompanionSettle = { state, receipts: [], facts: [] };
   if (!companionsAllowed(state)) return none;
-  const recruit = settleRecruit(state, input);
-  if (recruit) return recruit;
+  const wages = settleHirelingWages(state);
+  const hire = settleHire(wages.state, input);
+  if (hire) {
+    return { state: hire.state, receipts: [...wages.receipts, ...hire.receipts], facts: [...wages.facts, ...hire.facts] };
+  }
+  const recruit = settleRecruit(wages.state, input);
+  if (recruit) {
+    return { state: recruit.state, receipts: [...wages.receipts, ...recruit.receipts], facts: [...wages.facts, ...recruit.facts] };
+  }
+  state = wages.state;
   const intent = parsePlayerIntent(input, state);
   const outcome: ApprovalOutcome = {
     ...(opts.outcome ?? {}),
@@ -363,8 +495,8 @@ export function settleCompanions(
   };
   const approval: ApprovalInput = { intent, outcome };
   let working = state;
-  const receipts: string[] = [];
-  const facts: string[] = [];
+  const receipts: string[] = [...wages.receipts];
+  const facts: string[] = [...wages.facts];
   for (const c of recruitedCompanions(state)) {
     const event = approvalEvent(c, input, approval);
     if (!event) continue;

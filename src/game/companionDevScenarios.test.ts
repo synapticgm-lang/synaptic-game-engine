@@ -74,15 +74,16 @@ describe('development scenarios: one legal companion', () => {
     expect(full.facts.join(' ')).toMatch(/already travels with Mara/);
   });
 
-  it('LitRPG uses the same cap; tabletop and a live fight do not recruit', () => {
+  it('LitRPG uses the same cap; tabletop recruits under D-141, and a live fight does not recruit', () => {
     const lit = settleCompanions(begun('litrpg'), 'Ask Mara to join you');
     expect(recruitedCompanions(lit.state)).toHaveLength(1);
     const litFull = settleCompanions(lit.state, 'Ask Bram Holt to join you');
     expect(recruitedCompanions(litFull.state)).toHaveLength(1);
 
+    // D-141: tabletop allows a companion won over in play, under the same join rule and cap.
     const tabletop = settleCompanions(begun('dnd'), 'Ask Mara to join you');
-    expect(tabletop.receipts).toEqual([]);
-    expect(recruitedCompanions(tabletop.state)).toEqual([]);
+    expect(tabletop.receipts.some((r) => /Mara joined you/.test(r))).toBe(true);
+    expect(recruitedCompanions(tabletop.state).map((c) => c.name)).toEqual(['Mara']);
 
     const fighting = begun('rpg');
     fighting.activeEncounter = { name: 'Bandit' } as GameState['activeEncounter'];

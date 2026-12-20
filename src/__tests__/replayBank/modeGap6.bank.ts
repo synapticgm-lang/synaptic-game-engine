@@ -229,13 +229,18 @@ describe('replay bank mode-gap 6 (companions and approval)', () => {
     expect(fight.receipts.some((l) => /^Companion: Col Thatch fought beside you \(dealt \d+, took \d+\)\.$/.test(l))).toBe(true);
   });
 
-  it('[tabletop ds151 T17 | mode-gap 6] tabletop has no recruit path; its fights and chips are unchanged', () => {
+  it('[tabletop ds151 T17 | mode-gap 6] tabletop recruits under D-141: asking Brannoc Hask to join is settled by his band', () => {
     expect(T.input(17)).toBe('Talk to Brannoc Hask');
     const s = T.after(17);
     const r = turn(s, recruitChip('Brannoc Hask'));
-    expect(recruitedCompanions(r.state)).toEqual([]);
-    expect(r.status.some((l) => l.startsWith('Companion:'))).toBe(false);
-    expect(recruitPad(s)).toBeNull();
+    const band = approvalBand(s, 'Brannoc Hask');
+    if (['neutral', 'friendly', 'allied', 'loyal'].includes(band)) {
+      expect(recruitedCompanions(r.state).map((c) => c.name)).toContain('Brannoc Hask');
+      expect(r.status.some((l) => l.startsWith('Companion: Brannoc Hask joined you'))).toBe(true);
+    } else {
+      expect(recruitedCompanions(r.state)).toEqual([]);
+      expect(r.status.some((l) => l.startsWith('Companion: Brannoc Hask will not join you'))).toBe(true);
+    }
     expect(partyHeading(s)).toBeNull();
   });
 

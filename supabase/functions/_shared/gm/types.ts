@@ -451,6 +451,10 @@ export interface Companion {
   ac?: number;
   /** A named NPC who joined in play (story RPG / LitRPG). Approval is that NPC's relationship record, never a number here. */
   recruited?: boolean;
+  /** D-141: a tabletop hireling hired for daily coin, unskilled or skilled (SRD 5.2.1 services). */
+  hireling?: 'unskilled' | 'skilled';
+  /** The world-clock day through which this hireling's daily wage is paid. */
+  hirelingPaidDay?: number;
   /** Approval warnings already given (0–2); the companion leaves after the last. */
   approvalWarnings?: number;
 }

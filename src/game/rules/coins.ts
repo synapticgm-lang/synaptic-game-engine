@@ -113,6 +113,19 @@ export function usesPurse(state: Pick<GameState, 'engineMode' | 'character'>): b
  */
 export function purseOf(state: Pick<GameState, 'engineMode' | 'character' | 'gold' | 'purse'>): CoinPurse | null {
   if (!usesPurse(state)) return null;
+  return foldedCoins(state);
+}
+
+/**
+ * The coins a tabletop character carries, whether or not the character has an SRD sheet, so a price in silver is
+ * paid in silver. A tabletop save without a sheet holds its coins in `purse` when one is stored, and otherwise
+ * holds its gold as GP.
+ */
+export function tabletopCoins(state: Pick<GameState, 'engineMode' | 'character' | 'gold' | 'purse'>): CoinPurse {
+  return foldedCoins(state);
+}
+
+function foldedCoins(state: Pick<GameState, 'gold' | 'purse'>): CoinPurse {
   const gold = whole(state.gold);
   const stored = state.purse;
   if (!stored) return { ...EMPTY_PURSE, gp: gold };
