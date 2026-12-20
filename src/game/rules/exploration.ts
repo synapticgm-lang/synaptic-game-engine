@@ -12,7 +12,8 @@
  */
 import type { GameState, GmStrictness } from '../types';
 import { difficultyRow } from '../difficultyRules';
-import { isInteriorPlace, isUndergroundPlace, resolveThreatTier } from '../placeAuthority';
+import { isExplorableDungeon, isInteriorMap, isInteriorPlace, isUndergroundPlace, resolveThreatTier } from '../placeAuthority';
+import { resolvePlace } from '../places';
 import { sheetSpellcasting, speciesDef } from '../tabletop/characterBuild';
 
 /** The sheet's own Disadvantage on a check (untrained armor, heavy load); checkMath reads it with light and pace. */
@@ -79,12 +80,29 @@ export function ladderDc(rung: TaskRung, strictness: GmStrictness | undefined): 
 
 export type LightLevel = 'bright' | 'dim' | 'dark';
 
-type LightState = Pick<GameState, 'activeDungeon' | 'currentLocation' | 'locationSheet' | 'sceneFacts' | 'inventory' | 'character'>;
+type LightState = Pick<GameState, 'activeDungeon' | 'currentLocation' | 'locationSheet' | 'sceneFacts' | 'inventory' | 'character' | 'places'>;
+
+/**
+ * D-142: only an unlit dungeon is dark because of its map. A street map or an interior floor plan of a
+ * place that is not a dungeon is read like the place itself. An interior floor plan is a dungeon when
+ * HERE's place record has kind dungeon (D-157) or the map's current room is tagged underground.
+ */
+function inUnlitDungeon(state: LightState, here: string): boolean {
+  const map = state.activeDungeon;
+  if (isExplorableDungeon(map)) return true;
+  if (isUndergroundPlace(here)) return true;
+  const plan = state.activeDungeon;
+  if (!plan || !isInteriorMap(plan)) return false;
+  if (resolvePlace(state.places, here)?.kind === 'dungeon') return true;
+  if (resolvePlace(state.places, plan.dungeonName)?.kind === 'dungeon') return true;
+  const room = plan.nodes.find((n) => n.id === plan.currentNodeId);
+  return (room?.tags ?? []).includes('underground');
+}
 
 /** The light where the PC stands, before any light they carry. */
 export function ambientLight(state: LightState): { level: LightLevel; why: string } {
   const here = state.locationSheet?.name ?? state.currentLocation ?? '';
-  if (state.activeDungeon || isUndergroundPlace(here)) return { level: 'dark', why: 'in an unlit dungeon' };
+  if (inUnlitDungeon(state, here)) return { level: 'dark', why: 'in an unlit dungeon' };
   if (isInteriorPlace(here)) return { level: 'bright', why: 'in a lit room' };
   const slot = state.sceneFacts?.timeOfDay;
   if (slot === 'night') return { level: 'dark', why: 'at night' };
