@@ -1312,8 +1312,6 @@ export interface GameState {
   locationSheet?: LocationSheet | null;
   /** Sheet for the place just left — injected with current for dual-location memory. */
   previousLocationSheet?: LocationSheet | null;
-  /** Pack 12 fog-of-war: locations the player has discovered (place IDs / settlement IDs). */
-  discoveredLocations?: string[];
   /** Pack 1 pity: consecutive non-Epic+ chests per danger tier. */
   lootPity?: LootPityState;
   /** Pack 3 first-session beat sheet. */
@@ -2674,6 +2672,17 @@ export interface PlaceRecord {
   questCardsSeeded?: boolean;
   /** D-107 / D-109 — the engine already placed its townsfolk here. */
   townsfolkSeeded?: boolean;
+  /** D-136 — the player knows of this place (heard of, mentioned, offered or visited). */
+  discovered?: boolean;
+  /**
+   * D-136 — recorded as known of only: not visited, and not properly on the map.
+   * A visit (lastVisitedTurn, or arcStatus visited / cleared) puts it on the map.
+   */
+  knownOf?: boolean;
+  /** D-136 — position in the order places became known, so readers keep the old list order. */
+  knownOrder?: number;
+  /** D-136 — the exact keys discovery recorded for this place (record id, settlement id, hub id or name). */
+  discoveredKeys?: string[];
   /** q72 — compressed summary of the last completed stay at this place. */
   lastVisitSummary?: string;
   /** q72 — turn range of the last completed stay. */

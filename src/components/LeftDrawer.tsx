@@ -1,6 +1,7 @@
 import { X, ScrollText, Landmark, Users, Globe2 } from 'lucide-react';
 import type { GameState } from '@/game/types';
 import { visibleJournalQuests, activeDrawerQuests, resumeMainQuestFocus } from '@/game/questPlay';
+import { discoveredPlaceKeys } from '@/game/places';
 import { clockLabel, normalizeWorldLedger } from '@/game/worldSim';
 
 interface Props {
@@ -44,10 +45,10 @@ function WorldSection({ state }: { state: GameState }) {
     if (f.notes?.trim()) return true;
     // Check if faction is from a discovered location
     const factionKey = f.name.toLowerCase();
-    return state.discoveredLocations?.some((locId) => {
+    return [...discoveredPlaceKeys(state), ...(state.places ?? []).filter((p) => p.discovered).map((p) => p.name)].some((locId) => {
       const locKey = locId.toLowerCase();
       return locKey.includes(factionKey) || factionKey.includes(locKey);
-    }) ?? false;
+    });
   });
   const hasWork =
     deals.length > 0 || ledger.holdings.length > 0 || ledger.hostiles.length > 0 || factions.length > 0;

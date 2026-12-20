@@ -55,7 +55,7 @@ describe('Batch 02w — closed pad universe leftover', () => {
   it('outdoorHubTravelChoices offers Travel on first departure', () => {
     const first = {
       ...firstDepartureState(),
-      discoveredLocations: ['sp-hub-lowmarket', 'sp-hub-west-wall'],
+      ...({ discoveredLocations: ['sp-hub-lowmarket', 'sp-hub-west-wall'] } as Partial<GameState>),
     };
     expect(excludedPadFamilies(first).has('travel')).toBe(false);
     expect(outdoorHubTravelChoices(first, 2).some((c) => isTravelPad(c))).toBe(true);

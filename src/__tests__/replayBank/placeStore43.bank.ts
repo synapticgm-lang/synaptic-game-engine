@@ -108,7 +108,9 @@ describe('brief 43 — one place store, step 1: townsfolk-seeded flag on PlaceRe
       expect(townsfolk(again)).toEqual(townsfolk(state));
       expect(flagged(again).sort()).toEqual(flagged(state).sort());
 
-      expect(resolvePlace(again.places, ROAD)).toBeNull();
+      // D-136: the road may be recorded as known of, but it is never a visited, mapped place.
+      const road = resolvePlace(again.places, ROAD);
+      expect(road == null || (road.knownOf === true && road.lastVisitedTurn == null)).toBe(true);
       expect('townsfolkPlaces' in again).toBe(false);
     }, 120_000);
   }
@@ -183,7 +185,18 @@ describe('brief 43 — one place store, step 1: townsfolk-seeded flag on PlaceRe
     const loaded = applySaveRepair(old).state;
     expect(resolvePlace(loaded.places, 'Cathedral Undercroft')?.kind).toBe('dungeon');
     expect(resolvePlace(loaded.places, 'Cathedral Close')?.kind).toBeUndefined();
-    expect(loaded.places).toEqual(fresh.places);
+    // D-136: load also records discovery on the place records; compare everything else.
+    const withoutDiscovery = (places: PlaceRecord[] | undefined) =>
+      (places ?? []).map((p) => {
+        const rest: Partial<PlaceRecord> = { ...p };
+        delete rest.discovered;
+        delete rest.knownOf;
+        delete rest.knownOrder;
+        delete rest.discoveredKeys;
+        return rest;
+      });
+    expect(JSON.parse(JSON.stringify(withoutDiscovery(loaded.places)))).toEqual(JSON.parse(JSON.stringify(withoutDiscovery(fresh.places))));
+    expect((loaded.places ?? []).map((p) => p.kind)).toEqual((fresh.places ?? []).map((p) => p.kind));
   });
 
   it('must-fail-first: an old save moves townsfolkPlaces onto the records and drops the array', () => {

@@ -78,7 +78,7 @@ function ernostStall(over: Partial<GameState> = {}): GameState {
     seed: '8114',
     turn: 40,
     currentLocation: 'Ernost gatehouse',
-    discoveredLocations: ['place_where-this-tale-opens', 'Gatehouse Steps', 'Ernost gatehouse'],
+    ...({ discoveredLocations: ['place_where-this-tale-opens', 'Gatehouse Steps', 'Ernost gatehouse'] } as Partial<GameState>),
     places: [
       {
         id: 'place_gatehouse-steps',

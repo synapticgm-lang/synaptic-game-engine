@@ -31,7 +31,17 @@ import { hubsForBibleId, matchHub, placeFirstSight } from './outdoorHubs';
 import { applyPlaceEngineEvent, bindPlanDirector, collectOpenThreads } from './openThreads';
 import { npcChipWant, npcGoalPersonHere } from './openThreadUtils';
 import { parkedThreatHere } from './placeThreats';
-import { canonicalTravelDest } from './placeRegistry';
+import { canonicalTravelDest, ensurePlaceOnMap } from './placeRegistry';
+import {
+  discoveredPlaceKeys,
+  discoveredPlaceNameForKey,
+  discoveredPlaceNames,
+  foldLegacyDiscoveredLocations,
+  isPlaceVisited,
+  legacyDiscoveredLocations,
+  markPlaceKnown,
+  resolvePlace,
+} from './places';
 import { exitNpc, seat } from './presentAuthority';
 import { applyPressureAgendaAdvance, tickPressureClock } from './pressureClock';
 import { ensureQuestFloor } from './questGenerator';
@@ -497,21 +507,9 @@ function commitStallDevelopment(
         }),
       };
     }
-    // Unlock destination on the place ledger (discoveredLocations).
+    // Unlock destination as known of on its place record (D-136), through the registry entry.
     if (travelName) {
-      const disc = new Set(working.discoveredLocations ?? []);
-      const placeKey = travelHub?.id ?? travelName;
-      if (!disc.has(placeKey) && !disc.has(travelName)) {
-        working = {
-          ...working,
-          discoveredLocations: [...(working.discoveredLocations ?? []), placeKey],
-        };
-      }
-      const places = [...(working.places ?? [])];
-      if (!places.some((p) => (p.name ?? '').toLowerCase() === travelName.toLowerCase() || p.id === placeKey)) {
-        places.push({ id: placeKey, name: travelName, mapCanonical: true });
-        working = { ...working, places };
-      }
+      working = unlockLeadPlace(working, travelName, travelHub?.id);
     }
     // Move social via an engine-known person only (giver / present / memory) — never invent a courier.
     const messenger =
@@ -534,7 +532,7 @@ function commitStallDevelopment(
     // If this lead could not change quest/place/social, fall through to threat (never a no-op label).
     const leadMoved =
       JSON.stringify(beforeLead.quests ?? []) !== JSON.stringify(working.quests ?? [])
-      || JSON.stringify(beforeLead.discoveredLocations ?? []) !== JSON.stringify(working.discoveredLocations ?? [])
+      || JSON.stringify(discoveredPlaceKeys(beforeLead)) !== JSON.stringify(discoveredPlaceKeys(working))
       || JSON.stringify(beforeLead.places ?? []) !== JSON.stringify(working.places ?? [])
       || JSON.stringify(beforeLead.npcMemories ?? []) !== JSON.stringify(working.npcMemories ?? [])
       || JSON.stringify(beforeLead.sceneFacts?.present ?? []) !== JSON.stringify(working.sceneFacts?.present ?? []);
@@ -656,18 +654,7 @@ function commitStallDevelopment(
     }
     if (travelName && travelName.trim().toLowerCase() !== hereName.toLowerCase()) {
       const placeKey = travelHub?.id ?? travelName;
-      const disc = new Set(working.discoveredLocations ?? []);
-      if (!disc.has(placeKey) && !disc.has(travelName)) {
-        working = {
-          ...working,
-          discoveredLocations: [...(working.discoveredLocations ?? []), placeKey],
-        };
-      }
-      const places = [...(working.places ?? [])];
-      if (!places.some((p) => (p.name ?? '').toLowerCase() === travelName.toLowerCase() || p.id === placeKey)) {
-        places.push({ id: placeKey, name: travelName, mapCanonical: true });
-        working = { ...working, places };
-      }
+      working = unlockLeadPlace(working, travelName, placeKey);
       // Re-open a sealed destination so Travel is legal (closed destinations are not exits).
       working = {
         ...working,
@@ -774,6 +761,35 @@ function pickThreatFact(state: GameState, hereName: string): string {
  * TRAINLOOP5 — hubless / closed-HERE exit lead from discovered or open places (not only hub banks).
  * Prefer a place that is not HERE so Travel actually changes state.
  */
+/**
+ * D-136 — a director lead offers a destination, so it is recorded as known of.
+ * Registration goes through ensurePlaceOnMap; a place it does not register (a road label)
+ * or a new record it makes gets known-of status until the player visits it.
+ */
+function unlockLeadPlace(state: GameState, travelName: string, placeKey: string | undefined): GameState {
+  let working = foldLegacyDiscoveredLocations(state, (key) => matchHub(hubsForBibleId(state.campaignBibleId), key)?.name);
+  const before = new Set((working.places ?? []).map((p) => p.id));
+  working = ensurePlaceOnMap(working, travelName, working.currentLocation);
+  const key = placeKey ?? travelName;
+  const created = (working.places ?? []).filter((p) => !before.has(p.id));
+  if (created.length) {
+    const ids = new Set(created.map((p) => p.id));
+    working = {
+      ...working,
+      places: (working.places ?? []).map((p) =>
+        ids.has(p.id) && !isPlaceVisited(p) ? { ...p, mapCanonical: true, knownOf: true } : p
+      ),
+    };
+  }
+  const target = resolvePlace(working.places, travelName);
+  if (target) {
+    working = markPlaceKnown(working, target.id, { key, displayName: target.name, aliases: [key] });
+  } else {
+    working = markPlaceKnown(working, travelName, { key, displayName: travelName, aliases: [key] });
+  }
+  return working;
+}
+
 function pickExitLead(state: GameState): { fact: string; placeId: string } | null {
   const hereId = placeIdOf(state).toLowerCase();
   const hereName = placeNameOf(state).toLowerCase();
@@ -782,6 +798,8 @@ function pickExitLead(state: GameState): { fact: string; placeId: string } | nul
   const push = (raw: string | undefined | null) => {
     const label = (canonicalTravelDest(state, raw ?? '') ?? (raw ?? '')).replace(/\s+/g, ' ').trim();
     if (!label) return;
+    // D-136: a raw internal id is never a lead the player or the writer sees.
+    if (/^place_[a-z0-9-]+$/i.test(label) || /^[a-z]+-hub-[a-z0-9-]+$/i.test(label)) return;
     const low = label.toLowerCase();
     if (low === hereName || low === hereId || seen.has(low)) return;
     // Skip destinations that are still sealed closed (cannot travel there yet).
@@ -798,7 +816,9 @@ function pickExitLead(state: GameState): { fact: string; placeId: string } | nul
     seen.add(low);
     candidates.push(label);
   };
-  for (const d of state.discoveredLocations ?? []) push(d);
+  // D-136: known places by display name, never the raw stored id.
+  for (const d of discoveredPlaceNames(state)) push(d);
+  for (const d of legacyDiscoveredLocations(state)) push(discoveredPlaceNameForKey(state, d) ?? canonicalTravelDest(state, d));
   for (const p of state.places ?? []) {
     if (p.arcStatus === 'closed' || p.closed === true) continue;
     push(p.name || p.id);
@@ -1485,7 +1505,7 @@ function chipSpecsFromNeed(
       chips.push({ label: 'Leave the scene', reason: 'director-npc-act-absent' });
       const alt = pickExitLead(state) ?? pickLeadFact(state);
       if (alt?.placeId) {
-        const altLabel = canonicalTravelDest(state, alt.placeId) ?? alt.placeId;
+        const altLabel = canonicalTravelDest(state, alt.placeId) ?? discoveredPlaceNameForKey(state, alt.placeId) ?? (/^(place_|[a-z]+-hub-)/i.test(alt.placeId) ? null : alt.placeId);
         if (altLabel && altLabel.toLowerCase() !== placeNameOf(state).toLowerCase()) {
           chips.push({ label: `Travel toward ${altLabel}`, reason: 'director-npc-act-lead' });
         }

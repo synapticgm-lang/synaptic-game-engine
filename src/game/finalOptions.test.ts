@@ -63,7 +63,7 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
     ['dnd', 3],
   ])('property %s: any candidate length → exactly %i options', (mode, n) => {
     const state = base(mode);
-    state.discoveredLocations = ['sp-hub-lowmarket', 'sp-hub-west-wall', 'sr-hub-nesscroft'];
+    (state as GameState & { discoveredLocations?: string[] }).discoveredLocations = ['sp-hub-lowmarket', 'sp-hub-west-wall', 'sr-hub-nesscroft'];
     state.sceneFacts = { ...emptySceneFacts(state.turn ?? 5), present: [] };
     const pools = [
       [],
@@ -168,7 +168,7 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
     const place = state.currentLocation!;
     const searchKey = normalizeSearchTarget('Search the area', place);
     state.sceneFacts = { ...emptySceneFacts(state.turn ?? 5), present: [], searchedEmpty: [searchKey] };
-    state.discoveredLocations = ['sp-hub-lowmarket', 'sp-hub-west-wall'];
+    (state as GameState & { discoveredLocations?: string[] }).discoveredLocations = ['sp-hub-lowmarket', 'sp-hub-west-wall'];
     state.log = [
       { id: 'a', turn: 1, role: 'player', content: 'Travel toward Lowmarket', timestamp: 1 },
       { id: 'b', turn: 1, role: 'gm', content: 'You reach Lowmarket.', timestamp: 2 },
@@ -229,7 +229,7 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
     state.character = { ...state.character, name: 'Jax', level: 1 };
     state.currentLocation = 'Idraridge Hollow';
     state.turn = 7;
-    state.discoveredLocations = ['sp-hub-west-wall', 'sp-hub-lowmarket'];
+    (state as GameState & { discoveredLocations?: string[] }).discoveredLocations = ['sp-hub-west-wall', 'sp-hub-lowmarket'];
     const place = state.currentLocation!;
     const searchKey = normalizeSearchTarget('Search the area', place);
     state.sceneFacts = { ...emptySceneFacts(7), present: [], searchedEmpty: [searchKey] };
@@ -262,7 +262,7 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
     state.character = { ...state.character, name: 'Jax', origin: 'soldier' };
     state.currentLocation = 'Bar in Nesscroft Camp';
     state.turn = 7;
-    state.discoveredLocations = ['sr-hub-nesscroft', 'sr-hub-waystation'];
+    (state as GameState & { discoveredLocations?: string[] }).discoveredLocations = ['sr-hub-nesscroft', 'sr-hub-waystation'];
     const searchKey = normalizeSearchTarget('Search the area', state.currentLocation!);
     state.sceneFacts = { ...emptySceneFacts(7), present: [], searchedEmpty: [searchKey] };
     state = creditFillerOffers(state, [
@@ -303,7 +303,7 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
     // used to slice closedUniverse without finalOptions and could leave 1 chip.
     const state = base(mode);
     state.sceneFacts = { ...emptySceneFacts(state.turn ?? 5), present: [] };
-    state.discoveredLocations = ['sp-hub-lowmarket', 'sp-hub-west-wall', 'sr-hub-nesscroft'];
+    (state as GameState & { discoveredLocations?: string[] }).discoveredLocations = ['sp-hub-lowmarket', 'sp-hub-west-wall', 'sr-hub-nesscroft'];
     const { choices } = filterGovernanceChoices(state, [], '');
     const scene = choices.filter((c) => !isFreeInputChip(c));
     expect(scene).toHaveLength(n);

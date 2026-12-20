@@ -1,6 +1,6 @@
 /**
  * Pack 12 Fog-of-War — Location Discovery Tracking
- * 
+ *
  * Locations are only visible in WORLD panel / travel options after discovery.
  * Discovery happens via:
  * - GM story mentions location name
@@ -8,11 +8,23 @@
  * - NPC dialogue mentions location
  * - Quest reveals location
  * - Map exploration
+ *
+ * D-136 — discovery lives on the place records (`PlaceRecord.discovered`, `knownOf`).
+ * A place can be known of before the player goes there; it is on the map only once visited.
  */
 
 import type { GameState, WorldAtlasSettlement } from './types';
 import { placeIdFromName } from './placeUtils';
 import { normalizeLocationName } from './worldMapAuthority';
+import {
+  discoveredPlaceKeys,
+  foldLegacyDiscoveredLocations,
+  markPlaceKnown,
+  resolvePlace,
+} from './places';
+import { hubsForBibleId, matchHub } from './outdoorHubs';
+
+const low = (s: string | undefined | null) => (s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
 
 /**
  * Check if a location has been discovered.
@@ -21,17 +33,17 @@ export function isLocationDiscovered(
   state: GameState,
   locationNameOrId: string
 ): boolean {
-  const discovered = state.discoveredLocations ?? [];
+  const discovered = discoveredPlaceKeys(state);
   const normalized = normalizeLocationName(locationNameOrId);
-  
+
   // Check direct match
   if (discovered.includes(locationNameOrId)) return true;
   if (discovered.includes(normalized)) return true;
-  
+
   // Check place ID match
   const placeId = placeIdFromName(locationNameOrId);
   if (discovered.includes(placeId)) return true;
-  
+
   // Check settlement ID match from world atlas
   const settlement = state.worldAtlas?.settlements?.find(
     (s) =>
@@ -40,16 +52,30 @@ export function isLocationDiscovered(
       s.aliases?.some((a) => a.toLowerCase() === normalized)
   );
   if (settlement && discovered.includes(settlement.id)) return true;
-  
-  // Check place registry aliases
+
+  // Check place registry aliases and the keys a discovered record holds
   const place = state.places?.find(
     (p) =>
       p.id === locationNameOrId ||
       p.name.toLowerCase() === normalized ||
       p.aliases?.some((a) => a.toLowerCase() === normalized)
   );
+  if (place?.discovered) return true;
   if (place && discovered.includes(place.id)) return true;
-  
+
+  if (
+    discovered.some((d) => low(d) === low(locationNameOrId)) ||
+    (state.places ?? []).some(
+      (p) =>
+        p.discovered &&
+        (low(p.name) === low(locationNameOrId) ||
+          (settlement && low(p.name) === low(settlement.name)) ||
+          (p.discoveredKeys ?? []).some((k) => low(k) === low(locationNameOrId)))
+    )
+  ) {
+    return true;
+  }
+
   return false;
 }
 
@@ -61,18 +87,19 @@ export function discoverLocation(
   locationNameOrId: string
 ): GameState {
   if (!locationNameOrId?.trim()) return state;
-  
-  const discovered = state.discoveredLocations ?? [];
+
+  const folded = foldLegacyDiscoveredLocations(state, (key) => matchHub(hubsForBibleId(state.campaignBibleId), key)?.name);
   const normalized = normalizeLocationName(locationNameOrId);
-  
+
   // Check if already discovered
-  if (isLocationDiscovered(state, locationNameOrId)) return state;
-  
+  if (isLocationDiscovered(folded, locationNameOrId)) return folded;
+
   // Determine canonical ID to store
   let canonicalId: string;
-  
+  let displayName: string | undefined;
+
   // Check settlement
-  const settlement = state.worldAtlas?.settlements?.find(
+  const settlement = folded.worldAtlas?.settlements?.find(
     (s) =>
       s.id === locationNameOrId ||
       s.name.toLowerCase() === normalized ||
@@ -80,26 +107,25 @@ export function discoverLocation(
   );
   if (settlement) {
     canonicalId = settlement.id;
+    displayName = settlement.name;
   } else {
     // Check place registry
-    const place = state.places?.find(
-      (p) =>
-        p.id === locationNameOrId ||
-        p.name.toLowerCase() === normalized ||
-        p.aliases?.some((a) => a.toLowerCase() === normalized)
-    );
+    const place = resolvePlace(folded.places, locationNameOrId);
+    const hub = matchHub(hubsForBibleId(folded.campaignBibleId), locationNameOrId);
     if (place) {
       canonicalId = place.id;
+      displayName = place.name;
+    } else if (hub) {
+      canonicalId = locationNameOrId;
+      displayName = hub.name;
     } else {
       // Use place ID generation for consistency
       canonicalId = placeIdFromName(locationNameOrId);
+      if (!/^place_/i.test(locationNameOrId)) displayName = locationNameOrId.trim();
     }
   }
-  
-  return {
-    ...state,
-    discoveredLocations: [...discovered, canonicalId],
-  };
+
+  return markPlaceKnown(folded, locationNameOrId, { key: canonicalId, displayName });
 }
 
 /**
@@ -124,9 +150,9 @@ export function detectAndDiscoverLocations(
   narrative: string
 ): GameState {
   if (!narrative?.trim()) return state;
-  
+
   let next = state;
-  
+
   // Check settlements from world atlas
   if (state.worldAtlas?.settlements?.length) {
     for (const settlement of state.worldAtlas.settlements) {
@@ -139,7 +165,7 @@ export function detectAndDiscoverLocations(
         next = discoverLocation(next, settlement.id);
         continue;
       }
-      
+
       // Check aliases
       if (settlement.aliases?.length) {
         for (const alias of settlement.aliases) {
@@ -155,10 +181,11 @@ export function detectAndDiscoverLocations(
       }
     }
   }
-  
+
   // Check place registry
   if (state.places?.length) {
     for (const place of state.places) {
+      if (place.knownOf && !place.discovered) continue;
       const namePattern = new RegExp(
         `\\b${escapeRegex(place.name)}\\b`,
         'i'
@@ -167,7 +194,7 @@ export function detectAndDiscoverLocations(
         next = discoverLocation(next, place.id);
         continue;
       }
-      
+
       // Check aliases
       if (place.aliases?.length) {
         for (const alias of place.aliases) {
@@ -183,7 +210,7 @@ export function detectAndDiscoverLocations(
       }
     }
   }
-  
+
   return next;
 }
 
@@ -194,7 +221,7 @@ export function getDiscoveredSettlements(
   state: GameState
 ): WorldAtlasSettlement[] {
   if (!state.worldAtlas?.settlements?.length) return [];
-  
+
   return state.worldAtlas.settlements.filter((s) =>
     isLocationDiscovered(state, s.id)
   );
@@ -208,22 +235,24 @@ export function filterDiscoveredFactions(
 ): typeof state.worldLedger.factionStandings {
   const factions = state.worldLedger?.factionStandings ?? [];
   if (!factions.length) return factions;
-  
+
+  const keys = [...discoveredPlaceKeys(state), ...(state.places ?? []).filter((p) => p.discovered).map((p) => p.name)];
+
   // For now, show all factions if they have notes (implies interaction)
   // This is a simple heuristic - could be refined based on faction-location mapping
   return factions.filter((f) => {
     // Always show factions with notes (player has interacted)
     if (f.notes?.trim()) return true;
-    
+
     // Check if faction name appears in discovered locations
     const factionKey = normalizeLocationName(f.name);
-    return state.discoveredLocations?.some((locId) => {
+    return keys.some((locId) => {
       const locKey = normalizeLocationName(locId);
       return (
         locKey.includes(factionKey) ||
         factionKey.includes(locKey)
       );
-    }) ?? false;
+    });
   });
 }
 

@@ -164,7 +164,6 @@ export function createInitialState(
       lastTurnSummaryTurn: 0,
     },
     statusReveal: 'minimal',
-    discoveredLocations: [],
     pendingTurn: null,
     stateTxLog: [],
     campaignContract: null,

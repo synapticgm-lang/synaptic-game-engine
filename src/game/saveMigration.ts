@@ -18,7 +18,8 @@ import { applyPresenceFacts, withMemoryPresentFlag } from './presentAuthority';
 import { repairCampaignStoryName } from './storySave';
 import { isRoadLabel } from './travelJourney';
 import { markTownsfolkSeeded } from './placeRegistry';
-import { withSourcePlaceKinds } from './outdoorHubs';
+import { hubsForBibleId, matchHub, withSourcePlaceKinds } from './outdoorHubs';
+import { foldLegacyDiscoveredLocations, markPlaceKnown } from './places';
 
 export type SaveRepairSeverity = 'cosmetic' | 'semantic';
 
@@ -156,14 +157,18 @@ export function repairSaveSchema(state: GameState): SaveRepairResult {
     note('hydrate empty worldLedger with factionStandings', 'cosmetic');
   }
 
-  // Pack 12 fog-of-war: ensure discoveredLocations exists
-  if (!Array.isArray(next.discoveredLocations)) {
+  // D-136: discovery lives on place records. An old save's discoveredLocations moves onto them.
+  const hadLegacyDiscovery = 'discoveredLocations' in next;
+  if (hadLegacyDiscovery) {
+    next = foldLegacyDiscoveredLocations(next, (key) => matchHub(hubsForBibleId(next.campaignBibleId), key)?.name);
+    note('discoveredLocations moved onto place records', 'cosmetic');
+  } else if (!(next.places ?? []).some((p) => p.discovered)) {
+    // Pack 12 fog-of-war: an old save with no discovery knows its starting location.
     const startingLocation = next.currentLocation?.trim();
-    next = {
-      ...next,
-      discoveredLocations: startingLocation ? [startingLocation] : [],
-    };
-    note('hydrate discoveredLocations with starting location', 'cosmetic');
+    if (startingLocation) {
+      next = markPlaceKnown(next, startingLocation);
+      note('starting location recorded as known on its place record', 'cosmetic');
+    }
   }
 
   const npcRecords = repairNpcRecords(next);

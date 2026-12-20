@@ -20,6 +20,7 @@ import { createHashRng, hashSeed, type Rng } from './seededRng';
 import { genderForPersonName, NAME_HONORIFIC, pickPersonName, type PersonGender } from './personNames';
 import { campaignCanonicalHubNames, campaignHubLabels } from './outdoorHubs';
 import { applyPresenceFacts } from './presentAuthority';
+import { bindOpeningPlaceDiscovery } from './places';
 import { offerRecordFromTypedData, writerFacingOpeningFact } from './openingEstablishment';
 
 /** A hook snapshot the instance mint can read without importing the hook-deck tree. */
@@ -498,7 +499,7 @@ export function attachOpeningInstance(
   for (const name of pinned) {
     if (!present.some((p) => p.toLowerCase() === name.toLowerCase())) present.push(name);
   }
-  return applyPresenceFacts(next, { present });
+  return applyPresenceFacts(bindOpeningPlaceDiscovery(next, instance.placeName), { present });
 }
 
 export function openingInstanceOf(state: GameState): OpeningInstance | undefined {

@@ -3942,7 +3942,6 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         pendingContentRewrite: null,
         previousSceneFacts: liveCurrent.sceneFacts,
         sceneFacts: committedFacts,
-        discoveredLocations: liveCurrent.discoveredLocations,
         campaignPremise: workingState.campaignPremise ?? liveCurrent.campaignPremise,
         campaignBibleId: workingState.campaignBibleId ?? liveCurrent.campaignBibleId,
         pendingTurn: null,

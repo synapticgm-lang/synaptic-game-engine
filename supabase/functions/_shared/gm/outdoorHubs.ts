@@ -10,7 +10,7 @@
 import type { CampaignBible } from './campaignBibleTypes.ts';
 import type { GameState, PlaceKind, PlaceRecord, Quest } from './types.ts';
 import { excludedPadFamilies } from './padUniverse.ts';
-import { dungeonRoomPlace, placeIdFromName, resolvePlace } from './places.ts';
+import { discoveredPlaceKeys, dungeonRoomPlace, placeIdFromName, resolvePlace } from './places.ts';
 import { isTripHere } from './travelJourney.ts';
 import { placeScale } from './placeAuthority.ts';
 import { placeKindForSettlement } from './worldMapAuthority.ts';
@@ -766,7 +766,7 @@ export function buildPlaceCard(state: GameState, placeName: string, fromLocation
   const backRaw = isTripHere(state, fromRaw) ? (state.journey?.from ?? lastVisited).replace(/\s+/g, ' ').trim() : fromRaw;
   // A way back is a mapped hub. An opening scene or a road label is not an exit of this place.
   const back = matchHub(hubs, backRaw)?.name ?? '';
-  const discovered = state.discoveredLocations ?? [];
+  const discovered = discoveredPlaceKeys(state);
   const early = (state.turn ?? 0) <= 5 && discovered.length <= 1;
   const known = (h: OutdoorHub): boolean =>
     early

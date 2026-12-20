@@ -17,6 +17,7 @@
  */
 import type { CirclingMemory, GameState, QuestObjective } from './types';
 import { hubsForBibleId, matchHub, outdoorHubTravelChoices, questTravelSite } from './outdoorHubs';
+import { discoveredPlaceKeys } from './places';
 import { isMetNpc, presentNpcRecords } from './npcRecords';
 import { engineAllowsCombat } from './beatContract';
 import { isRoadLabel, isTripHere } from './travelJourney';
@@ -139,7 +140,7 @@ export interface TurnProgress {
  * (talk / disposition / topics — not Director agenda/seat churn). A new chip label is not progress.
  */
 function placeDiscoverySignature(state: GameState): string {
-  const disc = [...(state.discoveredLocations ?? [])].map((x) => x.toLowerCase()).sort().join('|');
+  const disc = [...discoveredPlaceKeys(state)].map((x) => x.toLowerCase()).sort().join('|');
   const places = (state.places ?? [])
     .map((p) => `${(p.id ?? '').toLowerCase()}:${(p.name ?? '').toLowerCase()}`)
     .sort()

@@ -96,7 +96,7 @@ describe('Act-3 outdoor hubs', () => {
       activeEncounter: null,
       quests: [],
       places: [],
-      discoveredLocations: ['sp-hub-lowmarket', 'sp-hub-west-wall'],
+      ...({ discoveredLocations: ['sp-hub-lowmarket', 'sp-hub-west-wall'] } as { discoveredLocations: string[] }),
     };
     const choices = outdoorHubTravelChoices(state, 2);
     expect(choices.length).toBeGreaterThan(0);

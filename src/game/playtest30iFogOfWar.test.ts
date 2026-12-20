@@ -1,3 +1,4 @@
+import { discoveredPlaceKeys } from './places';
 /**
  * Pack 12 Fog-of-War Location Discovery Tests (2026-08-30i)
  * 
@@ -29,8 +30,8 @@ describe('Pack 12 Fog-of-War', () => {
       const seeded = seedStateFromCampaignBible(state, bible!);
       
       // Starting location should be discovered
-      expect(seeded.discoveredLocations).toBeDefined();
-      expect(seeded.discoveredLocations!.length).toBeGreaterThan(0);
+      expect(discoveredPlaceKeys(seeded)).toBeDefined();
+      expect(discoveredPlaceKeys(seeded)!.length).toBeGreaterThan(0);
       expect(isLocationDiscovered(seeded, seeded.currentLocation!)).toBe(true);
     });
 
@@ -50,11 +51,11 @@ describe('Pack 12 Fog-of-War', () => {
       expect(isLocationDiscovered(discovered, b!)).toBe(true);
       expect(isLocationDiscovered(discovered, c!)).toBe(true);
       expect(isLocationDiscovered(discovered, unseen!)).toBe(false);
-      expect(discovered.discoveredLocations).toEqual(
+      expect(discoveredPlaceKeys(discovered)).toEqual(
         expect.arrayContaining(['lowgate-town', 'orchard-terrace', 'wayfort'])
       );
-      expect(discovered.discoveredLocations).not.toContain('place_lowgate-town');
-      expect(discovered.discoveredLocations).not.toContain('ferry-crossing');
+      expect(discoveredPlaceKeys(discovered)).not.toContain('place_lowgate-town');
+      expect(discoveredPlaceKeys(discovered)).not.toContain('ferry-crossing');
     });
 
     it('a nearby word does not discover Lowgate', () => {
@@ -63,7 +64,7 @@ describe('Pack 12 Fog-of-War', () => {
       const withAtlas = seedWorldAtlas({ ...state, campaignBibleId: 'summoned-pact' }, bible!);
       const discovered = detectAndDiscoverLocations(withAtlas, 'You stand at the gate and look down the road.');
       expect(isLocationDiscovered(discovered, 'Lowgate')).toBe(false);
-      expect(discovered.discoveredLocations ?? []).not.toContain('lowgate-town');
+      expect(discoveredPlaceKeys(discovered) ?? []).not.toContain('lowgate-town');
     });
 
     it('a ward whose id is not its name is still discovered from the sentence', () => {
@@ -79,17 +80,17 @@ describe('Pack 12 Fog-of-War', () => {
       expect(isLocationDiscovered(discovered, b!)).toBe(true);
       expect(isLocationDiscovered(discovered, c!)).toBe(true);
       expect(isLocationDiscovered(discovered, unseen!)).toBe(false);
-      expect(discovered.discoveredLocations).toEqual(
+      expect(discoveredPlaceKeys(discovered)).toEqual(
         expect.arrayContaining(['saltmar-city', 'saltmar-upper', 'saltmar-middle'])
       );
-      expect(discovered.discoveredLocations).not.toContain('place_saltmar-city');
-      expect(discovered.discoveredLocations).not.toContain('saltmar-lower');
+      expect(discoveredPlaceKeys(discovered)).not.toContain('place_saltmar-city');
+      expect(discoveredPlaceKeys(discovered)).not.toContain('saltmar-lower');
 
       const cityOnly = detectAndDiscoverLocations(withAtlas, 'You are standing in Saltmar.');
       expect(isLocationDiscovered(cityOnly, 'Saltmar')).toBe(true);
       expect(isLocationDiscovered(cityOnly, 'Upper Ward')).toBe(false);
-      expect(cityOnly.discoveredLocations).toContain('saltmar-city');
-      expect(cityOnly.discoveredLocations).not.toContain('saltmar-upper');
+      expect(discoveredPlaceKeys(cityOnly)).toContain('saltmar-city');
+      expect(discoveredPlaceKeys(cityOnly)).not.toContain('saltmar-upper');
     });
 
     it('only shows discovered settlements from world atlas', () => {
@@ -142,7 +143,7 @@ describe('Pack 12 Fog-of-War', () => {
       const twice = discoverLocation(once, 'Lowmarket');
       
       // Should not duplicate
-      expect(twice.discoveredLocations?.filter(l => l.includes('lowmarket')).length).toBe(1);
+      expect(discoveredPlaceKeys(twice)?.filter(l => l.includes('lowmarket')).length).toBe(1);
     });
   });
 
@@ -157,8 +158,8 @@ describe('Pack 12 Fog-of-War', () => {
         openingEstablishment: { pending: [], answers: {}, complete: true },
         turn: 20,
       };
-      const few = { ...base, discoveredLocations: ['place_sevenfold-circle'] };
-      const more = { ...base, discoveredLocations: ['place_sevenfold-circle', 'place_lowmarket'] };
+      const few = { ...base, ...({ discoveredLocations: ['place_sevenfold-circle'] } as Partial<GameState>) };
+      const more = { ...base, ...({ discoveredLocations: ['place_sevenfold-circle', 'place_lowmarket'] } as Partial<GameState>) };
       const head = hubTravelTargets(base).slice(0, 4).map((n) => `Travel toward ${n}`);
       expect(head.length).toBeGreaterThan(0);
       expect(outdoorHubTravelChoices(few, 4)).toEqual(head);
@@ -183,7 +184,7 @@ describe('Pack 12 Fog-of-War', () => {
         ...createInitialState('Test', 'litrpg'),
         campaignBibleId: 'summoned-pact',
         currentLocation: 'Cathedral Close',
-        discoveredLocations: ['place_sevenfold-circle'],
+        ...({ discoveredLocations: ['place_sevenfold-circle'] } as Partial<GameState>),
         turn: 3, // Early game
         openingEstablishment: { pending: [], answers: {}, complete: true },
       };
@@ -213,7 +214,7 @@ describe('Pack 12 Fog-of-War', () => {
             { id: 'f3', name: 'Lowmarket Fences', standing: 'friendly', notes: 'Traded in Lowmarket' },
           ],
         },
-        discoveredLocations: ['place_valespire', 'place_lowmarket'],
+        ...({ discoveredLocations: ['place_valespire', 'place_lowmarket'] } as Partial<GameState>),
       };
       
       const visibleFactions = (state.worldLedger?.factionStandings ?? []).filter(f => {
@@ -221,7 +222,7 @@ describe('Pack 12 Fog-of-War', () => {
         if (f.notes?.trim()) return true;
         // Check if faction is from a discovered location
         const factionKey = f.name.toLowerCase();
-        return state.discoveredLocations?.some(locId => {
+        return discoveredPlaceKeys(state)?.some(locId => {
           const locKey = locId.toLowerCase();
           return locKey.includes(factionKey) || factionKey.includes(locKey);
         }) ?? false;
@@ -248,12 +249,12 @@ describe('Pack 12 Fog-of-War', () => {
       // In real code, saveMigration.ts handles this
       const migrated: GameState = {
         ...oldSave,
-        discoveredLocations: oldSave.currentLocation ? [oldSave.currentLocation] : [],
+        ...({ discoveredLocations: oldSave.currentLocation ? [oldSave.currentLocation] : [] } as Partial<GameState>),
       };
       
-      expect(migrated.discoveredLocations).toBeDefined();
-      expect(migrated.discoveredLocations!.length).toBeGreaterThan(0);
-      expect(migrated.discoveredLocations).toContain('Sevenfold Circle');
+      expect(discoveredPlaceKeys(migrated)).toBeDefined();
+      expect(discoveredPlaceKeys(migrated)!.length).toBeGreaterThan(0);
+      expect(discoveredPlaceKeys(migrated)).toContain('Sevenfold Circle');
     });
   });
 
@@ -264,8 +265,8 @@ describe('Pack 12 Fog-of-War', () => {
       const seeded = seedStateFromCampaignBible(state, bible!);
       
       // Opening should have discovered the starting location
-      expect(seeded.discoveredLocations).toBeDefined();
-      expect(seeded.discoveredLocations!.length).toBeGreaterThan(0);
+      expect(discoveredPlaceKeys(seeded)).toBeDefined();
+      expect(discoveredPlaceKeys(seeded)!.length).toBeGreaterThan(0);
       expect(isLocationDiscovered(seeded, seeded.currentLocation!)).toBe(true);
     });
   });

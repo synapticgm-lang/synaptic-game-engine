@@ -1,3 +1,4 @@
+import { discoveredPlaceKeys } from './places';
 /**
  * Seed 84 roots, replayed from the run's own picks
  * (runs/2026-10-11T07-49-04-384Z_summoned-pact_cold-system_s84) through the engine owners that move the
@@ -57,7 +58,7 @@ describe('s84 Root A — the exits receipt reads the travel chips\' targets', ()
     const { state } = replay([...T2_T5, ...T8_T13]);
     expect(state.currentLocation).toBe(SHRINE);
     expect(state.journey ?? null).toBeNull();
-    expect(state.discoveredLocations?.length ?? 0).toBeLessThanOrEqual(1);
+    expect(discoveredPlaceKeys(state)?.length ?? 0).toBeLessThanOrEqual(1);
 
     const prose = 'Jax looked over the shrine: a lichen-crusted saint, a dry offering bowl, the road running both ways.';
     const withBeat: GameState = {

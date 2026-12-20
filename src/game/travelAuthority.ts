@@ -3,7 +3,7 @@ import type { GameState, SceneFacts } from './types';
 import { isExplorableDungeon, isInteriorMap, placeScale, type PlaceScaleSource } from './placeAuthority';
 import { hubsForBibleId, matchHub } from './outdoorHubs';
 import { findSettlement } from './worldMapAuthority';
-import { dungeonRoomPlace, resolvePlace } from './places';
+import { discoveredPlaceNameForKey, dungeonRoomPlace, resolvePlace } from './places';
 export type CameraScale = 'outdoor' | 'indoor';
 export interface CameraLock {
   scale: CameraScale;
@@ -192,10 +192,8 @@ export function resolveNextLocation(
     const n = nodes[i]!;
     if (n.id.toLowerCase() === key || n.name.toLowerCase() === key) return n.name;
   }
-  const discovered = state.discoveredLocations ?? [];
-  for (let i = 0; i < discovered.length; i++) {
-    const d = (discovered[i] ?? '').trim();
-    if (d && d.toLowerCase() === key) return d;
-  }
+  // D-136: a discovered id resolves to its record's display name, never to the raw id.
+  const discovered = discoveredPlaceNameForKey(state, proposed);
+  if (discovered) return discovered;
   return current;
 }

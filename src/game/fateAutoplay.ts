@@ -109,6 +109,7 @@ import {
   authoredStartPage,
 } from './pyoaSpine';
 import { seedStoryPlaces } from './storyDataBoundary';
+import { keepKnownPlaces } from './places';
 import {
   seedOutdoorHubPlaces,
   hubsForBible,
@@ -733,14 +734,18 @@ export function buildNewGameState(opts: {
     choices: [],
     log: [],
     worldLedger: seedWorldLedgerFactions(emptyWorldLedger(), bible),
-    places: seedStoryPlaces(
-      seedWorldMapPlaces(
-        seedOutdoorHubPlaces([], bible, namedSeeded.worldAtlas),
-        namedSeeded.worldAtlas,
-        { seed: namedSeeded.seed, authoredQuestCount: (s) => hubLinkedQuestCount(bible, s) }
+    places: keepKnownPlaces(
+      namedSeeded.places,
+      seedStoryPlaces(
+        seedWorldMapPlaces(
+          seedOutdoorHubPlaces([], bible, namedSeeded.worldAtlas),
+          namedSeeded.worldAtlas,
+          { seed: namedSeeded.seed, authoredQuestCount: (s) => hubLinkedQuestCount(bible, s) }
+        ),
+        bible,
+        hubsForBible(bible).length > 0
       ),
-      bible,
-      hubsForBible(bible).length > 0
+      picked?.location || (coverAnswers as { where?: string }).where || bible.startingLocation || namedSeeded.currentLocation
     ),
     sandboxAwardKeys: [],
     mapFocusPlace: null,

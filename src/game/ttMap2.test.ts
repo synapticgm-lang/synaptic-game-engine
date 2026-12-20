@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { buildNewGameState, stampOpening } from './fateAutoplay';
 import { enumerateLegalEdges } from './graphChoices';
 import { hubTravelTargets } from './outdoorHubs';
-import { resolvePlace } from './places';
+import { discoveredPlaceKeys, resolvePlace } from './places';
 import {
   applyWriterNewPlaces,
   ensurePlaceOnMap,
@@ -37,7 +37,7 @@ describe('q50-MAP2 seed 19054 opening registers HERE and fills MOVE', () => {
       engineMode: 'litrpg',
     });
     const atlasBefore = state.worldAtlas?.settlements?.length ?? 0;
-    const discoveredBefore = [...(state.discoveredLocations ?? [])];
+    const discoveredBefore = [...(discoveredPlaceKeys(state) ?? [])];
     const opened = stampOpening(state);
     const here = (opened.currentLocation ?? '').trim();
     expect(here.length).toBeGreaterThan(3);
@@ -45,7 +45,7 @@ describe('q50-MAP2 seed 19054 opening registers HERE and fills MOVE', () => {
     expect(place, `place record for ${here}`).toBeTruthy();
     expect(placeExits(opened, here).length).toBeGreaterThan(0);
     expect(opened.worldAtlas?.settlements?.length ?? 0).toBe(atlasBefore);
-    expect(opened.discoveredLocations ?? []).toEqual(discoveredBefore);
+    expect(discoveredPlaceKeys(opened) ?? []).toEqual(discoveredBefore);
 
     const t2 = loadFix('mega19054-t2.json');
     const registered = ensurePlaceOnMap(

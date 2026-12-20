@@ -215,6 +215,7 @@ import { canSoftOffer, withUpdatedHookArc } from './hookArc';
 import { enrichQuests } from './questJournalEnrich';
 import { seedWorldLedgerFactions } from './factionStandings';
 import { seedStoryPlaces } from './storyDataBoundary';
+import { keepKnownPlaces } from './places';
 import {
   seedOutdoorHubPlaces,
   hubsForBible,
@@ -1985,14 +1986,18 @@ export function useGame() {
       pyoaBookPlay: authoredBoot?.pyoaBookPlay ?? namedSeeded.pyoaBookPlay,
       log: [],
       worldLedger: seedWorldLedgerFactions(emptyWorldLedger(), bible),
-      places: seedStoryPlaces(
-        seedWorldMapPlaces(
-          seedOutdoorHubPlaces([], bible, namedSeeded.worldAtlas),
-          namedSeeded.worldAtlas,
-          { seed: namedSeeded.seed, authoredQuestCount: (s) => hubLinkedQuestCount(bible, s) }
+      places: keepKnownPlaces(
+        namedSeeded.places,
+        seedStoryPlaces(
+          seedWorldMapPlaces(
+            seedOutdoorHubPlaces([], bible, namedSeeded.worldAtlas),
+            namedSeeded.worldAtlas,
+            { seed: namedSeeded.seed, authoredQuestCount: (s) => hubLinkedQuestCount(bible, s) }
+          ),
+          bible,
+          hubsForBible(bible).length > 0
         ),
-        bible,
-        hubsForBible(bible).length > 0
+        picked?.location || coverAnswers.where || bible?.startingLocation || namedSeeded.currentLocation
       ),
       sandboxAwardKeys: [],
       mapFocusPlace: null,

@@ -327,7 +327,7 @@ describe('Batch 02x — Lock A still closed', () => {
       turn: 4,
       log: [{ id: 'a', role: 'gm', content: 'You stand on the West Wall in the rain.', timestamp: 1, turn: 3 }],
       sceneFacts: { ...emptySceneFacts(4), present: ['Wall Sergeant'] },
-      discoveredLocations: ['sp-hub-lowmarket', 'sp-hub-west-wall'],
+      ...({ discoveredLocations: ['sp-hub-lowmarket', 'sp-hub-west-wall'] } as Partial<GameState>),
     });
     expect(excludedPadFamilies(state).has('travel')).toBe(false);
     const edges = enumerateLegalEdges(state);

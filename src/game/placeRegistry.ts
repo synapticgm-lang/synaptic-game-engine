@@ -12,7 +12,7 @@ import {
   type WriterClosedPlaceKind,
   type WriterPlaceKind,
 } from './types';
-import { dungeonRoomPlace, placeIdFromName, resolvePlace } from './places';
+import { dungeonRoomPlace, isKnownOnlyPlace, placeIdFromName, resolvePlace } from './places';
 import { hubTravelTargets, hubsForBibleId, matchHub } from './outdoorHubs';
 import { isJourneyUnderway, isRoadLabel, isTripHere } from './travelJourney';
 import { placeScale } from './placeAuthority';
@@ -74,7 +74,9 @@ export function canonicalPlaceKey(state: GameState, raw: string | null | undefin
 function townsfolkRecord(state: GameState, name: string | null | undefined): PlaceRecord | null {
   const raw = tidy(name);
   if (!raw) return null;
-  return resolvePlace(state.places, raw) ?? resolvePlace(state.places, canonicalPlaceKey(state, raw));
+  // D-136: a record that is only known of, and not visited, is not a mapped place for townsfolk (D-107).
+  const mapped = (state.places ?? []).filter((p) => !isKnownOnlyPlace(p));
+  return resolvePlace(mapped, raw) ?? resolvePlace(mapped, canonicalPlaceKey(state, raw));
 }
 
 /** True when the engine already placed townsfolk at this place's record (aliases share it). */
