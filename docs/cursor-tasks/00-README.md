@@ -383,3 +383,76 @@ Written 13 Dec 2026 by Synapticgm while drafting briefs 43, 42 and 102–105 (Jo
 
 - **P-1 (ordering; runs unless John objects).** Briefs 43 and 42 no longer wait for brief 40 (one writer packet), which is still unticked and gated. They do not edit the packet builders beyond repointing a reader; if the plan finds otherwise it STOPs. 43 runs before 42; 43 is also the prerequisite for brief 31 and the Quest Library.
 - **Not in these briefs (follow-ups):** a declined problem resurfacing once through another person or a notice (pack 10.3); chain flags, blocks and delay turns (in the spec, not in the v0.3 data); 43b (discoveredLocations onto PlaceRecord, which first needs a decision on ids with no place record: the nominal start, the road label and mentioned atlas settlements, see `43-plan.md` section 5; locationSheet vs PlaceRecord exits/props; personaMood onto the place row); 42b (castNpcIds, pinnedNpcNames, entityRegistry names, npcRoleRegistry, memorableMoments).
+
+
+### D-135 - No person limit: one people store, unlimited people and key moments (20 Dec 2026)
+
+Decided by John on 20 Dec 2026 (held-back item 1, "Go with your recommendations"; John: no person limit at all, the pipeline can have unlimited info saved and the AI calls on only what it needs). Brief 42 merges the second people store (`state.arcDirector.npcMemories` ledgers) into `state.npcMemories`, one row per NPC id, and removes the 80-person memory cap (`MAX_NPC_MEMORIES`) completely. Every person and every key moment stays saved; the AI retrieves only the people and moments it needs for the turn. Old saves migrate ledgers onto rows. This replaces brief 42's STOP on the cap rule.
+
+### D-136 - A place can be known of; it is properly on the map only once visited (20 Dec 2026)
+
+Decided by John on 20 Dec 2026 (held-back item 2). Brief 43b merges `discoveredLocations` into the single place store. A place may be recorded as "known of" (heard of, mentioned, offered) before the player goes there; it is properly on the map only once the player has visited it. Raw internal ids (for example `place_...`) are never shown to the player or written by the writer.
+
+### D-137 - Doors and exits are offered only when near and known (20 Dec 2026)
+
+Decided by John on 20 Dec 2026 (held-back item 3). An exit or door is offered as an option only when the player is near it and knows it is there, so hidden doors stay hidden until found or known about. The 4/4/3 option counts stay, and typed travel to a named exit stays (D-113).
+
+### D-138 - Someone speaking through a door or a communication device counts as present (20 Dec 2026)
+
+Decided by John on 20 Dec 2026 (held-back item 4). The steward behind the shut door in the cursed-keep opening counts as present, and so does anyone speaking through a door, a comm device or any other means of communication.
+
+### D-139 - The opening pact prompt only while in the starting area (20 Dec 2026)
+
+Decided by John on 20 Dec 2026 (held-back item 5, option B). While the LitRPG opening pact is undecided, the writer-facing opening rite line ("Will you sign the pact?") is given only while the player is still in the starting area, not on road or later place turns. The Sign/Refuse pact buttons missing on the test opening are diagnosed and fixed at the root, so the offer the writer is told to end on is one the pad shows. The rite stays pending until the player decides.
+
+### D-140 - Tabletop mode follows standard tabletop RPG rules (20 Dec 2026)
+
+Standing rule from John on 20 Dec 2026: for anything in SynapticGM tabletop mode, consult and follow standard tabletop RPG rules (SRD 5.2) rather than guessing or asking him.
+
+### D-141 - Tabletop recruiting follows the hireling and sidekick rules (20 Dec 2026)
+
+Decided by John on 20 Dec 2026 (held-back item 6, answered by D-140). Tabletop mode allows recruiting under standard tabletop RPG rules: hirelings hired for daily coin (unskilled or skilled), and companions or sidekicks won over in play who travel with the player. Road "Search the area" stays and keeps tagging finds to the trip.
+
+### D-142 - Tabletop light follows the bright, dim and darkness rules (20 Dec 2026)
+
+Decided by John on 20 Dec 2026 (held-back item 9, brief 109 light slice). Only dark areas count as dark. Bright light (daylight, lit streets, an active torch or lantern): normal sight. Dim light (twilight, moonlight, shadowed places): disadvantage on sight-based Perception. Darkness (unlit dungeons or rooms, moonless night with no light): sight-only checks are effectively blind unless the character has darkvision (darkness counts as dim light) or a light source. A lit street or other lit map is never treated as an unlit dungeon.
+
+### D-143 - Each LitRPG opening quest step completes only on a matching action (20 Dec 2026)
+
+Decided by John on 20 Dec 2026 (held-back item 7, option B). Each step of the LitRPG opening quest (for example "Get your bearings", "Read what the panel shows", "Stand alone") completes only on an action that actually matches that step, not all steps on one "Search area" turn.
+
+### D-144 - Quest gold by level, chain bonuses paid, standing to person, place or guild (20 Dec 2026)
+
+Decided by John on 20 Dec 2026 (held-back item 8). Standing rewards can apply to the giver, the town or location, or a guild or faction. Quest completion gold is built and scaled by level, and the approved D-103 chain bonuses are paid on it (+10/20/30% gold; +1 standing for chains of 4-5), using the existing research and notes. The level-band filter stays off until a player-level-to-band mapping exists.
+
+### D-145 - Gatebreak Ward uses the modern Grid Metro map (20 Dec 2026)
+
+Decided by John on 20 Dec 2026 (held-back item 10, recommendation A; data change approved by John). The modern story `gatebreak-ward` is pinned to the modern Grid Metro outline (`worldOutlineId: 'grid-metro'`), under D-116.
+
+### D-146 - Place kinds in one table per story, atlas shores and landmarks, shattered-coast hubs (20 Dec 2026)
+
+Decided by John on 20 Dec 2026 (held-back item 11, recommendation A; data change approved by John). Story place kinds live in one clean per-story table (name to kind) that the story-place registration reads; each atlas shore and landmark settlement gets a kind; the shattered-coast hubs Stonevein Quarry (ruin) and Salt-Stained Keep (dungeon site) get their kinds. Kinds come from each place's own source data (D-110, D-114); only the kind data John approved changes, no story text.
+
+### D-147 - Place records carry ground or landscape data (20 Dec 2026)
+
+Decided by John on 20 Dec 2026 (held-back item 12, recommendation A). Place records get ground/landscape data as the root fix for roads being described as "the back streets".
+
+### D-148 - Self-hosted fonts through free @fontsource packages (20 Dec 2026)
+
+Decided by John on 20 Dec 2026 (held-back item 13, recommendation A). UI-2: install the free `@fontsource` / `@fontsource-variable` packages (OFL licence) so the game's fonts are served from the game itself, not from Google at start-up.
+
+### D-149 - pixelmatch for automatic UI screenshot comparison (20 Dec 2026)
+
+Decided by John on 20 Dec 2026 (held-back item 14, recommendation A). Install the free `pixelmatch` package (with a PNG reader if needed) for automatic UI screenshot comparison in tests.
+
+### D-150 - Playfair is removed from the theme list (20 Dec 2026)
+
+Decided by John on 20 Dec 2026 (held-back item 15, recommendation B). Playfair is removed from the theme catalog and font lists to match the existing test that expects it not to be used.
+
+### D-151 - Cold Registrar Window is wired up as a System window style (20 Dec 2026)
+
+Decided by John on 20 Dec 2026 (held-back item 16, recommendation A). The shop item Cold Registrar Window (and the bundles that include it) applies as a System window style when equipped. Shop ids and prices are unchanged.
+
+### D-152 - UI-8 small test image batch for John; UI-11 free icons (20 Dec 2026)
+
+Decided by John on 20 Dec 2026 (held-back item 17, recommendation A). Generate a small test batch of theme images for the first five themes (Integration Blue, Cyborg Chassis, Parchment Ledger, Dwarf Forgehall, Angelic Radiance) and save it in a clear folder for John to inspect. The full UI-8 rollout waits for John's approval of the test set. UI-11: free icons from game-icons.net (with the credit line) and lucide.
