@@ -228,7 +228,8 @@ export function companionFixture(opts: CompanionFixtureOpts = {}): {
       turn: turn + 10,
       arcDirector: {
         ...(state.arcDirector ?? {}),
-        npcMemories: [ledger],
+        // Old save shape: the ledger lived on arcDirector before brief 42 (D-135).
+        ...({ npcMemories: [ledger] } as object),
       },
     };
   }

@@ -122,8 +122,9 @@ describe('28q loose ends wired back in', () => {
     const out = shareTreatmentWithWitnesses(state, before, after);
     const dain = out.npcMemories.find((m) => m.npcName === 'Dain');
     expect(dain?.facts.some((f) => /Saw you treat Mira kindly/.test(f))).toBe(true);
-    const round = JSON.parse(JSON.stringify(out.ledgers ?? []));
+    const round = JSON.parse(JSON.stringify(out.npcMemories));
     expect(Array.isArray(round)).toBe(true);
+    expect(out.npcMemories.find((m) => m.npcName === 'Mira')?.keyMoments?.some((k) => k.category === 'relationship_change')).toBe(true);
   });
 
   it('seeded dungeon: chip, open, then pick up — code-owned loot', () => {

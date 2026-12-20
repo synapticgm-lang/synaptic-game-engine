@@ -105,10 +105,10 @@ describe('WS-2 Wave B: Memory Ledger', () => {
       const moment = createKeyMoment('aldous', 'first_meet', {}, state);
       const next = appendKeyMoment('aldous', moment, state);
       
-      const ledger = next.arcDirector?.npcMemories?.find(m => m.npcId === 'aldous');
+      const ledger = next.npcMemories?.find(m => m.npcId === 'aldous');
       expect(ledger).toBeDefined();
       expect(ledger?.keyMoments).toHaveLength(1);
-      expect(ledger?.keyMoments[0].id).toBe(moment.id);
+      expect(ledger?.keyMoments?.[0].id).toBe(moment.id);
     });
     
     it('appends to existing ledger', () => {
@@ -120,9 +120,9 @@ describe('WS-2 Wave B: Memory Ledger', () => {
       const moment2 = createKeyMoment('aldous', 'deal', { summary: 'Trade agreed' }, next);
       next = appendKeyMoment('aldous', moment2, next);
       
-      const ledger = next.arcDirector?.npcMemories?.find(m => m.npcId === 'aldous');
+      const ledger = next.npcMemories?.find(m => m.npcId === 'aldous');
       expect(ledger?.keyMoments).toHaveLength(2);
-      expect(ledger?.keyMoments[1].category).toBe('deal');
+      expect(ledger?.keyMoments?.[1].category).toBe('deal');
     });
     
     it('deduplicates moments within time window', () => {
@@ -135,11 +135,11 @@ describe('WS-2 Wave B: Memory Ledger', () => {
       const moment2 = createKeyMoment('aldous', 'first_meet', {}, { ...next, turn: 7 });
       next = appendKeyMoment('aldous', moment2, next);
       
-      const ledger = next.arcDirector?.npcMemories?.find(m => m.npcId === 'aldous');
+      const ledger = next.npcMemories?.find(m => m.npcId === 'aldous');
       expect(ledger?.keyMoments).toHaveLength(1); // Deduplicated
     });
     
-    it('caps ledger at 100 moments', () => {
+    it('keeps every key moment past 100 (D-135: no key moment is trimmed)', () => {
       const state: GameState = { turn: 0 } as GameState;
       let next = state;
       
@@ -149,13 +149,13 @@ describe('WS-2 Wave B: Memory Ledger', () => {
           'prolific-npc',
           i % 2 === 0 ? 'witness' : 'deal',
           { index: i },
-          { ...next, turn: i }
+          { ...next, turn: i * 6 }
         );
-        next = appendKeyMoment('prolific-npc', moment, next);
+        next = appendKeyMoment('prolific-npc', moment, { ...next, turn: i * 6 });
       }
       
-      const ledger = next.arcDirector?.npcMemories?.find(m => m.npcId === 'prolific-npc');
-      expect(ledger?.keyMoments.length).toBeLessThanOrEqual(100);
+      const ledger = next.npcMemories?.find(m => m.npcId === 'prolific-npc');
+      expect(ledger?.keyMoments?.length).toBe(105);
     });
   });
   
@@ -169,9 +169,9 @@ describe('WS-2 Wave B: Memory Ledger', () => {
       
       const next = recordFirstMeet('aldous', state, { greeting: 'Welcome' });
       
-      const ledger = next.arcDirector?.npcMemories?.find(m => m.npcId === 'aldous');
-      expect(ledger?.keyMoments[0].category).toBe('first_meet');
-      expect(ledger?.keyMoments[0].retention).toBe('permanent');
+      const ledger = next.npcMemories?.find(m => m.npcId === 'aldous');
+      expect(ledger?.keyMoments?.[0].category).toBe('first_meet');
+      expect(ledger?.keyMoments?.[0].retention).toBe('permanent');
       expect(hasKeyMoment('aldous', 'first_meet', next)).toBe(true);
     });
     
@@ -181,7 +181,7 @@ describe('WS-2 Wave B: Memory Ledger', () => {
       let next = recordFirstMeet('aldous', state);
       next = recordFirstMeet('aldous', next); // Try again
       
-      const ledger = next.arcDirector?.npcMemories?.find(m => m.npcId === 'aldous');
+      const ledger = next.npcMemories?.find(m => m.npcId === 'aldous');
       expect(ledger?.keyMoments).toHaveLength(1);
     });
     
@@ -421,7 +421,7 @@ describe('WS-2 Wave B: Memory Ledger', () => {
   // ============================================================================
   
   describe('Memory cleanup by retention', () => {
-    it('expires scene memories after 10 turns', () => {
+    it('keeps scene memories after 10 turns (D-135: every key moment stays saved)', () => {
       const state: GameState = { turn: 5 } as GameState;
       
       const moment = createKeyMoment(
@@ -437,8 +437,8 @@ describe('WS-2 Wave B: Memory Ledger', () => {
       next = { ...next, turn: 16 };
       next = cleanupOldMemories(next);
       
-      const ledger = next.arcDirector?.npcMemories?.find(m => m.npcId === 'npc');
-      expect(ledger?.keyMoments).toHaveLength(0);
+      const ledger = next.npcMemories?.find(m => m.npcId === 'npc');
+      expect(ledger?.keyMoments).toHaveLength(1);
     });
     
     it('keeps permanent memories indefinitely', () => {
@@ -453,7 +453,7 @@ describe('WS-2 Wave B: Memory Ledger', () => {
       expect(hasKeyMoment('aldous', 'first_meet', next)).toBe(true);
     });
     
-    it('expires arc memories after 50 turns', () => {
+    it('keeps arc memories after 50 turns (D-135: every key moment stays saved)', () => {
       const state: GameState = { turn: 10 } as GameState;
       
       let next = recordDeal('trader', 'Trade agreement', state);
@@ -462,8 +462,8 @@ describe('WS-2 Wave B: Memory Ledger', () => {
       next = { ...next, turn: 61 };
       next = cleanupOldMemories(next);
       
-      const ledger = next.arcDirector?.npcMemories?.find(m => m.npcId === 'trader');
-      expect(ledger?.keyMoments).toHaveLength(0);
+      const ledger = next.npcMemories?.find(m => m.npcId === 'trader');
+      expect(ledger?.keyMoments).toHaveLength(1);
     });
   });
   

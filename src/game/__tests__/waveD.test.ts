@@ -148,12 +148,16 @@ describe('Eval Harness - WS-2 (NPC Lifecycle)', () => {
   
   it('G2: detects duplicate NPC reveals', () => {
     const mockState: any = {
-      npcMemoryLedger: {
-        'npc-1': [
-          { type: 'introduction', turn: 5 },
-          { type: 'introduction', turn: 15 } // Duplicate!
-        ]
-      }
+      npcMemories: [
+        {
+          npcId: 'npc-1',
+          npcName: 'npc-1',
+          keyMoments: [
+            { id: 'i1', npcId: 'npc-1', category: 'first_meet', turn: 5, data: {} },
+            { id: 'i2', npcId: 'npc-1', category: 'first_meet', turn: 15, data: {} } // Duplicate!
+          ]
+        }
+      ]
     };
     
     const result = evalNpcDuplicateReveals(mockState);

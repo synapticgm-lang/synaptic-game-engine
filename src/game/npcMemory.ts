@@ -19,8 +19,6 @@ import {
 } from './presentAuthority';
 
 const MAX_FACTS_PER_NPC = 10;
-const MAX_NPC_MEMORIES = 80;
-
 /** Merchant offer is today's shelf, not a fixed list (OPT3-1). */
 export const MERCHANT_OFFER_STOCK = shelfOfferLine();
 
@@ -250,8 +248,7 @@ export function mergeNpcMemoriesFromTurn(
   }
 
   const result = Array.from(map.values())
-    .sort((a, b) => b.lastSeenTurn - a.lastSeenTurn)
-    .slice(0, MAX_NPC_MEMORIES);
+    .sort((a, b) => b.lastSeenTurn - a.lastSeenTurn);
   return syncNpcPresence(result, state);
 }
 
@@ -369,8 +366,7 @@ export function recordNpcTreatmentFromAction(
   existing.lastSeenTurn = turn;
   map.set(key, existing);
   return Array.from(map.values())
-    .sort((a, b) => b.lastSeenTurn - a.lastSeenTurn)
-    .slice(0, MAX_NPC_MEMORIES);
+    .sort((a, b) => b.lastSeenTurn - a.lastSeenTurn);
 }
 
 /**
@@ -538,6 +534,7 @@ export function upsertHarvestedNpcMemory(
           ? {
               ...n,
               met: true,
+              memoryOnly: undefined,
               meetCount: 0,
               seenVisit: visit,
               lastSeenTurn: turn,
@@ -559,6 +556,7 @@ export function upsertHarvestedNpcMemory(
         ? {
             ...n,
             met: true,
+            memoryOnly: undefined,
             meetCount,
             seenVisit: visit ?? n.seenVisit,
             lastSeenTurn: turn,
@@ -716,7 +714,7 @@ export function seedBibleNpcRoster(state: GameState, bible: CampaignBible | unde
     }
     next[j + 1] = cur;
   }
-  return { ...state, npcMemories: next.slice(0, MAX_NPC_MEMORIES) };
+  return { ...state, npcMemories: next };
 }
 
 function roleHay(memory: NpcMemory): string {

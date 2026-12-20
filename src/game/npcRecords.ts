@@ -119,7 +119,7 @@ export function recordsForEntries(state: GameState, entries: string[]): NpcMemor
   for (const entry of entries) {
     for (const part of splitCompoundCastEntry(entry, state)) {
       const m = resolveNpcRecord(state, part);
-      if (!m || seen.has(m.npcId)) continue;
+      if (!m || seen.has(m.npcId) || m.memoryOnly) continue;
       seen.add(m.npcId);
       out.push(m);
     }
@@ -162,6 +162,8 @@ export function presentNpcRecords(state: GameState): NpcMemory[] {
     // T10AQ — UNDERWAY_HERE is one shared stamp for every road. Historical meets (Merrit / thugs)
     // must not resurrect on a quiet stretch; live meetings join via journey.encounter below.
     if (onRoad) continue;
+    // Brief 42 (D-135): a row that only holds key moments from the old ledger is not a present person.
+    if (m.memoryOnly) continue;
     if (m.location && samePlace(m.location, state.currentLocation)) push(m);
     else if (!m.location && hereSlug && m.npcId.startsWith(`writer:${hereSlug}:`)) push({ ...m, location: state.currentLocation });
   }

@@ -31,6 +31,7 @@
  * - R4: Theater branching (PYOA branch commits)
  */
 import type { GameState } from './types';
+import { findPersonRow, normalizeLedgerEntry, peopleWithLegacyLedgers } from './npcMemoryLedger';
 // Stub implementations for missing functions
 function getNpcTurnoverAction(lifecycle: any, state: GameState): string {
   if (lifecycle.phase === 'debt_satisfied') return 'exit';
@@ -38,10 +39,10 @@ function getNpcTurnoverAction(lifecycle: any, state: GameState): string {
   return 'remain';
 }
 function retrieveMemoriesForNpc(state: GameState, npcId: string, options: any): any[] {
-  const ledger = (state as any).npcMemoryLedger || {};
-  const memories = ledger[npcId] || [];
-  return memories.filter((m: any) => 
-    !options.includeTypes || options.includeTypes.includes(m.type)
+  const row = findPersonRow(peopleWithLegacyLedgers(state), npcId);
+  const memories = row && (row.keyMoments || row.memories) ? normalizeLedgerEntry(row).memories : [];
+  return memories.filter((m) =>
+    !options.includeTypes || options.includeTypes.includes(m.category)
   ).slice(0, options.maxCount);
 }
 function checkDensityViolations(state: GameState): any[] {
@@ -104,9 +105,10 @@ export function evalNpcDuplicateReveals(state: GameState): EvalResult {
   const revealedNpcs = new Set<string>();
   const duplicates: string[] = [];
   // Scan memory ledger for duplicate reveals
-  const memoryLedger = (state as any).npcMemoryLedger || {};
-  for (const [npcId, memories] of Object.entries(memoryLedger)) {
-    const introEvents = (memories as any[]).filter(m => m.type === 'introduction');
+  for (const row of peopleWithLegacyLedgers(state)) {
+    const npcId = row.npcId;
+    const memories = row.keyMoments || row.memories ? normalizeLedgerEntry(row).memories : [];
+    const introEvents = memories.filter(m => m.category === 'first_meet');
     if (introEvents.length > 1) {
       duplicates.push(npcId);
     }

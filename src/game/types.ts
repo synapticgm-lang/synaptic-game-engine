@@ -2203,6 +2203,49 @@ export interface NpcHeirloom {
   settlementId: string;
 }
 
+/** NPC key moment (memory event). Brief 42 (D-135) stores these on the person's NpcMemory row. */
+export interface NpcKeyMoment {
+  /** Event ID */
+  id: string;
+
+  /** NPC actor */
+  npcId: string;
+
+  /** Event category */
+  category: 'first_meet' | 'quest_disposition' | 'betrayal' | 'deal' | 'favor' |
+            'revelation' | 'role_change' | 'death' | 'relationship_change' |
+            'faction_broadcast' | 'gossip' | 'public_announcement' | 'rescue' | 'witness';
+
+  /** Turn committed */
+  turn: number;
+
+  /** Event data */
+  data: Record<string, unknown>;
+
+  /** Provenance */
+  provenance: 'direct' | 'witnessed' | 'trusted_source' | 'public' | 'faction';
+
+  /** Visibility scope */
+  visibility: 'private' | 'witnessed' | 'faction' | 'hub' | 'public';
+
+  /** Retention policy */
+  retention: 'permanent' | 'campaign' | 'arc' | 'scene';
+}
+
+/** Brief 42 (D-135) — a key moment in the shape retrieval reads. */
+export interface KeyMoment {
+  id: string;
+  npcId?: string;
+  actorId: string;
+  turn: number;
+  category: string;
+  summary?: string;
+  fact?: string;
+  retention?: string;
+  topicId?: string;
+  factionId?: string;
+}
+
 export interface NpcMemory {
   npcId: string;
   npcName: string;
@@ -2287,6 +2330,19 @@ export interface NpcMemory {
   cue?: QuestCue;
   /** Brief 103 — visits this person already rolled an unprompted offer / a talk cue on, and problem tags already raised. */
   offerRolls?: { ambient?: string; talk?: string; raised?: string[] };
+  /** Brief 42 (D-135) — key moments this person holds, moved here from the arcDirector ledger. Never trimmed. */
+  keyMoments?: NpcKeyMoment[];
+  /** Brief 42 (D-135) — the same moments in the retrieval shape. */
+  memories?: KeyMoment[];
+  /** Brief 42 (D-135) — turn the key moments last changed. */
+  lastUpdated?: number;
+  /** Brief 42 (D-135) — keys that stop the same key moment being stored twice. */
+  dedupeKeys?: string[];
+  /**
+   * Brief 42 (D-135) — this row exists only to hold key moments from the old ledger.
+   * It is not a person the player has met, and it is never present on its own.
+   */
+  memoryOnly?: boolean;
 }
 /**
  * Brief 103 — an unprompted offer (ambient) or a problem raised in conversation (talk), bound to real places.

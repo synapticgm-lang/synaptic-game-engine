@@ -31,7 +31,8 @@ function otherShapeState(): GameState {
   };
   state.arcDirector = {
     ...(state.arcDirector ?? {}),
-    npcMemories: [
+    // Old save: the ledger lived on arcDirector before brief 42 (D-135).
+    ...({ npcMemories: [
       {
         npcId: 'Sera Quill',
         npcName: 'Sera Quill',
@@ -39,7 +40,7 @@ function otherShapeState(): GameState {
         facts: [],
         lastSeenTurn: 3,
       } as never,
-    ],
+    ] } as object),
   };
   return state;
 }
@@ -49,11 +50,12 @@ describe('q63-MEMGROUND', () => {
     const state = otherShapeState();
     expect(() => applyGovernanceToProse(state, 'Sera Quill keeps the gate.', 'Talk to Sera Quill')).not.toThrow();
     const loaded = applySaveRepair(state).state;
-    const entry = loaded.arcDirector?.npcMemories?.[0];
+    const entry = loaded.npcMemories?.find((m) => m.npcId === 'Sera Quill');
     expect(Array.isArray(entry?.memories)).toBe(true);
     expect(Array.isArray(entry?.keyMoments)).toBe(true);
     expect(entry?.npcId).toBe('Sera Quill');
-    const again = applySaveRepair(loaded).state.arcDirector?.npcMemories?.[0];
+    expect((loaded.arcDirector as { npcMemories?: unknown } | undefined)?.npcMemories).toBeUndefined();
+    const again = applySaveRepair(loaded).state.npcMemories?.find((m) => m.npcId === 'Sera Quill');
     expect(again?.memories).toEqual(entry?.memories);
     expect(again?.keyMoments).toEqual(entry?.keyMoments);
   });

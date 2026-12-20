@@ -1,7 +1,7 @@
 
 
 import type { GameState } from './types';
-import { normalizeLedgerEntry, type NpcMemoryLedger, type KeyMoment } from './npcMemoryLedger';
+import { normalizeLedgerEntry, findPersonRow, peopleWithLegacyLedgers, type NpcMemoryLedger, type KeyMoment } from './npcMemoryLedger';
 
 export interface MemoryRelevanceScore {
   memoryId: string;
@@ -274,7 +274,8 @@ export function buildNpcPacket(
   mandatoryEvidenceIds: string[];
   forbiddenEventIds: string[];
 } {
-  const ledger = gs.arcDirector?.npcMemories?.find(m => m.npcId === npcId);
+  const row = findPersonRow(peopleWithLegacyLedgers(gs), npcId);
+  const ledger = row && (row.keyMoments || row.memories) ? row : undefined;
   
   if (!ledger) {
     return {
@@ -290,7 +291,7 @@ export function buildNpcPacket(
   const lifecycle = gs.arcDirector?.npcLifecycles?.find(l => l.npcId === npcId);
   
   // Select memories
-  const selection = selectMemoriesForPacket(ledger, {
+  const selection = selectMemoriesForPacket(normalizeLedgerEntry(ledger), {
     currentNpc: npcId,
     currentTurn: gs.turn,
     maxMemories: context.includeFullMemories ? 10 : 5
@@ -323,18 +324,19 @@ export function buildNpcPacket(
 
 /**
  * M7 / prep08 — retrieve remembered moments for a companion (or any NPC) by display name.
- * Same path for companions and townsfolk: arcDirector ledger, else NpcMemory.said[].
+ * Same path for companions and townsfolk: key moments on the person's row, else NpcMemory.said[].
  */
 export function retrieveNpcMemories(state: GameState, name: string): KeyMoment[] {
   const key = (name ?? '').trim().toLowerCase();
   if (!key) return [];
-  const social = (state.npcMemories ?? []).find(
+  const rows = peopleWithLegacyLedgers(state);
+  const social = rows.find(
     (m) => m.npcName.toLowerCase() === key || (m.aliases ?? []).some((a) => a.toLowerCase() === key),
   );
   const ledgerRaw =
-    (state.arcDirector?.npcMemories ?? []).find((row: { npcId?: string }) => {
+    rows.find((row) => {
       const id = (row.npcId ?? '').toLowerCase();
-      return id === key || id === (social?.npcId ?? '').toLowerCase() || id.includes(key);
+      return (row.keyMoments || row.memories) && (id === key || id === (social?.npcId ?? '').toLowerCase() || id.includes(key) || row === social);
     }) ?? null;
   if (ledgerRaw) {
     const ledger = normalizeLedgerEntry(ledgerRaw);

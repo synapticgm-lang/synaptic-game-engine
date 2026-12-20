@@ -12,7 +12,7 @@ import { resolveActiveCampaignBible } from './campaignSeed';
 import { healAnsweredCovers, resolveOpeningHookPick } from './openingEstablishment';
 import { fitKitToHousing } from './defaults';
 import { withMotiveLines } from './npcSheet';
-import { normalizeLedgerEntry } from './npcMemoryLedger';
+import { foldLegacyLedgers } from './npcMemoryLedger';
 import { setPlayPhase } from './playPhase';
 import { applyPresenceFacts, withMemoryPresentFlag } from './presentAuthority';
 import { repairCampaignStoryName } from './storySave';
@@ -290,25 +290,14 @@ export function applySaveRepair(state: GameState): SaveRepairResult {
         : result.severity,
     };
   }
-  const arcList = result.state.arcDirector?.npcMemories;
-  if (arcList && arcList.length) {
-    const nextLedgers = [];
-    let ledgersChanged = false;
-    for (const entry of arcList) {
-      nextLedgers.push(normalizeLedgerEntry(entry));
-      if (!Array.isArray(entry.memories) || !Array.isArray(entry.keyMoments)) ledgersChanged = true;
-    }
-    if (ledgersChanged) {
-      result = {
-        ...result,
-        dirty: true,
-        state: {
-          ...result.state,
-          arcDirector: { ...result.state.arcDirector, npcMemories: nextLedgers },
-        },
-        notes: [...result.notes, 'arcDirector npcMemories normalised to one ledger shape'],
-      };
-    }
+  // Brief 42 (D-135): the old arcDirector key-moment ledger moves onto the person rows in state.npcMemories.
+  if (result.state.arcDirector && 'npcMemories' in result.state.arcDirector) {
+    result = {
+      ...result,
+      dirty: true,
+      state: foldLegacyLedgers(result.state),
+      notes: [...result.notes, 'arcDirector npcMemories moved onto the person rows in npcMemories'],
+    };
   }
   if (result.dirty) {
     debugLogger.record('STATE_UPDATE', 'Save schema repaired', {

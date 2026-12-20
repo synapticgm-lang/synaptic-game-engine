@@ -119,34 +119,10 @@ export interface NpcTurnoverReceipt extends BaseReceipt {
 
 /**
  * NPC key moment (memory event)
+ * Brief 42 (D-135): the key moment shape lives in types.ts, beside the person row that stores it.
  */
-export interface NpcKeyMoment {
-  /** Event ID */
-  id: string;
-  
-  /** NPC actor */
-  npcId: string;
-  
-  /** Event category */
-  category: 'first_meet' | 'quest_disposition' | 'betrayal' | 'deal' | 'favor' | 
-            'revelation' | 'role_change' | 'death' | 'relationship_change' | 
-            'faction_broadcast' | 'gossip' | 'public_announcement' | 'rescue' | 'witness';
-  
-  /** Turn committed */
-  turn: number;
-  
-  /** Event data */
-  data: Record<string, unknown>;
-  
-  /** Provenance */
-  provenance: 'direct' | 'witnessed' | 'trusted_source' | 'public' | 'faction';
-  
-  /** Visibility scope */
-  visibility: 'private' | 'witnessed' | 'faction' | 'hub' | 'public';
-  
-  /** Retention policy */
-  retention: 'permanent' | 'campaign' | 'arc' | 'scene';
-}
+import type { NpcKeyMoment } from '../types';
+export type { NpcKeyMoment };
 
 // WS-4: ENCOUNTER BIBLE RECEIPTS
 

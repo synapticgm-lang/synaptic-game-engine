@@ -55,8 +55,8 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
       const next = propagateKnowledge(moment, state);
       
       // All present NPCs should have witness moments
-      const oskarMoments = next.arcDirector?.npcMemories?.find(m => m.npcId === 'oskar')?.keyMoments ?? [];
-      const traderMoments = next.arcDirector?.npcMemories?.find(m => m.npcId === 'trader')?.keyMoments ?? [];
+      const oskarMoments = next.npcMemories?.find(m => m.npcId === 'oskar')?.keyMoments ?? [];
+      const traderMoments = next.npcMemories?.find(m => m.npcId === 'trader')?.keyMoments ?? [];
       
       expect(oskarMoments.some(m => m.category === 'witness')).toBe(true);
       expect(traderMoments.some(m => m.category === 'witness')).toBe(true);
@@ -87,7 +87,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
       
       const next = propagateKnowledge(moment, state);
       
-      const envoy1Moments = next.arcDirector?.npcMemories?.find(m => m.npcId === 'envoy1')?.keyMoments ?? [];
+      const envoy1Moments = next.npcMemories?.find(m => m.npcId === 'envoy1')?.keyMoments ?? [];
       expect(envoy1Moments.some(m => m.category === 'faction_change')).toBe(true);
     });
     
@@ -113,7 +113,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
       
       const next = propagateKnowledge(moment, state);
       
-      const merchant1Moments = next.arcDirector?.npcMemories?.find(m => m.npcId === 'merchant1')?.keyMoments ?? [];
+      const merchant1Moments = next.npcMemories?.find(m => m.npcId === 'merchant1')?.keyMoments ?? [];
       expect(merchant1Moments.some(m => m.category === 'witness')).toBe(true);
     });
   });
@@ -241,7 +241,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
       next = updateRelationship('aldous', 'oskar', 'trust', 25, next, { threshold: 50 });
       
       // Crossed threshold from 30 to 55
-      const moments = next.arcDirector?.npcMemories?.find(m => m.npcId === 'aldous')?.keyMoments ?? [];
+      const moments = next.npcMemories?.find(m => m.npcId === 'aldous')?.keyMoments ?? [];
       expect(moments.some(m => m.category === 'relationship_change')).toBe(true);
     });
     
@@ -376,8 +376,8 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
         state
       );
       
-      const aldousMoments = next.arcDirector?.npcMemories?.find(m => m.npcId === 'aldous')?.keyMoments ?? [];
-      const oskarMoments = next.arcDirector?.npcMemories?.find(m => m.npcId === 'oskar')?.keyMoments ?? [];
+      const aldousMoments = next.npcMemories?.find(m => m.npcId === 'aldous')?.keyMoments ?? [];
+      const oskarMoments = next.npcMemories?.find(m => m.npcId === 'oskar')?.keyMoments ?? [];
       
       expect(aldousMoments.some(m => m.category === 'witness' && m.data.topic === 'alliance')).toBe(true);
       expect(oskarMoments.some(m => m.category === 'witness' && m.data.topic === 'alliance')).toBe(true);
@@ -501,8 +501,8 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
       const next = propagateKnowledge(betrayalMoment, state);
       
       // All witnesses should have witness moments
-      expect(next.arcDirector?.npcMemories?.find(m => m.npcId === 'oskar')?.keyMoments.length).toBeGreaterThan(0);
-      expect(next.arcDirector?.npcMemories?.find(m => m.npcId === 'witness1')?.keyMoments.length).toBeGreaterThan(0);
+      expect(next.npcMemories?.find(m => m.npcId === 'oskar')?.keyMoments?.length).toBeGreaterThan(0);
+      expect(next.npcMemories?.find(m => m.npcId === 'witness1')?.keyMoments?.length).toBeGreaterThan(0);
     });
     
     it('tracks relationships after multi-party conversation', () => {
@@ -560,7 +560,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
       const next = propagateKnowledge(moment, state);
       
       // Guild members should know
-      expect(next.arcDirector?.npcMemories?.find(m => m.npcId === 'ally1')?.keyMoments.length).toBeGreaterThan(0);
+      expect(next.npcMemories?.find(m => m.npcId === 'ally1')?.keyMoments?.length).toBeGreaterThan(0);
       
       // Rival should not know (denied)
       expect(filterKnowledgeByFaction('enemy1', moment, state)).toBe(false);

@@ -326,6 +326,7 @@ import {
 import {
   shareTreatmentWithWitnesses,
 } from './npcCrossIntegration';
+import { peopleWithLegacyLedgers, withoutLegacyPeopleLedger } from './npcMemoryLedger';
 import {
   applyNpcExitToPresent,
   applySocialLedgerTurn,
@@ -3407,7 +3408,12 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         ]
       );
       const witnessShare = shareTreatmentWithWitnesses(
-        { ...workingState, arcDirector: liveCurrent.arcDirector ?? workingState.arcDirector, turn: nextTurn },
+        {
+          ...workingState,
+          arcDirector: liveCurrent.arcDirector ?? workingState.arcDirector,
+          npcMemories: npcMemoriesTreated,
+          turn: nextTurn,
+        },
         workingState.npcMemories,
         npcMemoriesTreated
       );
@@ -3927,7 +3933,6 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         activeDungeon: areaMap,
         currentCoordinates: workingState.currentCoordinates ?? liveCurrent.currentCoordinates,
         timeline: mergedTimeline,
-        npcMemories: npcMemoriesSocial,
         locationSheet,
         previousLocationSheet: locMem.previousLocationSheet,
         tutorialProgress: tutorialAdv.progress,
@@ -3960,14 +3965,19 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         worldLedger,
         sandboxAwardKeys: workingState.sandboxAwardKeys ?? liveCurrent.sandboxAwardKeys,
         mapFocusPlace: workingState.mapFocusPlace ?? liveCurrent.mapFocusPlace ?? null,
-        arcDirector:
-          witnessShare.ledgers || deedRelationships
+        npcMemories: peopleWithLegacyLedgers({
+          ...workingState,
+          npcMemories: npcMemoriesSocial,
+          arcDirector: liveCurrent.arcDirector ?? workingState.arcDirector,
+        }),
+        arcDirector: withoutLegacyPeopleLedger(
+          deedRelationships
             ? {
                 ...(liveCurrent.arcDirector ?? workingState.arcDirector),
-                ...(witnessShare.ledgers ? { npcMemories: witnessShare.ledgers } : {}),
-                ...(deedRelationships ? { npcRelationships: deedRelationships } : {}),
+                npcRelationships: deedRelationships,
               }
-            : liveCurrent.arcDirector ?? workingState.arcDirector,
+            : liveCurrent.arcDirector ?? workingState.arcDirector
+        ),
         runManifest: liveCurrent.runManifest ?? workingState.runManifest,
         ...(turnFrame ? { turnFrameTheme: turnFrame } : {}),
       };

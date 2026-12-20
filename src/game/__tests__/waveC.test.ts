@@ -52,7 +52,6 @@ function createMockGameState(overrides: Partial<GameState> = {}): GameState {
     quests: [],
     arcDirector: {
       npcLifecycles: [],
-      npcMemories: [],
       pyoaDelayedConsequences: [],
       appliedReceipts: [],
       densityState: undefined,

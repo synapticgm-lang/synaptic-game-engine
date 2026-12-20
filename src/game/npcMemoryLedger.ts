@@ -1,20 +1,9 @@
-import type { GameState } from './types';
-import type { NpcKeyMoment } from './types/crossPackageContracts';
+import type { GameState, KeyMoment, NpcKeyMoment, NpcMemory } from './types';
 // MEMORY LEDGER
-// One entry shape for arcDirector.npcMemories: npcId + keyMoments + memories + lastUpdated + dedupeKeys.
-// Social rows (npcName / facts / lastSeenTurn) and keyMoments-only saves are the other shape.
-export interface KeyMoment {
-  id: string;
-  npcId?: string;
-  actorId: string;
-  turn: number;
-  category: string;
-  summary?: string;
-  fact?: string;
-  retention?: string;
-  topicId?: string;
-  factionId?: string;
-}
+// Brief 42 (D-135): key moments live on the person's row in state.npcMemories.
+// NpcMemoryLedger is the normalised view of those fields (npcId + keyMoments + memories + lastUpdated + dedupeKeys).
+// Old saves kept them in arcDirector.npcMemories; foldLegacyLedgers moves them onto the rows.
+export type { KeyMoment };
 export interface NpcMemoryLedger {
   npcId: string;
   keyMoments: NpcKeyMoment[];
@@ -97,6 +86,99 @@ function dedupeList(keys: unknown): string[] {
   if (keys instanceof Set) return Array.from(keys).filter((k): k is string => typeof k === 'string');
   return [];
 }
+function personKey(value: string | undefined): string {
+  return typeof value === 'string' ? value.trim().toLowerCase() : '';
+}
+
+/** The row for this person: same npcId, or the same name or alias. */
+export function findPersonRow(rows: NpcMemory[], npcId: string): NpcMemory | undefined {
+  const key = personKey(npcId);
+  if (!key) return undefined;
+  return (
+    rows.find((m) => personKey(m.npcId) === key) ??
+    rows.find((m) => (!!personKey(m.npcName) && personKey(m.npcName) === key) || (m.aliases ?? []).some((a) => personKey(a) === key))
+  );
+}
+
+function legacyLedgers(state: GameState): unknown[] {
+  const legacy = (state.arcDirector as { npcMemories?: unknown } | undefined)?.npcMemories;
+  return Array.isArray(legacy) ? legacy : [];
+}
+
+function unionById<T extends { id: string }>(first: T[], second: T[]): T[] {
+  const out = [...first];
+  const seen = new Set(first.map((m) => m.id));
+  for (const m of second) {
+    if (seen.has(m.id)) continue;
+    seen.add(m.id);
+    out.push(m);
+  }
+  return out;
+}
+
+function withLedgerFields(row: NpcMemory, ledger: NpcMemoryLedger): NpcMemory {
+  const own = row.keyMoments || row.memories ? normalizeLedgerEntry(row) : null;
+  const keyMoments = unionById(own?.keyMoments ?? [], ledger.keyMoments);
+  const memories = unionById(own?.memories ?? [], ledger.memories);
+  const dedupeKeys = [...new Set([...(own?.dedupeKeys ?? []), ...ledger.dedupeKeys])];
+  return {
+    ...row,
+    keyMoments,
+    memories,
+    lastUpdated: Math.max(own?.lastUpdated ?? 0, ledger.lastUpdated),
+    dedupeKeys,
+  };
+}
+
+function memoryOnlyRow(ledger: NpcMemoryLedger, raw: unknown): NpcMemory {
+  const source = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const name = typeof source.npcName === 'string' && source.npcName ? source.npcName : ledger.npcId;
+  return withLedgerFields(
+    {
+      npcId: ledger.npcId,
+      npcName: name,
+      disposition: 'unknown',
+      facts: [],
+      lastSeenTurn: ledger.lastUpdated,
+      met: false,
+      memoryOnly: true,
+    },
+    ledger
+  );
+}
+
+/** Rows with any old arcDirector ledger folded in. One row per person. */
+export function peopleWithLegacyLedgers(state: GameState): NpcMemory[] {
+  let rows = [...(state.npcMemories ?? [])];
+  for (const raw of legacyLedgers(state)) {
+    const ledger = normalizeLedgerEntry(raw);
+    const hit = findPersonRow(rows, ledger.npcId);
+    if (hit) {
+      rows = rows.map((m) => (m === hit ? withLedgerFields(m, ledger) : m));
+    } else {
+      rows.push(memoryOnlyRow(ledger, raw));
+    }
+  }
+  return rows;
+}
+
+/** Drop the old arcDirector ledger field from a committed arcDirector. */
+export function withoutLegacyPeopleLedger<T>(arcDirector: T): T {
+  if (!arcDirector || typeof arcDirector !== 'object' || !('npcMemories' in arcDirector)) return arcDirector;
+  const next = { ...(arcDirector as Record<string, unknown>) };
+  delete next.npcMemories;
+  return next as T;
+}
+
+/** Brief 42 (D-135): move old arcDirector ledgers onto state.npcMemories and drop the old store. */
+export function foldLegacyLedgers(state: GameState): GameState {
+  if (!legacyLedgers(state).length && !('npcMemories' in ((state.arcDirector ?? {}) as object))) return state;
+  const rows = peopleWithLegacyLedgers(state);
+  const arcDirector = { ...(state.arcDirector ?? {}) } as Record<string, unknown>;
+  delete arcDirector.npcMemories;
+  return { ...state, npcMemories: rows, arcDirector: arcDirector as GameState['arcDirector'] };
+}
+
 // ENHANCED KEY MOMENT SCHEMA (Wave B)
 export type KeyMomentCategory =
   | 'first_meet'           // First identity-bearing contact
@@ -235,8 +317,9 @@ export function appendKeyMoment(
   moment: NpcKeyMoment,
   state: GameState
 ): GameState {
-  const memories = state.arcDirector?.npcMemories ?? [];
-  const existing = memories.find(m => m.npcId === npcId);
+  const folded = foldLegacyLedgers(state);
+  const memories = folded.npcMemories ?? [];
+  const existing = findPersonRow(memories, npcId);
   // Create dedupe key
   const dedupeKey = createDedupeKey(
     npcId,
@@ -249,41 +332,36 @@ export function appendKeyMoment(
     const known = dedupeList(existing.dedupeKeys);
     if (known.includes(dedupeKey)) {
       // Skip duplicate
-      return state;
+      return folded;
     }
-    const updated = normalizeLedgerEntry({
-      npcId,
-      keyMoments: [...(existing.keyMoments ?? []), moment].slice(-100),
-      lastUpdated: state.turn,
-      dedupeKeys: [...known, dedupeKey].slice(-200),
+    const ledger = normalizeLedgerEntry({
+      npcId: existing.npcId,
+      keyMoments: [...normalizeLedgerEntry(existing).keyMoments, moment],
+      lastUpdated: folded.turn,
+      dedupeKeys: [...known, dedupeKey],
     });
-    const stored: NpcMemoryLedger[] = [];
-    for (const m of memories) stored.push(m.npcId === npcId ? updated : normalizeLedgerEntry(m));
-    return {
-      ...state,
-      arcDirector: {
-        ...state.arcDirector,
-        npcMemories: stored,
-      },
+    const updated: NpcMemory = {
+      ...existing,
+      keyMoments: ledger.keyMoments,
+      memories: ledger.memories,
+      lastUpdated: ledger.lastUpdated,
+      dedupeKeys: ledger.dedupeKeys,
     };
-  } else {
-    const newLedger = normalizeLedgerEntry({
-      npcId,
-      keyMoments: [moment],
-      lastUpdated: state.turn,
-      dedupeKeys: [dedupeKey],
-    });
-    const stored: NpcMemoryLedger[] = [];
-    for (const m of memories) stored.push(normalizeLedgerEntry(m));
-    stored.push(newLedger);
     return {
-      ...state,
-      arcDirector: {
-        ...state.arcDirector,
-        npcMemories: stored,
-      },
+      ...folded,
+      npcMemories: memories.map((m) => (m === existing ? updated : m)),
     };
   }
+  const newLedger = normalizeLedgerEntry({
+    npcId,
+    keyMoments: [moment],
+    lastUpdated: folded.turn,
+    dedupeKeys: [dedupeKey],
+  });
+  return {
+    ...folded,
+    npcMemories: [...memories, memoryOnlyRow(newLedger, { npcId })],
+  };
 }
 // WAVE B: WITNESS-BASED MEMORY SYNC
 export function broadcastKeyMoment(
@@ -418,8 +496,8 @@ export function getKeyMoments(
   npcId: string,
   state: GameState
 ): NpcKeyMoment[] {
-  const ledger = (state.arcDirector?.npcMemories ?? []).find(m => m.npcId === npcId);
-  return ledger ? normalizeLedgerEntry(ledger).keyMoments : [];
+  const ledger = findPersonRow(peopleWithLegacyLedgers(state), npcId);
+  return ledger && (ledger.keyMoments || ledger.memories) ? normalizeLedgerEntry(ledger).keyMoments : [];
 }
 export function getRecentKeyMoments(
   npcId: string,
@@ -540,36 +618,9 @@ export function retrieveRankedMemories(
   };
 }
 // MEMORY CLEANUP (Wave B Enhanced)
+/** D-135: every key moment stays saved. Retention only guides which moments retrieval picks for the writer. */
 export function cleanupOldMemories(state: GameState): GameState {
-  const memories = state.arcDirector?.npcMemories ?? [];
-  const cleaned: NpcMemoryLedger[] = [];
-  for (const raw of memories) {
-    const ledger = normalizeLedgerEntry(raw);
-    const filtered: NpcKeyMoment[] = [];
-    for (const km of ledger.keyMoments) {
-      const age = state.turn - km.turn;
-      const keep =
-        km.retention === 'scene'
-          ? age <= 10
-          : km.retention === 'arc'
-            ? age <= 50
-            : true;
-      if (keep) filtered.push(km);
-    }
-    const dedupeKeys: string[] = [];
-    for (const km of filtered) {
-      const key = createDedupeKey(km.npcId, km.category as KeyMomentCategory, km.turn, km.data);
-      if (!dedupeKeys.includes(key)) dedupeKeys.push(key);
-    }
-    cleaned.push(normalizeLedgerEntry({ npcId: ledger.npcId, keyMoments: filtered, lastUpdated: ledger.lastUpdated, dedupeKeys }));
-  }
-  return {
-    ...state,
-    arcDirector: {
-      ...state.arcDirector,
-      npcMemories: cleaned,
-    },
-  };
+  return foldLegacyLedgers(state);
 }
 // SITUATION PACKET INTEGRATION (Wave B Enhanced)
 export function formatMemoryReference(

@@ -105,7 +105,7 @@ import {
   verifyMemoryGrounding,
   type MemoryGroundingCheck,
 } from './npcMemoryRetrieval';
-import { normalizeLedgerEntry } from './npcMemoryLedger';
+import { normalizeLedgerEntry, findPersonRow, peopleWithLegacyLedgers } from './npcMemoryLedger';
 // WS-4 Wave D: Encounter Receipts
 import {
   checkDrought as checkEncounterDrought,
@@ -386,9 +386,9 @@ export function applyGovernanceToProse(
   // WS-2 Wave C: Verify memory grounding for present NPCs
   const presentNpcs = state.sceneFacts?.present?.filter(p => p && !/^(a|an|the|some)\s/i.test(p)) ?? [];
   if (presentNpcs.length > 0) {
-    const npcMemories = state.arcDirector?.npcMemories ?? [];
+    const npcMemories = peopleWithLegacyLedgers(state);
     for (const npcId of presentNpcs) {
-      const ledger = npcMemories.find(m => m.npcId === npcId);
+      const ledger = findPersonRow(npcMemories, npcId);
       if (ledger) {
         const groundingCheck = verifyMemoryGrounding(out, normalizeLedgerEntry(ledger).memories);
         if (!groundingCheck.valid) {

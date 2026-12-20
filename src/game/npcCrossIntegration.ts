@@ -65,7 +65,7 @@ export function shareTreatmentWithWitnesses(
   state: GameState,
   before: GameState['npcMemories'],
   after: NonNullable<GameState['npcMemories']>
-): { npcMemories: NonNullable<GameState['npcMemories']>; ledgers?: NonNullable<GameState['arcDirector']>['npcMemories'] } {
+): { npcMemories: NonNullable<GameState['npcMemories']> } {
   const prior = new Map((before ?? []).map((m) => [m.npcName.trim().toLowerCase(), new Set(m.facts)]));
   let target: string | null = null;
   let note: string | null = null;
@@ -78,32 +78,46 @@ export function shareTreatmentWithWitnesses(
       break;
     }
   }
+  if (!target || !note) {
+    // Some modes write the treatment note before this step sees the baseline. A note stamped with this turn is this turn's.
+    for (const m of after) {
+      const stamped = (m.facts ?? []).find((f) => {
+        const hit = TREATMENT_NOTE.exec(f);
+        return !!hit && Number(hit[2]) === state.turn;
+      });
+      if (stamped) {
+        target = m.npcName;
+        note = stamped;
+        break;
+      }
+    }
+  }
   if (!target || !note) return { npcMemories: after };
 
   const moment = createKeyMoment(target, 'relationship_change', { treatment: note }, state, {
     visibility: 'witnessed',
     provenance: 'direct_participant',
   });
-  let next = appendKeyMoment(target, moment, state);
+  let next = appendKeyMoment(target, moment, { ...state, npcMemories: after });
   next = propagateKnowledge(moment, next);
 
-  const ledgers = next.arcDirector?.npcMemories ?? [];
+  const rows = next.npcMemories ?? [];
   const witnesses = new Set(
-    ledgers
+    rows
       .filter((l) =>
         l.keyMoments?.some((km) => km.id !== moment.id && km.turn === state.turn && km.data?.witnessedNpc === target)
       )
-      .map((l) => l.npcId.trim().toLowerCase())
+      .flatMap((l) => [l.npcId, l.npcName].filter((n): n is string => typeof n === 'string').map((n) => n.trim().toLowerCase()))
   );
-  if (!witnesses.size) return { npcMemories: after, ledgers };
+  if (!witnesses.size) return { npcMemories: rows };
 
   const fact = treatmentWitnessFact(note, target, state.turn);
-  const npcMemories = after.map((m) =>
-    witnesses.has(m.npcName.trim().toLowerCase()) && !m.facts.includes(fact)
-      ? { ...m, facts: [...m.facts, fact].slice(-10) }
+  const npcMemories = rows.map((m) =>
+    (witnesses.has((m.npcName ?? '').trim().toLowerCase()) || witnesses.has((m.npcId ?? '').trim().toLowerCase())) && !(m.facts ?? []).includes(fact)
+      ? { ...m, facts: [...(m.facts ?? []), fact].slice(-10) }
       : m
   );
-  return { npcMemories, ledgers };
+  return { npcMemories };
 }
 
 // NPC-025: ANTI-SYNC GATES
