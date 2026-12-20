@@ -688,12 +688,19 @@ export function buildFailedStorytellerPage(
   };
 }
 
-/** Brief 70 — the click is a Try again chip on the shown pad, by the chip kind the failed page wrote. */
+/**
+ * Brief 70 — the click is a Try again chip on the shown pad, by the chip kind the failed page wrote.
+ * D-129 — the chip is named by its action id or by its label, the same way the packet resolves an
+ * offered chip (`resolveActionIdFromState`). The walk and the free-typing box send the label.
+ */
 export function isStorytellerRetryChip(state: GameState, click: string): boolean {
-  const id = (click ?? '').trim();
+  const id = (click ?? '').replace(/\s+/g, ' ').trim();
   if (!id) return false;
+  const low = id.toLowerCase();
   return (state.offeredPad?.chips ?? []).some(
-    (c) => c.actionId === id && (c.kind === 'story-retry' || c.kind === 'opening-retry'),
+    (c) =>
+      (c.kind === 'story-retry' || c.kind === 'opening-retry')
+      && (c.actionId === id || (c.label ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low),
   );
 }
 

@@ -89,7 +89,8 @@ describe('brief 06 slice 3 — writer miss → honest Try again', () => {
     const page = buildFailedStorytellerPage(prior, { pendingAct: 'Ask what they want' });
     const chip = page.state.offeredPad?.chips?.find((c) => c.label === STORYTELLER_RETRY_CHIP);
     expect(isStorytellerRetryChip(page.state, chip!.actionId)).toBe(true);
-    expect(isStorytellerRetryChip(page.state, STORYTELLER_RETRY_CHIP)).toBe(false);
+    // D-129 — the offered retry chip's label names that chip, as the walk and typed text send it.
+    expect(isStorytellerRetryChip(page.state, STORYTELLER_RETRY_CHIP)).toBe(true);
     expect(page.state.pendingWriterRetry?.act).toBe('Ask what they want');
     const act = page.state.pendingWriterRetry!.act;
     expect(act).toBe('Ask what they want');
