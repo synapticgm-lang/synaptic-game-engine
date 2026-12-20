@@ -806,6 +806,10 @@ export function targetIdExistsInState(state: GameState, rawId: string): boolean 
     }
     // Hub keys / names from the bible travel graph (exit chips use these as Dest).
     if (matchHub(hubsForBibleId(state.campaignBibleId), place)) return true;
+    // D-137 — a door to a room on the active dungeon map is a real destination.
+    if ((state.activeDungeon?.nodes ?? []).some((n) => n.id === place || (n.name ?? '').toLowerCase() === place.toLowerCase())) {
+      return true;
+    }
     return false;
   }
   if (id.startsWith('sign:')) {

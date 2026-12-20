@@ -31,7 +31,7 @@ import {
 } from './questRoutes';
 import { mainSpineQuest } from './questPlay';
 import { mentionsName, peopleHere } from './scenePresence';
-import { applyGraphExitTravel } from './mapEngine';
+import { applyGraphExitTravel, dungeonRoomDoorRows } from './mapEngine';
 import { parseTravelDestination, travelDestinationLabel } from './outdoorHubs';
 import { isJourneyPad, isJourneyStepLine, isJourneyUnderway, isTripHere, isWildsStretchLabel, mapGapBetween } from './travelJourney';
 import { travelEngineChip } from './rules/travelDay';
@@ -197,6 +197,9 @@ function isLeadPlaceCopy(s: string): boolean {
 }
 
 export function recordedTravelDestinations(state: GameState): PlaceExitRow[] {
+  // D-137 — inside a dungeon the exits are the current room's visible doors, not the site's outside places.
+  const roomDoors = dungeonRoomDoorRows(state);
+  if (roomDoors) return roomDoors;
   const rawRows = placeExitRows(state, state.currentLocation);
   const rows: PlaceExitRow[] = [];
   const seen = new Set<string>();
@@ -565,10 +568,11 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     canonicalTravelDest(state, rawQuestPlace) ?? (isLeadPlaceCopy(rawQuestPlace) ? '' : rawQuestPlace)
   ).toLowerCase();
   const recordExits = recordedTravelDestinations(state);
-  if (recordExits.length) {
+  const roomDoors = dungeonRoomDoorRows(state) !== null;
+  if (recordExits.length || roomDoors) {
     for (let i = 0; i < recordExits.length; i++) {
       const row = recordExits[i]!;
-      const dest = canonicalTravelDest(state, row.label) ?? row.label;
+      const dest = roomDoors ? row.label : canonicalTravelDest(state, row.label) ?? row.label;
       if (!dest || !isPlaceOpenForExit(state, dest)) continue;
       // TRAINLOOP4 B — lead/quest copy never stays as the Travel label (canonical above).
       // Quest-pin Travel (T10AA Front Door) is intentional even when wayOutMovesPlayer is
@@ -620,7 +624,7 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
       break;
     }
   }
-  if (!sawExit) {
+  if (!sawExit && !roomDoors) {
     const names = exitPlaceNames(state);
     for (let i = 0; i < names.length; i++) {
       const dest = (names[i] ?? '').trim();
@@ -647,6 +651,8 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     if (!name) continue;
     seenProp.add(name.toLowerCase());
     const kind = it.kind ?? 'prop';
+    // D-137 — a hidden door or secret stays off the options until it is revealed.
+    if (it.revealed === false && (kind === 'door' || kind === 'secret')) continue;
     const entityId = it.id || `obj:${name}`;
     const locked = kind === 'door' && (it.state === 'locked' || it.state === 'stuck');
     const acts = OBJECT_VERBS[kind] ?? OBJECT_VERBS.prop!;
@@ -1184,8 +1190,9 @@ export function applyOptionCooldown<T extends OptionCooldownChip>(state: GameSta
   if (!move.length && !noTravel) {
   // T10AC / q50e — MOVE refill from recordedTravelDestinations (same ids as the MOVE chips).
   const recordExits = recordedTravelDestinations(state);
+  const roomDoors = dungeonRoomDoorRows(state) !== null;
   const raw: T[] = [];
-  if (recordExits.length) {
+  if (recordExits.length || roomDoors) {
     for (let i = 0; i < recordExits.length; i++) {
       const row = recordExits[i]!;
       const dest = row.label;
@@ -1223,7 +1230,7 @@ export function applyOptionCooldown<T extends OptionCooldownChip>(state: GameSta
       } as T);
     }
   }
-  if (!raw.length) {
+  if (!raw.length && !roomDoors) {
     const names = exitPlaceNames(state);
     for (let i = 0; i < names.length; i++) {
       const dest = (names[i] ?? '').trim();

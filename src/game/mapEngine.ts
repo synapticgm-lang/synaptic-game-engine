@@ -1446,6 +1446,32 @@ function graphExitPadLabel(here: MapNode, dest: MapNode | undefined, e: {
   return `Go through the ${token} to ${e.name}`;
 }
 
+/**
+ * D-137 — inside a dungeon, the doors near the player are the visible ways out of the current room.
+ * Returns null when the player is not inside a dungeon room map, so other places keep their place exits.
+ * Unrevealed secret rooms are left out by listInteriorExitsFromHere until they are found.
+ */
+export function dungeonRoomDoorRows(state: {
+  activeDungeon?: ActiveDungeonState | null;
+  places?: Array<{ name: string; aliases?: string[]; kind?: string }> | null;
+  journey?: unknown;
+}): Array<{ id: string; label: string }> | null {
+  const dungeon = state.activeDungeon;
+  if (!dungeon || state.journey) return null;
+  const card = dungeon.blueprintId === 'dungeon-card';
+  if (!card && !isInteriorMap(dungeon)) return null;
+  if (!card) {
+    const title = dungeonTitle(dungeon.dungeonName).toLowerCase();
+    const record = (state.places ?? []).find(
+      (p) => p.name.toLowerCase() === title || (p.aliases ?? []).some((a) => a.toLowerCase() === title),
+    );
+    if (record?.kind !== 'dungeon') return null;
+  }
+  return listInteriorExitsFromHere(dungeon)
+    .filter((e) => e.name.trim() && !isAtmospherePlaceName(e.name))
+    .map((e) => ({ id: e.name, label: e.name }));
+}
+
 /** Choice pads from the floor-plan graph — named door / facing, not camera-left. */
 export function graphExitPads(dungeon: ActiveDungeonState): string[] {
   const here = dungeon.nodes.find((n) => n.id === dungeon.currentNodeId);
