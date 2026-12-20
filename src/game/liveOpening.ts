@@ -99,6 +99,8 @@ export interface DerivedOpeningJournal {
   objectives: string[];
   /** Parallel to objectives — place-bound opening steps carry the opening place id (brief 48). */
   objectivePlaceIds?: (string | null)[];
+  /** Parallel to objectives — the typed opening beat each step came from (D-143). */
+  objectiveBeats?: string[];
 }
 
 export interface DerivedOpeningRite {
@@ -419,7 +421,7 @@ function clipJournalTitle(raw: string, maxWords = 8): string {
   return clipped.charAt(0).toUpperCase() + clipped.slice(1);
 }
 
-type OpeningObjectiveRow = { description: string; placeId: string | null };
+type OpeningObjectiveRow = { description: string; placeId: string | null; beat: string };
 
 /** Objectives from typed beat ids + minted names — never from prose or English scrape of the id. */
 function objectivesFromBeats(
@@ -431,10 +433,10 @@ function objectivesFromBeats(
 ): OpeningObjectiveRow[] {
   const out: OpeningObjectiveRow[] = [];
   const seen = new Set<string>();
-  const add = (line: string, placeId: string | null = null) => {
+  const add = (line: string, placeId: string | null = null, beat = 'hear') => {
     if (!line || seen.has(line)) return;
     seen.add(line);
-    out.push({ description: line, placeId });
+    out.push({ description: line, placeId, beat });
   };
   const given = leadName ? givenNameOf(leadName) : '';
   const placeBound = (place ?? '').trim() || null;
@@ -443,10 +445,10 @@ function objectivesFromBeats(
       case 'arrive':
       case 'wake':
         // Bound to the opening place — chip only while HERE (brief 48 / H13).
-        add(`Get your bearings in ${place}`, placeBound);
+        add(`Get your bearings in ${place}`, placeBound, 'arrive');
         break;
       case 'panel':
-        if (state && isLitrpgSystemPanelMode(state)) add('Read what the panel shows', null);
+        if (state && isLitrpgSystemPanelMode(state)) add('Read what the panel shows', null, 'panel');
         break;
       case 'offer':
         add(
@@ -454,20 +456,21 @@ function objectivesFromBeats(
             ? `Decide whether to take ${offerNotes.join(', ')} or keep your own kit`
             : 'Decide whether to take the offer or keep your own kit',
           null,
+          'offer',
         );
         break;
       case 'alone':
-        add(`Stand alone at ${place}`, placeBound);
+        add(`Stand alone at ${place}`, placeBound, 'alone');
         break;
       default:
         // Mid-beat ids stay opaque; objective names the minted person/place only.
-        add(given ? `Hear why ${given} is here with you` : `Learn why you arrived at ${place}`, null);
+        add(given ? `Hear why ${given} is here with you` : `Learn why you arrived at ${place}`, null, 'hear');
         break;
     }
   }
   if (!out.length) {
-    add(`Get your bearings in ${place}`, placeBound);
-    if (given) add(`Hear why ${given} is here with you`, null);
+    add(`Get your bearings in ${place}`, placeBound, 'arrive');
+    if (given) add(`Hear why ${given} is here with you`, null, 'hear');
   }
   return out;
 }
@@ -509,6 +512,7 @@ export function deriveOpeningJournal(state: GameState, prose?: string, preferred
     description,
     objectives: rows.map((r) => r.description),
     objectivePlaceIds: rows.map((r) => r.placeId),
+    objectiveBeats: rows.map((r) => r.beat),
   };
 }
 
@@ -554,6 +558,7 @@ export function derivedJournalQuest(state: GameState, prose?: string, preferredT
       description: d,
       completed: false,
       placeId: j.objectivePlaceIds?.[i] ?? null,
+      openingBeat: j.objectiveBeats?.[i],
     })),
   };
 }

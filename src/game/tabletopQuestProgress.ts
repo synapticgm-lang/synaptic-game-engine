@@ -20,6 +20,9 @@ import { isGiverName, talkStepPerson } from './questGiver';
 import { hubAliasLabels, hubsForBibleId } from './outdoorHubs';
 import { resolveNpcRecord } from './npcRecords';
 import { atPlace, findQuestTargets, placeQuestTarget, targetSpot } from './questTargets';
+import { deriveOpeningJournal, isOpeningJournalQuestId } from './liveOpening';
+import { resolveActionIdFromState, resolveOfferedChipFromState } from './completedEventPacket';
+import { parsePlayerIntent, WAIT_INTENT_LABEL } from './intentParser';
 import { applyQuestRouteOutcome, openRouteView } from './questRoutes';
 import { withMemoryPresentFlag } from './presentAuthority';
 
@@ -172,6 +175,8 @@ export function placeTabletopQuestTargets(state: GameState): GameState {
   let changed = false;
   const quests = (state.quests ?? []).map((q) => {
     if (q.status === 'completed' || q.status === 'failed' || !(q.objectives ?? []).some((o) => !o.completed && !o.target)) return q;
+    // D-143: LitRPG opening journal steps are not things to find; a generic search must not tick them all.
+    if (state.engineMode === 'litrpg' && isOpeningJournalQuestId(q.id)) return q;
     const objectives = q.objectives!.map((o, idx) => {
       const target = o.completed || o.target ? null : stepTarget(next, q, idx);
       if (!target) return o;
@@ -255,8 +260,100 @@ export function applyTabletopQuestTurn(input: GameState, playerInput: string, he
     && (route.kind === 'person' || route.kind === 'study' || route.kind === 'contact' || route.kind === 'system')
   ) {
     const hit = applyQuestRouteOutcome(forFind, route.id, 'success');
-    return { state: hit.state, receipts: hit.receipts };
+    const opening = applyOpeningJournalSteps(hit.state, playerInput, input);
+    return { state: opening.state, receipts: [...hit.receipts, ...opening.receipts] };
   }
-  const found = findQuestTargets(forFind, playerInput);
-  return { state: found.state, receipts: found.receipts, ...(found.facts.length ? { facts: found.facts } : {}) };
+  const found = findQuestTargets(withoutOpeningJournalTargets(forFind), playerInput);
+  const opening = applyOpeningJournalSteps(found.state, playerInput, input);
+  return {
+    state: opening.state,
+    receipts: [...found.receipts, ...opening.receipts],
+    ...(found.facts.length ? { facts: found.facts } : {}),
+  };
+}
+
+const stepKey = (s: string) => (s ?? '').replace(/\s+/g, ' ').replace(/[.!?]+$/, '').trim().toLowerCase();
+
+/** Old saves can already carry the synthetic targets; keep those steps out of the generic find. */
+function withoutOpeningJournalTargets(state: GameState): GameState {
+  if (state.engineMode !== 'litrpg') return state;
+  let changed = false;
+  const quests = (state.quests ?? []).map((q) => {
+    if (!isOpeningJournalQuestId(q.id) || !(q.objectives ?? []).some((o) => o.target)) return q;
+    changed = true;
+    return {
+      ...q,
+      objectives: (q.objectives ?? []).map((o) => {
+        if (!o.target) return o;
+        const rest = { ...o };
+        delete rest.target;
+        return rest;
+      }),
+    };
+  });
+  return changed ? { ...state, quests } : state;
+}
+
+function openingBeatOf(state: GameState, description: string, stored: string | undefined): string {
+  if (stored) return stored;
+  const j = deriveOpeningJournal(state);
+  const idx = j.objectives.findIndex((d) => stepKey(d) === stepKey(description));
+  return idx >= 0 ? j.objectiveBeats?.[idx] ?? 'hear' : 'hear';
+}
+
+/**
+ * D-143 — each LitRPG opening journal step completes only on the action that matches its typed beat:
+ * bearings on a search or look at the opening place, the panel step on reading the System panel,
+ * the offer step on accepting or refusing the offer, a person step on talking, and any step when the
+ * player takes that step itself by its own words. "Stand alone" has no other action of its own.
+ */
+function applyOpeningJournalSteps(
+  state: GameState,
+  playerInput: string,
+  before: GameState,
+): { state: GameState; receipts: string[] } {
+  const receipts: string[] = [];
+  if (state.engineMode !== 'litrpg') return { state, receipts };
+  const quest = (state.quests ?? []).find((q) => isOpeningJournalQuestId(q.id) && q.status === 'active');
+  if (!quest) return { state, receipts };
+  const raw = (playerInput ?? '').trim();
+  if (!raw) return { state, receipts };
+  const actionId = resolveActionIdFromState(before, raw) ?? raw;
+  const chip = resolveOfferedChipFromState(before, raw);
+  const chipLabel = chip?.label ?? '';
+  const intent = parsePlayerIntent(chipLabel || raw, before);
+  const id = actionId.trim();
+  const isSearch = (id.endsWith(':search') && id.startsWith('object:')) || id === 'INTENT_SEARCH' || id.startsWith('typed:search');
+  const isLook = ['INTENT_LOOK_AROUND', 'INTENT_EXAMINE_ROOM', 'INTENT_SCOUT', 'INTENT_INSPECT'].includes(id);
+  const typedSurvey = (intent.kind === 'search' || intent.kind === 'observe') && intent.label !== WAIT_INTENT_LABEL && !id.startsWith('INTENT_STATUS') && id !== 'INTENT_INSPECT_PANEL';
+  const isPanel = id === 'INTENT_STATUS' || id === 'INTENT_INSPECT_PANEL';
+  const isOffer = id === 'opening:accept' || id === 'opening:refuse';
+  const isTalk = intent.kind === 'talk' || (id.startsWith('person:') && id.endsWith(':talk'));
+
+  let changed = false;
+  const objectives = (quest.objectives ?? []).map((o) => {
+    if (o.completed) return o;
+    const beat = openingBeatOf(state, o.description, o.openingBeat);
+    const ownWords = [o.description, stepChip(o) ?? ''].map(stepKey).filter(Boolean);
+    const tookStep = ownWords.includes(stepKey(raw)) || (!!chipLabel && ownWords.includes(stepKey(chipLabel)));
+    const place = o.placeId ?? null;
+    const atStepPlace = !place || atPlace(state, place);
+    let match = tookStep && atStepPlace;
+    if (!match && atStepPlace) {
+      if (beat === 'arrive') match = isSearch || isLook || (typedSurvey && !isPanel && !chip);
+      else if (beat === 'panel') match = isPanel;
+      else if (beat === 'offer') match = isOffer;
+      else if (beat === 'hear') match = isTalk;
+    }
+    if (!match) return o;
+    changed = true;
+    receipts.push(`Quest stage: ${quest.name} — ${stepChip(o) ?? o.description}`);
+    return { ...o, completed: true };
+  });
+  if (!changed) return { state, receipts };
+  const done = objectives.every((o) => o.completed || o.optional);
+  const quests = (state.quests ?? []).map((q) =>
+    q.id === quest.id ? { ...q, objectives, ...(done ? { status: 'completed' as const, completedTurn: state.turn ?? 0 } : {}) } : q,
+  );
+  return { state: { ...state, quests }, receipts };
 }

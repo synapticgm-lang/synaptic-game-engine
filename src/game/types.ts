@@ -516,6 +516,8 @@ export interface QuestObjective {
   target?: QuestTarget;
   /** ≥3 discovery routes (TT-G1); decision steps list approach routes here. */
   routes?: QuestRoute[];
+  /** D-143 — the typed opening beat this opening-journal step was made from. */
+  openingBeat?: string;
 }
 export interface QuestTarget {
   kind: 'item' | 'person';
