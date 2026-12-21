@@ -11,6 +11,7 @@ import { playerFacingLocation, underwayHereLabel } from './locationName';
 import { dungeonRoomPlace } from './places';
 import { isInteriorPlace } from './placeAuthority';
 import { dungeonRoomWays } from './dungeonCard';
+import { dungeonRoomDoorRows } from './mapEngine';
 import { canonicalTravelDest, isTravelDestHere, placeExits } from './placeRegistry';
 import { wayOutMovesPlayer } from './sceneAffordances';
 import { matchLitRpgMainSpine } from '@/data/quests/litrpgMainSpines';
@@ -179,6 +180,17 @@ export function openingPlaceRecord(
  */
 export function exitPlaceNames(state: GameState): string[] {
   if (underwayHereLabel(state)) return [state.journey!.from, state.journey!.to];
+  // D-157 — inside a dungeon, the exits are the current room's visible doors, the same rows the travel buttons read.
+  const doors = dungeonRoomDoorRows(state);
+  if (doors) {
+    const out: string[] = [];
+    for (const row of doors) {
+      const label = row.label.trim();
+      if (!label || !wayOutMovesPlayer(state, `Travel toward ${label}`)) continue;
+      if (!out.some((n) => n.toLowerCase() === label.toLowerCase())) out.push(label);
+    }
+    if (out.length) return out;
+  }
   if (dungeonRoomPlace(state, playerFacingLocation(state))) {
     const ways = dungeonRoomWays(state);
     if (ways) return ways;

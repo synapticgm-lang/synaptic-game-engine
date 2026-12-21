@@ -13,7 +13,8 @@ import { excludedPadFamilies } from './padUniverse';
 import { discoveredPlaceKeys, dungeonRoomPlace, placeIdFromName, resolvePlace } from './places';
 import { isTripHere } from './travelJourney';
 import { placeScale } from './placeAuthority';
-import { placeKindForSettlement } from './worldMapAuthority';
+import { placeKindForAtlasName } from './worldMapAuthority';
+import { storyPlaceKind } from './storyPlaceKinds';
 
 export interface HubAlias {
   id: string;
@@ -199,10 +200,10 @@ export const SHATTERED_COAST_HUBS: OutdoorHub[] = [
   { id: 'sc-hub-lower', name: 'Lower Ward', blurb: 'Harbor, fish markets, and sea-cave undercity.', threatTier: 1, linkedQuestIds: ['sc-quest-1', 'sc-quest-nessa-lift'], aliasRecords: [{ id: 'sc-hub-lower-a-saltmar-lower-ward', label: 'Saltmar Lower Ward' }, { id: 'sc-hub-lower-a-the-harbor', label: 'the harbor', generic: true }] },
   { id: 'sc-hub-middle', name: 'Middle Ward', blurb: 'Markets and workshops on the cliff face.', threatTier: 1, linkedQuestIds: ['sc-quest-2'], aliasRecords: [{ id: 'sc-hub-middle-a-saltmar-middle-ward', label: 'Saltmar Middle Ward' }] },
   { id: 'sc-hub-upper', name: 'Upper Ward', blurb: 'Guild halls and Sentinel barracks atop the cliffs.', threatTier: 2, linkedQuestIds: ['sc-quest-3'], aliasRecords: [{ id: 'sc-hub-upper-a-saltmar-upper-ward', label: 'Saltmar Upper Ward' }] },
-  { id: 'sc-hub-lift', name: 'Great Lift', blurb: 'Counterweight elevators between the three wards.', threatTier: 1, linkedQuestIds: ['sc-quest-nessa-lift'], aliasRecords: [{ id: 'sc-hub-lift-a-the-great-lift', label: 'the Great Lift' }] },
+  { id: 'sc-hub-lift', name: 'Great Lift', blurb: 'Counterweight elevators between the three wards.', threatTier: 1, kind: 'town', linkedQuestIds: ['sc-quest-nessa-lift'], aliasRecords: [{ id: 'sc-hub-lift-a-the-great-lift', label: 'the Great Lift' }] },
   { id: 'sc-hub-brinewatch', name: 'Brinewatch', blurb: 'Fishing town under a salt-stained keep.', threatTier: 1, aliasRecords: [{ id: 'sc-hub-brinewatch-a-brinewatch-town', label: 'Brinewatch Town' }, { id: 'sc-hub-brinewatch-a-the-fishing-town', label: 'the fishing town' }] },
-  { id: 'sc-hub-keep', name: 'Salt-Stained Keep', blurb: 'Keep above Brinewatch harbor — dungeon site.', threatTier: 2, linkedQuestIds: ['sc-quest-4'], aliasRecords: [{ id: 'sc-hub-keep-a-the-keep', label: 'the keep' }, { id: 'sc-hub-keep-a-salt-keep', label: 'salt keep' }] },
-  { id: 'sc-hub-stonevein', name: 'Stonevein Quarry', blurb: 'Quarry and dwarf-cut halls.', threatTier: 2, linkedQuestIds: ['sc-quest-2'], aliasRecords: [{ id: 'sc-hub-stonevein-a-stonevein', label: 'Stonevein' }, { id: 'sc-hub-stonevein-a-the-quarry', label: 'the quarry' }] },
+  { id: 'sc-hub-keep', name: 'Salt-Stained Keep', blurb: 'Keep above Brinewatch harbor — dungeon site.', threatTier: 2, kind: 'dungeon', linkedQuestIds: ['sc-quest-4'], aliasRecords: [{ id: 'sc-hub-keep-a-the-keep', label: 'the keep' }, { id: 'sc-hub-keep-a-salt-keep', label: 'salt keep' }] },
+  { id: 'sc-hub-stonevein', name: 'Stonevein Quarry', blurb: 'Quarry and dwarf-cut halls.', threatTier: 2, kind: 'dungeon', linkedQuestIds: ['sc-quest-2'], aliasRecords: [{ id: 'sc-hub-stonevein-a-stonevein', label: 'Stonevein' }, { id: 'sc-hub-stonevein-a-the-quarry', label: 'the quarry' }] },
 ];
 
 const HUBS_BY_BIBLE: Record<string, OutdoorHub[]> = {
@@ -444,8 +445,8 @@ export function seedOutdoorHubPlaces(
 }
 
 /**
- * D-110 / D-114 — records saved before place kinds existed take their source's kind: a hub record its hub's, any other
- * record its atlas settlement's. Same array when nothing changes.
+ * D-110 / D-114 / D-146 — records saved before place kinds existed take their source's kind: a hub record its hub's,
+ * a story-place record its story's place-kind table, any other record its atlas settlement's. Same array when nothing changes.
  */
 export function withSourcePlaceKinds(places: PlaceRecord[] | undefined, bibleId: string | null | undefined): PlaceRecord[] | undefined {
   const hubs = hubsForBibleId(bibleId);
@@ -453,7 +454,11 @@ export function withSourcePlaceKinds(places: PlaceRecord[] | undefined, bibleId:
   const next = (places ?? []).map((p) => {
     if (p.kind) return p;
     const hub = matchHub(hubs, p.name);
-    const kind = hub ? hub.kind : placeKindForSettlement(p.settlementKind);
+    const kind = hub
+      ? hub.kind
+      : p.settlementKind === 'story-place'
+        ? storyPlaceKind(bibleId, [p.name, ...(p.aliases ?? [])])
+        : placeKindForAtlasName(p.name, p.settlementKind);
     if (!kind) return p;
     changed = true;
     return { ...p, kind };

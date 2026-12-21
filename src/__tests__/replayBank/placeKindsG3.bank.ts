@@ -97,15 +97,16 @@ describe('queue g3 — atlas-only settlements carry the kind the atlas authored 
     expect(townsfolkAt(state, ruin!.name)).toEqual([]);
   }, 180_000);
 
-  it('a settled atlas kind is a town; shores and landmarks carry no kind; a hub keeps the hub bank kind over the atlas', () => {
+  // Re-approved under D-146: shores and landmarks now author a kind, and the Stonevein Quarry hub is a dungeon (its atlas kind is ruin).
+  it('a settled atlas kind is a town; shores and landmarks carry their authored kind (D-146); Stonevein Quarry is a dungeon (D-146)', () => {
     const coast = newGame(56002, 'dnd', 'shattered-coast');
     expect(resolvePlace(coast.places, 'Reedfen Docks')?.kind).toBe('town');
-    expect(resolvePlace(coast.places, 'Storm Landing')?.kind).toBeUndefined();
-    expect(resolvePlace(coast.places, 'Tide Road Inn')?.kind).toBeUndefined();
+    expect(resolvePlace(coast.places, 'Storm Landing')?.kind).toBe('town');
+    expect(resolvePlace(coast.places, 'Tide Road Inn')?.kind).toBe('inn');
     const quarry = resolvePlace(coast.places, 'Stonevein Quarry');
     expect(quarry?.settlementKind).toBe('ruin');
-    expect(quarry?.kind).toBeUndefined();
-    expect(placeKindAt(coast, 'Stonevein Quarry')).toBe('town');
+    expect(quarry?.kind).toBe('dungeon');
+    expect(placeKindAt(coast, 'Stonevein Quarry')).toBe('dungeon');
   });
 
   it('an old save takes atlas kinds on load, and a hub record keeps its own', () => {

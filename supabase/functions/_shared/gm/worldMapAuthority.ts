@@ -3,7 +3,7 @@
  * AI narrates fluff inside the map; code owns geography (towns/cities/shores).
  */
 
-import type { WorldOutlineDef, WorldOutlineSettlement } from './worldOutlines.ts';
+import { WORLD_OUTLINES, type WorldOutlineDef, type WorldOutlineSettlement } from './worldOutlines.ts';
 import type { GameState, PlaceKind, PlaceRecord, WorldAtlasState } from './types.ts';
 import { placeIdFromName } from './placeUtils.ts';
 import { seedSettlementQuestCards } from './settlementQuestCards.ts';
@@ -114,7 +114,8 @@ export function looksLikeGeographyInvent(name: string): boolean {
 
 /**
  * D-114 — the place kind an atlas settlement kind authors. A ruin is abandoned, so it starts empty (D-108).
- * Shore and landmark cover inns, piers, camps and lifts alike, so they author no kind (D-111 reads them as settled).
+ * D-146 — each shore and landmark authors its own `placeKind` on the outline, read from its blurb.
+ * The outline is read by settlement id, so a saved atlas whose copy lacks the field still gets the authored kind.
  */
 const SETTLEMENT_PLACE_KINDS: Partial<Record<WorldOutlineSettlement['kind'], PlaceKind>> = {
   city: 'town',
@@ -125,8 +126,35 @@ const SETTLEMENT_PLACE_KINDS: Partial<Record<WorldOutlineSettlement['kind'], Pla
   ruin: 'dungeon',
 };
 
-export function placeKindForSettlement(kind: string | null | undefined): PlaceKind | undefined {
+const AUTHORED_SHORE_LANDMARK_KINDS = new Map<string, PlaceKind>(
+  WORLD_OUTLINES.flatMap((o) =>
+    o.settlements
+      .filter((s) => (s.kind === 'shore' || s.kind === 'landmark') && s.placeKind)
+      .map((s) => [s.id, s.placeKind as PlaceKind] as [string, PlaceKind])
+  )
+);
+
+export function placeKindForSettlement(
+  kind: string | null | undefined,
+  settlement?: { id?: string; placeKind?: PlaceKind } | null
+): PlaceKind | undefined {
+  if (kind === 'shore' || kind === 'landmark') {
+    return settlement?.placeKind ?? (settlement?.id ? AUTHORED_SHORE_LANDMARK_KINDS.get(settlement.id) : undefined);
+  }
   return kind ? SETTLEMENT_PLACE_KINDS[kind as WorldOutlineSettlement['kind']] : undefined;
+}
+
+/** The kind an atlas settlement with this name authors, for a saved place record (old-save load). */
+export function placeKindForAtlasName(name: string, settlementKind: string | null | undefined): PlaceKind | undefined {
+  if (settlementKind !== 'shore' && settlementKind !== 'landmark') return placeKindForSettlement(settlementKind);
+  const n = name.trim().toLowerCase();
+  for (const o of WORLD_OUTLINES) {
+    const s = o.settlements.find(
+      (x) => x.kind === settlementKind && (x.name.toLowerCase() === n || x.aliases?.some((a) => a.toLowerCase() === n))
+    );
+    if (s) return placeKindForSettlement(s.kind, s);
+  }
+  return undefined;
 }
 
 /** Seed atlas settlements into PlaceRecord[] at New Game. A record the atlas makes takes the atlas kind; one it joins keeps its own (D-111). */
@@ -146,7 +174,7 @@ export function seedWorldMapPlaces(
         p.name.toLowerCase() === s.name.toLowerCase() ||
         p.aliases?.some((a) => a.toLowerCase() === s.name.toLowerCase())
     );
-    const kind = existing ? undefined : placeKindForSettlement(s.kind);
+    const kind = existing ? undefined : placeKindForSettlement(s.kind, s);
     const place: PlaceRecord = {
       id: existing?.id ?? id,
       name: s.name,

@@ -1460,6 +1460,8 @@ export function dungeonRoomDoorRows(state: {
   if (!dungeon || state.journey) return null;
   const card = dungeon.blueprintId === 'dungeon-card';
   if (!card && !isInteriorMap(dungeon)) return null;
+  // A dungeon state with no room list has no room doors to read.
+  if (!Array.isArray(dungeon.nodes)) return null;
   if (!card) {
     const title = dungeonTitle(dungeon.dungeonName).toLowerCase();
     const record = (state.places ?? []).find(

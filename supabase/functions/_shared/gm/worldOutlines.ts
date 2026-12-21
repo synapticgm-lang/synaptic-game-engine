@@ -1,4 +1,4 @@
-import type { EngineMode } from './types.ts';
+import type { EngineMode, PlaceKind } from './types.ts';
 
 /**
  * Premade landmass / region graphs + named settlements (towns, cities, shores).
@@ -20,6 +20,8 @@ export interface WorldOutlineSettlement {
   name: string;
   regionId: string;
   kind: 'city' | 'town' | 'village' | 'shore' | 'landmark' | 'ruin' | 'fort' | 'district';
+  /** D-146 — authored place kind for a shore or landmark, taken from its blurb. */
+  placeKind?: PlaceKind;
   /** Primary biome for quest-site fitness (farm, coast, desert, forest, …). */
   biome: string;
   blurb: string;
@@ -64,13 +66,13 @@ export const WORLD_OUTLINES: WorldOutlineDef[] = [
     ],
     settlements: [
       { id: 'port-crescent', name: 'Port Crescent', regionId: 'harbor-ring', kind: 'city', biome: 'coast', blurb: 'Main harbor city on the inner ring.', aliases: ['Crescent Port', 'the harbor city'], questTags: ['trade', 'fishing', 'social'] },
-      { id: 'ferry-pier', name: 'Ferry Pier', regionId: 'harbor-ring', kind: 'shore', biome: 'coast', blurb: 'Public piers and ticket sheds.', questTags: ['fishing', 'trade'] },
+      { id: 'ferry-pier', name: 'Ferry Pier', regionId: 'harbor-ring', kind: 'shore', placeKind: 'town', biome: 'coast', blurb: 'Public piers and ticket sheds.', questTags: ['fishing', 'trade'] },
       { id: 'stilt-hamlet', name: 'Stilt Hamlet', regionId: 'reed-flats', kind: 'village', biome: 'wetland', blurb: 'Reed houses on stilts.', questTags: ['fishing', 'farming'] },
       { id: 'spice-quay', name: 'Spice Quay', regionId: 'salt-markets', kind: 'town', biome: 'trade', blurb: 'Warehouse town of salt and spice.', questTags: ['trade', 'social'] },
-      { id: 'mistwood-lodge', name: 'Mistwood Lodge', regionId: 'mistwood', kind: 'landmark', biome: 'forest', blurb: 'Timber lodge and trailhead.', allowsDungeon: true, questTags: ['combat', 'ruin'] },
-      { id: 'beacon-cliff', name: 'Beacon Cliff', regionId: 'cliffwatch', kind: 'shore', biome: 'coast', blurb: 'Lonely lighthouse shore.', questTags: ['fishing', 'combat'] },
+      { id: 'mistwood-lodge', name: 'Mistwood Lodge', regionId: 'mistwood', kind: 'landmark', placeKind: 'inn', biome: 'forest', blurb: 'Timber lodge and trailhead.', allowsDungeon: true, questTags: ['combat', 'ruin'] },
+      { id: 'beacon-cliff', name: 'Beacon Cliff', regionId: 'cliffwatch', kind: 'shore', placeKind: 'town', biome: 'coast', blurb: 'Lonely lighthouse shore.', questTags: ['fishing', 'combat'] },
       { id: 'vent-camp', name: 'Vent Camp', regionId: 'ash-caldera', kind: 'ruin', biome: 'desert', blurb: 'Ash-camp near sealed vents — nothing grows here.', allowsDungeon: true, questTags: ['combat', 'ruin', 'mining'] },
-      { id: 'wreck-cut', name: 'Wreck Cut', regionId: 'outer-reef', kind: 'shore', biome: 'sea', blurb: 'Coral cut through shipwrecks.', allowsDungeon: true, questTags: ['combat', 'dungeon', 'fishing'] },
+      { id: 'wreck-cut', name: 'Wreck Cut', regionId: 'outer-reef', kind: 'shore', placeKind: 'dungeon', biome: 'sea', blurb: 'Coral cut through shipwrecks.', allowsDungeon: true, questTags: ['combat', 'dungeon', 'fishing'] },
     ],
   },
   {
@@ -95,11 +97,11 @@ export const WORLD_OUTLINES: WorldOutlineDef[] = [
       { id: 'lowgate-town', name: 'Lowgate', regionId: 'lowgate', kind: 'town', biome: 'town', blurb: 'Gate-town under the pass.', aliases: ['Lowgate Town'], questTags: ['trade', 'social', 'combat'] },
       { id: 'orchard-terrace', name: 'Orchard Terrace', regionId: 'green-fold', kind: 'village', biome: 'farm', blurb: 'Farm terraces and fruit hills.', questTags: ['farming', 'social'] },
       { id: 'wayfort', name: 'Wayfort', regionId: 'stone-stair', kind: 'fort', biome: 'mountain', blurb: 'Pass fort on the switchbacks.', allowsDungeon: true, questTags: ['combat'] },
-      { id: 'ferry-crossing', name: 'Ferry Crossing', regionId: 'river-bend', kind: 'shore', biome: 'river', blurb: 'Wide-water ferry.', questTags: ['fishing', 'trade'] },
-      { id: 'saddle-camp', name: 'Saddle Camp', regionId: 'high-saddle', kind: 'landmark', biome: 'mountain', blurb: 'Wind camp on the ridge.', questTags: ['combat'] },
+      { id: 'ferry-crossing', name: 'Ferry Crossing', regionId: 'river-bend', kind: 'shore', placeKind: 'road', biome: 'river', blurb: 'Wide-water ferry.', questTags: ['fishing', 'trade'] },
+      { id: 'saddle-camp', name: 'Saddle Camp', regionId: 'high-saddle', kind: 'landmark', placeKind: 'camp', biome: 'mountain', blurb: 'Wind camp on the ridge.', questTags: ['combat'] },
       { id: 'delve-mouth', name: 'Delve Mouth', regionId: 'deep-delve', kind: 'ruin', biome: 'mine', blurb: 'Mine mouths and abandoned shafts.', allowsDungeon: true, questTags: ['mining', 'dungeon', 'combat'] },
       { id: 'reedfen-village', name: 'Reedfen Village', regionId: 'reedfen', kind: 'village', biome: 'wetland', blurb: 'Marsh village under the peaks.', questTags: ['fishing', 'farming'] },
-      { id: 'steppe-caravan', name: 'Steppe Caravan Post', regionId: 'east-steppe', kind: 'landmark', biome: 'plains', blurb: 'Dry grass caravan tracks — poor farmland.', questTags: ['trade', 'combat'] },
+      { id: 'steppe-caravan', name: 'Steppe Caravan Post', regionId: 'east-steppe', kind: 'landmark', placeKind: 'road', biome: 'plains', blurb: 'Dry grass caravan tracks — poor farmland.', questTags: ['trade', 'combat'] },
     ],
   },
   {
@@ -122,9 +124,9 @@ export const WORLD_OUTLINES: WorldOutlineDef[] = [
     settlements: [
       { id: 'transit-hub', name: 'Transit Hub', regionId: 'central-ward', kind: 'district', biome: 'urban', blurb: 'Central offices and System glow.', questTags: ['social', 'trade'] },
       { id: 'salvage-row', name: 'Salvage Row', regionId: 'market-strip', kind: 'district', biome: 'trade', blurb: 'Shops and Salvage stalls.', questTags: ['trade', 'social'] },
-      { id: 'flooded-quay', name: 'Flooded Quay', regionId: 'riverfront', kind: 'shore', biome: 'river', blurb: 'Quays and underpasses.', allowsDungeon: true, questTags: ['combat', 'dungeon'] },
+      { id: 'flooded-quay', name: 'Flooded Quay', regionId: 'riverfront', kind: 'shore', placeKind: 'town', biome: 'river', blurb: 'Quays and underpasses.', allowsDungeon: true, questTags: ['combat', 'dungeon'] },
       { id: 'factory-block', name: 'Factory Block', regionId: 'industrial-belt', kind: 'district', biome: 'industrial', blurb: 'Dungeon-tagged warehouses.', allowsDungeon: true, questTags: ['dungeon', 'combat'] },
-      { id: 'green-corridor', name: 'Green Corridor', regionId: 'parklands', kind: 'landmark', biome: 'park', blurb: 'Almost-normal park strip.', questTags: ['social'] },
+      { id: 'green-corridor', name: 'Green Corridor', regionId: 'parklands', kind: 'landmark', placeKind: 'town', biome: 'park', blurb: 'Almost-normal park strip.', questTags: ['social'] },
       { id: 'boarded-school', name: 'Boarded School District', regionId: 'suburbs', kind: 'district', biome: 'residential', blurb: 'Quiet streets.', questTags: ['social', 'combat'] },
       { id: 'dead-zone-gate', name: 'Dead Zone Gate', regionId: 'dead-zone-edge', kind: 'ruin', biome: 'danger', blurb: 'Fogged blocks — nothing farms here.', allowsDungeon: true, questTags: ['combat', 'dungeon', 'ruin'] },
     ],
@@ -152,15 +154,15 @@ export const WORLD_OUTLINES: WorldOutlineDef[] = [
       { id: 'saltmar-upper', name: 'Upper Ward', regionId: 'saltmar', kind: 'district', biome: 'coast', blurb: 'Guild halls and Sentinel barracks atop the cliffs.', aliases: ['Saltmar Upper Ward'], questTags: ['social', 'intrigue'] },
       { id: 'saltmar-middle', name: 'Middle Ward', regionId: 'saltmar', kind: 'district', biome: 'coast', blurb: 'Markets and workshops on the cliff face.', aliases: ['Saltmar Middle Ward'], questTags: ['trade', 'social'] },
       { id: 'saltmar-lower', name: 'Lower Ward', regionId: 'saltmar', kind: 'district', biome: 'coast', blurb: 'Harbor, fish markets, and sea-cave undercity.', aliases: ['Saltmar Lower Ward', 'the harbor'], questTags: ['fishing', 'trade', 'combat'] },
-      { id: 'great-lift', name: 'Great Lift', regionId: 'saltmar', kind: 'landmark', biome: 'coast', blurb: 'Counterweight elevators between the three wards.', questTags: ['social', 'intrigue'] },
+      { id: 'great-lift', name: 'Great Lift', regionId: 'saltmar', kind: 'landmark', placeKind: 'town', biome: 'coast', blurb: 'Counterweight elevators between the three wards.', questTags: ['social', 'intrigue'] },
       { id: 'brinewatch-town', name: 'Brinewatch', regionId: 'brinewatch', kind: 'town', biome: 'coast', blurb: 'Fishing town under the keep.', aliases: ['Brinewatch Town'], questTags: ['fishing', 'trade', 'social'] },
       { id: 'salt-keep', name: 'Salt-Stained Keep', regionId: 'brinewatch', kind: 'fort', biome: 'coast', blurb: 'Keep above the harbor.', allowsDungeon: true, questTags: ['combat', 'dungeon'] },
-      { id: 'tide-road-inn', name: 'Tide Road Inn', regionId: 'tide-road', kind: 'landmark', biome: 'coast', blurb: 'Inn on the flooding track.', questTags: ['social', 'fishing'] },
-      { id: 'lampwood-trail', name: 'Lampwood Trailhead', regionId: 'lampwood', kind: 'landmark', biome: 'forest', blurb: 'Lantern-post paths.', allowsDungeon: true, questTags: ['combat', 'ruin'] },
-      { id: 'granite-switchback', name: 'Granite Switchback', regionId: 'granite-stair', kind: 'landmark', biome: 'mountain', blurb: 'Cliff stairs to highland.', questTags: ['combat'] },
+      { id: 'tide-road-inn', name: 'Tide Road Inn', regionId: 'tide-road', kind: 'landmark', placeKind: 'inn', biome: 'coast', blurb: 'Inn on the flooding track.', questTags: ['social', 'fishing'] },
+      { id: 'lampwood-trail', name: 'Lampwood Trailhead', regionId: 'lampwood', kind: 'landmark', placeKind: 'road', biome: 'forest', blurb: 'Lantern-post paths.', allowsDungeon: true, questTags: ['combat', 'ruin'] },
+      { id: 'granite-switchback', name: 'Granite Switchback', regionId: 'granite-stair', kind: 'landmark', placeKind: 'road', biome: 'mountain', blurb: 'Cliff stairs to highland.', questTags: ['combat'] },
       { id: 'reedfen-docks', name: 'Reedfen Docks', regionId: 'reedfen-inland', kind: 'village', biome: 'wetland', blurb: 'Marsh village behind dunes.', questTags: ['fishing', 'farming'] },
       { id: 'stonevein-quarry', name: 'Stonevein Quarry', regionId: 'stonevein', kind: 'ruin', biome: 'mine', blurb: 'Quarry and dwarf-cut halls.', allowsDungeon: true, questTags: ['mining', 'dungeon', 'combat'] },
-      { id: 'storm-landing', name: 'Storm Landing', regionId: 'storm-isles', kind: 'shore', biome: 'sea', blurb: 'Fair-weather island landing.', allowsDungeon: true, questTags: ['combat', 'fishing'] },
+      { id: 'storm-landing', name: 'Storm Landing', regionId: 'storm-isles', kind: 'shore', placeKind: 'town', biome: 'sea', blurb: 'Fair-weather island landing.', allowsDungeon: true, questTags: ['combat', 'fishing'] },
     ],
   },
 ];

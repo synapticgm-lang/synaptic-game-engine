@@ -20,6 +20,7 @@ import { spinesForTabletopBible } from '@/data/quests/tabletopMainSpines';
 import { spinesForStoryRpgBible } from '@/data/quests/storyRpgMainSpines';
 import type { PlaceRecord } from './types';
 import { placeIdFromName } from './placeUtils';
+import { storyPlaceKind } from './storyPlaceKinds';
 
 const META_AUDIENCE = /\b(?:the\s+(?:player|reader|writer|narrator|author|GM|game master)s?\b|player['’]s\b|players['’])/i;
 const META_DOCUMENT =
@@ -191,9 +192,12 @@ export function storyPlacesForBible(bible: CampaignBible | undefined | null): Pl
     const id = placeIdFromName(name);
     const prev = byId.get(id);
     const aliases = Array.from(new Set([...(prev?.aliases ?? []), name, (label ?? '').trim()].filter(Boolean))).slice(0, 12);
+    // D-146 — the kind comes from the story's own place-kind table.
+    const kind = storyPlaceKind(bible.id, [prev?.name ?? name, ...aliases]);
     byId.set(id, {
       id,
       name: prev?.name ?? name,
+      ...(kind ? { kind } : {}),
       aliases,
       mapScale: 'street',
       arcStatus: 'open',
