@@ -18,6 +18,30 @@ import { peopleHere } from './chipLegality';
 import { isGiverName } from './questGiver';
 import { hubsForBibleId, matchHub } from './outdoorHubs';
 import { parsePlayerIntent, WAIT_INTENT_LABEL, type IntentKind } from './intentParser';
+import { generatedStepAction } from './questGenerator';
+import { questBlueprint } from '../data/quests/questLibrary';
+import { QUEST_STRATEGIES } from './writerContract';
+
+/**
+ * The action a step is taken by, when the step has one recorded.
+ * Generated steps carry `stepAction`. Older generated saves are read from the strategy in the
+ * quest id, or from the library blueprint's strategy, and the step's index.
+ */
+function stepActionOf(quest: Quest, step: QuestObjective, idx: number): 'talk' | 'other' | null {
+  if (step.stepAction) return step.stepAction;
+  const id = quest.id ?? '';
+  const fromId = id.startsWith('gen-hub-') ? QUEST_STRATEGIES.find((s) => id.endsWith(`-${s}`)) : undefined;
+  const fromBlueprint = quest.blueprintId ? questBlueprint(quest.blueprintId)?.engineStrategy : undefined;
+  const strategy = fromId ?? (fromBlueprint && (QUEST_STRATEGIES as readonly string[]).includes(fromBlueprint) ? fromBlueprint : undefined);
+  if (strategy) return generatedStepAction(strategy, idx);
+  return null;
+}
+
+function isTalkAction(action: string): boolean {
+  const id = action.trim();
+  if (id.startsWith('person:') && id.endsWith(':talk')) return true;
+  return MEET_KINDS.has(parsePlayerIntent(action).kind);
+}
 
 const chipKey = (s: string) => (s ?? '').replace(/\s+/g, ' ').replace(/[.!?]+$/, '').trim().toLowerCase();
 const bare = (s: string) => chipKey(s).replace(/^(?:the|a|an)\s+/, '');
@@ -144,8 +168,14 @@ export function findQuestTargets(
   const quests = (state.quests ?? []).map((q) => {
     if (q.status !== 'active') return q;
     let hit = false;
-    const objectives = (q.objectives ?? []).map((o) => {
+    const steps = q.objectives ?? [];
+    // D-143: a step completes only on the action that matches it, and only when it is the quest's current step.
+    const current = steps.findIndex((o) => !o.completed && !o.optional);
+    const talk = isTalkAction(action);
+    const objectives = steps.map((o, idx) => {
       if (o.completed || targetSpot(state, o) !== true || !actionMatchesObjective(o, action)) return o;
+      if (stepActionOf(q, o, idx) !== null && idx !== current && !o.optional) return o;
+      if (talk && o.target?.kind === 'person' && stepActionOf(q, o, idx) === 'other') return o;
       hit = true;
       receipts.push(`Quest stage: ${q.name} — ${stepChip(o) ?? o.description}`);
       const d = o.description.trim();

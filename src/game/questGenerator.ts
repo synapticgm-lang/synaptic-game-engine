@@ -145,6 +145,18 @@ function hookForStrategy(strategy: QuestStrategyId): LazyGmHookRow {
   return LAZY_GM_HOOKS[0]!;
 }
 
+/**
+ * Which generated steps are taken by talking with the giver: asking what was taken, hearing the concern,
+ * and reporting back once the earlier steps are done. Taking a package, returning goods and bringing proof
+ * are other actions.
+ */
+export function generatedStepAction(strategy: string, index: number): 'talk' | 'other' {
+  if (strategy === 'recover' && index === 0) return 'talk';
+  if (strategy === 'investigate' && index === 0) return 'talk';
+  if ((strategy === 'defeat' || strategy === 'protect') && index === 2) return 'talk';
+  return 'other';
+}
+
 function generateSideQuest(state: GameState, seed: SideQuestSeed): {
   state: GameState;
   quest: Quest | null;
@@ -300,6 +312,7 @@ function generateSideQuest(state: GameState, seed: SideQuestSeed): {
       placeId: placeForStep[s]!,
       people: s === 1 && (strategy === 'defeat' || strategy === 'protect' || strategy === 'recover') ? undefined : [giver],
       routes: routeSets[s],
+      stepAction: generatedStepAction(strategy, s),
     });
   }
 

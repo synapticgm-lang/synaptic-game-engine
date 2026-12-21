@@ -431,7 +431,13 @@ export function attachOpeningInstance(
   };
   const est = state.openingEstablishment;
   const pinned = instance.cast.map((c) => c.name);
-  const memories = patchRoster(state.npcMemories, instance, est?.castNpcIds);
+  const roster = patchRoster(state.npcMemories, instance, est?.castNpcIds);
+  // D-135 / D-156: the opening cast stands at the place the live opening starts in. A record left at
+  // the source opening place was read as placed elsewhere, so the present list left that person out.
+  const castIds = new Set(est?.castNpcIds ?? []);
+  const memories = instance.placeName && castIds.size
+    ? roster.map((m) => (castIds.has(m.npcId) && m.location !== instance.placeName ? { ...m, location: instance.placeName } : m))
+    : roster;
   const acceptLabel = instance.offerChips.find((c) => c.kind === 'accept')?.label;
   const refuseLabel = instance.offerChips.find((c) => c.kind === 'refuse')?.label;
   const typedOffer = openingHookHasTypedData(hook)

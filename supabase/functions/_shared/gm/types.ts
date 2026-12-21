@@ -527,6 +527,8 @@ export interface QuestObjective {
   routes?: QuestRoute[];
   /** D-143 — the typed opening beat this opening-journal step was made from. */
   openingBeat?: string;
+  /** The action that takes this step, set by the quest generator from its strategy: talk with the person, or another action. */
+  stepAction?: 'talk' | 'other';
 }
 export interface QuestTarget {
   kind: 'item' | 'person';

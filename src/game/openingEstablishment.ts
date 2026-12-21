@@ -1638,9 +1638,24 @@ function slotGroupLabel(part: string, names: string[]): string {
   if (startedSlot && !nameHead && !names.some((n) => n === lead)) kept[0] = lead.charAt(0).toLowerCase() + lead.slice(1);
   return `the ${kept.join(' ')}`;
 }
-/** Things the page sets in the scene: the subject of a placing verb ("A wrapped relic sits on the altar"). */
+/**
+ * Things the page sets in the scene: the subject of a placing verb ("A wrapped relic sits on the altar").
+ * A subject inside a relative clause that modifies another noun ("a rectangle in the turf where a building
+ * once stood") describes that noun. It is not a thing the page places in the scene, so it is not a card prop.
+ */
 function cardPlacedProps(page: string): string[] {
-  return placedPropLabels(page);
+  const verbs = 'sits|sat|hangs|hung|lies|lay|rests|rested|waits|waited|stands|stood|leans|leaned|propped';
+  const relative = new RegExp(
+    `\\b(?:where|which|that|who|whom)\\s+(?:a|an)\\s+((?:[a-z][a-z'’-]+\\s+){0,2}?[a-z][a-z'’-]{2,}(?:\\s+of\\s+[a-z][a-z'’-]{2,})?)\\s+(?:${verbs})\\b`,
+    'gi',
+  );
+  const subordinate = new Set<string>();
+  let match: RegExpExecArray | null;
+  while ((match = relative.exec(page))) subordinate.add((match[1] ?? '').toLowerCase().trim());
+  const labels = placedPropLabels(page);
+  const independent = page.replace(relative, ' ');
+  const placed = new Set(placedPropLabels(independent));
+  return labels.filter((label) => !subordinate.has(label) || placed.has(label));
 }
 /**
  * Compile a picked card once: HERE from its own head noun (hub as parent), cast from its "Who is here"
