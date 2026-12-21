@@ -32,7 +32,7 @@ export const CREDIT_SECTIONS: CreditSection[] = [
     id: 'fonts',
     title: 'Fonts',
     intro:
-      'Loaded from Google Fonts for UI, story text, and theme packs. SIL Open Font License (OFL). System fonts such as Georgia are used only as fallbacks.',
+      'Bundled with the game from the Fontsource packages for UI, story text, and theme packs. SIL Open Font License (OFL), except Special Elite (Apache License 2.0). The licence text for each bundled font is in /fonts/licenses/. System fonts such as Georgia are used only as fallbacks.',
     rows: [
       {
         work: 'Inter',
@@ -98,16 +98,16 @@ export const CREDIT_SECTIONS: CreditSection[] = [
         url: 'https://fonts.google.com/specimen/Orbitron',
       },
       {
-        work: 'Playfair Display',
-        source: 'Claus Eggers Sørensen',
+        work: 'Bangers',
+        source: 'Vernon Adams',
         license: 'SIL OFL 1.1',
-        usedFor: 'Theme story type',
-        url: 'https://fonts.google.com/specimen/Playfair+Display',
+        usedFor: 'Comic speech bubbles',
+        url: 'https://fonts.google.com/specimen/Bangers',
       },
       {
         work: 'Special Elite',
         source: 'Astigmatic',
-        license: 'SIL OFL 1.1',
+        license: 'Apache License 2.0',
         usedFor: 'Typewriter / crypt theme type',
         url: 'https://fonts.google.com/specimen/Special+Elite',
       },

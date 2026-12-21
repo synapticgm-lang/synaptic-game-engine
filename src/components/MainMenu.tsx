@@ -37,7 +37,6 @@ import { shopCatalogPrice } from '@/lib/formatCurrency';
 import {
   applySettingsCosmetics,
   applyUiThemeToDocument,
-  ensureCatalogPreviewFonts,
   themeBySettingsId,
   themePanelTextureUrl,
 } from '@/game/uiTheme';
@@ -86,10 +85,6 @@ export function MainMenu({
   useEffect(() => {
     applySettingsCosmetics(settings);
   }, [settings.uiThemeId, settings.fontPackId, settings.diceCosmeticId, settings.turnFrameCosmeticId]);
-
-  useEffect(() => {
-    if (tab === 'themes' || tab === 'shop') ensureCatalogPreviewFonts();
-  }, [tab]);
 
   return (
     <div

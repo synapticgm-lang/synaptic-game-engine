@@ -87,7 +87,8 @@ describe('premium kit tokens', () => {
     expect(vampire.preview?.accent.toLowerCase()).not.toBe('#22d3ee');
     expect(vampire.preview?.accent.toLowerCase()).not.toBe('#be123c');
     expect(vampire.preview?.fontUi).toMatch(/Inter/i);
-    expect(vampire.preview?.fontStory).toMatch(/Playfair/i);
+    expect(vampire.preview?.fontStory).toMatch(/Libre Baskerville/i);
+    expect(vampire.preview?.fontStory).not.toMatch(/Playfair/i);
     expect(vampire.preview?.fontUi).not.toMatch(/Grenze/i);
     expect(vampire.kit?.diceId).toBe('dice.nocturne');
     const dice = shopItemById('dice.nocturne');

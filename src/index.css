@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@400;500;600&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -1387,7 +1385,7 @@ html[data-sgm-theme='vampire-nocturne'] {
 }
 html[data-sgm-theme='vampire-nocturne'] .sgm-info-heading,
 html[data-sgm-theme='vampire-nocturne'] .sgm-hud-brand {
-  font-family: var(--sgm-font-display, 'Grenze Gotisch', var(--sgm-font-story, 'Playfair Display', Georgia, serif));
+  font-family: var(--sgm-font-display, 'Grenze Gotisch', var(--sgm-font-story, 'Libre Baskerville', Georgia, serif));
   letter-spacing: 0.02em;
 }
 html[data-sgm-theme='high-elf-spire'] .sgm-info-heading,
@@ -1426,7 +1424,7 @@ html[data-sgm-theme='undead-ossuary'] .sgm-hud {
 }
 html[data-sgm-theme='phoenix-ashrise'] .sgm-info-heading,
 html[data-sgm-theme='phoenix-ashrise'] .sgm-hud-brand {
-  font-family: var(--sgm-font-display, 'Playfair Display', Georgia, serif);
+  font-family: var(--sgm-font-display, Cinzel, Georgia, serif);
   letter-spacing: 0.02em;
 }
 html[data-sgm-theme='cyborg-chassis'] .sgm-info-heading,

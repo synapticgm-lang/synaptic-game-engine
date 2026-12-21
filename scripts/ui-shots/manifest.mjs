@@ -58,7 +58,7 @@ for (const themeKey of THEME_KEYS) {
         String(width),
         slot,
         'planned',
-        'capture deferred — pixelmatch needs John yes (see README.md)',
+        'capture deferred — compare saved shots with compare.mjs (see README.md)',
       ]);
     }
   }
@@ -76,7 +76,7 @@ fs.writeFileSync(
     `themes=${THEME_KEYS.length} widths=${WIDTHS.length} slots=${SLOTS.length}`,
     `cells=${THEME_KEYS.length * WIDTHS.length * SLOTS.length}`,
     `manifest=${path.relative(root, csvPath)}`,
-    'No PNGs written (no pixelmatch / browser harness in this job).',
+    'No PNGs written by the manifest. Compare saved PNGs with compare.mjs.',
     '',
   ].join('\n'),
 );

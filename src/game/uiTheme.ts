@@ -1,5 +1,5 @@
 import type { ShopItem } from './cosmeticCatalog';
-import { SHOP_CATALOG, THEME_ITEMS, shopItemById } from './cosmeticCatalog';
+import { THEME_ITEMS, shopItemById } from './cosmeticCatalog';
 import { deriveThemeTokens } from './themeContrast';
 import type { ContentMode, EngineMode } from './types';
 
@@ -36,21 +36,6 @@ export function applyUiModeLayer(layer: { engineMode?: EngineMode; contentMode?:
   writeUiLayerAttributes(document.documentElement);
 }
 
-const GOOGLE_FONT_QUERY: Record<string, string> = {
-  Inter: 'Inter:wght@400;500;600',
-  Cinzel: 'Cinzel:wght@400;600;700',
-  'Cinzel Decorative': 'Cinzel+Decorative:wght@700',
-  'Cormorant Garamond': 'Cormorant+Garamond:wght@400;600',
-  'Crimson Pro': 'Crimson+Pro:wght@400;600',
-  'Grenze Gotisch': 'Grenze+Gotisch:wght@400;600',
-  'Libre Baskerville': 'Libre+Baskerville:wght@400;700',
-  MedievalSharp: 'MedievalSharp',
-  Orbitron: 'Orbitron:wght@500;700',
-  'Playfair Display': 'Playfair+Display:wght@400;600',
-  'Special Elite': 'Special+Elite',
-  Spectral: 'Spectral:wght@400;600',
-};
-
 /** Integration defaults — when a race kit theme is equipped, these mean "never customized". */
 export const INTEGRATION_COSMETIC_DEFAULTS = {
   fontPackId: 'font.cold-registrar',
@@ -58,47 +43,6 @@ export const INTEGRATION_COSMETIC_DEFAULTS = {
   turnFrameCosmeticId: 'frame.glitch-static',
   voicePackId: 'voice.cold-registrar',
 } as const;
-
-const loadedGoogleFonts = new Set<string>(['Inter', 'Cinzel']);
-
-function fontNamesFromStack(stack: string | undefined): string[] {
-  if (!stack) return [];
-  const names = new Set<string>();
-  for (const m of stack.matchAll(/"([^"]+)"/g)) names.add(m[1]);
-  for (const part of stack.split(',')) {
-    const bare = part.trim().replace(/^["']|["']$/g, '');
-    if (GOOGLE_FONT_QUERY[bare]) names.add(bare);
-  }
-  return [...names];
-}
-
-export function ensureGoogleFonts(...stacks: (string | undefined)[]): void {
-  if (typeof document === 'undefined') return;
-  const pending = new Set<string>();
-  for (const stack of stacks) {
-    for (const name of fontNamesFromStack(stack)) {
-      if (GOOGLE_FONT_QUERY[name] && !loadedGoogleFonts.has(name)) pending.add(name);
-    }
-  }
-  if (pending.size === 0) return;
-  const families = [...pending];
-  for (const name of families) loadedGoogleFonts.add(name);
-  const href = `https://fonts.googleapis.com/css2?${families.map((n) => `family=${GOOGLE_FONT_QUERY[n]}`).join('&')}&display=swap`;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = href;
-  document.head.appendChild(link);
-}
-
-/** Shop / Themes previews — load catalog typefaces only when that hub is open. */
-export function ensureCatalogPreviewFonts(): void {
-  const stacks: string[] = [];
-  for (const item of SHOP_CATALOG) {
-    if (item.preview?.fontUi) stacks.push(item.preview.fontUi);
-    if (item.preview?.fontStory) stacks.push(item.preview.fontStory);
-  }
-  ensureGoogleFonts(...stacks);
-}
 
 export function themeBySettingsId(uiThemeId: string | undefined): ShopItem {
   const id = uiThemeId?.startsWith('theme.') ? uiThemeId : `theme.${uiThemeId ?? 'integration-blue'}`;
@@ -361,7 +305,7 @@ export function applyUiThemeToDocument(
   const fontStory = readablePlayStoryStack(extras?.font?.preview?.fontStory ?? p.fontStory);
   const displayStack =
     theme?.themeKey === 'vampire-nocturne'
-      ? '"Grenze Gotisch", "Playfair Display", Georgia, serif'
+      ? '"Grenze Gotisch", "Libre Baskerville", Georgia, serif'
       : theme?.themeKey === 'high-elf-spire'
         ? 'Cinzel, Georgia, serif'
         : theme?.themeKey === 'dragon-hoard'
@@ -373,9 +317,8 @@ export function applyUiThemeToDocument(
               : theme?.themeKey === 'cyborg-chassis'
                 ? 'Orbitron, ui-sans-serif, system-ui, sans-serif'
                 : theme?.themeKey === 'phoenix-ashrise'
-                  ? '"Playfair Display", Palatino, Georgia, serif'
+                  ? 'Cinzel, Georgia, serif'
                   : undefined;
-  ensureGoogleFonts(fontUi, fontStory, displayStack);
   if (fontUi) root.style.setProperty('--sgm-font-ui', fontUi);
   if (fontStory) root.style.setProperty('--sgm-font-story', fontStory);
   if (displayStack) root.style.setProperty('--sgm-font-display', displayStack);
