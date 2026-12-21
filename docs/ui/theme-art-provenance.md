@@ -109,3 +109,20 @@ Where a per-file commission receipt, prompt log, or pack invoice is **not** in t
 
 - Confirm whether every JPEG-as-PNG row is OpenRouter SynapticGM output (and keep or amend the Credits Original line).
 - Optional later: rename extensions to .jpg or recompress to WebP (UI-0 deliberately did **not** recompress).
+
+## UI-8 test image batch (queue j job j15, D-152), 21 Dec 2026
+
+These 15 test images were made for John to inspect. They are stored outside the repo, in `C:\Users\littl\synapticgm-run-logs\ui8-test-images-2026-12\`, with `index.md` and `index.json` listing theme, file, prompt, model and cost. They have not been copied into `public/themes/` or applied to the game. The full UI-8 rollout waits for John's approval.
+
+- Origin: generated through OpenRouter's `images/generations` endpoint with the model `black-forest-labs/flux.2-klein-4b`, by `C:\Users\littl\synapticgm-run-logs\j15-generate-ui8-images.mjs`, adapted from `scripts/generate-theme-textures.mjs`.
+- Prompts: the kid-safe prefix and the existing theme prompts from `scripts/generate-theme-textures.mjs` for Cyborg Chassis, Parchment Ledger, Dwarf Forgehall and Angelic Radiance. Integration Blue, which that script skips, used new prompts based on its catalog description ("cold registrar panels — cyan on slate") and the UI plan's plain-line notched-corner look. The Angelic Radiance background prompt asked for the light surface variant named in the UI plan.
+- Cost: OpenRouter reported 0.014 USD per image, 0.210 USD for 15 images.
+- Licence: generated output from that model through OpenRouter. No third-party kit pixels were used. Terms of the model's output licence were not checked in this job.
+
+| Theme | Files | Pixels | On-disk format |
+|---|---|---|---|
+| Integration Blue | integration-blue/panel.png, integration-blue/frame-filigree.png, integration-blue/atmosphere.png | 1024x1024 | panel and atmosphere PNG; frame JPEG with .png name |
+| Cyborg Chassis | cyborg-chassis/panel.png, cyborg-chassis/frame-filigree.png, cyborg-chassis/atmosphere.png | 1024x1024 | panel JPEG with .png name; frame and atmosphere PNG |
+| Parchment Ledger | parchment-ledger/panel.png, parchment-ledger/frame-filigree.png, parchment-ledger/atmosphere.png | 1024x1024 | PNG |
+| Dwarf Forgehall | dwarf-forgehall/panel.png, dwarf-forgehall/frame-filigree.png, dwarf-forgehall/atmosphere.png | 1024x1024 | PNG |
+| Angelic Radiance | angelic-radiance/panel.png, angelic-radiance/frame-filigree.png, angelic-radiance/atmosphere.png | 1024x1024 | PNG |
