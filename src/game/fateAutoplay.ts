@@ -821,6 +821,9 @@ export function stampOpening(state: GameState): GameState {
   const withChoices = {
     ...state,
     turn: 0,
+    // D-138: build the opening pad from the opening's committed scene facts, so a present person
+    // speaking through the shut door has their Talk option.
+    sceneFacts: facts,
     log: [gmBase],
     choices: [],
   };

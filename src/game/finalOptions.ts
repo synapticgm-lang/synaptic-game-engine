@@ -37,7 +37,8 @@ import {
 } from './padUniverse';
 import { isJourneyUnderway, journeyPadChips } from './travelJourney';
 import { failedOpeningPads, isStorytellerRetryPage } from './openingWriterNotes';
-import { openingOfferChips } from './openingEstablishment';
+import { openingOfferChips, openingCastNames, openingCastStanding, openingCastStillHere } from './openingEstablishment';
+import { mentionsName } from './scenePresence';
 import { openingRiteOpeningChips } from './openingRiteFacts';
 import { spinePadChips } from './pyoaSpine';
 import { tagTriggerChips } from './tagTrigger';
@@ -397,6 +398,52 @@ export function finalSceneOptionChips(
         }
       }
       if (replaceAt >= 0) out[replaceAt] = wayOut;
+    }
+  }
+
+  // D-138: the opening cast speaking through a shut door is present, so the pad offers a way to answer them.
+  // If another person's Talk holds the talk slot, the cast's Talk takes that slot. Otherwise it takes the
+  // lowest-ranked slot that is not an opening accept/refuse chip, Look around, or the only way out.
+  if (openingCastStillHere(state) && openingCastStanding(state).beyond && !spine.length) {
+    const castNames = openingCastNames(state);
+    const addressesCast = (c: ScenePadChip) =>
+      c.actionId.startsWith('person:') && castNames.some((name) => mentionsName(c.label, name));
+    // Keep Look around when it was offered and Search can give its slot to the cast's Talk instead.
+    const look = ranked.find((c) => c.actionId === 'INTENT_LOOK_AROUND');
+    if (
+      look
+      && out.some(addressesCast)
+      && !out.some((c) => c.actionId === 'INTENT_LOOK_AROUND')
+    ) {
+      const searchAt = out.findIndex((c) => c.actionId.endsWith(':search'));
+      if (searchAt >= 0) out[searchAt] = look;
+    }
+    if (castNames.length && !out.some(addressesCast)) {
+      const castAffordance = sceneAffordances.find(
+        (a) => a.slotKind === 'person' && a.actionId.endsWith(':talk') && castNames.some((name) => mentionsName(a.label, name)),
+      );
+      const castTalk = castAffordance ? chipFromAffordance(castAffordance) : undefined;
+      if (castTalk) {
+        const otherTalk = out.findIndex((c) => c.slotCategory === 'talk' && c.actionId.startsWith('person:') && !addressesCast(c));
+        let replaceAt = otherTalk;
+        if (replaceAt < 0) {
+          const movingWaysOut = out.filter(isMovingWayOut).length;
+          for (let i = out.length - 1; i >= 0; i--) {
+            const c = out[i]!;
+            if (c.actionId.startsWith('opening:')) continue;
+            if (pinnedLabels.has(c.label.toLowerCase())) continue;
+            if (c.actionId === 'INTENT_LOOK_AROUND') continue;
+            if (movingWaysOut <= 1 && isMovingWayOut(c)) continue;
+            if (c.actionId.endsWith(':search')) {
+              replaceAt = i;
+              break;
+            }
+            if (replaceAt < 0) replaceAt = i;
+          }
+        }
+        if (out.length < n) out.push(castTalk);
+        else if (replaceAt >= 0) out[replaceAt] = castTalk;
+      }
     }
   }
 

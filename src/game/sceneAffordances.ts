@@ -31,6 +31,7 @@ import {
 } from './questRoutes';
 import { mainSpineQuest } from './questPlay';
 import { mentionsName, peopleHere } from './scenePresence';
+import * as openingEstablishment from './openingEstablishment';
 import { applyGraphExitTravel, dungeonRoomDoorRows } from './mapEngine';
 import { parseTravelDestination, travelDestinationLabel } from './outdoorHubs';
 import { isJourneyPad, isJourneyStepLine, isJourneyUnderway, isTripHere, isWildsStretchLabel, mapGapBetween } from './travelJourney';
@@ -308,9 +309,30 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
   // T10RC6 — Ask/Talk/Read chips use the same seat list as peopleHere (not bare lives-here records
   // while the place text / crowd record says nobody is here).
   const seatedHere = peopleHere(state);
-  const people = presentNpcRecords(state).filter((m) =>
+  const presentRecords = presentNpcRecords(state).filter((m) =>
     seatedHere.some((p) => mentionsName(p, m.npcName) || mentionsName(m.npcName, p)),
   );
+  // D-138: the opening cast speaking through a shut door is present and can be talked to, even when
+  // that person has no people-store record yet. The cast chip comes first among the person chips.
+  const doorCast = openingEstablishment.openingCastStillHere(state) && openingEstablishment.openingCastStanding(state).beyond
+    ? openingEstablishment.openingCastNames(state)
+    : [];
+  const isDoorCast = (name: string) => doorCast.some((c) => mentionsName(c, name) || mentionsName(name, c));
+  const castRecords = presentRecords.filter((m) => isDoorCast(m.npcName));
+  for (const seated of seatedHere) {
+    if (!isDoorCast(seated)) continue;
+    if (castRecords.some((m) => mentionsName(m.npcName, seated) || mentionsName(seated, m.npcName))) continue;
+    if (resolveNpcRecord(state, seated)) continue;
+    castRecords.push({
+      npcId: `town-${seated.toLowerCase().replace(/\s+/g, '-')}`,
+      npcName: seated,
+      disposition: 'neutral',
+      facts: [],
+      lastSeenTurn: state.turn ?? 0,
+      location: state.currentLocation,
+    });
+  }
+  const people = [...castRecords, ...presentRecords.filter((m) => !castRecords.includes(m) && !isDoorCast(m.npcName))];
   let contactNames: Set<string> | null = null;
   if (rpg) {
     contactNames = new Set();
