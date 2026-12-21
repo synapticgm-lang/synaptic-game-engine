@@ -13,6 +13,7 @@ import {
 } from '@/game/systemNotice';
 import { systemNoticeInboxOf } from '@/game/systemNoticeInbox';
 import { LitrpgSystemWindowPanel } from './LitrpgSystemWindow';
+import { SgmIcon } from './icons/SgmIcon';
 import { CheckSystemChip } from './CheckSystemChip';
 import { SystemNoticeWindow } from './SystemNoticeWindow';
 import { proseForSpeech, type VoiceState } from '@/game/useVoice';
@@ -836,7 +837,7 @@ function LogRow({ entry, lorebook, showSystemLog, statVerbosity, engineMode, sho
         <div className="w-full max-w-md space-y-2">
           <div className="flex justify-center">
             <span className="rounded-full border border-fuchsia-500/60 bg-fuchsia-950/40 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-fuchsia-300">
-              🎬 Legendary Drop{entry.lootItemName ? `: ${entry.lootItemName}` : ''}
+              <SgmIcon name="gems" size={11} className="mr-1" />Legendary Drop{entry.lootItemName ? `: ${entry.lootItemName}` : ''}
             </span>
           </div>
           <div className="overflow-hidden rounded-xl border-2 border-fuchsia-600/50 bg-slate-950 shadow-xl shadow-black/50">

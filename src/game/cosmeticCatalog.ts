@@ -77,6 +77,8 @@ export interface ShopItem {
   diceSkin?: { accent: string; face: string; material?: DiceMaterial };
   /** Turn-card border style id (CSS `data-sgm-frame`). */
   frameSkin?: { style: string };
+  /** System window style id (CSS `data-sgm-system-window-style`), with colours from this theme's preview. */
+  systemWindowSkin?: { style: string; coloursFromThemeId: string };
   /** Spoken one-liner for voice cards (browser TTS preview). */
   flavour?: string;
   preview?: {
@@ -621,6 +623,8 @@ export const SHOP_CATALOG: ShopItem[] = [
     blurb: 'Blue-steel System panel skin.',
     priceGbp: '£1.99',
     priceUsd: '$1.99',
+    // Cold registrar panels are cyan on slate, the Integration Blue panel colours (D-151).
+    systemWindowSkin: { style: 'cold-registrar', coloursFromThemeId: 'theme.integration-blue' },
   },
 
   // --- SFX ---

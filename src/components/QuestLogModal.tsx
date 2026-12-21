@@ -4,6 +4,7 @@ import { isJournalQuest } from '@/game/questPlay';
 import { isGenericQuestProvenance } from '@/game/questJournalEnrich';
 import { choiceJournalLine } from '@/game/choiceJournal';
 import type { PromiseView, QuestTargetView } from '@/game/questView';
+import { SgmIcon } from './icons/SgmIcon';
 
 interface QuestLogModalProps {
   isOpen: boolean;
@@ -115,7 +116,7 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
             className="sgm-modal-close p-2 text-slate-400 hover:text-white rounded-lg transition-colors"
             aria-label="Close quest journal"
           >
-            ✕
+            <SgmIcon lucide="close" size={18} />
           </button>
         </div>
 
@@ -228,7 +229,10 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
                       <span className={`text-xs uppercase font-semibold tracking-wider ${
                         quest.type === 'main' ? 'text-amber-400' : 'text-cyan-400'
                       }`}>
-                        {quest.type === 'main' ? '★ Main' : '⚡ Side'}
+                        <span className="inline-flex items-center gap-1">
+                          <SgmIcon name={quest.type === 'main' ? 'round-star' : 'lightning-trio'} size={11} />
+                          {quest.type === 'main' ? 'Main' : 'Side'}
+                        </span>
                       </span>
                       {getStatusBadge(quest.status)}
                     </div>
@@ -291,8 +295,9 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
                               : 'bg-slate-900/80 border-slate-800 text-slate-200'
                           }`}
                         >
-                          <span className="mt-0.5 text-base">
-                            {obj.completed ? '✅' : '⚪'}
+                          <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] uppercase tracking-wide">
+                            <SgmIcon name={obj.completed ? 'check-mark' : 'circle'} size={13} />
+                            {obj.completed ? 'Done' : 'Not done'}
                           </span>
                           <div className="flex-1 text-sm">
                             <p className={obj.completed ? 'line-through text-slate-400' : ''}>

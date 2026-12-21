@@ -2243,3 +2243,37 @@ html[data-sgm-kid='1'] .sgm-info-panel {
   clip-path: none;
 }
 /* ===== end UI-10 ===== */
+
+/* ===== j14: icons tinted by the theme (UI-11, D-152) ===== */
+:root {
+  --sgm-icon: var(--sgm-accent-text, var(--sgm-accent, currentColor));
+}
+.sgm-icon {
+  color: var(--sgm-icon, currentColor);
+  display: inline-block;
+  vertical-align: -0.15em;
+  flex-shrink: 0;
+}
+
+/* ===== j14: Cold Registrar Window as a System window style (D-151): cyan on slate ===== */
+html[data-sgm-system-window-style='cold-registrar'] .sgm-system-window,
+html[data-sgm-system-window-style='cold-registrar'] [data-sgm-system-window] {
+  --sgm-system-accent: var(--sgm-cold-registrar-accent);
+  border: 1px solid var(--sgm-cold-registrar-accent);
+  background: color-mix(in srgb, var(--sgm-cold-registrar-panel) 92%, var(--sgm-cold-registrar-bg));
+  background-color: color-mix(in srgb, var(--sgm-cold-registrar-panel) 92%, var(--sgm-cold-registrar-bg));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sgm-cold-registrar-accent) 25%, transparent), 0 0 24px color-mix(in srgb, var(--sgm-cold-registrar-accent) 20%, transparent);
+}
+html[data-sgm-system-window-style='cold-registrar'] .sgm-system-window-glow {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--sgm-cold-registrar-accent) 12%, transparent), transparent 50%, color-mix(in srgb, var(--sgm-cold-registrar-bg) 40%, transparent));
+}
+html[data-sgm-system-window-style='cold-registrar'] .sgm-system-window-corner {
+  border-color: var(--sgm-cold-registrar-accent);
+}
+html[data-sgm-system-window-style='cold-registrar'] .sgm-system-window-head {
+  color: var(--sgm-cold-registrar-accent);
+}
+html[data-sgm-system-window-style='cold-registrar'] .sgm-system-window-line {
+  color: var(--sgm-cold-registrar-text);
+}
+/* ===== end j14 ===== */

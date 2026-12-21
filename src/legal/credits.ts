@@ -3,7 +3,25 @@
  * Do not invent credits. Do not name licensed tabletop brands we do not use.
  */
 
+import { GAME_ICONS_CREDITS, GAME_ICON_GLYPHS } from '@/components/icons/SgmIcon';
+
 export const CREDITS_PATH = '/credits';
+
+/** game-icons.net glyphs (CC BY 3.0), one row per author, with the credit line the licence asks for. */
+const GAME_ICON_CREDIT_ROWS: CreditRow[] = GAME_ICONS_CREDITS.map((line) => {
+  const author = line.replace(/^Icons made by /, '').replace(/\. Available on .*$/, '');
+  const glyphs = Object.values(GAME_ICON_GLYPHS)
+    .filter((g) => g.author === author)
+    .map((g) => g.icon);
+  return {
+    work: `game-icons.net icons by ${author}`,
+    source: `${author}, game-icons.net (${glyphs.join(', ')})`,
+    license: 'CC BY 3.0',
+    usedFor: 'RPG glyphs in the quest journal, the codex, the character profile and loot labels',
+    url: 'https://game-icons.net',
+    notice: line,
+  };
+});
 export const CREDITS_LAST_UPDATED = '28 November 2026';
 
 /** The attribution CC BY 4.0 requires for SRD 5.2.1, word for word. */
@@ -133,6 +151,7 @@ export const CREDIT_SECTIONS: CreditSection[] = [
         notice:
           'ISC License. Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.',
       },
+      ...GAME_ICON_CREDIT_ROWS,
       {
         work: 'Inventory glyphs',
         source: 'SynapticGM (original drawings)',

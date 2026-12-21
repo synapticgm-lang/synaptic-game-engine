@@ -228,6 +228,7 @@ export function createDefaultSettings(): Settings {
     diceCosmeticId: 'dice.system-holo',
     voicePackId: 'voice.cold-registrar',
     turnFrameCosmeticId: 'frame.glitch-static',
+    systemWindowCosmeticId: '',
     panelFrequency: 'balanced',
     halftoneOverlay: true,
     sfxPopups: true,

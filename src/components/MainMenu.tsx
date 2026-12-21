@@ -36,6 +36,7 @@ import { PlayerProfilePanel } from './PlayerProfilePanel';
 import { shopCatalogPrice } from '@/lib/formatCurrency';
 import {
   applySettingsCosmetics,
+  applySystemWindowStyle,
   applyUiThemeToDocument,
   themeBySettingsId,
   themePanelTextureUrl,
@@ -84,7 +85,7 @@ export function MainMenu({
 
   useEffect(() => {
     applySettingsCosmetics(settings);
-  }, [settings.uiThemeId, settings.fontPackId, settings.diceCosmeticId, settings.turnFrameCosmeticId]);
+  }, [settings.uiThemeId, settings.fontPackId, settings.diceCosmeticId, settings.turnFrameCosmeticId, settings.systemWindowCosmeticId]);
 
   return (
     <div
@@ -342,15 +343,22 @@ function ThemesTab({
   const [draftDice, setDraftDice] = useState(settings.diceCosmeticId || 'dice.system-holo');
   const [draftVoice, setDraftVoice] = useState(settings.voicePackId || 'voice.cold-registrar');
   const [draftFrame, setDraftFrame] = useState(settings.turnFrameCosmeticId || 'frame.glitch-static');
+  const [draftSystemWindow, setDraftSystemWindow] = useState(settings.systemWindowCosmeticId || '');
   const [savedFlash, setSavedFlash] = useState(false);
   const [moreLooks, setMoreLooks] = useState(false);
-  const [openSlot, setOpenSlot] = useState<'font' | 'dice' | 'voice' | 'frame' | null>(null);
+  const [openSlot, setOpenSlot] = useState<'font' | 'dice' | 'voice' | 'frame' | 'systemWindow' | null>(null);
 
   const selectedTheme = useMemo(() => themeBySettingsId(draftTheme), [draftTheme]);
   const fonts = useMemo(() => SHOP_CATALOG.filter((i) => i.slot === 'font'), []);
   const dice = useMemo(() => SHOP_CATALOG.filter((i) => i.slot === 'dice'), []);
   const voices = useMemo(() => SHOP_CATALOG.filter((i) => i.slot === 'voice'), []);
   const frames = useMemo(() => SHOP_CATALOG.filter((i) => i.slot === 'frame'), []);
+  const systemWindows = useMemo(() => {
+    const windows = SHOP_CATALOG.filter((i) => i.slot === 'systemWindow' && i.systemWindowSkin);
+    const windowIds = new Set(windows.map((i) => i.id));
+    const bundles = SHOP_CATALOG.filter((i) => i.slot === 'bundle' && i.includes?.some((id) => windowIds.has(id)));
+    return [...windows, ...bundles];
+  }, []);
 
   useEffect(() => {
     applyUiThemeToDocument(selectedTheme, {
@@ -358,10 +366,11 @@ function ThemesTab({
       dice: shopItemById(draftDice),
       frame: shopItemById(draftFrame),
     });
+    applySystemWindowStyle(draftSystemWindow);
     return () => {
       applySettingsCosmetics(settings);
     };
-  }, [selectedTheme, draftFont, draftDice, draftFrame, settings]);
+  }, [selectedTheme, draftFont, draftDice, draftFrame, draftSystemWindow, settings]);
 
   const applySet = (item: ShopItem) => {
     setDraftTheme(item.id);
@@ -391,6 +400,7 @@ function ThemesTab({
       diceCosmeticId: draftDice,
       voicePackId: draftVoice,
       turnFrameCosmeticId: draftFrame,
+      systemWindowCosmeticId: draftSystemWindow,
     });
     setSavedFlash(true);
     window.setTimeout(() => setSavedFlash(false), 1600);
@@ -534,6 +544,34 @@ function ThemesTab({
                 owned={isOwned(item.id)}
                 onClick={() => setDraftFrame(item.id)}
                 frameItem={item}
+              />
+            ))}
+          </CustomizeSlot>
+          <CustomizeSlot
+            label="System window"
+            current={draftSystemWindow ? shopItemById(draftSystemWindow)?.name : 'Theme colours'}
+            open={openSlot === 'systemWindow'}
+            onToggle={() => setOpenSlot(openSlot === 'systemWindow' ? null : 'systemWindow')}
+          >
+            <SelectCard
+              selected={!draftSystemWindow}
+              title="Theme colours"
+              subtitle="The System window follows the equipped theme."
+              owned
+              onClick={() => setDraftSystemWindow('')}
+            />
+            {systemWindows.map((item) => (
+              <SelectCard
+                key={item.id}
+                selected={draftSystemWindow === item.id}
+                title={item.name}
+                subtitle={
+                  item.slot === 'bundle'
+                    ? `Bundle. Includes ${item.includes?.map((id) => shopItemById(id)?.name ?? id).join(', ')}.`
+                    : item.blurb
+                }
+                owned={isOwned(item.id)}
+                onClick={() => setDraftSystemWindow(item.id)}
               />
             ))}
           </CustomizeSlot>

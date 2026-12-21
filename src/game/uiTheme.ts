@@ -358,8 +358,52 @@ export function applySettingsCosmetics(settings: {
   fontPackId?: string;
   diceCosmeticId?: string;
   turnFrameCosmeticId?: string;
+  systemWindowCosmeticId?: string;
 }): void {
   applyUiThemeToDocument(themeBySettingsId(settings.uiThemeId), resolveThemeKitExtras(settings));
+  applySystemWindowStyle(settings.systemWindowCosmeticId);
+}
+
+const COLD_REGISTRAR_VARS = {
+  accent: '--sgm-cold-registrar-accent',
+  bg: '--sgm-cold-registrar-bg',
+  panel: '--sgm-cold-registrar-panel',
+  text: '--sgm-cold-registrar-text',
+} as const;
+
+/**
+ * D-151: the System window item the equipped id names. The id is system.cold-registrar
+ * itself, or a bundle whose `includes` list holds a System window item.
+ */
+export function systemWindowItemFor(equippedId: string | undefined): ShopItem | null {
+  if (!equippedId) return null;
+  const item = shopItemById(equippedId);
+  if (!item) return null;
+  if (item.slot === 'systemWindow') return item.systemWindowSkin ? item : null;
+  if (item.slot !== 'bundle') return null;
+  for (const part of item.includes ?? []) {
+    const included = shopItemById(part);
+    if (included?.slot === 'systemWindow' && included.systemWindowSkin) return included;
+  }
+  return null;
+}
+
+/** D-151: apply the equipped System window style to <html>, or clear it for the theme look. */
+export function applySystemWindowStyle(equippedId: string | undefined): void {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  const skin = systemWindowItemFor(equippedId)?.systemWindowSkin;
+  const colours = skin ? shopItemById(skin.coloursFromThemeId)?.preview : undefined;
+  if (!skin || !colours) {
+    delete root.dataset.sgmSystemWindowStyle;
+    for (const name of Object.values(COLD_REGISTRAR_VARS)) root.style.removeProperty(name);
+    return;
+  }
+  root.dataset.sgmSystemWindowStyle = skin.style;
+  root.style.setProperty(COLD_REGISTRAR_VARS.accent, colours.accent);
+  root.style.setProperty(COLD_REGISTRAR_VARS.bg, colours.bg);
+  root.style.setProperty(COLD_REGISTRAR_VARS.panel, colours.panel);
+  root.style.setProperty(COLD_REGISTRAR_VARS.text, colours.text);
 }
 
 function clearDerivedThemeVars(root: HTMLElement): void {

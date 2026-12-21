@@ -2942,6 +2942,8 @@ export interface Settings extends AccessibilitySettings {
   voicePackId: string;
   /** Active turn-frame cosmetic id. */
   turnFrameCosmeticId: string;
+  /** Active System window style: system.cold-registrar, a bundle that includes it, or empty for the theme look (D-151). */
+  systemWindowCosmeticId?: string;
   panelFrequency: PanelFrequency;
   halftoneOverlay: boolean;
   sfxPopups: boolean;

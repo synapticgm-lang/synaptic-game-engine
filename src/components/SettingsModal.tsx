@@ -19,6 +19,7 @@ import {
 import { KID_MODE_PIN_DISCLAIMER } from '@/game/parentPurchaseGate';
 import { TERMS_DOC, PRIVACY_DOC } from '@/legal/legalDocs';
 import { CREDITS_PATH } from '@/legal/credits';
+import { GAME_ICONS_CREDITS } from './icons/SgmIcon';
 import { FeedbackPanel } from './FeedbackPanel';
 import { SupportAccountPanel } from './SupportAccountPanel';
 import { PlayerProfilePanel } from './PlayerProfilePanel';
@@ -1383,6 +1384,11 @@ export function SettingsModal({ settings, storyName, engineMode, gameState, onSa
                   Credits
                 </a>
               </p>
+              {GAME_ICONS_CREDITS.map((line) => (
+                <p key={line} data-testid="game-icons-credit">
+                  {line}
+                </p>
+              ))}
             </div>
           </Section>
         </div>

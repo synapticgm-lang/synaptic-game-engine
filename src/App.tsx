@@ -87,6 +87,7 @@ export default function App() {
     game.settings.fontPackId,
     game.settings.diceCosmeticId,
     game.settings.turnFrameCosmeticId,
+    game.settings.systemWindowCosmeticId,
     game.settings.contentMode,
     game.state?.engineMode,
   ]);

@@ -3,6 +3,7 @@ import { normalizeTextAnchor, type ComicTextAnchor } from '@/types/comicScript';
 import { getEffectiveComicPreset } from '@/game/comicImagePrompt';
 import { getStyleSpec, type UiOverlayTheme } from '@/styles/styleSpecs';
 import { FormattedText } from '../FormattedText';
+import { SgmIcon } from '../icons/SgmIcon';
 import { ActionOverlay, DiceRollOverlay, type ActionEffect } from './ActionOverlay';
 import { parseNarrativeSegments, type NarrativeSegment } from './NarrativeText';
 import { SpeechBubble } from './SpeechBubble';
@@ -633,7 +634,7 @@ function LootVideoPanel({ entry }: { entry: LogEntry }) {
     >
       <div className="mb-2 flex items-center justify-center">
         <span className="rounded-full border border-fuchsia-500/60 bg-fuchsia-950/40 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-fuchsia-300">
-          🎬 Legendary Drop{entry.lootItemName ? `: ${entry.lootItemName}` : ''}
+          <SgmIcon name="gems" size={11} className="mr-1" />Legendary Drop{entry.lootItemName ? `: ${entry.lootItemName}` : ''}
         </span>
       </div>
       <div className="relative aspect-video w-full overflow-hidden rounded-xl border-2 border-fuchsia-600/50 bg-slate-950 shadow-xl shadow-black/50">

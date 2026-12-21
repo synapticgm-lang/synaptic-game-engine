@@ -7,6 +7,7 @@ import { findEquippedInSlot, type DisplayEquipSlot } from '@/game/wornGear';
 import { equippedSetLabel } from '@/game/uiTheme';
 import { progressPanel } from '@/game/progressPanel';
 import { approvalBandLabel } from '@/game/rules/companions';
+import { SgmIcon, type GameIconName } from './icons/SgmIcon';
 
 interface Props {
   state: GameState;
@@ -75,7 +76,7 @@ export function RightDrawer({ state, open, onClose, onUpdateLorebook, uiThemeId 
               <div className="mt-3 pt-3 border-t border-slate-800 space-y-3">
                 <div className="flex flex-col items-center">
                   <div className="sgm-info-slot-on w-16 h-16 rounded-full bg-slate-800 border-2 overflow-hidden mb-1 flex items-center justify-center text-slate-400">
-                    <span className="text-2xl">🛡️</span>
+                    <SgmIcon name="checked-shield" size={28} />
                   </div>
                   <div className="text-xs font-semibold text-slate-200">{c.name}</div>
                   {shown.className && <div className="text-[10px] text-slate-400">Class: {shown.className}</div>}
@@ -316,8 +317,8 @@ function MaterialsTab({ state }: { state: GameState }) {
 }
 
 const LORE_TYPES: LoreCardType[] = ['npc', 'location', 'item', 'quest', 'faction', 'lore'];
-const LORE_TYPE_ICONS: Record<LoreCardType, string> = {
-  npc: '👤', location: '📍', item: '🗡️', quest: '❗', faction: '⚔️', lore: '📜',
+const LORE_TYPE_ICONS: Record<LoreCardType, GameIconName> = {
+  npc: 'person', location: 'position-marker', item: 'broadsword', quest: 'flag-objective', faction: 'crossed-swords', lore: 'scroll-unfurled',
 };
 
 function CodexTab({ lorebook, onUpdate }: { lorebook: LoreCard[]; onUpdate?: (cards: LoreCard[]) => void }) {
@@ -391,7 +392,7 @@ function CodexTab({ lorebook, onUpdate }: { lorebook: LoreCard[]; onUpdate?: (ca
             className="w-full rounded-lg border border-slate-800 bg-slate-900 p-2.5 text-left transition-colors hover:bg-slate-800"
           >
             <div className="flex items-center gap-2">
-              <span className="text-sm">{LORE_TYPE_ICONS[card.type]}</span>
+              <SgmIcon name={LORE_TYPE_ICONS[card.type]} size={14} />
               <span className="flex-1 text-xs font-medium text-slate-200">{card.name}</span>
               <span className="text-[10px] uppercase text-slate-500">{card.type}</span>
             </div>
@@ -442,7 +443,7 @@ function LoreCardEditor({ card, onSave, onCancel, onDelete }: any) {
           onChange={(e) => setType(e.target.value as LoreCardType)}
           className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-100 focus:border-[color:var(--sgm-accent,#ef4444)] focus:outline-none"
         >
-          {LORE_TYPES.map((t) => <option key={t} value={t}>{LORE_TYPE_ICONS[t]} {t}</option>)}
+          {LORE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
       </div>
       <div>
