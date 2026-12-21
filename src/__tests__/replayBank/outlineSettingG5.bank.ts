@@ -55,7 +55,8 @@ describe('queue g5 — an unpinned story is never hashed onto a modern map (brie
 
   it('every outline declares a setting, and an unpinned New Game in any mode lands on a fantasy outline', () => {
     for (const o of WORLD_OUTLINES) expect(['fantasy', 'modern'], o.id).toContain(o.setting);
-    for (const [mode, bibleId] of [['litrpg', 'summoned-pact'], ['litrpg', 'gatebreak-ward'], ['rpg', 'salt-road-heist'], ['dnd', 'cursed-keep']] as const) {
+    // D-145: gatebreak-ward is pinned to Grid Metro, so it is no longer an unpinned story (queue j10).
+    for (const [mode, bibleId] of [['litrpg', 'summoned-pact'], ['rpg', 'salt-road-heist'], ['dnd', 'cursed-keep']] as const) {
       expect(getCampaignBibleById(bibleId)?.worldOutlineId, bibleId).toBeUndefined();
       for (const seed of [2, 6, 56000, 56001, 56002, 19054]) {
         expect(outlineOf(newGame(seed, mode, bibleId))?.setting, `${bibleId} ${seed}`).toBe('fantasy');

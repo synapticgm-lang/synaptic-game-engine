@@ -26,6 +26,7 @@ export function makeBible(opts: {
   startingLocation?: string;
   replaceDefaultLoadout?: boolean;
   startingContainer?: { id: string; name: string; capacity: number };
+  worldOutlineId?: string | null;
 }): CampaignBible {
   const p = opts.id;
   return {
@@ -78,5 +79,6 @@ export function makeBible(opts: {
     startingLocation: opts.startingLocation,
     replaceDefaultLoadout: opts.replaceDefaultLoadout ?? (opts.engineMode === 'rpg' || opts.engineMode === 'pyoa'),
     startingContainer: opts.startingContainer,
+    ...(opts.worldOutlineId !== undefined ? { worldOutlineId: opts.worldOutlineId } : {}),
   };
 }

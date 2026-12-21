@@ -498,6 +498,8 @@ export const gatebreakWard = makeBible({
   title: 'Gatebreak Ward',
   archetype: 'system_apocalypse',
   engineMode: 'litrpg',
+  // D-145: the modern Gatebreak Ward story uses the modern Grid Metro outline (D-116).
+  worldOutlineId: 'grid-metro',
   difficulty: 'Hardcore',
   genreTag: 'Gate raids',
   tagline: 'The city has gates. The gates have bosses. Your district is next.',
