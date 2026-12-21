@@ -87,7 +87,7 @@ import {
 import { dungeonRoomPlace, isPlaceOpenForExit, resolvePlace } from './places';
 import { fuzzyTypedPhrase } from './typedNameMatch';
 import { findSettlement } from './worldMapAuthority';
-import { sourcePlaceGround } from './placeGround';
+import { groundOfPlace } from './placeGround';
 import { engineAllowsCombat } from './beatContract';
 import { initEncounterTerminal } from './encounterTerminalFsm';
 import { buildHereSpot, isOutOfTalkingRange, TALKING_RANGE_FT, withinPlaceSpot } from './hereSpot';
@@ -315,7 +315,7 @@ function endpointFor(state: GameState, rawName: string): Endpoint {
     text,
     tier: typeof tier === 'number' && Number.isFinite(tier) ? tier : undefined,
     haunted: kind === 'ruin' || HAUNT_TEXT.test(text),
-    ground: place?.ground ?? (place ? sourcePlaceGround(place, state.campaignBibleId) : undefined),
+    ground: groundOfPlace(state, place ?? undefined, hub?.name ?? name),
   };
 }
 /** Shortest region path on the atlas graph (inclusive), or null when unconnected. */

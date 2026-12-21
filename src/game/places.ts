@@ -2,6 +2,7 @@ import type { GameState, LocationSheet, MapScale, PlaceRecord } from './types';
 import { looksLikeGeographyInvent, isLegalMapPlace } from './worldMapAuthority';
 import { placeIdFromName } from './placeUtils';
 import { isRoadLabel } from './travelJourney';
+import { withStatePlaceGround } from './placeGround';
 
 // Re-export for backward compatibility
 export { placeIdFromName };
@@ -306,9 +307,9 @@ export function markPlaceKnown(
 
   if (existing) {
     const mergedKeys = Array.from(new Set([...(existing.discoveredKeys ?? []), ...keys]));
-    if (existing.discovered && mergedKeys.length === (existing.discoveredKeys ?? []).length) return state;
+    if (existing.discovered && mergedKeys.length === (existing.discoveredKeys ?? []).length) return withStatePlaceGround(state);
     const target = existing;
-    return {
+    return withStatePlaceGround({
       ...state,
       places: places.map((p) =>
         p === target
@@ -321,7 +322,7 @@ export function markPlaceKnown(
             }
           : p
       ),
-    };
+    });
   }
 
   let name = (opts.displayName ?? settlement?.name ?? openingName ?? '').trim();
@@ -340,7 +341,7 @@ export function markPlaceKnown(
     knownOrder: order,
     discoveredKeys: keys,
   };
-  return { ...state, places: [...places, row] };
+  return withStatePlaceGround({ ...state, places: [...places, row] });
 }
 
 /**
@@ -441,7 +442,7 @@ export function bindOpeningPlaceDiscovery(state: GameState, openingPlace: string
       discoveredKeys: placeholderKeys.length ? placeholderKeys : [OPENING_PLACEHOLDER_ID],
     });
   }
-  return { ...state, places: out };
+  return withStatePlaceGround({ ...state, places: out });
 }
 
 /** D-136 — move the removed `discoveredLocations` list onto place records and drop it. */

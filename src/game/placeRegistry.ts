@@ -14,6 +14,7 @@ import {
 } from './types';
 import { dungeonRoomPlace, isKnownOnlyPlace, placeIdFromName, resolvePlace } from './places';
 import { hubTravelTargets, hubsForBibleId, matchHub } from './outdoorHubs';
+import { withStatePlaceGround } from './placeGround';
 import { isJourneyUnderway, isRoadLabel, isTripHere } from './travelJourney';
 import { placeScale } from './placeAuthority';
 
@@ -559,10 +560,10 @@ export function ensurePlaceOnMap(state: GameState, name?: string | null, from?: 
       parentHub: hub ? existing.parentHub : existing.parentHub || parentHub || undefined,
       aliases: Array.from(new Set([...(existing.aliases ?? []), hubName, raw])).slice(0, 12),
     };
-    return {
+    return withStatePlaceGround({
       ...working,
       places: (working.places ?? []).map((p) => (p.id === existing.id ? patched : p)),
-    };
+    });
   }
   const row: PlaceRecord = {
     id: placeIdFromName(hubName),
@@ -575,7 +576,7 @@ export function ensurePlaceOnMap(state: GameState, name?: string | null, from?: 
     ...(lockCard ? { cardBuiltTurn: working.turn ?? 0 } : {}),
     parentHub: hub ? undefined : parentHub || undefined,
   };
-  return { ...working, places: [...(working.places ?? []), row] };
+  return withStatePlaceGround({ ...working, places: [...(working.places ?? []), row] });
 }
 
 /** Validate exitsTo against the hub graph; register through ensurePlaceOnMap. */

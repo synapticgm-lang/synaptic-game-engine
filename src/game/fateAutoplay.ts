@@ -8,7 +8,7 @@
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { clampSystemHousing, isSystemHousingId, rollSystemHousing } from './systemHousing';
-import { withSourcePlaceGround } from './placeGround';
+import { withStatePlaceGround } from './placeGround';
 import {
   applyAutoPlayerStallRules,
   actionFamily,
@@ -797,8 +797,7 @@ export function buildNewGameState(opts: {
   const built = engineMode === 'dnd' && opts.tabletopCreation
     ? autoTabletopCreation(withRite, mulberry32(seedNumber(`tt-fate:${opts.seed}`)))
     : withRite;
-  const grounded = withSourcePlaceGround(built.places, built.campaignBibleId);
-  return { state: grounded !== built.places ? { ...built, places: grounded } : built, bible, personalityId: voices.personalityId };
+  return { state: withStatePlaceGround(built), bible, personalityId: voices.personalityId };
 }
 export function stampOpening(state: GameState): GameState {
   // q50-MAP2 — opening HERE on the place record with hub-graph exits (no atlas / discovered write).
@@ -843,8 +842,7 @@ export function stampOpening(state: GameState): GameState {
   const opened = withOpeningPadChips(next, labels);
   // D-123 / D-124 — one helper at every opening commit (walk stamp and live paint).
   const mapped = withOpeningPlayAreaMap(opened);
-  const grounded = withSourcePlaceGround(mapped.places, mapped.campaignBibleId);
-  return grounded !== mapped.places ? { ...mapped, places: grounded } : mapped;
+  return withStatePlaceGround(mapped);
 }
 /** Extract quest unlocks from this turn by comparing quest arrays. */
 function extractQuestUnlocksFromTurn(prev: GameState, next: GameState): string[] {

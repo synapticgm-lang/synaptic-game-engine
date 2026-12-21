@@ -6,8 +6,8 @@
  * Nothing here reads words in a place name.
  */
 import { WORLD_OUTLINES } from '@/data/worldOutlines';
-import { hubsForBibleId } from './outdoorHubs';
-import type { JourneyTerrain, PlaceRecord } from './types';
+import { hubAliasLabels, hubsForBibleId } from './outdoorHubs';
+import type { GameState, JourneyTerrain, PlaceRecord } from './types';
 
 const key = (name: string | undefined) =>
   (name ?? '').replace(/^\s*(?:alone\s+(?:on|in|at)\s+)/i, '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -142,4 +142,79 @@ export function withSourcePlaceGround(
     return { ...p, ground: sourcePlaceGround(p, bibleId) };
   });
   return changed ? next : places;
+}
+
+const slug = (name: string | undefined) =>
+  (name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
+
+/**
+ * The live opening gives its opening place a per-game name (Selkham Foundation for the summoned-pact
+ * stone outline, Quenmere Keep for Keep Gate). That minted place is the opening place the seed picked,
+ * so it takes that place's ground. The picked opening place is identified by the stored card id, which
+ * is the slug of the opening location, matched to the source place record or to source place data.
+ */
+export function openingSourceGround(
+  state: Pick<GameState, 'places' | 'campaignBibleId' | 'openingEstablishment'>,
+): { placeName: string; ground: JourneyTerrain } | undefined {
+  const est = state.openingEstablishment;
+  const placeName = est?.instance?.placeName?.trim();
+  if (!placeName) return undefined;
+  const ids = new Set<string>();
+  if (est?.pickedHookId) ids.add(slug(est.pickedHookId));
+  if (!ids.size) return undefined;
+  const minted = key(placeName);
+  const same = (n: string | undefined) => !!n && ids.has(slug(n));
+
+  const source = (state.places ?? []).find(
+    (p) =>
+      key(p.name) !== minted
+      && (same(p.name) || same(p.id.replace(/^place_/i, '')) || (p.aliases ?? []).some(same)),
+  );
+  if (source) {
+    return { placeName, ground: source.ground ?? sourcePlaceGround(source, state.campaignBibleId) };
+  }
+  for (const n of Object.keys(AUTHORED_PLACE_GROUND)) {
+    if (same(n)) return { placeName, ground: AUTHORED_PLACE_GROUND[n]! };
+  }
+  for (const h of hubsForBibleId(state.campaignBibleId)) {
+    if ([h.name, ...hubAliasLabels(h)].some(same)) {
+      return { placeName, ground: sourcePlaceGround({ name: h.name, kind: h.kind }, state.campaignBibleId) };
+    }
+  }
+  for (const outline of WORLD_OUTLINES) {
+    for (const s of outline.settlements) {
+      if ([s.name, ...(s.aliases ?? [])].some(same)) {
+        return { placeName, ground: groundForAtlasSettlement(s) };
+      }
+    }
+  }
+  return undefined;
+}
+
+/** Ground of a place named on a trip: stored ground, else the opening source ground for the minted opening place. */
+export function groundOfPlace(
+  state: Pick<GameState, 'places' | 'campaignBibleId' | 'openingEstablishment'>,
+  place: PlaceRecord | undefined,
+  name: string,
+): JourneyTerrain | undefined {
+  if (place?.ground) return place.ground;
+  const opening = openingSourceGround(state);
+  if (opening && key(opening.placeName) === key(place?.name ?? name)) return opening.ground;
+  return place ? sourcePlaceGround(place, state.campaignBibleId) : undefined;
+}
+
+/**
+ * Ground every place record from its source, including the live opening's minted place, which takes
+ * the ground of the opening place it stands for. Same state when nothing changes.
+ */
+export function withStatePlaceGround<T extends Pick<GameState, 'places' | 'campaignBibleId' | 'openingEstablishment'>>(state: T): T {
+  if (!state.places?.length) return state;
+  const opening = openingSourceGround(state);
+  let places = state.places;
+  if (opening) {
+    const target = places.find((p) => !p.ground && key(p.name) === key(opening.placeName));
+    if (target) places = places.map((p) => (p === target ? { ...p, ground: opening.ground } : p));
+  }
+  const grounded = withSourcePlaceGround(places, state.campaignBibleId);
+  return grounded !== state.places ? { ...state, places: grounded } : state;
 }

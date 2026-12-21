@@ -19,7 +19,7 @@ import { repairCampaignStoryName } from './storySave';
 import { isRoadLabel } from './travelJourney';
 import { markTownsfolkSeeded } from './placeRegistry';
 import { hubsForBibleId, matchHub, withSourcePlaceKinds } from './outdoorHubs';
-import { withSourcePlaceGround } from './placeGround';
+import { withStatePlaceGround } from './placeGround';
 import { foldLegacyDiscoveredLocations, markPlaceKnown } from './places';
 
 export type SaveRepairSeverity = 'cosmetic' | 'semantic';
@@ -276,11 +276,11 @@ export function applySaveRepair(state: GameState): SaveRepairResult {
     };
   }
   // D-147 — records saved before ground data existed take the ground of their source.
-  const grounded = withSourcePlaceGround(result.state.places, result.state.campaignBibleId);
-  if (grounded !== result.state.places) {
+  const groundedState = withStatePlaceGround(result.state);
+  if (groundedState !== result.state) {
     result = {
       ...result,
-      state: { ...result.state, places: grounded },
+      state: groundedState,
       dirty: true,
       notes: [...result.notes, 'place ground set on place records'],
     };
