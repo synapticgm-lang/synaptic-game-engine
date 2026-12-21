@@ -39,7 +39,8 @@ describe('s70 — the road is not a place', () => {
     const seen: string[] = [];
     const first = commitTravel(ruinState(), 'Travel toward Cathedral Close');
     expect(first.arrived).toBe(false);
-    expect(first.state.journey?.ground).toBe('Back streets');
+    // D-147: the stone outline is open country, so its road leg reads the open road.
+    expect(first.state.journey?.ground).toBe('Open road');
     expect(first.state.currentLocation).toBe(UNDERWAY_HERE);
     seen.push(...namesIn(first.state));
 

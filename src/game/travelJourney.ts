@@ -87,6 +87,7 @@ import {
 import { dungeonRoomPlace, isPlaceOpenForExit, resolvePlace } from './places';
 import { fuzzyTypedPhrase } from './typedNameMatch';
 import { findSettlement } from './worldMapAuthority';
+import { sourcePlaceGround } from './placeGround';
 import { engineAllowsCombat } from './beatContract';
 import { initEncounterTerminal } from './encounterTerminalFsm';
 import { buildHereSpot, isOutOfTalkingRange, TALKING_RANGE_FT, withinPlaceSpot } from './hereSpot';
@@ -120,6 +121,8 @@ interface Endpoint {
   tier?: number;
   /** Ruin / graveyard / crypt / old battlefield. */
   haunted: boolean;
+  /** D-147 — ground stored on the place record. */
+  ground?: JourneyTerrain;
 }
 const OUTSIDE_KINDS = new Set(['landmark', 'ruin', 'fort', 'shore']);
 const WILD_TEXT =
@@ -312,6 +315,7 @@ function endpointFor(state: GameState, rawName: string): Endpoint {
     text,
     tier: typeof tier === 'number' && Number.isFinite(tier) ? tier : undefined,
     haunted: kind === 'ruin' || HAUNT_TEXT.test(text),
+    ground: place?.ground ?? (place ? sourcePlaceGround(place, state.campaignBibleId) : undefined),
   };
 }
 /** Shortest region path on the atlas graph (inclusive), or null when unconnected. */
@@ -360,6 +364,17 @@ export interface MapGap {
   areaTier: number;
   haunted: boolean;
 }
+/**
+ * D-147 — ground of the leg between two places from the ground stored on their place records.
+ * The destination's ground is the ground travelled toward; when it is built streets, the ground of the
+ * place left decides, so a leg that starts on a road stays on the road. Undefined when neither record has ground.
+ */
+function groundBetween(a: Endpoint, b: Endpoint): JourneyTerrain | undefined {
+  if (b.ground && b.ground !== 'streets') return b.ground;
+  if (a.ground && a.ground !== 'streets') return a.ground;
+  return b.ground ?? a.ground;
+}
+
 /** Distance between two places from the existing map (atlas regions, then place scale). */
 export function mapGapBetween(state: GameState, from: string, to: string): MapGap {
   const a = endpointFor(state, from);
@@ -385,13 +400,13 @@ export function mapGapBetween(state: GameState, from: string, to: string): MapGa
       : terrainFromText(regionText(atlas, path[0]), regionText(atlas, path[1]), a.text, b.text);
   } else if (a.outside || b.outside) {
     steps = 2;
-    terrain = terrainFromText(b.outside ? b.text : '', a.outside ? a.text : '');
+    terrain = groundBetween(a, b) ?? terrainFromText(b.outside ? b.text : '', a.outside ? a.text : '');
   } else if (b.mapped) {
     steps = 2;
-    terrain = 'streets';
+    terrain = groundBetween(a, b) ?? 'streets';
   } else {
     steps = 1;
-    terrain = 'streets';
+    terrain = groundBetween(a, b) ?? 'streets';
   }
   return {
     steps,

@@ -213,7 +213,8 @@ describe('brief 94c — every reply shape the repair request invites is read (D-
     expect(t5.page).not.toMatch(/crooked row of shacks|ways out of/);
     const dropped = t5.log.find((r) => r.message === 'Sentence repair failed' && String(r.data.sentence).startsWith('Up ahead, a crooked row of shacks'));
     expect(dropped?.data.bug, repairRows(t5.log)).toBe(
-      'repair failed the gate: Gives the wrong number of ways out: the back streets has 2 (Salt Road Waystation, Consul Caravan Camp).',
+      // D-147: the leg from Salt Road Waystation to Consul Caravan Camp is on the open road.
+      'repair failed the gate: Gives the wrong number of ways out: the open road has 2 (Salt Road Waystation, Consul Caravan Camp).',
     );
   }, 120_000);
 });

@@ -135,11 +135,13 @@ describe('T10AC s8603 travel chips + Brannoc ask + arrival receipt', () => {
     }
     expect(first.state.journey?.from).toMatch(/Consul Caravan Camp/i);
     expect(first.state.journey?.to).toMatch(/Salt Road Waystation/i);
-    const second = commitTravel(first.state, 'Walk on');
+    // D-147: this leg is on the open road, a travel day, and a failed guide check adds one stretch.
+    let second = commitTravel(first.state, 'Walk on');
+    for (let i = 0; i < 3 && !second.arrived && second.underway; i++) second = commitTravel(second.state, 'Walk on');
     expect(second.arrived).toBe(true);
     expect(second.receipt ?? '').toMatch(/Consul Caravan Camp/);
     expect(second.receipt ?? '').toMatch(/Salt Road Waystation/);
-    expect(second.receipt ?? '').not.toMatch(/^Travel: back streets to /i);
+    expect(second.receipt ?? '').not.toMatch(/^Travel: (back streets|open road) to /i);
   });
 
   it('c: asking Brannoc if… lands a quoted answer (not said nothing)', () => {

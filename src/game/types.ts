@@ -2641,6 +2641,8 @@ export interface PlaceRecord {
   lastVisitedTurn?: number;
   /** 29e — biome for quest-site fitness */
   biome?: string;
+  /** D-147 — ground or landscape of this place, as a journey terrain. Road legs read it for the writer-facing ground. */
+  ground?: JourneyTerrain;
   settlementKind?: string;
   regionId?: string;
   /** True if seeded from premade world map (not GM invent). */
