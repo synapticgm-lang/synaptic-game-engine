@@ -45,6 +45,52 @@ export type WalkTurnSnapshot = {
   stateChanged: boolean;
 };
 
+/**
+ * Queue k3: progress of the quests that supply scene chips.
+ * Route chips come from the main quest (questRoutes.ts openRouteView reads mainSpineQuest), so only
+ * a main quest's status, visibility or completed steps count. Side quests such as the generated
+ * System bounties live in the journal and add no scene chip, and annotation fields such as step
+ * targets or whatNext do not change progress.
+ */
+function questProgressChanged(before: GameState, after: GameState): boolean {
+  const beforeQuests = (before.quests ?? []).filter((q) => q.type !== 'side');
+  const afterQuests = (after.quests ?? []).filter((q) => q.type !== 'side');
+  const progress = (q: (typeof beforeQuests)[number]) =>
+    JSON.stringify([q.status, q.revealed ?? null, (q.objectives ?? []).map((o) => !!o.completed)]);
+  const beforeById = new Map(beforeQuests.map((q) => [q.id, q]));
+  const afterIds = new Set(afterQuests.map((q) => q.id));
+  for (const q of beforeQuests) if (!afterIds.has(q.id)) return true;
+  for (const q of afterQuests) {
+    const prev = beforeById.get(q.id);
+    if (!prev || progress(prev) !== progress(q)) return true;
+  }
+  return false;
+}
+
+function journeyKey(state: GameState): string {
+  const j = state.journey;
+  if (!j) return '';
+  return JSON.stringify([j.from, j.to, j.legsDone, j.legsTotal, !!j.encounter]);
+}
+
+/**
+ * Whether this pick changed the scene, which gates chip-set-stale (brief 68).
+ * Queue k3: XP and HP are character-sheet numbers. They do not change where the player is,
+ * who is here, or which actions the scene offers, so they do not gate the pad comparison.
+ */
+export function stateChanged(before: GameState, after: GameState): boolean {
+  return (
+    before.currentLocation !== after.currentLocation
+    || journeyKey(before) !== journeyKey(after)
+    || questProgressChanged(before, after)
+    || !!before.activeEncounter !== !!after.activeEncounter
+    || (before.sceneFacts?.present ?? []).join('|') !== (after.sceneFacts?.present ?? []).join('|')
+    || before.playPhase !== after.playPhase
+    || (before.character?.origin ?? '') !== (after.character?.origin ?? '')
+    || (before.character?.classId ?? '') !== (after.character?.classId ?? '')
+  );
+}
+
 function packetKey(packet: CompletedEventPacket | null): string {
   if (!packet) return '';
   return [

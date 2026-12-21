@@ -35,6 +35,7 @@ import { BACKGROUNDS } from '../../game/tabletop/characterBuild';
 import { creationChips, tabletopCreationPending } from '../../game/tabletop/creationFlow';
 import {
   checkWalkInvariants,
+  stateChanged,
   emptySlotFailures,
   formatWalkFailure,
   isSearchAction,
@@ -190,20 +191,6 @@ function pickLabel(labels: string[], rng: () => number, prefer?: string | null):
   }
   if (!labels.length) return 'Look around';
   return labels[Math.floor(rng() * labels.length)]!;
-}
-
-function stateChanged(before: GameState, after: GameState): boolean {
-  return (
-    before.currentLocation !== after.currentLocation
-    || (before.character?.xp ?? 0) !== (after.character?.xp ?? 0)
-    || (before.character?.hp ?? 0) !== (after.character?.hp ?? 0)
-    || JSON.stringify(before.quests ?? []) !== JSON.stringify(after.quests ?? [])
-    || !!before.activeEncounter !== !!after.activeEncounter
-    || (before.sceneFacts?.present ?? []).join('|') !== (after.sceneFacts?.present ?? []).join('|')
-    || before.playPhase !== after.playPhase
-    || (before.character?.origin ?? '') !== (after.character?.origin ?? '')
-    || (before.character?.classId ?? '') !== (after.character?.classId ?? '')
-  );
 }
 
 /**
