@@ -240,6 +240,10 @@ export function finalSceneOptionChips(
 
   const sceneAffordances = collectSceneAffordances(state);
   const journeyChips = journeyPadChips(state);
+  // The journey owner mints these typed chips for the road that is underway. Some of them, such as
+  // the plain "Turn back" and the push-on "Confirm push on" / "Cancel", do not read as a move by
+  // label, so the label check below must not drop them from the pad.
+  const offeredJourneyIds = new Set(journeyChips.map((c) => c.actionId));
   const excludedFamilies = excludedPadFamilies(state);
   const fallbackChips = closedUniverseFallbackChips(state, excludedFamilies);
 
@@ -284,7 +288,11 @@ export function finalSceneOptionChips(
       || chip.kind === 'hub';
     if (isExitMove) {
       if (travelBlocked) return;
-      if (!movesPlayer(chip.label) && !isQuestPinTravelChip(state, chip.label)) return;
+      if (
+        !movesPlayer(chip.label)
+        && !isQuestPinTravelChip(state, chip.label)
+        && !(chip.kind === 'journey' && offeredJourneyIds.has(chip.actionId))
+      ) return;
     }
     if (requireLegal && !refillLegal(state, chip.label)) return;
     seen.add(low);
