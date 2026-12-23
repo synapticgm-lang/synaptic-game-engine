@@ -1,0 +1,1798 @@
+{
+  "version": 2,
+  "saveId": "legacy-tabletop-missing",
+  "storyName": "Cursed Keep",
+  "storyStartedAt": 1700000000000,
+  "engineMode": "dnd",
+  "campaignArchetype": "cursed_manor",
+  "lastUpdated": 1700000000000,
+  "ledgerRevision": 0,
+  "character": {
+    "name": "Jax",
+    "level": 1,
+    "xp": 0,
+    "xpToNext": 300,
+    "hp": 10,
+    "maxHp": 10,
+    "mp": 12,
+    "maxMp": 12,
+    "sp": 20,
+    "maxSp": 20,
+    "attributes": {
+      "STR": 8,
+      "DEX": 15,
+      "CON": 14,
+      "INT": 15,
+      "WIS": 13,
+      "CHA": 10
+    },
+    "conditions": [],
+    "bio": "A goliath rogue with a acolyte's past.",
+    "appearance": "everyday street clothes",
+    "armorClass": 13,
+    "srd": {
+      "classId": "rogue",
+      "speciesId": "goliath",
+      "backgroundId": "acolyte",
+      "method": "standard-array",
+      "baseScores": {
+        "STR": 8,
+        "DEX": 15,
+        "CON": 14,
+        "INT": 13,
+        "WIS": 12,
+        "CHA": 10
+      },
+      "bonus": {
+        "INT": 2,
+        "WIS": 1
+      },
+      "skillProfs": [
+        "Acrobatics",
+        "Insight",
+        "Investigation",
+        "Religion",
+        "Sleight of Hand",
+        "Stealth"
+      ],
+      "expertise": [
+        "Acrobatics",
+        "Investigation"
+      ],
+      "originFeats": [
+        "Magic Initiate (Cleric)"
+      ],
+      "languages": [
+        "Common",
+        "Giant",
+        "Dwarvish"
+      ],
+      "kitId": "A",
+      "source": "quick"
+    }
+  },
+  "inventory": [
+    {
+      "id": "starter-potion",
+      "name": "Minor Healing Draught",
+      "rarity": "Common",
+      "quantity": 3,
+      "containerId": "starter-satchel",
+      "provenance": "On you when you arrived",
+      "description": "Restores 2d4+2 HP."
+    },
+    {
+      "id": "ck-clothes",
+      "name": "Travelling clothes",
+      "rarity": "Common",
+      "quantity": 1,
+      "itemLevel": 1,
+      "description": "Road-worn boots, a leather belt, wool breeches and a hooded travelling cloak over the rest. Not armor.",
+      "provenance": "Worn on the road to Greyhollow",
+      "equipped": true,
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "ck-item-3",
+      "name": "Holy Water (Flask)",
+      "rarity": "Uncommon",
+      "quantity": 1,
+      "itemLevel": 1,
+      "description": "A flask of water blessed by Father Aldous. When thrown as an action, deals 2d6 radiant damage to undead and fiends on a direct hit (DC 13 Dexterity save for half). The blessing is genuine — Aldous's faith is real, even if it is being tested. He gave you two flasks. He did not charge you.",
+      "provenance": "Campaign: Cursed Keep",
+      "equipped": false,
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "ck-item-4",
+      "name": "Tavern Lodging Token",
+      "rarity": "Common",
+      "quantity": 1,
+      "itemLevel": 1,
+      "description": "A wooden token from the Greyhollow Tavern, good for one week of lodging and meals. The tavern keeper, a gruff woman named Bessa, accepted your coin without questions and warned you not to go to the keep. She did not elaborate. She did not need to.",
+      "provenance": "Campaign: Cursed Keep",
+      "equipped": false,
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-kit-0-leather-armor",
+      "name": "Leather Armor",
+      "rarity": "Common",
+      "quantity": 1,
+      "description": "Light armor. AC 11 + DEX.",
+      "provenance": "Class starting equipment",
+      "equipped": true,
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-kit-1-dagger",
+      "name": "Dagger",
+      "rarity": "Common",
+      "quantity": 2,
+      "diceNotation": "1d4",
+      "description": "1d4 piercing, finesse.",
+      "provenance": "Class starting equipment",
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-kit-2-shortsword",
+      "name": "Shortsword",
+      "rarity": "Common",
+      "quantity": 1,
+      "diceNotation": "1d6",
+      "description": "1d6 piercing, finesse.",
+      "provenance": "Class starting equipment",
+      "equipped": true,
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-kit-3-shortbow",
+      "name": "Shortbow",
+      "rarity": "Common",
+      "quantity": 1,
+      "diceNotation": "1d6",
+      "description": "1d6 piercing, ranged.",
+      "provenance": "Class starting equipment",
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-kit-4-arrows",
+      "name": "Arrows",
+      "rarity": "Common",
+      "quantity": 20,
+      "provenance": "Class starting equipment",
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-kit-5-quiver",
+      "name": "Quiver",
+      "rarity": "Common",
+      "quantity": 1,
+      "provenance": "Class starting equipment",
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-kit-6-thieves-tools",
+      "name": "Thieves' Tools",
+      "rarity": "Common",
+      "quantity": 1,
+      "provenance": "Class starting equipment",
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-kit-7-burglar-s-pack",
+      "name": "Burglar's Pack",
+      "rarity": "Common",
+      "quantity": 1,
+      "provenance": "Class starting equipment",
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-bg-0-calligrapher-s-supplies",
+      "name": "Calligrapher's Supplies",
+      "rarity": "Common",
+      "quantity": 1,
+      "provenance": "Background starting equipment",
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-bg-1-book-prayers-",
+      "name": "Book (prayers)",
+      "rarity": "Common",
+      "quantity": 1,
+      "provenance": "Background starting equipment",
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-bg-2-holy-symbol",
+      "name": "Holy Symbol",
+      "rarity": "Common",
+      "quantity": 1,
+      "provenance": "Background starting equipment",
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-bg-3-parchment",
+      "name": "Parchment",
+      "rarity": "Common",
+      "quantity": 10,
+      "provenance": "Background starting equipment",
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-bg-4-robe",
+      "name": "Robe",
+      "rarity": "Common",
+      "quantity": 1,
+      "provenance": "Background starting equipment",
+      "containerId": "starter-satchel"
+    }
+  ],
+  "containers": [
+    {
+      "id": "starter-satchel",
+      "name": "Worn Satchel",
+      "capacity": 21,
+      "used": 17,
+      "modifier": "none",
+      "itemIds": [
+        "starter-potion",
+        "ck-clothes",
+        "ck-item-3",
+        "ck-item-4",
+        "tt-kit-0-leather-armor",
+        "tt-kit-1-dagger",
+        "tt-kit-2-shortsword",
+        "tt-kit-3-shortbow",
+        "tt-kit-4-arrows",
+        "tt-kit-5-quiver",
+        "tt-kit-6-thieves-tools",
+        "tt-kit-7-burglar-s-pack",
+        "tt-bg-0-calligrapher-s-supplies",
+        "tt-bg-1-book-prayers-",
+        "tt-bg-2-holy-symbol",
+        "tt-bg-3-parchment",
+        "tt-bg-4-robe"
+      ],
+      "storageType": "General",
+      "kind": "physical",
+      "equipped": true,
+      "slot": "Container"
+    }
+  ],
+  "materials": [],
+  "companions": [],
+  "quests": [
+    {
+      "id": "ck-quest-1",
+      "name": "The Woodcutter's Plea",
+      "description": "You arrived in Greyhollow on the last coach before the rains. The tavern is warm, the ale is passable, and the townspeople are polite but distant. Then a broad, frantic man sits across from you and says: \"My daughter is missing. The town won't help. You're not from here. Will you?\" His name is Oskar. His daughter is Lina. Her footprints lead to the keep on the hill.",
+      "status": "active",
+      "revealed": true,
+      "type": "main",
+      "location": "Greyhollow Inn",
+      "objectives": [
+        {
+          "id": "ck-quest-1-obj-1",
+          "description": "Speak with Oskar at the Greyhollow Inn",
+          "completed": false,
+          "placeId": "Greyhollow Inn",
+          "place": "Greyhollow Inn",
+          "people": [
+            "Oskar"
+          ],
+          "routes": [
+            {
+              "id": "ck-quest-1-s1-person",
+              "kind": "person",
+              "label": "Ask Oskar about the lead",
+              "entityId": "npc:Oskar"
+            },
+            {
+              "id": "ck-quest-1-s1-place",
+              "kind": "place",
+              "label": "Search Greyhollow Inn for signs",
+              "entityId": "place:Greyhollow Inn",
+              "placeId": "Greyhollow Inn"
+            },
+            {
+              "id": "ck-quest-1-s1-study",
+              "kind": "study",
+              "label": "Study the clues",
+              "entityId": "study:ck-quest-1-s1"
+            }
+          ]
+        },
+        {
+          "id": "ck-quest-1-obj-2",
+          "description": "Examine the keep gate (the chain has been broken by Oskar already)",
+          "completed": false,
+          "placeId": "Keep Gate",
+          "place": "Keep Gate",
+          "people": [
+            "Oskar"
+          ],
+          "routes": [
+            {
+              "id": "ck-quest-1-s2-person",
+              "kind": "person",
+              "label": "Ask Oskar about the lead",
+              "entityId": "npc:Oskar"
+            },
+            {
+              "id": "ck-quest-1-s2-place",
+              "kind": "object",
+              "label": "Examine the broken chain",
+              "entityId": "object:the broken chain",
+              "placeId": "Keep Gate"
+            },
+            {
+              "id": "ck-quest-1-s2-study",
+              "kind": "study",
+              "label": "Study the clues",
+              "entityId": "study:ck-quest-1-s2"
+            }
+          ]
+        },
+        {
+          "id": "ck-quest-1-obj-3",
+          "description": "Search the keep's ground floor for signs of Lina (Perception/Investigation checks)",
+          "completed": false,
+          "room": "inside",
+          "placeId": "Keep Gate",
+          "place": "Keep Gate",
+          "people": [
+            "Oskar"
+          ],
+          "routes": [
+            {
+              "id": "ck-quest-1-s3-person",
+              "kind": "person",
+              "label": "Ask Oskar about the lead",
+              "entityId": "npc:Oskar"
+            },
+            {
+              "id": "ck-quest-1-s3-place",
+              "kind": "place",
+              "label": "Search Keep Gate for signs",
+              "entityId": "place:Keep Gate",
+              "placeId": "Keep Gate"
+            },
+            {
+              "id": "ck-quest-1-s3-study",
+              "kind": "study",
+              "label": "Study the clues",
+              "entityId": "study:ck-quest-1-s3"
+            }
+          ]
+        },
+        {
+          "id": "ck-quest-1-obj-4",
+          "description": "Discover the sealed crack in the great hall floor (the sealed fireplace)",
+          "completed": false,
+          "room": "hall",
+          "placeId": "Keep Gate",
+          "place": "Keep Gate",
+          "people": [
+            "Oskar"
+          ],
+          "routes": [
+            {
+              "id": "ck-quest-1-s4-person",
+              "kind": "person",
+              "label": "Ask Oskar about the lead",
+              "entityId": "npc:Oskar"
+            },
+            {
+              "id": "ck-quest-1-s4-place",
+              "kind": "object",
+              "label": "Examine the sealed fireplace",
+              "entityId": "object:the sealed fireplace",
+              "placeId": "Keep Gate"
+            },
+            {
+              "id": "ck-quest-1-s4-study",
+              "kind": "study",
+              "label": "Study the clues",
+              "entityId": "study:ck-quest-1-s4"
+            }
+          ]
+        },
+        {
+          "id": "ck-quest-1-obj-5",
+          "description": "Choose: report findings to Father Aldous, Mayor Helga, or investigate independently",
+          "completed": false,
+          "placeId": null,
+          "people": [
+            "Father Aldous",
+            "Mayor Helga Brask"
+          ],
+          "routes": [
+            {
+              "id": "ck-quest-1-s5-person",
+              "kind": "person",
+              "label": "Ask Father Aldous about the lead",
+              "entityId": "npc:Father Aldous"
+            },
+            {
+              "id": "ck-quest-1-s5-place",
+              "kind": "place",
+              "label": "Search the scene for signs",
+              "entityId": "place:the scene",
+              "placeId": null
+            },
+            {
+              "id": "ck-quest-1-s5-study",
+              "kind": "study",
+              "label": "Study the clues",
+              "entityId": "study:ck-quest-1-s5"
+            }
+          ]
+        }
+      ],
+      "rewards": {
+        "items": [
+          "50 gp",
+          "[Greyhollow Tavern lodging]",
+          "Oskar's trust",
+          "[Keep Ground Floor Map] (partial)",
+          "[Broken Chain Link] (evidence)"
+        ]
+      }
+    }
+  ],
+  "shrines": [],
+  "bestiary": [],
+  "relationships": [],
+  "log": [
+    {
+      "id": "1c11c629-1fb9-43d4-8bd9-16c81f10744c",
+      "turn": 0,
+      "role": "gm",
+      "content": "The road into Greyhollow is already gone. You wade the last mile through floodwater. Drained livestock float in the reeds. The keep on the hill is a silhouette that does not match the stories. Two sentries step from a ruined wall as you drag onto the bank, crossbows half-raised.",
+      "timestamp": 1798062457063,
+      "systemLog": [
+        "Jax — Goliath Rogue 1 (Acolyte)",
+        "STR 8 (−1) · DEX 15 (+2) · CON 14 (+2) · INT 15 (+2) · WIS 13 (+1) · CHA 10 (+0)",
+        "Scores: standard array 15/14/13/12/10/8 · Acolyte +2 INT, +1 WIS",
+        "HP 10 (d8 8 +2 CON) · AC 13 (Leather Armor) · Proficiency +2 · Initiative +2",
+        "Speed 35 ft · Medium · Passive Perception 11 · Hit Die d8",
+        "Saves: STR −1, DEX +4*, CON +2, INT +4*, WIS +1, CHA +0",
+        "Skills: Acrobatics +6 (expertise), Insight +3, Investigation +6 (expertise), Religion +4, Sleight of Hand +4, Stealth +4",
+        "Class features: Expertise, Sneak Attack 1d6, Thieves' Cant, Weapon Mastery · Origin feat: Magic Initiate (Cleric)",
+        "Weapon Mastery: Shortsword (Vex), Dagger (Nick)",
+        "Goliath traits: Giant Ancestry; Powerful Build: Advantage to end Grappled, counts one size larger for carrying",
+        "Languages: Common, Giant, Dwarvish",
+        "Kit: Minor Healing Draught ×3, Travelling clothes, Holy Water (Flask), Tavern Lodging Token, Leather Armor, Dagger ×2, Shortsword, Shortbow, Arrows ×20, Quiver, Thieves' Tools, Burglar's Pack, Calligrapher's Supplies, Book (prayers), Holy Symbol, Parchment ×10, Robe · 16 GP"
+      ],
+      "offeredChoices": [
+        "Travel toward Greyhollow Inn",
+        "Search the area",
+        "Look around"
+      ]
+    }
+  ],
+  "rolls": [],
+  "turn": 1,
+  "seed": "56020",
+  "pendingImagePrompt": null,
+  "lorebook": [
+    {
+      "id": "ck-lore-1",
+      "name": "The Town of Greyhollow",
+      "type": "location",
+      "keywords": [
+        "greyhollow",
+        "town",
+        "history",
+        "greymark",
+        "setting",
+        "The Town of Greyhollow"
+      ],
+      "summary": "Greyhollow was founded 200 years ago as a logging settlement, harvesting the dense Blackspine forests for timber. The keep on the hill was built by the founding family, the Greymark line, as a fortified residence and administrative center. The town grew to 500 residents at its peak, sustained by the timber trade. Then, 80 years ago, the Greymark family vanished — all of them, in a single night. The townspeople found the keep empty the next morning. No bodies. No signs of struggle. No explanation. The timber trade collapsed within a year as workers refused to stay. The population fell to 300 an",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "ck-lore-2",
+      "name": "The Greymark Vanishing",
+      "type": "lore",
+      "keywords": [
+        "greymark",
+        "vanishing",
+        "mystery",
+        "history",
+        "keep",
+        "The Greymark Vanishing"
+      ],
+      "summary": "On the night of the autumn equinox, 80 years ago, the Greymark family — Lord Castellan Greymark, his wife Lady Mirelle, their three children, and the household staff (14 people total) — disappeared. The town's woodcutter, whose cabin was the closest dwelling to the keep, reported hearing nothing unusual that night. No screams, no combat, no fire. The keep was found locked from the inside. When the town's blacksmith broke through the gate the next morning, every room was empty. Beds were slept in. Meals were half-eaten on the table. Candles had burned to stubs. The only anomaly was the great ha",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "ck-lore-3",
+      "name": "The Blackspine Forest",
+      "type": "location",
+      "keywords": [
+        "blackspine",
+        "forest",
+        "geography",
+        "mystery",
+        "setting",
+        "The Blackspine Forest"
+      ],
+      "summary": "Greyhollow is surrounded by the Blackspine Forest — a dense, old-growth woodland of pine, oak, and ironwood trees. The forest is dark, wet, and quiet in a way that unsettles even experienced rangers. Wildlife is present but sparse; the deer are skittish, the wolves are silent, and the birds do not sing within a mile of Greyhollow. The forest has a reputation among the region's other settlements: travelers report feeling watched, hearing footsteps that stop when they stop, and finding trees marked with symbols that were not there the day before. Whether the forest is genuinely haunted or merely",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "ck-lore-4",
+      "name": "The Bloodless Livestock",
+      "type": "lore",
+      "keywords": [
+        "livestock",
+        "bloodless",
+        "vampire",
+        "mystery",
+        "threat",
+        "The Bloodless Livestock"
+      ],
+      "summary": "Over the past three weeks, six of the town's livestock animals — four sheep and two cows — have been found dead in their pens. Each was unmarked except for two small punctures on the neck. Each was completely drained of blood. The wounds are consistent with a vampire's bite, but no vampire has been reported in the region. The animals were found inside locked pens with no sign of forced entry. The mayor has attributed the deaths to \"a diseased fox\" and ordered the pens reinforced. The reinforcements have not helped. The town's hunter, Greta, has staked out the pens three nights in a row and see",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "ck-lore-5",
+      "name": "The Graveyard Disturbance",
+      "type": "lore",
+      "keywords": [
+        "graveyard",
+        "undead",
+        "disturbance",
+        "mystery",
+        "threat",
+        "The Graveyard Disturbance"
+      ],
+      "summary": "Greyhollow's graveyard, behind the church, has shown signs of disturbance. Three fresh graves — dug within the last month — have been opened from the inside. The coffins are empty. The bodies are gone. The graves were dug for townspeople who died of natural causes: old Hilda the seamstress (age 79), Tam the miller's son (age 4, fever), and Bor the carpenter (age 62, heart failure). Their bodies are not in the graveyard. They have not been seen in town. Father Aldous found the disturbed graves during his morning prayers and has not told the congregation. He is afraid of what it means. The dead ",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "ck-lore-6",
+      "name": "The Keep on the Hill",
+      "type": "location",
+      "keywords": [
+        "keep",
+        "greymark",
+        "mystery",
+        "signal",
+        "threat",
+        "The Keep on the Hill"
+      ],
+      "summary": "The Greymark Keep sits on a granite hill 200 meters north of Greyhollow. It is a three-story stone structure with a central tower, a courtyard, and a crypt beneath the great hall. The keep has been sealed since the Vanishing. The gate is chained. The windows are shuttered. The courtyard is overgrown with 80 years of vegetation. But the keep is not dead. On overcast nights, a faint light has been reported in the tower's upper window — a pale, cold light, like moonlight through ice. The town dismisses these reports as reflections or hallucinations. Father Aldous, who has been watching the keep f",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "ck-lore-7",
+      "name": "Father Aldous's Dreams",
+      "type": "location",
+      "keywords": [
+        "aldous",
+        "dreams",
+        "keep",
+        "mystery",
+        "threat",
+        "ancient-evil",
+        "Father Aldous's Dreams"
+      ],
+      "summary": "Father Aldous is the town's priest, a middle-aged man who has served Greyhollow for 15 years. He is gentle, faithful, and not prone to superstition. But for the last six nights, he has dreamed the same dream: he is standing in the keep's great hall, before the sealed fireplace. The mortar cracks. The crack widens. Something pushes up from below — not a creature, but a presence, a will, a hunger that fills the room like smoke. It speaks to him. It does not use words. It shows him images: the keep as it was, the Greymark family as they were, and then — the Greymark family as they are now, below ",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "ck-lore-8",
+      "name": "The Missing Girl",
+      "type": "location",
+      "keywords": [
+        "lina",
+        "missing",
+        "oskar",
+        "keep",
+        "mystery",
+        "urgency",
+        "The Missing Girl"
+      ],
+      "summary": "Lina, the woodcutter's 12-year-old daughter, went missing three nights ago. She was last seen collecting kindling at the edge of the treeline, 50 meters from her family's cabin — the closest dwelling to the keep. Her father, Oskar, found her kindling basket overturned and her footprints leading toward the hill. The footprints stopped at the keep's gate. The gate was still chained. Oskar broke the chain and searched the ground floor. He found nothing. The mayor ordered him to seal the gate and say nothing. Oskar is not obeying. He is frantic. He will talk to anyone who will listen.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "ck-npc-1",
+      "name": "Father Aldous",
+      "type": "npc",
+      "keywords": [
+        "Father Aldous",
+        "Town Priest, Dreamer",
+        "friendly",
+        "Moral anchor: Aldous will oppose reckless or evil actions, providing ethical counterweight",
+        "Stakes: Aldous is being targeted by the entity in the keep — if he breaks, the town loses its spiritual protection"
+      ],
+      "summary": "Town Priest, Dreamer. Disposition: friendly. Father Aldous is 52, thin, and exhausted. He has not slept in six days because he is afraid of the dreams. He is the town's spiritual leader and its moral conscience — a genuinely good man who is out of his depth. He knows something is wrong with the keep, the graveyard, and the livestock, but he has been trying to handle it alone to avoid panicking the town. He is at his breaking point. His faith is being tested: the dreams are not from God, and he knows it. Something ancient and wrong is using his faith as a doorway.",
+      "visualAnchor": "Father Aldous is 52, thin, and exhausted. He has not slept in six days because he is afraid of the dreams. He is the town's spiritual leader and its moral consc",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "ck-npc-2",
+      "name": "Oskar the Woodcutter",
+      "type": "npc",
+      "keywords": [
+        "Oskar the Woodcutter",
+        "Lina's Father, Desperate Man",
+        "friendly"
+      ],
+      "summary": "Lina's Father, Desperate Man. Disposition: friendly. Oskar is 40, broad, and frantic. His daughter Lina is missing. He found her footprints leading to the keep and broke in to search. He found nothing, and the town has told him to be quiet. He will not be quiet. Oskar is not a fighter, not a scholar, and not a hero — he is a father who has lost his child. He will do anything to get Lina back.",
+      "visualAnchor": "Oskar is 40, broad, and frantic. His daughter Lina is missing. He found her footprints leading to the keep and broke in to search. He found nothing, and the tow",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "ck-npc-3",
+      "name": "Mayor Helga Brask",
+      "type": "npc",
+      "keywords": [
+        "Mayor Helga Brask",
+        "Town Mayor, Denialist",
+        "neutral",
+        "Secret: Helga's grandmother was in the keep the night of the Vanishing — she was the only servant who didn't disappear, because she was sent home early for being ill"
+      ],
+      "summary": "Town Mayor, Denialist. Disposition: neutral. Helga is 60, practical, and terrified — though she would never admit the latter. She has been mayor for 20 years and has maintained the town's fragile peace through a single principle: do not acknowledge the keep. The livestock deaths, the graveyard disturbances, and Lina's disappearance are, in her mind, separate problems with mundane explanations. She is not evil. She is a leader trying to prevent panic in a town that would empty overnight if people understood what was happening. She can be convinced, circumvented, or overridden — each approach ha",
+      "visualAnchor": "Helga is 60, practical, and terrified — though she would never admit the latter. She has been mayor for 20 years and has maintained the town's fragile peace thr",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "ck-npc-4",
+      "name": "Greta the Hunter",
+      "type": "npc",
+      "keywords": [
+        "Greta the Hunter",
+        "Town Hunter, Practical Ally",
+        "friendly",
+        "Tracking: Greta can track the missing girl's movements and the undead's trail"
+      ],
+      "summary": "Town Hunter, Practical Ally. Disposition: friendly. Greta is 30, lean, and the most capable combatant in Greyhollow. She has been staking out the livestock pens and has seen nothing — which frightens her more than seeing something would. Greta is practical, brave, and frustrated by the town's denial. She knows the Blackspine Forest, the terrain around the keep, and the town's layout. She is not a trained adventurer, but she is a skilled hunter who can fight, track, and survive.",
+      "visualAnchor": "Greta is 30, lean, and the most capable combatant in Greyhollow. She has been staking out the livestock pens and has seen nothing — which frightens her more tha",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "ck-npc-5",
+      "name": "The Entity Below",
+      "type": "npc",
+      "keywords": [
+        "The Entity Below",
+        "Ancient Evil, The Hunger in the Keep",
+        "hostile",
+        "Final boss: the entity is the campaign's ultimate threat, encountered in the crypt below the keep",
+        "Moral choice: the Greymark family is still alive, barely — can they be saved, or must they be sacrificed to destroy the entity?",
+        "Multiple solutions: destroy the entity (combat), seal it again (ritual), or starve it (free the Greymarks)"
+      ],
+      "summary": "Ancient Evil, The Hunger in the Keep. Disposition: hostile. Something has been beneath the Greymark Keep for centuries — older than the Greymark family, older than Greyhollow, older than the forest. It is not a vampire, not a wraith, not a lich. It is something else — a presence that feeds on life force and has been feeding slowly, patiently, for 80 years on the residual energy of the Greymark family it consumed. The family is not dead. They are preserved — suspended in a state between life and death, in the crypt below the keep, their life force slowly siphoned to sustain the entity. The enti",
+      "visualAnchor": "Something has been beneath the Greymark Keep for centuries — older than the Greymark family, older than Greyhollow, older than the forest. It is not a vampire, ",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "ck-npc-6",
+      "name": "Mira the Apothecary",
+      "type": "npc",
+      "keywords": [
+        "Mira the Apothecary",
+        "Town Healer, Hidden Scholar",
+        "neutral",
+        "Information source: Mira has the Greymark journals, which contain critical lore about the entity",
+        "Alchemical aid: Mira can brew potions, antidotes, and holy water for the keep expedition"
+      ],
+      "summary": "Town Healer, Hidden Scholar. Disposition: neutral. Mira is 45, quiet, and knows more than she lets on. She runs the town's apothecary shop, providing remedies, poultices, and herbal treatments. She is also the only person in Greyhollow who has read the Greymark family's journals — she found them in a hidden compartment in the keep's gatehouse 10 years ago and has been secretly studying them ever since. The journals describe the Greymark family's discovery of something beneath the hill when they dug the crypt — and their growing realization that what they found was not a treasure, but a prison.",
+      "visualAnchor": "Mira is 45, quiet, and knows more than she lets on. She runs the town's apothecary shop, providing remedies, poultices, and herbal treatments. She is also the o",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "ck-npc-torin",
+      "name": "Torin",
+      "type": "npc",
+      "keywords": [
+        "Torin",
+        "innkeeper",
+        "neutral"
+      ],
+      "summary": "innkeeper. Disposition: neutral. Greyhollow keeper",
+      "visualAnchor": "Greyhollow keeper",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "ck-npc-vess",
+      "name": "Vess",
+      "type": "npc",
+      "keywords": [
+        "Vess",
+        "gravedigger",
+        "neutral"
+      ],
+      "summary": "gravedigger. Disposition: neutral. Village gravedigger",
+      "visualAnchor": "Village gravedigger",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "ck-npc-kael",
+      "name": "Kael",
+      "type": "npc",
+      "keywords": [
+        "Kael",
+        "traveler",
+        "neutral"
+      ],
+      "summary": "traveler. Disposition: neutral. Fellow traveler",
+      "visualAnchor": "Fellow traveler",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "ck-npc-7",
+      "name": "Dain Holt",
+      "type": "npc",
+      "keywords": [
+        "Dain Holt",
+        "gatekeeper",
+        "neutral",
+        "Ask for the watch job",
+        "Report the broken chain"
+      ],
+      "summary": "gatekeeper. Disposition: neutral. Greyhollow watch captain. Wants eyes on the keep gate, not boasts in the inn.",
+      "visualAnchor": "Greyhollow watch captain. Wants eyes on the keep gate, not boasts in the inn.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "ck-npc-8",
+      "name": "Elara Moss",
+      "type": "npc",
+      "keywords": [
+        "Elara Moss",
+        "witness",
+        "friendly",
+        "Ask what the inn will not say",
+        "Walk her to the church"
+      ],
+      "summary": "witness. Disposition: friendly. Inn regular who heard Oskar first and will not pretend it is weather.",
+      "visualAnchor": "Inn regular who heard Oskar first and will not pretend it is weather.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "ck-npc-9",
+      "name": "Bram Coyle",
+      "type": "npc",
+      "keywords": [
+        "Bram Coyle",
+        "informant",
+        "ambiguous",
+        "Buy the second version",
+        "Confront the lie"
+      ],
+      "summary": "informant. Disposition: ambiguous. Coach-yard hand who saw the last footprints and sold the story twice.",
+      "visualAnchor": "Coach-yard hand who saw the last footprints and sold the story twice.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    }
+  ],
+  "campaignBibleId": "cursed-keep",
+  "campaignBibleSnapshot": null,
+  "campaignPremise": "Cursed Keep: The town of Greyhollow sits in a forested valley in the foothills of the Blackspine Mountains, 60 miles from the nearest settlement. It has 300 residents, a church, a tavern, a mill, and a keep on the hill. The keep has been abandoned for 80 years. No one goes there. No one talks about why. The town's unspoken rule is simple: the keep is empty, the keep is dangerous, and the keep is not your concern. But the dead are stirring. Livestock have been found drained of blood. The town's graveyard has shown signs of disturbance — fresh graves, opened from the inside. And the priest, Father Aldous, has been having dreams. In the dreams, something in the keep is calling him. He has not slept in six days. The townspeople are frightened. The mayor is in denial. The woodcutter's daughter went missing three nights ago. You are a traveler who arrived in Greyhollow on the last coach before the autumn rains washed out the road. You cannot leave. And something in the keep knows you are here.\n\nOPENING KIT (AUTHORITY): The player's inventory and worn clothes ARE the kit below. Use this kit. Do not invent extra starting gear onto the sheet. NPCs may offer gear as a bargain; it is not inventory until the player accepts. Do not dress them as a fantasy traveler unless this premise is a fantasy arrival.\n- Worn Iron Shortsword (worn/held): On you when you arrived\n- Patched Leather Tunic (worn/held): On you when you arrived\n- Minor Healing Draught: On you when you arrived\n- Travelling clothes (worn/held): Worn on the road to Greyhollow\n- Chain Shirt (worn/held): Campaign: Cursed Keep\n- Holy Water (Flask): Campaign: Cursed Keep\n- Tavern Lodging Token: Campaign: Cursed Keep\n\nNo opening quest yet — do not invent quest log entries. Guide Book hooks stay unspoken until the System reveals them.",
+  "storyStartTextTurnsRemaining": 8,
+  "npcMemories": [
+    {
+      "npcId": "ck-npc-1",
+      "npcName": "Father Aldous",
+      "disposition": "friendly",
+      "facts": [
+        "Bible roster: informant",
+        "Flavour seed (Datasworn): Weary"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "informant",
+      "aliases": [
+        "Aldous"
+      ],
+      "met": false,
+      "motiveLines": [
+        "I only want this town to sleep easy again, myself included",
+        "Something is wrong here, and I have been trying to carry it alone",
+        "My flock needs me whole, and I am not sure how much longer I can be",
+        "Whatever is stirring at the keep, I would see it put back to rest"
+      ],
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "their tip",
+        "topic": "a tip"
+      },
+      "need": "a buyer who pays",
+      "offer": "a tip for coin or favour",
+      "attitude": "friendly",
+      "traits": [
+        "wary",
+        "curious"
+      ],
+      "speechRegister": "low-voice"
+    },
+    {
+      "npcId": "ck-npc-2",
+      "npcName": "Oskar the Woodcutter",
+      "disposition": "friendly",
+      "facts": [
+        "Bible roster: witness",
+        "Flavour seed (Datasworn): Anxious"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "witness",
+      "aliases": [
+        "Oskar"
+      ],
+      "met": false,
+      "motiveLines": [
+        "I want my daughter back, that is all I want",
+        "Lina is out there somewhere, and I will not stop looking",
+        "Help me find her, and I will owe you everything I have"
+      ],
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "what they saw",
+        "topic": "what they saw"
+      },
+      "need": "to be believed",
+      "offer": "their testimony",
+      "attitude": "friendly",
+      "traits": [
+        "shaken",
+        "earnest"
+      ],
+      "speechRegister": "plain"
+    },
+    {
+      "npcId": "ck-npc-3",
+      "npcName": "Mayor Helga Brask",
+      "disposition": "neutral",
+      "facts": [
+        "Bible roster: informant",
+        "Flavour seed (Datasworn): Stoic"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "informant",
+      "aliases": [
+        "Helga Brask",
+        "Helga"
+      ],
+      "met": false,
+      "motiveLines": [
+        "I want this town calm, and I mean to keep it that way",
+        "Panic would empty this town in a night, and I will not allow it",
+        "There is a sensible answer for all of this, and I would rather we found it quietly"
+      ],
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "their tip",
+        "topic": "a tip"
+      },
+      "need": "a buyer who pays",
+      "offer": "a tip for coin or favour",
+      "attitude": "indifferent",
+      "traits": [
+        "wary",
+        "curious"
+      ],
+      "speechRegister": "low-voice"
+    },
+    {
+      "npcId": "ck-npc-4",
+      "npcName": "Greta the Hunter",
+      "disposition": "friendly",
+      "facts": [
+        "Bible roster: informant",
+        "Flavour seed (Datasworn): Strong"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "informant",
+      "aliases": [
+        "Greta"
+      ],
+      "met": false,
+      "motiveLines": [
+        "I want to know what is getting at the livestock, because I have watched for weeks and seen nothing",
+        "Somebody in this town has to do something, and it may as well be me",
+        "If something is out there, I want it tracked down before it takes anyone else"
+      ],
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "their tip",
+        "topic": "a tip"
+      },
+      "need": "a buyer who pays",
+      "offer": "a tip for coin or favour",
+      "attitude": "friendly",
+      "traits": [
+        "wary",
+        "curious"
+      ],
+      "speechRegister": "low-voice"
+    },
+    {
+      "npcId": "ck-npc-5",
+      "npcName": "The Entity Below",
+      "disposition": "hostile",
+      "facts": [
+        "Bible roster: informant",
+        "Flavour seed (Datasworn): Ironsworn"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "informant",
+      "aliases": [],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "their tip",
+        "topic": "a tip"
+      },
+      "need": "a buyer who pays",
+      "offer": "a tip for coin or favour",
+      "attitude": "hostile",
+      "traits": [
+        "wary",
+        "curious"
+      ],
+      "speechRegister": "low-voice"
+    },
+    {
+      "npcId": "ck-npc-6",
+      "npcName": "Mira the Apothecary",
+      "disposition": "neutral",
+      "facts": [
+        "Bible roster: gatekeeper",
+        "Speech: watch needs eyes, not boasts.",
+        "Authored line: Mira. I keep remedies — and journals I will not volunteer.",
+        "Flavour seed (Datasworn): Attractive"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "gatekeeper",
+      "aliases": [
+        "Mira",
+        "apothecary Mira"
+      ],
+      "met": false,
+      "motiveLines": [
+        "I keep the town in remedies, and I keep my own counsel",
+        "I have been waiting a long time for someone I could trust",
+        "Ask me the right questions and you may get answers, but not before"
+      ],
+      "present": false,
+      "goal": {
+        "motivation": "Protection",
+        "target": "the gate they hold",
+        "topic": "the gate"
+      },
+      "need": "eyes on the approach",
+      "offer": "passage or a watch post",
+      "attitude": "indifferent",
+      "traits": [
+        "stern",
+        "dutiful"
+      ],
+      "speechRegister": "watch-orders"
+    },
+    {
+      "npcId": "ck-npc-torin",
+      "npcName": "Torin",
+      "disposition": "neutral",
+      "facts": [
+        "Bible roster: keeper",
+        "Flavour seed (Datasworn): Suspicious"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "keeper",
+      "aliases": [],
+      "met": false,
+      "motiveLines": [
+        "I want a full common room and no trouble in it",
+        "Folk come to my inn to forget their worries, and I would like to keep it that way",
+        "Pay your way and keep the peace, and you will have no quarrel with me"
+      ],
+      "present": false,
+      "goal": {
+        "motivation": "Comfort",
+        "target": "their house and guests",
+        "topic": "the house"
+      },
+      "need": "order under their roof",
+      "offer": "lodging and a hearing",
+      "attitude": "indifferent",
+      "traits": [
+        "hospitable",
+        "watchful"
+      ],
+      "speechRegister": "plain-host"
+    },
+    {
+      "npcId": "ck-npc-vess",
+      "npcName": "Vess",
+      "disposition": "neutral",
+      "facts": [
+        "Bible roster: informant",
+        "Flavour seed (Datasworn): Stubborn"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "informant",
+      "aliases": [],
+      "met": false,
+      "motiveLines": [
+        "I want the dead to stay where I put them",
+        "Somebody has been disturbing my graves, and I want it stopped",
+        "I dig honest graves, and I want them left alone"
+      ],
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "their tip",
+        "topic": "a tip"
+      },
+      "need": "a buyer who pays",
+      "offer": "a tip for coin or favour",
+      "attitude": "indifferent",
+      "traits": [
+        "wary",
+        "curious"
+      ],
+      "speechRegister": "low-voice"
+    },
+    {
+      "npcId": "ck-npc-kael",
+      "npcName": "Kael",
+      "disposition": "neutral",
+      "facts": [
+        "Bible roster: informant",
+        "Flavour seed (Datasworn): Affectionate"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "informant",
+      "aliases": [],
+      "met": false,
+      "motiveLines": [
+        "I am only passing through, looking for the next road",
+        "A little company on the road would not go amiss",
+        "I want to be well clear of here before anything goes wrong"
+      ],
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "their tip",
+        "topic": "a tip"
+      },
+      "need": "a buyer who pays",
+      "offer": "a tip for coin or favour",
+      "attitude": "indifferent",
+      "traits": [
+        "wary",
+        "curious"
+      ],
+      "speechRegister": "low-voice"
+    },
+    {
+      "npcId": "ck-npc-7",
+      "npcName": "Dain Holt",
+      "disposition": "neutral",
+      "facts": [
+        "Bible roster: gatekeeper",
+        "Speech: watch needs eyes, not boasts.",
+        "Authored line: Dain Holt. Greyhollow watch. I need eyes on the keep gate, not boasts in the inn.",
+        "Flavour seed (Datasworn): Incompetent"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "gatekeeper",
+      "aliases": [
+        "Dain",
+        "Captain Dain"
+      ],
+      "met": false,
+      "motiveLines": [
+        "I need someone steady watching that keep gate",
+        "Boasting is cheap, and I want people who will actually stand a watch",
+        "I would keep this town safe without frightening it half to death"
+      ],
+      "present": false,
+      "goal": {
+        "motivation": "Protection",
+        "target": "the gate they hold",
+        "topic": "the gate"
+      },
+      "need": "eyes on the approach",
+      "offer": "passage or a watch post",
+      "attitude": "indifferent",
+      "traits": [
+        "stern",
+        "dutiful"
+      ],
+      "speechRegister": "watch-orders"
+    },
+    {
+      "npcId": "ck-npc-8",
+      "npcName": "Elara Moss",
+      "disposition": "friendly",
+      "facts": [
+        "Bible roster: witness",
+        "Flavour seed (Datasworn): Successful"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "witness",
+      "aliases": [
+        "Elara"
+      ],
+      "met": false,
+      "motiveLines": [
+        "I heard what Oskar said, and I will not pretend it was nothing",
+        "I want someone to listen to what the inn will not say out loud",
+        "Folk keep telling me to be quiet, and I am tired of it"
+      ],
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "what they saw",
+        "topic": "what they saw"
+      },
+      "need": "to be believed",
+      "offer": "their testimony",
+      "attitude": "friendly",
+      "traits": [
+        "shaken",
+        "earnest"
+      ],
+      "speechRegister": "plain"
+    },
+    {
+      "npcId": "ck-npc-9",
+      "npcName": "Bram Coyle",
+      "disposition": "neutral",
+      "facts": [
+        "Bible roster: informant",
+        "Flavour seed (Datasworn): Ugly"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "informant",
+      "aliases": [
+        "Bram"
+      ],
+      "met": false,
+      "motiveLines": [
+        "I saw what I saw, and a story like that is worth something",
+        "I want to be paid for what I know, same as anyone",
+        "I keep my eyes open in the coach yard, and my prices fair enough"
+      ],
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "their tip",
+        "topic": "a tip"
+      },
+      "need": "a buyer who pays",
+      "offer": "a tip for coin or favour",
+      "attitude": "indifferent",
+      "traits": [
+        "wary",
+        "curious"
+      ],
+      "speechRegister": "low-voice"
+    }
+  ],
+  "lootPity": {
+    "byTier": {}
+  },
+  "tutorialProgress": {
+    "completed": {},
+    "firstChestUncommonBiasPending": true,
+    "fullStatusUnlocked": false,
+    "stickyFailScheduled": false
+  },
+  "statusReveal": "minimal",
+  "pendingTurn": null,
+  "stateTxLog": [],
+  "campaignContract": {
+    "bibleId": "cursed-keep",
+    "storyName": "Cursed Keep",
+    "engineMode": "dnd",
+    "premise": "Cursed Keep: The town of Greyhollow sits in a forested valley in the foothills of the Blackspine Mountains, 60 miles from the nearest settlement. It has 300 residents, a church, a tavern, a mill, and a keep on the hill. The keep has been abandoned for 80 years. No one goes there. No one talks about why. The town's unspoken rule is simple: the keep is empty, the keep is dangerous, and the keep is not your concern. But the dead are stirring. Livestock have been found drained of blood. The town's graveyard has shown signs of disturbance — fresh graves, opened from the inside. And the priest, Father Aldous, has been having dreams. In the dreams, something in the keep is calling him. He has not slept in six days. The townspeople are frightened. The mayor is in denial. The woodcutter's daughter went missing three nights ago. You are a traveler who arrived in Greyhollow on the last coach before the autumn rains washed out the road. You cannot leave. And something in the keep knows you are here.\n\nOPENING KIT (AUTHORITY): The player's inventory and worn clothes ARE the kit below. Use this kit. Do not invent extra starting gear onto the sheet. NPCs may offer gear as a bargain; it is not inventory until the player accepts. Do not dress them as a fantasy traveler unless this premise is a fantasy arrival.\n- Worn Iron Shortsword (worn/held): On you when you arrived\n- Patched Leather Tunic (worn/held): On you when you arrived\n- Minor Healing Draught: On you when you arrived\n- Travelling clothes (worn/held): Worn on the road to Greyhollow\n- Chain Shirt (worn/held): Campaign: Cursed Keep\n- Holy Water (Flask): Campaign: Cursed Keep\n- Tavern Lodging Token: Campaign: Cursed Keep\n\nNo opening quest yet — do not invent quest log entries. Guide Book hooks stay unspoken until the System reveals them.",
+    "characterName": "Jax",
+    "startingLocation": "the washed-out road into Greyhollow",
+    "kitRail": [
+      "Worn Iron Shortsword",
+      "Patched Leather Tunic",
+      "Travelling clothes",
+      "Chain Shirt"
+    ],
+    "starterQuestIds": [
+      "ck-quest-1"
+    ],
+    "pickedHookId": "the-washed-out-road-into-greyhollow",
+    "frozenTurn": 0,
+    "frozenAt": 1798062457062
+  },
+  "campaignDivergences": [],
+  "hookArc": {
+    "stage": "identity",
+    "identityDone": true,
+    "firstChoiceDone": false,
+    "consequenceSeen": false,
+    "updatedTurn": 0
+  },
+  "recentBeatFingerprints": [],
+  "gold": 16,
+  "gmStrictness": "standard",
+  "statDisplayMode": "inline",
+  "turnFrameTheme": {
+    "icon": "🎲",
+    "accentColor": "cyan-400",
+    "frameStyle": "minimal-holo"
+  },
+  "currentCoordinates": {
+    "q": 0,
+    "r": 0,
+    "tier": 2,
+    "z": 0
+  },
+  "activeEncounter": null,
+  "campaignStyleRail": null,
+  "currentLocation": "the washed-out road into Greyhollow",
+  "worldAtlas": {
+    "outlineId": "spine-marches",
+    "outlineName": "The Spine Marches",
+    "description": "A long mountain chain divides wet western valleys from dry eastern steppe. Passes are few and contested.",
+    "currentRegionId": "lowgate",
+    "regions": [
+      {
+        "id": "lowgate",
+        "name": "Lowgate",
+        "blurb": "Valley town under the first pass towers.",
+        "connections": [
+          "green-fold",
+          "stone-stair"
+        ],
+        "tags": [
+          "town"
+        ],
+        "revealed": true
+      },
+      {
+        "id": "green-fold",
+        "name": "Green Fold",
+        "blurb": "Farm terraces and orchard hills.",
+        "connections": [
+          "lowgate",
+          "river-bend"
+        ],
+        "tags": [
+          "rural",
+          "farm"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "stone-stair",
+        "name": "Stone Stair",
+        "blurb": "Switchback pass with wayforts.",
+        "connections": [
+          "lowgate",
+          "high-saddle",
+          "deep-delve"
+        ],
+        "tags": [
+          "mountain"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "river-bend",
+        "name": "River Bend",
+        "blurb": "Wide water and ferry crossings.",
+        "connections": [
+          "green-fold",
+          "reedfen"
+        ],
+        "tags": [
+          "river"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "high-saddle",
+        "name": "High Saddle",
+        "blurb": "Wind-scoured ridge between snowfields.",
+        "connections": [
+          "stone-stair",
+          "east-steppe"
+        ],
+        "tags": [
+          "mountain"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "deep-delve",
+        "name": "Deep Delve",
+        "blurb": "Mine mouths and abandoned shafts.",
+        "connections": [
+          "stone-stair"
+        ],
+        "tags": [
+          "dungeon",
+          "mine"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "reedfen",
+        "name": "Reedfen",
+        "blurb": "Western marsh under the peaks.",
+        "connections": [
+          "river-bend"
+        ],
+        "tags": [
+          "wetland"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "east-steppe",
+        "name": "East Steppe",
+        "blurb": "Dry grass and caravan tracks.",
+        "connections": [
+          "high-saddle"
+        ],
+        "tags": [
+          "plains",
+          "desert"
+        ],
+        "revealed": false
+      }
+    ],
+    "settlements": [
+      {
+        "id": "lowgate-town",
+        "name": "Lowgate",
+        "regionId": "lowgate",
+        "kind": "town",
+        "biome": "town",
+        "blurb": "Gate-town under the pass.",
+        "aliases": [
+          "Lowgate Town"
+        ],
+        "questTags": [
+          "trade",
+          "social",
+          "combat"
+        ]
+      },
+      {
+        "id": "orchard-terrace",
+        "name": "Orchard Terrace",
+        "regionId": "green-fold",
+        "kind": "village",
+        "biome": "farm",
+        "blurb": "Farm terraces and fruit hills.",
+        "questTags": [
+          "farming",
+          "social"
+        ]
+      },
+      {
+        "id": "wayfort",
+        "name": "Wayfort",
+        "regionId": "stone-stair",
+        "kind": "fort",
+        "biome": "mountain",
+        "blurb": "Pass fort on the switchbacks.",
+        "allowsDungeon": true,
+        "questTags": [
+          "combat"
+        ]
+      },
+      {
+        "id": "ferry-crossing",
+        "name": "Ferry Crossing",
+        "regionId": "river-bend",
+        "kind": "shore",
+        "placeKind": "road",
+        "biome": "river",
+        "blurb": "Wide-water ferry.",
+        "questTags": [
+          "fishing",
+          "trade"
+        ]
+      },
+      {
+        "id": "saddle-camp",
+        "name": "Saddle Camp",
+        "regionId": "high-saddle",
+        "kind": "landmark",
+        "placeKind": "camp",
+        "biome": "mountain",
+        "blurb": "Wind camp on the ridge.",
+        "questTags": [
+          "combat"
+        ]
+      },
+      {
+        "id": "delve-mouth",
+        "name": "Delve Mouth",
+        "regionId": "deep-delve",
+        "kind": "ruin",
+        "biome": "mine",
+        "blurb": "Mine mouths and abandoned shafts.",
+        "allowsDungeon": true,
+        "questTags": [
+          "mining",
+          "dungeon",
+          "combat"
+        ]
+      },
+      {
+        "id": "reedfen-village",
+        "name": "Reedfen Village",
+        "regionId": "reedfen",
+        "kind": "village",
+        "biome": "wetland",
+        "blurb": "Marsh village under the peaks.",
+        "questTags": [
+          "fishing",
+          "farming"
+        ]
+      },
+      {
+        "id": "steppe-caravan",
+        "name": "Steppe Caravan Post",
+        "regionId": "east-steppe",
+        "kind": "landmark",
+        "placeKind": "road",
+        "biome": "plains",
+        "blurb": "Dry grass caravan tracks — poor farmland.",
+        "questTags": [
+          "trade",
+          "combat"
+        ]
+      }
+    ]
+  },
+  "legends": [
+    {
+      "id": "legend-world-lowgate-town",
+      "regionId": "lowgate",
+      "publicRumour": "A story says Lowgate is not what the name claims.",
+      "accuracy": "half",
+      "hiddenTruth": "Lowgate was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "lowgate-town",
+        "label": "Lowgate"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    },
+    {
+      "id": "legend-world-orchard-terrace",
+      "regionId": "green-fold",
+      "publicRumour": "Orchard Terrace is where the story says it is.",
+      "accuracy": "truth",
+      "hiddenTruth": "Orchard Terrace was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "orchard-terrace",
+        "label": "Orchard Terrace"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    },
+    {
+      "id": "legend-world-wayfort",
+      "regionId": "stone-stair",
+      "publicRumour": "Wayfort is where the story says it is.",
+      "accuracy": "truth",
+      "hiddenTruth": "Wayfort was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "wayfort",
+        "label": "Wayfort"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    }
+  ],
+  "choices": [
+    "Travel toward Greyhollow Inn",
+    "Search the area",
+    "Look around"
+  ],
+  "sandboxAwardKeys": [],
+  "mapFocusPlace": null,
+  "pendingGeneratedOpening": false,
+  "openingEstablishment": {
+    "pending": [],
+    "answers": {
+      "where": "the washed-out road into Greyhollow",
+      "name": "Jax",
+      "wear": "everyday street clothes",
+      "look": "everyday street clothes",
+      "species": "Goliath"
+    },
+    "complete": true,
+    "registrar": {
+      "voice": "inworld",
+      "label": "GREYHOLLOW REGISTER",
+      "startLine": "The inn book is open. State your name, and where you were before the last coach left you here."
+    },
+    "sceneWritten": true,
+    "mode": "weave",
+    "pickedHook": "Who you are: a traveler who has just reached the washed-out road into Greyhollow\nHow you got here: The sentries want a name and a reason you waded in.\nLocation: the washed-out road into Greyhollow\nWho is here / who summoned: two sentries\nWhat's pressing: The sentries want a name and a reason you waded in. two sentries will not let the next hour pass unanswered.\nIf you refuse: The road behind you is gone. They can leave you in the reeds.",
+    "pickedHookId": "the-washed-out-road-into-greyhollow",
+    "pickedHookFallback": "The road into Greyhollow is already gone. You wade the last mile through floodwater. Drained livestock float in the reeds. The keep on the hill is a silhouette that does not match the stories. Two sentries step from a ruined wall as you drag onto the bank, crossbows half-raised.",
+    "aloneArrival": false,
+    "castNpcIds": [],
+    "card": {
+      "place": "the washed-out road into Greyhollow",
+      "cast": "the two sentries",
+      "castNames": [],
+      "props": [],
+      "names": [
+        "Greyhollow"
+      ]
+    }
+  },
+  "gmPersonality": "chilled-gm",
+  "tabletopCreation": {
+    "stage": "done",
+    "picks": {
+      "classId": "rogue",
+      "speciesId": "goliath",
+      "backgroundId": "acolyte",
+      "method": "standard-array",
+      "baseScores": {
+        "STR": 8,
+        "DEX": 15,
+        "CON": 14,
+        "INT": 13,
+        "WIS": 12,
+        "CHA": 10
+      },
+      "kitId": "A",
+      "source": "quick"
+    },
+    "restorePad": null
+  },
+  "offeredPad": {
+    "turn": 1,
+    "choices": [
+      "Travel toward Greyhollow Inn",
+      "Search the area",
+      "Look around"
+    ],
+    "chips": [
+      {
+        "label": "Travel toward Greyhollow Inn",
+        "actionId": "exit:ck-hub-inn:travel",
+        "entityId": "place:ck-hub-inn",
+        "kind": "affordance",
+        "slotCategory": "move"
+      },
+      {
+        "label": "Search the area",
+        "actionId": "object:place:the washed-out road into Greyhollow:search",
+        "entityId": "place:the washed-out road into Greyhollow",
+        "kind": "affordance",
+        "slotCategory": "act"
+      },
+      {
+        "label": "Look around",
+        "actionId": "INTENT_LOOK_AROUND",
+        "entityId": "place:the washed-out road into Greyhollow",
+        "kind": "affordance",
+        "slotCategory": "act"
+      }
+    ]
+  },
+  "purse": null,
+  "sceneFacts": {
+    "crowd": "present",
+    "noise": "voices",
+    "present": [
+      "the two sentries"
+    ],
+    "props": [],
+    "lastBeat": "people are present",
+    "updatedTurn": 1,
+    "timeOfDay": "unknown",
+    "weather": "unknown",
+    "indoor": false,
+    "tension": "tense",
+    "searchedEmpty": [],
+    "emptyContainers": [],
+    "crowdCount": 2,
+    "cameraLock": {
+      "scale": "outdoor",
+      "label": "the washed-out road into Greyhollow",
+      "lockedTurn": 1
+    },
+    "lastSnapshotGist": {
+      "location": "the washed-out road into Greyhollow",
+      "crowd": "present (~2)",
+      "crowdCount": 2,
+      "presence": "the two sentries",
+      "lastBeat": "people are present",
+      "turn": 1
+    },
+    "givenAway": [],
+    "resolvedCrises": [],
+    "worldTags": []
+  },
+  "activeDungeon": {
+    "blueprintId": "local-area",
+    "dungeonName": "the washed-out road into Greyhollow",
+    "tier": 3,
+    "parentCoordinates": {
+      "q": 0,
+      "r": 0,
+      "tier": 2,
+      "z": 0
+    },
+    "currentZLevel": 0,
+    "currentNodeId": "local_0",
+    "visitedNodeIds": [
+      "local_0"
+    ],
+    "clearedNodeIds": [],
+    "nodes": [
+      {
+        "id": "local_0",
+        "name": "the washed-out road into Greyhollow",
+        "description": "You are here: the washed-out road into Greyhollow.",
+        "connections": [
+          "local_1",
+          "local_2",
+          "local_3",
+          "local_4",
+          "local_5",
+          "local_6"
+        ],
+        "coordinates": {
+          "x": 2,
+          "y": 2
+        },
+        "zLevel": 0,
+        "tags": [
+          "here",
+          "entry"
+        ]
+      },
+      {
+        "id": "local_1",
+        "name": "Greyhollow Inn",
+        "description": "Greyhollow Inn, near the washed-out road into Greyhollow.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 1,
+          "y": 2
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_2",
+        "name": "Greyhollow Church",
+        "description": "Greyhollow Church, near the washed-out road into Greyhollow.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 3,
+          "y": 2
+        },
+        "zLevel": 0,
+        "tags": [
+          "local",
+          "entrance",
+          "micro_dungeon"
+        ]
+      },
+      {
+        "id": "local_3",
+        "name": "Keep Gate",
+        "description": "Keep Gate, near the washed-out road into Greyhollow.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 2,
+          "y": 1
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_4",
+        "name": "Greyhollow Graveyard",
+        "description": "Greyhollow Graveyard, near the washed-out road into Greyhollow.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 2,
+          "y": 3
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_5",
+        "name": "Mira's Apothecary",
+        "description": "Mira's Apothecary, near the washed-out road into Greyhollow.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 1,
+          "y": 1
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_6",
+        "name": "Blackspine Treeline",
+        "description": "Blackspine Treeline, near the washed-out road into Greyhollow.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 3,
+          "y": 1
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      }
+    ]
+  }
+}
