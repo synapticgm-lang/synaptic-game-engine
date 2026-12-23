@@ -24,5 +24,6 @@ dist-ssr
 scripts/ai-player-browser/runs/
 scripts/fate-autoplay/runs/
 scripts/ui-shots/out/
+tools/balance-lab/out/
 supabase/.temp/
 docs/research/pasted/gemini-activity*.txt
