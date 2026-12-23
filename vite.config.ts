@@ -31,7 +31,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'tools/balance-lab/**/*.test.ts'],
     setupFiles: ['src/test/pinDice.setup.ts'],
     env: {
       VITE_SUPABASE_URL: 'https://test.supabase.co',
