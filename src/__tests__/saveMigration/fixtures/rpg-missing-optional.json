@@ -1,0 +1,904 @@
+{
+  "version": 2,
+  "saveId": "legacy-rpg-missing",
+  "storyName": "Salt Road Heist",
+  "storyStartedAt": 1700000000000,
+  "engineMode": "rpg",
+  "campaignArchetype": "custom_world",
+  "lastUpdated": 1700000000000,
+  "ledgerRevision": 0,
+  "character": {
+    "name": "Jax",
+    "level": 1,
+    "xp": 0,
+    "xpToNext": 150,
+    "hp": 24,
+    "maxHp": 24,
+    "mp": 12,
+    "maxMp": 12,
+    "sp": 20,
+    "maxSp": 20,
+    "attributes": {
+      "STR": 14,
+      "DEX": 12,
+      "CON": 14,
+      "INT": 12,
+      "WIS": 10,
+      "CHA": 10
+    },
+    "conditions": [],
+    "bio": "Someone already living in this world when the story begins.",
+    "appearance": "everyday street clothes",
+    "lifeline": "an old oath that will not let you go",
+    "origin": "soldier"
+  },
+  "inventory": [
+    {
+      "id": "salt-road-heist-clothes",
+      "name": "Road clothes",
+      "rarity": "Common",
+      "quantity": 1,
+      "itemLevel": 1,
+      "description": "Scuffed boots, a belt with a knife loop, plain breeches and a dark wool coat with a hood. Not armor.",
+      "provenance": "Worn on the Salt Road",
+      "equipped": true
+    },
+    {
+      "id": "salt-road-heist-item-2",
+      "name": "Crew Token",
+      "rarity": "Common",
+      "quantity": 1,
+      "itemLevel": 1,
+      "description": "Marks you as part of Vessa’s crew for one night.",
+      "provenance": "Campaign: Salt Road Heist",
+      "equipped": false
+    }
+  ],
+  "containers": [],
+  "materials": [],
+  "companions": [],
+  "quests": [
+    {
+      "id": "sr-spine-cliff-ambush",
+      "name": "Drop from Above",
+      "description": "Brask, a local toll-breaker, wants you to drop a rockslide on the next Consul cart. He just wants the distraction to cross the border, you get the spilled cargo. If you refuse or walk away: Brask says he will wait for the next crew, and the cart passes safely, taking its gold to the capital.",
+      "status": "active",
+      "revealed": true,
+      "type": "main",
+      "location": "Overhang on the Cliff Path",
+      "objectives": [
+        {
+          "id": "sr-spine-cliff-ambush-obj-1",
+          "description": "Rig the loose boulders on the overhang before the lantern-light of the cart rounds the bend.",
+          "completed": false,
+          "placeId": "Overhang on the Cliff Path",
+          "routes": [
+            {
+              "id": "sr-spine-cliff-ambush-s1-person",
+              "kind": "person",
+              "label": "Ask a witness who knows the lead about the lead",
+              "entityId": "npc:a witness who knows the lead"
+            },
+            {
+              "id": "sr-spine-cliff-ambush-s1-place",
+              "kind": "place",
+              "label": "Search Overhang on the Cliff Path for signs",
+              "entityId": "place:Overhang on the Cliff Path",
+              "placeId": "Overhang on the Cliff Path"
+            },
+            {
+              "id": "sr-spine-cliff-ambush-s1-contact",
+              "kind": "contact",
+              "label": "Call on a standing contact for the lead",
+              "entityId": "contact:sr-spine-cliff-ambush-s1"
+            }
+          ]
+        }
+      ],
+      "rewards": {}
+    }
+  ],
+  "shrines": [],
+  "bestiary": [],
+  "relationships": [],
+  "log": [
+    {
+      "id": "7d88213d-f6e9-4c0a-87dc-10840eef2b5b",
+      "turn": 0,
+      "role": "gm",
+      "content": "Wind on the cliff path above the Salt Road. You are in the scrub, eyes on the wagons below. The crew is late. Twenty outriders surround a rumor of a ledger. Wait, strike in the pass, or abort. Down below a horse whinnies and the caravan starts to halt. The scout beside you is waiting on who leads.",
+      "timestamp": 1798062456892,
+      "systemLog": [],
+      "offeredChoices": [
+        "Origin: Acolyte",
+        "Origin: Criminal",
+        "Origin: Sage",
+        "Origin: Soldier",
+        "Quick start"
+      ]
+    }
+  ],
+  "rolls": [],
+  "turn": 1,
+  "seed": "56020",
+  "pendingImagePrompt": null,
+  "lorebook": [
+    {
+      "id": "salt-road-heist-lore-1",
+      "name": "The Score",
+      "type": "location",
+      "keywords": [
+        "heist",
+        "politics",
+        "crew",
+        "The Score"
+      ],
+      "summary": "The ledger proves illegal tariffs. Whoever holds it can blackmail the Consul or sell it to rebels.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "salt-road-heist-lore-2",
+      "name": "Heat",
+      "type": "lore",
+      "keywords": [
+        "heat",
+        "consequences",
+        "Heat"
+      ],
+      "summary": "Loud solutions raise Heat. High Heat means checkpoints, informants, and fewer safe houses.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "salt-road-heist-npc-1",
+      "name": "Vessa",
+      "type": "npc",
+      "keywords": [
+        "Vessa",
+        "Crew Fixer",
+        "friendly",
+        "Offer a safehouse",
+        "Demand a bigger cut",
+        "Warn about a rival crew"
+      ],
+      "summary": "Crew Fixer. Disposition: friendly. Knows every bribe price on the Salt Road. Will sell you out if Heat gets her family hurt.",
+      "visualAnchor": "Knows every bribe price on the Salt Road. Will sell you out if Heat gets her family hurt.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "salt-road-heist-npc-captain-torin",
+      "name": "Captain Torin",
+      "type": "npc",
+      "keywords": [
+        "Captain Torin",
+        "consul guard",
+        "neutral"
+      ],
+      "summary": "consul guard. Disposition: neutral. Caravan guard",
+      "visualAnchor": "Caravan guard",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "salt-road-heist-npc-senna",
+      "name": "Senna",
+      "type": "npc",
+      "keywords": [
+        "Senna",
+        "fellow thief",
+        "neutral"
+      ],
+      "summary": "fellow thief. Disposition: neutral. Heist partner",
+      "visualAnchor": "Heist partner",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "sr-npc-2",
+      "name": "Yara Flint",
+      "type": "npc",
+      "keywords": [
+        "Yara Flint",
+        "informant",
+        "ambiguous",
+        "Buy the page",
+        "Ask who paid her"
+      ],
+      "summary": "informant. Disposition: ambiguous. Salt-lane reader who already copied one page of the tax book.",
+      "visualAnchor": "Salt-lane reader who already copied one page of the tax book.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "sr-npc-3",
+      "name": "Gideon Ash",
+      "type": "npc",
+      "keywords": [
+        "Gideon Ash",
+        "rival",
+        "hostile",
+        "Refuse the cut",
+        "Share the night"
+      ],
+      "summary": "rival. Disposition: hostile. Rival crew lead who claims this score was spoken for.",
+      "visualAnchor": "Rival crew lead who claims this score was spoken for.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    }
+  ],
+  "campaignBibleId": "salt-road-heist",
+  "campaignBibleSnapshot": null,
+  "campaignPremise": "Salt Road Heist: You and a small crew plan to steal a salt-tax ledger from the Consul’s caravan before it reaches the coast. Allies want cuts. Rivals want your names. The story tracks trust, heat, and what you owe after the score.\n\nOPENING KIT (AUTHORITY): The player's inventory and worn clothes ARE the kit below. Use this kit. Do not invent extra starting gear onto the sheet. NPCs may offer gear as a bargain; it is not inventory until the player accepts. Do not dress them as a fantasy traveler unless this premise is a fantasy arrival.\n- Road clothes (worn/held): Worn on the Salt Road\n- Crew Token: Campaign: Salt Road Heist\n\nNo opening quest yet — do not invent quest log entries. Guide Book hooks stay unspoken until the System reveals them.",
+  "storyStartTextTurnsRemaining": 8,
+  "npcMemories": [
+    {
+      "npcId": "salt-road-heist-npc-1",
+      "npcName": "Vessa",
+      "disposition": "friendly",
+      "facts": [
+        "Bible roster: informant"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "informant",
+      "aliases": [
+        "safehouse Vessa"
+      ],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "their tip",
+        "topic": "a tip"
+      },
+      "need": "a buyer who pays",
+      "offer": "a tip for coin or favour",
+      "attitude": "friendly",
+      "traits": [
+        "Oppressed",
+        "curious"
+      ],
+      "speechRegister": "low-voice"
+    },
+    {
+      "npcId": "salt-road-heist-npc-captain-torin",
+      "npcName": "Captain Torin",
+      "disposition": "neutral",
+      "facts": [
+        "Bible roster: gatekeeper",
+        "Speech: watch needs eyes, not boasts."
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "gatekeeper",
+      "aliases": [],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Protection",
+        "target": "the gate they hold",
+        "topic": "the gate"
+      },
+      "need": "eyes on the approach",
+      "offer": "passage or a watch post",
+      "attitude": "indifferent",
+      "traits": [
+        "Doomed",
+        "dutiful"
+      ],
+      "speechRegister": "watch-orders"
+    },
+    {
+      "npcId": "salt-road-heist-npc-senna",
+      "npcName": "Senna",
+      "disposition": "neutral",
+      "facts": [
+        "Bible roster: informant"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "informant",
+      "aliases": [],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "their tip",
+        "topic": "a tip"
+      },
+      "need": "a buyer who pays",
+      "offer": "a tip for coin or favour",
+      "attitude": "indifferent",
+      "traits": [
+        "Stingy",
+        "curious"
+      ],
+      "speechRegister": "low-voice"
+    },
+    {
+      "npcId": "sr-npc-2",
+      "npcName": "Yara Flint",
+      "disposition": "neutral",
+      "facts": [
+        "Bible roster: informant"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "informant",
+      "aliases": [
+        "Yara"
+      ],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "their tip",
+        "topic": "a tip"
+      },
+      "need": "a buyer who pays",
+      "offer": "a tip for coin or favour",
+      "attitude": "indifferent",
+      "traits": [
+        "Skilled",
+        "curious"
+      ],
+      "speechRegister": "low-voice"
+    },
+    {
+      "npcId": "sr-npc-3",
+      "npcName": "Gideon Ash",
+      "disposition": "hostile",
+      "facts": [
+        "Bible roster: rival"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "rival",
+      "aliases": [
+        "Gideon"
+      ],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Reputation",
+        "target": "outranking the player",
+        "topic": "the rivalry"
+      },
+      "need": "proof they are ahead",
+      "offer": "a contested lead",
+      "attitude": "hostile",
+      "traits": [
+        "Hostile",
+        "sharp"
+      ],
+      "speechRegister": "edged"
+    }
+  ],
+  "lootPity": {
+    "byTier": {}
+  },
+  "tutorialProgress": {
+    "completed": {},
+    "firstChestUncommonBiasPending": true,
+    "fullStatusUnlocked": false,
+    "stickyFailScheduled": false
+  },
+  "statusReveal": "minimal",
+  "pendingTurn": null,
+  "stateTxLog": [],
+  "campaignContract": {
+    "bibleId": "salt-road-heist",
+    "storyName": "Salt Road Heist",
+    "engineMode": "rpg",
+    "premise": "Salt Road Heist: You and a small crew plan to steal a salt-tax ledger from the Consul’s caravan before it reaches the coast. Allies want cuts. Rivals want your names. The story tracks trust, heat, and what you owe after the score.\n\nOPENING KIT (AUTHORITY): The player's inventory and worn clothes ARE the kit below. Use this kit. Do not invent extra starting gear onto the sheet. NPCs may offer gear as a bargain; it is not inventory until the player accepts. Do not dress them as a fantasy traveler unless this premise is a fantasy arrival.\n- Road clothes (worn/held): Worn on the Salt Road\n- Crew Token: Campaign: Salt Road Heist\n\nNo opening quest yet — do not invent quest log entries. Guide Book hooks stay unspoken until the System reveals them.",
+    "characterName": "Jax",
+    "startingLocation": "Overhang on the Cliff Path",
+    "kitRail": [
+      "Road clothes"
+    ],
+    "starterQuestIds": [
+      "sr-spine-cliff-ambush"
+    ],
+    "pickedHookId": "overhang-on-the-cliff-path",
+    "frozenTurn": 0,
+    "frozenAt": 1798062456890
+  },
+  "campaignDivergences": [],
+  "hookArc": {
+    "stage": "identity",
+    "identityDone": true,
+    "firstChoiceDone": false,
+    "consequenceSeen": false,
+    "updatedTurn": 0
+  },
+  "recentBeatFingerprints": [],
+  "gold": 0,
+  "gmStrictness": "standard",
+  "statDisplayMode": "inline",
+  "turnFrameTheme": {
+    "icon": "🎲",
+    "accentColor": "cyan-400",
+    "frameStyle": "minimal-holo"
+  },
+  "currentCoordinates": {
+    "q": 0,
+    "r": 0,
+    "tier": 2,
+    "z": 0
+  },
+  "activeEncounter": null,
+  "campaignStyleRail": null,
+  "currentLocation": "Overhang on the Cliff Path",
+  "worldAtlas": {
+    "outlineId": "spine-marches",
+    "outlineName": "The Spine Marches",
+    "description": "A long mountain chain divides wet western valleys from dry eastern steppe. Passes are few and contested.",
+    "currentRegionId": "lowgate",
+    "regions": [
+      {
+        "id": "lowgate",
+        "name": "Lowgate",
+        "blurb": "Valley town under the first pass towers.",
+        "connections": [
+          "green-fold",
+          "stone-stair"
+        ],
+        "tags": [
+          "town"
+        ],
+        "revealed": true
+      },
+      {
+        "id": "green-fold",
+        "name": "Green Fold",
+        "blurb": "Farm terraces and orchard hills.",
+        "connections": [
+          "lowgate",
+          "river-bend"
+        ],
+        "tags": [
+          "rural",
+          "farm"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "stone-stair",
+        "name": "Stone Stair",
+        "blurb": "Switchback pass with wayforts.",
+        "connections": [
+          "lowgate",
+          "high-saddle",
+          "deep-delve"
+        ],
+        "tags": [
+          "mountain"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "river-bend",
+        "name": "River Bend",
+        "blurb": "Wide water and ferry crossings.",
+        "connections": [
+          "green-fold",
+          "reedfen"
+        ],
+        "tags": [
+          "river"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "high-saddle",
+        "name": "High Saddle",
+        "blurb": "Wind-scoured ridge between snowfields.",
+        "connections": [
+          "stone-stair",
+          "east-steppe"
+        ],
+        "tags": [
+          "mountain"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "deep-delve",
+        "name": "Deep Delve",
+        "blurb": "Mine mouths and abandoned shafts.",
+        "connections": [
+          "stone-stair"
+        ],
+        "tags": [
+          "dungeon",
+          "mine"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "reedfen",
+        "name": "Reedfen",
+        "blurb": "Western marsh under the peaks.",
+        "connections": [
+          "river-bend"
+        ],
+        "tags": [
+          "wetland"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "east-steppe",
+        "name": "East Steppe",
+        "blurb": "Dry grass and caravan tracks.",
+        "connections": [
+          "high-saddle"
+        ],
+        "tags": [
+          "plains",
+          "desert"
+        ],
+        "revealed": false
+      }
+    ],
+    "settlements": [
+      {
+        "id": "lowgate-town",
+        "name": "Lowgate",
+        "regionId": "lowgate",
+        "kind": "town",
+        "biome": "town",
+        "blurb": "Gate-town under the pass.",
+        "aliases": [
+          "Lowgate Town"
+        ],
+        "questTags": [
+          "trade",
+          "social",
+          "combat"
+        ]
+      },
+      {
+        "id": "orchard-terrace",
+        "name": "Orchard Terrace",
+        "regionId": "green-fold",
+        "kind": "village",
+        "biome": "farm",
+        "blurb": "Farm terraces and fruit hills.",
+        "questTags": [
+          "farming",
+          "social"
+        ]
+      },
+      {
+        "id": "wayfort",
+        "name": "Wayfort",
+        "regionId": "stone-stair",
+        "kind": "fort",
+        "biome": "mountain",
+        "blurb": "Pass fort on the switchbacks.",
+        "allowsDungeon": true,
+        "questTags": [
+          "combat"
+        ]
+      },
+      {
+        "id": "ferry-crossing",
+        "name": "Ferry Crossing",
+        "regionId": "river-bend",
+        "kind": "shore",
+        "placeKind": "road",
+        "biome": "river",
+        "blurb": "Wide-water ferry.",
+        "questTags": [
+          "fishing",
+          "trade"
+        ]
+      },
+      {
+        "id": "saddle-camp",
+        "name": "Saddle Camp",
+        "regionId": "high-saddle",
+        "kind": "landmark",
+        "placeKind": "camp",
+        "biome": "mountain",
+        "blurb": "Wind camp on the ridge.",
+        "questTags": [
+          "combat"
+        ]
+      },
+      {
+        "id": "delve-mouth",
+        "name": "Delve Mouth",
+        "regionId": "deep-delve",
+        "kind": "ruin",
+        "biome": "mine",
+        "blurb": "Mine mouths and abandoned shafts.",
+        "allowsDungeon": true,
+        "questTags": [
+          "mining",
+          "dungeon",
+          "combat"
+        ]
+      },
+      {
+        "id": "reedfen-village",
+        "name": "Reedfen Village",
+        "regionId": "reedfen",
+        "kind": "village",
+        "biome": "wetland",
+        "blurb": "Marsh village under the peaks.",
+        "questTags": [
+          "fishing",
+          "farming"
+        ]
+      },
+      {
+        "id": "steppe-caravan",
+        "name": "Steppe Caravan Post",
+        "regionId": "east-steppe",
+        "kind": "landmark",
+        "placeKind": "road",
+        "biome": "plains",
+        "blurb": "Dry grass caravan tracks — poor farmland.",
+        "questTags": [
+          "trade",
+          "combat"
+        ]
+      }
+    ]
+  },
+  "legends": [
+    {
+      "id": "legend-world-lowgate-town",
+      "regionId": "lowgate",
+      "publicRumour": "A story says Lowgate is not what the name claims.",
+      "accuracy": "half",
+      "hiddenTruth": "Lowgate was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "lowgate-town",
+        "label": "Lowgate"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    },
+    {
+      "id": "legend-world-orchard-terrace",
+      "regionId": "green-fold",
+      "publicRumour": "Orchard Terrace is where the story says it is.",
+      "accuracy": "truth",
+      "hiddenTruth": "Orchard Terrace was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "orchard-terrace",
+        "label": "Orchard Terrace"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    },
+    {
+      "id": "legend-world-wayfort",
+      "regionId": "stone-stair",
+      "publicRumour": "Wayfort is where the story says it is.",
+      "accuracy": "truth",
+      "hiddenTruth": "Wayfort was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "wayfort",
+        "label": "Wayfort"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    }
+  ],
+  "choices": [],
+  "sandboxAwardKeys": [],
+  "mapFocusPlace": null,
+  "pendingGeneratedOpening": false,
+  "openingEstablishment": {
+    "pending": [],
+    "answers": {
+      "where": "Overhang on the Cliff Path",
+      "name": "Jax",
+      "wear": "everyday street clothes",
+      "look": "everyday street clothes"
+    },
+    "complete": true,
+    "registrar": {
+      "voice": "inworld",
+      "label": "THE STORY",
+      "startLine": "Who are you, and where does this open?"
+    },
+    "sceneWritten": true,
+    "mode": "scene",
+    "pickedHook": "Who you are: a cutter on the Salt Road crew, starting at a cliff path above the caravan road\nHow you got here: The scout wants who leads — wait, strike, or abort.\nLocation: a cliff path above the caravan road\nWho is here / who summoned: the scout\nWhat's pressing: The scout wants who leads — wait, strike, or abort. the scout is waiting on your move.\nIf you refuse: Abort and the caravan rolls without you.",
+    "pickedHookId": "overhang-on-the-cliff-path",
+    "pickedHookFallback": "Wind on the cliff path above the Salt Road. You are in the scrub, eyes on the wagons below. The crew is late. Twenty outriders surround a rumor of a ledger. Wait, strike in the pass, or abort. Down below a horse whinnies and the caravan starts to halt. The scout beside you is waiting on who leads.",
+    "aloneArrival": false,
+    "castNpcIds": [],
+    "card": {
+      "place": "Overhang on the Cliff Path",
+      "parentHub": "Consul Caravan Camp",
+      "cast": "the scout",
+      "castNames": [
+        "the scout"
+      ],
+      "props": [],
+      "names": [
+        "Salt",
+        "Road"
+      ]
+    }
+  },
+  "gmPersonality": "chilled-gm",
+  "sceneFacts": {
+    "crowd": "present",
+    "noise": "voices",
+    "present": [],
+    "props": [],
+    "lastBeat": "people are present",
+    "updatedTurn": 1,
+    "timeOfDay": "unknown",
+    "weather": "unknown",
+    "tension": "tense",
+    "searchedEmpty": [],
+    "emptyContainers": [],
+    "crowdCount": 2,
+    "lastSnapshotGist": {
+      "location": "Overhang on the Cliff Path",
+      "crowd": "present (~2)",
+      "crowdCount": 2,
+      "presence": "none",
+      "lastBeat": "people are present",
+      "turn": 1
+    },
+    "givenAway": [],
+    "resolvedCrises": [],
+    "worldTags": []
+  },
+  "offeredPad": null,
+  "activeDungeon": {
+    "blueprintId": "local-area",
+    "dungeonName": "Overhang on the Cliff Path",
+    "tier": 3,
+    "parentCoordinates": {
+      "q": 0,
+      "r": 0,
+      "tier": 2,
+      "z": 0
+    },
+    "currentZLevel": 0,
+    "currentNodeId": "local_0",
+    "visitedNodeIds": [
+      "local_0"
+    ],
+    "clearedNodeIds": [],
+    "nodes": [
+      {
+        "id": "local_0",
+        "name": "Overhang on the Cliff Path",
+        "description": "You are here: Overhang on the Cliff Path.",
+        "connections": [
+          "local_1",
+          "local_2",
+          "local_3",
+          "local_4",
+          "local_5",
+          "local_6"
+        ],
+        "coordinates": {
+          "x": 2,
+          "y": 2
+        },
+        "zLevel": 0,
+        "tags": [
+          "here",
+          "entry"
+        ]
+      },
+      {
+        "id": "local_1",
+        "name": "Salt Road Waystation",
+        "description": "Salt Road Waystation, near Overhang on the Cliff Path.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 1,
+          "y": 2
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_2",
+        "name": "Consul Caravan Camp",
+        "description": "Consul Caravan Camp, near Overhang on the Cliff Path.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 3,
+          "y": 2
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_3",
+        "name": "Safehouse Alley",
+        "description": "Safehouse Alley, near Overhang on the Cliff Path.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 2,
+          "y": 1
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_4",
+        "name": "Harbor Fence",
+        "description": "Harbor Fence, near Overhang on the Cliff Path.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 2,
+          "y": 3
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_5",
+        "name": "Bribe Market",
+        "description": "Bribe Market, near Overhang on the Cliff Path.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 1,
+          "y": 1
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_6",
+        "name": "Checkpoint Rise",
+        "description": "Checkpoint Rise, near Overhang on the Cliff Path.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 3,
+          "y": 1
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      }
+    ]
+  }
+}

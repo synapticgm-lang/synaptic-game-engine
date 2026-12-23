@@ -1,0 +1,2021 @@
+{
+  "version": 2,
+  "saveId": "legacy-rpg-extra",
+  "storyName": "Salt Road Heist",
+  "storyStartedAt": 1700000000000,
+  "engineMode": "rpg",
+  "campaignArchetype": "custom_world",
+  "lastUpdated": 1700000000000,
+  "ledgerRevision": 0,
+  "character": {
+    "name": "Jax",
+    "level": 1,
+    "xp": 0,
+    "xpToNext": 150,
+    "hp": 24,
+    "maxHp": 24,
+    "mp": 12,
+    "maxMp": 12,
+    "sp": 20,
+    "maxSp": 20,
+    "attributes": {
+      "STR": 14,
+      "DEX": 12,
+      "CON": 14,
+      "INT": 12,
+      "WIS": 10,
+      "CHA": 10
+    },
+    "conditions": [],
+    "bio": "Someone already living in this world when the story begins.",
+    "appearance": "everyday street clothes",
+    "lifeline": "an old oath that will not let you go",
+    "origin": "criminal",
+    "unusedLegacyTitle": "Wanderer"
+  },
+  "inventory": [
+    {
+      "id": "salt-road-heist-clothes",
+      "name": "Road clothes",
+      "rarity": "Common",
+      "quantity": 1,
+      "itemType": "armor",
+      "itemLevel": 1,
+      "description": "Scuffed boots, a belt with a knife loop, plain breeches and a dark wool coat with a hood. Not armor.",
+      "provenance": "Worn on the Salt Road",
+      "equipped": true,
+      "slot": "Legs"
+    },
+    {
+      "id": "salt-road-heist-item-2",
+      "name": "Crew Token",
+      "rarity": "Common",
+      "quantity": 1,
+      "itemType": "accessory",
+      "itemLevel": 1,
+      "description": "Marks you as part of Vessa’s crew for one night.",
+      "provenance": "Campaign: Salt Road Heist",
+      "equipped": false
+    }
+  ],
+  "containers": [],
+  "materials": [],
+  "companions": [],
+  "quests": [
+    {
+      "id": "sr-spine-loud-rehearsal",
+      "name": "The Botched Dry-Run",
+      "description": "Jax, your impulsive wheelman, accidentally blew up the model vault door too loudly and now the neighborhood watch is knocking. He wants you to stall them while he hides the gear. If you refuse or walk away: The watch forces entry, finds the explosives, and the crew must abandon the safehouse immediately.",
+      "status": "active",
+      "revealed": true,
+      "type": "main",
+      "recommendedLevel": 1,
+      "location": "Front Door of the Safehouse",
+      "objectives": [
+        {
+          "id": "sr-spine-loud-rehearsal-obj-1",
+          "description": "Talk down the angry locals at the front door without letting them see the smoke in the parlor.",
+          "completed": false,
+          "placeId": "Front Door of the Safehouse",
+          "routes": [
+            {
+              "id": "sr-spine-loud-rehearsal-s1-person",
+              "kind": "person",
+              "label": "Ask a witness who knows the lead about the lead",
+              "entityId": "npc:a witness who knows the lead"
+            },
+            {
+              "id": "sr-spine-loud-rehearsal-s1-place",
+              "kind": "place",
+              "label": "Search Front Door of the Safehouse for signs",
+              "entityId": "place:Front Door of the Safehouse",
+              "placeId": "Front Door of the Safehouse"
+            },
+            {
+              "id": "sr-spine-loud-rehearsal-s1-contact",
+              "kind": "contact",
+              "label": "Call on a standing contact for the lead",
+              "entityId": "contact:sr-spine-loud-rehearsal-s1"
+            }
+          ]
+        }
+      ],
+      "rewards": {}
+    }
+  ],
+  "shrines": [],
+  "bestiary": [],
+  "relationships": [],
+  "log": [
+    {
+      "id": "efdc203b-d8f8-4deb-8bc8-19e87f42e69d",
+      "turn": 0,
+      "role": "gm",
+      "content": "The safehouse reeks of sweat and spilled drink. The rehearsal went loud — fake guards fought, bells rang — and Heat is already up in the district. The real Salt Road score will be worse. Someone in this room wants out, and might sell the rest. The muscle stops in front of you with a bloodied crowbar, waiting to hear whose name you give if the watch kicks the door.",
+      "timestamp": 1798062456914,
+      "systemLog": [],
+      "offeredChoices": [
+        "Origin: Acolyte",
+        "Origin: Criminal",
+        "Origin: Sage",
+        "Origin: Soldier",
+        "Quick start"
+      ]
+    }
+  ],
+  "rolls": [],
+  "turn": 1,
+  "seed": "56050",
+  "lorebook": [
+    {
+      "id": "salt-road-heist-lore-1",
+      "name": "The Score",
+      "type": "location",
+      "keywords": [
+        "heist",
+        "politics",
+        "crew",
+        "The Score"
+      ],
+      "summary": "The ledger proves illegal tariffs. Whoever holds it can blackmail the Consul or sell it to rebels.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "salt-road-heist-lore-2",
+      "name": "Heat",
+      "type": "lore",
+      "keywords": [
+        "heat",
+        "consequences",
+        "Heat"
+      ],
+      "summary": "Loud solutions raise Heat. High Heat means checkpoints, informants, and fewer safe houses.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "salt-road-heist-npc-1",
+      "name": "Vessa",
+      "type": "npc",
+      "keywords": [
+        "Vessa",
+        "Crew Fixer",
+        "friendly",
+        "Offer a safehouse",
+        "Demand a bigger cut",
+        "Warn about a rival crew"
+      ],
+      "summary": "Crew Fixer. Disposition: friendly. Knows every bribe price on the Salt Road. Will sell you out if Heat gets her family hurt.",
+      "visualAnchor": "Knows every bribe price on the Salt Road. Will sell you out if Heat gets her family hurt.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "salt-road-heist-npc-captain-torin",
+      "name": "Captain Torin",
+      "type": "npc",
+      "keywords": [
+        "Captain Torin",
+        "consul guard",
+        "neutral"
+      ],
+      "summary": "consul guard. Disposition: neutral. Caravan guard",
+      "visualAnchor": "Caravan guard",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "salt-road-heist-npc-senna",
+      "name": "Senna",
+      "type": "npc",
+      "keywords": [
+        "Senna",
+        "fellow thief",
+        "neutral"
+      ],
+      "summary": "fellow thief. Disposition: neutral. Heist partner",
+      "visualAnchor": "Heist partner",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "sr-npc-2",
+      "name": "Yara Flint",
+      "type": "npc",
+      "keywords": [
+        "Yara Flint",
+        "informant",
+        "ambiguous",
+        "Buy the page",
+        "Ask who paid her"
+      ],
+      "summary": "informant. Disposition: ambiguous. Salt-lane reader who already copied one page of the tax book.",
+      "visualAnchor": "Salt-lane reader who already copied one page of the tax book.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "sr-npc-3",
+      "name": "Gideon Ash",
+      "type": "npc",
+      "keywords": [
+        "Gideon Ash",
+        "rival",
+        "hostile",
+        "Refuse the cut",
+        "Share the night"
+      ],
+      "summary": "rival. Disposition: hostile. Rival crew lead who claims this score was spoken for.",
+      "visualAnchor": "Rival crew lead who claims this score was spoken for.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    }
+  ],
+  "timeline": [
+    {
+      "id": "39eaccae-4881-4352-82a3-9f75b4acc464",
+      "turn": 0,
+      "kind": "discovery",
+      "text": "Campaign seeded: Salt Road Heist",
+      "at": 1798062456912
+    }
+  ],
+  "campaignBibleId": "salt-road-heist",
+  "campaignBibleSnapshot": null,
+  "campaignPremise": "Salt Road Heist: You and a small crew plan to steal a salt-tax ledger from the Consul’s caravan before it reaches the coast. Allies want cuts. Rivals want your names. The story tracks trust, heat, and what you owe after the score.\n\nOPENING KIT (AUTHORITY): The player's inventory and worn clothes ARE the kit below. Use this kit. Do not invent extra starting gear onto the sheet. NPCs may offer gear as a bargain; it is not inventory until the player accepts. Do not dress them as a fantasy traveler unless this premise is a fantasy arrival.\n- Road clothes (worn/held): Worn on the Salt Road\n- Crew Token: Campaign: Salt Road Heist\n\nNo opening quest yet — do not invent quest log entries. Guide Book hooks stay unspoken until the System reveals them.",
+  "storyStartTextTurnsRemaining": 8,
+  "npcMemories": [
+    {
+      "npcId": "salt-road-heist-npc-1",
+      "npcName": "Vessa",
+      "disposition": "friendly",
+      "facts": [
+        "Bible roster: informant"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "informant",
+      "aliases": [
+        "safehouse Vessa"
+      ],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "their tip",
+        "topic": "a tip"
+      },
+      "need": "a buyer who pays",
+      "offer": "a tip for coin or favour",
+      "attitude": "friendly",
+      "traits": [
+        "Oppressed",
+        "curious"
+      ],
+      "speechRegister": "low-voice"
+    },
+    {
+      "npcId": "salt-road-heist-npc-captain-torin",
+      "npcName": "Captain Torin",
+      "disposition": "neutral",
+      "facts": [
+        "Bible roster: gatekeeper",
+        "Speech: watch needs eyes, not boasts."
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "gatekeeper",
+      "aliases": [],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Protection",
+        "target": "the gate they hold",
+        "topic": "the gate"
+      },
+      "need": "eyes on the approach",
+      "offer": "passage or a watch post",
+      "attitude": "indifferent",
+      "traits": [
+        "Doomed",
+        "dutiful"
+      ],
+      "speechRegister": "watch-orders"
+    },
+    {
+      "npcId": "salt-road-heist-npc-senna",
+      "npcName": "Senna",
+      "disposition": "neutral",
+      "facts": [
+        "Bible roster: informant"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "informant",
+      "aliases": [],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "their tip",
+        "topic": "a tip"
+      },
+      "need": "a buyer who pays",
+      "offer": "a tip for coin or favour",
+      "attitude": "indifferent",
+      "traits": [
+        "Stingy",
+        "curious"
+      ],
+      "speechRegister": "low-voice"
+    },
+    {
+      "npcId": "sr-npc-2",
+      "npcName": "Yara Flint",
+      "disposition": "neutral",
+      "facts": [
+        "Bible roster: informant"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "informant",
+      "aliases": [
+        "Yara"
+      ],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "their tip",
+        "topic": "a tip"
+      },
+      "need": "a buyer who pays",
+      "offer": "a tip for coin or favour",
+      "attitude": "indifferent",
+      "traits": [
+        "Skilled",
+        "curious"
+      ],
+      "speechRegister": "low-voice"
+    },
+    {
+      "npcId": "sr-npc-3",
+      "npcName": "Gideon Ash",
+      "disposition": "hostile",
+      "facts": [
+        "Bible roster: rival"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "rival",
+      "aliases": [
+        "Gideon"
+      ],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Reputation",
+        "target": "outranking the player",
+        "topic": "the rivalry"
+      },
+      "need": "proof they are ahead",
+      "offer": "a contested lead",
+      "attitude": "hostile",
+      "traits": [
+        "Hostile",
+        "sharp"
+      ],
+      "speechRegister": "edged"
+    }
+  ],
+  "locationSheet": null,
+  "previousLocationSheet": null,
+  "places": [
+    {
+      "id": "place_salt-road-waystation",
+      "name": "Salt Road Waystation",
+      "aliases": [
+        "the waystation",
+        "Salt Road"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "mapCanonical": true,
+      "ground": "road"
+    },
+    {
+      "id": "place_consul-caravan-camp",
+      "name": "Consul Caravan Camp",
+      "aliases": [
+        "caravan camp",
+        "the caravan"
+      ],
+      "threatTier": 2,
+      "dangerTier": 2,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "mapCanonical": true,
+      "kind": "camp",
+      "ground": "road"
+    },
+    {
+      "id": "place_safehouse-alley",
+      "name": "Safehouse Alley",
+      "aliases": [
+        "the safehouse",
+        "Vessa's alley",
+        "Safehouse Alley"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "mapCanonical": true,
+      "discovered": true,
+      "knownOrder": 0,
+      "discoveredKeys": [
+        "place_where-this-tale-opens"
+      ],
+      "ground": "streets",
+      "exits": [
+        "Salt Road Waystation",
+        "Consul Caravan Camp",
+        "Harbor Fence",
+        "Bribe Market"
+      ],
+      "cardBuiltTurn": 0
+    },
+    {
+      "id": "place_harbor-fence",
+      "name": "Harbor Fence",
+      "aliases": [
+        "the fence",
+        "harbor buyer"
+      ],
+      "threatTier": 2,
+      "dangerTier": 2,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "mapCanonical": true,
+      "ground": "coast"
+    },
+    {
+      "id": "place_bribe-market",
+      "name": "Bribe Market",
+      "aliases": [
+        "the bribe market"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "mapCanonical": true,
+      "ground": "streets"
+    },
+    {
+      "id": "place_checkpoint-rise",
+      "name": "Checkpoint Rise",
+      "aliases": [
+        "the checkpoint"
+      ],
+      "threatTier": 2,
+      "dangerTier": 2,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "mapCanonical": true,
+      "ground": "road"
+    },
+    {
+      "id": "place_lowgate",
+      "name": "Lowgate",
+      "kind": "town",
+      "loreName": "Lowgate",
+      "aliases": [
+        "Lowgate Town",
+        "Lowgate",
+        "lowgate-town"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "town",
+      "settlementKind": "town",
+      "regionId": "lowgate",
+      "mapCanonical": true,
+      "allowsDungeon": false,
+      "questCardsSeeded": true,
+      "questCards": [
+        {
+          "id": "place_lowgate:city-stall-theft",
+          "templateId": "city-stall-theft",
+          "label": "Find what was stolen from the stall",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Lowgate"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        },
+        {
+          "id": "place_lowgate:city-delivery",
+          "templateId": "city-delivery",
+          "label": "Deliver a parcel across town",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Lowgate"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        }
+      ],
+      "ground": "streets"
+    },
+    {
+      "id": "place_orchard-terrace",
+      "name": "Orchard Terrace",
+      "kind": "town",
+      "loreName": "Orchard Terrace",
+      "aliases": [
+        "Orchard Terrace",
+        "orchard-terrace"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "farm",
+      "settlementKind": "village",
+      "regionId": "green-fold",
+      "mapCanonical": true,
+      "allowsDungeon": false,
+      "questCardsSeeded": true,
+      "questCards": [
+        {
+          "id": "place_orchard-terrace:farm-missing-animal",
+          "templateId": "farm-missing-animal",
+          "label": "Find the missing animal",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Orchard Terrace"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        },
+        {
+          "id": "place_orchard-terrace:farm-broken-fence",
+          "templateId": "farm-broken-fence",
+          "label": "Mend the broken fence",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Orchard Terrace"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        }
+      ],
+      "ground": "road"
+    },
+    {
+      "id": "place_wayfort",
+      "name": "Wayfort",
+      "kind": "town",
+      "loreName": "Wayfort",
+      "aliases": [
+        "Wayfort",
+        "wayfort"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "mountain",
+      "settlementKind": "fort",
+      "regionId": "stone-stair",
+      "mapCanonical": true,
+      "allowsDungeon": true,
+      "ground": "mountain"
+    },
+    {
+      "id": "place_ferry-crossing",
+      "name": "Ferry Crossing",
+      "kind": "road",
+      "loreName": "Ferry Crossing",
+      "aliases": [
+        "Ferry Crossing",
+        "ferry-crossing"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "river",
+      "settlementKind": "shore",
+      "regionId": "river-bend",
+      "mapCanonical": true,
+      "allowsDungeon": false,
+      "questCardsSeeded": true,
+      "questCards": [
+        {
+          "id": "place_ferry-crossing:harbour-boat-overdue",
+          "templateId": "harbour-boat-overdue",
+          "label": "Look into the boat that did not come back",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Ferry Crossing"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        },
+        {
+          "id": "place_ferry-crossing:harbour-crate-missing",
+          "templateId": "harbour-crate-missing",
+          "label": "Find the crate missing off the quay",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Ferry Crossing"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        }
+      ],
+      "ground": "road"
+    },
+    {
+      "id": "place_saddle-camp",
+      "name": "Saddle Camp",
+      "kind": "camp",
+      "loreName": "Saddle Camp",
+      "aliases": [
+        "Saddle Camp",
+        "saddle-camp"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "mountain",
+      "settlementKind": "landmark",
+      "regionId": "high-saddle",
+      "mapCanonical": true,
+      "allowsDungeon": false,
+      "ground": "mountain"
+    },
+    {
+      "id": "place_delve-mouth",
+      "name": "Delve Mouth",
+      "kind": "dungeon",
+      "loreName": "Delve Mouth",
+      "aliases": [
+        "Delve Mouth",
+        "delve-mouth"
+      ],
+      "threatTier": 3,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "mine",
+      "settlementKind": "ruin",
+      "regionId": "deep-delve",
+      "mapCanonical": true,
+      "allowsDungeon": true,
+      "ground": "road"
+    },
+    {
+      "id": "place_reedfen-village",
+      "name": "Reedfen Village",
+      "kind": "town",
+      "loreName": "Reedfen Village",
+      "aliases": [
+        "Reedfen Village",
+        "reedfen-village"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "wetland",
+      "settlementKind": "village",
+      "regionId": "reedfen",
+      "mapCanonical": true,
+      "allowsDungeon": false,
+      "questCardsSeeded": true,
+      "questCards": [
+        {
+          "id": "place_reedfen-village:farm-missing-animal",
+          "templateId": "farm-missing-animal",
+          "label": "Find the missing animal",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Reedfen Village"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        },
+        {
+          "id": "place_reedfen-village:farm-broken-fence",
+          "templateId": "farm-broken-fence",
+          "label": "Mend the broken fence",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Reedfen Village"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        }
+      ],
+      "ground": "marsh"
+    },
+    {
+      "id": "place_steppe-caravan-post",
+      "name": "Steppe Caravan Post",
+      "kind": "road",
+      "loreName": "Steppe Caravan Post",
+      "aliases": [
+        "Steppe Caravan Post",
+        "steppe-caravan"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "plains",
+      "settlementKind": "landmark",
+      "regionId": "east-steppe",
+      "mapCanonical": true,
+      "allowsDungeon": false,
+      "ground": "road"
+    }
+  ],
+  "campaignMemory": {
+    "campaignSummary": null,
+    "personalitySummary": null,
+    "turnSummaries": [],
+    "pins": [],
+    "consequences": [],
+    "lastCampaignSummaryTurn": 0,
+    "lastTurnSummaryTurn": 0
+  },
+  "statusReveal": "minimal",
+  "pendingTurn": null,
+  "campaignDivergences": [],
+  "gold": 0,
+  "worldLedger": {
+    "clock": {
+      "day": 0,
+      "week": 0
+    },
+    "caravans": [],
+    "deals": [],
+    "holdings": [],
+    "hostiles": [],
+    "actors": [],
+    "pendingHiddenEvents": [],
+    "factionStandings": [
+      {
+        "id": "vessa-crew",
+        "name": "Vessa's Crew",
+        "standing": "friendly",
+        "influence": 8,
+        "notes": "One score. Heat decides who you still trust."
+      },
+      {
+        "id": "consul-road",
+        "name": "Consul's Road Guard",
+        "standing": "unfriendly",
+        "influence": -8,
+        "notes": "Protect the salt-tax ledger at all costs."
+      }
+    ]
+  },
+  "gmStrictness": "standard",
+  "statDisplayMode": "inline",
+  "turnFrameTheme": {
+    "icon": "🎲",
+    "accentColor": "cyan-400",
+    "frameStyle": "minimal-holo"
+  },
+  "currentCoordinates": {
+    "q": 0,
+    "r": 0,
+    "tier": 2,
+    "z": 0
+  },
+  "activeEncounter": null,
+  "campaignStyleRail": null,
+  "currentLocation": "Safehouse Alley",
+  "worldAtlas": {
+    "outlineId": "spine-marches",
+    "outlineName": "The Spine Marches",
+    "description": "A long mountain chain divides wet western valleys from dry eastern steppe. Passes are few and contested.",
+    "currentRegionId": "lowgate",
+    "regions": [
+      {
+        "id": "lowgate",
+        "name": "Lowgate",
+        "blurb": "Valley town under the first pass towers.",
+        "connections": [
+          "green-fold",
+          "stone-stair"
+        ],
+        "tags": [
+          "town"
+        ],
+        "revealed": true
+      },
+      {
+        "id": "green-fold",
+        "name": "Green Fold",
+        "blurb": "Farm terraces and orchard hills.",
+        "connections": [
+          "lowgate",
+          "river-bend"
+        ],
+        "tags": [
+          "rural",
+          "farm"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "stone-stair",
+        "name": "Stone Stair",
+        "blurb": "Switchback pass with wayforts.",
+        "connections": [
+          "lowgate",
+          "high-saddle",
+          "deep-delve"
+        ],
+        "tags": [
+          "mountain"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "river-bend",
+        "name": "River Bend",
+        "blurb": "Wide water and ferry crossings.",
+        "connections": [
+          "green-fold",
+          "reedfen"
+        ],
+        "tags": [
+          "river"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "high-saddle",
+        "name": "High Saddle",
+        "blurb": "Wind-scoured ridge between snowfields.",
+        "connections": [
+          "stone-stair",
+          "east-steppe"
+        ],
+        "tags": [
+          "mountain"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "deep-delve",
+        "name": "Deep Delve",
+        "blurb": "Mine mouths and abandoned shafts.",
+        "connections": [
+          "stone-stair"
+        ],
+        "tags": [
+          "dungeon",
+          "mine"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "reedfen",
+        "name": "Reedfen",
+        "blurb": "Western marsh under the peaks.",
+        "connections": [
+          "river-bend"
+        ],
+        "tags": [
+          "wetland"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "east-steppe",
+        "name": "East Steppe",
+        "blurb": "Dry grass and caravan tracks.",
+        "connections": [
+          "high-saddle"
+        ],
+        "tags": [
+          "plains",
+          "desert"
+        ],
+        "revealed": false
+      }
+    ],
+    "settlements": [
+      {
+        "id": "lowgate-town",
+        "name": "Lowgate",
+        "regionId": "lowgate",
+        "kind": "town",
+        "biome": "town",
+        "blurb": "Gate-town under the pass.",
+        "aliases": [
+          "Lowgate Town"
+        ],
+        "questTags": [
+          "trade",
+          "social",
+          "combat"
+        ]
+      },
+      {
+        "id": "orchard-terrace",
+        "name": "Orchard Terrace",
+        "regionId": "green-fold",
+        "kind": "village",
+        "biome": "farm",
+        "blurb": "Farm terraces and fruit hills.",
+        "questTags": [
+          "farming",
+          "social"
+        ]
+      },
+      {
+        "id": "wayfort",
+        "name": "Wayfort",
+        "regionId": "stone-stair",
+        "kind": "fort",
+        "biome": "mountain",
+        "blurb": "Pass fort on the switchbacks.",
+        "allowsDungeon": true,
+        "questTags": [
+          "combat"
+        ]
+      },
+      {
+        "id": "ferry-crossing",
+        "name": "Ferry Crossing",
+        "regionId": "river-bend",
+        "kind": "shore",
+        "placeKind": "road",
+        "biome": "river",
+        "blurb": "Wide-water ferry.",
+        "questTags": [
+          "fishing",
+          "trade"
+        ]
+      },
+      {
+        "id": "saddle-camp",
+        "name": "Saddle Camp",
+        "regionId": "high-saddle",
+        "kind": "landmark",
+        "placeKind": "camp",
+        "biome": "mountain",
+        "blurb": "Wind camp on the ridge.",
+        "questTags": [
+          "combat"
+        ]
+      },
+      {
+        "id": "delve-mouth",
+        "name": "Delve Mouth",
+        "regionId": "deep-delve",
+        "kind": "ruin",
+        "biome": "mine",
+        "blurb": "Mine mouths and abandoned shafts.",
+        "allowsDungeon": true,
+        "questTags": [
+          "mining",
+          "dungeon",
+          "combat"
+        ]
+      },
+      {
+        "id": "reedfen-village",
+        "name": "Reedfen Village",
+        "regionId": "reedfen",
+        "kind": "village",
+        "biome": "wetland",
+        "blurb": "Marsh village under the peaks.",
+        "questTags": [
+          "fishing",
+          "farming"
+        ]
+      },
+      {
+        "id": "steppe-caravan",
+        "name": "Steppe Caravan Post",
+        "regionId": "east-steppe",
+        "kind": "landmark",
+        "placeKind": "road",
+        "biome": "plains",
+        "blurb": "Dry grass caravan tracks — poor farmland.",
+        "questTags": [
+          "trade",
+          "combat"
+        ]
+      }
+    ]
+  },
+  "legends": [
+    {
+      "id": "legend-world-lowgate-town",
+      "regionId": "lowgate",
+      "publicRumour": "Lowgate is where the story says it is.",
+      "accuracy": "truth",
+      "hiddenTruth": "Lowgate was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "lowgate-town",
+        "label": "Lowgate"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    },
+    {
+      "id": "legend-world-orchard-terrace",
+      "regionId": "green-fold",
+      "publicRumour": "Orchard Terrace is where the story says it is.",
+      "accuracy": "truth",
+      "hiddenTruth": "Orchard Terrace was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "orchard-terrace",
+        "label": "Orchard Terrace"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    },
+    {
+      "id": "legend-world-wayfort",
+      "regionId": "stone-stair",
+      "publicRumour": "A story says Wayfort is not what the name claims.",
+      "accuracy": "half",
+      "hiddenTruth": "Wayfort was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "wayfort",
+        "label": "Wayfort"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    }
+  ],
+  "choices": [],
+  "sandboxAwardKeys": [],
+  "mapFocusPlace": null,
+  "pendingGeneratedOpening": false,
+  "openingEstablishment": {
+    "pending": [],
+    "answers": {
+      "where": "Safehouse Alley",
+      "name": "Jax",
+      "wear": "everyday street clothes",
+      "look": "everyday street clothes"
+    },
+    "complete": true,
+    "registrar": {
+      "voice": "inworld",
+      "label": "THE STORY",
+      "startLine": "Who are you, and where does this open?"
+    },
+    "sceneWritten": true,
+    "mode": "scene",
+    "pickedHook": "Who you are: a cutter on the Salt Road crew, starting at a safehouse after a rehearsal gone loud\nHow you got here: The muscle wants a name to give if the watch kicks the door.\nLocation: a safehouse after a rehearsal gone loud\nWho is here / who summoned: the muscle\nWhat's pressing: The muscle wants a name to give if the watch kicks the door. the muscle is waiting on your move.\nIf you refuse: Someone in this room wants out, and may sell the rest.",
+    "pickedHookId": "safehouse-alley",
+    "pickedHookFallback": "The safehouse reeks of sweat and spilled drink. The rehearsal went loud — fake guards fought, bells rang — and Heat is already up in the district. The real Salt Road score will be worse. Someone in this room wants out, and might sell the rest. The muscle stops in front of you with a bloodied crowbar, waiting to hear whose name you give if the watch kicks the door.",
+    "aloneArrival": false,
+    "castNpcIds": [],
+    "card": {
+      "place": "Safehouse Alley",
+      "cast": "the muscle",
+      "castNames": [
+        "the muscle"
+      ],
+      "props": [],
+      "names": [
+        "Salt",
+        "Road",
+        "Heat"
+      ]
+    }
+  },
+  "gmPersonality": "chilled-gm",
+  "sceneFacts": {
+    "crowd": "present",
+    "noise": "voices",
+    "present": [
+      "the muscle"
+    ],
+    "props": [],
+    "lastBeat": "people are present",
+    "updatedTurn": 1,
+    "timeOfDay": "unknown",
+    "weather": "unknown",
+    "indoor": true,
+    "tension": "tense",
+    "searchedEmpty": [],
+    "emptyContainers": [],
+    "crowdCount": 2,
+    "cameraLock": {
+      "scale": "indoor",
+      "label": "Safehouse Alley",
+      "lockedTurn": 1
+    },
+    "lastSnapshotGist": {
+      "location": "Safehouse Alley",
+      "crowd": "present (~2)",
+      "crowdCount": 2,
+      "presence": "the muscle",
+      "lastBeat": "people are present",
+      "turn": 1
+    },
+    "givenAway": [],
+    "resolvedCrises": [],
+    "worldTags": []
+  },
+  "offeredPad": null,
+  "activeDungeon": {
+    "blueprintId": "interior-plan",
+    "dungeonName": "Safehouse Alley",
+    "tier": 4,
+    "parentCoordinates": {
+      "q": 0,
+      "r": 0,
+      "tier": 2,
+      "z": 0
+    },
+    "currentZLevel": 0,
+    "currentNodeId": "entry",
+    "visitedNodeIds": [
+      "entry"
+    ],
+    "clearedNodeIds": [],
+    "nodes": [
+      {
+        "id": "entry",
+        "name": "First chamber",
+        "description": "You are here: First chamber.",
+        "connections": [
+          "west",
+          "east",
+          "south"
+        ],
+        "coordinates": {
+          "x": 0.95,
+          "y": 1.15
+        },
+        "footprint": {
+          "w": 1.475,
+          "h": 1.275
+        },
+        "edgeKinds": {
+          "west": "door",
+          "east": "door",
+          "south": "door"
+        },
+        "zLevel": 0,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint",
+          "here",
+          "entry"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "west",
+        "name": "Corridor",
+        "description": "Corridor, inside Safehouse Alley.",
+        "connections": [
+          "entry",
+          "hall"
+        ],
+        "coordinates": {
+          "x": 0,
+          "y": 1.15
+        },
+        "footprint": {
+          "w": 0.95,
+          "h": 0.65
+        },
+        "edgeKinds": {
+          "entry": "door",
+          "hall": "door"
+        },
+        "zLevel": 0,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "east",
+        "name": "Side room",
+        "description": "Side room, inside Safehouse Alley.",
+        "connections": [
+          "entry",
+          "store"
+        ],
+        "coordinates": {
+          "x": 2.425,
+          "y": 1.15
+        },
+        "footprint": {
+          "w": 1.25,
+          "h": 1.05
+        },
+        "edgeKinds": {
+          "entry": "door",
+          "store": "door"
+        },
+        "zLevel": 0,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "south",
+        "name": "Passage",
+        "description": "Passage, inside Safehouse Alley.",
+        "connections": [
+          "entry",
+          "stairs"
+        ],
+        "coordinates": {
+          "x": 1.25,
+          "y": 2.425
+        },
+        "footprint": {
+          "w": 0.55,
+          "h": 1.225
+        },
+        "edgeKinds": {
+          "entry": "door",
+          "stairs": "door"
+        },
+        "zLevel": 0,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "hall",
+        "name": "Hall",
+        "description": "Hall, inside Safehouse Alley.",
+        "connections": [
+          "west",
+          "chamber"
+        ],
+        "coordinates": {
+          "x": 0,
+          "y": 0
+        },
+        "footprint": {
+          "w": 1.625,
+          "h": 1.15
+        },
+        "edgeKinds": {
+          "west": "door",
+          "chamber": "door"
+        },
+        "zLevel": 0,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "chamber",
+        "name": "Chamber",
+        "description": "Chamber, inside Safehouse Alley.",
+        "connections": [
+          "hall"
+        ],
+        "coordinates": {
+          "x": 1.625,
+          "y": 0.05
+        },
+        "footprint": {
+          "w": 1.225,
+          "h": 1.1
+        },
+        "edgeKinds": {
+          "hall": "door"
+        },
+        "zLevel": 0,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "store",
+        "name": "Storeroom",
+        "description": "Storeroom, inside Safehouse Alley.",
+        "connections": [
+          "east"
+        ],
+        "coordinates": {
+          "x": 3.675,
+          "y": 1.25
+        },
+        "footprint": {
+          "w": 1.025,
+          "h": 0.85
+        },
+        "edgeKinds": {
+          "east": "door"
+        },
+        "zLevel": 0,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "stairs",
+        "name": "Stairs",
+        "description": "Stairs, inside Safehouse Alley.",
+        "connections": [
+          "south",
+          "cellar",
+          "landing"
+        ],
+        "coordinates": {
+          "x": 1.15,
+          "y": 3.65
+        },
+        "footprint": {
+          "w": 0.75,
+          "h": 0.85
+        },
+        "edgeKinds": {
+          "south": "door",
+          "cellar": "stairs",
+          "landing": "stairs"
+        },
+        "zLevel": 0,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "cellar",
+        "name": "Cellar",
+        "description": "Cellar, inside Safehouse Alley.",
+        "connections": [
+          "stairs",
+          "vault"
+        ],
+        "coordinates": {
+          "x": 1.15,
+          "y": 3.65
+        },
+        "footprint": {
+          "w": 0.75,
+          "h": 0.85
+        },
+        "edgeKinds": {
+          "stairs": "stairs",
+          "vault": "secret"
+        },
+        "zLevel": -1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [
+            {
+              "id": "cellar_to_vault",
+              "clue": "A sealed passage — find the catch or force it with the right skill.",
+              "revealed": false,
+              "unlocksNodeId": "vault"
+            }
+          ],
+          "mobs": []
+        }
+      },
+      {
+        "id": "vault",
+        "name": "Vault",
+        "description": "Vault, inside Safehouse Alley.",
+        "connections": [
+          "cellar",
+          "root"
+        ],
+        "coordinates": {
+          "x": 1.25,
+          "y": 2.425
+        },
+        "footprint": {
+          "w": 0.55,
+          "h": 1.225
+        },
+        "edgeKinds": {
+          "cellar": "secret",
+          "root": "secret"
+        },
+        "zLevel": -1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint",
+          "secret"
+        ],
+        "isSecret": true
+      },
+      {
+        "id": "root",
+        "name": "Root cellar",
+        "description": "Root cellar, inside Safehouse Alley.",
+        "connections": [
+          "archive",
+          "vault",
+          "storage",
+          "fill-b1-0",
+          "fill-b1-1"
+        ],
+        "coordinates": {
+          "x": 0.95,
+          "y": 1.15
+        },
+        "footprint": {
+          "w": 1.475,
+          "h": 1.275
+        },
+        "edgeKinds": {
+          "archive": "door",
+          "vault": "secret",
+          "storage": "door",
+          "fill-b1-0": "door",
+          "fill-b1-1": "door"
+        },
+        "zLevel": -1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [
+            {
+              "id": "root_to_vault",
+              "clue": "A sealed passage — find the catch or force it with the right skill.",
+              "revealed": false,
+              "unlocksNodeId": "vault"
+            }
+          ],
+          "mobs": []
+        }
+      },
+      {
+        "id": "storage",
+        "name": "Storage",
+        "description": "Storage, inside Safehouse Alley.",
+        "connections": [
+          "root"
+        ],
+        "coordinates": {
+          "x": 0,
+          "y": 1.15
+        },
+        "footprint": {
+          "w": 0.95,
+          "h": 0.65
+        },
+        "edgeKinds": {
+          "root": "door"
+        },
+        "zLevel": -1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "archive",
+        "name": "Archive",
+        "description": "Archive, inside Safehouse Alley.",
+        "connections": [
+          "root",
+          "fill-b1-2"
+        ],
+        "coordinates": {
+          "x": 2.425,
+          "y": 1.15
+        },
+        "footprint": {
+          "w": 1.25,
+          "h": 1.05
+        },
+        "edgeKinds": {
+          "root": "door",
+          "fill-b1-2": "door"
+        },
+        "zLevel": -1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "landing",
+        "name": "Upper landing",
+        "description": "Upper landing, inside Safehouse Alley.",
+        "connections": [
+          "stairs",
+          "loft"
+        ],
+        "coordinates": {
+          "x": 1.15,
+          "y": 3.65
+        },
+        "footprint": {
+          "w": 0.75,
+          "h": 0.85
+        },
+        "edgeKinds": {
+          "stairs": "stairs",
+          "loft": "door"
+        },
+        "zLevel": 1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "loft",
+        "name": "Loft",
+        "description": "Loft, inside Safehouse Alley.",
+        "connections": [
+          "landing",
+          "bedroom"
+        ],
+        "coordinates": {
+          "x": 1.25,
+          "y": 2.425
+        },
+        "footprint": {
+          "w": 0.55,
+          "h": 1.225
+        },
+        "edgeKinds": {
+          "landing": "door",
+          "bedroom": "door"
+        },
+        "zLevel": 1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "bedroom",
+        "name": "Bedroom",
+        "description": "Bedroom, inside Safehouse Alley.",
+        "connections": [
+          "solar",
+          "loft",
+          "wardrobe",
+          "fill-1-0",
+          "fill-1-1"
+        ],
+        "coordinates": {
+          "x": 0.95,
+          "y": 1.15
+        },
+        "footprint": {
+          "w": 1.475,
+          "h": 1.275
+        },
+        "edgeKinds": {
+          "solar": "door",
+          "loft": "door",
+          "wardrobe": "door",
+          "fill-1-0": "door",
+          "fill-1-1": "door"
+        },
+        "zLevel": 1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "wardrobe",
+        "name": "Wardrobe",
+        "description": "Wardrobe, inside Safehouse Alley.",
+        "connections": [
+          "bedroom"
+        ],
+        "coordinates": {
+          "x": 0,
+          "y": 1.15
+        },
+        "footprint": {
+          "w": 0.95,
+          "h": 0.65
+        },
+        "edgeKinds": {
+          "bedroom": "door"
+        },
+        "zLevel": 1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "solar",
+        "name": "Solar",
+        "description": "Solar, inside Safehouse Alley.",
+        "connections": [
+          "bedroom",
+          "fill-1-2"
+        ],
+        "coordinates": {
+          "x": 2.425,
+          "y": 1.15
+        },
+        "footprint": {
+          "w": 1.25,
+          "h": 1.05
+        },
+        "edgeKinds": {
+          "bedroom": "door",
+          "fill-1-2": "door"
+        },
+        "zLevel": 1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "fill-b1-0",
+        "name": "Storeroom",
+        "description": "Storeroom, inside Safehouse Alley.",
+        "connections": [
+          "root"
+        ],
+        "coordinates": {
+          "x": 0,
+          "y": 0
+        },
+        "footprint": {
+          "w": 1.625,
+          "h": 1.15
+        },
+        "edgeKinds": {
+          "root": "door"
+        },
+        "zLevel": -1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "fill-b1-1",
+        "name": "Storeroom",
+        "description": "Storeroom, inside Safehouse Alley.",
+        "connections": [
+          "root"
+        ],
+        "coordinates": {
+          "x": 1.625,
+          "y": 0.05
+        },
+        "footprint": {
+          "w": 1.225,
+          "h": 1.1
+        },
+        "edgeKinds": {
+          "root": "door"
+        },
+        "zLevel": -1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "fill-b1-2",
+        "name": "Storeroom",
+        "description": "Storeroom, inside Safehouse Alley.",
+        "connections": [
+          "archive"
+        ],
+        "coordinates": {
+          "x": 3.675,
+          "y": 1.25
+        },
+        "footprint": {
+          "w": 1.025,
+          "h": 0.85
+        },
+        "edgeKinds": {
+          "archive": "door"
+        },
+        "zLevel": -1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "fill-1-0",
+        "name": "Storeroom",
+        "description": "Storeroom, inside Safehouse Alley.",
+        "connections": [
+          "bedroom"
+        ],
+        "coordinates": {
+          "x": 0,
+          "y": 0
+        },
+        "footprint": {
+          "w": 1.625,
+          "h": 1.15
+        },
+        "edgeKinds": {
+          "bedroom": "door"
+        },
+        "zLevel": 1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "fill-1-1",
+        "name": "Storeroom",
+        "description": "Storeroom, inside Safehouse Alley.",
+        "connections": [
+          "bedroom"
+        ],
+        "coordinates": {
+          "x": 1.625,
+          "y": 0.05
+        },
+        "footprint": {
+          "w": 1.225,
+          "h": 1.1
+        },
+        "edgeKinds": {
+          "bedroom": "door"
+        },
+        "zLevel": 1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "fill-1-2",
+        "name": "Storeroom",
+        "description": "Storeroom, inside Safehouse Alley.",
+        "connections": [
+          "solar"
+        ],
+        "coordinates": {
+          "x": 3.675,
+          "y": 1.25
+        },
+        "footprint": {
+          "w": 1.025,
+          "h": 0.85
+        },
+        "edgeKinds": {
+          "solar": "door"
+        },
+        "zLevel": 1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      }
+    ]
+  },
+  "unknownFutureFlag": true,
+  "legacyHudStamp": "2026-08-01a",
+  "extraUnknownBag": {
+    "nested": {
+      "keep": "yes"
+    },
+    "list": [
+      1,
+      2,
+      3
+    ]
+  }
+}
