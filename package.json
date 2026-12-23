@@ -38,6 +38,9 @@
     "ai-player-login-check": "node scripts/ai-player-browser/run.mjs --login-check",
     "ai-player-smoke": "node scripts/ai-player-browser/run.mjs --smoke",
     "ai-player-t10": "node scripts/ai-player-browser/run.mjs",
+    "story:studio": "node ./node_modules/vite-node/vite-node.mjs --config vite.config.ts tools/story-studio/serve.ts",
+    "story:validate": "node ./node_modules/vite-node/vite-node.mjs --config vite.config.ts tools/story-studio/cli.ts --",
+    "story:studio:test": "vitest run --config tools/story-studio/vitest.config.ts",
     "codemap": "node scripts/codemap.mjs",
     "ui:shots": "node scripts/ui-shots/manifest.mjs",
     "prepush": "node scripts/codemap.mjs"
