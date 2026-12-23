@@ -37,6 +37,7 @@ import { logger } from './game/logger';
 import { bindForceLatestOnReturn, runForceLatestGate } from './game/forceLatest';
 import { BUILD_STAMP } from './game/runManifest';
 import { HUD_BUILD_STAMP } from './components/Hud';
+import { bootPwa } from './pwa/bootPwa';
 
 const GOOGLE_CLIENT_ID_FALLBACK = '947440674973-8k1p2f3q4r5s6t7u8v9w0x1y2z3a4b5c.apps.googleusercontent.com';
 const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID_FALLBACK;
@@ -69,7 +70,8 @@ function mountApp() {
   bindForceLatestOnReturn(runningStamps);
 }
 
-void runForceLatestGate(runningStamps).then((reloading) => {
+void runForceLatestGate(runningStamps).then(async (reloading) => {
   if (reloading) return;
+  await bootPwa();
   mountApp();
 });
