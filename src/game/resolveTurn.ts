@@ -724,6 +724,8 @@ import {
   factGateIdRejectionRepairs,
   factGateIdRepairPayload,
   runWriterTurnWithFightRetry,
+  recoverPostGatePage,
+  renderWriterDraft,
   sealPostWriterProse,
   writerTurnIssues,
 } from './writerTurn';
@@ -2434,9 +2436,21 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
               result = { ...result, text: page };
               debugLogger.record('WARN', 'Fact gate left no prose', { turn: liveCurrent.turn });
             } else {
+              const sealed = sealPostWriterProse(liveCurrent, gate.prose, sanitizedInput).prose;
+              const recovered = await recoverPostGatePage({
+                state: liveCurrent,
+                playerInput: sanitizedInput,
+                prose: sealed,
+                rewrite: async (problem) =>
+                  withTrainLogJob(
+                    'rewrite',
+                    async () => renderWriterDraft((await callGmDurable(`${gmPlayerPayload}\n\n${problem}`)).text, liveCurrent, writerPacket).prose,
+                    { engine_facts: frozenEngineFacts, engine_facts_provenance: 'packet' }
+                  ),
+              });
               result = {
                 ...result,
-                text: sealPostWriterProse(liveCurrent, gate.prose, sanitizedInput).prose,
+                text: recovered,
               };
             }
           }
@@ -2578,11 +2592,21 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       );
       // Prefer claim-ground scrubbed prose for player-facing story (tags still from raw).
       // T10AK — engine seal outside writerWordsGuard after warden can drop dest / spoken reply.
-      const narrativeSource = sealPostWriterProse(
-        liveCurrent,
-        words.step('runWarden', result.text, warden.scrubbedNarrative ?? result.text),
-        sanitizedInput,
-      ).prose;
+      const narrativeSource = await recoverPostGatePage({
+        state: liveCurrent,
+        playerInput: sanitizedInput,
+        prose: sealPostWriterProse(
+          liveCurrent,
+          words.step('runWarden', result.text, warden.scrubbedNarrative ?? result.text),
+          sanitizedInput,
+        ).prose,
+        rewrite: async (problem) =>
+          withTrainLogJob(
+            'rewrite',
+            async () => renderWriterDraft((await callGmDurable(`${gmPlayerPayload}\n\n${problem}`)).text, liveCurrent, writerPacket).prose,
+            { engine_facts: frozenEngineFacts, engine_facts_provenance: 'packet' }
+          ),
+      });
       const appliedWorld = applyWorldEvents(worldLedger, events, worldLedger.clock.week);
       worldLedger = appliedWorld.ledger;
       worldNotes.push(...appliedWorld.notes);

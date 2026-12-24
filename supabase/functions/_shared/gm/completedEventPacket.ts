@@ -2243,6 +2243,9 @@ export function formatWriterFacingEvent(
     lines.push(`${personRef.display} is present and able to speak. The speech line is their quoted answer. Do not write that they kept his mouth shut, said nothing, or did not answer.`);
   }
   lines.push(`ACTOR: ${who} is the player character and is written by name, never as a PLACE or ITEM token.`);
+  if (personRef) {
+    lines.push(`The action line's subject is ${who}, never @${personRef.tok}.`);
+  }
   if (movingNow) lines.push('This turn is active travel. Narrate walking or moving. Do not open as if the player stood still.');
   if (packet.engineMode === 'dnd') lines.push(`The whole beat is at most ${TABLETOP_BEAT_WORDS} words.`);
   if (placeGiven) {

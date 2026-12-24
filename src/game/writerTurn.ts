@@ -293,18 +293,18 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   const indoor = !!check.state.sceneFacts?.indoor;
   const raining = weather === 'rain' || weather === 'storm';
   const narrated = text.replace(/["“][^"”]*["”]/g, ' ');
-  if ((!raining || indoor) && weather && weather !== 'unknown' && /\brain(?:ing|ed)?\b|\bdrizzle\b|\bdownpour\b/i.test(narrated)) {
+  if ((!weather || weather === 'unknown' || !raining || indoor) && /\brain(?:ing|ed)?\b|\bdrizzle\b|\bdownpour\b/i.test(narrated)) {
     out.push('Weather lock: rain is not on the record. Narrate the locked weather, and never rain indoors.');
   }
   if (indoor && /\brain(?:ing|ed)?\b|\bdrizzle\b|\bdownpour\b/i.test(narrated)) {
     out.push('Weather lock: rain is not on the record indoors.');
   }
+  const quotedNow = /["“][^"”]{2,}["”]/.test(text);
+  if (quotedNow && SILENCE_BESIDE_QUOTE.test(narrated)) {
+    out.push('Silent refusal contradicts the quoted answer. Rewrite the talk beat so the addressed person speaks.');
+  }
   if (isTalkTurn(check.playerInput, check.intent) && here.length) {
-    const quoted = /["“][^"”]{2,}["”]/.test(text);
-    if (!quoted) out.push('Someone must answer the player in quoted speech.');
-    if (quoted && /\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b|\bdid not answer\b/i.test(narrated)) {
-      out.push('Silent refusal contradicts the quoted answer. Rewrite the talk beat so the addressed person speaks.');
-    }
+    if (!quotedNow) out.push('Someone must answer the player in quoted speech.');
     if (storySentences(text) < 2) out.push('Too thin: the page needs more than one sentence.');
   }
   const pc = (check.state.character?.name ?? '').trim();
@@ -605,7 +605,20 @@ export async function runWriterTurnWithFightRetry(opts: {
   repair?: (request: GmRepairPayload) => Promise<string>;
 }): Promise<WriterTurnRetryResult> {
   const turn = await runWriterTurnFightOnly(opts);
-  if (turn.outcome !== 'accepted' || turn.path === 'last-resort') return turn;
+  if (turn.outcome !== 'accepted' || turn.path === 'last-resort') {
+    const recovered = recoverWeatherLockPage(opts.firstRaw, opts.check.state);
+    if (recovered) {
+      return {
+        ...turn,
+        prose: recovered,
+        outcome: 'accepted',
+        path: turn.path === 'last-resort' ? '13c' : turn.path,
+        remaining: writerDraftProblems(recovered, opts.check),
+        draftRetry: 'retried',
+      };
+    }
+    return turn;
+  }
   const answered = await repairMissingAnswer(await repairRejectedSentences(turn, opts), opts);
   let done: WriterTurnRetryResult = answered;
   if (storySentences(done.prose) < 2) {
@@ -676,7 +689,7 @@ export async function runWriterTurnWithFightRetry(opts: {
     !hasAbsentSpeaker(blocking)
     && blocking.every(isSoftAbsenceFamily)
     && storySentences(done.prose) >= 2
-    && (absenceRecorded || !!done.answerRepair)
+    && (absenceRecorded || (!!done.answerRepair && !done.answerRepair.bug))
   ) {
     return { ...done, fightDraft: undefined };
   }
@@ -714,6 +727,14 @@ export async function runWriterTurnWithFightRetry(opts: {
     && storySentences(done.prose) >= 2
     && done.prose.replace(/\s+/g, ' ').trim().length >= 80
   ) {
+    const weathered = done.remaining.some((p) => p.startsWith('Weather lock:'))
+      ? recoverWeatherLockPage(done.prose, opts.check.state)
+      : '';
+    if (weathered) return { ...done, prose: weathered, remaining: writerDraftProblems(weathered, opts.check), draftRetry: 'retried', fightDraft };
+    if (done.remaining.some((p) => p.startsWith('Weather lock:'))) {
+      const fromRaw = recoverWeatherLockPage(opts.firstRaw, opts.check.state);
+      if (fromRaw) return { ...done, prose: fromRaw, remaining: writerDraftProblems(fromRaw, opts.check), draftRetry: 'retried', fightDraft };
+    }
     return { ...done, draftRetry: 'retried', fightDraft };
   }
   // The fact gate owns the page. A hard miss keeps the writer draft; the engine page
@@ -807,7 +828,51 @@ function answerersHere(check: DraftCheck, packet: CompletedEventPacket): string[
   }
   return out;
 }
+const SILENCE_BESIDE_QUOTE = /\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b|\bdid not answer\b|\bdid not (?:say a (?:single )?word|speak|answer)\b|\bdidn't (?:say a (?:single )?word|speak|answer)\b/i;
 const hasQuote = (prose: string) => /["“][^"“”]{3,}["”]/.test(prose);
+
+/** Drop rain sentences when the locked sky is not rain. A failed rewrite must not seal the rainy draft. */
+function recoverWeatherLockPage(prose: string, state: GameState): string {
+  const weather = state.sceneFacts?.weather;
+  const indoor = !!state.sceneFacts?.indoor;
+  const raining = weather === 'rain' || weather === 'storm';
+  if (raining && !indoor) return '';
+  const rainBit = /\brain(?:ing|ed)?\b|\bdrizzle\b|\bdownpour\b/i;
+  if (!rainBit.test((prose ?? '').replace(/["“][^"”]*["”]/g, ' '))) return '';
+  const kept = splitProseSentences(prose).filter((s) => !rainBit.test(s.replace(/["“][^"”]*["”]/g, ' ')));
+  let next = kept.join(' ').replace(/\s+/g, ' ').trim();
+  if (storySentences(next) < 2) {
+    const sky = !weather || weather === 'unknown' ? 'clear' : weather;
+    const fill = indoor ? 'The room stayed dry.' : `The air stayed ${sky}.`;
+    next = `${next} ${fill}`.replace(/\s+/g, ' ').trim();
+  }
+  return storySentences(next) >= 2 && !rainBit.test(next.replace(/["“][^"”]*["”]/g, ' ')) ? next : '';
+}
+
+/** After the fact gate strips a page, rewrite a stub or a talk page that lost its quote. */
+export async function recoverPostGatePage(opts: {
+  state: GameState;
+  playerInput: string;
+  prose: string;
+  rewrite: (problem: string) => Promise<string>;
+}): Promise<string> {
+  const prose = (opts.prose ?? '').replace(/\s+/g, ' ').trim();
+  const intent = { kind: 'other' } as DraftCheck['intent'];
+  const talk = isTalkTurn(opts.playerInput, intent) || /^(?:talk to|ask)\b/i.test(opts.playerInput.trim());
+  const quoted = /["“][^"”]{2,}["”]/.test(prose);
+  if (storySentences(prose) >= 2 && (!talk || quoted)) return prose;
+  let raw = '';
+  try {
+    raw = await opts.rewrite(talk && !quoted
+      ? 'Someone must answer the player in quoted speech.'
+      : 'Too thin: the page needs more than one sentence.');
+  } catch { /* rewrite miss */ }
+  const next = (raw ?? '').replace(/\s+/g, ' ').trim();
+  // A rewrite callback must hand back painted prose. Raw token JSON is not a page.
+  if (!next || next.startsWith('{') || /"lines"\s*:/.test(next)) return prose;
+  if (storySentences(next) >= 2 && (!talk || /["“][^"”]{2,}["”]/.test(next))) return next;
+  return prose;
+}
 /** "thugs" → "thug", "thieves" → "thief", "witches" → "witch": one member of a group held here. */
 function oneOfGroup(plural: string): string | null {
   const w = plural.toLowerCase();
@@ -929,7 +994,15 @@ export async function repairMissingAnswer(
   const here = addressee ? [addressee] : everyone;
   if (!here.length) return turn;
   const silentBesideQuote = /["“][^"”]{2,}["”]/.test(turn.prose)
-    && /\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b|\bdid not answer\b/i.test(turn.prose.replace(/["“][^"”]*["”]/g, ' '));
+    && SILENCE_BESIDE_QUOTE.test(turn.prose.replace(/["“][^"”]*["”]/g, ' '));
+  if (silentBesideQuote && hasQuote(turn.prose)) {
+    const kept = splitProseSentences(turn.prose).filter((s) => !SILENCE_BESIDE_QUOTE.test(s.replace(/["“][^"”]*["”]/g, ' ')));
+    const prose = kept.join(' ').replace(/\s+/g, ' ').trim();
+    if (hasQuote(prose) && storySentences(prose) >= 2) {
+      return { ...turn, prose, remaining: writerDraftProblems(prose, check) };
+    }
+    return { ...turn, prose, remaining: writerDraftProblems(prose || turn.prose, check) };
+  }
   if (hasQuote(turn.prose) && !silentBesideQuote) {
     // "Tilde looked up. "Not tonight," she said." names the speaker in the sentence before the quote.
     const all = splitProseSentences(turn.prose);
@@ -990,7 +1063,7 @@ function landAnswer<T extends WriterTurnResult>(turn: T, check: DraftCheck, miss
     '';
   // stripSpeakerSilence derives name tokens from label (Speaker.names is internal to spokenAnswer).
   const cleaned = speaker ? stripSpeakerSilence(turn.prose, { label: speaker }) : turn.prose;
-  const sentences = splitProseSentences(cleaned).filter((s) => !/\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b|\bdid not answer\b/i.test(s));
+  const sentences = splitProseSentences(cleaned).filter((s) => !SILENCE_BESIDE_QUOTE.test(s));
   const prose = sentences.length > 1 ? [sentences[0], line, ...sentences.slice(1)].join(' ') : `${sentences.join(' ').trim()} ${line}`.trim();
   // A quote alone, or a quote beside a silence sentence, is not a finished talk page.
   if (storySentences(prose) < 2 || /\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b/i.test(prose)) {

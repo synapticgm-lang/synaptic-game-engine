@@ -78,7 +78,7 @@ describe('T10TURNS section budget', () => {
 });
 
 describe('T10TURNS soft answer-family (no blocking rewrite)', () => {
-  it('after answer-repair miss, soft answer-family alone does not call rewrite', async () => {
+  it('after a failed answer repair, soft answer-family still calls the blocking rewrite', async () => {
     const state = talkState();
     const draft =
       'Jax stood by the cold plunge and waited for a reply that did not come. '
@@ -100,8 +100,8 @@ describe('T10TURNS soft answer-family (no blocking rewrite)', () => {
       },
       repair: async () => '',
     });
-    expect(rewrites).toBe(0);
-    expect(turn.draftRetry).toBeUndefined();
+    expect(rewrites).toBeGreaterThan(0);
+    expect(turn.draftRetry).toBe('retried');
     expect(turn.path).not.toBe('last-resort');
     expect(turn.prose.replace(/\s+/g, ' ')).toMatch(/cold plunge|furnace|steam/i);
   });

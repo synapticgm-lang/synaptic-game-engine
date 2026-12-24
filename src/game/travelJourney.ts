@@ -5,6 +5,7 @@ import type {
   GameState,
   HouseRules,
   JourneyTerrain,
+  Weather,
   RoadCampOutcome,
   RoadEncounter,
   RoadEncounterKind,
@@ -1966,6 +1967,17 @@ interface DayRoll {
   lost: boolean;
 }
 
+/** Travel-day weather words mapped onto the scene-fact weather the writer is locked to. */
+function sceneWeatherFromTravel(weather: string): Weather {
+  const w = weather.toLowerCase();
+  if (w === 'light rain' || w === 'heavy rain' || w === 'rain') return 'rain';
+  if (w === 'overcast' || w === 'cloudy') return 'cloudy';
+  if (w === 'fog') return 'fog';
+  if (w === 'snow') return 'snow';
+  if (w === 'storm') return 'storm';
+  return 'clear';
+}
+
 /** The start of a travel day: the weather roll (a d20), then each job's roll. Once a day. */
 function rollDay(state: GameState, j: TravelJourney): DayRoll {
   const day = j.day ?? 1;
@@ -1977,9 +1989,13 @@ function rollDay(state: GameState, j: TravelJourney): DayRoll {
   const numbers = modeProfile(state.engineMode).numbers;
   const rule = weatherRuleOf(weather);
   const status: string[] = numbers === 'hidden' ? [] : [`Weather: ${weather}${numbers === 'open' && rule.rule ? ` (${rule.rule})` : ''}`];
-  const facts: string[] = weather === 'clear' ? [] : [`The weather on the road today: ${weather}.`];
+  const facts: string[] = [`The weather on the road today: ${weather}.`];
   let lost = false;
-  let s = state;
+  const prior = state.sceneFacts ?? emptyPresenceFacts(state.turn ?? 0);
+  let s: GameState = {
+    ...state,
+    sceneFacts: { ...prior, weather: sceneWeatherFromTravel(weather), physicalLocked: true },
+  };
   for (const job of TRAVEL_JOBS) {
     const who = journey.jobs?.[job];
     if (!who) continue;

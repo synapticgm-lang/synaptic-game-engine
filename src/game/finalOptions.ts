@@ -281,6 +281,11 @@ export function finalSceneOptionChips(
     const low = chip.label.toLowerCase();
     if (setup.has(low) || seen.has(low)) return;
     if (isOffSitePlaceBoundChip(state, chip.label)) return;
+    if (
+      isJourneyUnderway(state)
+      && /^travel toward\b/i.test(chip.label)
+      && !(chip.kind === 'journey' && offeredJourneyIds.has(chip.actionId))
+    ) return;
     const isExitMove =
       chip.slotCategory === 'move'
       || chip.actionId.startsWith('exit:')

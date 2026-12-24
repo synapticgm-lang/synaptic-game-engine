@@ -907,10 +907,30 @@ function isBareTokenStub(text: string): boolean {
 export function npcReplacedPlayerActor(text: string, pcName: string): boolean {
   const pc = (pcName ?? '').trim();
   if (!pc) return false;
-  const re = /\b([A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+)+)\s+stepped up to\s+\1\b/;
-  const hit = (text ?? '').match(re);
-  if (!hit) return false;
-  return hit[1]!.toLowerCase() !== pc.toLowerCase();
+  // Keep the stop that sits inside a closing quote, or the said-tag sentence merges with the next one.
+  const body = (text ?? '').replace(/["“][^"”]*["”]/g, (quoted) => (/[.!?]["”]$/.test(quoted) ? `${quoted.slice(-2, -1)} ` : ' '));
+  const stepped = body.match(/\b([A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+)+)\s+stepped up to\s+\1\b/);
+  if (stepped && stepped[1]!.toLowerCase() !== pc.toLowerCase()) return true;
+  const pcLow = pc.toLowerCase();
+  const sentences = body.split(/(?<=[.!?])\s+/);
+  for (const sentence of sentences) {
+    const names = sentence.match(/\b[A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+)+\b/g) ?? [];
+    const seen = new Set<string>();
+    for (const name of names) {
+      const low = name.toLowerCase();
+      if (low === pcLow || seen.has(low)) continue;
+      seen.add(low);
+      const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const subject = new RegExp(`^\\W*${esc}\\b`).test(sentence.trim());
+      if (!subject) continue;
+      const again = new RegExp(`\\b${esc}(?:'s|’s)?\\b`, 'g');
+      const hits = sentence.match(again) ?? [];
+      if (hits.length < 2) continue;
+      const reflexive = new RegExp(`\\b${esc}\\s+(?:himself|herself|themselves)\\b`, 'i').test(sentence);
+      if (!reflexive) return true;
+    }
+  }
+  return false;
 }
 
 /** Inventory display used as a person: "friend <item>" or "<item>'s neighbor". */
@@ -1040,6 +1060,17 @@ export function classifyTokenLine(
     const row = findEnum(enumRefs, `t${leadTok}`);
     if (row && (row.klass === 'place' || row.klass === 'kit' || row.klass === 'carried' || row.klass === 'prop' || row.klass === 'window')) {
       return { ok: false, reason: 'token-role' };
+    }
+    // Talk/read action: the player is the actor. The addressed person token is not the subject.
+    if (
+      line.fn === 'action'
+      && row
+      && (row.klass === 'person' || row.klass === 'companion')
+      && addressedSpeaker
+      && row.display.toLowerCase() === addressedSpeaker.toLowerCase()
+      && !(pcName && new RegExp(`\\b${pcName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(line.text ?? ''))
+    ) {
+      return { ok: false, reason: 'self-address' };
     }
   }
   for (const m of (line.text ?? '').matchAll(/\b(?:foot|feet|hand|hands|eyes|fingers|arm|arms)\s+of\s+(?:the\s+)?@t(\d+)\b/gi)) {
