@@ -45,6 +45,7 @@ import {
 import { floorPlanIssues } from './floorPlan';
 import { isChromePersonToken, isCrowdFillerToken, isSystemWindowLabel } from './chromeAuthority';
 import { isMetNpc, presentNpcRecords } from './npcRecords';
+import { personaMannerLine } from './npcPersona';
 import { sentenceLooksLikeSelfIntro } from './npcMemory';
 import { canDoKeys, locksOpenedWithoutSkill } from './skillGates';
 import { terminalFightOutcome } from './engineResult';
@@ -894,6 +895,8 @@ export function checkPlayCrimes(
 
 const ASKS_NAME = /\b(?:your name|who are you|who might you be|what are you called|what do they call you)\b/i;
 const NEVER_MET = /\b(?:never (?:met|seen) (?:you|him|her|them)(?: before)?|(?:do|does|did)(?:n['’]t| not) know (?:you|him|her|them)|(?:a|the) stranger to (?:me|him|her|them)|first time (?:we['’]ve|we have|they had|she had|he had) met)\b/i;
+const HOSTILE_MANNER = /\b(?:cold and hostile|wary, curt|will not extend credit)\b/i;
+const FOLDED_MANNER = /\b(?:never angry|anything you want|of course,? anything|agreed at once|beamed and agreed)\b/i;
 
 /**
  * 29z3 — a person whose info sheet says they met the player must not act as if they never did:
@@ -924,6 +927,16 @@ export function checkSheetMemory(before: GameState, prose: string): TurnCheckFla
     }
     const never = about.find((s) => NEVER_MET.test(s));
     if (never) out.push({ kind: 'sheet-forgotten', detail: `${m.npcName} has met the player but acts as if they never did: "${never.slice(0, 120)}"` });
+    const manner = personaMannerLine(before, m).manner;
+    if (HOSTILE_MANNER.test(manner)) {
+      const fold = about.find((s) => FOLDED_MANNER.test(s));
+      if (fold) {
+        out.push({
+          kind: 'sheet-forgotten',
+          detail: `${m.npcName} is ${manner} but folded as if nothing happened: "${fold.slice(0, 120)}"`,
+        });
+      }
+    }
   }
   return out;
 }

@@ -2217,12 +2217,34 @@ function hasChoiceListLeak(text: string): boolean {
 function prematureLoot(prose: string, packet: CompletedEventPacket): boolean {
   if (packet.loot.length > 0 || packet.outcome === 'looted') return false;
   if (packet.justKilled || packet.outcome === 'killed') return false;
-  if (!packet.combatLive && packet.outcome !== 'hit' && packet.outcome !== 'bloodied' && packet.outcome !== 'spawned') {
-    return false;
-  }
-  return /\b(?:search(?:ed)? the (?:body|corpse)|found (?:an? )?(?:iron )?dagger|handful of copper|pouch of coins)\b/i.test(
+  const found = packet.factSheet?.searchFound;
+  if (found && !found.nothing && found.ids.length) return false;
+  return /\b(?:search(?:ed)? the (?:body|corpse)|found (?:an? |the )?(?:legendary |rare )?(?:[\w'-]+\s+){0,3}(?:sword|blade|dagger|weapon|pistol|rifle|loot|coins?|gold|ring|amulet)|handful of copper|pouch of coins|slid it into (?:the |your |their )?(?:satchel|pack|bag|pocket))\b/i.test(
     prose
   );
+}
+function hpContradiction(prose: string, packet: CompletedEventPacket): boolean {
+  const pc = packet.factSheet?.gear?.hp;
+  const foe = packet.hp;
+  const claims = [...(prose ?? '').matchAll(/\b(?:HP|hit points?)\s*[:=]?\s*(\d+)(?:\s*\/\s*(\d+))?|\b(\d+)\s*\/\s*(\d+)\s*(?:HP|hit points?)\b|\b(\d+)\s+of\s+(\d+)\s+hit points?\b/gi)];
+  if (!claims.length) return false;
+  for (const m of claims) {
+    const current = Number(m[1] ?? m[3] ?? m[5]);
+    const max = m[2] ?? m[4] ?? m[6];
+    const maxN = max != null ? Number(max) : undefined;
+    const matches = (hp?: { current: number; max: number }) =>
+      !!hp && hp.current === current && (maxN == null || hp.max === maxN);
+    if (!matches(pc) && !matches(foe)) return true;
+  }
+  return false;
+}
+function liveFightReset(prose: string, packet: CompletedEventPacket): boolean {
+  if (!packet.combatLive) return false;
+  if (packet.justKilled || packet.outcome === 'killed' || packet.outcome === 'escaped') return false;
+  const body = prose ?? '';
+  const ended = /\b(?:the (?:danger|fight|battle|peril) (?:had |has )?(?:passed|ended)|(?:was|were) peaceful|danger had passed)\b/i.test(body);
+  if (!ended) return false;
+  return !/\b(?:fight|strike|struck|hit|foe|enemy|attack|claw|blade)\b/i.test(body);
 }
 function aliveVsDeadContradiction(prose: string, packet: CompletedEventPacket): boolean {
   // The kill turn: the engine settled the fight before the writer, and the writer is telling those blows.
@@ -2288,6 +2310,8 @@ export function proseViolatesEventPacket(
   if (isInstructionVoice(body)) return true;
   if (hasChoiceListLeak(body)) return true;
   if (prematureLoot(body, packet)) return true;
+  if (hpContradiction(body, packet)) return true;
+  if (liveFightReset(body, packet)) return true;
   if (wrongHereOnPacket(body, packet)) return true;
   return false;
 }
