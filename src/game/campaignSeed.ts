@@ -258,7 +258,19 @@ function buildBibleKit(
           equipped: true,
           slot: 'Container',
         }
-      : state.containers.find((c) => !isGenericFantasyContainer(c));
+      : state.containers.find((c) => !isGenericFantasyContainer(c))
+        ?? {
+          id: `${bible.id}-pack`,
+          name: 'Travel pack',
+          capacity: 8,
+          used: 0,
+          modifier: 'none' as const,
+          itemIds: [],
+          storageType: 'General' as const,
+          kind: 'physical' as const,
+          equipped: true,
+          slot: 'Container',
+        };
     const containers = pack
       ? [pack, ...state.containers.filter((c) => c.id !== pack.id && !isGenericFantasyContainer(c))]
       : state.containers.filter((c) => !isGenericFantasyContainer(c));

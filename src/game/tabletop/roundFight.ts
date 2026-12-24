@@ -245,12 +245,14 @@ function startCombat(enc: ActiveEncounter, pc: PcProfile, rng: Rng, surprised: '
   // T10TABFIGHT — first solo L1 fight uses Easy (Low) budget; later fights keep the table difficulty band.
   // SRD 5.2.1 XP Budget per Character: level 1 Low/Moderate/High = 50/75/100.
   const firstSafe = state && isFirstTabletopFight(state);
+  // Solo L1 casters and other low-HP sheets stay on the Easy (CR 1/8) band; sturdier sheets face Moderate.
+  const lowHpSolo = !!state && level <= 1 && party <= 1 && (state.character.maxHp ?? 0) <= 10;
   const budgetXp = encounterXpBudget(
     level,
     party,
-    firstSafe ? 0 : BUDGET_BAND[house.encounterDifficulty]
+    firstSafe || lowHpSolo ? 0 : BUDGET_BAND[house.encounterDifficulty]
   );
-  const srdBase = firstSafe && state ? firstFightStatBlock(enc, state) : statBlockForEncounter(enc);
+  const srdBase = (firstSafe || lowHpSolo) && state ? firstFightStatBlock(enc, state) : statBlockForEncounter(enc);
   const base = blockWithinXp(srdBase, budgetXp);
   const shift = ENCOUNTER_DIFFICULTY[house.encounterDifficulty].toHit;
   const block = shiftedBlock(base, shift);

@@ -59,6 +59,7 @@ import {
   parkPendingEncounter,
   pendingArrivalDue,
 } from './encounterTerminalFsm';
+import { earlyTrashAc, earlyTrashHp, earlyTrashStrength } from './rules/earlyEncounter';
 import {
   FIRST_FIGHT_WARNING,
   needsFirstFightSafety,
@@ -465,7 +466,7 @@ function resolveCombatContract(state: GameState, committed: Set<string>): BeatCo
 
 function hubSkirmishEncounter(state: GameState): ActiveEncounter {
   const lvl = state.character?.level ?? 1;
-  const hp = 12 + lvl * 4;
+  const hp = earlyTrashHp(lvl);
   const seed = selectCatalogEncounter(state);
   const table = droughtSkirmishTable(state);
   const clearCount = (state.stateTxLog ?? []).filter(
@@ -489,8 +490,8 @@ function hubSkirmishEncounter(state: GameState): ActiveEncounter {
       level: lvl,
       hp,
       maxHp: hp,
-      armorClass: 11 + lvl,
-      strength: 12,
+      armorClass: earlyTrashAc(lvl),
+      strength: earlyTrashStrength(lvl),
       dexterity: 12,
       constitution: 12,
       xpReward: xp,
@@ -533,7 +534,8 @@ function shouldCommitBeat(
   playerInput: string
 ): boolean {
   const turn = state.turn;
-  if (turn < contract.minTurn) return false;
+  // A player who seeks a fight may open an early encounter; drought still cannot force one.
+  if (turn < contract.minTurn && !(contract.kind === 'encounter' && isSeekFightChip(playerInput))) return false;
 
   const lower = playerInput.toLowerCase();
   const talkish = /\b(ask|talk|speak|listen|overhear|negotiate|tell|who|why|what|where)\b/i.test(lower);
