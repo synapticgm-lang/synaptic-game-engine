@@ -100,7 +100,7 @@ describe('playtest12f — talk envelope + path labels', () => {
 
   it('E talk facing leads with PLAYER SAID + ADDRESSEE and keeps the allowlist', () => {
     const state = grainDone();
-    const packet = buildCompletedEventPacket(state, TALK_E);
+    const packet = buildCompletedEventPacket(state, TALK_E, { typed: true });
     expect(packet.outcome).toBe('spoke');
     const facing = formatTalkWriterFacing(packet, state);
     expect(facing).toMatch(/^TALK:/);
@@ -110,18 +110,20 @@ describe('playtest12f — talk envelope + path labels', () => {
     expect(facing).toContain('COMPLETED EVENT:');
     expect(facing).not.toMatch(/SNAPSHOT|CRAFT/i);
     expect(legalAddresseeFact(state, TALK_E)).toMatch(/luck for a cargo run|kit you as crew/i);
-    const attack = buildCompletedEventPacket(state, 'Attack the Pact-Hunter Skirmisher');
+    const attack = buildCompletedEventPacket(state, 'Attack the Pact-Hunter Skirmisher', { typed: true });
     expect(formatTalkWriterFacing(attack, state)).not.toMatch(/^TALK:/);
   });
 
   it('Fate and live send use the talk facing; summary can tally paths', () => {
     const fate = readFileSync(resolve(__dirname, './fateAutoplay.ts'), 'utf8');
     const live = readFileSync(resolve(__dirname, './useGame.ts'), 'utf8');
-    expect(fate).toContain('formatTalkWriterFacing');
+    const turn = readFileSync(resolve(__dirname, './resolveTurn.ts'), 'utf8');
+    expect(fate).toContain('resolveTurnHeadless');
     expect(fate).toContain('responsePath');
     expect(fate).toContain('pathCounts');
-    expect(live).toContain('formatTalkWriterFacing');
-    expect(live).not.toMatch(/formatWriterFacingEvent\(/);
+    expect(live).toContain('resolveTurn');
+    expect(turn).toContain('formatTalkWriterFacing');
+    expect(turn).not.toMatch(/formatWriterFacingEvent\(/);
     expect(
       tallyResponsePaths([
         { responsePath: 'C' },
