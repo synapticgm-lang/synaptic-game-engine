@@ -5,7 +5,7 @@ import type { LedgerRef, TokenUseRef } from './completedEventPacket';
 import { harvestCrowdIntoSceneFacts } from './crowdAuthority';
 import { harvestHookIntoSceneFacts } from './hookLock';
 import { looksLikeGeographyInvent, isLegalMapPlace } from './worldMapAuthority';
-import { isCommonNounPersonName, isHubRoleCompoundToken, isNonPersonNameToken } from './chromeAuthority';
+import { isCommonNounPersonName, isFunctionWordPersonToken, isHubRoleCompoundToken, isNonPersonNameToken } from './chromeAuthority';
 import { compileNounAllowlist, mentionAllowlistHas } from './completedEventPacket';
 import { canHarvestAsNamedPerson } from './entityRegistry';
 import { npcRecordNames, resolveNpcRecord } from './npcRecords';
@@ -301,7 +301,7 @@ export function harvestNarrativePeople(
   if (lastKill?.outcome === 'victory' && !state.activeEncounter) {
     presentList = presentList.filter((p) => !matchesLastKillName(p, lastKill));
   }
-  presentList = presentList.filter((p) => !isPlannerUiPersonToken(p) && !isNeverCastTitle(p, state) && !isCommonNounPersonName(p, openingCastNames(state)));
+  presentList = presentList.filter((p) => !isPlannerUiPersonToken(p) && !isNeverCastTitle(p, state) && !isFunctionWordPersonToken(p) && !isCommonNounPersonName(p, openingCastNames(state)));
   presentList = [...new Set(
     presentList.filter((p) => !isPc(p)).map(foldFirstName).filter((p): p is string => !!p)
   )];

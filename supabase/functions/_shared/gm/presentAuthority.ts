@@ -5,7 +5,7 @@
  */
 
 import type { CrowdPresence, GameState, NpcMemory, SceneFacts } from './types.ts';
-import { isEmptyRoomPersonSlot, isSystemWindowLabel } from './chromeAuthority.ts';
+import { isBlockedPersonChipName, isEmptyRoomPersonSlot, isSystemWindowLabel } from './chromeAuthority.ts';
 import { npcNamesAt, stampNpcLocationsOnMove } from './npcRecords.ts';
 import { ensurePlaceCard } from './outdoorHubs.ts';
 import { resolvePlace } from './places.ts';
@@ -164,7 +164,7 @@ function clearOrphanPresentFlags(state: GameState, present: string[]): NpcMemory
 export function seat(state: GameState, npcRefOrNames: string | string[]): GameState {
   const names = (Array.isArray(npcRefOrNames) ? npcRefOrNames : [npcRefOrNames])
     .map((n) => (n ?? '').replace(/\s+/g, ' ').trim())
-    .filter((n) => n && !isEmptyRoomPersonSlot(n));
+    .filter((n) => n && !isEmptyRoomPersonSlot(n) && !isBlockedPersonChipName(n));
   if (!names.length) return state;
   const base = baseFacts(state);
   const present = [...(base.present ?? [])];
@@ -278,7 +278,7 @@ export function exitNpc(
 export function setPresentList(state: GameState, present: string[]): GameState {
   const cleaned = present
     .map((n) => (n ?? '').replace(/\s+/g, ' ').trim())
-    .filter((n) => n && !isEmptyRoomPersonSlot(n));
+    .filter((n) => n && !isEmptyRoomPersonSlot(n) && !isBlockedPersonChipName(n));
   const next = applyPresenceFacts(state, {
     present: cleaned,
     updatedTurn: state.turn ?? 0,

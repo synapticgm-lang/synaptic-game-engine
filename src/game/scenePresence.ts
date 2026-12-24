@@ -4,7 +4,7 @@
  * opening-cast presence) bind to one module without a circular import.
  */
 import type { GameState } from './types';
-import { isChromePersonToken, isCommonNounPersonName, isCrowdFillerToken, isEmptyRoomPersonSlot } from './chromeAuthority';
+import { isBlockedPersonChipName, isChromePersonToken, isCommonNounPersonName, isCrowdFillerToken, isEmptyRoomPersonSlot } from './chromeAuthority';
 import { isNeverCastTitle } from './neverCast';
 import { presentNpcRecords } from './npcRecords';
 import { presentNpcNames } from './npcRelationships';
@@ -118,7 +118,7 @@ export function peopleHere(state: GameState): string[] {
       || isEmptyRoomPersonSlot(name)
       || isNeverCastTitle(name, state)
       || isCatalogCastBlockedHere(state, name)
-      || isCommonNounPersonName(name, [
+      || isBlockedPersonChipName(name, [
         ...(state.npcMemories ?? []).map((m) => m.npcName),
         ...openingEstablishment.openingCastNames(state),
         ...(state.companions ?? []).map((c) => c.name),

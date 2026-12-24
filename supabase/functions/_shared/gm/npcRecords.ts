@@ -1,5 +1,5 @@
 import type { GameState, NpcMemory } from './types.ts';
-import { isEmptyRoomPersonSlot } from './chromeAuthority.ts';
+import { isBlockedPersonChipName, isEmptyRoomPersonSlot } from './chromeAuthority.ts';
 import { isCommonRoleNpc } from './entityRegistry.ts';
 import { isOutOfTalkingRange } from './hereSpot.ts';
 import { UNDERWAY_HERE, underwayHereLabel } from './locationName.ts';
@@ -224,7 +224,7 @@ export function presentNpcRecords(state: GameState): NpcMemory[] {
       push(hit ? { ...hit, location: state.currentLocation } : { npcId: id, npcName: name, disposition: 'neutral', facts: [], lastSeenTurn: state.turn ?? 0, location: state.currentLocation });
     }
   }
-  return out.filter((m) => !m.shouldExit && !isOutOfTalkingRange(state, m.npcName));
+  return out.filter((m) => !m.shouldExit && !isOutOfTalkingRange(state, m.npcName) && !isBlockedPersonChipName(m.npcName));
 }
 export function npcNamesAt(state: GameState, place: string): string[] {
   const at = (place ?? '').trim();

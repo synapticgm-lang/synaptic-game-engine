@@ -13,6 +13,7 @@ import {
 import { filterClosedScenePersonPads } from './closedScenePerson';
 import { sealedCastNames } from './beatContract';
 import { isMetNpc, presentNpcRecords } from './npcRecords';
+import { isBlockedPersonChipName } from './chromeAuthority';
 import { isPyoaCharterClosed, isPyoaItemDestroyed } from './pyoaBranchLedger';
 import { isPlaceTitleTalkPad, ledgerPlaceTitles } from './slotGlue';
 import { ledgerNeverCastTitles } from './neverCast';
@@ -246,7 +247,7 @@ export function closedUniverseFallbackChips(
     };
     return rank(a.npcName) - rank(b.npcName);
   });
-  for (const r of people.slice(0, 2)) {
+  for (const r of people.filter((row) => !isBlockedPersonChipName(row.npcName)).slice(0, 2)) {
     const p = r.npcName;
     const entityId = (r.npcId || p).trim().replace(/^npc:/, '');
     const talk = /sergeant|guard|warden|fence|contact|handler|merchant|vendor/i.test(p);

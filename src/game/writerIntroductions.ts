@@ -1,4 +1,4 @@
-import { isCommonNounPersonName } from './chromeAuthority';
+import { isCommonNounPersonName, isFunctionWordPersonToken } from './chromeAuthority';
 import { matchesRegisteredLocationNeedle } from './neverCast';
 import { resolveNpcRecord } from './npcRecords';
 import { resolvePlace } from './places';
@@ -24,7 +24,7 @@ export function isPresencePlaceName(state: GameState, name: string): boolean {
 /** q48-ROLE — presence at HERE (+ fight2d person tag). Refuses registered places. Engine-only. */
 export function admitPersonHere(state: GameState, name: string, note?: string): GameState {
   const raw = (name ?? '').replace(/\s+/g, ' ').trim();
-  if (!raw || isPresencePlaceName(state, raw) || isCommonNounPersonName(raw)) return state;
+  if (!raw || isPresencePlaceName(state, raw) || isCommonNounPersonName(raw) || isFunctionWordPersonToken(raw)) return state;
   const place = (state.currentLocation ?? '').trim();
   if (!place) return state;
   const bare = raw.replace(ARTICLE, '').trim();

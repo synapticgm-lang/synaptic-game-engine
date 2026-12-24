@@ -11,12 +11,13 @@ import {
   isUnaskedCombatClose,
   resolveActionIdFromState,
   TABLETOP_BEAT_WORDS,
+  proseInventsUngroundedCraft,
   tokenUseMatchesClass,
   unboundFoundLootIds,
   verbFromActionId,
   type LedgerRef,
 } from './completedEventPacket';
-import { acceptTokenOrLedgerStory, adjacentSentenceEcho, alreadySaidLines, aliasTagLeak, collapseDoubledSurname, commonNounUsedAsPerson, dedupeAdjacentSentenceEcho, extractJsonObjects, isCompleteStoryPage, META_GAME_LEAK, npcReplacedPlayerActor, placeNamesOf, placeUsedAsPerson, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, stripAliasTags, stripStrayAtWords, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
+import { acceptTokenOrLedgerStory, adjacentSentenceEcho, alreadySaidLines, aliasTagLeak, cleanDanglingConnectorFragment, collapseDoubledSurname, commonNounUsedAsPerson, danglingConnectorFragment, dedupeAdjacentSentenceEcho, extractJsonObjects, isCompleteStoryPage, META_GAME_LEAK, npcReplacedPlayerActor, placeNamesOf, placeUsedAsPerson, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, stripAliasTags, stripStrayAtWords, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
 import { readWireBeat } from './tokenBeatSchema';
 import { mintQuoteId } from './sceneBlock';
 import { polishMentions } from './mentionVariety';
@@ -350,6 +351,12 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   if (/\b(?:the|a|an|this|that|these|those|their|his|her|my|your)['’]\s*[,.;:!?]/i.test(text)) {
     out.push('Malformed fragment: a dangling apostrophe cannot stand in the story.');
   }
+  if (danglingConnectorFragment(text)) {
+    out.push('Malformed fragment: a lowercase and/but/or connector cannot follow a finished sentence.');
+  }
+  if (proseInventsUngroundedCraft(check.state, check.playerInput, text)) {
+    out.push('Inventory lock: do not invent a knife, hammer, or anvil Jax does not carry and this room does not hold.');
+  }
   const capsAllow = new Set([
     'HP', 'MP', 'SP', 'XP', 'DC', 'AC', 'STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA', 'STATUS', 'REGISTRATION',
     ...[
@@ -422,7 +429,9 @@ export function runWriterTurn(opts: {
 }): WriterTurnResult {
   const packet = opts.packet;
   const check = checkWithSearchFound(opts.check);
-  const first = renderWriterDraft(opts.firstRaw, check.state, packet);
+  const rendered = renderWriterDraft(opts.firstRaw, check.state, packet);
+  const salvaged = rendered.prose ? '' : salvageUsableWriterDraft(opts.firstRaw, packet);
+  const first = salvaged ? { ...rendered, prose: salvaged, path: rendered.path === 'last-resort' ? '13c' as const : rendered.path } : rendered;
   const problems = writerDraftProblems(first.prose, check);
   if (!first.prose) return { ...first, outcome: 'empty', problems, remaining: problems, firstDraft: '' };
   // Brief 06: speech is the typed beat only — do not append canned said-lines.
@@ -652,7 +661,8 @@ export async function runWriterTurnWithFightRetry(opts: {
 }): Promise<WriterTurnRetryResult> {
   const turn = await runWriterTurnFightOnly(opts);
   if (turn.outcome !== 'accepted' || turn.path === 'last-resort') {
-    const recovered = recoverWeatherLockPage(opts.firstRaw, opts.check.state);
+    const recovered = recoverWeatherLockPage(opts.firstRaw, opts.check.state)
+      || recoverUsableWriterPage(turn.prose || salvageUsableWriterDraft(opts.firstRaw, opts.packet), opts.check);
     if (recovered) {
       return {
         ...turn,
@@ -667,6 +677,11 @@ export async function runWriterTurnWithFightRetry(opts: {
   }
   const answered = await repairMissingAnswer(await repairRejectedSentences(turn, opts), opts);
   let done: WriterTurnRetryResult = answered;
+  // A failed repair may drop the page under a story body. Keep the usable draft rather than the retry page.
+  if (done.prose.replace(/\s+/g, ' ').trim().length < 24 && turn.prose.replace(/\s+/g, ' ').trim().length >= 24) {
+    const recovered = recoverUsableWriterPage(turn.prose, opts.check);
+    if (recovered) done = { ...done, prose: recovered, remaining: writerDraftProblems(recovered, opts.check) };
+  }
   if (storySentences(done.prose) < 2) {
     done = { ...done, remaining: [...(done.remaining ?? []), 'Too thin: the page needs more than one sentence.'] };
   }
@@ -719,7 +734,8 @@ export async function runWriterTurnWithFightRetry(opts: {
       || p.startsWith('Token leak:')
       || p.startsWith('Name echo:')
       || p.startsWith('Repeat echo:')
-      || p.startsWith('Meta lock:');
+      || p.startsWith('Meta lock:')
+      || p.startsWith('Inventory lock:');
   };
   const blocking: string[] = [];
   for (let i = 0; i < done.remaining.length; i++) {
@@ -739,7 +755,8 @@ export async function runWriterTurnWithFightRetry(opts: {
       || p.startsWith('Token leak:')
       || p.startsWith('Name echo:')
       || p.startsWith('Repeat echo:')
-      || p.startsWith('Meta lock:')) blocking.push(p);
+      || p.startsWith('Meta lock:')
+      || p.startsWith('Inventory lock:')) blocking.push(p);
   }
   if (!blocking.length) return done;
   // T10RC2 — absence already on the fact: keep a usable empty-room beat for soft answer-family alone.
@@ -801,10 +818,16 @@ export async function runWriterTurnWithFightRetry(opts: {
         return { ...done, prose: quiet, remaining: writerDraftProblems(quiet, opts.check), draftRetry: 'retried', fightDraft };
       }
     }
+    const kept = recoverUsableWriterPage(done.prose, opts.check);
+    if (kept) return { ...done, prose: kept, remaining: writerDraftProblems(kept, opts.check), draftRetry: 'retried', fightDraft };
     return { ...done, draftRetry: 'retried', fightDraft };
   }
   // The fact gate owns the page. A hard miss keeps the writer draft; the engine page
   // is used only when that gate leaves nothing, or the writer draft itself is empty.
+  const rescued = recoverUsableWriterPage(done.prose || salvageUsableWriterDraft(opts.firstRaw, opts.packet), opts.check);
+  if (rescued) {
+    return { ...done, prose: rescued, remaining: writerDraftProblems(rescued, opts.check), draftRetry: 'retried', fightDraft };
+  }
   if (!done.prose.trim()) {
     // Brief 06 — empty miss; upstream drivers show honest Try again (no fight painter).
     return {
@@ -834,7 +857,7 @@ export function sealPostWriterProse(
   // T10RC8 — after every append/repair/warden seal: drop unseated speaker attribution.
   // OPEN7B — strip act-echo openings on the sealed page too.
   // OPEN8 — crowd/role Talk answer seal on the sealed page.
-  const seated = dropUnseatedSpeakerLines(state, dedupeAdjacentSentenceEcho(collapseDoubledSurname(stripStrayAtWords(stripAliasTags(prose)))));
+  const seated = dropUnseatedSpeakerLines(state, cleanDanglingConnectorFragment(dedupeAdjacentSentenceEcho(collapseDoubledSurname(stripStrayAtWords(stripAliasTags(prose))))));
   const answered = ensureCrowdOrRoleTalkAnswered(
     dropInventedPcSpeechOnNonTalk(
       dropPlayerActEchoOpening(seated, playerInput),
@@ -906,6 +929,63 @@ export function recoverSilenceBesideQuotePage(prose: string): string {
   const next = kept.join(' ').replace(/\s+/g, ' ').trim();
   if (hasQuote(next) && !SILENCE_BESIDE_QUOTE.test(next.replace(/["“][^"”]*["”]/g, ' '))) return next;
   return '';
+}
+
+/** Paint a usable HTTP 200 reply when the line gate dropped every sentence. */
+function salvageUsableWriterDraft(raw: string, packet: CompletedEventPacket): string {
+  const text = (raw ?? '').trim();
+  if (!text) return '';
+  let prose = '';
+  if (!text.startsWith('{') && !text.startsWith('[')) {
+    prose = text;
+  } else {
+    const bits: string[] = [];
+    for (const cand of extractJsonObjects(text)) {
+      try {
+        const obj = JSON.parse(cand) as { lines?: { text?: string }[] };
+        for (const line of obj.lines ?? []) {
+          if (typeof line?.text === 'string' && line.text.trim()) bits.push(line.text.trim());
+        }
+      } catch { /* not a token beat */ }
+    }
+    prose = bits.join(' ');
+    for (const ref of packet.refEnum ?? []) {
+      const tok = (ref.tok ?? '').replace(/^@/, '');
+      if (!tok || !ref.display) continue;
+      prose = prose.replace(new RegExp(`@${tok}\\b`, 'gi'), ref.display);
+    }
+    prose = prose.replace(/@t\d+\b/g, ' ');
+  }
+  prose = cleanDanglingConnectorFragment(dedupeAdjacentSentenceEcho(collapseDoubledSurname(stripStrayAtWords(stripAliasTags(prose)))));
+  prose = stripMetaGameSentences(prose).replace(/\s+/g, ' ').trim();
+  return prose.length >= 24 && /[A-Za-z]/.test(prose) && isCompleteStoryPage(prose) ? prose : '';
+}
+
+/** Pass 7 leaks have a deterministic repair. A non-empty usable page never becomes the retry line. */
+function recoverUsableWriterPage(prose: string, check: DraftCheck): string {
+  let next = (prose ?? '').replace(/\s+/g, ' ').trim();
+  if (!next) return '';
+  next = stripAliasTags(next);
+  next = stripStrayAtWords(next);
+  next = collapseDoubledSurname(next);
+  next = dedupeAdjacentSentenceEcho(next);
+  next = cleanDanglingConnectorFragment(next);
+  next = stripMetaGameSentences(next);
+  if (proseInventsUngroundedCraft(check.state, check.playerInput, next)) {
+    next = splitProseSentences(next).filter((sentence) => !proseInventsUngroundedCraft(check.state, check.playerInput, sentence)).join(' ');
+  }
+  next = next.replace(/\s+/g, ' ').trim();
+  return next.length >= 24 && /[A-Za-z]/.test(next) ? next : '';
+}
+
+/** Drop a sentence that names the player or the game window. Keep the rest of the page. */
+function stripMetaGameSentences(prose: string): string {
+  const text = (prose ?? '').replace(/\s+/g, ' ').trim();
+  if (!text || !META_GAME_LEAK.test(text)) return text;
+  const kept = splitProseSentences(text).filter((sentence) => !META_GAME_LEAK.test(sentence));
+  const next = kept.join(' ').replace(/\s+/g, ' ').trim();
+  if (next.length >= 24) return next;
+  return text.replace(META_GAME_LEAK, '').replace(/\s+/g, ' ').trim();
 }
 
 /** Drop rain sentences when the locked sky is not rain. A failed rewrite must not seal the rainy draft. */
@@ -1543,6 +1623,8 @@ export function normalizeCommittedProse(
   next = stripStrayAtWords(next);
   next = collapseDoubledSurname(next);
   next = dedupeAdjacentSentenceEcho(next);
+  next = cleanDanglingConnectorFragment(next);
+  next = stripMetaGameSentences(next);
   return polishMentions(next, refs, check.state);
 }
 /** Drop already-told sentences (keep ≥2) and name full labels once. */

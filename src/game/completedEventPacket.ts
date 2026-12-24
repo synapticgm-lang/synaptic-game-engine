@@ -196,6 +196,8 @@ export interface CompletedEventPacket {
   phase?: string;
   allowlist: string[];
   playerAction: string;
+  /** Typed craft/offer of an item or tool Jax does not carry and this room does not hold. */
+  groundingConstraint?: string;
   /** 29z8 — who/want/where… asked this turn, and how often the player has asked it (1 = first). */
   talkTopic?: string;
   talkAsked?: number;
@@ -1747,6 +1749,7 @@ export function buildCompletedEventPacket(
     ...(consumedItemThisTurn(extras?.priorState, state) ? { consumedItem: consumedItemThisTurn(extras?.priorState, state) } : {}),
     // A check chip's failure cost is menu text, not what the player did.
     playerAction: meetingMoveBase(action) || '(opening)',
+    ...(ungroundedCraftConstraint(state, action) ? { groundingConstraint: ungroundedCraftConstraint(state, action) } : {}),
     talkTopic: hallTalkTopic(action) ?? undefined,
     talkAsked: hallTalkTopic(action) ? countSameHallTopicRepeats(state, playerInput) : undefined,
     recentBeats: rhythmBeats(state),
@@ -2294,8 +2297,59 @@ export function formatWriterFacingEvent(
     }
     lines.push('Plain speech: short concrete sentences a reader could say aloud. No abstract summary, no fragments.');
     lines.push('Never write "the player" or "the game window" in the story. Name the player character, and keep the page inside the world.');
+    if (packet.groundingConstraint) lines.push(packet.groundingConstraint);
   }
   return lines.join('\n').trim();
+}
+
+const CRAFT_CLAIM = /\b(?:forge|forged|forging|craft|crafted|crafting|anvil|smithy|horseshoe|hammer)\b/i;
+const CRAFT_OFFER = /\b(?:offer|sell|trade|holding|holds|held)\b/i;
+const CRAFT_ITEM = /\b(?:knife|blade|horseshoe|hammer|iron)\b/i;
+const ROOM_FORGE = /\b(?:forge|anvil|smithy)\b/i;
+
+function roomHasForgeTool(state: GameState): boolean {
+  const place = (state.places ?? []).find((p) => (p.name ?? '').toLowerCase() === (state.currentLocation ?? '').toLowerCase());
+  const bits = [
+    state.currentLocation,
+    place?.description,
+    place?.kind,
+    ...(state.sceneFacts?.props ?? []),
+    ...(state.locationSheet?.interactables ?? []).map((row) => row.name ?? ''),
+  ];
+  return ROOM_FORGE.test(bits.filter(Boolean).join(' '));
+}
+
+function inventoryNames(state: GameState): string {
+  return (state.inventory ?? []).map((item) => item.name ?? '').join(' ').toLowerCase();
+}
+
+/** Typed craft or offer of a forged item Jax does not carry, in a room with no forge or anvil. */
+export function ungroundedCraftConstraint(state: GameState, playerAction: string): string {
+  const act = (playerAction ?? '').trim();
+  if (!act || act === '(opening)') return '';
+  const craft = CRAFT_CLAIM.test(act) || (CRAFT_OFFER.test(act) && CRAFT_ITEM.test(act));
+  if (!craft) return '';
+  const held = inventoryNames(state);
+  const missingItem = [...act.toLowerCase().matchAll(/\b(knife|blade|horseshoe|hammer|iron)\b/g)]
+    .some((m) => !held.includes(m[1]!));
+  const missingTool = CRAFT_CLAIM.test(act) && !roomHasForgeTool(state);
+  if (!missingItem && !missingTool) return '';
+  const who = (state.character?.name ?? 'Jax').trim() || 'Jax';
+  return `DO NOT invent items or tools ${who} does not carry or that are not in this room — ${who} has no forged knife, hammer, or anvil here.`;
+}
+
+/** Prose that shows a forged item or forge tool the typed act claimed but the record does not hold. */
+export function proseInventsUngroundedCraft(state: GameState, playerAction: string, prose: string): boolean {
+  if (!ungroundedCraftConstraint(state, playerAction)) return false;
+  const held = inventoryNames(state);
+  const text = prose ?? '';
+  if (/\b(?:anvil|forge|smithy|horseshoe)\b/i.test(text) && !roomHasForgeTool(state) && !/\b(?:anvil|forge|smithy|horseshoe)\b/i.test(held)) {
+    return true;
+  }
+  for (const word of ['knife', 'blade', 'hammer']) {
+    if (new RegExp(`\\b${word}\\b`, 'i').test(text) && !held.includes(word)) return true;
+  }
+  return false;
 }
 const WRITER_ATTACK = /^(?:press the attack|attack|strike|swing|stab|slash|hit|charge|fight)\b/i;
 export function mentionAllowlistHas(allowlist: string[], token: string): boolean {

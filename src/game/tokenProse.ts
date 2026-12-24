@@ -1016,13 +1016,24 @@ function endingClause(sentence: string): string {
   return (sentence.toLowerCase().replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(Boolean).slice(-4).join(' '));
 }
 
+function clauseGrams(sentence: string): string[] {
+  const words = (sentence.toLowerCase().match(/[a-z0-9']+/g) ?? []);
+  const grams: string[] = [];
+  for (let i = 0; i + 4 <= words.length; i++) grams.push(words.slice(i, i + 4).join(' '));
+  return grams;
+}
+
 function sentencesEcho(a: string, b: string): boolean {
   const left = echoWords(a);
   const right = echoWords(b);
   if (left.length >= 4 && right.length >= 4) {
     const bag = new Set(left);
     const shared = right.filter((w) => bag.has(w)).length;
-    if (shared / Math.max(left.length, right.length) > 0.65) return true;
+    if (shared / Math.max(left.length, right.length) > 0.6) return true;
+  }
+  const grams = new Set(clauseGrams(a));
+  if (clauseGrams(b).some((gram) => grams.has(gram) && gram.split(' ').filter((w) => w.length > 2 && !ECHO_STOP.has(w)).length >= 2)) {
+    return true;
   }
   const endA = endingClause(a);
   const endB = endingClause(b);
@@ -1033,28 +1044,43 @@ function sentencesEcho(a: string, b: string): boolean {
   return tail.split(' ').filter(Boolean).length >= 4 && (next === tail || b.toLowerCase().includes(tail));
 }
 
-/** Adjacent sentences that reprint the same beat. */
+/** Any two sentences on the page that reprint the same beat or a 4-word clause. */
 export function adjacentSentenceEcho(prose: string): boolean {
   const sentences = splitProseSentences(prose);
-  for (let i = 1; i < sentences.length; i++) {
-    if (sentencesEcho(sentences[i - 1]!, sentences[i]!)) return true;
-    if (i >= 2 && sentencesEcho(sentences[i - 2]!, sentences[i]!)) return true;
+  for (let i = 0; i < sentences.length; i++) {
+    for (let j = i + 1; j < sentences.length; j++) {
+      if (sentencesEcho(sentences[i]!, sentences[j]!)) return true;
+    }
   }
   return false;
 }
 
-/** Drop the later sentence of an adjacent echo. Keeps the first telling. */
+/** Drop the later sentence of a repeated beat. Keeps the first telling. */
 export function dedupeAdjacentSentenceEcho(prose: string): string {
   const sentences = splitProseSentences(prose);
   if (sentences.length < 2) return prose;
   const kept: string[] = [];
   for (const sentence of sentences) {
-    const prev = kept[kept.length - 1];
-    const before = kept[kept.length - 2];
-    if (prev && sentencesEcho(prev, sentence)) continue;
-    if (before && sentencesEcho(before, sentence)) continue;
+    if (kept.some((prev) => sentencesEcho(prev, sentence))) continue;
     kept.push(sentence);
   }
+  return kept.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+const DANGLING_CONNECTOR = /\.\s+(?:and|but|or)\s+[a-z]/;
+
+/** True when a finished sentence is followed by a lowercase and/but/or fragment. */
+export function danglingConnectorFragment(prose: string): boolean {
+  return DANGLING_CONNECTOR.test(prose ?? '');
+}
+
+/** Drop a lowercase and/but/or fragment left after a finished sentence. */
+export function cleanDanglingConnectorFragment(prose: string): string {
+  const sentences = splitProseSentences(prose ?? '');
+  if (sentences.length < 2) {
+    return (prose ?? '').replace(/\.\s+(?:and|but|or)\s+[a-z][^.!?]*[.!?]?/g, '.').replace(/\s+/g, ' ').trim();
+  }
+  const kept = sentences.filter((sentence, i) => i === 0 || !/^(?:and|but|or)\s+[a-z]/.test(sentence.trim()));
   return kept.join(' ').replace(/\s+/g, ' ').trim();
 }
 
