@@ -21,7 +21,7 @@ import { parsePlayerIntent, WAIT_INTENT_LABEL, type IntentKind } from './intentP
 import { generatedStepAction } from './questGenerator';
 import { questBlueprint } from '../data/quests/questLibrary';
 import { QUEST_STRATEGIES } from './writerContract';
-import { questStepNeedsDeed } from './questDeed';
+import { deedActionSatisfied, questStepNeedsDeed } from './questDeed';
 
 export { questStepNeedsDeed };
 
@@ -172,7 +172,7 @@ export function actionMatchesObjective(step: QuestObjective, action: string): bo
   if (MEET_KINDS.has(intent.kind)) return false;
   const genericSearch = /^search(?: the area)?$/i.test((action ?? '').trim());
   if (genericSearch) return false;
-  if (questStepNeedsDeed(step.description)) return deedActionMatches(step.description, action);
+  if (questStepNeedsDeed(step.description)) return deedActionSatisfied(step.description, action);
   if (/^(?:look inward|read the system(?: trail)?)$/i.test((action ?? '').trim())) return false;
   return named || (FIND_KINDS.has(intent.kind) && intent.label !== WAIT_INTENT_LABEL);
 }

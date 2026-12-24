@@ -591,6 +591,8 @@ export function resolveActionIdFromState(state: GameState, input: string): strin
   // Repair-hold recovery buttons are engine actions even when they are not on the offered pad.
   if (low === 'look around' || low === 'look about') return 'INTENT_LOOK_AROUND';
   if (low === 'check what you carry') return 'INTENT_INSPECT';
+  if (low === 'confirm push on') return 'journey:push-on:confirm';
+  if (low === 'cancel') return 'journey:push-on:cancel';
   // Brief 47 — origin / Quick start after the chip pad was cleared still maps to the committed origin id.
   const origin = (state.character?.origin ?? '').trim();
   if (origin && (low === 'quick start' || /^origin:/i.test(t))) {

@@ -17,7 +17,7 @@ import { mentionsName, peopleHere } from './scenePresence.ts';
 import { isSearchTargetEmpty, normalizeSearchTarget } from './searchContinuity.ts';
 import { storyChipTargetsAreReal } from './completedEventPacket.ts';
 import { systemStatusChip } from './systemHousing.ts';
-import { questStepNeedsDeed } from './questDeed.ts';
+import { deedActionSatisfied, questStepNeedsDeed } from './questDeed.ts';
 
 const PERSON: ReadonlySet<QuestRouteKind> = new Set(['person', 'contact', 'standing']);
 const PLACE_OBJ: ReadonlySet<QuestRouteKind> = new Set(['place', 'object']);
@@ -236,7 +236,7 @@ export function withModeQuestRoutes<T extends QuestDataSeed>(
       continue;
     }
     const person =
-      (prev.people?.[0] ?? '').trim() || (seed.giver ?? '').trim() || 'a witness who knows the lead';
+      (prev.people?.[0] ?? '').trim() || (seed.giver ?? '').trim() || '';
     const place = (placeId ?? '').trim() || 'the scene';
     const object = (prev.object ?? '').trim() || 'the clues here';
     const pid = `${seed.id}-s${i + 1}`;
@@ -247,12 +247,19 @@ export function withModeQuestRoutes<T extends QuestDataSeed>(
       entityId: prev.object ? `object:${object}` : `place:${place}`,
       placeId: placeId ?? null,
     };
-    const personRoute: QuestRoute = {
-      id: `${pid}-person`,
-      kind: 'person',
-      label: `Ask ${person} about the lead`,
-      entityId: `npc:${person}`,
-    };
+    const personRoute: QuestRoute = person
+      ? {
+          id: `${pid}-person`,
+          kind: 'person',
+          label: `Ask ${person} about the lead`,
+          entityId: `npc:${person}`,
+        }
+      : {
+          id: `${pid}-standing`,
+          kind: 'standing',
+          label: 'Press your standing for the lead',
+          entityId: `standing:${pid}`,
+        };
     // LitRPG system third is ledger chrome (Analyze / Read), never an "Ask …" talk chip —
     // talk-shaped labels trip empty-room ghost-chip when the System is not a listener.
     const third: QuestRoute =

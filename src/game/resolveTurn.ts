@@ -3438,7 +3438,10 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       const questChangeNotes: string[] = [];
       for (const e of events) {
         if (e.type === 'quest-add' && e.name) questChangeNotes.push(`Quest add: ${e.name}`);
-        if (e.type === 'quest-complete') questChangeNotes.push(`Quest complete: ${e.id}`);
+        if (e.type === 'quest-complete') {
+          const already = (liveCurrent.quests ?? []).some((q) => q.id === e.id && q.status === 'completed');
+          if (!already) questChangeNotes.push(`Quest complete: ${e.id}`);
+        }
       }
       const harvested = extractNamedPlaces(
         `${cleanText}\n${mergedSystemLog.join('\n')}\n${resolvedLocation ?? ''}`

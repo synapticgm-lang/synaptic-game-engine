@@ -350,7 +350,7 @@ function generateSideQuest(state: GameState, seed: SideQuestSeed): {
 export function commitGeneratedQuest(state: GameState, quest: Quest): GameState {
   return {
     ...state,
-    quests: [...(state.quests ?? []), quest],
+    quests: (state.quests ?? []).some((q) => q.id === quest.id) ? (state.quests ?? []) : [...(state.quests ?? []), quest],
     questGen: { lastTurn: state.turn ?? 0, unboundLog: state.questGen?.unboundLog ?? [] },
   };
 }

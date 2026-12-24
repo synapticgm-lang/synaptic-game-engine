@@ -231,6 +231,8 @@ function collectUnsupportedClaims(input: string, state: GameState, patterns: Reg
       if (!claimed || NON_ITEM_TOKENS.has(key) || GENERIC_SCENE_ROLES.has(key)) continue;
       // "offer to work" / "offer Hale Jessop a deal" is speech, not a bag item.
       if (/^to\b/.test(key) || /^(?:a |an |the )?(?:fair )?deal\b/.test(key)) continue;
+      // "a drink for their trouble" is a courtesy, not a bag item named "for their trouble".
+      if (/^(?:for|from|about|with|of|in|at|by)\b/.test(key)) continue;
       const people = personCatalog(state);
       if (people.some((n) => n === key || key.includes(n) || n.includes(key))) continue;
       // Pronoun / deixis ("toss it up") is not an inventory name.

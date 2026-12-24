@@ -972,7 +972,7 @@ export function classifyTokenLine(
   if (handedCounts != null && line.fn !== 'speech' && lineHasWrongTimeOfDay(line.text, handedCounts)) {
     return { ok: false, reason: 'time' };
   }
-  if (line.fn === 'speech' && /check failed/.test((handedCounts ?? '').toLowerCase()) && /\b(?:i'll take|i will take|fine,? i|agreed|deal|accept)\b/i.test(line.spoken ?? line.text ?? '')) {
+  if (line.fn === 'speech' && /check failed/.test((handedCounts ?? '').toLowerCase()) && /\b(?:i'll take|i will take|fine,? i|agreed|deal|accept)\b/i.test(String(line.spoken || line.text || ''))) {
     return { ok: false, reason: 'check-fail' };
   }
   if (line.fn !== 'speech') {
@@ -992,7 +992,11 @@ export function classifyTokenLine(
     if (/unhurt|hp \d+\/\d+/.test(facts) && /\b(?:cuts?|wounds?)\b/.test(narr) && /\bstill\b/.test(narr)) {
       return { ok: false, reason: 'wound-lock' };
     }
-    if (/weather: clear/.test(facts) && /\brain\b/.test(narr)) return { ok: false, reason: 'weather-lock' };
+    if (/weather:\s*(?!rain\b|storm\b|unknown\b)\w+/.test(facts) && /\brain(?:ing|ed)?\b/i.test(narr)) return { ok: false, reason: 'weather-lock' };
+    if (/\b([\w'’-]+(?:\s+[\w'’-]+){0,4})\s+\[\1\]/i.test(line.text ?? '')) return { ok: false, reason: 'echo-name' };
+    if (/\b([A-Z][a-z'’-]+)\s+said,\s*["“]\1\b/.test(line.text ?? '')) return { ok: false, reason: 'self-address' };
+    if (/\b(back streets|open road)\s+between\s+the\s+\1\b/i.test(line.text ?? '')) return { ok: false, reason: 'place-echo' };
+    if (/\ba\s+[aeiou]/i.test(narr) && !/\ba\s+(?:one|unique|user|uniform|useful)\b/i.test(narr)) return { ok: false, reason: 'article' };
   }
   if (
     line.fn === 'action'
