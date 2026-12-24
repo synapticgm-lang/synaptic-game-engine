@@ -955,19 +955,52 @@ export function placeUsedAsPerson(text: string, places: string[]): boolean {
 }
 
 /** Prompt roster tags copied into story prose: `Kellan Hart [Kellan]`, `[Lisle]`, `Mira [q:mira:t3:0]`. */
+const EXACT_BRACKET_ECHO = /\b([A-Za-z0-9'’-]+(?:\s+[A-Za-z0-9'’-]+){0,5})\s*\[\1\]/gi;
+const DOUBLED_ARTICLE = /\bthe\s+([a-z]+)\s+the\b/gi;
+const PLACE_OF_ECHO = /\b(the\s+back\s+streets|the\s+open\s+road)\s+of\s+\1\b/gi;
+const SPACE_HYPHEN = /\s+-shaped\b/gi;
+const ADJ_AT_PLACE = /\bon\s+the\s+(foggy|wet|dark|cold|empty)\s+at\s+/gi;
+
+export function exactBracketEcho(text: string): boolean {
+  EXACT_BRACKET_ECHO.lastIndex = 0;
+  return EXACT_BRACKET_ECHO.test(text ?? '');
+}
+
+export function placeEchoLeak(text: string): boolean {
+  const body = text ?? '';
+  DOUBLED_ARTICLE.lastIndex = 0;
+  PLACE_OF_ECHO.lastIndex = 0;
+  SPACE_HYPHEN.lastIndex = 0;
+  ADJ_AT_PLACE.lastIndex = 0;
+  return DOUBLED_ARTICLE.test(body) || PLACE_OF_ECHO.test(body) || SPACE_HYPHEN.test(body) || ADJ_AT_PLACE.test(body);
+}
+
+/** Collapse a doubled article, an X-of-X place echo, a spaced hyphen, and "on the foggy at". */
+export function cleanPlaceEchoes(text: string): string {
+  return (text ?? '')
+    .replace(DOUBLED_ARTICLE, 'the $1')
+    .replace(PLACE_OF_ECHO, '$1')
+    .replace(SPACE_HYPHEN, '-shaped')
+    .replace(ADJ_AT_PLACE, 'at ')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
 export function aliasTagLeak(text: string): boolean {
   const body = text ?? '';
-  return /\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){0,4}\s+\[[A-Za-z][\w:'’-]*\]/.test(body)
+  return exactBracketEcho(body)
+    || /\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){0,4}\s+\[[A-Za-z][\w:'’-]*\]/.test(body)
     || /\[[A-Z][a-z'’-]+\]/.test(body)
     || /\[q:[^\]]+\]/i.test(body);
 }
 
 export function stripAliasTags(text: string): string {
-  return (text ?? '')
+  return cleanPlaceEchoes((text ?? '')
+    .replace(EXACT_BRACKET_ECHO, '$1')
     .replace(/\b([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){0,4})\s+\[[A-Za-z][\w:'’-]*\]/g, '$1')
     .replace(/\s*\[q:[^\]]+\]/gi, '')
     .replace(/[ \t]{2,}/g, ' ')
-    .trim();
+    .trim());
 }
 
 const STRAY_AT_WORD = /(?<!\w)@(?!t\d+\b)[A-Za-z][A-Za-z0-9_-]*\b/g;

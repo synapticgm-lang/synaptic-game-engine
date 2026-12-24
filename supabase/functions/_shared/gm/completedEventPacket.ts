@@ -198,6 +198,8 @@ export interface CompletedEventPacket {
   playerAction: string;
   /** Typed craft/offer of an item or tool Jax does not carry and this room does not hold. */
   groundingConstraint?: string;
+  /** Typed crowd or mediate act when fewer than two people are here and no crowd is on the record. */
+  crowdConstraint?: string;
   /** 29z8 — who/want/where… asked this turn, and how often the player has asked it (1 = first). */
   talkTopic?: string;
   talkAsked?: number;
@@ -1750,6 +1752,7 @@ export function buildCompletedEventPacket(
     // A check chip's failure cost is menu text, not what the player did.
     playerAction: meetingMoveBase(action) || '(opening)',
     ...(ungroundedCraftConstraint(state, action) ? { groundingConstraint: ungroundedCraftConstraint(state, action) } : {}),
+    ...(emptySceneCrowdConstraint(state, action) ? { crowdConstraint: emptySceneCrowdConstraint(state, action) } : {}),
     talkTopic: hallTalkTopic(action) ?? undefined,
     talkAsked: hallTalkTopic(action) ? countSameHallTopicRepeats(state, playerInput) : undefined,
     recentBeats: rhythmBeats(state),
@@ -2298,6 +2301,7 @@ export function formatWriterFacingEvent(
     lines.push('Plain speech: short concrete sentences a reader could say aloud. No abstract summary, no fragments.');
     lines.push('Never write "the player" or "the game window" in the story. Name the player character, and keep the page inside the world.');
     if (packet.groundingConstraint) lines.push(packet.groundingConstraint);
+    if (packet.crowdConstraint) lines.push(packet.crowdConstraint);
   }
   return lines.join('\n').trim();
 }
@@ -2349,7 +2353,26 @@ export function proseInventsUngroundedCraft(state: GameState, playerAction: stri
   for (const word of ['knife', 'blade', 'hammer']) {
     if (new RegExp(`\\b${word}\\b`, 'i').test(text) && !held.includes(word)) return true;
   }
+  if (/\b(?:a small knife|the knife|the work|the steel|what they had forged)\b/i.test(text)) return true;
+  if (/\b(?:held out|showed|laid the work out|laid out)\b/i.test(text) && /\b(?:knife|work|steel|forged)\b/i.test(text)) return true;
   return false;
+}
+
+const CROWD_ACT = /\b(?:villagers|crowd|arguing|mediate)\b/i;
+
+/** Typed mediate/crowd act when fewer than two people are here and no crowd is on the record. */
+export function emptySceneCrowdConstraint(state: GameState, playerAction: string): string {
+  const act = (playerAction ?? '').trim();
+  if (!act || act === '(opening)' || !CROWD_ACT.test(act)) return '';
+  if (peopleHere(state).length >= 2) return '';
+  if (state.sceneFacts?.crowd === 'present') return '';
+  return 'FACT: There is no crowd or arguing villagers here — narrate the empty place instead of inventing villagers.';
+}
+
+/** Prose that invents a crowd, shouting, or two arguing voices on an empty scene. */
+export function proseInventsEmptyCrowd(state: GameState, playerAction: string, prose: string): boolean {
+  if (!emptySceneCrowdConstraint(state, playerAction)) return false;
+  return /\bthe crowd\b|\bshouting\b|\bshouted\b|\btwo voices\b/i.test(prose ?? '');
 }
 const WRITER_ATTACK = /^(?:press the attack|attack|strike|swing|stab|slash|hit|charge|fight)\b/i;
 export function mentionAllowlistHas(allowlist: string[], token: string): boolean {

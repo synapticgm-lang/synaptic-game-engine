@@ -11,13 +11,14 @@ import {
   isUnaskedCombatClose,
   resolveActionIdFromState,
   TABLETOP_BEAT_WORDS,
+  proseInventsEmptyCrowd,
   proseInventsUngroundedCraft,
   tokenUseMatchesClass,
   unboundFoundLootIds,
   verbFromActionId,
   type LedgerRef,
 } from './completedEventPacket';
-import { acceptTokenOrLedgerStory, adjacentSentenceEcho, alreadySaidLines, aliasTagLeak, cleanDanglingConnectorFragment, collapseDoubledSurname, commonNounUsedAsPerson, danglingConnectorFragment, dedupeAdjacentSentenceEcho, extractJsonObjects, isCompleteStoryPage, META_GAME_LEAK, npcReplacedPlayerActor, placeNamesOf, placeUsedAsPerson, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, stripAliasTags, stripStrayAtWords, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
+import { acceptTokenOrLedgerStory, adjacentSentenceEcho, alreadySaidLines, aliasTagLeak, cleanDanglingConnectorFragment, cleanPlaceEchoes, collapseDoubledSurname, commonNounUsedAsPerson, danglingConnectorFragment, dedupeAdjacentSentenceEcho, exactBracketEcho, extractJsonObjects, isCompleteStoryPage, META_GAME_LEAK, npcReplacedPlayerActor, placeEchoLeak, placeNamesOf, placeUsedAsPerson, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, stripAliasTags, stripStrayAtWords, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
 import { readWireBeat } from './tokenBeatSchema';
 import { mintQuoteId } from './sceneBlock';
 import { polishMentions } from './mentionVariety';
@@ -220,7 +221,7 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   if (!gate.accept) out.push(...(gate.details?.length ? gate.details : gate.reasons));
   // Exact-repeat trim lives on the fact gate. This check no longer rewrites a page for collage or a thin beat.
   if (isUnaskedCombatClose(text, check.playerInput)) out.push('Do not end or restart a fight the engine did not settle this turn.');
-  const here = peopleHere(check.state);
+  const here = [...peopleHere(check.state), check.state.activeEncounter?.name ?? ''].filter(Boolean);
   // q73-DYING: engine dying/dead flags plus the existing verb stem (chipRules.stemHit). No new word list.
   const ds = check.state.deathSaves;
   const tabletopDown = check.state.engineMode === 'dnd' && !!ds;
@@ -345,8 +346,14 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   if (META_GAME_LEAK.test(text)) {
     out.push('Meta lock: the story cannot name the player or the game window.');
   }
-  if (aliasTagLeak(text)) {
+  if (aliasTagLeak(text) || exactBracketEcho(text)) {
     out.push('Alias lock: a bracketed prompt tag cannot appear in the story.');
+  }
+  if (placeEchoLeak(text)) {
+    out.push('Place echo: a doubled article or repeated place phrase cannot stand in the story.');
+  }
+  if (/\b(?:nearly|almost|about|toward|towards|into|onto|with|without|from|the|a|an)\s*\.\s*(?:$|["”])/i.test(text)) {
+    out.push('Truncated sentence: a dangling adverb, article, or preposition cannot end the sentence.');
   }
   if (/\b(?:the|a|an|this|that|these|those|their|his|her|my|your)['’]\s*[,.;:!?]/i.test(text)) {
     out.push('Malformed fragment: a dangling apostrophe cannot stand in the story.');
@@ -356,6 +363,9 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   }
   if (proseInventsUngroundedCraft(check.state, check.playerInput, text)) {
     out.push('Inventory lock: do not invent a knife, hammer, or anvil Jax does not carry and this room does not hold.');
+  }
+  if (proseInventsEmptyCrowd(check.state, check.playerInput, text)) {
+    out.push('Crowd lock: there is no crowd or arguing villagers here. Narrate the empty place.');
   }
   const capsAllow = new Set([
     'HP', 'MP', 'SP', 'XP', 'DC', 'AC', 'STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA', 'STATUS', 'REGISTRATION',
@@ -857,7 +867,7 @@ export function sealPostWriterProse(
   // T10RC8 — after every append/repair/warden seal: drop unseated speaker attribution.
   // OPEN7B — strip act-echo openings on the sealed page too.
   // OPEN8 — crowd/role Talk answer seal on the sealed page.
-  const seated = dropUnseatedSpeakerLines(state, cleanDanglingConnectorFragment(dedupeAdjacentSentenceEcho(collapseDoubledSurname(stripStrayAtWords(stripAliasTags(prose))))));
+  const seated = dropUnseatedSpeakerLines(state, dropTruncatedSentences(cleanPlaceEchoes(cleanDanglingConnectorFragment(dedupeAdjacentSentenceEcho(collapseDoubledSurname(stripStrayAtWords(stripAliasTags(prose))))))));
   const answered = ensureCrowdOrRoleTalkAnswered(
     dropInventedPcSpeechOnNonTalk(
       dropPlayerActEchoOpening(seated, playerInput),
@@ -970,12 +980,28 @@ function recoverUsableWriterPage(prose: string, check: DraftCheck): string {
   next = collapseDoubledSurname(next);
   next = dedupeAdjacentSentenceEcho(next);
   next = cleanDanglingConnectorFragment(next);
+  next = cleanPlaceEchoes(next);
+  next = dropTruncatedSentences(next);
   next = stripMetaGameSentences(next);
   if (proseInventsUngroundedCraft(check.state, check.playerInput, next)) {
     next = splitProseSentences(next).filter((sentence) => !proseInventsUngroundedCraft(check.state, check.playerInput, sentence)).join(' ');
   }
+  if (proseInventsEmptyCrowd(check.state, check.playerInput, next)) {
+    next = splitProseSentences(next).filter((sentence) => !proseInventsEmptyCrowd(check.state, check.playerInput, sentence)).join(' ');
+  }
   next = next.replace(/\s+/g, ' ').trim();
   return next.length >= 24 && /[A-Za-z]/.test(next) ? next : '';
+}
+
+const TRUNCATED_END = /\b(?:nearly|almost|about|toward|towards|into|onto|with|without|from|the|a|an)\s*[.!?]\s*$/i;
+
+/** Drop a sentence that ends on a dangling adverb, article, or preposition. */
+function dropTruncatedSentences(prose: string): string {
+  const sentences = splitProseSentences(prose ?? '');
+  if (!sentences.length) return (prose ?? '').trim();
+  const kept = sentences.filter((sentence) => !TRUNCATED_END.test(sentence.trim()));
+  const next = kept.join(' ').replace(/\s+/g, ' ').trim();
+  return next || (prose ?? '').replace(TRUNCATED_END, '').replace(/\s+/g, ' ').trim();
 }
 
 /** Drop a sentence that names the player or the game window. Keep the rest of the page. */
@@ -1041,9 +1067,14 @@ function oneOfGroup(plural: string): string | null {
 }
 /** `Talk to Dara` / `Ask Dara what they want` names the person who must speak. */
 function addressedTalkName(playerInput: string, here: string[]): string {
-  const named = (playerInput ?? '').replace(/\s+/g, ' ').trim().match(/^(?:talk to|ask)\s+(.+?)(?:\s+what\b|\s+about\b|[?.!]|$)/i)?.[1]?.trim() ?? '';
-  if (!named) return '';
-  return here.find((p) => p.toLowerCase() === named.toLowerCase() || p.toLowerCase().startsWith(`${named.toLowerCase()} `) || named.toLowerCase().startsWith(`${p.toLowerCase()} `)) ?? '';
+  const line = (playerInput ?? '').replace(/\s+/g, ' ').trim();
+  const named = line.match(/^(?:talk to|speak to|ask|tell)\s+(?:the\s+)?(.+?)(?:\s+what\b|\s+about\b|\s+why\b|[?.!]|$)/i)?.[1]?.trim() ?? '';
+  const hit = (want: string) => here.find((p) => p.toLowerCase() === want.toLowerCase() || p.toLowerCase().startsWith(`${want.toLowerCase()} `) || want.toLowerCase().startsWith(`${p.toLowerCase()} `)) ?? '';
+  if (named) {
+    const found = hit(named);
+    if (found) return found;
+  }
+  return here.find((p) => p.length >= 3 && new RegExp(`\\b${escRe(p)}\\b`, 'i').test(line)) ?? '';
 }
 /** The addressed person is named beside a quoted line. A bystander quote does not count. */
 function addressedSpeakerQuoted(prose: string, name: string): boolean {
@@ -1624,6 +1655,8 @@ export function normalizeCommittedProse(
   next = collapseDoubledSurname(next);
   next = dedupeAdjacentSentenceEcho(next);
   next = cleanDanglingConnectorFragment(next);
+  next = cleanPlaceEchoes(next);
+  next = dropTruncatedSentences(next);
   next = stripMetaGameSentences(next);
   return polishMentions(next, refs, check.state);
 }
