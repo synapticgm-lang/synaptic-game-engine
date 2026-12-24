@@ -70,8 +70,7 @@ describe('M1 factSheet', () => {
   it('builds a sheet with place, present manner, open ledger, gear, beat, player slot, settings slot', () => {
     const state = baseState();
     const packet = buildCompletedEventPacket(state, 'Ask Mira about the herbs', {
-      engineResult: 'Check success. Mira answers about the herbs.',
-    });
+      engineResult: 'Check success. Mira answers about the herbs.', typed: true });
     expect(packet.factSheet).toBeTruthy();
     const sheet = packet.factSheet!;
     expect(sheet.place.name).toMatch(/Greyhollow|Inn/i);
@@ -94,7 +93,7 @@ describe('M1 factSheet', () => {
   });
 
   it('formatWriterFacingEvent includes the FactSheet as the facts leaf', () => {
-    const packet = buildCompletedEventPacket(baseState(), 'Look around');
+    const packet = buildCompletedEventPacket(baseState(), 'Look around', { typed: true });
     const text = formatWriterFacingEvent(packet);
     expect(text).toMatch(/WORLD FACTS \(this turn\):/);
     expect(text).toMatch(/COMPLETED EVENT:/);
@@ -103,7 +102,7 @@ describe('M1 factSheet', () => {
   it('TurnLog records dice from receipts and a stable hash', () => {
     const sheet = buildFactSheet(
       baseState(),
-      buildCompletedEventPacket(baseState(), 'Attack'),
+      buildCompletedEventPacket(baseState(), 'Attack', { typed: true }),
       'Attack'
     );
     const rolls = diceRollsFromReceipts([
@@ -137,19 +136,21 @@ describe('M1 factSheet', () => {
     const state = baseState({
       inventory: [...older, { id: 'key', name: 'Cellar Key', quantity: 1 }],
     });
-    const capped = buildFactSheet(state, buildCompletedEventPacket(state, 'Look around'), 'Look around');
+    const capped = buildFactSheet(state, buildCompletedEventPacket(state, 'Look around', { typed: true }), 'Look around');
     expect(capped.gear.carrying).toHaveLength(12);
     expect(capped.gear.carrying).not.toContain('Cellar Key');
     const dropped = await applyFactGate({
       prose: 'Jax pocketed the cellar key.',
       sheet: capped,
       pcName: 'Jax',
+      refs: [{ tok: 't1', id: 'kit:cellar-key', use: 'prop_used' }],
+      refEnum: [{ tok: 't0', id: 'here', display: 'Greyhollow Inn', klass: 'place' }],
     });
     expect(dropped.prose).not.toMatch(/cellar key/i);
 
     const gained = buildFactSheet(
       state,
-      buildCompletedEventPacket(state, 'Take the cellar key', { loot: ['Cellar Key'] }),
+      buildCompletedEventPacket(state, 'Take the cellar key', { loot: ['Cellar Key'], typed: true }),
       'Take the cellar key',
     );
     expect(gained.gear.carrying).toContain('Cellar Key');
@@ -172,8 +173,7 @@ describe('M1 factSheet', () => {
       inventory: [...older, { id: 'key', name: 'Cellar Key', quantity: 1 }],
     });
     const prepared = prepareWriterInputWithTownsfolk(after, 'Take the cellar key', {
-      priorState: before,
-    });
+      priorState: before, typed: true });
     expect(prepared.packet.loot).toContain('Cellar Key');
     expect(prepared.packet.factSheet?.gear.carrying).toContain('Cellar Key');
     const kept = await applyFactGate({

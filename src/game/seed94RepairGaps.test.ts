@@ -70,7 +70,7 @@ describe('seed 94 — Inspect the panel is sent as a ledger read', () => {
 
   it('the writer is told the player read the System window, with only what changed', () => {
     const s = withPanel();
-    const text = formatWriterFacingEvent(buildCompletedEventPacket(s, 'Inspect the panel'));
+    const text = formatWriterFacingEvent(buildCompletedEventPacket(s, 'Inspect the panel', { typed: true }));
     expect(text).toContain('Jax read the System window; the game shows the window.');
     expect(text).toMatch(/PANEL \(game chrome[^\n]*(?:First read|Changed since the last read|Nothing changed)/);
     expect(text).not.toContain('The panel read:');
@@ -78,7 +78,7 @@ describe('seed 94 — Inspect the panel is sent as a ledger read', () => {
   });
 
   it('an ordinary inspect is still an inspect', () => {
-    const text = formatWriterFacingEvent(buildCompletedEventPacket(withPanel(), 'Search the area'));
+    const text = formatWriterFacingEvent(buildCompletedEventPacket(withPanel(), 'Search the area', { typed: true }));
     expect(text).toMatch(/Jax inspected/);
     expect(text).not.toContain('read the System window');
   });

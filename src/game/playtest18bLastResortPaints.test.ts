@@ -60,7 +60,7 @@ describe('playtest18b — last-resort retired (brief 06)', () => {
 
   it('writer miss paints no canned book body', () => {
     const state = namedWatchtower();
-    const packet = buildCompletedEventPacket(state, 'Ask what they want');
+    const packet = buildCompletedEventPacket(state, 'Ask what they want', { typed: true });
     const painted = bookBodyAfterWriterMiss(state, packet, 'Ask what they want', '');
     expect(painted.prose).toBe('');
   });
@@ -77,9 +77,11 @@ describe('playtest18b — last-resort retired (brief 06)', () => {
     const useGame = readFileSync(resolve(__dirname, 'useGame.ts'), 'utf8');
     const fate = readFileSync(resolve(__dirname, 'fateAutoplay.ts'), 'utf8');
     const liveDrive = readFileSync(resolve(__dirname, 'liveDrive.ts'), 'utf8');
-    expect(useGame).toContain('buildFailedStorytellerPage');
-    expect(fate).toContain('buildFailedStorytellerPage');
-    expect(liveDrive).toContain('buildFailedStorytellerPage');
+    const turn = readFileSync(resolve(__dirname, 'resolveTurn.ts'), 'utf8');
+    expect(useGame).toContain('resolveTurn');
+    expect(fate).toContain('resolveTurnHeadless');
+    expect(liveDrive).toContain('resolveTurnHeadless');
+    expect(turn).toContain('buildFailedStorytellerPage');
     expect(fate).not.toMatch(/\bapplyRenderFallback\s*\(/);
     expect(fate).not.toMatch(/\boutageSpokenLine\s*\(/);
     expect(useGame).not.toMatch(/\boutageSpokenLine\s*\(/);

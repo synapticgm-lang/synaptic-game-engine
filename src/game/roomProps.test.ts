@@ -175,7 +175,7 @@ describe('room props from a kept narration', () => {
       objects: [{ label: `coin ${i + 1}`, kind: 'coin', mount: 'loose', owner: 'place' }],
     }));
     const state = fileKeptRoomProps(roomState(), notes);
-    const packet = buildCompletedEventPacket(state, 'look around');
+    const packet = buildCompletedEventPacket(state, 'look around', { typed: true });
     const features = buildFactSheet(state, packet, 'look around').place.features;
     const coins = features.filter((f) => /coin /i.test(f));
     expect(coins.length).toBeLessThanOrEqual(6);

@@ -151,8 +151,9 @@ describe('Batch 02z — slim writer packet', () => {
         { id: 'g2', role: 'gm', content: 'The lane stays empty. There is no one else at the gate.', timestamp: 3, turn: 17 },
       ],
     });
-    const packet = formatWriterFacingPacket(state, 'Talk to Wren Holt');
-    const context = buildContextPrompt(state, 'Talk to Wren Holt');
+    const spoken = buildCompletedEventPacket(state, 'Talk to Wren Holt', { typed: true });
+    const packet = formatWriterFacingPacket({ ...state, completedEvent: spoken }, 'Talk to Wren Holt');
+    const context = buildContextPrompt({ ...state, completedEvent: spoken }, 'Talk to Wren Holt');
     for (const text of [packet, context]) {
       expect(text).not.toMatch(/### SNAPSHOT/);
       expect(text).not.toMatch(/SNAPSHOT Location/);
@@ -165,7 +166,7 @@ describe('Batch 02z — slim writer packet', () => {
     }
     expect(formatCraftSnapshotLines(state)).toEqual([]);
     // 29z9i — LAST is the engine receipt. The rain sentence and the empty-lane beat are not facts.
-    const built = buildCompletedEventPacket(state, 'Talk to Wren Holt');
+    const built = buildCompletedEventPacket(state, 'Talk to Wren Holt', { typed: true });
     expect(packet).toMatch(/INFO SHEET/);
     expect(packet).toMatch(/T17 Look around → no engine result/);
     expect(packet).toMatch(/West Wall/);
@@ -190,7 +191,7 @@ describe('Batch 02z — slim writer packet', () => {
         { id: 'g2', role: 'gm', content: 'The lane stays empty.', timestamp: 3, turn: 17 },
       ],
     });
-    const built = buildCompletedEventPacket(state, 'Look around');
+    const built = buildCompletedEventPacket(state, 'Look around', { typed: true });
     const text = formatWriterFacingPacket(state, 'Look around');
     expect(built.refEnum?.some((r) => r.klass === 'person')).toBe(false);
     expect(text).not.toMatch(/"fn":"speech"/);
