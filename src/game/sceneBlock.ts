@@ -232,7 +232,7 @@ export function recalledSaidLines(state: GameState, playerInput: string): string
       if (shown.has(s.line) || turn - s.turn < 8) continue;
       if (!wantSet.has(s.quoteId.toLowerCase())) continue;
       const quote = s.line.replace(WS, ' ').trim();
-      byId.set(s.quoteId.toLowerCase(), `RECALLED: ${m.npcName} [${s.quoteId}] already said (${s.topic}, T${s.turn}): "${quote}"`);
+      byId.set(s.quoteId.toLowerCase(), `RECALLED: ${m.npcName} already said (${s.topic}, T${s.turn}; ${s.quoteId}): "${quote}"`);
     }
   }
   return want.map((id) => byId.get(id.toLowerCase())).filter((line): line is string => !!line).slice(0, 2);
@@ -286,7 +286,7 @@ export function formatSceneBlock(state: GameState): string {
       .filter((s, i, all) => all.findIndex((o) => o.line === s.line) === i)
       .slice(-3);
     for (const s of told) {
-      said.push(`${p.name} [${s.quoteId}] already said (${s.topic}, T${s.turn}): "${s.line}"`);
+      said.push(`${p.name} already said (${s.topic}, T${s.turn}; ${s.quoteId}): "${s.line}"`);
     }
   }
   for (const f of [...(state.placeVisitLog?.events ?? []), ...(state.timeline ?? [])].slice(-20)) {

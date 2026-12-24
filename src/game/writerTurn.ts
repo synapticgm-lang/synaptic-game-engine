@@ -16,7 +16,7 @@ import {
   verbFromActionId,
   type LedgerRef,
 } from './completedEventPacket';
-import { acceptTokenOrLedgerStory, alreadySaidLines, extractJsonObjects, isCompleteStoryPage, npcReplacedPlayerActor, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
+import { acceptTokenOrLedgerStory, alreadySaidLines, aliasTagLeak, extractJsonObjects, isCompleteStoryPage, npcReplacedPlayerActor, placeNamesOf, placeUsedAsPerson, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, stripAliasTags, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
 import { readWireBeat } from './tokenBeatSchema';
 import { mintQuoteId } from './sceneBlock';
 import { polishMentions } from './mentionVariety';
@@ -318,6 +318,12 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
     if (new RegExp(`\\bfriend\\s+${esc}\\b|\\b${esc}'s\\s+neighbor\\b`, 'i').test(text)) {
       out.push('Item lock: an inventory item cannot fill a person slot.');
     }
+  }
+  if (placeUsedAsPerson(text, placeNamesOf(check.state))) {
+    out.push('Place lock: a place name cannot fill a person or recipient slot.');
+  }
+  if (aliasTagLeak(text)) {
+    out.push('Alias lock: a bracketed prompt tag cannot appear in the story.');
   }
   if (isOfferRefuseLine(check.playerInput, check.state)) {
     const card = (check.state.openingEstablishment?.card?.cast ?? '').trim();
@@ -768,7 +774,7 @@ export function sealPostWriterProse(
   // T10RC8 — after every append/repair/warden seal: drop unseated speaker attribution.
   // OPEN7B — strip act-echo openings on the sealed page too.
   // OPEN8 — crowd/role Talk answer seal on the sealed page.
-  const seated = dropUnseatedSpeakerLines(state, prose);
+  const seated = dropUnseatedSpeakerLines(state, stripAliasTags(prose));
   const answered = ensureCrowdOrRoleTalkAnswered(
     dropInventedPcSpeechOnNonTalk(
       dropPlayerActEchoOpening(seated, playerInput),
@@ -828,7 +834,7 @@ function answerersHere(check: DraftCheck, packet: CompletedEventPacket): string[
   }
   return out;
 }
-const SILENCE_BESIDE_QUOTE = /\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b|\bdid not answer\b|\bdid not (?:say a (?:single )?word|speak|answer)\b|\bdidn't (?:say a (?:single )?word|speak|answer)\b/i;
+const SILENCE_BESIDE_QUOTE = /\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b|\bdid not answer\b|\bdid not (?:say a (?:single )?word|speak|answer)\b|\bdidn't (?:say a (?:single )?word|speak|answer)\b|\b(?:his|her|their)\s+mouth\s+stayed\s+(?:closed|shut)\b|\b(?:his|her|their)\s+lips\s+stayed\s+(?:pressed|shut|closed)\b/i;
 const hasQuote = (prose: string) => /["“][^"“”]{3,}["”]/.test(prose);
 
 /** Drop rain sentences when the locked sky is not rain. A failed rewrite must not seal the rainy draft. */
@@ -1053,6 +1059,15 @@ export async function repairMissingAnswer(
   // Never land a hollow canned non-answer. The page stays without a stub when repair cannot produce a real reply.
   return { ...turn, answerRepair };
 }
+/** The sentence right after a landed quote restates that same reply in indirect speech. */
+function echoesLandedQuote(sentence: string, quote: string): boolean {
+  if (!quote || /["“]/.test(sentence)) return false;
+  const words = quote.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((w) => w.length > 2);
+  if (words.length < 2) return false;
+  const body = sentence.toLowerCase();
+  const hits = words.filter((w) => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(body)).length;
+  return hits === words.length || (words.length >= 3 && hits >= words.length - 1 && /\b(?:said|told|answered|replied)\b/.test(body));
+}
 /** The answer line lands after the beat's first sentence. */
 function landAnswer<T extends WriterTurnResult>(turn: T, check: DraftCheck, missing: SentenceRepair, line: string): T {
   // T10AF — strip content-free non-answers for the speaker before landing a real line, so a
@@ -1064,9 +1079,11 @@ function landAnswer<T extends WriterTurnResult>(turn: T, check: DraftCheck, miss
   // stripSpeakerSilence derives name tokens from label (Speaker.names is internal to spokenAnswer).
   const cleaned = speaker ? stripSpeakerSilence(turn.prose, { label: speaker }) : turn.prose;
   const sentences = splitProseSentences(cleaned).filter((s) => !SILENCE_BESIDE_QUOTE.test(s));
-  const prose = sentences.length > 1 ? [sentences[0], line, ...sentences.slice(1)].join(' ') : `${sentences.join(' ').trim()} ${line}`.trim();
+  const quoted = line.match(/["“]([^"“”]{3,})["”]/)?.[1] ?? '';
+  const rest = sentences.slice(1).filter((s, i) => !(i === 0 && echoesLandedQuote(s, quoted)));
+  const prose = sentences.length > 1 ? [sentences[0], line, ...rest].join(' ') : `${sentences.join(' ').trim()} ${line}`.trim();
   // A quote alone, or a quote beside a silence sentence, is not a finished talk page.
-  if (storySentences(prose) < 2 || /\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b/i.test(prose)) {
+  if (storySentences(prose) < 2 || SILENCE_BESIDE_QUOTE.test(prose.replace(/["“][^"“”]*["”]/g, ' '))) {
     return { ...turn, answerRepair: { ...missing, repaired: line, bug: 'answer would leave a stub or a silence contradiction' }, remaining: writerDraftProblems(turn.prose, check) };
   }
   return { ...turn, prose, answerRepair: { ...missing, repaired: line }, remaining: writerDraftProblems(prose, check) };

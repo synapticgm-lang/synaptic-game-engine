@@ -81,7 +81,7 @@ describe('29z9j seed 72 — said motives stay on the person', () => {
 
     const back = { ...t11, turn: 33, log: [entry(32, 'player', 'Walk on'), entry(32, 'gm', 'Jax came back up the lane.')] };
     const scene = formatSceneBlock(back);
-    expect(scene).toMatch(/Nell Rudd.*already said \(want, T11\).*owed her people bread/);
+    expect(scene).toMatch(/Nell Rudd.*already said \(want, T11; q:[^)]+\).*owed her people bread/);
     expect(scene).toMatch(/Col Thatch.*seventh ring/);
     const writer = formatWriterFacingEvent(buildCompletedEventPacket(back, 'Ask Nell Rudd what they want'));
     expect(writer).toContain('owed her people bread');

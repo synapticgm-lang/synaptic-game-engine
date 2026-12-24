@@ -188,8 +188,9 @@ describe('writer leaf drops only a repeated fact', () => {
     expect(client).not.toMatch(/^EXITS:/m);
     expect(client).not.toContain('NOW: T4 · Harbor hold · outdoor');
     expect(client).toContain('NOW: T4 · with 1 here · LitRPG');
-    expect(client).toContain('Mira [q:mira:t3:0] already said (lamp, T3): "The lamp stays lit."');
-    expect(client).not.toContain('SAID: Mira [q:mira:t3:0] already said (lamp, T3): "The lamp stays lit."; Mira: The lamp stays lit.');
+    expect(client).toContain('Mira already said (lamp, T3; q:mira:t3:0): "The lamp stays lit."');
+    expect(client).not.toContain('SAID: Mira already said (lamp, T3; q:mira:t3:0): "The lamp stays lit."; Mira: The lamp stays lit.');
+    expect(client).not.toMatch(/Mira \[q:/);
     expect(client).toContain('Witnesses: Mira.');
     expect(client).toContain('Only PRESENT people may speak');
     expect(client).toContain('T3 Ask about the lamp');

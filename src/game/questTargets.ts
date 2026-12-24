@@ -177,6 +177,21 @@ export function actionMatchesObjective(step: QuestObjective, action: string): bo
   return named || (FIND_KINDS.has(intent.kind) && intent.label !== WAIT_INTENT_LABEL);
 }
 
+function defeatStageOpen(description: string): boolean {
+  return /\b(?:defeat|kill|slay|warden|boss)\b/i.test(description ?? '');
+}
+
+/** A Defeat stage ticks only when the engine recorded that foe's live-combat victory. A miss with no enemy does not. */
+function defeatRecorded(state: GameState, step: QuestObjective): boolean {
+  const kill = state.sceneFacts?.lastKill;
+  if (!kill?.name || kill.outcome !== 'victory') return false;
+  const named = `${step.description ?? ''} ${step.target?.name ?? ''} ${step.object ?? ''}`.toLowerCase();
+  const foe = kill.name.trim().toLowerCase();
+  if (!foe) return false;
+  if (named.includes(foe)) return true;
+  return foe.split(/\s+/).some((word) => word.length >= 4 && named.includes(word));
+}
+
 /** The engine's find / meet this turn: every active quest's open step whose target the player takes at its spot. */
 export function findQuestTargets(
   state: GameState,
@@ -199,6 +214,7 @@ export function findQuestTargets(
     const talk = isTalkAction(action);
     const objectives = steps.map((o, idx) => {
       if (o.completed || targetSpot(state, o) !== true || !actionMatchesObjective(o, action)) return o;
+      if (defeatStageOpen(o.description) && !defeatRecorded(state, o)) return o;
       if (stepActionOf(q, o, idx) !== null && idx !== current && !o.optional) return o;
       if (talk && o.target?.kind === 'person' && stepActionOf(q, o, idx) === 'other') return o;
       hit = true;

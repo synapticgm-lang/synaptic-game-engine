@@ -880,6 +880,8 @@ export function plainLineFactProblem(text: string, state: GameState, packet?: Co
   if (packet?.playerAction && npcHoldsPcQuote(text, packet.playerAction, state.character?.name)) {
     return 'the player\'s quoted words in an NPC\'s mouth';
   }
+  if (placeUsedAsPerson(text, placeNamesOf(state, packet))) return 'a place name used as a person or recipient';
+  if (aliasTagLeak(text)) return 'a bracketed alias tag leaked from the prompt';
   if (lineHasUnhandedCount(text, handed)) return 'a count the scene never handed';
   if (lineHasOutOfWorldThing(text, handed, offSettingWords(state))) return 'a thing this world has no word for';
   if (lineHasUnhandedOwnThing(text, handed, state.character?.name)) return 'a thing carried that the scene never handed';
@@ -934,6 +936,45 @@ export function npcReplacedPlayerActor(text: string, pcName: string): boolean {
 }
 
 /** Inventory display used as a person: "friend <item>" or "<item>'s neighbor". */
+/** A place name in a person slot: `<Place>'s palm`, `asked the <Place> to`, or the place acting. */
+export function placeUsedAsPerson(text: string, places: string[]): boolean {
+  const body = text ?? '';
+  for (const raw of places) {
+    const place = (raw ?? '').replace(/^(?:the|a|an)\s+/i, '').trim();
+    if (place.length < 3) continue;
+    const esc = place.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp(`\\b${esc}(?:'s|’s)\\s+(?:empty\\s+)?(?:palm|hand|hands|face|eyes|fingers|mouth)\\b`, 'i').test(body)) return true;
+    if (new RegExp(`\\basked\\s+(?:the\\s+)?${esc}\\s+to\\b`, 'i').test(body)) return true;
+    if (new RegExp(`\\b(?:the\\s+)?${esc}\\s+(?:said|asked|nodded|watched|held out|took|answered|replied)\\b`, 'i').test(body)) return true;
+  }
+  return false;
+}
+
+/** Prompt roster tags copied into story prose: `Kellan Hart [Kellan]`, `[Lisle]`, `Mira [q:mira:t3:0]`. */
+export function aliasTagLeak(text: string): boolean {
+  const body = text ?? '';
+  return /\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){0,4}\s+\[[A-Za-z][\w:'’-]*\]/.test(body)
+    || /\[[A-Z][a-z'’-]+\]/.test(body)
+    || /\[q:[^\]]+\]/i.test(body);
+}
+
+export function stripAliasTags(text: string): string {
+  return (text ?? '')
+    .replace(/\b([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){0,4})\s+\[[A-Za-z][\w:'’-]*\]/g, '$1')
+    .replace(/\s*\[(?:q:[^\]]+|[A-Z][a-z'’-]+)\]/gi, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
+export function placeNamesOf(state: GameState, packet?: CompletedEventPacket): string[] {
+  const refs = (packet?.refEnum ?? []).filter((r) => r.klass === 'place').map((r) => r.display);
+  return [...new Set([
+    state.currentLocation,
+    ...(state.places ?? []).map((p) => p.name),
+    ...refs,
+  ].filter((n): n is string => !!n && n.trim().length > 2).map((n) => n.trim()))];
+}
+
 export function itemUsedAsPerson(text: string, handed: string): boolean {
   const body = text ?? '';
   if (/\bfriend\s+[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){1,4}\b/.test(body) && /\b(?:sword|blade|tunic|draught|axe|bow|shield|staff)\b/i.test(body)) {
@@ -1036,7 +1077,10 @@ export function classifyTokenLine(
       return { ok: false, reason: 'wound-lock' };
     }
     if ((/weather:\s*(?!rain\b|storm\b|unknown\b)\w+/.test(facts) || /\bplace:\s*indoor\b|\bindoors\b/.test(facts)) && /\brain(?:ing|ed)?\b|\bdrizzle\b|\bdownpour\b/i.test(narr)) return { ok: false, reason: 'weather-lock' };
-    if (/\b([\w'’-]+(?:\s+[\w'’-]+){0,4})\s+\[\1\]/i.test(line.text ?? '')) return { ok: false, reason: 'echo-name' };
+    if (/\b([\w'’-]+(?:\s+[\w'’-]+){0,4})\s+\[\1\]/i.test(line.text ?? '') || aliasTagLeak(line.text ?? '')) return { ok: false, reason: 'echo-name' };
+    if (placeUsedAsPerson(line.text ?? '', enumRefs.filter((r) => r.klass === 'place').map((r) => r.display))) {
+      return { ok: false, reason: 'place-person' };
+    }
     if (/\b([A-Z][a-z'’-]+)\s+said,\s*["“]\1\b/.test(line.text ?? '')) return { ok: false, reason: 'self-address' };
     if (pcName && npcReplacedPlayerActor(line.text ?? '', pcName)) return { ok: false, reason: 'self-address' };
     if (itemUsedAsPerson(line.text ?? '', handedCounts ?? '')) return { ok: false, reason: 'item-person' };
