@@ -7,6 +7,27 @@
 const COVER_SLOT_EXACT =
   /^(place|name|look|kit|wear|where|origin|appearance|designation|folk|species)$/i;
 
+/** Stall goods and plural objects that prose sometimes capitalizes as if they were people. */
+const STALL_GOODS = new Set([
+  'purses', 'coins', 'stalls', 'goods', 'wares', 'boots', 'cloaks', 'lanterns', 'barrels',
+  'crates', 'sacks', 'bags', 'pouches', 'swords', 'knives', 'shields', 'tools', 'nails', 'hinges',
+]);
+const NOT_A_PLURAL_NOUN = /^(?:this|thus|plus|yes|his|its|always|perhaps)$/i;
+
+/**
+ * A common noun, stall good, or plural object is not a person name.
+ * Authored cast names stay names even when they end in -s.
+ */
+export function isCommonNounPersonName(name: string, authoredNames: readonly string[] = []): boolean {
+  const t = (name ?? '').replace(/^(?:the|a|an)\s+/i, '').replace(/\s+/g, ' ').trim();
+  if (!t || /\s/.test(t)) return false;
+  const low = t.toLowerCase();
+  const authored = authoredNames.some((n) => (n ?? '').trim().toLowerCase() === low || (n ?? '').toLowerCase().split(/\s+/).includes(low));
+  if (STALL_GOODS.has(low)) return !authored;
+  if (authored) return false;
+  return /^[A-Z][a-z]+s$/.test(t) && !/ss$/i.test(t) && !NOT_A_PLURAL_NOUN.test(t);
+}
+
 const UI_CHROME_EXACT =
   /^(blue panel|system panel|blue screen|panel|system|status|quest|bag|registration|registration incomplete|status window|system ping|system wallpaper|eye level|your palm|official|speaker)$/i;
 

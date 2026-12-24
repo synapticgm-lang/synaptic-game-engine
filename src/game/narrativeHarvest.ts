@@ -5,7 +5,7 @@ import type { LedgerRef, TokenUseRef } from './completedEventPacket';
 import { harvestCrowdIntoSceneFacts } from './crowdAuthority';
 import { harvestHookIntoSceneFacts } from './hookLock';
 import { looksLikeGeographyInvent, isLegalMapPlace } from './worldMapAuthority';
-import { isHubRoleCompoundToken, isNonPersonNameToken } from './chromeAuthority';
+import { isCommonNounPersonName, isHubRoleCompoundToken, isNonPersonNameToken } from './chromeAuthority';
 import { compileNounAllowlist, mentionAllowlistHas } from './completedEventPacket';
 import { canHarvestAsNamedPerson } from './entityRegistry';
 import { npcRecordNames, resolveNpcRecord } from './npcRecords';
@@ -286,6 +286,7 @@ export function harvestNarrativePeople(
     }
     // P0-3 Batch 02f: They / Child / hub-role compounds never enter present[] / CAST.
     if (isNonPersonNameToken(name) || isHubRoleCompoundToken(name)) continue;
+    if (isCommonNounPersonName(name, openingCastNames(state))) continue;
     
     // Skip if this string is actually a map settlement (already canonical)
     if (isLegalMapPlace(next, name) && looksLikeGeographyInvent(name)) continue;
@@ -300,7 +301,7 @@ export function harvestNarrativePeople(
   if (lastKill?.outcome === 'victory' && !state.activeEncounter) {
     presentList = presentList.filter((p) => !matchesLastKillName(p, lastKill));
   }
-  presentList = presentList.filter((p) => !isPlannerUiPersonToken(p) && !isNeverCastTitle(p, state));
+  presentList = presentList.filter((p) => !isPlannerUiPersonToken(p) && !isNeverCastTitle(p, state) && !isCommonNounPersonName(p, openingCastNames(state)));
   presentList = [...new Set(
     presentList.filter((p) => !isPc(p)).map(foldFirstName).filter((p): p is string => !!p)
   )];

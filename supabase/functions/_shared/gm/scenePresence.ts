@@ -4,7 +4,7 @@
  * opening-cast presence) bind to one module without a circular import.
  */
 import type { GameState } from './types.ts';
-import { isChromePersonToken, isCrowdFillerToken, isEmptyRoomPersonSlot } from './chromeAuthority.ts';
+import { isChromePersonToken, isCommonNounPersonName, isCrowdFillerToken, isEmptyRoomPersonSlot } from './chromeAuthority.ts';
 import { isNeverCastTitle } from './neverCast.ts';
 import { presentNpcRecords } from './npcRecords.ts';
 import { presentNpcNames } from './npcRelationships.ts';
@@ -118,6 +118,12 @@ export function peopleHere(state: GameState): string[] {
       || isEmptyRoomPersonSlot(name)
       || isNeverCastTitle(name, state)
       || isCatalogCastBlockedHere(state, name)
+      || isCommonNounPersonName(name, [
+        ...(state.npcMemories ?? []).map((m) => m.npcName),
+        ...openingEstablishment.openingCastNames(state),
+        ...(state.companions ?? []).map((c) => c.name),
+      ])
+      || /^(?:purses|coins|stalls|goods|wares|boots|cloaks|lanterns|barrels|crates|sacks|bags|pouches|swords|knives|shields|tools|nails|hinges)$/i.test(name.replace(/^(?:the|a|an)\s+/i, ''))
     ) {
       return;
     }

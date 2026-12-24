@@ -2293,6 +2293,7 @@ export function formatWriterFacingEvent(
       lines.push('The attack is on the page: show the blow landing, glancing or missing, and the foe answering it.');
     }
     lines.push('Plain speech: short concrete sentences a reader could say aloud. No abstract summary, no fragments.');
+    lines.push('Never write "the player" or "the game window" in the story. Name the player character, and keep the page inside the world.');
   }
   return lines.join('\n').trim();
 }

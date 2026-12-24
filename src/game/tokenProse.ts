@@ -881,6 +881,10 @@ export function plainLineFactProblem(text: string, state: GameState, packet?: Co
     return 'the player\'s quoted words in an NPC\'s mouth';
   }
   if (placeUsedAsPerson(text, placeNamesOf(state, packet))) return 'a place name used as a person or recipient';
+  if (commonNounUsedAsPerson(text, handedProperNames(state, packet))) return 'a common noun used as a person';
+  if (strayAtWordLeak(text)) return 'a stray @word leaked from the prompt';
+  if (doubledSurnameLeak(text)) return 'a doubled surname';
+  if (META_GAME_LEAK.test(text)) return 'an out-of-world meta phrase';
   if (aliasTagLeak(text)) return 'a bracketed alias tag leaked from the prompt';
   if (lineHasUnhandedCount(text, handed)) return 'a count the scene never handed';
   if (lineHasOutOfWorldThing(text, handed, offSettingWords(state))) return 'a thing this world has no word for';
@@ -965,6 +969,97 @@ export function stripAliasTags(text: string): string {
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
 }
+
+const STRAY_AT_WORD = /(?<!\w)@(?!t\d+\b)[A-Za-z][A-Za-z0-9_-]*\b/g;
+const DOUBLED_SURNAME = /\b([A-Z][a-z]+)\s+\1(['’]s)?\b/g;
+const PERSON_SUBJECT_VERB = '(?:tilted|stood|said|asked|watched|nodded|turned|looked|stepped|waited|smiled|answered|replied|spoke|walked|sat|leaned|their|his|her)';
+const ECHO_STOP = new Set(['the', 'a', 'an', 'and', 'or', 'but', 'to', 'of', 'in', 'on', 'at', 'for', 'with', 'her', 'his', 'their', 'past', 'toward', 'that', 'this']);
+
+/** Drop a leading @ on a non-token @word. `@tN` ledger tokens stay. */
+export function stripStrayAtWords(text: string): string {
+  return (text ?? '').replace(STRAY_AT_WORD, (tok) => tok.slice(1));
+}
+
+export function strayAtWordLeak(text: string): boolean {
+  STRAY_AT_WORD.lastIndex = 0;
+  return STRAY_AT_WORD.test(text ?? '');
+}
+
+/** `Oakley Oakley's` → `Oakley's`. */
+export function collapseDoubledSurname(text: string): string {
+  return (text ?? '').replace(DOUBLED_SURNAME, '$1$2');
+}
+
+export function doubledSurnameLeak(text: string): boolean {
+  DOUBLED_SURNAME.lastIndex = 0;
+  return DOUBLED_SURNAME.test(text ?? '');
+}
+
+/** A stall good or plural object used as a person subject: "Purses tilted their head". */
+export function commonNounUsedAsPerson(text: string, knownNames: readonly string[] = []): boolean {
+  const body = text ?? '';
+  const re = new RegExp(`\\b([A-Z][a-z]+)\\b(?=\\s+(?:${PERSON_SUBJECT_VERB})\\b)`, 'g');
+  for (const m of body.matchAll(re)) {
+    const word = m[1]!;
+    if (/^(?:purses|coins|stalls|goods|wares|boots|cloaks|lanterns|barrels|crates|sacks|bags|pouches|swords|knives|shields|tools|nails|hinges)$/i.test(word)) return true;
+    if (knownNames.some((n) => n.toLowerCase() === word.toLowerCase() || n.toLowerCase().split(/\s+/).includes(word.toLowerCase()))) continue;
+    if (/s$/i.test(word) && !/ss$/i.test(word) && !/^(?:This|Thus|Plus|Yes)$/i.test(word)) return true;
+  }
+  return false;
+}
+
+function echoWords(sentence: string): string[] {
+  return (sentence.toLowerCase().match(/[a-z0-9']+/g) ?? []).filter((w) => w.length > 2 && !ECHO_STOP.has(w));
+}
+
+function endingClause(sentence: string): string {
+  return (sentence.toLowerCase().replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(Boolean).slice(-4).join(' '));
+}
+
+function sentencesEcho(a: string, b: string): boolean {
+  const left = echoWords(a);
+  const right = echoWords(b);
+  if (left.length >= 4 && right.length >= 4) {
+    const bag = new Set(left);
+    const shared = right.filter((w) => bag.has(w)).length;
+    if (shared / Math.max(left.length, right.length) > 0.65) return true;
+  }
+  const endA = endingClause(a);
+  const endB = endingClause(b);
+  if (endA.split(' ').filter(Boolean).length >= 4 && endA === endB) return true;
+  // A quote's closing clause reprinted as the next sentence: "That's the whole list."
+  const tail = endingClause(a.replace(/["“”]/g, ' '));
+  const next = endingClause(b);
+  return tail.split(' ').filter(Boolean).length >= 4 && (next === tail || b.toLowerCase().includes(tail));
+}
+
+/** Adjacent sentences that reprint the same beat. */
+export function adjacentSentenceEcho(prose: string): boolean {
+  const sentences = splitProseSentences(prose);
+  for (let i = 1; i < sentences.length; i++) {
+    if (sentencesEcho(sentences[i - 1]!, sentences[i]!)) return true;
+    if (i >= 2 && sentencesEcho(sentences[i - 2]!, sentences[i]!)) return true;
+  }
+  return false;
+}
+
+/** Drop the later sentence of an adjacent echo. Keeps the first telling. */
+export function dedupeAdjacentSentenceEcho(prose: string): string {
+  const sentences = splitProseSentences(prose);
+  if (sentences.length < 2) return prose;
+  const kept: string[] = [];
+  for (const sentence of sentences) {
+    const prev = kept[kept.length - 1];
+    const before = kept[kept.length - 2];
+    if (prev && sentencesEcho(prev, sentence)) continue;
+    if (before && sentencesEcho(before, sentence)) continue;
+    kept.push(sentence);
+  }
+  return kept.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+export const META_GAME_LEAK =
+  /\bthe\s+(?:game\s+(?:window|screen|ui|interface|menu|log|showed|displayed|prompt)|player)\b/i;
 
 export function placeNamesOf(state: GameState, packet?: CompletedEventPacket): string[] {
   const refs = (packet?.refEnum ?? []).filter((r) => r.klass === 'place').map((r) => r.display);

@@ -16,7 +16,7 @@ import {
   verbFromActionId,
   type LedgerRef,
 } from './completedEventPacket';
-import { acceptTokenOrLedgerStory, alreadySaidLines, aliasTagLeak, extractJsonObjects, isCompleteStoryPage, npcReplacedPlayerActor, placeNamesOf, placeUsedAsPerson, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, stripAliasTags, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
+import { acceptTokenOrLedgerStory, adjacentSentenceEcho, alreadySaidLines, aliasTagLeak, collapseDoubledSurname, commonNounUsedAsPerson, dedupeAdjacentSentenceEcho, extractJsonObjects, isCompleteStoryPage, META_GAME_LEAK, npcReplacedPlayerActor, placeNamesOf, placeUsedAsPerson, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, stripAliasTags, stripStrayAtWords, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
 import { readWireBeat } from './tokenBeatSchema';
 import { mintQuoteId } from './sceneBlock';
 import { polishMentions } from './mentionVariety';
@@ -306,6 +306,13 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   if (isTalkTurn(check.playerInput, check.intent) && here.length) {
     if (!quotedNow) out.push('Someone must answer the player in quoted speech.');
     if (storySentences(text) < 2) out.push('Too thin: the page needs more than one sentence.');
+    const addressed = addressedTalkName(check.playerInput, here);
+    if (addressed && quotedNow && !addressedSpeakerQuoted(text, addressed)) {
+      out.push(`Someone must answer the player in quoted speech. ${addressed} is the addressed speaker.`);
+    }
+  }
+  if (isTalkTurn(check.playerInput, check.intent) && SILENCE_BESIDE_QUOTE.test(narrated)) {
+    out.push('Silent refusal contradicts the quoted answer. Rewrite the talk beat so the addressed person speaks.');
   }
   const pc = (check.state.character?.name ?? '').trim();
   if (pc && npcReplacedPlayerActor(text, pc)) {
@@ -321,6 +328,21 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   }
   if (placeUsedAsPerson(text, placeNamesOf(check.state))) {
     out.push('Place lock: a place name cannot fill a person or recipient slot.');
+  }
+  if (commonNounUsedAsPerson(text, [pc, ...here, ...(check.state.npcMemories ?? []).map((m) => m.npcName)].filter(Boolean))) {
+    out.push('Person lock: a common noun cannot stand as a person.');
+  }
+  if (/(?<!\w)@(?!t\d+\b)[A-Za-z][A-Za-z0-9_-]*\b/.test(text)) {
+    out.push('Token leak: a stray @word cannot stand in the story.');
+  }
+  if (/\b([A-Z][a-z]+)\s+\1(?:['’]s)?\b/.test(text)) {
+    out.push('Name echo: a doubled surname cannot stand in the story.');
+  }
+  if (adjacentSentenceEcho(text)) {
+    out.push('Repeat echo: the same sentence or closing clause cannot be told twice.');
+  }
+  if (META_GAME_LEAK.test(text)) {
+    out.push('Meta lock: the story cannot name the player or the game window.');
   }
   if (aliasTagLeak(text)) {
     out.push('Alias lock: a bracketed prompt tag cannot appear in the story.');
@@ -692,7 +714,12 @@ export async function runWriterTurnWithFightRetry(opts: {
       || p.startsWith('Actor lock:')
       || p.startsWith('Item lock:')
       || p.startsWith('Malformed fragment:')
-      || p.startsWith('All-caps gibberish:');
+      || p.startsWith('All-caps gibberish:')
+      || p.startsWith('Person lock:')
+      || p.startsWith('Token leak:')
+      || p.startsWith('Name echo:')
+      || p.startsWith('Repeat echo:')
+      || p.startsWith('Meta lock:');
   };
   const blocking: string[] = [];
   for (let i = 0; i < done.remaining.length; i++) {
@@ -707,7 +734,12 @@ export async function runWriterTurnWithFightRetry(opts: {
       || p.startsWith('Actor lock:')
       || p.startsWith('Item lock:')
       || p.startsWith('Malformed fragment:')
-      || p.startsWith('All-caps gibberish:')) blocking.push(p);
+      || p.startsWith('All-caps gibberish:')
+      || p.startsWith('Person lock:')
+      || p.startsWith('Token leak:')
+      || p.startsWith('Name echo:')
+      || p.startsWith('Repeat echo:')
+      || p.startsWith('Meta lock:')) blocking.push(p);
   }
   if (!blocking.length) return done;
   // T10RC2 — absence already on the fact: keep a usable empty-room beat for soft answer-family alone.
@@ -802,7 +834,7 @@ export function sealPostWriterProse(
   // T10RC8 — after every append/repair/warden seal: drop unseated speaker attribution.
   // OPEN7B — strip act-echo openings on the sealed page too.
   // OPEN8 — crowd/role Talk answer seal on the sealed page.
-  const seated = dropUnseatedSpeakerLines(state, stripAliasTags(prose));
+  const seated = dropUnseatedSpeakerLines(state, dedupeAdjacentSentenceEcho(collapseDoubledSurname(stripStrayAtWords(stripAliasTags(prose)))));
   const answered = ensureCrowdOrRoleTalkAnswered(
     dropInventedPcSpeechOnNonTalk(
       dropPlayerActEchoOpening(seated, playerInput),
@@ -862,7 +894,7 @@ function answerersHere(check: DraftCheck, packet: CompletedEventPacket): string[
   }
   return out;
 }
-const SILENCE_BESIDE_QUOTE = /\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b|\bdid not answer\b|\bdid not (?:say a (?:single )?word|speak|answer)\b|\bdidn't (?:say a (?:single )?word|speak|answer)\b|\b(?:his|her|their)\s+mouth\s+stayed\s+(?:closed|shut)\b|\b(?:his|her|their)\s+lips\s+stayed\s+(?:pressed|shut|closed)\b/i;
+const SILENCE_BESIDE_QUOTE = /\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b|\bdid not answer\b|\bdid not (?:say a (?:single )?word|speak|answer)\b|\bdidn't (?:say a (?:single )?word|speak|answer)\b|\b(?:his|her|their)\s+mouth\s+stayed\s+(?:closed|shut)\b|\b(?:his|her|their)\s+lips\s+stayed\s+(?:pressed|shut|closed)\b|\bthe answer did not come\b|\bno answer came\b|\bnever answered\b|\bsaid what was plainly unsaid\b/i;
 const hasQuote = (prose: string) => /["“][^"“”]{3,}["”]/.test(prose);
 
 /** Drop silence sentences that sit beside a quote. Empty when the page would lose the quote. */
@@ -926,6 +958,27 @@ function oneOfGroup(plural: string): string | null {
   if (/ves$/.test(w)) return w.replace(/ves$/, 'f');
   if (/(?:ch|sh|x|z)es$/.test(w)) return w.replace(/es$/, '');
   return w.replace(/s$/, '');
+}
+/** `Talk to Dara` / `Ask Dara what they want` names the person who must speak. */
+function addressedTalkName(playerInput: string, here: string[]): string {
+  const named = (playerInput ?? '').replace(/\s+/g, ' ').trim().match(/^(?:talk to|ask)\s+(.+?)(?:\s+what\b|\s+about\b|[?.!]|$)/i)?.[1]?.trim() ?? '';
+  if (!named) return '';
+  return here.find((p) => p.toLowerCase() === named.toLowerCase() || p.toLowerCase().startsWith(`${named.toLowerCase()} `) || named.toLowerCase().startsWith(`${p.toLowerCase()} `)) ?? '';
+}
+/** The addressed person is named beside a quoted line. A bystander quote does not count. */
+function addressedSpeakerQuoted(prose: string, name: string): boolean {
+  const sentences = splitProseSentences(prose);
+  const unquoted = (s: string | undefined) => (s ?? '').replace(/["“][^"“”]*["”]/g, ' ');
+  return sentences.some((s, i) => {
+    if (!hasQuote(s)) return false;
+    // A named speaker on the quote sentence owns the line. A bystander name there is not the addressee.
+    if (speakerHere(unquoted(s), hereNames(prose, name))) return speakerHere(unquoted(s), [name]);
+    return speakerHere(`${unquoted(sentences[i - 1])} ${unquoted(s)}`, [name]);
+  });
+}
+function hereNames(prose: string, addressed: string): string[] {
+  const found = (prose.match(/\b[A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+)?\b/g) ?? []);
+  return [...new Set([addressed, ...found])];
 }
 /** Outside-quote words name someone here (full display, given name, or one of a held group). */
 function speakerHere(bare: string, here: string[]): boolean {
@@ -1487,6 +1540,9 @@ export function normalizeCommittedProse(
     /\b((?:[Tt]he|[Aa]n?)\s+)([a-z][\w'-]+)\s+of\s+(?:the\s+)?\2\b/g,
     '$1$2',
   );
+  next = stripStrayAtWords(next);
+  next = collapseDoubledSurname(next);
+  next = dedupeAdjacentSentenceEcho(next);
   return polishMentions(next, refs, check.state);
 }
 /** Drop already-told sentences (keep ≥2) and name full labels once. */
