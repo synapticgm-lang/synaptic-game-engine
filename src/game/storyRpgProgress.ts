@@ -39,6 +39,7 @@ import { RPG_ENDING_CHIP } from './rpgEndings';
 import { isPlayInputLocked } from './playPhase';
 import type { BibleId } from './pyoaTypes';
 import { applyQuestRouteOutcome, openRouteView, placeIdForStep } from './questRoutes';
+import { questStepNeedsDeed } from './questDeed';
 
 export type StoryRpgTurn = {
   state: GameState;
@@ -323,6 +324,9 @@ export function applyStoryRpgTurn(state: GameState, playerInput: string, opts: {
   const contact = contactFromInput(next, action);
   if (contact) {
     const open = openMainStep(next)!;
+    if (questStepNeedsDeed(open.step.description)) {
+      return { state: next, receipts };
+    }
     const ticked = tickNextStep(next.quests ?? [], open.quest.id)!;
     const r = shiftStoredRelationship(next.arcDirector?.npcRelationships, contact, { trust: CONTACT_FAVOUR_TRUST, familiarity: 1 }, next.turn ?? 0, 'favor');
     next = { ...next, quests: ticked.quests, arcDirector: { ...(next.arcDirector ?? {}), npcRelationships: r.list } } as GameState;

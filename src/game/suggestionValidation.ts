@@ -20,7 +20,7 @@ const NAMED_THREAT_CLAIM =
 // the object is not deixis, not a scene prop, and not a generic scene/body noun — see collectUnsupportedClaims.
 // q75r3: restore `with` after q75r cut; attributive "book with the palace seal" skips via scene-grounded head NP.
 const ITEM_USE_CLAIM =
-  /\b(?:(?:use|equip|give|hand\s+over|offer|throw|lob|toss|drink|eat|wield|draw|deploy|detonate|load|pull\s+out|unsheathe|brandish)\s+(?:(?:a|an|the|my|your)\s+)?|fire\s+(?:a|an|the|my|your)\s+|with\s+(?:a|an|the|my|your)\s+)([a-z][\w'\-]+(?:\s+[a-z][\w'\-]+){0,3})/i;
+  /\b(?:(?:use|equip|give|hand\s+over|throw|lob|toss|drink|eat|wield|draw|deploy|detonate|load|pull\s+out|unsheathe|brandish)\s+(?:(?:a|an|the|my|your)\s+)?|offer\s+(?:(?:a|an|the|my|your)\s+)|fire\s+(?:a|an|the|my|your)\s+|with\s+(?:a|an|the|my|your)\s+)([a-z][\w'\-]+(?:\s+[a-z][\w'\-]+){0,3})/i;
 
 /** Pronoun / deixis object of use/toss/with — not an inventory name (same family as findUngroundedNamedClaims). */
 const DEIXIS_OBJECT = new Set(['it', 'them', 'him', 'her', 'this', 'that', 'those', 'these']);
@@ -229,6 +229,10 @@ function collectUnsupportedClaims(input: string, state: GameState, patterns: Reg
       const claimed = boundItemObjectPhrase((m[1] ?? '').trim(), state);
       const key = normalize(claimed);
       if (!claimed || NON_ITEM_TOKENS.has(key) || GENERIC_SCENE_ROLES.has(key)) continue;
+      // "offer to work" / "offer Hale Jessop a deal" is speech, not a bag item.
+      if (/^to\b/.test(key) || /^(?:a |an |the )?(?:fair )?deal\b/.test(key)) continue;
+      const people = personCatalog(state);
+      if (people.some((n) => n === key || key.includes(n) || n.includes(key))) continue;
       // Pronoun / deixis ("toss it up") is not an inventory name.
       if (isDeixisObjectClaim(claimed)) continue;
       // Thing lying in the scene (cobble on the road) is scenery, not a bag claim.
@@ -241,6 +245,8 @@ function collectUnsupportedClaims(input: string, state: GameState, patterns: Reg
       if (isWithInstrument) {
         // Body / worn / generic scene noun as instrument ("with my boot") is not a bag USE/EQUIP/GIVE.
         if (isGenericSceneNounClaim(claimed)) continue;
+        // A topic or place after "with the …" is not a carried tool. "with my crowbar" stays a bag claim.
+        if (!/\b(?:my|your)\s+/i.test(matched) && !inventoryHasItem(state, claimed) && !new RegExp(NAMED_WEAPON.source, 'i').test(claimed)) continue;
         // T10O — compound instrument headed by a scene/body noun ("with my boot heel") stays scenery.
         const head = key.split(/\s+/)[0] ?? '';
         if (head && isGenericSceneNounClaim(head)) continue;

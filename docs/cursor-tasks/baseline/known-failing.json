@@ -180,13 +180,6 @@
         "owner":  "state/packet / useGame Fate"
     },
     {
-        "id":  "src/game/playtest08bStitchGate.test.ts \u003e 08b — authored stitch slots \u003e inspect during a fight yields no canned",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "writer prompt / stitch gate"
-    },
-    {
         "id":  "src/game/playtest08dSilentEngine.test.ts \u003e 08d — Silent Engine \u003e composeFreeMudTurn never emits flavor under",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",
@@ -194,31 +187,7 @@
         "owner":  "writer prompt / silent engine"
     },
     {
-        "id":  "src/game/playtest10cLoiterStitch.test.ts \u003e playtest10c — loiter stitch + writer strip \u003e first look is tier 1;",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "openingStitch / loiter",
-        "kindNote":  "H5: stitch still on main; pin may later become (b) when stitch is deleted"
-    },
-    {
-        "id":  "src/game/playtest10cLoiterStitch.test.ts \u003e playtest10c — loiter stitch + writer strip \u003e same-room inspect ×2",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "openingStitch / loiter",
-        "kindNote":  "H5: stitch still on main; pin may later become (b) when stitch is deleted"
-    },
-    {
         "id":  "src/game/playtest10cLoiterStitch.test.ts \u003e playtest10c — loiter stitch + writer strip \u003e second look uses ledger",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "openingStitch / loiter",
-        "kindNote":  "H5: stitch still on main; pin may later become (b) when stitch is deleted"
-    },
-    {
-        "id":  "src/game/playtest10cLoiterStitch.test.ts \u003e playtest10c — loiter stitch + writer strip \u003e travel / talk / HERE",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",
         "kind":  "a",

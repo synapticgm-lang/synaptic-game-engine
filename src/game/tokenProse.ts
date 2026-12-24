@@ -972,12 +972,22 @@ export function classifyTokenLine(
   if (handedCounts != null && line.fn !== 'speech' && lineHasWrongTimeOfDay(line.text, handedCounts)) {
     return { ok: false, reason: 'time' };
   }
+  if (line.fn === 'speech' && /check failed/.test((handedCounts ?? '').toLowerCase()) && /\b(?:i'll take|i will take|fine,? i|agreed|deal|accept)\b/i.test(line.spoken ?? line.text ?? '')) {
+    return { ok: false, reason: 'check-fail' };
+  }
   if (line.fn !== 'speech') {
     const narr = (line.text ?? '').replace(/["“][^"”]*["”]/g, ' ');
     if (/\b(?:walks|looks|stands|waits|turns|keeps|squints)\b/.test(narr)) return { ok: false, reason: 'tense' };
     const facts = (handedCounts ?? '').toLowerCase();
     if (/check failed/.test(facts) && /\b(?:caught|noticed|read|saw)\b/.test(narr) && /\b(?:squint|pocket|hand)\b/.test(narr)) {
       return { ok: false, reason: 'check-fail' };
+    }
+    if (/\b(?:is|are|stays|stay)\b/.test(narr)) return { ok: false, reason: 'tense' };
+    if (/consumed:/.test(facts)) {
+      const consumed = facts.match(/consumed:\s*([^\n.]+)/)?.[1]?.trim() ?? '';
+      if (consumed && !narr.includes(consumed) && /\b(?:drank|ate|used|pulled)\b/.test(narr)) {
+        return { ok: false, reason: 'consumed-item' };
+      }
     }
     if (/unhurt|hp \d+\/\d+/.test(facts) && /\b(?:cuts?|wounds?)\b/.test(narr) && /\bstill\b/.test(narr)) {
       return { ok: false, reason: 'wound-lock' };

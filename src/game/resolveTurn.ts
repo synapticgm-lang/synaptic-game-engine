@@ -477,6 +477,7 @@ import {
 } from './qualityGovernance';
 import {
   applyQuestAddProposals,
+  playerFacingQuestNotes,
   ensureQuestFloor,
 } from './questGenerator';
 import {
@@ -2567,7 +2568,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       const questAddGate = applyQuestAddProposals(warden.events, liveCurrent, writerProposals);
       liveCurrent = questAddGate.state;
       if (questAddGate.notes.length) {
-        pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...questAddGate.notes];
+        pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...playerFacingQuestNotes(questAddGate.notes)];
       }
       const events = questAddGate.events;
       const words = writerWordsGuard(
@@ -3856,7 +3857,6 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         }
         const xpVoice = xpGainVoiceAside(workingState, gained);
         workingState = xpVoice.state;
-        if (xpVoice.line) mergedSystemLog = [...mergedSystemLog, xpVoice.line];
         const granted = grantLevelSkills({ ...workingState, character: baseChar }, liveCurrent.character?.level ?? 1);
         Object.assign(baseChar, granted.state.character);
         if (granted.receipts.length) mergedSystemLog = [...mergedSystemLog, ...granted.receipts];

@@ -1163,7 +1163,6 @@ export function runArcDirectorBeforeGm(
     if (applied.xp <= 0 && (contract.kind === 'quest_stage' || contract.kind === 'leverage')) {
       const voice = pickStatusVoiceLine(working, 'hub_change');
       if (voice) {
-        systemReceipts.push(`Voice: ${voice.line}`);
         working = markVoiceUsed(working, voice.trigger);
       }
     }

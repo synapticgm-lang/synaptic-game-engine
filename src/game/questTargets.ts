@@ -21,6 +21,9 @@ import { parsePlayerIntent, WAIT_INTENT_LABEL, type IntentKind } from './intentP
 import { generatedStepAction } from './questGenerator';
 import { questBlueprint } from '../data/quests/questLibrary';
 import { QUEST_STRATEGIES } from './writerContract';
+import { questStepNeedsDeed } from './questDeed';
+
+export { questStepNeedsDeed };
 
 /**
  * The action a step is taken by, when the step has one recorded.
@@ -49,6 +52,20 @@ const words = (s: string) => ` ${chipKey(s).replace(/[^a-z0-9' ]+/g, ' ')} `;
 
 /** Intent classes that find or inspect a placed thing (search / look / examine / investigate). */
 const FIND_KINDS: ReadonlySet<IntentKind> = new Set(['search', 'observe']);
+
+function deedActionMatches(description: string, action: string): boolean {
+  const text = `${description} ${action}`.toLowerCase();
+  if (/\b(?:defeat|kill|slay|warden|boss)\b/i.test(description)) {
+    return /\b(?:attack|fight|defeat|strike|kill|slay)\b/i.test(action);
+  }
+  if (/\b(?:exit|register)\b/i.test(description)) {
+    return /\b(?:exit|leave|register|travel|go to|walk to)\b/i.test(action);
+  }
+  if (/\b(?:switch|swap|goblet|distract)\b/i.test(description)) {
+    return /\b(?:switch|swap|distract|goblet)\b/i.test(action);
+  }
+  return /\b(?:defeat|exit|switch|swap)\b/i.test(text);
+}
 /** Intent classes that meet a person. */
 const MEET_KINDS: ReadonlySet<IntentKind> = new Set(['talk']);
 
@@ -155,6 +172,8 @@ export function actionMatchesObjective(step: QuestObjective, action: string): bo
   if (MEET_KINDS.has(intent.kind)) return false;
   const genericSearch = /^search(?: the area)?$/i.test((action ?? '').trim());
   if (genericSearch) return false;
+  if (questStepNeedsDeed(step.description)) return deedActionMatches(step.description, action);
+  if (/^(?:look inward|read the system(?: trail)?)$/i.test((action ?? '').trim())) return false;
   return named || (FIND_KINDS.has(intent.kind) && intent.label !== WAIT_INTENT_LABEL);
 }
 

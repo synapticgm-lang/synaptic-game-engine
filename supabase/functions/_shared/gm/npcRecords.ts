@@ -150,6 +150,7 @@ export function presentNpcRecords(state: GameState): NpcMemory[] {
   const seen = new Set<string>();
   const push = (m: NpcMemory) => {
     if (seen.has(m.npcId)) return;
+    if (/\bwitness who knows the lead\b/i.test(m.npcName ?? '')) return;
     seen.add(m.npcId);
     out.push(m);
   };

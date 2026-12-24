@@ -150,8 +150,12 @@ export function extractSceneFacts(narrative: string, prev?: SceneFacts, turn = 0
   else if (TIME_NIGHT.test(text)) timeOfDay = 'night';
 
   let weather: SceneFacts['weather'] = prev?.weather ?? 'unknown';
+  const cleared = /\b(?:rain|storm|drizzle) (?:had |has )?stopped\b|\bskies cleared\b|\brain stopped\b/i.test(text);
   // Locked opening / engine weather is not rewritten by later prose (dust after rain, dry wall after mud).
-  if (!prev?.physicalLocked) {
+  // A committed clear is a weather change and stays locked as the new fact.
+  if (prev?.physicalLocked && cleared) {
+    weather = /\b(?:overcast|cloud)/i.test(text) ? 'cloudy' : 'clear';
+  } else if (!prev?.physicalLocked) {
     if (WEATHER_STORM.test(text)) weather = 'storm';
     else if (WEATHER_RAIN.test(text)) weather = 'rain';
     else if (WEATHER_SNOW.test(text)) weather = 'snow';
@@ -232,7 +236,9 @@ export function mergeSceneFacts(prev: SceneFacts | undefined, next: SceneFacts):
     lastBeat: next.lastBeat || prev.lastBeat,
     updatedTurn: next.updatedTurn,
     timeOfDay: next.timeOfDay !== 'unknown' ? next.timeOfDay : prev.timeOfDay,
-    weather: next.weather !== 'unknown' ? next.weather : prev.weather,
+    weather: prev.physicalLocked && prev.weather && prev.weather !== 'unknown' && next.weather === 'rain' && prev.weather !== 'rain'
+      ? prev.weather
+      : next.weather !== 'unknown' ? next.weather : prev.weather,
     indoor: next.indoor !== undefined ? next.indoor : prev.indoor,
     tension: next.tension !== 'unknown' ? next.tension : prev.tension,
     searchedEmpty: Array.from(new Set([...asList(prev.searchedEmpty), ...asList(next.searchedEmpty)])),

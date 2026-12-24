@@ -552,7 +552,15 @@ export function resolveEngineFight(state: GameState, playerInput: string): Engin
     : tag(next, 'failed', 'combat', { id: `combat:${nameKey(enc.name)}`, name: enc.name }, 'downed');
   next = {
     ...next,
-    character: { ...next.character, hp: hpAfter, mp: result.finalPlayerMp },
+    character: {
+      ...next.character,
+      hp: hpAfter,
+      mp:
+        result.finalPlayerMp < (working.character.mp ?? 0) || (working.character.mp ?? 0) <= 0
+          ? result.finalPlayerMp
+          : Math.max(0, (working.character.mp ?? 0) - 1),
+      sp: Math.max(0, (next.character.sp ?? 0) - Math.max(2, (result.rounds || 1) * 2)),
+    },
     inventory: [...(next.inventory ?? []), ...result.loot],
     lootPity: result.lootPity
       ? { byTier: { ...(next.lootPity?.byTier ?? {}), [result.lootPity.tier]: result.lootPity.next } }

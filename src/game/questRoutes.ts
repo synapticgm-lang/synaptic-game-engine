@@ -17,6 +17,7 @@ import { mentionsName, peopleHere } from './scenePresence';
 import { isSearchTargetEmpty, normalizeSearchTarget } from './searchContinuity';
 import { storyChipTargetsAreReal } from './completedEventPacket';
 import { systemStatusChip } from './systemHousing';
+import { questStepNeedsDeed } from './questDeed';
 
 const PERSON: ReadonlySet<QuestRouteKind> = new Set(['person', 'contact', 'standing']);
 const PLACE_OBJ: ReadonlySet<QuestRouteKind> = new Set(['place', 'object']);
@@ -293,8 +294,13 @@ export function openRouteView(state: GameState, actionLabel?: string): OpenRoute
     const r = routes[i]!;
     // T10AA — a failed lead is spent; re-offering it loops Ask/Press/Call with no outcome.
     if (r.revealed || r.failed) continue;
-    const label = (r.label ?? '').trim();
+    let label = (r.label ?? '').trim();
     if (!label) continue;
+    if (r.kind === 'person') {
+      const bound = presentPersonForRoute(state, r);
+      if (bound && /witness who knows the lead/i.test(label)) label = `Ask ${bound.name} about the lead`;
+      else if (!bound && /witness who knows the lead/i.test(label)) continue;
+    }
     leads.push(label);
     const actionId = `quest-route:${quest.id}:${step.id}:${r.id}`;
     rows.push({ label, actionId, entityId: r.entityId || actionId });
@@ -539,7 +545,9 @@ export function applyQuestRouteOutcome(
   }
 
   routes[idx] = { ...route, revealed: true, failed: false };
-  objectives[open.idx] = { ...open.step, routes, completed: true };
+  // A lead can be learned without doing a combat, exit, or physical deed.
+  const deedOpen = questStepNeedsDeed(open.step.description);
+  objectives[open.idx] = { ...open.step, routes, completed: deedOpen ? open.step.completed : true };
   let done = true;
   for (let i = 0; i < objectives.length; i++) {
     if (!objectives[i]!.completed) {
@@ -555,7 +563,9 @@ export function applyQuestRouteOutcome(
   const next = { ...state, quests } as GameState;
   return {
     state: next,
-    receipts: [`Quest stage: ${open.quest.name} — ${open.step.description} (via ${route.label})`],
+    receipts: deedOpen
+      ? [`Lead: ${open.quest.name} — ${route.label}`]
+      : [`Quest stage: ${open.quest.name} — ${open.step.description} (via ${route.label})`],
     facts: openRouteView(next)?.facts ?? [],
   };
 }

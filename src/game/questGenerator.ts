@@ -532,6 +532,11 @@ function acceptSideProposal(
   return { ok: false, state, note: decision.detail };
 }
 
+/** Player STATUS never shows generator reject internals. */
+export function playerFacingQuestNotes(notes: string[]): string[] {
+  return notes.filter((n) => !/^techLevel\b/i.test(n) && !/^Voice:/i.test(n) && n !== 'XP. Nice.');
+}
+
 /**
  * Writer proposals (contract field) and leftover quest-add events feed the same accept path.
  * Side jobs only — never binds or creates a main quest.

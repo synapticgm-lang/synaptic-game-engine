@@ -226,6 +226,10 @@ export interface CompletedEventPacket {
   resources?: { hp: number; maxHp: number; mp?: number; maxMp?: number; sp?: number; maxSp?: number };
   /** This turn's check, when one resolved. */
   lastCheck?: { label: string; outcome: string };
+  /** Lifeline recovery after a lost fight. The writer must narrate the defeat. */
+  lifelineFact?: string;
+  /** Item spent this turn. The writer names this item, not another carried thing. */
+  consumedItem?: string;
   /** q72 — one fixed SCENE block (PRESENT/CREATURES/ITEMS/EXITS/SAID/RECENT[/HERE SO FAR]). */
   sceneBlock?: string;
   /** q72 — REF <id> records only for ids referenced this turn (cap 3). */
@@ -584,6 +588,9 @@ export function resolveActionIdFromState(state: GameState, input: string): strin
   const low = t.toLowerCase();
   const byLabel = chips.find((c) => (c.label ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low);
   if (byLabel?.actionId) return byLabel.actionId;
+  // Repair-hold recovery buttons are engine actions even when they are not on the offered pad.
+  if (low === 'look around' || low === 'look about') return 'INTENT_LOOK_AROUND';
+  if (low === 'check what you carry') return 'INTENT_INSPECT';
   // Brief 47 — origin / Quick start after the chip pad was cleared still maps to the committed origin id.
   const origin = (state.character?.origin ?? '').trim();
   if (origin && (low === 'quick start' || /^origin:/i.test(t))) {
@@ -1585,6 +1592,13 @@ export function collapseLoiterWriterBeats(packet: CompletedEventPacket): string[
   const focus = packet.focusNoun ? `; focus ${packet.focusNoun}` : '; no new props';
   return [`(HERE unchanged; ${kind} ×${n}${focus})`];
 }
+function consumedItemThisTurn(prior: GameState | undefined, state: GameState): string | undefined {
+  if (!prior) return undefined;
+  const after = new Map((state.inventory ?? []).map((it) => [it.id, it.quantity ?? 1]));
+  const spent = (prior.inventory ?? []).find((it) => (after.get(it.id) ?? 0) < (it.quantity ?? 1));
+  return spent?.name?.trim() || undefined;
+}
+
 export function buildCompletedEventPacket(
   state: GameState,
   playerInput?: string,
@@ -1616,7 +1630,7 @@ export function buildCompletedEventPacket(
     : 'blocked';
   const witnesses = presentNpcRecords(state)
     .map((r) => r.npcName)
-    .filter((n) => !matchesLastKillName(n, kill));
+    .filter((n) => !matchesLastKillName(n, kill) && !/\bwitness who knows the lead\b/i.test(n));
   const allowExtras: string[] = [];
   if (target && !isIntentRemainderNoun(target)) allowExtras.push(target);
   const hallTalk = (verb === 'spoke' || isHallTalkPlayerLine(action)) && beforeFirstMove(state);
@@ -1721,6 +1735,8 @@ export function buildCompletedEventPacket(
     ...(state.lastCheckResult
       ? { lastCheck: { label: state.lastCheckResult.label ?? 'Check', outcome: state.lastCheckResult.outcome } }
       : {}),
+    ...(state.lifelineFact ? { lifelineFact: state.lifelineFact } : {}),
+    ...(consumedItemThisTurn(extras?.priorState, state) ? { consumedItem: consumedItemThisTurn(extras?.priorState, state) } : {}),
     // A check chip's failure cost is menu text, not what the player did.
     playerAction: meetingMoveBase(action) || '(opening)',
     talkTopic: hallTalkTopic(action) ?? undefined,
@@ -2134,7 +2150,13 @@ export function formatWriterFacingEvent(
     }
   }
   if (packet.lastCheck && packet.lastCheck.outcome === 'failure') {
-    lines.push(`CHECK FAILED: ${packet.lastCheck.label}. Narrate the failed read or search. A successful Insight or find is not on the record.`);
+    lines.push(`CHECK FAILED: ${packet.lastCheck.label}. Narrate the failed read, search, or social check. A successful Insight, find, agreement, or acceptance is not on the record.`);
+  }
+  if (packet.lifelineFact) {
+    lines.push(`LIFELINE: the fight was lost. ${packet.lifelineFact} Narrate the defeat and the wake. A quiet walk with no fight is not on the record.`);
+  }
+  if (packet.consumedItem) {
+    lines.push(`CONSUMED: ${packet.consumedItem}. Name that item as the thing used. A different carried item is not on the record.`);
   }
   if (packet.cardWant) lines.push(`What they want (their own reason; the answer says it in their words): ${packet.cardWant}`);
   if (packet.cardOffer) lines.push(`What they offer (still open; the player has not taken it): ${packet.cardOffer}`);

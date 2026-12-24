@@ -1400,6 +1400,8 @@ function classifyStepAction(clause: string): IntentStepAction {
     return 'take';
   }
   if (/\btake\s+stock\b/i.test(clause)) return 'inspect';
+  // Asking to be taken on for work is talk. A living person is not a loot target.
+  if (/\b(?:apprentice|apprenticeship|hire me|work for|take me on)\b/i.test(clause)) return 'talk';
   if (/\btake\b|\bpick\s+up\b|\bgrab\b/i.test(clause)) return 'take';
   if (/\bparley\b|\btalk\s+(?:it|them)\s+down\b|\bnegotiate\b/i.test(clause)) return 'persuade';
   // Haggle / fare speech without an explicit buy verb still counts as persuade→barter upstream.

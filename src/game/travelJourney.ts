@@ -2856,8 +2856,8 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
         helpState: help?.state,
       });
     }
-    // Look/Wait/inspect: still ahead (bounce rest + drought park must not count as travel).
-    if (isRoadLoiterPick(state, raw, input)) {
+    // Look/Wait on a quiet stretch still spends the leg. A loiter must not park the trip forever.
+    if (isRoadLoiterPick(state, raw, input) && (j.encounter || laneBlocked(j.encounter))) {
       return stillAheadOnRoad(state, j, where);
     }
     // T10AG — typed free text on a quiet stretch spends exploration time (SRD 5.2.1 Travel Pace).
