@@ -246,6 +246,9 @@ export function applyTabletopQuestTurn(input: GameState, playerInput: string, he
   if (!usesTargetTicks(placed) || !placed.openingEstablishment?.complete || placed.activeEncounter) {
     return { state: placed, receipts: [] };
   }
+  if (placed.lastCheckResult?.outcome === 'failure') {
+    return { state: placed, receipts: [] };
+  }
   let forFind = placed;
   if (placed.engineMode === 'dnd') {
     const quest = playOpen(placed);

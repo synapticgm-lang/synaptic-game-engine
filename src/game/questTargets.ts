@@ -153,6 +153,8 @@ export function actionMatchesObjective(step: QuestObjective, action: string): bo
   // Item / find: naming the object, or a find/inspect class action at the spot (spot is the caller's gate).
   // Talk/ask never completes a find step by itself (person routes use applyQuestRouteOutcome).
   if (MEET_KINDS.has(intent.kind)) return false;
+  const genericSearch = /^search(?: the area)?$/i.test((action ?? '').trim());
+  if (genericSearch) return false;
   return named || (FIND_KINDS.has(intent.kind) && intent.label !== WAIT_INTENT_LABEL);
 }
 
@@ -165,6 +167,10 @@ export function findQuestTargets(
   const receipts: string[] = [];
   const facts: string[] = [];
   if (!action) return { state, receipts, facts };
+  // A failed check cannot advance a quest stage.
+  if (state.lastCheckResult?.outcome === 'failure' || state.lastCheckResult?.outcome === 'fail') {
+    return { state, receipts, facts };
+  }
   const quests = (state.quests ?? []).map((q) => {
     if (q.status !== 'active') return q;
     let hit = false;

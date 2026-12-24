@@ -578,6 +578,9 @@ export async function runWriterTurnWithFightRetry(opts: {
   if (turn.outcome !== 'accepted' || turn.path === 'last-resort') return turn;
   const answered = await repairMissingAnswer(await repairRejectedSentences(turn, opts), opts);
   let done: WriterTurnRetryResult = answered;
+  if (storySentences(done.prose) < 2) {
+    done = { ...done, remaining: [...(done.remaining ?? []), 'Too thin: the page needs more than one sentence.'] };
+  }
   if (opts.check.state.engineMode === 'dnd') {
     const prose = capBeatWords(done.prose, TABLETOP_BEAT_WORDS, opts.check.state);
     if (prose !== done.prose) done = { ...done, prose, remaining: writerDraftProblems(prose, opts.check) };

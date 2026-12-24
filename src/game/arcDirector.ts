@@ -408,9 +408,13 @@ export function shouldSpawnCombat(state: GameState, playerInput = ''): boolean {
   if (isEncounterOnCooldown(state, state.sceneFacts?.lastKill?.name ?? '')) return false;
   const lastKillTurn = state.sceneFacts?.lastKill?.turn;
   if (typeof lastKillTurn === 'number' && state.turn - lastKillTurn <= 1) return false;
-  if (!isSeekFightChip(playerInput)) return false;
   if (talkingWithSomeoneHere(state, playerInput)) return false;
-  return true;
+  if (isSeekFightChip(playerInput)) return true;
+  // Hostile ground can open a fight after the opening drought. Turn 1 and Talk never do.
+  const drought = state.arcDirector?.turnsSinceCombatReceipt ?? 0;
+  const hostile = !!state.activeDungeon || /\b(?:dungeon|passage|chamber|bandit|quarry|tunnel)\b/i.test(state.currentLocation ?? '');
+  const surveys = /\b(?:search|look around|look about|wait)\b/i.test(playerInput ?? '');
+  return (state.turn ?? 0) >= 16 && drought >= 12 && hostile && surveys;
 }
 
 export function selectCombatBeat(state: GameState): string | null {

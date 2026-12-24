@@ -222,6 +222,10 @@ export interface CompletedEventPacket {
   talkContext?: string;
   /** Locked weather / ground / terrain / gate access for this beat. */
   physicalScene?: string[];
+  /** Live HP/MP/SP the writer must not contradict. */
+  resources?: { hp: number; maxHp: number; mp?: number; maxMp?: number; sp?: number; maxSp?: number };
+  /** This turn's check, when one resolved. */
+  lastCheck?: { label: string; outcome: string };
   /** q72 — one fixed SCENE block (PRESENT/CREATURES/ITEMS/EXITS/SAID/RECENT[/HERE SO FAR]). */
   sceneBlock?: string;
   /** q72 — REF <id> records only for ids referenced this turn (cap 3). */
@@ -1708,6 +1712,15 @@ export function buildCompletedEventPacket(
     sceneBlock,
     refRecords,
     physicalScene: formatPhysicalSceneFacts(state),
+    resources: {
+      hp: state.character?.hp ?? 0,
+      maxHp: state.character?.maxHp ?? 0,
+      ...(typeof state.character?.mp === 'number' ? { mp: state.character.mp, maxMp: state.character.maxMp ?? state.character.mp } : {}),
+      ...(typeof state.character?.sp === 'number' ? { sp: state.character.sp, maxSp: state.character.maxSp ?? state.character.sp } : {}),
+    },
+    ...(state.lastCheckResult
+      ? { lastCheck: { label: state.lastCheckResult.label ?? 'Check', outcome: state.lastCheckResult.outcome } }
+      : {}),
     // A check chip's failure cost is menu text, not what the player did.
     playerAction: meetingMoveBase(action) || '(opening)',
     talkTopic: hallTalkTopic(action) ?? undefined,
@@ -2112,6 +2125,17 @@ export function formatWriterFacingEvent(
     if (packet.stances?.length) lines.push(`HOW THEY ARE NOW (set by what happened; play it, do not change it):\n${packet.stances.join('\n')}`);
   }
   if (packet.gates?.length) lines.push(`LOCKS:\n${packet.gates.join('\n')}`);
+  const body = packet.resources;
+  if (body) {
+    lines.push(`RESOURCES: HP ${body.hp}/${body.maxHp}${typeof body.mp === 'number' ? ` MP ${body.mp}/${body.maxMp ?? body.mp}` : ''}${typeof body.sp === 'number' ? ` SP ${body.sp}/${body.maxSp ?? body.sp}` : ''}.`);
+    if (body.hp >= body.maxHp) lines.push('The player is unhurt. Cuts, wounds, and lingering injuries are not on the record.');
+    if (typeof body.mp === 'number' && body.maxMp && body.mp >= body.maxMp && typeof body.sp === 'number' && body.maxSp && body.sp >= body.maxSp) {
+      lines.push('Mana and stamina are full. Low stamina or mana is not on the record.');
+    }
+  }
+  if (packet.lastCheck && packet.lastCheck.outcome === 'failure') {
+    lines.push(`CHECK FAILED: ${packet.lastCheck.label}. Narrate the failed read or search. A successful Insight or find is not on the record.`);
+  }
   if (packet.cardWant) lines.push(`What they want (their own reason; the answer says it in their words): ${packet.cardWant}`);
   if (packet.cardOffer) lines.push(`What they offer (still open; the player has not taken it): ${packet.cardOffer}`);
   // Brief 103 — a problem raised or work offered; the "Offer to help" chip is the only way it becomes a quest.

@@ -349,6 +349,9 @@ export function handedCountText(state: GameState, packet?: CompletedEventPacket)
   return [
     hasSheet ? buildGroundTruthLedger(state, { compact: true }) : '',
     packet ? handedWriterText(state, packet) : '',
+    packet?.lastCheck?.outcome === 'failure' ? `check failed: ${packet.lastCheck.label}` : '',
+    packet?.resources && packet.resources.hp >= packet.resources.maxHp ? 'unhurt' : '',
+    ...(packet?.physicalScene ?? []),
     ...refEnumOf(state, packet).map((r) => r.display),
     clockMark(state),
     PAGE_MARK,
@@ -968,6 +971,26 @@ export function classifyTokenLine(
   // history in speech is dropped by clause-check (T10N), not by rejecting every wrong day-part word.
   if (handedCounts != null && line.fn !== 'speech' && lineHasWrongTimeOfDay(line.text, handedCounts)) {
     return { ok: false, reason: 'time' };
+  }
+  if (line.fn !== 'speech') {
+    const narr = (line.text ?? '').replace(/["“][^"”]*["”]/g, ' ');
+    if (/\b(?:walks|looks|stands|waits|turns|keeps|squints)\b/.test(narr)) return { ok: false, reason: 'tense' };
+    const facts = (handedCounts ?? '').toLowerCase();
+    if (/check failed/.test(facts) && /\b(?:caught|noticed|read|saw)\b/.test(narr) && /\b(?:squint|pocket|hand)\b/.test(narr)) {
+      return { ok: false, reason: 'check-fail' };
+    }
+    if (/unhurt|hp \d+\/\d+/.test(facts) && /\b(?:cuts?|wounds?)\b/.test(narr) && /\bstill\b/.test(narr)) {
+      return { ok: false, reason: 'wound-lock' };
+    }
+    if (/weather: clear/.test(facts) && /\brain\b/.test(narr)) return { ok: false, reason: 'weather-lock' };
+  }
+  if (
+    line.fn === 'action'
+    && pcName
+    && /\b(?:slap|slams?|hit|strike)\b/i.test(playerWords ?? '')
+    && (/(?:'s|’s)\s+palm\b/.test(line.text ?? '') && !new RegExp(`\\b${pcName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:'s|’s)\\s+palm\\b`).test(line.text ?? ''))
+  ) {
+    return { ok: false, reason: 'pc-act' };
   }
   // Spoken words with no speaker would paint as narration.
   if (line.fn === 'speech' && !line.spoken && !namesDeclaredPerson(line.text, beat.refs)) {

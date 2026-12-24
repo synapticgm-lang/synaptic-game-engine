@@ -255,6 +255,9 @@ export function parsePlayerIntent(input: string, _state?: GameState): PlayerInte
 
 function readIntent(input: string): PlayerIntent {
   const text = primaryActionClause(input);
+  if (/\btake\s+stock\b/i.test(input)) {
+    return { kind: 'observe', label: 'Observe', targets: [] };
+  }
   if (isRoomLayoutExploreAsk(text) || isRoomLayoutExploreAsk(input)) {
     return { kind: 'observe', label: 'Observe', targets: [] };
   }
@@ -1396,6 +1399,7 @@ function classifyStepAction(clause: string): IntentStepAction {
   if (/\bpalm\b/i.test(clause) && !/\b(?:my|your|his|her|their|a|the)\s+palms?\b/i.test(clause)) {
     return 'take';
   }
+  if (/\btake\s+stock\b/i.test(clause)) return 'inspect';
   if (/\btake\b|\bpick\s+up\b|\bgrab\b/i.test(clause)) return 'take';
   if (/\bparley\b|\btalk\s+(?:it|them)\s+down\b|\bnegotiate\b/i.test(clause)) return 'persuade';
   // Haggle / fare speech without an explicit buy verb still counts as persuade→barter upstream.
