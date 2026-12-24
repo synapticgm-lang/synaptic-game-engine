@@ -16,7 +16,7 @@ const GORE =
   /\b(guts\s+spill|blood\s+sprays|eviscerat\w*|dismember\w*|brain\s+matter|severed\s+limb)\b/gi;
 
 const EXPLICIT_SEX =
-  /\b(penis|vagina|clitoris|ejaculat\w*|orgasm\w*|thrust(?:ing|s)?\s+(?:into|deep))\b/gi;
+  /\b(penis|vagina|clitoris|ejaculat\w*|orgasm\w*|thrust(?:ing|s)?\s+(?:into|deep)|have\s+sex|had\s+sex|make\s+love)\b/gi;
 
 export function postFilterGmOutput(
   text: string,

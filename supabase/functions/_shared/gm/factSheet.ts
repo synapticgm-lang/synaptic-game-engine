@@ -57,6 +57,7 @@ export interface FactSheetGear {
   carrying: string[];
   inHand: string;
   gold?: number;
+  hp?: { current: number; max: number };
 }
 
 /** Player line vs world: attempts and claims that are not facts. */
@@ -224,11 +225,15 @@ function gearOf(state: GameState, gainedThisTurn: readonly string[] = []): FactS
   const kit = writerFacts(state);
   const worn = kit.carried.filter((i) => i.equipped).map((i) => i.name);
   const carrying = kit.carried.filter((i) => !i.equipped).map((i) => i.name);
+  const hp = state.character && typeof state.character.hp === 'number' && typeof state.character.maxHp === 'number'
+    ? { current: state.character.hp, max: state.character.maxHp }
+    : undefined;
   return {
     worn,
     carrying: carryingForSheet(carrying, gainedThisTurn),
     inHand: weaponInHand(state),
     gold: typeof state.gold === 'number' ? state.gold : undefined,
+    ...(hp ? { hp } : {}),
   };
 }
 
@@ -472,7 +477,7 @@ export function formatFactSheetForWriter(sheet: FactSheet, opts?: FormatFactShee
   const worn = sheet.gear.worn.length ? sheet.gear.worn.join(', ') : 'none';
   const carry = sheet.gear.carrying.length ? sheet.gear.carrying.join(', ') : 'none';
   lines.push(
-    `PC gear: in hand ${sheet.gear.inHand}; worn ${worn}; carrying ${carry}${sheet.gear.gold != null ? `; gold ${sheet.gear.gold}` : ''}.`
+    `PC gear: in hand ${sheet.gear.inHand}; worn ${worn}; carrying ${carry}${sheet.gear.gold != null ? `; gold ${sheet.gear.gold}` : ''}${sheet.gear.hp ? `; HP ${sheet.gear.hp.current}/${sheet.gear.hp.max}` : ''}.`
   );
   lines.push(`Beat: ${sheet.beat.verb} → ${sheet.beat.outcome}.`);
   // T10TURNS — leaf owns the long ENGINE RESULT (required fact); keep short form only off the leaf path.
