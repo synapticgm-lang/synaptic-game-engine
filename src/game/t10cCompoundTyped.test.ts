@@ -45,7 +45,7 @@ function base(over: Partial<GameState> = {}): GameState {
     log: [],
     places: [],
     sceneFacts: {
-      crowd: 'empty',
+      crowd: 'none',
       noise: 'quiet',
       present: [],
       props: [],
@@ -80,6 +80,7 @@ function storyBase(over: Partial<GameState> = {}): GameState {
         facts: [],
         said: [],
         completedTopics: [],
+        lastSeenTurn: 3,
       },
       {
         npcId: 'y',
@@ -89,6 +90,7 @@ function storyBase(over: Partial<GameState> = {}): GameState {
         facts: [],
         said: [],
         completedTopics: [],
+        lastSeenTurn: 3,
       },
     ],
     inventory: [{ id: 't', name: 'crew token', equipped: false, quantity: 1, rarity: 'Common' }],

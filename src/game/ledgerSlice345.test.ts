@@ -12,9 +12,9 @@ import { parkInventoryOnNode, pickUpLooseItem, parseLooseItemPickup } from './lo
 import { applyPlayPhaseAfterHp, deathQuestReceipt, isPlayInputLocked } from './playPhase';
 import { applyQuestHooksFromLedger } from './questHooks';
 import { applyQuestFailGuard } from './questGuards';
-import type { Quest } from './types';
+import type { GameState, Quest } from './types';
 
-function trapDungeonState(hp = 20) {
+function trapDungeonState(hp = 20): GameState & { activeDungeon: ActiveDungeonState } {
   const base = createInitialState('Test', 'litrpg');
   const dungeon: ActiveDungeonState = {
     blueprintId: 'test-dungeon',
@@ -32,7 +32,7 @@ function trapDungeonState(hp = 20) {
         description: 'A trapped room',
         connections: [],
         hidden: {
-          traps: [{ id: 't1', damage: 6, dc: 12, disarmed: false, revealed: false }],
+          traps: [{ id: 't1', damage: 6, dc: 12, skillHint: 'perception', disarmed: false, revealed: false }],
           lootables: [],
           secrets: [],
           mobs: [],
@@ -52,7 +52,7 @@ function trapDungeonState(hp = 20) {
 describe('ledger Slice 3 — traps + Token D + loose items', () => {
   it('T01: failed disarm deals partial HP and spends trap', () => {
     const state = trapDungeonState(20);
-    const check = runPlayerCheck(state, { kind: 'search', label: 'Disarm trap' }, 'disarm the trap', 5);
+    const check = runPlayerCheck(state, { kind: 'search', label: 'Disarm trap', targets: [] }, 'disarm the trap', 5);
     const resolved = resolveLedgerTrap(state, check);
     expect(resolved).not.toBeNull();
     expect(resolved!.round.damage).toBeGreaterThan(0);
@@ -64,7 +64,7 @@ describe('ledger Slice 3 — traps + Token D + loose items', () => {
 
   it('T01 success: clean disarm costs 0 HP', () => {
     const state = trapDungeonState(20);
-    const check = runPlayerCheck(state, { kind: 'search', label: 'Disarm trap' }, 'disarm the trap', 20);
+    const check = runPlayerCheck(state, { kind: 'search', label: 'Disarm trap', targets: [] }, 'disarm the trap', 20);
     const resolved = resolveLedgerTrap(state, check);
     expect(resolved!.round.damage).toBe(0);
     expect(resolved!.state.character.hp).toBe(20);
@@ -94,7 +94,8 @@ describe('ledger Slice 3 — traps + Token D + loose items', () => {
 
   it('L01: pick up parked loose item restores inventory', () => {
     let state = trapDungeonState(20);
-    state = parkInventoryOnNode(state, 'dagger-1', 'Iron Dagger');
+    const parked = parkInventoryOnNode(state, 'dagger-1', 'Iron Dagger');
+    state = { ...state, ...parked, activeDungeon: parked.activeDungeon ?? state.activeDungeon };
     expect(parseLooseItemPickup('pick up Iron Dagger')).toBe('Iron Dagger');
     const picked = pickUpLooseItem(state, 'Iron Dagger');
     expect(picked.item?.name).toBe('Iron Dagger');
@@ -107,6 +108,8 @@ describe('ledger Slice 4 — quest fail + hooks', () => {
   const baseQuest: Quest = {
     id: 'q1',
     name: 'Clear the pit',
+    description: 'Clear the pit.',
+    type: 'side',
     status: 'active',
     revealed: true,
     runScoped: true,
@@ -160,6 +163,8 @@ describe('ledger Slice 5 — playPhase + archive lock', () => {
     const quest: Quest = {
       id: 'q2',
       name: 'Survive',
+      description: 'Survive the danger.',
+      type: 'side',
       status: 'active',
       revealed: true,
       runScoped: true,

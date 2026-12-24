@@ -17,7 +17,7 @@ import { emptySceneFacts } from './sceneFacts';
 import { UNDERWAY_HERE } from './locationName';
 
 function litrpg(over: Partial<GameState> = {}): GameState {
-  const s = createInitialState(undefined, 'litrpg', undefined, 't10j') as GameState;
+  const s = createInitialState(undefined, 'litrpg', undefined, 't10j') as unknown as GameState;
   return {
     ...s,
     engineMode: 'litrpg',
@@ -25,7 +25,7 @@ function litrpg(over: Partial<GameState> = {}): GameState {
     character: { ...s.character, name: 'Jax' },
     openingEstablishment: { ...(s.openingEstablishment ?? {}), complete: true, sceneWritten: true },
     ...over,
-  } as GameState;
+  } as unknown as GameState;
 }
 
 const journey: TravelJourney = {
@@ -38,7 +38,7 @@ const journey: TravelJourney = {
   hoursPerLeg: 0.5,
   day: 1,
   startedTurn: 3,
-} as TravelJourney;
+} as unknown as TravelJourney;
 
 describe('T10J mid-travel live place', () => {
   it('REF ENUM here is the trip ground, not the origin square (s1028 T7 / T10M chrome)', () => {
@@ -131,6 +131,8 @@ describe('T10J crowd is not a speaker', () => {
         crowd: 'present',
       },
       openingEstablishment: {
+        pending: [],
+        answers: {},
         complete: true,
         sceneWritten: true,
         castNpcIds: ['festival-crowd'],

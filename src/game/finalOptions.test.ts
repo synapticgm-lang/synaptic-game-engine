@@ -37,7 +37,7 @@ function base(mode: EngineMode): GameState {
   const s = createInitialState('Pad count check', mode);
   s.campaignBibleId = mode === 'dnd' ? 'cursed-keep' : mode === 'rpg' ? 'salt-road-heist' : 'summoned-pact';
   s.openingEstablishment = {
-    ...(s.openingEstablishment as GameState['openingEstablishment']),
+    ...(s.openingEstablishment as unknown as GameState['openingEstablishment']),
     complete: true,
     pending: [],
     answers: { ...(s.openingEstablishment?.answers ?? {}) },
@@ -63,7 +63,7 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
     ['dnd', 3],
   ])('property %s: any candidate length → exactly %i options', (mode, n) => {
     const state = base(mode);
-    (state as GameState & { discoveredLocations?: string[] }).discoveredLocations = ['sp-hub-lowmarket', 'sp-hub-west-wall', 'sr-hub-nesscroft'];
+    (state as unknown as GameState & { discoveredLocations?: string[] }).discoveredLocations = ['sp-hub-lowmarket', 'sp-hub-west-wall', 'sr-hub-nesscroft'];
     state.sceneFacts = { ...emptySceneFacts(state.turn ?? 5), present: [] };
     const pools = [
       [],
@@ -95,7 +95,7 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
       startedTurn: (state.turn ?? 5) - 2,
       legsTotal: 3,
       legsDone: 1,
-    } as GameState['journey'];
+    } as unknown as GameState['journey'];
     if (mode === 'litrpg') {
       // 2 Dec decision A (#82): settled class puts play on the scene row while unspent level-2 stat chips stay setup-excluded.
       state.classOffer = null;
@@ -168,7 +168,7 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
     const place = state.currentLocation!;
     const searchKey = normalizeSearchTarget('Search the area', place);
     state.sceneFacts = { ...emptySceneFacts(state.turn ?? 5), present: [], searchedEmpty: [searchKey] };
-    (state as GameState & { discoveredLocations?: string[] }).discoveredLocations = ['sp-hub-lowmarket', 'sp-hub-west-wall'];
+    (state as unknown as GameState & { discoveredLocations?: string[] }).discoveredLocations = ['sp-hub-lowmarket', 'sp-hub-west-wall'];
     state.log = [
       { id: 'a', turn: 1, role: 'player', content: 'Travel toward Lowmarket', timestamp: 1 },
       { id: 'b', turn: 1, role: 'gm', content: 'You reach Lowmarket.', timestamp: 2 },
@@ -229,7 +229,7 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
     state.character = { ...state.character, name: 'Jax', level: 1 };
     state.currentLocation = 'Idraridge Hollow';
     state.turn = 7;
-    (state as GameState & { discoveredLocations?: string[] }).discoveredLocations = ['sp-hub-west-wall', 'sp-hub-lowmarket'];
+    (state as unknown as GameState & { discoveredLocations?: string[] }).discoveredLocations = ['sp-hub-west-wall', 'sp-hub-lowmarket'];
     const place = state.currentLocation!;
     const searchKey = normalizeSearchTarget('Search the area', place);
     state.sceneFacts = { ...emptySceneFacts(7), present: [], searchedEmpty: [searchKey] };
@@ -262,7 +262,7 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
     state.character = { ...state.character, name: 'Jax', origin: 'soldier' };
     state.currentLocation = 'Bar in Nesscroft Camp';
     state.turn = 7;
-    (state as GameState & { discoveredLocations?: string[] }).discoveredLocations = ['sr-hub-nesscroft', 'sr-hub-waystation'];
+    (state as unknown as GameState & { discoveredLocations?: string[] }).discoveredLocations = ['sr-hub-nesscroft', 'sr-hub-waystation'];
     const searchKey = normalizeSearchTarget('Search the area', state.currentLocation!);
     state.sceneFacts = { ...emptySceneFacts(7), present: [], searchedEmpty: [searchKey] };
     state = creditFillerOffers(state, [
@@ -303,7 +303,7 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
     // used to slice closedUniverse without finalOptions and could leave 1 chip.
     const state = base(mode);
     state.sceneFacts = { ...emptySceneFacts(state.turn ?? 5), present: [] };
-    (state as GameState & { discoveredLocations?: string[] }).discoveredLocations = ['sp-hub-lowmarket', 'sp-hub-west-wall', 'sr-hub-nesscroft'];
+    (state as unknown as GameState & { discoveredLocations?: string[] }).discoveredLocations = ['sp-hub-lowmarket', 'sp-hub-west-wall', 'sr-hub-nesscroft'];
     const { choices } = filterGovernanceChoices(state, [], '');
     const scene = choices.filter((c) => !isFreeInputChip(c));
     expect(scene).toHaveLength(n);
@@ -319,7 +319,7 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
       stale: {},
       lastProgressTurn: 0,
       tried: { [state.currentLocation!.toLowerCase()]: { 'look around': (state.turn ?? 5) - 1 } },
-    } as GameState['circling'];
+    } as unknown as GameState['circling'];
     const candidates = ['Look around', 'Travel toward West Wall', 'Wait', 'Search the area'];
     const scene = finalSceneOptions(state, candidates);
     expect(scene).toHaveLength(4);
@@ -346,7 +346,7 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
       startedTurn: (state.turn ?? 5) - 2,
       legsTotal: 3,
       legsDone: 1,
-    } as GameState['journey'];
+    } as unknown as GameState['journey'];
     const short = ['Walk on', 'Turn back toward Greyhollow Inn'];
     const scene = finalSceneOptions(state, short);
     expect(scene).toHaveLength(n);
@@ -374,7 +374,7 @@ describe('finalOptions — exact 4/4/3 scene pad, setup excluded', () => {
       legsTotal: 2,
       legsDone: 1,
       shortReturnTurn: 10,
-    } as GameState['journey'];
+    } as unknown as GameState['journey'];
 
     const short = ['Walk on', 'Wait', 'Look around'];
     const chips = finalSceneOptionChips(state, short);

@@ -131,6 +131,7 @@ describe('playtest31iCriticBatchAB', () => {
         thisPlaceCount: 0,
         strangerCount: 1,
         brokenChoiceCount: 0,
+        hubRoleMadlibCount: 0,
         references: [],
         shouldRegenerate: false,
       };

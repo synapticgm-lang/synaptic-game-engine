@@ -48,7 +48,7 @@ function roomState(): GameState {
     inventory: [],
     sceneFacts: { present: ['Mira'], props: [], crowd: 'sparse', noise: 'quiet', lastBeat: '', updatedTurn: 4 },
     places: [{ id: 'bath', name: 'Valespire Bathhouse', props: [] }, { id: 'street', name: 'Street', props: [] }],
-  } as GameState;
+  } as unknown as GameState;
 }
 
 const ROOM = 'A big wooden desk sat against the wall. An old rusty sword hung on the wall. A suit of armour stood in the corner.';
@@ -322,7 +322,7 @@ describe('dungeon room props', () => {
       ...roomState(),
       currentLocation: 'Old Crypt — Nave',
       activeDungeon: dungeon,
-    } as GameState;
+    } as unknown as GameState;
     const notes: FactObjectNote[] = [
       { text: 'A brazier stood in the corner.', kept: true, objects: [{ label: 'brazier', kind: 'furniture', mount: 'fixed', owner: 'place' }] },
       { text: 'Coins lay on the altar.', kept: true, objects: [{ label: 'coins', kind: 'coin', mount: 'loose', owner: 'place' }] },

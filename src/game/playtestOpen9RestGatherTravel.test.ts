@@ -17,7 +17,7 @@ import { preferHurtRecoveryPick } from './fateAutoplay';
 import type { GameState, Item } from './types';
 
 function lit(over: Partial<GameState> = {}): GameState {
-  const s = createInitialState(undefined, 'litrpg') as GameState;
+  const s = createInitialState(undefined, 'litrpg') as unknown as GameState;
   return {
     ...s,
     engineMode: 'litrpg',
@@ -41,7 +41,7 @@ function lit(over: Partial<GameState> = {}): GameState {
       sceneWritten: true,
     },
     ...over,
-  } as GameState;
+  } as unknown as GameState;
 }
 
 function rpg(over: Partial<GameState> = {}): GameState {
@@ -51,7 +51,7 @@ function rpg(over: Partial<GameState> = {}): GameState {
     currentLocation: 'a Cape District chapel watch',
     sceneFacts: { ...emptySceneFacts(20), indoor: true },
     ...over,
-  } as Partial<GameState>) as GameState;
+  } as Partial<GameState>) as unknown as GameState;
 }
 
 describe('XP-D1 OPEN9 Rest when hurt', () => {
@@ -63,7 +63,7 @@ describe('XP-D1 OPEN9 Rest when hurt', () => {
     expect(ranked.choices.some((c) => /^rest and bind your wounds\b/i.test(c))).toBe(true);
 
     const fighting = lit({
-      activeEncounter: { name: 'Gull Swarm', hp: 8, maxHp: 8, level: 2 },
+      activeEncounter: { name: 'Gull Swarm', hp: 8, maxHp: 8, level: 2, armorClass: 12, strength: 10, dexterity: 10, constitution: 10, xpReward: 25, goldReward: 0 },
     });
     expect(canOutdoorShortRest(fighting, OUTDOOR_REST_CHIP)).toBe(false);
     const fightPad = rankChoices(fighting, ['Press the attack', 'Try to flee']);
@@ -74,7 +74,7 @@ describe('XP-D1 OPEN9 Rest when hurt', () => {
     const meal: Item = {
       id: 'meal-1',
       name: 'Travel ration',
-      rarity: 'common',
+      rarity: 'Common',
       quantity: 1,
       itemType: 'consumable',
     };

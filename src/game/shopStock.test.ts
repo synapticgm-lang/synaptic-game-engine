@@ -251,7 +251,7 @@ describe('shop stock', () => {
       ],
       sceneFacts: { present: ['Mira'], props: [], crowd: 'sparse', noise: 'quiet', lastBeat: '', updatedTurn: 3 },
       places: [{ id: 'lowmarket', name: 'Lowmarket' }],
-    } as GameState;
+    } as unknown as GameState;
     const row = buildFactSheet(s, buildCompletedEventPacket(s, 'look'), 'look').present.find((p) => p.name === 'Mira');
     const listed = stockForMerchant(s, 'mira', 'Lowmarket');
     expect(row?.stock).toEqual(listed);
@@ -272,7 +272,7 @@ describe('shop stock', () => {
       npcMemories: (s.npcMemories ?? []).map((m) => m.npcId === 'mira'
         ? { ...m, roleHint: 'travelling merchant', location: 'Highcity' }
         : m),
-    } as GameState;
+    } as unknown as GameState;
     expect(merchantHere(away)).toBeNull();
     expect(stockForMerchant(away, 'mira', 'Highcity')).toEqual([]);
     expect(ensureMerchantShelf(away, 'mira', 'Highcity').shopShelves?.mira).toBeUndefined();
@@ -289,7 +289,7 @@ describe('shop stock', () => {
         { npcId: 'smith', npcName: 'Holt', roleHint: 'smith', disposition: 'neutral', facts: [], lastSeenTurn: 1, location: 'Lowmarket' },
         { npcId: 'herb', npcName: 'Nia', roleHint: 'herbalist', disposition: 'neutral', facts: [], lastSeenTurn: 1, location: 'Lowmarket' },
       ],
-    } as GameState;
+    } as unknown as GameState;
     const bought = buyItem(home, 'Iron Nail');
     expect(bought.ok, bought.reason).toBe(true);
     expect(bought.receipt?.cp).toBe(5);

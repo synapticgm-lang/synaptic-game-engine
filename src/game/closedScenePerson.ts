@@ -49,7 +49,6 @@ function presentMentionsRole(state: GameState, role: string): boolean {
   const tokens = [
     ...(state.sceneFacts?.present ?? []),
     ...(state.companions ?? []).map((c) => c.name),
-    state.companion ?? '',
     ...(!locationChangedRecently(state) ? (state.openingEstablishment?.pinnedNpcNames ?? []) : []),
     state.activeEncounter?.name ?? '',
     state.sceneFacts?.pendingEncounter?.name ?? '',
@@ -147,7 +146,6 @@ function occupancyHasName(state: GameState, name: string): boolean {
   const tokens = [
     ...(state.sceneFacts?.present ?? []),
     ...(state.companions ?? []).map((c) => c.name),
-    state.companion ?? '',
     ...(!locationChangedRecently(state) ? (state.openingEstablishment?.pinnedNpcNames ?? []) : []),
     ...(state.npcMemories ?? []).map((m) => m.npcName),
   ];

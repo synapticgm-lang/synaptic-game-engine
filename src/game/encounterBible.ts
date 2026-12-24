@@ -17,6 +17,29 @@ import { isWrongBibleEncounter } from './encounterBiomeMatrix';
 import type { EngineMode, GameState } from './types';
 
 export type { EncounterSeed } from '@/data/encounters';
+
+/** WS-4 template shape used by biome / density filters and Wave tests. */
+export interface EncounterTemplate {
+  id: string;
+  name: string;
+  bibleId: string;
+  mode: EngineMode;
+  version?: string;
+  role?: 'trash' | 'elite' | 'boss' | string;
+  densityRole: 'trash' | 'elite' | 'boss';
+  tierRange: [number, number];
+  telegraph: {
+    timing: string;
+    patterns: Array<{ type: string; text: string; probability: number }>;
+    channels?: string[];
+    avoidable?: boolean;
+  };
+  stakes?: unknown;
+  resolution?: unknown;
+  aftermath?: unknown;
+  biomeConstraints?: { allowedBiomes?: string[]; excludedBiomes?: string[] };
+  biome?: string;
+}
 export {
   allCatalogEncounters,
   catalogFoeNames,

@@ -22,12 +22,12 @@ import { DEFAULT_HOUSE_RULES } from './rules/houseRules';
 
 function rpg(patch: Partial<GameState> = {}): GameState {
   const s = createInitialState('Jax', 'rpg');
-  return { ...s, gmStrictness: 'standard', lootPity: { byTier: {} }, ...patch } as GameState;
+  return { ...s, gmStrictness: 'standard', lootPity: { byTier: {} }, ...patch } as unknown as GameState;
 }
 
 function lit(patch: Partial<GameState> = {}): GameState {
   const s = createInitialState('Jax', 'litrpg');
-  return { ...s, gmStrictness: 'standard', lootPity: { byTier: {} }, ...patch } as GameState;
+  return { ...s, gmStrictness: 'standard', lootPity: { byTier: {} }, ...patch } as unknown as GameState;
 }
 
 function dnd(patch: Partial<GameState> = {}): GameState {
@@ -131,7 +131,6 @@ describe('T10LOOT Bravo rename + receipt phrase + chips + Search', () => {
         },
         companions: [],
       }),
-      20
     );
     expect(stabiliseHelpers(dying)).not.toContain('Wilds Stalker');
     expect(roundCombatChips(dying)?.some((c) => /Ask Wilds Stalker to stabilise/i.test(c))).toBeFalsy();

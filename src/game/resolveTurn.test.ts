@@ -105,7 +105,7 @@ describe('resolveTurn stage wiring (brief 15–16)', () => {
       engineMode: 'litrpg',
       character: { name: 'Jax' },
       completedEvent: packet,
-      openingEstablishment: { complete: true, sceneWritten: true },
+      openingEstablishment: { complete: true, sceneWritten: true, pending: [], answers: {} },
       log: [],
       inventory: [{ name: 'Bag' }],
       npcMemories: [{ npcName: 'Mira' }],

@@ -9,6 +9,8 @@
  */
 
 import { describe, test, expect } from 'vitest';
+import { createInitialState } from '../defaults';
+import type { DensityState } from '../encounterDensity';
 import type { GameState, EngineMode } from '../types';
 import type { EncounterTemplate } from '../encounterBible';
 import {
@@ -45,7 +47,7 @@ import {
 
 describe('WS-4 Wave A: Encounter catalog (replaced the template registry in 12b)', () => {
   const at = (over: Partial<GameState>): GameState =>
-    ({ engineMode: 'litrpg', turn: 5, currentLocation: '', sceneFacts: {}, stateTxLog: [], ...over }) as GameState;
+    ({ engineMode: 'litrpg', turn: 5, currentLocation: '', sceneFacts: {}, stateTxLog: [], ...over }) as unknown as GameState;
 
   test('catalog lists authored rows for every mode', () => {
     for (const mode of ['litrpg', 'dnd', 'rpg', 'pyoa'] as const) {
@@ -119,26 +121,28 @@ describe('WS-4 Wave A: Encounter catalog (replaced the template registry in 12b)
 
 describe('WS-4 Wave B: Loot Tables & Aftermath', () => {
   test('generates loot with seeded determinism', () => {
-    const state: Partial<GameState> = {
-      turnIndex: 10,
+    const state: GameState = {
+      ...createInitialState('WS4 loot', 'litrpg'),
+      turn: 10,
       engineMode: 'litrpg',
     };
 
-    const loot1 = generateLoot('litrpg', 'trash', 'victory', 'urban-hub', 'test-seed', state as GameState);
-    const loot2 = generateLoot('litrpg', 'trash', 'victory', 'urban-hub', 'test-seed', state as GameState);
+    const loot1 = generateLoot('litrpg', 'trash', 'victory', 'urban-hub', 'test-seed', state);
+    const loot2 = generateLoot('litrpg', 'trash', 'victory', 'urban-hub', 'test-seed', state);
 
     expect(loot1.items.length).toBe(loot2.items.length);
     expect(loot1.currency.amount).toBe(loot2.currency.amount);
   });
 
   test('applies outcome multipliers to loot', () => {
-    const state: Partial<GameState> = {
-      turnIndex: 10,
+    const state: GameState = {
+      ...createInitialState('WS4 loot', 'litrpg'),
+      turn: 10,
       engineMode: 'litrpg',
     };
 
-    const victoryLoot = generateLoot('litrpg', 'elite', 'victory', 'dungeon', 'test-seed', state as GameState);
-    const fledLoot = generateLoot('litrpg', 'elite', 'fled', 'dungeon', 'test-seed', state as GameState);
+    const victoryLoot = generateLoot('litrpg', 'elite', 'victory', 'dungeon', 'test-seed', state);
+    const fledLoot = generateLoot('litrpg', 'elite', 'fled', 'dungeon', 'test-seed', state);
 
     expect(victoryLoot.appliedMultiplier).toBeGreaterThan(fledLoot.appliedMultiplier);
   });
@@ -267,7 +271,7 @@ describe('WS-4 Wave D+: Density Enforcement', () => {
 
   test('detects saturation limit', () => {
     const profile = getDensityProfile('litrpg', 'test-location', true);
-    const state = {
+    const state: DensityState = {
       locationId: 'test-location',
       trashEncountered: 2,
       eliteEncountered: 0,
@@ -306,7 +310,7 @@ describe('WS-4 Wave D+: Density Enforcement', () => {
   });
 
   test('scores template variety with penalties', () => {
-    const state = {
+    const state: DensityState = {
       locationId: 'test-location',
       trashEncountered: 2,
       eliteEncountered: 0,
@@ -390,7 +394,7 @@ describe('WS-4 Wave D+: Density Enforcement', () => {
     const profile = getDensityProfile('litrpg', 'test-location', true);
     const state = gs.arcDirector!.densityState!;
 
-    const result = shouldSpawnEncounter(gs as GameState, profile, state);
+    const result = shouldSpawnEncounter(gs as unknown as GameState, profile, state);
     expect(result.shouldSpawn).toBe(true);
     expect(result.reason).toContain('Drought trigger');
   });

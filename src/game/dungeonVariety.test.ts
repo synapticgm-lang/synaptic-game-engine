@@ -114,8 +114,8 @@ describe('dungeon card variety', () => {
             (n.hidden?.lootables ?? []).length > 0)
       );
       expect(goal, card.dungeonName).toBeTruthy();
-      expect(buildDungeonCard(state, card.siteName)).toEqual(card);
-      expect(dungeonRoomFacts({ ...state, activeDungeon: card, currentLocation: card.nodes[0]!.name } as GameState)).not.toMatch(/hidden door|loose stone|false panel/i);
+      expect(buildDungeonCard(state, card.siteName ?? card.dungeonName)).toEqual(card);
+      expect(dungeonRoomFacts({ ...state, activeDungeon: card, currentLocation: card.nodes[0]!.name } as unknown as GameState)).not.toMatch(/hidden door|loose stone|false panel/i);
     }
   });
 
@@ -125,7 +125,7 @@ describe('dungeon card variety', () => {
       buildDungeonCard({ ...base, seed: `quiet-${i}` }, 'Plain Shed', { lair: 'warehouse' })
     ).find((c) => shape(c).mobs === 0)!;
     const here = card.nodes.find((n) => n.id === card.currentNodeId)!;
-    let state = { ...base, activeDungeon: card, currentLocation: here.name } as GameState;
+    let state = { ...base, activeDungeon: card, currentLocation: here.name } as unknown as GameState;
     const log: string[] = [];
     let opened = false;
     for (let step = 0; step < 24 && state.activeDungeon && !opened; step++) {
@@ -178,7 +178,7 @@ describe('dungeon card variety', () => {
           ],
         },
       ],
-    } as GameState;
+    } as unknown as GameState;
     const crypt = buildDungeonCard(state, site);
     expect(shape(crypt).boss).toBe(true);
     const bossRoom = crypt.nodes.find((n) => (n.hidden?.mobs ?? []).some((m) => m.role === 'miniBoss' || m.role === 'boss'))!;
@@ -186,7 +186,7 @@ describe('dungeon card variety', () => {
       ...state,
       activeDungeon: { ...crypt, currentNodeId: bossRoom.id },
       currentLocation: bossRoom.name,
-    } as GameState;
+    } as unknown as GameState;
     expect(dungeonCardChoices(atBoss).some((c) => /Fight/.test(c))).toBe(true);
     const camp = buildDungeonCard(state, "Wren Ash's camp");
     const campMobs = camp.nodes.flatMap((n) => n.hidden?.mobs ?? []);
@@ -203,7 +203,7 @@ describe('dungeon card variety', () => {
             objectives: [{ id: 'b', description: 'Defeat the boss in Plain Shed', completed: false }],
           },
         ],
-      } as GameState,
+      } as unknown as GameState,
       'Plain Shed',
       { lair: 'warehouse' }
     );
@@ -229,6 +229,8 @@ describe('dungeon card variety', () => {
       {
         id: 'named-boss',
         name: 'Named Boss',
+        description: 'Defeat the named boss.',
+        type: 'side' as const,
         status: 'active' as const,
         revealed: true,
         objectives: [{ id: 'b', description: 'Defeat the boss in Plain Shed', completed: false }],
@@ -239,7 +241,7 @@ describe('dungeon card variety', () => {
       quests,
       activeDungeon: { ...card!, currentNodeId: other.id },
       currentLocation: other.name,
-    } as GameState;
+    } as unknown as GameState;
     const fought = advanceDungeonCard(standing, 'look', [`Encounter cleared: ${lieutenant.name} (victory)`]);
     expect(fought.receipts.join(' ')).not.toMatch(/mini-boss|Floor \d+ cleared/);
     const combat = {
@@ -260,7 +262,7 @@ describe('dungeon card variety', () => {
       ...fought.state,
       activeDungeon: { ...fought.state.activeDungeon!, currentNodeId: boss.id },
       currentLocation: boss.name,
-    } as GameState;
+    } as unknown as GameState;
     const bossMob = boss.hidden!.mobs.find((m) => m.role === 'miniBoss')!;
     expect(
       applyQuestHooksFromLedger(quests, { ...standing, activeDungeon: card! }, 1, { combat: { ...combat, enemyName: bossMob.name } })[0]
@@ -311,7 +313,7 @@ describe('dungeon card variety', () => {
         if (bossNode) {
           const bossChest = (bossNode.hidden?.lootables ?? []).find((l) => l.loot.grade === rolled.bossGrade);
           expect(bossChest).toBeTruthy();
-          expect((bossNode.hidden?.mobs ?? []).every((m) => m.level === card.dangerTier + 1)).toBe(true);
+          expect((bossNode.hidden?.mobs ?? []).every((m) => m.level === (card.dangerTier ?? 1) + 1)).toBe(true);
         }
         const mobs = card.nodes.flatMap((n) => n.hidden?.mobs ?? []);
         expect(mobs.every((m) => m.level !== 9)).toBe(true);
@@ -325,7 +327,7 @@ describe('dungeon card variety', () => {
           }
         }
         expect(objectiveReachable(card), `${kind}-${i}`).toBe(true);
-        expect(dungeonRoomFacts({ ...base, activeDungeon: card, currentLocation: card.nodes[0]!.name } as GameState)).not.toMatch(
+        expect(dungeonRoomFacts({ ...base, activeDungeon: card, currentLocation: card.nodes[0]!.name } as unknown as GameState)).not.toMatch(
           /hidden door|loose stone|false panel/i
         );
         if (kind === 'mine') {
@@ -366,7 +368,7 @@ describe('dungeon card variety', () => {
       expect(trash.some((m) => m.level === 12)).toBe(false);
       const bossNode = card.nodes.find((n) => (n.hidden?.mobs ?? []).some((m) => m.role === 'miniBoss'));
       expect(bossNode).toBeTruthy();
-      expect(bossNode!.hidden!.mobs.find((m) => m.role === 'miniBoss')!.level).toBe(card.dangerTier + 1);
+      expect(bossNode!.hidden!.mobs.find((m) => m.role === 'miniBoss')!.level).toBe((card.dangerTier ?? 1) + 1);
       const bossChest = bossNode!.hidden!.lootables.find((l) => l.loot.grade === 3);
       expect(bossChest).toBeTruthy();
       for (const node of card.nodes) {
@@ -403,13 +405,13 @@ describe('dungeon card variety', () => {
             : n
         ),
       },
-    } as GameState;
+    } as unknown as GameState;
     const again = openDungeonCard(progressed, 'Plain Shed');
     const loot = again.activeDungeon!.nodes.flatMap((n) => n.hidden?.lootables ?? []).find((l) => l.id === chest!.id);
     expect(loot?.opened).toBe(true);
     expect(again.activeDungeon!.currentNodeId).toBe(deepId);
     expect(again.places?.find((p) => p.name === 'Plain Shed')?.dungeonCard?.nodes.flatMap((n) => n.hidden?.lootables ?? []).find((l) => l.id === chest!.id)?.opened).toBe(true);
-    const loaded = openDungeonCard(JSON.parse(JSON.stringify(progressed)) as GameState, 'Plain Shed');
+    const loaded = openDungeonCard(JSON.parse(JSON.stringify(progressed)) as unknown as GameState, 'Plain Shed');
     expect(loaded.activeDungeon!.currentNodeId).toBe(deepId);
     expect(loaded.activeDungeon!.nodes.flatMap((n) => n.hidden?.lootables ?? []).find((l) => l.id === chest!.id)?.opened).toBe(true);
     const left = parkDungeonCard(progressed, { toSite: true });
@@ -441,7 +443,7 @@ describe('dungeon card variety', () => {
         character: { ...base.character, level: 1 },
         places: [{ id: 'plain-shed', name: 'Plain Shed', allowsDungeon: true, dungeonCard: aged, arcStatus: 'open', mapScale: 'street' }],
         currentLocation: 'Plain Shed',
-      } as GameState,
+      } as unknown as GameState,
       'Plain Shed'
     );
     const levels = (opened.activeDungeon?.nodes ?? []).flatMap((n) => n.hidden?.mobs ?? []).map((m) => m.level);

@@ -49,7 +49,7 @@ function dungeon(): ActiveDungeonState {
         connections: ['b', 'c'],
         hidden: hidden({
           lootables: [
-            { id: 'safe1', label: 'iron safe', opened: false, loot: { rarity: 'common', qty: 1, gold: 5, grade: 2 }, lock: { skill: 'thievery', rank: 1 } },
+            { id: 'safe1', label: 'iron safe', opened: false, loot: { rarity: 'Common', qty: 1, gold: 5, grade: 2 }, lock: { skill: 'thievery', rank: 1 } },
           ],
         }),
       },
