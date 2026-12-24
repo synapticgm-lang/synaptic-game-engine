@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "test:gate": "node scripts/test-gate.mjs",
     "test:gate-unit": "node --test scripts/test-gate.test.mjs",
     "pyoa:lint": "python3 scripts/pyoa/pyoa-path-lint.py --check",
@@ -67,6 +68,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.9.1",
+    "@playwright/test": "^1.66.1",
     "@types/react": "^18.3.5",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",
