@@ -13,12 +13,13 @@ import {
   TABLETOP_BEAT_WORDS,
   proseInventsEmptyCrowd,
   proseInventsUngroundedCraft,
+  prosePraisesUngroundedCraft,
   tokenUseMatchesClass,
   unboundFoundLootIds,
   verbFromActionId,
   type LedgerRef,
 } from './completedEventPacket';
-import { acceptTokenOrLedgerStory, adjacentSentenceEcho, alreadySaidLines, aliasTagLeak, cleanDanglingConnectorFragment, cleanPlaceEchoes, collapseDoubledSurname, commonNounUsedAsPerson, danglingConnectorFragment, dedupeAdjacentSentenceEcho, exactBracketEcho, extractJsonObjects, isCompleteStoryPage, META_GAME_LEAK, npcReplacedPlayerActor, placeEchoLeak, placeNamesOf, placeUsedAsPerson, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, stripAliasTags, stripStrayAtWords, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
+import { acceptTokenOrLedgerStory, adjacentSentenceEcho, alreadySaidLines, aliasTagLeak, cleanDanglingConnectorFragment, cleanPlaceEchoes, collapseDoubledSurname, commonNounUsedAsPerson, danglingConnectorFragment, dedupeAdjacentSentenceEcho, dropLowercaseFragments, exactBracketEcho, extractJsonObjects, isCompleteStoryPage, lowercaseAfterStop, META_GAME_LEAK, missingSpaceAfterStop, npcReplacedPlayerActor, placeEchoLeak, placeNamesOf, placeUsedAsPerson, plainLineFactProblem, refEnumOf, repairMissingSpaceAfterStop, repeatsSaid, storySentences, stripAliasTags, stripStrayAtWords, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
 import { readWireBeat } from './tokenBeatSchema';
 import { mintQuoteId } from './sceneBlock';
 import { polishMentions } from './mentionVariety';
@@ -361,7 +362,16 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   if (danglingConnectorFragment(text)) {
     out.push('Malformed fragment: a lowercase and/but/or connector cannot follow a finished sentence.');
   }
-  if (proseInventsUngroundedCraft(check.state, check.playerInput, text)) {
+  if (lowercaseAfterStop(text)) {
+    out.push('Malformed fragment: a lowercase word cannot start a sentence after a full stop.');
+  }
+  if (missingSpaceAfterStop(text)) {
+    out.push('Malformed fragment: a full stop needs a space before the next capital word.');
+  }
+  if (fleeTurnContradicted(check, text)) {
+    out.push('Flee lock: a flee turn cannot narrate a weapon swing or the foe running off.');
+  }
+  if (proseInventsUngroundedCraft(check.state, check.playerInput, text) || prosePraisesUngroundedCraft(check.state, text)) {
     out.push('Inventory lock: do not invent a knife, hammer, or anvil Jax does not carry and this room does not hold.');
   }
   if (proseInventsEmptyCrowd(check.state, check.playerInput, text)) {
@@ -867,7 +877,7 @@ export function sealPostWriterProse(
   // T10RC8 — after every append/repair/warden seal: drop unseated speaker attribution.
   // OPEN7B — strip act-echo openings on the sealed page too.
   // OPEN8 — crowd/role Talk answer seal on the sealed page.
-  const seated = dropUnseatedSpeakerLines(state, dropTruncatedSentences(cleanPlaceEchoes(cleanDanglingConnectorFragment(dedupeAdjacentSentenceEcho(collapseDoubledSurname(stripStrayAtWords(stripAliasTags(prose))))))));
+  const seated = dropUnseatedSpeakerLines(state, dropLowercaseFragments(dropTruncatedSentences(cleanPlaceEchoes(cleanDanglingConnectorFragment(dedupeAdjacentSentenceEcho(collapseDoubledSurname(stripStrayAtWords(stripAliasTags(repairMissingSpaceAfterStop(prose))))))))));
   const answered = ensureCrowdOrRoleTalkAnswered(
     dropInventedPcSpeechOnNonTalk(
       dropPlayerActEchoOpening(seated, playerInput),
@@ -982,15 +992,28 @@ function recoverUsableWriterPage(prose: string, check: DraftCheck): string {
   next = cleanDanglingConnectorFragment(next);
   next = cleanPlaceEchoes(next);
   next = dropTruncatedSentences(next);
+  next = dropLowercaseFragments(repairMissingSpaceAfterStop(next));
   next = stripMetaGameSentences(next);
-  if (proseInventsUngroundedCraft(check.state, check.playerInput, next)) {
-    next = splitProseSentences(next).filter((sentence) => !proseInventsUngroundedCraft(check.state, check.playerInput, sentence)).join(' ');
+  if (proseInventsUngroundedCraft(check.state, check.playerInput, next) || prosePraisesUngroundedCraft(check.state, next)) {
+    next = splitProseSentences(next).filter((sentence) => !proseInventsUngroundedCraft(check.state, check.playerInput, sentence) && !prosePraisesUngroundedCraft(check.state, sentence)).join(' ');
+  }
+  if (fleeTurnContradicted(check, next)) {
+    next = splitProseSentences(next).filter((sentence) => !fleeTurnContradicted(check, sentence)).join(' ');
   }
   if (proseInventsEmptyCrowd(check.state, check.playerInput, next)) {
     next = splitProseSentences(next).filter((sentence) => !proseInventsEmptyCrowd(check.state, check.playerInput, sentence)).join(' ');
   }
   next = next.replace(/\s+/g, ' ').trim();
   return next.length >= 24 && /[A-Za-z]/.test(next) ? next : '';
+}
+
+function fleeTurnContradicted(check: DraftCheck, prose: string): boolean {
+  const fled = /\b(?:try to flee|flee|escape|fled)\b/i.test(check.playerInput ?? '')
+    || /\b(?:fled|escaped)\b/i.test(check.engineFact ?? '');
+  if (!fled) return false;
+  const text = prose ?? '';
+  if (/\b(?:swung|struck|slashed|stabbed)\b/i.test(text)) return true;
+  return /\b(?:ran off|stumbled back)\b/i.test(text) && !/\b(?:broke away|got away|fled|escaped)\b/i.test(text);
 }
 
 const TRUNCATED_END = /\b(?:nearly|almost|about|toward|towards|into|onto|with|without|from|the|a|an)\s*[.!?]\s*$/i;
@@ -1657,6 +1680,7 @@ export function normalizeCommittedProse(
   next = cleanDanglingConnectorFragment(next);
   next = cleanPlaceEchoes(next);
   next = dropTruncatedSentences(next);
+  next = dropLowercaseFragments(repairMissingSpaceAfterStop(next));
   next = stripMetaGameSentences(next);
   return polishMentions(next, refs, check.state);
 }

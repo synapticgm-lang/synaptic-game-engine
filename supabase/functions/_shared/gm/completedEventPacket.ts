@@ -2355,7 +2355,15 @@ export function proseInventsUngroundedCraft(state: GameState, playerAction: stri
   }
   if (/\b(?:a small knife|the knife|the work|the steel|what they had forged)\b/i.test(text)) return true;
   if (/\b(?:held out|showed|laid the work out|laid out)\b/i.test(text) && /\b(?:knife|work|steel|forged)\b/i.test(text)) return true;
-  return false;
+  return prosePraisesUngroundedCraft(state, text);
+}
+
+/** NPC praise of a forged piece when Jax holds none and the room has no forge. */
+export function prosePraisesUngroundedCraft(state: GameState, prose: string): boolean {
+  if (roomHasForgeTool(state)) return false;
+  const held = inventoryNames(state);
+  if (/\b(?:knife|blade|hammer|forged|horseshoe)\b/i.test(held)) return false;
+  return /\b(?:forged piece|work you showed|temper(?:'s|’s) uneven|your joins hold)\b/i.test(prose ?? '');
 }
 
 const CROWD_ACT = /\b(?:villagers|crowd|arguing|mediate)\b/i;

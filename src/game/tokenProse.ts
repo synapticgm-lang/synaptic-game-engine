@@ -910,11 +910,15 @@ function isBareTokenStub(text: string): boolean {
 }
 
 /** Same NPC name as both the one who stepped up and the one stepped up to, while the player is someone else. */
+const NPC_SELF_TARGET = /\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s+(?:stepped\s+up\s+to|walked\s+up\s+to|turned\s+to|looked\s+at|spoke\s+to|asked|told|faced|approached)\s+\1\b/;
+
 export function npcReplacedPlayerActor(text: string, pcName: string): boolean {
   const pc = (pcName ?? '').trim();
   if (!pc) return false;
   // Keep the stop that sits inside a closing quote, or the said-tag sentence merges with the next one.
   const body = (text ?? '').replace(/["“][^"”]*["”]/g, (quoted) => (/[.!?]["”]$/.test(quoted) ? `${quoted.slice(-2, -1)} ` : ' '));
+  const selfTarget = body.match(NPC_SELF_TARGET);
+  if (selfTarget && selfTarget[1]!.toLowerCase() !== pc.toLowerCase()) return true;
   const stepped = body.match(/\b([A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+)+)\s+stepped up to\s+\1\b/);
   if (stepped && stepped[1]!.toLowerCase() !== pc.toLowerCase()) return true;
   const pcLow = pc.toLowerCase();
@@ -1105,6 +1109,42 @@ const DANGLING_CONNECTOR = /\.\s+(?:and|but|or)\s+[a-z]/;
 /** True when a finished sentence is followed by a lowercase and/but/or fragment. */
 export function danglingConnectorFragment(prose: string): boolean {
   return DANGLING_CONNECTOR.test(prose ?? '');
+}
+
+const STOP_ABBREV = /\b(?:mr|mrs|ms|dr|st|vs|etc|jr|sr|prof)\.$/i;
+
+/** A lowercase word starting a new sentence after a full stop, outside quotes and abbreviations. */
+export function lowercaseAfterStop(prose: string): boolean {
+  // Keep a capital marker for the quote so a said-tag (`"…," he said`) is not read as a new sentence.
+  const body = (prose ?? '').replace(/["“][^"”]*["”]/g, ' Said ');
+  const re = /\.\s+([a-z][a-z]+)\b/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(body))) {
+    const before = body.slice(Math.max(0, match.index - 8), match.index + 1);
+    if (STOP_ABBREV.test(before) || /\b[a-z]\.$/i.test(before)) continue;
+    return true;
+  }
+  return false;
+}
+
+/** A capital word glued to the previous word with no space after the stop: `hand.Climber`. */
+export function missingSpaceAfterStop(prose: string): boolean {
+  return /(?<=[a-z])\.(?=[A-Z][a-z])/.test(prose ?? '');
+}
+
+/** Put the missing space back after a stop that runs into a capital word. */
+export function repairMissingSpaceAfterStop(prose: string): string {
+  return (prose ?? '').replace(/(?<=[a-z])\.(?=[A-Z][a-z])/g, '. ');
+}
+
+/** Drop a lowercase clause left after a full stop. The sentence splitter keeps `take. the` as one sentence. */
+export function dropLowercaseFragments(prose: string): string {
+  const text = repairMissingSpaceAfterStop(prose ?? '');
+  return text.replace(/\.\s+([a-z][^.!?]*)([.!?]?)/g, (full, _clause: string, _stop: string, offset: number) => {
+    const before = text.slice(Math.max(0, offset - 8), offset + 1);
+    if (STOP_ABBREV.test(before) || /\b[a-z]\.$/i.test(before)) return full;
+    return '.';
+  }).replace(/\s+/g, ' ').trim();
 }
 
 /** Drop a lowercase and/but/or fragment left after a finished sentence. */
