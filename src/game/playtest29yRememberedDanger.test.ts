@@ -13,6 +13,7 @@ import { resolveEngineFight } from './engineFight';
 import { runArcDirectorBeforeGm } from './arcDirector';
 import {
   REMEMBERED_FIGHT_CHIP,
+  rememberedFightChip,
   applyRememberedThreatPick,
   parkedThreatHere,
   placeThreatKey,
@@ -141,8 +142,10 @@ describe('29y — remembered danger', () => {
 
   it('leaving and coming back still offers the fight chip on the bar; elsewhere it does not', () => {
     const bar = (s: GameState) => (commitOfferedTurn({ ...s, offeredPad: null }).offeredPad?.chips ?? []);
+    const confront = rememberedFightChip('Sleepless Bell-Warden');
+    expect(bar(withParked(INN)).map((c) => c.label)).not.toContain(confront);
     expect(bar(withParked(INN)).map((c) => c.label)).not.toContain(REMEMBERED_FIGHT_CHIP);
-    const back = bar(withParked(CHURCH)).find((c) => c.label === REMEMBERED_FIGHT_CHIP);
+    const back = bar(withParked(CHURCH)).find((c) => c.label === confront);
     expect(back?.actionId).toBe('fight:foe:Sleepless Bell-Warden:attack');
   });
 
@@ -150,18 +153,19 @@ describe('29y — remembered danger', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.99);
     const s = withParked(CHURCH);
     expect(parkedThreatHere(s)).toBeTruthy();
-    const fight = resolveEngineFight(s, REMEMBERED_FIGHT_CHIP);
+    const fight = resolveEngineFight(s, rememberedFightChip('Sleepless Bell-Warden'));
     expect(fight).toBeTruthy();
     expect(fight!.receipts.join(' ')).toMatch(/Sleepless Bell-Warden/);
-    expect(resolveEngineFight(withParked(INN), REMEMBERED_FIGHT_CHIP)).toBeNull();
+    expect(resolveEngineFight(withParked(INN), rememberedFightChip('Sleepless Bell-Warden'))).toBeNull();
     expect(resolveEngineFight(s, 'Flee toward the door')).toBeNull();
   });
 
   it('auto player takes the fight chip instead of look, wait, inspect, or another parley', () => {
-    const offered = [REMEMBERED_FIGHT_CHIP, 'Look around', 'Wait a moment', 'Inspect the aisle', 'Parley with the Bell-Warden'];
+    const confront = rememberedFightChip('Sleepless Bell-Warden');
+    const offered = [confront, 'Look around', 'Wait a moment', 'Inspect the aisle', 'Parley with the Bell-Warden'];
     const s = withParked(CHURCH, 1);
     for (const pick of ['Look around', 'Wait a moment', 'Inspect the aisle', 'Parley with the Bell-Warden']) {
-      expect(applyRememberedThreatPick(s, offered, pick)).toEqual({ pick: REMEMBERED_FIGHT_CHIP, rule: 'remembered-threat' });
+      expect(applyRememberedThreatPick(s, offered, pick)).toEqual({ pick: confront, rule: 'remembered-threat' });
     }
     expect(applyRememberedThreatPick(s, offered, 'Travel toward Greyhollow Inn').pick).toBe('Travel toward Greyhollow Inn');
     expect(applyRememberedThreatPick(withParked(CHURCH, 0), offered, 'Parley with the Bell-Warden').pick)
@@ -176,8 +180,8 @@ describe('29y — remembered danger', () => {
     }
     expect(applyRememberedThreatPick(quiet, ['Look around', 'Wait'], 'Look around').pick).toBe('Look around');
     expect(compileChoices(quiet, ['Look around', 'Wait a moment'], undefined, 'Look around').choices)
-      .not.toContain(REMEMBERED_FIGHT_CHIP);
-    expect(resolveEngineFight(quiet, REMEMBERED_FIGHT_CHIP)).toBeNull();
+      .not.toContain(rememberedFightChip('Sleepless Bell-Warden'));
+    expect(resolveEngineFight(quiet, rememberedFightChip('Sleepless Bell-Warden'))).toBeNull();
   });
 });
 

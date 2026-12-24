@@ -794,7 +794,13 @@ export function targetIdExistsInState(state: GameState, rawId: string): boolean 
   }
   if (id.startsWith('npc:')) {
     const name = id.slice(4).trim();
-    if ((state.npcMemories ?? []).some((m) => m.npcId === id || (m.npcName ?? '').trim() === name)) {
+    if ((state.npcMemories ?? []).some((m) => {
+      const npcId = (m.npcId ?? '').trim();
+      return npcId === id
+        || npcId === name
+        || npcId.replace(/^npc:/, '') === name
+        || (m.npcName ?? '').trim() === name;
+    })) {
       return true;
     }
     return livingLedgerPeople(state).some((n) => n === name || n.toLowerCase() === name.toLowerCase());

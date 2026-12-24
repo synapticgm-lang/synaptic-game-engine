@@ -10,6 +10,11 @@ import type { ActiveEncounter, GameState, PlaceThreat } from './types';
 
 export const REMEMBERED_FIGHT_CHIP = 'Press the attack';
 
+/** Parked threat chip. The mid-combat label stays off the bar while no encounter is live. */
+export function rememberedFightChip(name: string): string {
+  return `Confront ${(name ?? '').trim() || 'the threat'}`;
+}
+
 /** Outcomes that end the threat. A loss (defeat / capture) or a flee leaves it where it was. */
 const GONE_OUTCOMES = new Set(['victory', 'parleyresolved']);
 
@@ -130,7 +135,7 @@ export function syncPlaceThreat(
     return withEntry(after, key, {
       place: prior?.place ?? place,
       encounter: fled ? had : foeAfter ?? had,
-      storedTurn: prior?.storedTurn ?? before.turn,
+      storedTurn: fled ? (after.turn ?? before.turn) : (prior?.storedTurn ?? before.turn),
       parleyRefused: (prior?.parleyRefused ?? 0) + (refusedNow ? 1 : 0),
       lastOutcome: fled ? 'escaped' : 'defeat',
     });
@@ -149,7 +154,7 @@ export function syncPlaceThreat(
   return after;
 }
 
-const FIGHT_CHIP = /\b(press the attack|attack|strike|engage|fight)\b/i;
+const FIGHT_CHIP = /\b(press the attack|confront|attack|strike|engage|fight)\b/i;
 const NOT_FIGHT = /\b(flee|parley|look for a fight)\b/i;
 
 export function isFightChip(chip: string): boolean {
@@ -163,7 +168,14 @@ export function isFightChip(chip: string): boolean {
 export function rememberedThreatChips(state: GameState): { label: string; actionId: string; kind: 'remembered-threat' }[] {
   const parked = parkedThreatHere(state);
   if (!parked) return [];
-  return [{ label: REMEMBERED_FIGHT_CHIP, actionId: `fight:foe:${parked.encounter.name}:attack`, kind: 'remembered-threat' }];
+  // The escape turn itself does not put the fight back on the bar.
+  if (parked.lastOutcome === 'escaped' && parked.storedTurn === state.turn) return [];
+  if (state.activeEncounter) return [];
+  return [{
+    label: rememberedFightChip(parked.encounter.name),
+    actionId: `fight:foe:${parked.encounter.name}:attack`,
+    kind: 'remembered-threat',
+  }];
 }
 
 const LOITER_PICK = /\b(look around|look over|survey|scout|scan|inspect|examine|study|wait|watch|ready yourself|hold still|keep watch)\b/i;
@@ -179,8 +191,9 @@ export function applyRememberedThreatPick(
 ): { pick: string; rule: 'remembered-threat' | null } {
   const threat = rememberedThreatHere(state);
   if (!threat || isPendingEntry(threat)) return { pick, rule: null };
+  const fightLabel = rememberedFightChip(threat.encounter?.name ?? '').toLowerCase();
   const fight =
-    offered.find((c) => c.trim().toLowerCase() === REMEMBERED_FIGHT_CHIP.toLowerCase())
+    offered.find((c) => c.trim().toLowerCase() === fightLabel)
     ?? offered.find(isFightChip);
   if (!fight || fight === pick || isFightChip(pick)) return { pick, rule: null };
   const loiter = LOITER_PICK.test(pick) && !/\b(flee|travel|leave)\b/i.test(pick);

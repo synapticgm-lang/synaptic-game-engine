@@ -8,7 +8,7 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 import { createInitialState } from './defaults';
 import { commitOfferedTurn } from './playTranscript';
 import { resolveEngineFight } from './engineFight';
-import { REMEMBERED_FIGHT_CHIP, placeThreatKey } from './placeThreats';
+import { rememberedFightChip, placeThreatKey } from './placeThreats';
 import type { ActiveEncounter, GameState } from './types';
 
 const CHURCH = 'Greyhollow Church';
@@ -45,9 +45,9 @@ function backAtChurch(): GameState {
 afterEach(() => vi.restoreAllMocks());
 
 describe('brief 79 fault D2 — remembered danger is a typed chip', () => {
-  it('must-fail-first: back at the church the bar carries Press the attack with a fight action id', () => {
+  it('must-fail-first: back at the church the bar carries Confront with a fight action id', () => {
     const committed = commitOfferedTurn({ ...backAtChurch(), offeredPad: null });
-    const chip = (committed.offeredPad?.chips ?? []).find((c) => c.label === REMEMBERED_FIGHT_CHIP);
+    const chip = (committed.offeredPad?.chips ?? []).find((c) => c.label === rememberedFightChip(FOE));
     expect(chip?.actionId).toBe(`fight:foe:${FOE}:attack`);
   });
 

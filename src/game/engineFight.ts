@@ -72,6 +72,15 @@ function facesDirectorThreatChip(input: string): boolean {
   return /^face the threat$/i.test(meetingMoveBase(input).trim());
 }
 
+/** A parked threat is confronted by name. The mid-combat label is not required. */
+function confrontsParkedFoe(input: string, enc: { name?: string } | null | undefined): boolean {
+  const name = (enc?.name ?? '').trim();
+  if (!name) return false;
+  const act = meetingMoveBase(input).trim();
+  const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^confront\\s+${esc}$`, 'i').test(act);
+}
+
 /**
  * Target id on a fight action id: `fight:foe:<targetId>:<verb>`.
  * The middle segment is a round-combat foe id (`f1`) or a foe/encounter name.
@@ -433,6 +442,7 @@ export function resolveEngineFight(state: GameState, playerInput: string): Engin
     && (ATTACK_RE.test(act)
       || facesLiveFoe(input, raw)
       || facesDirectorThreatChip(input)
+      || confrontsParkedFoe(input, raw)
       || !!road
       || inRounds
       || roundMove);

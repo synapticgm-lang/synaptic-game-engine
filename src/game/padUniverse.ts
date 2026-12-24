@@ -248,7 +248,7 @@ export function closedUniverseFallbackChips(
   });
   for (const r of people.slice(0, 2)) {
     const p = r.npcName;
-    const entityId = (r.npcId || p).trim();
+    const entityId = (r.npcId || p).trim().replace(/^npc:/, '');
     const talk = /sergeant|guard|warden|fence|contact|handler|merchant|vendor/i.test(p);
     const label = talk ? `Talk to ${p}` : `Ask ${p} what they want`;
     if (isLastKillTalkPad(label, lastKill)) continue;

@@ -325,6 +325,24 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   if (aliasTagLeak(text)) {
     out.push('Alias lock: a bracketed prompt tag cannot appear in the story.');
   }
+  if (/\b(?:the|a|an|this|that|these|those|their|his|her|my|your)['’]\s*[,.;:!?]/i.test(text)) {
+    out.push('Malformed fragment: a dangling apostrophe cannot stand in the story.');
+  }
+  const capsAllow = new Set([
+    'HP', 'MP', 'SP', 'XP', 'DC', 'AC', 'STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA', 'STATUS', 'REGISTRATION',
+    ...[
+      check.state.character?.name,
+      check.state.currentLocation,
+      ...(check.state.places ?? []).map((p) => p.name),
+      ...(check.state.inventory ?? []).map((item) => item.name),
+      ...(check.state.npcMemories ?? []).map((m) => m.npcName),
+      check.state.activeEncounter?.name,
+    ].flatMap((name) => (name ?? '').split(/\s+/)),
+  ]);
+  const strayCaps = (narrated.match(/\b[A-Z]{4,}\b/g) ?? []).filter((tok) => !capsAllow.has(tok) && !/^(?=[MDCLXVI])M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/.test(tok));
+  if (strayCaps.length) {
+    out.push(`All-caps gibberish: ${strayCaps[0]} is not a word this scene handed.`);
+  }
   if (isOfferRefuseLine(check.playerInput, check.state)) {
     const card = (check.state.openingEstablishment?.card?.cast ?? '').trim();
     const named = (card || openingCastNames(check.state)[0] || '').trim();
@@ -672,7 +690,9 @@ export async function runWriterTurnWithFightRetry(opts: {
       || p.startsWith('Weather lock:')
       || p.startsWith('Silent refusal')
       || p.startsWith('Actor lock:')
-      || p.startsWith('Item lock:');
+      || p.startsWith('Item lock:')
+      || p.startsWith('Malformed fragment:')
+      || p.startsWith('All-caps gibberish:');
   };
   const blocking: string[] = [];
   for (let i = 0; i < done.remaining.length; i++) {
@@ -685,7 +705,9 @@ export async function runWriterTurnWithFightRetry(opts: {
       || p.startsWith('Weather lock:')
       || p.startsWith('Silent refusal')
       || p.startsWith('Actor lock:')
-      || p.startsWith('Item lock:')) blocking.push(p);
+      || p.startsWith('Item lock:')
+      || p.startsWith('Malformed fragment:')
+      || p.startsWith('All-caps gibberish:')) blocking.push(p);
   }
   if (!blocking.length) return done;
   // T10RC2 — absence already on the fact: keep a usable empty-room beat for soft answer-family alone.
@@ -740,6 +762,12 @@ export async function runWriterTurnWithFightRetry(opts: {
     if (done.remaining.some((p) => p.startsWith('Weather lock:'))) {
       const fromRaw = recoverWeatherLockPage(opts.firstRaw, opts.check.state);
       if (fromRaw) return { ...done, prose: fromRaw, remaining: writerDraftProblems(fromRaw, opts.check), draftRetry: 'retried', fightDraft };
+    }
+    if (done.remaining.some((p) => p.startsWith('Silent refusal'))) {
+      const quiet = recoverSilenceBesideQuotePage(done.prose);
+      if (quiet && storySentences(quiet) >= 2) {
+        return { ...done, prose: quiet, remaining: writerDraftProblems(quiet, opts.check), draftRetry: 'retried', fightDraft };
+      }
     }
     return { ...done, draftRetry: 'retried', fightDraft };
   }
@@ -836,6 +864,17 @@ function answerersHere(check: DraftCheck, packet: CompletedEventPacket): string[
 }
 const SILENCE_BESIDE_QUOTE = /\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b|\bdid not answer\b|\bdid not (?:say a (?:single )?word|speak|answer)\b|\bdidn't (?:say a (?:single )?word|speak|answer)\b|\b(?:his|her|their)\s+mouth\s+stayed\s+(?:closed|shut)\b|\b(?:his|her|their)\s+lips\s+stayed\s+(?:pressed|shut|closed)\b/i;
 const hasQuote = (prose: string) => /["“][^"“”]{3,}["”]/.test(prose);
+
+/** Drop silence sentences that sit beside a quote. Empty when the page would lose the quote. */
+export function recoverSilenceBesideQuotePage(prose: string): string {
+  if (!hasQuote(prose)) return '';
+  const narrated = (prose ?? '').replace(/["“][^"”]*["”]/g, ' ');
+  if (!SILENCE_BESIDE_QUOTE.test(narrated)) return '';
+  const kept = splitProseSentences(prose).filter((s) => !SILENCE_BESIDE_QUOTE.test(s.replace(/["“][^"”]*["”]/g, ' ')));
+  const next = kept.join(' ').replace(/\s+/g, ' ').trim();
+  if (hasQuote(next) && !SILENCE_BESIDE_QUOTE.test(next.replace(/["“][^"”]*["”]/g, ' '))) return next;
+  return '';
+}
 
 /** Drop rain sentences when the locked sky is not rain. A failed rewrite must not seal the rainy draft. */
 function recoverWeatherLockPage(prose: string, state: GameState): string {
@@ -993,7 +1032,11 @@ export async function repairMissingAnswer(
   opts: { packet: CompletedEventPacket; check: DraftCheck; repair?: (request: GmRepairPayload) => Promise<string> }
 ): Promise<WriterTurnRetryResult> {
   const { check, packet } = opts;
-  if (!isTalkTurn(check.playerInput, check.intent) || playerAsksRepeat(check.playerInput)) return turn;
+  if (!isTalkTurn(check.playerInput, check.intent) || playerAsksRepeat(check.playerInput)) {
+    const quiet = recoverSilenceBesideQuotePage(turn.prose);
+    if (!quiet) return turn;
+    return { ...turn, prose: quiet, remaining: writerDraftProblems(quiet, check) };
+  }
   const everyone = answerersHere(check, packet);
   // The player named who they spoke to: that person answers, not whoever else stands here.
   const addressee = everyone.find((p) => speakerHere(check.playerInput, [p]));
@@ -1002,12 +1045,9 @@ export async function repairMissingAnswer(
   const silentBesideQuote = /["“][^"”]{2,}["”]/.test(turn.prose)
     && SILENCE_BESIDE_QUOTE.test(turn.prose.replace(/["“][^"”]*["”]/g, ' '));
   if (silentBesideQuote && hasQuote(turn.prose)) {
-    const kept = splitProseSentences(turn.prose).filter((s) => !SILENCE_BESIDE_QUOTE.test(s.replace(/["“][^"”]*["”]/g, ' ')));
-    const prose = kept.join(' ').replace(/\s+/g, ' ').trim();
-    if (hasQuote(prose) && storySentences(prose) >= 2) {
-      return { ...turn, prose, remaining: writerDraftProblems(prose, check) };
-    }
-    return { ...turn, prose, remaining: writerDraftProblems(prose || turn.prose, check) };
+    const prose = recoverSilenceBesideQuotePage(turn.prose);
+    if (prose) return { ...turn, prose, remaining: writerDraftProblems(prose, check) };
+    return { ...turn, remaining: writerDraftProblems(turn.prose, check) };
   }
   if (hasQuote(turn.prose) && !silentBesideQuote) {
     // "Tilde looked up. "Not tonight," she said." names the speaker in the sentence before the quote.

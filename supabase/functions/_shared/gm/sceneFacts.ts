@@ -40,7 +40,7 @@ const TIME_DUSK = /\b(dusk|twilight|fading light)\b/i;
 const TIME_EVENING = /\b(evening|sundown|sunset)\b/i;
 const TIME_NIGHT = /\b(night(?:fall)?|darkness|moon(?:light)?|stars|midnight)\b/i;
 
-const WEATHER_RAIN = /\b(rain(?:ing)?|drizzle|downpour|wet|soaked)\b/i;
+const WEATHER_RAIN = /\b(rain(?:ing)?|drizzle|downpour)\b/i;
 const WEATHER_STORM = /\b(storm(?:ing)?|thunder|lightning|gale)\b/i;
 const WEATHER_SNOW = /\b(snow(?:ing)?|blizzard|frost|ice)\b/i;
 const WEATHER_FOG = /\b(fog(?:gy)?|mist(?:y)?|haze)\b/i;
@@ -156,15 +156,12 @@ export function extractSceneFacts(narrative: string, prev?: SceneFacts, turn = 0
   if (prev?.physicalLocked && cleared) {
     weather = /\b(?:overcast|cloud)/i.test(text) ? 'cloudy' : 'clear';
   } else if (!prev?.physicalLocked) {
-    // Code owns weather. Writer rain or storm never promotes an unknown sky.
-    const skyOpen = !prev?.weather || prev.weather === 'unknown';
-    if (!skyOpen && WEATHER_STORM.test(text)) weather = 'storm';
-    else if (!skyOpen && WEATHER_RAIN.test(text)) weather = 'rain';
-    else if (WEATHER_SNOW.test(text)) weather = 'snow';
+    // Code owns rain and storm. Prose never promotes a sky into rain or storm.
+    if (WEATHER_SNOW.test(text)) weather = 'snow';
     else if (WEATHER_FOG.test(text)) weather = 'fog';
     else if (WEATHER_CLOUDY.test(text)) weather = 'cloudy';
     else if (WEATHER_CLEAR.test(text)) weather = 'clear';
-    else if (skyOpen && (WEATHER_STORM.test(text) || WEATHER_RAIN.test(text))) weather = 'clear';
+    else if ((!prev?.weather || prev.weather === 'unknown') && (WEATHER_STORM.test(text) || WEATHER_RAIN.test(text))) weather = 'clear';
   }
 
   const indoor: boolean | undefined = prev?.indoor;

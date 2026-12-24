@@ -961,7 +961,7 @@ export function aliasTagLeak(text: string): boolean {
 export function stripAliasTags(text: string): string {
   return (text ?? '')
     .replace(/\b([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){0,4})\s+\[[A-Za-z][\w:'’-]*\]/g, '$1')
-    .replace(/\s*\[(?:q:[^\]]+|[A-Z][a-z'’-]+)\]/gi, '')
+    .replace(/\s*\[q:[^\]]+\]/gi, '')
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
 }
@@ -1682,7 +1682,10 @@ export function spokenLinesOf(beat: TokenBeat, enumRefs: LedgerRef[]): SpokenLin
 /** A writer line the line gate dropped: painted, why, and the kept sentence it followed ('' at the start). */
 export type DroppedLine = { sentence: string; reason: string; after: string };
 export function storySentences(prose: string): number {
-  return (prose.match(/[^.!?]+[.!?]+["')\]]*/g) ?? []).filter((s) => s.trim().split(/\s+/).length >= 3).length;
+  const collapsed = (prose ?? '').replace(/["“]([^"”]*)["”]/g, (_m, inner: string) => (
+    /[.!?]["')\]]*\s*$/.test(inner.trim()) ? 'quoted words here.' : 'quoted words here'
+  ));
+  return (collapsed.match(/[^.!?]+[.!?]+["')\]]*/g) ?? []).filter((s) => s.trim().split(/\s+/).length >= 3).length;
 }
 /**
  * Structural: a page the book can show. Rejects mid-cut scraps (lowercase start / name-only)
