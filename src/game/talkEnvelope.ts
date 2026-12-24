@@ -48,16 +48,29 @@ function livingCast(state: GameState): string[] {
   });
 }
 
-/** Named person in the line if they are on the living ledger; else the first living cast. */
+/** Named person in the line if they are on the living ledger; else the last addressee; else the sole living cast. */
 export function addressedCastName(state: GameState, playerInput: string): string {
   const want = (playerInput ?? '').toLowerCase();
   const cast = livingCast(state);
-  return (
-    cast.find((n) => {
-      const low = n.toLowerCase();
-      return want.includes(low) || want.includes(low.split(/\s+/).pop() ?? '___');
-    }) ?? cast[0] ?? ''
-  );
+  const named = cast.find((n) => {
+    const low = n.toLowerCase();
+    return want.includes(low) || want.includes(low.split(/\s+/).pop() ?? '___');
+  });
+  if (named) return named;
+  const last = (state.sceneFacts?.lastAddressee ?? '').trim();
+  if (last && cast.some((n) => n.toLowerCase() === last.toLowerCase())) return last;
+  if (cast.length === 1) return cast[0] ?? '';
+  return '';
+}
+
+function bystandersOf(state: GameState, addressed: string): string[] {
+  const skip = addressed.trim().toLowerCase();
+  return livingCast(state).filter((n) => n.toLowerCase() !== skip);
+}
+
+function stanceOf(state: GameState, who: string): string {
+  const mem = (state.npcMemories ?? []).find((m) => m.npcName.toLowerCase() === who.toLowerCase());
+  return (mem?.disposition ?? mem?.sheet?.job ?? 'neutral').toString();
 }
 
 function identityHay(state: GameState): string {
@@ -131,10 +144,16 @@ export function buildTalkEnvelope(
   const told = !!fact && !askedAgain && priorGmHay(state).includes(fact.slice(0, 40).toLowerCase());
   const pc = packet.pc?.name?.trim() || 'the player character';
   const beats = packet.infoSheet ? [] : (packet.recentBeats ?? []).slice(-2).map((b) => `- ${clip(b, 220)}`);
+  const bystanders = who ? bystandersOf(state, who) : livingCast(state);
+  const stance = who ? stanceOf(state, who) : '';
   return [
     'TALK:',
     `PLAYER SAID: ${clip(playerInput, 240) || '(empty)'}`,
+    `playerActionOrUtterance: ${clip(playerInput, 240) || '(empty)'}`,
     `ADDRESSEE: ${who || 'no named speaker on the ledger'}`,
+    who ? `addressedNpc: ${who}${stance ? ` (stance ${stance})` : ''}` : 'addressedNpc: (none)',
+    'addressedNpcMustRespond: true',
+    `BYSTANDERS: ${bystanders.length ? bystanders.join(', ') : '(none)'}`,
     ...(met ? [`MET: ${who} already met ${pc} and gave their name. They do not introduce themselves again.`] : []),
     told
       ? `ALREADY TOLD (${pc} has heard this; do not say it again — answer with what is new, or a short plain reply): ${fact}`
@@ -142,7 +161,7 @@ export function buildTalkEnvelope(
         ? `ALREADY SAID (reuse if they asked this; do not invent a different deal): ${fact}`
         : 'ALREADY SAID: (none on the card — do not invent a want or name)',
     ...(packet.infoSheet ? [] : ['LAST BEATS:', ...(beats.length ? beats : ['- (none)'])]),
-    `Answer PLAYER SAID. Only ADDRESSEE may speak. ${pc} says only the words in PLAYER SAID; if PLAYER SAID is an action, give ${pc} no spoken line. Stay inside YOU MAY ONLY MENTION below.`,
+    `Answer PLAYER SAID. Only ADDRESSEE may speak the reply. ${who || 'The addressee'} looks at ${pc} and answers ${pc}, never a bystander. Bystanders may react briefly and never replace the addressed NPC's response. If PLAYER SAID is a threat, confrontation, or question, ADDRESSEE answers with friction that matches their stance — not silence, and not a friendly bystander softening the scene. Ground the reply in playerActionOrUtterance. ${pc} says only the words in PLAYER SAID; if PLAYER SAID is an action, give ${pc} no spoken line. Stay inside YOU MAY ONLY MENTION below.`,
   ].join('\n');
 }
 

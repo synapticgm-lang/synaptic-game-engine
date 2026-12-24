@@ -103,6 +103,7 @@ import { resolveCampRob } from './lockAttempt';
 import { recordPersonSeen, tag } from './timeline';
 import { isLockablePcName } from './pcNameAuthority';
 import { isSpeechOrProtest, parsePlayerIntent } from './intentParser';
+import { barredExitBlocksTravel } from './scenePhysical';
 import { inferIntent, PlayerIntent } from './intentEnums';
 import { convertWriterCueFact, hasWriterCueChrome, plainFromWriterCueSentence } from './writerCueLines';
 import { isBookForbiddenLedgerLine, ledgerLineToBookProse } from './ledgerToProse';
@@ -170,6 +171,8 @@ export function isTripHere(state: Pick<GameState, 'journey'>, name: string | und
 }
 /** The last real place on the trip: its origin, else the last visited place card that is not a road. */
 function journeyOrigin(state: Pick<GameState, 'journey' | 'places' | 'currentLocation'>): string {
+  const locked = tidy(state.journey?.origin);
+  if (locked && !isRoadLabel(locked)) return locked;
   const from = tidy(state.journey?.from);
   if (from && !isRoadLabel(from)) return from;
   const visited = (state.places ?? [])
@@ -262,13 +265,61 @@ function parseTravelActionId(raw: string): TravelActionId | null {
 }
 
 function turnBackAlong(state: GameState, j: TravelJourney): TravelCommit {
+  const origin = tidy(j.origin) || tidy(j.from);
+  const aimedToward = tidy(j.aimedToward) || tidy(j.to);
   const back: TravelJourney = {
     ...j,
     from: j.to,
     to: j.from,
     legsDone: j.legsTotal - j.legsDone,
+    origin,
+    aimedToward,
+    reachedDestination: false,
+    reversing: true,
   };
-  return stepAlong({ ...state, journey: back }, back);
+  const stamped = stampRoadProvenance({ ...state, journey: back }, {
+    origin,
+    aimedToward,
+    reachedDestination: false,
+    reversing: true,
+  });
+  const out = stepAlong(stamped, back);
+  const ground = (out.state.journey?.ground ?? back.ground).toLowerCase();
+  const withProv = stampRoadProvenance(out.state, {
+    origin,
+    aimedToward,
+    reachedDestination: false,
+    reversing: true,
+  });
+  if (out.arrived) {
+    return {
+      ...out,
+      state: withProv,
+      receipt: `${out.receipt ?? `Travel: reversing back to ${origin}`}; ${aimedToward} was never reached and was not departed`,
+      facts: [
+        ...(out.facts ?? []),
+        `You turned back toward ${origin}. You never reached ${aimedToward} and did not leave it.`,
+      ],
+    };
+  }
+  return {
+    ...out,
+    state: withProv,
+    receipt: `${out.receipt ?? `Travel: reversing on the ${ground} back toward ${origin}`}; ${aimedToward} was never reached`,
+    facts: [
+      ...(out.facts ?? []),
+      `You are reversing on the road from the midpoint back toward ${origin}. You have not reached or departed ${aimedToward}.`,
+    ],
+  };
+}
+
+function stampRoadProvenance(
+  state: GameState,
+  road: NonNullable<GameState['sceneFacts']>['roadProvenance'],
+): GameState {
+  if (!road) return state;
+  const facts = state.sceneFacts ?? emptyPresenceFacts(state.turn ?? 0);
+  return { ...state, sceneFacts: { ...facts, roadProvenance: road } };
 }
 /** Hours per leg on each kind of ground. A short step inside a place is STEP_HOURS. */
 const LEG_HOURS: Record<JourneyTerrain, number> = {
@@ -1702,6 +1753,10 @@ function startJourney(state: GameState, from: string, to: string, gap: MapGap, v
     quietStretches: 0,
     day: 1,
     hoursSinceCheck: 0,
+    origin: from,
+    aimedToward: to,
+    reachedDestination: false,
+    reversing: false,
   };
   const march = marchHours(state, gap.terrain, tripKey(state, set), gap.hoursPerLeg);
   if (march.dead) return diedOnRoad(march, stillOn(march.state, set, 'you died on the road'), set);
@@ -1710,7 +1765,16 @@ function startJourney(state: GameState, from: string, to: string, gap: MapGap, v
   const camp = withRoadCamp(stretch.state, stretch.journey);
   const journey = camp.journey;
   const stop = passStop(withRouteStops(camp.state, journey), journey);
-  const clock = advanceClock({ ...stop.state, currentLocation: UNDERWAY_HERE, journey }, gap.hoursPerLeg);
+  const clock = advanceClock({
+    ...stampRoadProvenance(stop.state, {
+      origin: from,
+      aimedToward: to,
+      reachedDestination: false,
+      reversing: false,
+    }),
+    currentLocation: UNDERWAY_HERE,
+    journey,
+  }, gap.hoursPerLeg);
   const extra = [...march.status, ...day.status, ...stop.status, ...daySpentLines(day.state, journey)];
   const facts = [...march.facts, ...day.facts, ...stop.facts, ...camp.facts, ...(dayIsSpent(day.state, journey) ? ["The day's travel is nearly spent."] : [])];
   return {
@@ -1759,7 +1823,9 @@ function stepAlong(state: GameState, j: TravelJourney): TravelCommit {
   if (legsDone >= day.journey.legsTotal) {
     // T10AC — arrival receipt names the recorded journey.from place, not the ground label
     // ("back streets"), so STATUS matches the place actually left / reached.
-    const a = arrive(day.state, j.to, j.hoursPerLeg, j.from, j.terrain, true);
+    const dest = j.reversing ? (j.origin ?? j.to) : j.to;
+    const left = j.reversing ? (j.origin ? `the road back toward ${j.origin}` : j.from) : j.from;
+    const a = arrive(day.state, dest, j.hoursPerLeg, left, j.terrain, true);
     const all = [...facts, ...(a.facts ?? [])];
     return { ...a, ...(extra.length ? { extra } : {}), ...(all.length ? { facts: all } : {}) };
   }
@@ -2859,6 +2925,17 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
   }
   if (!dest || !isPlaceOpenForExit(nestFixed, dest)) {
     return unchanged(nestFixed.journey ? { ...nestFixed, journey: null } : nestFixed);
+  }
+  const barred = barredExitBlocksTravel(nestFixed, dest);
+  if (barred) {
+    return {
+      state: nestFixed,
+      handled: true,
+      arrived: false,
+      outcome: 'blocked',
+      receipt: `Travel: ${barred} is barred. You cannot pass through it.`,
+      facts: [`${barred} is barred. The way through it is closed.`],
+    };
   }
   const moved = goTo({ ...nestFixed, journey: null }, here, dest);
   const facts = moved.state.sceneFacts;

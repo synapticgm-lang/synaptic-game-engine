@@ -126,6 +126,22 @@ export function structuralFlagsForTurn(turn, modeHint = '') {
     }
   }
 
+  // Nested speech-tag quotes: "Sefa said, 'If you want..."
+  if (/["“][^"”]{0,40}\b(?:said|says|asked|asks|replied|replies)\s*,\s*['‘]/i.test(prose)) {
+    flags.push({ kind: 'nested-speech-tag', quote: prose.slice(0, 80), missing: 'speech attribution inside quotation marks' });
+  }
+
+  // Place name glued onto an NPC name: "Greyhollow Inn Sefa Sallow stopped"
+  if (/\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,3}\s+(?:Inn|Gate|Close|Hall|Wall|Road|Camp|Market))\s+([A-Z][a-z]+\s+[A-Z][a-z]+)\b/.test(prose)) {
+    flags.push({ kind: 'place-npc-splice', quote: prose.slice(0, 80), missing: 'place name concatenated with a person name' });
+  }
+
+  // Present-tense third-person drift outside quotes
+  const unquoted = prose.replace(/["“][^"”]*["”]/g, ' ');
+  if (/\b(?:Jax|He|She|They)\s+(?:keeps|stands|walks|looks|waits|turns)\b/.test(unquoted)) {
+    flags.push({ kind: 'present-tense-drift', quote: unquoted.slice(0, 80), missing: 'present-tense narration' });
+  }
+
   // Mid-quote stranded
   const quotes = prose.match(/["“]/g) || [];
   if (quotes.length % 2 === 1) {

@@ -7,7 +7,7 @@
 import type { GameState, NpcMemory } from './types';
 import type { CompletedEventPacket, LedgerRef, PacketBuildExtras } from './completedEventPacket';
 import { formatWriterFacingEvent, prepareRetrospectiveWriterInput } from './completedEventPacket';
-import { buildTalkEnvelope } from './talkEnvelope';
+import { addressedCastName, buildTalkEnvelope } from './talkEnvelope';
 import { presentNpcRecords } from './npcRecords';
 import { ensureNpcSheet, npcSheetWriterLine, pickNpcSheet, type SheetPlace } from './npcSheet';
 import { createHashRng } from './seededRng';
@@ -187,5 +187,10 @@ export function prepareWriterInputWithTownsfolk(
   if (spoke && !packet.talkContext) {
     packet = { ...packet, talkContext: buildTalkEnvelope(prepared.state, packet.playerAction, packet) };
   }
-  return { state: { ...prepared.state, completedEvent: packet }, packet, writerFacing: formatWriterFacingEvent(packet) };
+  const addressed = spoke ? addressedCastName(prepared.state, packet.playerAction) : '';
+  let nextState = prepared.state;
+  if (addressed && nextState.sceneFacts) {
+    nextState = { ...nextState, sceneFacts: { ...nextState.sceneFacts, lastAddressee: addressed } };
+  }
+  return { state: { ...nextState, completedEvent: packet }, packet, writerFacing: formatWriterFacingEvent(packet) };
 }

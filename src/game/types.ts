@@ -1631,6 +1631,14 @@ export interface TravelJourney {
   lost?: boolean;
   /** Stretches lost to bad navigation on this trip (each one adds a stretch). */
   lostLegs?: number;
+  /** Place the player actually left when this trip started. Never an unreached destination. */
+  origin?: string;
+  /** Destination this trip aimed at when it started. */
+  aimedToward?: string;
+  /** True only after the player actually arrived at `aimedToward`. */
+  reachedDestination?: boolean;
+  /** True while walking back toward origin before `aimedToward` was reached. */
+  reversing?: boolean;
 }
 export type TravelWeather = 'clear' | 'overcast' | 'light rain' | 'heavy rain' | 'strong wind' | 'fog';
 export type TravelJob = 'guide' | 'lookout' | 'forager';
@@ -2011,6 +2019,15 @@ export type CrowdPresence = 'present' | 'sparse' | 'none' | 'unknown';
 export type SceneNoise = 'shouting' | 'voices' | 'quiet' | 'unknown';
 export type TimeOfDay = 'dawn' | 'morning' | 'midday' | 'afternoon' | 'dusk' | 'evening' | 'night' | 'unknown';
 export type Weather = 'clear' | 'rain' | 'storm' | 'snow' | 'fog' | 'cloudy' | 'unknown';
+/** Ground underfoot while a weather lock is live. Rain keeps mud; dust is only for dry ground. */
+export type GroundCondition = 'mud' | 'dust' | 'dry' | 'stone' | 'unknown';
+/** Gate or named exit the engine has closed. */
+export type ExitAccessState = 'open' | 'barred' | 'locked';
+export interface ExitAccess {
+  name: string;
+  state: ExitAccessState;
+  playerSide: 'inside' | 'outside';
+}
 export type TensionLevel = 'combat' | 'danger' | 'tense' | 'calm' | 'unknown';
 /** A position inside one place: the spot, and who is or is not within talking range of it. */
 export interface HereSpot {
@@ -2044,6 +2061,21 @@ export interface SceneFacts {
   weather?: Weather;
   indoor?: boolean;
   tension?: TensionLevel;
+  /** Ground underfoot, locked with weather (rain → mud). */
+  ground?: GroundCondition;
+  /** Established terrain constraints such as "no walls". */
+  terrainConstraints?: string[];
+  /** Named gate / exit access and which side the player stands on. */
+  exitAccess?: ExitAccess;
+  /** Opening or engine locked the physical scene; later prose cannot reset it. */
+  physicalLocked?: boolean;
+  /** Last road trip provenance so a turn-back cannot narrate an unreached destination as left behind. */
+  roadProvenance?: {
+    origin: string;
+    aimedToward: string;
+    reachedDestination: boolean;
+    reversing: boolean;
+  };
   /** 29b — turn when exit/flee outdoor authority was committed (blocks snap-back scrub). */
   exitAuthorityTurn?: number;
   /** Targets already searched and established empty (here / debris / exterior / loc:…). */

@@ -33,6 +33,7 @@ import { hasWriterCueChrome } from './writerCueLines.ts';
 import { peopleHere } from './scenePresence.ts';
 import { isBookForbiddenLedgerLine } from './ledgerToProse.ts';
 import { emptySceneFacts } from './sceneFacts.ts';
+import { formatPhysicalSceneFacts, travelAwayFromBarredGateFact } from './scenePhysical.ts';
 import { isExplorableDungeon, isInteriorMap } from './placeAuthority.ts';
 import {
   isDeadFoeReopenedAsLiving,
@@ -219,6 +220,8 @@ export interface CompletedEventPacket {
    * The edge prints this string. It does not rebuild it (the edge talk module is a stub).
    */
   talkContext?: string;
+  /** Locked weather / ground / terrain / gate access for this beat. */
+  physicalScene?: string[];
   /** q72 — one fixed SCENE block (PRESENT/CREATURES/ITEMS/EXITS/SAID/RECENT[/HERE SO FAR]). */
   sceneBlock?: string;
   /** q72 — REF <id> records only for ids referenced this turn (cap 3). */
@@ -628,6 +631,8 @@ export function resolveVerbFromState(state: GameState, input: string): EngineVer
   ) {
     return 'spoke';
   }
+  const intent = parsePlayerIntent(t, state);
+  if (intent.kind === 'talk' || intent.kind === 'refuse') return 'spoke';
   return null;
 }
 const INTENT_REMAINDER =
@@ -1640,8 +1645,9 @@ export function buildCompletedEventPacket(
   const refRecords = formatRefRecords(state, referencedIds) || undefined;
   const movement = movementFact(state, action) || undefined;
   const leg = state.journey;
-  const destinationRef = leg && /^Moved this turn: on from /.test(movement ?? '')
-    ? refEnum.find((r) => r.klass === 'place' && r.display.toLowerCase() === leg.to.trim().toLowerCase())
+  const heading = (leg?.reversing ? (leg.origin ?? leg.to) : (leg?.aimedToward ?? leg?.to) ?? '').trim().toLowerCase();
+  const destinationRef = leg && (/^Moved this turn: on from /.test(movement ?? '') || /^Reversing this turn:/.test(movement ?? ''))
+    ? refEnum.find((r) => r.klass === 'place' && r.display.toLowerCase() === heading)
     : undefined;
   const enc = state.activeEncounter;
   const hp = liveEncounterHp(state);
@@ -1689,6 +1695,7 @@ export function buildCompletedEventPacket(
     refEnum,
     sceneBlock,
     refRecords,
+    physicalScene: formatPhysicalSceneFacts(state),
     // A check chip's failure cost is menu text, not what the player did.
     playerAction: meetingMoveBase(action) || '(opening)',
     talkTopic: hallTalkTopic(action) ?? undefined,
@@ -1785,7 +1792,10 @@ export function movementFact(state: GameState, playerAction?: string): string {
   const stay = playerAction && TALK_ACTION.test(playerAction) ? TALK_STAYS : '';
   const line = movementLine(state, stay);
   const beat = travelBeatFact(state);
-  return beat ? (line ? `${line} ${beat}` : beat) : line;
+  const moved = state.circling?.movedTurn != null && state.circling.movedTurn === state.turn;
+  const gateAway = moved ? travelAwayFromBarredGateFact(state) : '';
+  const body = beat ? (line ? `${line} ${beat}` : beat) : line;
+  return [body, gateAway].filter(Boolean).join(' ');
 }
 function movementLine(state: GameState, stay: string): string {
   const here = (state.currentLocation ?? '').replace(/\s+/g, ' ').trim();
@@ -1795,14 +1805,25 @@ function movementLine(state: GameState, stay: string): string {
   const j = state.journey;
   if (j && j.legsDone < j.legsTotal) {
     const ground = `the ${j.ground.toLowerCase()}`;
+    const origin = (j.origin ?? j.from).trim();
+    const aimed = (j.aimedToward ?? j.to).trim();
+    if (j.reversing) {
+      return movedNow
+        ? `Reversing this turn: on the road from the midpoint back toward ${origin}, now on ${ground}. ${aimed} was never reached and was not departed. Show ${ground} and what is on it; no arrival at ${aimed}, and never narrate leaving ${aimed}.`
+        : `No move this turn: still reversing on ${ground} back toward ${origin}. ${aimed} was never reached. Do not narrate leaving or arriving.${stay}`;
+    }
     return movedNow
-      ? `Moved this turn: on from ${j.from} toward ${j.to}, now on ${ground}. Show ${ground} and what is on it; no arrival, and never tell how long the trip has taken or how far is left.`
-      : `No move this turn: still on ${ground} between ${j.from} and ${j.to}. Do not narrate leaving or arriving.${stay}`;
+      ? `Moved this turn: on from ${origin} toward ${aimed}, now on ${ground}. ${aimed} is still ahead and has not been reached. Show ${ground} and what is on it; no arrival, and never tell how long the trip has taken or how far is left.`
+      : `No move this turn: still on ${ground} between ${origin} and ${aimed}. ${aimed} has not been reached. Do not narrate leaving or arriving.${stay}`;
   }
   const spot = hereSpotFact(state);
   if (spot && !movedNow) return spot;
   const prev = c?.prevPlace?.replace(/\s+/g, ' ').trim() ?? '';
   const from = prev && !isRoadLabel(prev) && prev.toLowerCase() !== here.toLowerCase() ? prev : '';
+  const road = state.sceneFacts?.roadProvenance;
+  if (movedNow && road?.reversing && !road.reachedDestination) {
+    return `Turned back this turn: reversing from the midpoint back to ${road.origin}. ${road.aimedToward} was never reached and was not departed. Narrate the return toward ${road.origin}; never say they left ${road.aimedToward} or that the road ran past ${road.aimedToward} as a place they had entered.`;
+  }
   // Turn-back packet line: owned by shortReturnTurn (choiceRanking), not a second label phrase match.
   if (movedNow && c?.shortReturnTurn === state.turn) {
     // 29z9j — short turn-back is a return to the same scene, not a new arrival.
@@ -1980,12 +2001,17 @@ export function formatWriterFacingEvent(
     thirdPerson
       ? `Narrate this completed event in past tense, close third person on ${who} (${pov.he}/${pov.him}/${pov.his}) — never "you" for ${who} in the story.`
       : 'Narrate this completed event in past tense.',
+    'The whole beat stays in past tense, with place names and person names as separate nouns, and speech lines holding only the spoken words.',
     '',
   );
   // M1 — FactSheet is the single facts block (settings slot reserved for 6b).
   // T10TURNS — writerLeaf omits short ENGINE RESULT only (long form below). Timeline stays on WORLD FACTS.
   if (packet.factSheet) {
     lines.push(formatFactSheetForWriter(packet.factSheet, { writerLeaf: true }));
+    lines.push('');
+  }
+  if (packet.physicalScene?.length) {
+    lines.push(...packet.physicalScene);
     lines.push('');
   }
   lines.push(
@@ -2125,7 +2151,7 @@ export function formatWriterFacingEvent(
   const answerLine = panelRead
     ? `{"fn":"react","text":"<sentence: what that change meant to ${who} now, as plain words — ${housingClause}>"}`
     : talkedTo && actorTok
-      ? `{"fn":"speech","speaker_tok":"${actorTok}","text":"<one full spoken sentence for @${actorTok} said now — include attribution yourself; code does not add quote marks or said-tags — not a report of what they said>"}`
+      ? `{"fn":"speech","speaker_tok":"${actorTok}","text":"<the spoken words only for @${actorTok} said now — no said-tag inside the line; speaker_tok is the attribution — not a report of what they said>"}`
       : `{"fn":"react","text":"<sentence: how ${actorTok ? `@${actorTok} or ` : ''}the room answered>"}`;
   const refsShape = [
     ...(placeTok ? [`{"tok":"${placeTok}","use":"place"}`] : []),

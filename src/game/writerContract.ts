@@ -200,6 +200,7 @@ export function writerPlainInstructions(kind: WriterContractKind): string {
     'use is one of: speaker | actor | addressed | corpse | prop_used | worn | place.',
     'fn is one of: place | action | speech | react | hook. speaker_tok is a ref tok or null.',
     'Each lines[].text is plain narrative only.',
+    'Keep every line in past tense. A speech line is the spoken words only; speaker_tok owns attribution. Never put a said-tag inside quotation marks. Never glue a place name onto a person name.',
     'proposals is optional. Each row is a side job (never the main quest). techLevel is 0–3 (world ordinal). strategy is deliver | defeat | recover | investigate | protect.',
     'Never emit XML, HTML, angle-bracket markup, markdown fences, or map/state tags (system, item-gain, dungeon-load, hex-move, map-floor-change, panel, or similar).',
     'Travel, map moves, kit, HP, and quest commits are engine action ids — not writer tags.',

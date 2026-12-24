@@ -126,3 +126,33 @@ Jax walked on down the open road toward the cookfire.
     assert.ok(!flags.some((f) => f.kind === 'chip-count'), `3 chips for dnd/tabletop should not flag, got ${JSON.stringify(flags)}`);
   });
 });
+
+describe('structural detectors for DeepSeek 1214 prose faults', () => {
+  it('flags nested speech-tag quotes, place+NPC splice, and present-tense drift', () => {
+    const nested = structuralFlagsForTurn({
+      gmProse: '"Sefa said, \'If you want to come at me with loose talk, save it.\'"',
+      pick: 'Talk to Sefa Elder',
+    });
+    assert.ok(nested.some((f) => f.kind === 'nested-speech-tag'));
+
+    const splice = structuralFlagsForTurn({
+      gmProse: 'Greyhollow Inn Sefa Sallow stopped where she stood and waited.',
+      pick: 'Look around',
+    });
+    assert.ok(splice.some((f) => f.kind === 'place-npc-splice'));
+
+    const tense = structuralFlagsForTurn({
+      gmProse: 'Jax keeps to the wall. She stands in the rain and waits.',
+      pick: 'Wait',
+    });
+    assert.ok(tense.some((f) => f.kind === 'present-tense-drift'));
+  });
+
+  it('does not flag clean past-tense prose with ordinary quotes', () => {
+    const flags = structuralFlagsForTurn({
+      gmProse: 'Sefa looked Jax over. "If you want to come at me with loose talk, save it," she said.',
+      pick: 'Talk to Sefa Elder',
+    });
+    assert.ok(!flags.some((f) => f.kind === 'nested-speech-tag' || f.kind === 'place-npc-splice' || f.kind === 'present-tense-drift'));
+  });
+});

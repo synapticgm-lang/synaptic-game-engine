@@ -376,9 +376,15 @@ function searchOutsideDungeon(
   // searching for clues and making deductions.
   if (state.engineMode === 'dnd' && !container) {
     const intent = parsePlayerIntent(text, state);
-    const check = runPlayerCheck(state, intent, text);
+    const prior = state.lastCheckResult;
+    const reused =
+      !!prior
+      && (prior.spec?.skill === 'investigation' || /investigation/i.test(prior.label));
+    const check = reused
+      ? { isSuccess: prior!.outcome === 'success', displayLine: undefined as string | undefined }
+      : runPlayerCheck(state, intent, text);
     const receipts: string[] = [];
-    if (check.displayLine) receipts.push(check.displayLine);
+    if (!reused && check.displayLine) receipts.push(check.displayLine);
     const clue = tabletopSearchClue(state, what);
     if (check.isSuccess) {
       receipts.push(`Search: you searched ${what} and notice ${clue}.`);

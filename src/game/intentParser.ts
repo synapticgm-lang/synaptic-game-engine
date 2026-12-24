@@ -198,6 +198,8 @@ export function isRoomLayoutExploreAsk(action: string): boolean {
 export function isSpeechOrProtest(action: string): boolean {
   const t = action.replace(/\s+/g, ' ').trim();
   if (!t) return false;
+  // A question or protest stays talk even when a noun like "the watch" matches a look verb.
+  if (/\?/.test(t) && !isRoomLayoutExploreAsk(t)) return true;
   if (LOOK_OR_PHYSICAL.test(t)) return false;
   if (isRoomLayoutExploreAsk(t)) return false;
   if (SPEECH_OR_PROTEST.test(t)) return true;

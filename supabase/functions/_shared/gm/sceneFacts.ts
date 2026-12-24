@@ -14,6 +14,7 @@ import { applyCardCrowdToFacts, buildSnapshotGist } from './openingPointerCard.t
 import { applyFollowersToHereSpot, hereSpotAt, hereSpotOccupants } from './hereSpot.ts';
 import { presenceFactsPatch } from './presentAuthority.ts';
 import { isJourneyUnderway } from './travelJourney.ts';
+import { lockOpeningPhysicalFacts, preservePhysicalFacts } from './scenePhysical.ts';
 import { proseSaysEmpty } from './chipRules.ts';
 import { mentionsName } from './scenePresence.ts';
 
@@ -149,12 +150,15 @@ export function extractSceneFacts(narrative: string, prev?: SceneFacts, turn = 0
   else if (TIME_NIGHT.test(text)) timeOfDay = 'night';
 
   let weather: SceneFacts['weather'] = prev?.weather ?? 'unknown';
-  if (WEATHER_STORM.test(text)) weather = 'storm';
-  else if (WEATHER_RAIN.test(text)) weather = 'rain';
-  else if (WEATHER_SNOW.test(text)) weather = 'snow';
-  else if (WEATHER_FOG.test(text)) weather = 'fog';
-  else if (WEATHER_CLOUDY.test(text)) weather = 'cloudy';
-  else if (WEATHER_CLEAR.test(text)) weather = 'clear';
+  // Locked opening / engine weather is not rewritten by later prose (dust after rain, dry wall after mud).
+  if (!prev?.physicalLocked) {
+    if (WEATHER_STORM.test(text)) weather = 'storm';
+    else if (WEATHER_RAIN.test(text)) weather = 'rain';
+    else if (WEATHER_SNOW.test(text)) weather = 'snow';
+    else if (WEATHER_FOG.test(text)) weather = 'fog';
+    else if (WEATHER_CLOUDY.test(text)) weather = 'cloudy';
+    else if (WEATHER_CLEAR.test(text)) weather = 'clear';
+  }
 
   const indoor: boolean | undefined = prev?.indoor;
   const tension: SceneFacts['tension'] = prev?.tension ?? 'unknown';
@@ -197,6 +201,12 @@ export function extractSceneFacts(narrative: string, prev?: SceneFacts, turn = 0
     resolvedCrises: prev?.resolvedCrises,
     worldTags: prev?.worldTags,
     propsPlace: prev?.propsPlace,
+    lastAddressee: prev?.lastAddressee,
+    ground: prev?.ground,
+    terrainConstraints: prev?.terrainConstraints,
+    exitAccess: prev?.exitAccess,
+    physicalLocked: prev?.physicalLocked,
+    roadProvenance: prev?.roadProvenance,
   };
 }
 
@@ -252,6 +262,12 @@ export function mergeSceneFacts(prev: SceneFacts | undefined, next: SceneFacts):
     resolvedCrises: Array.from(new Set([...asList(prev.resolvedCrises), ...asList(next.resolvedCrises)])),
     worldTags: Array.from(new Set([...asList(prev.worldTags), ...asList(next.worldTags)])),
     propsPlace: next.propsPlace ?? prev.propsPlace,
+    lastAddressee: next.lastAddressee ?? prev.lastAddressee,
+    ground: next.ground ?? prev.ground,
+    terrainConstraints: next.terrainConstraints ?? prev.terrainConstraints,
+    exitAccess: next.exitAccess ?? prev.exitAccess,
+    physicalLocked: next.physicalLocked ?? prev.physicalLocked,
+    roadProvenance: next.roadProvenance ?? prev.roadProvenance,
   };
 }
 
@@ -278,7 +294,7 @@ export function stripModeChromeProps(
 }
 
 export function seedOpeningSceneFacts(state: GameState): SceneFacts {
-  return stripModeChromeProps(state, seedOpeningSceneFactsRaw(state));
+  return lockOpeningPhysicalFacts(state, stripModeChromeProps(state, seedOpeningSceneFactsRaw(state)));
 }
 
 function seedOpeningSceneFactsRaw(state: GameState): SceneFacts {
@@ -391,14 +407,15 @@ export function applyCommittedNarrative(
     merged = {
       ...mergeSceneFacts(state.sceneFacts, extracted),
       crowd: state.sceneFacts!.crowd,
-      noise: state.sceneFacts.noise === 'shouting' ? 'shouting' : extracted.noise,
-      lastBeat: state.sceneFacts.lastBeat,
+      noise: state.sceneFacts!.noise === 'shouting' ? 'shouting' : extracted.noise,
+      lastBeat: state.sceneFacts!.lastBeat,
       updatedTurn: turn,
-      crowdCount: state.sceneFacts.crowdCount,
+      crowdCount: state.sceneFacts!.crowdCount,
     };
   } else {
     merged = mergeSceneFacts(state.sceneFacts, extracted);
   }
+  merged = preservePhysicalFacts(state.sceneFacts, merged);
   if (playerInput) {
     const withSearch = applySearchContinuityToFacts(
       merged,
