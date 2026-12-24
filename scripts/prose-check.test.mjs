@@ -155,4 +155,19 @@ describe('structural detectors for DeepSeek 1214 prose faults', () => {
     });
     assert.ok(!flags.some((f) => f.kind === 'nested-speech-tag' || f.kind === 'place-npc-splice' || f.kind === 'present-tense-drift'));
   });
+
+  it('flags location-as-actor and item-as-anatomy', () => {
+    const place = structuralFlagsForTurn({
+      gmProse: 'Greyhollow Inn crouched low and ran their hands over the cobbles.',
+      pick: 'Search',
+      placeAfter: 'Greyhollow Inn',
+    });
+    assert.ok(place.some((f) => f.kind === 'location-as-actor'));
+
+    const item = structuralFlagsForTurn({
+      gmProse: 'The foot of the Worn Iron Shortsword tapped at the stones.',
+      pick: 'Search',
+    });
+    assert.ok(item.some((f) => f.kind === 'item-as-anatomy'));
+  });
 });

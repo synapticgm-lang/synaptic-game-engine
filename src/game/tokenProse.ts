@@ -733,7 +733,7 @@ export function tokenLineVerdicts(raw: string, state: GameState, packet?: Comple
   const counts = handedCountText(state, packet);
   const said = alreadySaidLines(state, packet);
   for (const line of beat.lines) {
-    const v = classifyTokenLine(line, beat, enumRefs, handedProperNames(state, packet), counts, said, state.character?.name, packet?.playerAction, offSettingWords(state));
+    const v = classifyTokenLine(line, beat, enumRefs, handedProperNames(state, packet), counts, said, state.character?.name, packet?.playerAction, offSettingWords(state), addressedSpeakerOf(packet));
     out.push(`${line.fn}:${v.ok ? 'ok' : v.reason ?? 'bad'}`);
   }
   return out;
@@ -941,7 +941,9 @@ export function classifyTokenLine(
   /** The player's own words this turn (packet.playerAction); a narration line may quote them. */
   playerWords?: string,
   /** P-5a/c: the setting's vocabulary (`offSettingWords`); a carried or found thing named only by other settings fails. */
-  world?: ReadonlySet<string>
+  world?: ReadonlySet<string>,
+  /** Talk turns: the addressed NPC who must own the primary speech line. */
+  addressedSpeaker?: string
 ): LineVerdict {
   if (line.fn === 'speech' && line.text.includes('\\')) return { ok: false, reason: 'speech-shape' };
   // T10R — writer hook that is only `@` / `@tN` is never a book sentence.
@@ -970,6 +972,23 @@ export function classifyTokenLine(
   // Spoken words with no speaker would paint as narration.
   if (line.fn === 'speech' && !line.spoken && !namesDeclaredPerson(line.text, beat.refs)) {
     return { ok: false, reason: 'speech-no-speaker' };
+  }
+  const leadTok = (line.text ?? '').match(/^@t(\d+)\b/i)?.[1];
+  if (leadTok && (line.fn === 'action' || line.fn === 'react' || line.fn === 'hook')) {
+    const row = findEnum(enumRefs, `t${leadTok}`);
+    if (row && (row.klass === 'place' || row.klass === 'kit' || row.klass === 'carried' || row.klass === 'prop' || row.klass === 'window')) {
+      return { ok: false, reason: 'token-role' };
+    }
+  }
+  for (const m of (line.text ?? '').matchAll(/\b(?:foot|feet|hand|hands|eyes|fingers|arm|arms)\s+of\s+(?:the\s+)?@t(\d+)\b/gi)) {
+    const row = findEnum(enumRefs, `t${m[1]}`);
+    if (row && (row.klass === 'kit' || row.klass === 'carried' || row.klass === 'prop' || row.klass === 'place')) {
+      return { ok: false, reason: 'token-role' };
+    }
+  }
+  if (line.fn !== 'speech' && /\b(?:a|an)\s+(?:man|woman|figure|stranger)\s+in\s+(?:a|an)\s+[a-z]+\s+coat\b/i.test(line.text ?? '')) {
+    const known = enumRefs.some((r) => /coat/i.test(r.display) && (r.klass === 'person' || r.klass === 'companion'));
+    if (!known) return { ok: false, reason: 'invented-cast' };
   }
   const named = lineNameReason(line.text, enumRefs, knownNames);
   if (named) return { ok: false, reason: named };
@@ -1299,8 +1318,27 @@ function typedNameHead(after: string, core: string): RegExpMatchArray | null {
 function capitalizeSentenceStarts(text: string): string {
   return text.replace(/(^|(?:[.!?]\)?|\.["”’])\s+|[,:]\s+["“])([a-z])/g, (_m, lead: string, ch: string) => `${lead}${ch.toUpperCase()}`);
 }
-function isFullyClean(beat: TokenBeat, enumRefs: LedgerRef[], knownNames: string[] = [], handedCounts?: string, said?: AlreadySaid, pcName?: string, playerWords?: string, world?: ReadonlySet<string>): boolean {
+function addressedSpeakerOf(packet?: CompletedEventPacket): string {
+  if (!packet?.talkContext?.includes('addressedNpcMustRespond: true')) return '';
+  const named = (packet.talkContext.match(/^ADDRESSEE:\s*(.+)$/m)?.[1] ?? '').trim();
+  return /^no named speaker/i.test(named) ? '' : named;
+}
+function primarySpeechMatchesAddressee(beat: TokenBeat, enumRefs: LedgerRef[], addressed: string): boolean {
+  if (!addressed) return true;
+  const speeches = beat.lines.filter((line) => line.fn === 'speech');
+  // A repair may rewrite one narration line. Speaker binding applies only when a speech line is present.
+  if (!speeches.length) return true;
+  return speeches.some((speech) => {
+    if (!speech.speaker_tok) return false;
+    const tok = speech.speaker_tok.replace(/^@/, '');
+    const declared = beat.refs.find((r) => r.tok.replace(/^@/, '').toLowerCase() === tok.toLowerCase());
+    const row = declared ? findEnum(enumRefs, declared.tok, declared.id) : findEnum(enumRefs, tok);
+    return !!row && tokenUseMatchesClass('speaker', row.klass) && row.display.trim().toLowerCase() === addressed.toLowerCase();
+  });
+}
+function isFullyClean(beat: TokenBeat, enumRefs: LedgerRef[], knownNames: string[] = [], handedCounts?: string, said?: AlreadySaid, pcName?: string, playerWords?: string, world?: ReadonlySet<string>, addressedSpeaker?: string): boolean {
   if (bindCheckFails(beat, enumRefs).length) return false;
+  if (!primarySpeechMatchesAddressee(beat, enumRefs, addressedSpeaker ?? '')) return false;
   return beat.lines.every((line) => classifyTokenLine(line, beat, enumRefs, knownNames, handedCounts, said, pcName, playerWords, world).ok);
 }
 /** Line-gate reasons about how a token was declared, not about what the line says. */
@@ -1564,8 +1602,12 @@ export function acceptTokenOrLedgerStory(
     const parsed = parseTokenBeat(cand, packet?.playerAction);
     if (!parsed) continue;
     const beat = tellsSpeechFromOutside(normalizeBeatRefs(parsed, enumRefs, { thingsOnly: !opts?.lenient }), enumRefs, state);
-    beat.lines = beat.lines.map((l) => (l.written && !classifyTokenLine({ ...l, text: l.written }, beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world).ok ? { ...l, written: undefined } : l));
-    if (isFullyClean(beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world)) {
+    const addressed = addressedSpeakerOf(packet);
+    if (addressed && !primarySpeechMatchesAddressee(beat, enumRefs, addressed)) {
+      beat.lines = beat.lines.filter((line) => line.fn !== 'speech');
+    }
+    beat.lines = beat.lines.map((l) => (l.written && !classifyTokenLine({ ...l, text: l.written }, beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressed).ok ? { ...l, written: undefined } : l));
+    if (isFullyClean(beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressedSpeakerOf(packet))) {
       const prose = renderTokenBeat(beat, enumRefs, { possessive: beatPcPossessive(beat.lines, state) });
       if (prose && isCompleteStoryPage(prose) && !isDroughtStubProse(prose) && !/@t\d+\b/.test(prose) && !/\|\d+\|/.test(prose)) {
         return {
@@ -1579,7 +1621,7 @@ export function acceptTokenOrLedgerStory(
         };
       }
     }
-    const clean = beat.lines.filter((line) => classifyTokenLine(line, beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world).ok);
+    const clean = beat.lines.filter((line) => classifyTokenLine(line, beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressedSpeakerOf(packet)).ok);
     const fns = new Set(clean.map((l) => l.fn));
     const partialOk = opts?.lenient
       ? clean.length >= 1
@@ -1600,7 +1642,7 @@ export function acceptTokenOrLedgerStory(
     if (opts?.lenient && prose && storySentences(prose) < 2) {
       const full = bestPartial.full;
       const readable = full.lines.filter((line) => {
-        const v = classifyTokenLine(line, full, enumRefs, known, counts, said, pcName, packet?.playerAction, world);
+        const v = classifyTokenLine(line, full, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressedSpeakerOf(packet));
         return v.ok || BINDING_ONLY_REASONS.has(v.reason ?? '');
       });
       const wholeBody = renderTokenBeat({ ...full, lines: readable }, enumRefs, {
@@ -1623,7 +1665,7 @@ export function acceptTokenOrLedgerStory(
       const dropped = full.lines.flatMap((line, i): DroppedLine[] => {
         const sentence = kept.includes(line) ? '' : paint(line);
         if (!sentence) return [];
-        const reason = classifyTokenLine(line, full, enumRefs, known, counts, said, pcName, packet?.playerAction, world).reason ?? 'bad';
+        const reason = classifyTokenLine(line, full, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressedSpeakerOf(packet)).reason ?? 'bad';
         return [{ sentence, reason, after: paint(full.lines.slice(0, i).reverse().find((l) => kept.includes(l))) }];
       });
       return {

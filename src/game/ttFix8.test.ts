@@ -69,9 +69,11 @@ describe('2 — a person with no backed lines still answers', () => {
       },
     });
     expect(asked).toHaveLength(1);
-    expect(asked[0]).toContain("Rosel Coyne: I just want the people I care about kept out of harm's way");
-    // tt-build-npcmotive: the writer's reply was empty, so the engine lands her own spoken motive line.
-    expect(out.prose).toContain(`"I just want the people I care about kept out of harm's way," Rosel Coyne said.`);
+    expect(asked[0]).not.toContain("I just want the people I care about kept out of harm's way");
+    // Generic Talk lands a scene-grounded reply, not a stock motive catchphrase.
+    expect(out.prose).toMatch(/Rosel Coyne said/);
+    expect(out.prose).toMatch(/Greyhollow Church|Talk to Rosel Coyne|answer/i);
+    expect(out.prose).not.toContain("I just want the people I care about kept out of harm's way");
   });
 });
 

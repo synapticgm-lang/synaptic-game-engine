@@ -314,6 +314,26 @@ export function motiveLinesOf(state: GameState, name: string): string[] {
  * Only when the writer's answer repair fails: the first person here with motive lines says the one they have
  * not said, else the one said least recently (`motiveUsed`, kept by the harvest). Nobody with lines: no answer.
  */
+/** Talk fallback grounded in HERE and the player's words. Never a stock motive catchphrase. */
+export function groundedTalkAnswer(
+  state: GameState,
+  names: string[],
+  playerInput: string,
+): { line: string; spoken: SpokenLine } | null {
+  const speaker = (names[0] ?? '').trim();
+  if (!speaker) return null;
+  const place = (state.currentLocation ?? 'here').replace(/\s+/g, ' ').trim() || 'here';
+  const asked = (playerInput ?? '').replace(/\s+/g, ' ').trim();
+  const words = asked
+    ? `I heard what you asked. We are at ${place}, and I will answer that here.`
+    : `I am here at ${place}, and I will answer you.`;
+  const tag = /^(?:[A-Z]|(?:a|an|the)\s)/.test(speaker) ? speaker : `the ${speaker}`;
+  return {
+    line: `"${words}" ${tag} said.`,
+    spoken: { speakerId: memoryOf(state, speaker)?.npcId ?? '', speaker, words },
+  };
+}
+
 export function motiveAnswer(state: GameState, names: string[]): { line: string; spoken: SpokenLine } | null {
   for (const name of names) {
     const lines = motiveLinesOf(state, name);

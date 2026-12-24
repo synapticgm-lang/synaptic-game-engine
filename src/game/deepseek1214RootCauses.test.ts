@@ -7,6 +7,7 @@ import { createInitialState } from './defaults';
 import { commitTravel, journeyPads } from './travelJourney';
 import {
   buildCompletedEventPacket,
+  compileRefEnum,
   formatWriterFacingEvent,
   movementFact,
   resolveOutcome,
@@ -16,7 +17,9 @@ import { seedOpeningSceneFacts, applyCommittedNarrative } from './sceneFacts';
 import { lockOpeningPhysicalFacts } from './scenePhysical';
 import { openSeededLootable } from './looseItems';
 import { assembleWriterSystemPrompt } from './masterPrompt';
-import { writerPlainInstructions } from './writerContract';
+import { validateWriterOutput, writerPlainInstructions } from './writerContract';
+import { acceptTokenOrLedgerStory, classifyTokenLine } from './tokenProse';
+import { groundedTalkAnswer } from './npcSheet';
 import { applyTabletopSheet, resolveSheet } from './tabletop/characterBuild';
 import { DEFAULT_HOUSE_RULES } from './rules/houseRules';
 import { pinDice } from './seededRng';
@@ -273,6 +276,125 @@ describe('6 — past-tense lock on the live writer packet', () => {
     expect(assembleWriterSystemPrompt(ruinState(), settings)).toMatch(/past tense/i);
   });
 });
+
+describe('7 — speaker and entity token roles', () => {
+  function camp(): GameState {
+    return {
+      ...createInitialState('Jax', 'rpg'),
+      character: { ...createInitialState('Jax', 'rpg').character, name: 'Jax' },
+      currentLocation: 'Consul Caravan Camp',
+      turn: 2,
+      openingEstablishment: { pending: [], answers: {}, complete: true, sceneWritten: true },
+      sceneFacts: {
+        crowd: 'sparse',
+        noise: 'voices',
+        present: ['Sefa Elder', 'Vessa'],
+        props: [],
+        lastBeat: '',
+        updatedTurn: 2,
+        lastAddressee: 'Sefa Elder',
+      },
+      npcMemories: [
+        { npcId: 'sefa', npcName: 'Sefa Elder', location: 'Consul Caravan Camp', disposition: 'hostile', facts: [], lastSeenTurn: 1, aliases: [], met: true, present: true },
+        { npcId: 'vessa', npcName: 'Vessa', location: 'Consul Caravan Camp', disposition: 'friendly', facts: [], lastSeenTurn: 1, aliases: [], met: true, present: true },
+      ],
+    };
+  }
+
+  it('binds the addressed NPC token as the speech speaker, not the first bystander', () => {
+    const threat = 'If they are lying to me, I will make sure the watch hears every word of this deal. What are they hiding?';
+    const prepared = prepareWriterInputWithTownsfolk(camp(), threat, { typed: true });
+    const sefaTok = prepared.writerFacing.match(/SPEAKER TOKEN: @(t\d+) is Sefa Elder/)?.[1];
+    const vessaTok = prepared.writerFacing.match(/(t\d+)\s+\S+\s+person\s+"Vessa"/)?.[1];
+    expect(sefaTok).toBeTruthy();
+    expect(prepared.writerFacing).toMatch(/ROLE: PERSON tokens may speak/);
+    if (vessaTok) expect(prepared.writerFacing).not.toMatch(new RegExp(`"speaker_tok":"${vessaTok}"`));
+    expect(prepared.writerFacing).toMatch(new RegExp(`"speaker_tok":"${sefaTok}"`));
+  });
+
+  it('rejects a place or item speaker_tok and a bystander primary speech line', () => {
+    const placeSpeaker = validateWriterOutput(
+      JSON.stringify({
+        refs: [{ tok: 't1', id: 'here', use: 'place' }],
+        lines: [{ fn: 'speech', text: 'Stay.', speaker_tok: 't1' }],
+      }),
+      'token_prose',
+    );
+    expect(placeSpeaker.ok).toBe(false);
+    expect(placeSpeaker.issues).toContain('speaker-role');
+
+    const itemSpeaker = validateWriterOutput(
+      JSON.stringify({
+        refs: [{ tok: 't2', id: 'kit:worn-iron-shortsword', use: 'worn' }],
+        lines: [{ fn: 'speech', text: 'Stay.', speaker_tok: 't2' }],
+      }),
+      'token_prose',
+    );
+    expect(itemSpeaker.ok).toBe(false);
+
+    const state = camp();
+    const threat = 'What are they hiding?';
+    const prepared = prepareWriterInputWithTownsfolk(state, threat, { typed: true });
+    const packet = prepared.packet;
+    const refs = packet.refEnum ?? compileRefEnum(prepared.state, [], { action: threat });
+    const vessa = refs.find((r) => r.display === 'Vessa')!;
+    const here = refs.find((r) => r.id === 'here')!;
+    const wrong = acceptTokenOrLedgerStory(
+      JSON.stringify({
+        refs: [
+          { tok: here.tok, id: here.id, use: 'place' },
+          { tok: vessa.tok, id: vessa.id, use: 'speaker' },
+        ],
+        lines: [
+          { fn: 'place', text: `@${here.tok} held the low talk of the camp.`, speaker_tok: null },
+          { fn: 'action', text: 'Jax waited for an answer.', speaker_tok: null },
+          { fn: 'speech', text: 'You want to hear what I am hiding.', speaker_tok: vessa.tok },
+          { fn: 'hook', text: 'The cup stayed on the wood.', speaker_tok: null },
+        ],
+      }),
+      state,
+      packet,
+      { lenient: true, noLedgerFallback: true },
+    );
+    expect(wrong.prose).not.toMatch(/Vessa said/);
+
+    const searchRefs = compileRefEnum(state, [], { action: 'Search the cobbles' });
+    const place = searchRefs.find((r) => r.klass === 'place')!;
+    const beat = { refs: [{ tok: place.tok, id: place.id, use: 'place' as const }], lines: [] };
+    expect(classifyTokenLine({ fn: 'action', text: `@${place.tok} crouched low and ran their hands over the cobbles.` }, beat, searchRefs).reason).toBe('token-role');
+  });
+});
+
+describe('8 — generic Talk grounding', () => {
+  it('grounds a missing Talk reply in the place and the player words, not a motive catchphrase', () => {
+    const state = {
+      ...createInitialState('Jax', 'rpg'),
+      character: { ...createInitialState('Jax', 'rpg').character, name: 'Jax' },
+      currentLocation: 'Consul Caravan Camp',
+      turn: 2,
+      openingEstablishment: { pending: [], answers: {}, complete: true, sceneWritten: true },
+      sceneFacts: {
+        crowd: 'sparse',
+        noise: 'voices',
+        present: ['Sefa Elder', 'Vessa'],
+        props: [],
+        lastBeat: '',
+        updatedTurn: 2,
+        lastAddressee: 'Sefa Elder',
+      },
+      npcMemories: [
+        { npcId: 'sefa', npcName: 'Sefa Elder', location: 'Consul Caravan Camp', disposition: 'hostile', facts: [], lastSeenTurn: 1, aliases: [], met: true, present: true },
+        { npcId: 'vessa', npcName: 'Vessa', location: 'Consul Caravan Camp', disposition: 'friendly', facts: [], lastSeenTurn: 1, aliases: [], met: true, present: true },
+      ],
+    } as GameState;
+    const own = groundedTalkAnswer(state, ['Sefa Elder'], 'Talk to Sefa Elder');
+    expect(own?.spoken.words).toMatch(/Consul Caravan Camp/);
+    expect(own?.spoken.words).not.toMatch(/good rival|poems are unfinished/i);
+    const prepared = prepareWriterInputWithTownsfolk(state, 'Talk to Sefa Elder', { typed: true });
+    expect(prepared.writerFacing).toMatch(/Do not quote a stock motive or biography line/);
+  });
+});
+
 
 describe('opening physical lock helper', () => {
   it('reads rain and no-walls from opening text without rewriting the card', () => {

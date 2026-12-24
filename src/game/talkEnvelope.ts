@@ -161,7 +161,7 @@ export function buildTalkEnvelope(
         ? `ALREADY SAID (reuse if they asked this; do not invent a different deal): ${fact}`
         : 'ALREADY SAID: (none on the card — do not invent a want or name)',
     ...(packet.infoSheet ? [] : ['LAST BEATS:', ...(beats.length ? beats : ['- (none)'])]),
-    `Answer PLAYER SAID. Only ADDRESSEE may speak the reply. ${who || 'The addressee'} looks at ${pc} and answers ${pc}, never a bystander. Bystanders may react briefly and never replace the addressed NPC's response. If PLAYER SAID is a threat, confrontation, or question, ADDRESSEE answers with friction that matches their stance — not silence, and not a friendly bystander softening the scene. Ground the reply in playerActionOrUtterance. ${pc} says only the words in PLAYER SAID; if PLAYER SAID is an action, give ${pc} no spoken line. Stay inside YOU MAY ONLY MENTION below.`,
+    `Answer PLAYER SAID. Only ADDRESSEE may speak the reply. ${who || 'The addressee'} looks at ${pc} and answers ${pc}, never a bystander. Bystanders may react briefly and never replace the addressed NPC's response. If PLAYER SAID is a threat, confrontation, or question, ADDRESSEE answers with friction that matches their stance — not silence, and not a friendly bystander softening the scene. Ground the reply in playerActionOrUtterance, the current place, and what just happened. Do not quote a stock motive or biography line. Do not introduce a person who is not on PRESENT. ${pc} says only the words in PLAYER SAID; if PLAYER SAID is an action, give ${pc} no spoken line. Stay inside YOU MAY ONLY MENTION below.`,
   ].join('\n');
 }
 

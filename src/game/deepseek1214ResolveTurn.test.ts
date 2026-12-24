@@ -99,4 +99,27 @@ describe('resolveTurn live path — DeepSeek 1214 root causes', () => {
     expect(packet).toMatch(new RegExp(`${aimed} was never reached`, 'i'));
     expect(state.sceneFacts?.roadProvenance?.reachedDestination ?? false).toBe(false);
   });
+
+  it('active travel packet narrates walking, not standing still', { timeout: 90_000 }, async () => {
+    pinDice(mulberry32(56000 ^ 0xd1ce5));
+    enableAutoplayTestLab('free');
+    setActiveSubscriptionTier('free');
+    const { state: raw } = buildNewGameState({
+      bibleId: 'summoned-pact',
+      characterName: 'Jax',
+      seed: 56000,
+      personality: 'cold-system',
+      engineMode: 'litrpg',
+    });
+    let state = stampOpening(raw);
+    const travel = (state.offeredPad?.chips ?? []).find((c) => /^Travel toward |^Walk on/.test(c.label));
+    if (!travel) return;
+    const before = writerQueue.payloads.length;
+    state = await resolveTurnHeadless(state, settings(), travel.label, { dryRun: false });
+    const packet = writerQueue.payloads[before] ?? '';
+    expect(packet).toMatch(/walked this turn|active travel/i);
+    expect(packet).not.toMatch(/where Jax was,/);
+    expect(packet).toMatch(/where Jax walked this turn/);
+    expect(writerQueue.openRouterCalls).toBe(0);
+  });
 });

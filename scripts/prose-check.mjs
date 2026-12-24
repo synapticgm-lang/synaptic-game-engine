@@ -136,6 +136,17 @@ export function structuralFlagsForTurn(turn, modeHint = '') {
     flags.push({ kind: 'place-npc-splice', quote: prose.slice(0, 80), missing: 'place name concatenated with a person name' });
   }
 
+  // Location used as an actor: "Greyhollow Inn crouched..."
+  const placeName = String(turn.placeAfter ?? turn.place ?? turn.location ?? '').trim();
+  if (placeName && new RegExp(`\\b${placeName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+(?:crouched|walked|ran|stood|looked|said|says)\\b`).test(prose)) {
+    flags.push({ kind: 'location-as-actor', quote: prose.slice(0, 80), missing: 'place name used as the actor' });
+  }
+
+  // Item used as a body: "foot of the Worn Iron Shortsword"
+  if (/\b(?:foot|feet|hand|hands|eyes|fingers)\s+of\s+the\s+[A-Z][\w'’-]*(?:\s+[A-Z][\w'’-]*){0,4}\b/.test(prose)) {
+    flags.push({ kind: 'item-as-anatomy', quote: prose.slice(0, 80), missing: 'item token used as a body part' });
+  }
+
   // Present-tense third-person drift outside quotes
   const unquoted = prose.replace(/["“][^"”]*["”]/g, ' ');
   if (/\b(?:Jax|He|She|They)\s+(?:keeps|stands|walks|looks|waits|turns)\b/.test(unquoted)) {

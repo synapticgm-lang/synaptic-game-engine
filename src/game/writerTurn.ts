@@ -61,7 +61,7 @@ import { scrubOpeningTurnProse } from './openingCatalogGuard';
 import { roadMeetingOpenerLines, writerEngineResult } from './travelJourney';
 import { engineFactForRepair } from './writerCueLines';
 import { isGiverName } from './questGiver';
-import { motiveAnswer, motiveLinesOf } from './npcSheet';
+import { groundedTalkAnswer, motiveLinesOf } from './npcSheet';
 import { actionVerb, objectWords, stemHit } from './chipRules';
 import { checkPlayCrimes, openingRestatesPlayerAct } from './turnCheck';
 import { chipAddressee, mentionsName, peopleHere } from './chipLegality';
@@ -895,7 +895,14 @@ export async function repairMissingAnswer(
   const fact = check.engineFact;
   const missing = { sentence: '(no answer on the page)', flag: MISSING_ANSWER_PROBLEM, fact };
   // Only a backed line may be quoted: what is on record for them, and their own motive lines.
-  const backed = new Map(here.map((p): [string, string[]] => [p, [...backedAnswerFacts(check.state, p), ...motiveLinesOf(check.state, p)]]).filter(([, f]) => f.length));
+  // Generic Talk is grounded in the scene and the player's words. Stock motive catchphrases are not the reply.
+  const backed = new Map(here.map((p): [string, string[]] => {
+    const facts = backedAnswerFacts(check.state, p);
+    const grounded = motiveLinesOf(check.state, p).length
+      ? groundedTalkAnswer(check.state, [p], check.playerInput)?.spoken.words
+      : '';
+    return [p, [...facts, ...(grounded ? [grounded] : [])]];
+  }).filter(([, f]) => f.length));
   const said = [...alreadySaidLines(check.state, packet).values()].flat();
   if (!backed.size) return { ...turn, answerRepair: { ...missing, bug: `no backed line for ${here.join(', ')}` } };
   const speakers = [...backed.keys()];
@@ -932,8 +939,8 @@ export async function repairMissingAnswer(
               })();
   if (!bug) return landAnswer(turn, check, missing, line!);
   const answerRepair = { ...missing, ...(line ? { repaired: line } : {}), bug, ...(!line && raw.trim() ? { reply: raw.trim().slice(0, 600) } : {}) };
-  // The writer's answer failed: the engine lands one of the person's own motive lines.
-  const own = motiveAnswer(check.state, speakers);
+  // The writer's answer failed: land a scene-grounded reply, never a disconnected motive catchphrase.
+  const own = groundedTalkAnswer(check.state, speakers, check.playerInput);
   return own ? { ...landAnswer(turn, check, answerRepair, own.line), speech: turn.speech && [...turn.speech, own.spoken] } : { ...turn, answerRepair };
 }
 /** The answer line lands after the beat's first sentence. */

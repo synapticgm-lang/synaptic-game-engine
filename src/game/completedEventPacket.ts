@@ -1256,6 +1256,14 @@ export function compileRefEnum(
     castRows.push(name);
     add(`cast:${slugRefId(name)}`, name, 'person', castNote);
   }
+  // Talk turns still need present speakers on the REF ENUM so speaker_tok can bind the addressee.
+  if (opts?.hallTalk) {
+    for (const p of peopleHere(state)) {
+      if (isNeverCastTitle(p, state)) continue;
+      if (isCrowdFillerToken(p)) continue;
+      add(`present:${slugRefId(p)}`, p, 'person');
+    }
+  }
   if (!opts?.hallTalk) {
     const road = roadMeetingRef(state);
     if (road) add(`road:${slugRefId(road.display)}`, road.display, 'meeting', road.note);
@@ -1380,7 +1388,11 @@ export function formatRefEnumForWriter(refs: LedgerRef[]): string {
   if (!refs.length) return 'REF ENUM: (none this turn)';
   return [
     'REF ENUM (id must be one of these; names in lines.text only as @tN — code paints the display):',
-    ...refs.map((r) => `${r.tok}  ${r.id}  ${r.klass}  "${r.display}"${r.note ? `  (${r.note})` : ''}`),
+    'ROLE: PERSON tokens may speak or act. PLACE tokens are locations only. ITEM tokens are objects only. Never put a PLACE or ITEM token in speaker_tok or as the actor subject.',
+    ...refs.map((r) => {
+      const role = r.klass === 'place' ? 'PLACE' : r.klass === 'kit' || r.klass === 'carried' || r.klass === 'prop' || r.klass === 'window' ? 'ITEM' : r.klass === 'person' || r.klass === 'companion' || r.klass === 'meeting' ? 'PERSON' : r.klass.toUpperCase();
+      return `${r.tok}  ${r.id}  ${r.klass}  "${r.display}"  ROLE ${role}${r.note ? `  (${r.note})` : ''}`;
+    }),
   ].join('\n');
 }
 function isCombatVerb(verb: EngineVerb): boolean {
@@ -2123,7 +2135,13 @@ export function formatWriterFacingEvent(
   lines.push('');
   lines.push('TOKEN PROSE — return JSON only (no markdown).');  // 28l — the count comes before the example and the example has four full lines: writers copy the
   // example's shape, and a one-line example came back as one place-name line.
-  const whereWas = povExample(pov, { second: 'where you were', third: 'where {N} was', first: 'where I was' });
+  const movingNow = /^(?:Moved this turn|Reversing this turn)/.test(packet.movement ?? '')
+    || packet.verb === 'traveled'
+    || packet.outcome === 'set out'
+    || packet.outcome === 'arrived';
+  const whereWas = movingNow
+    ? povExample(pov, { second: 'where you walked this turn', third: 'where {N} walked this turn', first: 'where I walked this turn' })
+    : povExample(pov, { second: 'where you were', third: 'where {N} was', first: 'where I was' });
   const whatDid = povExample(pov, {
     second: 'what you did (only the act the player chose) and what came of it',
     third: 'what {N} did (only the act the player chose) and what came of it, told close on {him}',
@@ -2137,7 +2155,12 @@ export function formatWriterFacingEvent(
   // A talk turn with someone here carries the answer as their own quoted words, said now: a shape with
   // no speech line came back as "he answered", and a repeated question came back as a report.
   const enumRefs = packet.refEnum ?? [];
-  const personRef = enumRefs.find((r) => tokenUseMatchesClass('speaker', r.klass));
+  const addressedName = ((packet.talkContext ?? '').match(/^ADDRESSEE:\s*(.+)$/m)?.[1] ?? packet.target ?? '').trim();
+  const personRef =
+    (addressedName
+      ? enumRefs.find((r) => tokenUseMatchesClass('speaker', r.klass) && r.display.toLowerCase() === addressedName.toLowerCase())
+      : undefined)
+    ?? enumRefs.find((r) => tokenUseMatchesClass('speaker', r.klass));
   const talkedTo = (packet.verb === 'spoke' || !!packet.talkTopic) && !!personRef;
   const askedBefore = talkedTo && (packet.talkAsked ?? 0) >= 2;
   // The shape names real REF ENUM rows by their own tokens: the writer binds by tok and code looks up the id.
@@ -2167,6 +2190,11 @@ export function formatWriterFacingEvent(
   const bodyLines = placeGiven
     ? `{"fn":"action","text":"<sentence: ${didWhat} — the first thing that changed>"},${answerLine},${hookLine}`
     : `{"fn":"place","text":"<sentence: ${whereWas}${placeTok ? `, using @${placeTok}` : ''}>"},{"fn":"action","text":"<sentence: ${didWhat}>"},${answerLine},${hookLine}`;
+  if (talkedTo && personRef) {
+    lines.push(`SPEAKER TOKEN: @${personRef.tok} is ${personRef.display}. The primary speech line speaker_tok must be ${personRef.tok}. A bystander token is not the addressed reply.`);
+  }
+  lines.push(`ACTOR: ${who} is the player character and is written by name, never as a PLACE or ITEM token.`);
+  if (movingNow) lines.push('This turn is active travel. Narrate walking or moving. Do not open as if the player stood still.');
   if (packet.engineMode === 'dnd') lines.push(`The whole beat is at most ${TABLETOP_BEAT_WORDS} words.`);
   if (placeGiven) {
     lines.push('HERE is already on the page. Open on what changed this turn. Do not narrate an arrival the beat did not grant.');
