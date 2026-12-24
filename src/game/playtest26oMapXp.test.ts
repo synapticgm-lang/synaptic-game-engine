@@ -233,7 +233,7 @@ describe('26o XP — reasons + look-around suppress', () => {
       const unearned = arrive(seed);
       expect(unearned.xp).toBe(0);
       expect(unearned.notes.some((n) => /reached Lowmarket/i.test(n))).toBe(false);
-      expect(unearned.places.some((p) => /lowmarket/i.test(p.name))).toBe(true);
+      expect((unearned.places ?? []).some((p) => /lowmarket/i.test(p.name))).toBe(true);
 
       const missed = arrive(seed, { discovery: false });
       expect(missed.xp).toBe(0);

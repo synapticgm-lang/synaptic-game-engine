@@ -18,7 +18,7 @@ describe('P-5d named invented people', () => {
   it('q72: writer-invented names are refused — prose no longer admits presence', () => {
     const state = {
       turn: 2, currentLocation: 'Docks', character: { name: 'Jax' }, npcMemories: [],
-      sceneFacts: { crowd: 'empty', noise: 'quiet', present: [], props: [], lastBeat: '' },
+      sceneFacts: { crowd: 'none', noise: 'quiet', present: [], props: [], lastBeat: '' },
     } as unknown as GameState;
     const next = registerWriterIntroductions(state, 'By the stall, Mara Voss watched the gate.');
     expect(next.npcMemories ?? []).toEqual([]);

@@ -42,7 +42,7 @@ function baseState(over: Partial<GameState> = {}): GameState {
       askedOrigin: true,
       askedLook: true,
       askedKit: true,
-    } as GameState['openingEstablishment'],
+    } as unknown as GameState['openingEstablishment'],
     sceneFacts: {
       crowd: 'present',
       noise: 'voices',
@@ -141,7 +141,7 @@ describe('08d — spatial pointer', () => {
 
   it('travel mutates HERE and clears lastKill occupancy', () => {
     const state = baseState({
-      previousLocationSheet: { name: 'West Wall' } as GameState['previousLocationSheet'],
+      previousLocationSheet: { name: 'West Wall' } as unknown as GameState['previousLocationSheet'],
     });
     const next = applyPresentTrimOnTravel(state, 'Lowmarket', 'West Wall');
     expect(next.currentLocation ?? state.currentLocation).toBeTruthy();

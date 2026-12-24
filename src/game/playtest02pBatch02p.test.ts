@@ -19,7 +19,7 @@ import { isClosedScenePersonPad } from './closedScenePerson';
 import type { GameState } from './types';
 
 function pyoaAt(location: string, extras?: Partial<GameState>): GameState {
-  const state = createInitialState(undefined, 'pyoa') as GameState;
+  const state = createInitialState(undefined, 'pyoa') as unknown as GameState;
   return {
     ...state,
     engineMode: 'pyoa',
@@ -102,7 +102,7 @@ describe('Batch 02p — invented clerk / closed-scene person', () => {
   it('keeps named companions and hub Crown Clerk pads', () => {
     const road = pyoaAt('rain road east of Thornferry');
     expect(!!factClosedViolationReason(road, 'The road east is wet. Wren keeps pace.')).toBe(false);
-    const hall = createInitialState(undefined, 'litrpg') as GameState;
+    const hall = createInitialState(undefined, 'litrpg') as unknown as GameState;
     const atHall: GameState = {
       ...hall,
       engineMode: 'litrpg',

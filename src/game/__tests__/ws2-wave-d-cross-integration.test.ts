@@ -41,8 +41,8 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
         sceneFacts: {
           present: ['oskar', 'trader', 'guard'],
         },
-        location: { name: 'market' },
-      } as GameState;
+        currentLocation: 'market',
+      } as unknown as GameState;
       
       const moment = createKeyMoment(
         'aldous',
@@ -75,7 +75,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
             envoy2: 'guild',
           },
         },
-      } as GameState;
+      } as unknown as GameState;
       
       const moment = createKeyMoment(
         'leader',
@@ -94,14 +94,14 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
     it('spreads public event as hub gossip', () => {
       const state: GameState = {
         turn: 25,
-        location: { name: 'market' },
+        currentLocation: 'market',
         arcDirector: {
           npcLifecycles: [
             { npcId: 'merchant1', state: 'functioning' } as any,
             { npcId: 'merchant2', state: 'functioning' } as any,
           ],
         },
-      } as GameState;
+      } as unknown as GameState;
       
       const moment = createKeyMoment(
         'herald',
@@ -150,7 +150,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
             'npc1': 'enemy-faction',
           },
         },
-      } as GameState;
+      } as unknown as GameState;
       
       const moment: NpcKeyMoment = {
         id: 'km-2',
@@ -178,7 +178,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
             'enemy-npc': 'enemy-faction',
           },
         },
-      } as GameState;
+      } as unknown as GameState;
       
       const moment: NpcKeyMoment = {
         id: 'km-3',
@@ -204,7 +204,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
   
   describe('NPC-026: Directional relationships', () => {
     it('updates relationship aspect', () => {
-      const state: GameState = { turn: 50 } as GameState;
+      const state: GameState = { turn: 50 } as unknown as GameState;
       
       const next = updateRelationship('aldous', 'oskar', 'trust', 30, state);
       
@@ -213,7 +213,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
     });
     
     it('tracks separate directional values', () => {
-      const state: GameState = { turn: 50 } as GameState;
+      const state: GameState = { turn: 50 } as unknown as GameState;
       
       let next = updateRelationship('aldous', 'oskar', 'trust', 40, state);
       next = updateRelationship('oskar', 'aldous', 'trust', -20, next);
@@ -226,7 +226,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
     });
     
     it('clamps values between -100 and +100', () => {
-      const state: GameState = { turn: 50 } as GameState;
+      const state: GameState = { turn: 50 } as unknown as GameState;
       
       let next = updateRelationship('npc', 'target', 'fear', 80, state);
       next = updateRelationship('npc', 'target', 'fear', 50, next); // Would be 130
@@ -235,7 +235,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
     });
     
     it('records relationship_change moment on threshold cross', () => {
-      const state: GameState = { turn: 60 } as GameState;
+      const state: GameState = { turn: 60 } as unknown as GameState;
       
       let next = updateRelationship('aldous', 'oskar', 'trust', 30, state);
       next = updateRelationship('aldous', 'oskar', 'trust', 25, next, { threshold: 50 });
@@ -246,7 +246,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
     });
     
     it('tracks multiple aspects per pair', () => {
-      const state: GameState = { turn: 70 } as GameState;
+      const state: GameState = { turn: 70 } as unknown as GameState;
       
       let next = updateRelationship('npc', 'target', 'trust', 40, state);
       next = updateRelationship('npc', 'target', 'respect', 60, next);
@@ -271,7 +271,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
             'trusting-npc': ['trusting'],
           },
         },
-      } as GameState;
+      } as unknown as GameState;
       
       const modulated = modulateRelationshipDelta('trusting-npc', 'trust', 20, state);
       
@@ -286,7 +286,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
             'suspicious-npc': ['suspicious'],
           },
         },
-      } as GameState;
+      } as unknown as GameState;
       
       const modulated = modulateRelationshipDelta('suspicious-npc', 'trust', 20, state);
       
@@ -301,7 +301,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
             'forgiving-npc': ['forgiving'],
           },
         },
-      } as GameState;
+      } as unknown as GameState;
       
       const modulated = modulateRelationshipDelta('forgiving-npc', 'trust', -30, state);
       
@@ -316,7 +316,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
             'vengeful-npc': ['vengeful'],
           },
         },
-      } as GameState;
+      } as unknown as GameState;
       
       const modulated = modulateRelationshipDelta('vengeful-npc', 'loyalty', -20, state);
       
@@ -331,7 +331,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
             'npc': ['cautious', 'loyal', 'honorable'],
           },
         },
-      } as GameState;
+      } as unknown as GameState;
       
       expect(hasNpcTrait('npc', 'cautious', state)).toBe(true);
       expect(hasNpcTrait('npc', 'loyal', state)).toBe(true);
@@ -348,7 +348,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
       const state: GameState = {
         turn: 100,
         sceneFacts: { present: ['aldous', 'oskar', 'witness'] },
-      } as GameState;
+      } as unknown as GameState;
       
       const next = recordNpcConversation(
         ['aldous', 'oskar'],
@@ -367,7 +367,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
       const state: GameState = {
         turn: 105,
         sceneFacts: { present: ['aldous', 'oskar'] },
-      } as GameState;
+      } as unknown as GameState;
       
       const next = recordNpcConversation(
         ['aldous', 'oskar'],
@@ -384,7 +384,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
     });
     
     it('gets conversations for NPC', () => {
-      const state: GameState = { turn: 110 } as GameState;
+      const state: GameState = { turn: 110 } as unknown as GameState;
       
       let next = recordNpcConversation(['aldous', 'oskar'], 'topic1', 'Conversation 1', state);
       next = recordNpcConversation(['aldous', 'trader'], 'topic2', 'Conversation 2', next);
@@ -396,7 +396,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
     });
     
     it('gets conversations between two NPCs', () => {
-      const state: GameState = { turn: 115 } as GameState;
+      const state: GameState = { turn: 115 } as unknown as GameState;
       
       let next = recordNpcConversation(['aldous', 'oskar'], 'topic1', 'Conv 1', state);
       next = { ...next, turn: 116 };
@@ -410,7 +410,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
     });
     
     it('caps conversation ledger at 50', () => {
-      const state: GameState = { turn: 0 } as GameState;
+      const state: GameState = { turn: 0 } as unknown as GameState;
       let next = state;
       
       // Record 55 conversations
@@ -434,7 +434,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
   
   describe('Cross-NPC situation packet', () => {
     it('builds relationship section', () => {
-      const state: GameState = { turn: 120 } as GameState;
+      const state: GameState = { turn: 120 } as unknown as GameState;
       
       let next = updateRelationship('aldous', 'oskar', 'trust', 60, state);
       next = updateRelationship('aldous', 'oskar', 'respect', 40, next);
@@ -448,7 +448,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
     });
     
     it('builds conversation section', () => {
-      const state: GameState = { turn: 125 } as GameState;
+      const state: GameState = { turn: 125 } as unknown as GameState;
       
       let next = recordNpcConversation(['aldous', 'oskar'], 'deal', 'Trade discussion', state);
       next = { ...next, turn: 126 };
@@ -469,7 +469,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
             'aldous': ['cautious', 'honorable'],
           },
         },
-      } as GameState;
+      } as unknown as GameState;
       
       const section = buildCrossNpcSituationSection('aldous', state);
       
@@ -488,7 +488,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
       const state: GameState = {
         turn: 140,
         sceneFacts: { present: ['aldous', 'oskar', 'witness1', 'witness2'] },
-      } as GameState;
+      } as unknown as GameState;
       
       const betrayalMoment = createKeyMoment(
         'aldous',
@@ -509,7 +509,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
       const state: GameState = {
         turn: 145,
         sceneFacts: { present: ['aldous', 'oskar', 'trader'] },
-      } as GameState;
+      } as unknown as GameState;
       
       let next = recordNpcConversation(
         ['aldous', 'oskar', 'trader'],
@@ -543,7 +543,7 @@ describe('WS-2 Wave D+: Cross-NPC Integration', () => {
             enemy1: 'rival',
           },
         },
-      } as GameState;
+      } as unknown as GameState;
       
       const moment = createKeyMoment(
         'leader',

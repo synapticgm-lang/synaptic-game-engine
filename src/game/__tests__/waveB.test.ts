@@ -24,6 +24,8 @@ import {
   buildFogOfWarEntry
 } from '../pyoaDelayedConsequences';
 
+import { createInitialState } from '../defaults';
+import type { DelayedConsequence } from '../types/crossPackageContracts';
 import type { GameState } from '../types';
 
 // ============================================================================
@@ -31,27 +33,26 @@ import type { GameState } from '../types';
 // ============================================================================
 
 function createMockGameState(overrides: Partial<GameState> = {}): GameState {
+  const base = createInitialState('Wave B', 'litrpg');
   return {
+    ...base,
     turn: 10,
-    hp: 100,
-    maxHp: 100,
-    engineMode: 'litrpg',
     currentLocation: 'test_location',
-    inventory: {
-      items: [],
-      equipped: {}
+    ...overrides,
+    character: {
+      ...base.character,
+      hp: 100,
+      maxHp: 100,
+      ...overrides.character,
     },
-    quests: [],
     arcDirector: {
-      npcLifecycles: [],
-      npcMemories: [],
-      pyoaDelayedConsequences: [],
-      appliedReceipts: [],
+      ...base.arcDirector,
       topicCooldownLedger: {},
-      npcTopics: {}
+      npcTopics: {},
+      pyoaDelayedConsequences: [],
+      ...overrides.arcDirector,
     },
-    ...overrides
-  } as GameState;
+  };
 }
 
 describe('WS-2 Wave B: Topic Revival', () => {
@@ -128,16 +129,21 @@ describe('WS-2 Wave B: Topic Revival', () => {
 
 describe('WS-5 Wave B: Delayed Consequences', () => {
   it('should deliver enhanced consequence', () => {
-    const gs = createMockGameState({ hp: 100 });
-    const consequence: any = {
+    const gs = createMockGameState();
+    const consequence: DelayedConsequence = {
       id: 'test',
-      type: 'echo',
+      sourceCrisisId: 'test-crisis',
+      sourceForkId: 'test-fork',
+      committedAtTurn: 4,
+      dueAtTurn: 10,
+      status: 'pending',
+      type: 'reveal',
       payload: {
         narrativeBeat: 'Test echo',
         journalHint: 'Test hint',
         resourceDeltas: [],
-        relationshipDeltas: []
-      }
+        relationshipDeltas: [],
+      },
     };
     
     const { state, narrative, effects } = deliverEnhancedConsequence(consequence, gs);

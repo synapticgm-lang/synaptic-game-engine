@@ -29,7 +29,7 @@ describe('WS-7 Wave 1: Social Crisis Eligibility', () => {
       },
       activeEncounter: undefined,
       // ... minimal state
-    } as GameState;
+    } as unknown as GameState;
     
     const eligible = isCrisisEligible(crisis!, state);
     expect(eligible).toBe(true);
@@ -49,7 +49,7 @@ describe('WS-7 Wave 1: Social Crisis Eligibility', () => {
         props: [],
       },
       // ... minimal state
-    } as GameState;
+    } as unknown as GameState;
     
     const eligible = isCrisisEligible(crisis!, state);
     expect(eligible).toBe(false);
@@ -75,7 +75,7 @@ describe('WS-7 Wave 1: Social Crisis Eligibility', () => {
         enemies: [],
       },
       // ... minimal state
-    } as GameState;
+    } as unknown as GameState;
     
     const eligible = isCrisisEligible(crisis!, state);
     expect(eligible).toBe(false);
@@ -118,7 +118,7 @@ describe('WS-7 Wave 1: Crisis Stakes Commit', () => {
         appearance: '',
       },
       // ... minimal state
-    } as GameState;
+    } as unknown as GameState;
     
     const stakes = materializeStakes(crisis!, state);
     
@@ -185,7 +185,7 @@ describe('WS-7 Wave 1: Crisis Suppression', () => {
         appearance: '',
       },
       // ... minimal state
-    } as GameState;
+    } as unknown as GameState;
     
     // Should be ineligible (suppression = 60 turns, only 30 have passed)
     const eligible = isCrisisEligible(crisis!, state);
@@ -245,7 +245,7 @@ describe('WS-7 Wave 1: Proposition Fingerprinting', () => {
         appearance: '',
       },
       // ... minimal state
-    } as GameState;
+    } as unknown as GameState;
     
     const tried = hasPropositionBeenTried(fingerprint, state);
     expect(tried).toBe(false);

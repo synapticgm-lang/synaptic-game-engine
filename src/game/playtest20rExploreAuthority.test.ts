@@ -100,6 +100,7 @@ describe('20r map-authority explore + alone presence + status dedupe', () => {
       props: [],
       present: ['bystanders'],
       lastBeat: 'arrival',
+      updatedTurn: state.turn,
     };
     const m = compileSceneManifest(state);
     expect(m.crowd).toBe('none');

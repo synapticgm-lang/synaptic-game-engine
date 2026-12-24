@@ -701,7 +701,7 @@ export function buildNewGameState(opts: {
   const openingPromptsRaw = resolveOpeningPrompts(bible, engineMode, bible.archetype);
   const registrar = resolveOpeningRegistrar(bible, engineMode, bible.archetype);
   const picked = resolveOpeningHookPick(bible, namedSeeded.seed);
-  const coverAnswers = {
+  const coverAnswers: Record<string, string> = {
     ...seedCoverAnswers(bible, mergedCharacter, picked?.location),
     name: mergedCharacter.name,
   };

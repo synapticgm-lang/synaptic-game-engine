@@ -33,7 +33,7 @@ function travelYoYoState(): GameState {
       { id: 'f', role: 'gm', content: 'You reach West Wall.', timestamp: 6 },
     ],
     sceneFacts: { ...emptySceneFacts(43), present: ['Wall Sergeant'] },
-  } as GameState;
+  } as unknown as GameState;
 }
 
 function stubEncounter() {
@@ -72,7 +72,7 @@ describe('Batch 02i — closed pad universe', () => {
     const state = {
       ...travelYoYoState(),
       activeEncounter: stubEncounter(),
-    } as GameState;
+    } as unknown as GameState;
     const edges = enumerateLegalEdges(state);
     expect(edges.some((e) => /Press the attack/i.test(e.label))).toBe(true);
     expect(edges.some((e) => isTravelPad(e.label) || isLeaveFamilyPad(e.label))).toBe(false);

@@ -119,7 +119,7 @@ describe('28l nudge rotation', () => {
       turn: 10,
       campaignBibleId: 'summoned-pact',
       currentLocation: 'Lowmarket',
-      openingEstablishment: { complete: true },
+      openingEstablishment: { complete: true, pending: [], answers: {} },
       quests: [
         {
           id: 'q-nudge',

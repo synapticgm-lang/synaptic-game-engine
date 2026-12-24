@@ -50,13 +50,13 @@ function ttBase(extra?: Partial<GameState>): GameState {
     openingEstablishment: {
       ...(s.openingEstablishment as object),
       complete: true,
-    } as GameState['openingEstablishment'],
+    } as unknown as GameState['openingEstablishment'],
     character: {
       ...s.character,
       attributes: { STR: 14, DEX: 12, CON: 14, INT: 12, WIS: 12, CHA: 14 },
     },
     ...extra,
-  } as GameState;
+  } as unknown as GameState;
 }
 
 function campScene(extra?: Partial<GameState>): GameState {
@@ -143,7 +143,7 @@ describe('q37-C1b free-input + repeat + cuts', () => {
       arcDirector: {
         ...(createInitialState('Ria', 'dnd').arcDirector as object),
         activeContractId: undefined,
-      } as GameState['arcDirector'],
+      } as unknown as GameState['arcDirector'],
     });
     // Edges from a state that has object/person affordances must not include Scout/Ready.
     const edges = enumerateLegalEdges(s);
@@ -186,7 +186,7 @@ describe('q37-C1b free-input + repeat + cuts', () => {
   });
 
   it('w2-go1-fixgo1rpg: affordance path offers no dead chips (no stance-density inject)', () => {
-    const s = createInitialState('Jax', 'rpg') as GameState;
+    const s = createInitialState('Jax', 'rpg') as unknown as GameState;
     const rpg: GameState = {
       ...s,
       campaignBibleId: 'salt-road-heist',
@@ -200,9 +200,9 @@ describe('q37-C1b free-input + repeat + cuts', () => {
         ...(s.openingEstablishment as object),
         complete: true,
         coversPending: [],
-      } as GameState['openingEstablishment'],
+      } as unknown as GameState['openingEstablishment'],
       sceneFacts: {
-        crowd: 'alone',
+        crowd: 'none',
         noise: 'quiet',
         present: [],
         props: ['loose boulders'],

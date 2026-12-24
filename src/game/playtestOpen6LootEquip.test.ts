@@ -31,7 +31,7 @@ function baseState(level: number, inventory: Item[] = []): GameState {
         equipped: true,
       },
     ],
-    openingEstablishment: { complete: true },
+    openingEstablishment: { complete: true, pending: [], answers: {} },
   } as unknown as GameState;
 }
 

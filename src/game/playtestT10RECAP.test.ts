@@ -30,7 +30,7 @@ function baseSave(over: Partial<GameState> & { engineMode: EngineMode }): GameSt
     bestiary: [],
     relationships: [],
     inventory: [],
-    openingEstablishment: { complete: true } as GameState['openingEstablishment'],
+    openingEstablishment: { complete: true, pending: [], answers: {} } as GameState['openingEstablishment'],
     sceneFacts: {
       crowd: 'sparse',
       noise: 'quiet',
@@ -164,7 +164,7 @@ describe('T10RECAP welcome-back recap', () => {
       buildAwayRecap(
         {
           ...baseSave({ engineMode: 'rpg' }),
-          openingEstablishment: { complete: false } as GameState['openingEstablishment'],
+          openingEstablishment: { complete: false, pending: [], answers: {} } as GameState['openingEstablishment'],
         },
         10 * HOUR,
       ),

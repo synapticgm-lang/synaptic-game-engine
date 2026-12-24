@@ -231,7 +231,7 @@ export function buildGovernanceSnapshotLines(state: GameState): string[] {
       );
     }
 
-    if (densityState.exhaustionPressure === 'RED' || densityState.exhaustionPressure === 'ORANGE') {
+    if (densityState.exhaustionPressure === 'red' || densityState.exhaustionPressure === 'orange') {
       lines.push(
         `EXHAUSTION ${densityState.exhaustionPressure}: ${densityState.recommendedIntervention}`
       );
@@ -257,7 +257,7 @@ export function buildGovernanceSnapshotLines(state: GameState): string[] {
   }
 
   const activeQuests = (state.quests ?? []).filter(
-    (q) => (q.status === 'active' || q.status === 'available') && q.revealed
+    (q) => q.status === 'active' && q.revealed
   );
   const questSchemas = activeQuests.slice(0, 2).map((q) => buildQuestSchema(q, state));
   const questMandate = formatQuestPressureMandate(questSchemas, state.turn);

@@ -156,8 +156,8 @@ const DEFAULT_THEME: Theme = {
   boss: 'Dungeon Keeper',
 };
 
-export function isDungeonCard(d: ActiveDungeonState | null | undefined): d is ActiveDungeonState {
-  return d?.blueprintId === DUNGEON_CARD_BLUEPRINT;
+export function isDungeonCard(d: ActiveDungeonState | null | undefined): boolean {
+  return !!d && d.blueprintId === DUNGEON_CARD_BLUEPRINT;
 }
 
 function siteHub(state: GameState, site: string) {
@@ -274,7 +274,7 @@ export function siteNeedsFight(state: GameState, site: string): boolean {
   if (!name) return false;
   return (state.quests ?? []).some(
     (q) =>
-      (q.status === 'active' || q.status === 'available') &&
+      q.status === 'active' &&
       (q.objectives ?? []).some((o) => {
         if (o.completed) return false;
         const text = o.description ?? '';
@@ -571,7 +571,7 @@ export function openDungeonCard(state: GameState, site: string): GameState {
   const id = place?.id ?? placeIdFromName(hubName);
   const cleared = state.clearedSites?.[id] ?? state.clearedSites?.[placeIdFromName(hubName)];
   const active = state.activeDungeon;
-  if (isDungeonCard(active) && (active.siteName ?? active.dungeonName) === hubName) {
+  if (active && isDungeonCard(active) && (active.siteName ?? active.dungeonName) === hubName) {
     const places = place
       ? (state.places ?? []).map((p) =>
           p.id === place.id ? { ...p, allowsDungeon: true, dungeonRef: active.dungeonName, dungeonCard: active } : p
@@ -584,7 +584,7 @@ export function openDungeonCard(state: GameState, site: string): GameState {
             allowsDungeon: true,
             dungeonRef: active.dungeonName,
             dungeonCard: active,
-            arcStatus: (cleared ? 'cleared' : 'open') as const,
+            arcStatus: cleared ? 'cleared' as const : 'open' as const,
             mapScale: 'street' as const,
           },
         ];
@@ -613,7 +613,7 @@ export function openDungeonCard(state: GameState, site: string): GameState {
     ? (state.places ?? []).map((p) => (p.id === place.id ? { ...p, allowsDungeon: true, dungeonRef: card.dungeonName, dungeonCard: card } : p))
     : [
         ...(state.places ?? []),
-        { id, name: hubName, allowsDungeon: true, dungeonRef: card.dungeonName, dungeonCard: card, arcStatus: (cleared ? 'cleared' : 'open') as const, mapScale: 'street' as const },
+        { id, name: hubName, allowsDungeon: true, dungeonRef: card.dungeonName, dungeonCard: card, arcStatus: cleared ? 'cleared' as const : 'open' as const, mapScale: 'street' as const },
       ];
   let next: GameState = {
     ...state,
@@ -636,7 +636,7 @@ export function openDungeonCard(state: GameState, site: string): GameState {
 export function ensureDungeonCard(state: GameState, site: string): { state: GameState; card: ActiveDungeonState } {
   const hubName = siteHub(state, site)?.name ?? site;
   const active = state.activeDungeon;
-  if (isDungeonCard(active) && (active.siteName ?? active.dungeonName) === hubName) return { state, card: active };
+  if (active && isDungeonCard(active) && (active.siteName ?? active.dungeonName) === hubName) return { state, card: active };
   const stored = findPlace(state, hubName)?.dungeonCard;
   if (stored) return { state, card: stored };
   const card = buildDungeonCard(state, hubName);
@@ -683,7 +683,7 @@ export function previewDungeonCard(state: GameState, site: string): ActiveDungeo
 /** Store the card on its place record and clear activeDungeon (the player left). */
 export function parkDungeonCard(state: GameState, opts?: { toSite?: boolean }): GameState {
   const d = state.activeDungeon;
-  if (!isDungeonCard(d)) return state;
+  if (!d || !isDungeonCard(d)) return state;
   const site = d.siteName ?? d.dungeonName;
   const cleared = !!d.cleared || shouldAutoCloseDungeon({ activeDungeon: d } as GameState);
   const parked = cleared ? stripDungeonFoes({ ...d, cleared: true }) : d;
@@ -708,7 +708,7 @@ export function parkDungeonCard(state: GameState, opts?: { toSite?: boolean }): 
           allowsDungeon: true,
           dungeonRef: d.dungeonName,
           dungeonCard: parked,
-          arcStatus: (cleared ? 'cleared' : 'visited') as const,
+          arcStatus: cleared ? 'cleared' as const : 'visited' as const,
           mapScale: 'street' as const,
         },
       ];
@@ -840,7 +840,7 @@ function spawnFoe(state: GameState, mob: NodeHidden['mobs'][number]): GameState 
 /** The current room's card facts for the writer (one line). */
 export function dungeonRoomFacts(state: GameState): string {
   const d = state.activeDungeon;
-  if (!isDungeonCard(d)) return '';
+  if (!d || !isDungeonCard(d)) return '';
   const node = currentNode(d);
   if (!node) return '';
   const h = node.hidden;
@@ -892,7 +892,7 @@ function roomWays(d: ActiveDungeonState, node: MapNode): MapNode[] {
 /** The current room's ways on, as the room facts name them; null when the player is in no card room. */
 export function dungeonRoomWays(state: GameState): string[] | null {
   const d = state.activeDungeon;
-  if (!isDungeonCard(d)) return null;
+  if (!d || !isDungeonCard(d)) return null;
   const node = currentNode(d);
   return node ? roomWays(d, node).map((n) => n.name) : null;
 }
@@ -900,7 +900,7 @@ export function dungeonRoomWays(state: GameState): string[] | null {
 /** Chips for the room: its own actions, the next unexplored room, and the way out. */
 export function dungeonCardChoices(state: GameState): string[] {
   const d = state.activeDungeon;
-  if (!isDungeonCard(d) || state.activeEncounter) return [];
+  if (!d || !isDungeonCard(d) || state.activeEncounter) return [];
   const node = currentNode(d);
   const out: string[] = [];
   const foe = liveFoe(node);
@@ -942,7 +942,7 @@ export function advanceDungeonCard(
   const receipts: string[] = [];
   const d0 = next.activeDungeon;
   // Seeded (non-card) dungeons: chests roll by code and land on the floor for pickup.
-  if (!isDungeonCard(d0)) return openSeededLootable(state, playerInput);
+  if (!d0 || !isDungeonCard(d0)) return openSeededLootable(state, playerInput);
   const input = (playerInput ?? '').trim();
 
   // Left by travel: the place is no longer this dungeon's room → park the card.

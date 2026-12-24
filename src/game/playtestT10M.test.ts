@@ -19,7 +19,7 @@ import { isJourneyUnderway } from './travelJourney';
 import { parsePlayerSteps, sheetContextFromState } from './intentParser';
 
 function rpg(over: Partial<GameState> = {}): GameState {
-  const s = createInitialState(undefined, 'rpg', undefined, 't10m') as GameState;
+  const s = createInitialState(undefined, 'rpg', undefined, 't10m') as unknown as GameState;
   return {
     ...s,
     engineMode: 'rpg',
@@ -28,11 +28,11 @@ function rpg(over: Partial<GameState> = {}): GameState {
     turn: 9,
     openingEstablishment: { ...(s.openingEstablishment ?? {}), complete: true, sceneWritten: true },
     ...over,
-  } as GameState;
+  } as unknown as GameState;
 }
 
 function dnd(over: Partial<GameState> = {}): GameState {
-  const s = createInitialState(undefined, 'dnd', undefined, 't10m-dnd') as GameState;
+  const s = createInitialState(undefined, 'dnd', undefined, 't10m-dnd') as unknown as GameState;
   return {
     ...s,
     engineMode: 'dnd',
@@ -41,7 +41,7 @@ function dnd(over: Partial<GameState> = {}): GameState {
     turn: 8,
     openingEstablishment: { ...(s.openingEstablishment ?? {}), complete: true, sceneWritten: true },
     ...over,
-  } as GameState;
+  } as unknown as GameState;
 }
 
 const STANDING = 'Press your standing with the muscle';
@@ -90,7 +90,7 @@ describe('T10M hard gate keeps chip / typed act (not Look around)', () => {
       hoursPerLeg: 0.5,
       day: 1,
       startedTurn: 4,
-    } as TravelJourney;
+    } as unknown as TravelJourney;
     const state = rpg({
       turn: 5,
       currentLocation: UNDERWAY_HERE,
@@ -129,7 +129,7 @@ describe('T10M craft ignores quoted make', () => {
       hoursPerLeg: 2,
       day: 1,
       startedTurn: 7,
-    } as TravelJourney;
+    } as unknown as TravelJourney;
     const base = dnd({
       currentLocation: UNDERWAY_HERE,
       journey,
@@ -155,7 +155,7 @@ describe('T10M craft ignores quoted make', () => {
           source: 'build',
         },
       },
-    } as GameState;
+    } as unknown as GameState;
     expect(isJourneyUnderway(state)).toBe(true);
     const down = resolveDowntimeTurn(state, STONE_TOSS);
     expect(down).toBeNull();
@@ -174,7 +174,7 @@ describe('T10M travel HERE is ground only', () => {
       hoursPerLeg: 0.5,
       day: 1,
       startedTurn: 4,
-    } as TravelJourney;
+    } as unknown as TravelJourney;
     const state = rpg({
       currentLocation: UNDERWAY_HERE,
       journey,

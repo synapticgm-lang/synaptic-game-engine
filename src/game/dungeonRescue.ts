@@ -417,7 +417,7 @@ export function commitRescueAction(state: GameState, input: string): RescueCommi
     if (captive.status !== 'held') {
       return { state: state1, released: false, refused: true, note: `${captive.name} is already free` };
     }
-    const dwell = card.dwell.map((d) => (d.id === captive.id ? { ...d, status: 'lost' as const } : d));
+    const dwell = (card.dwell ?? []).map((d) => (d.id === captive.id ? { ...d, status: 'lost' as const } : d));
     const nextCard = { ...card, dwell };
     return { state: finishQuest(patchCard(state1, nextCard), nextCard), released: false, refused: false, note: `${captive.name} is lost` };
   }

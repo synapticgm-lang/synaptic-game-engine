@@ -8,7 +8,16 @@
  * P0: Pre-LLM State Translation
  */
 
-import type { GameState, NpcMemory, Exit, Encounter, LocationSheet, Place } from './types';
+import type {
+  ActiveEncounter,
+  GameState,
+  Item,
+  LocationExit,
+  LocationSheet,
+  NpcMemory,
+  PlaceRecord,
+  Quest,
+} from './types';
 
 // UI labels that should never appear as entity names
 const UI_LABELS = [
@@ -30,8 +39,8 @@ export function translateStateToNarrative(state: GameState): string {
 
   // Location context
   const locationText = translateLocation(
-    state.locationSheet?.name ?? state.location ?? 'unknown location',
-    state.locationSheet,
+    state.locationSheet?.name ?? state.currentLocation ?? 'unknown location',
+    state.locationSheet ?? undefined,
     state.places
   );
   if (locationText) sections.push(locationText);
@@ -41,14 +50,14 @@ export function translateStateToNarrative(state: GameState): string {
     state.sceneFacts?.present,
     state.npcMemories,
     state.activeEncounter,
-    state.companion
+    state.companions?.[0]?.name
   );
   if (presenceText) sections.push(presenceText);
 
   // Tension/heat state
   const tensionText = translateTension(
     state.sceneFacts?.tension,
-    state.worldLedger?.heat
+    undefined
   );
   if (tensionText) sections.push(tensionText);
 
@@ -61,7 +70,7 @@ export function translateStateToNarrative(state: GameState): string {
   if (exitsText) sections.push(exitsText);
 
   // Objectives
-  const objectivesText = translateObjectives(state.quests, state.questFocus);
+  const objectivesText = translateObjectives(state.quests, state.mapFocusPlace ?? undefined);
   if (objectivesText) sections.push(objectivesText);
 
   // Inventory summary
@@ -77,7 +86,7 @@ export function translateStateToNarrative(state: GameState): string {
 function translateLocation(
   name: string,
   sheet: LocationSheet | undefined,
-  places: Place[] | undefined
+  places: PlaceRecord[] | undefined
 ): string {
   const place = places?.find(p => p.name === name);
   
@@ -85,8 +94,8 @@ function translateLocation(
     return `The player is at ${name} — ${place.description}.`;
   }
   
-  if (sheet?.biome) {
-    return `The player is at ${name}, a ${sheet.biome} area.`;
+  if (sheet?.climate) {
+    return `The player is at ${name}, a ${sheet.climate} area.`;
   }
   
   return `The player is at ${name}.`;
@@ -99,7 +108,7 @@ function translateLocation(
 function translatePresence(
   present: string[] | undefined,
   memories: NpcMemory[] | undefined,
-  encounter: Encounter | undefined,
+  encounter: ActiveEncounter | null | undefined,
   companion: string | undefined
 ): string {
   const named: string[] = [];
@@ -114,7 +123,7 @@ function translatePresence(
     } else if (isNamedNpc(token, memories)) {
       // Named NPC - keep with context
       const memory = memories?.find(m => m.npcName === token);
-      const role = memory?.role ?? 'character';
+      const role = memory?.role ?? memory?.roleHint ?? 'character';
       const disposition = memory?.disposition ?? 'neutral';
       named.push(`${token} (${role}, ${disposition})`);
     } else if (isProperName(token)) {
@@ -179,9 +188,9 @@ function translateTension(
  * Translate exits to natural language
  */
 function translateExits(
-  exits: Exit[] | undefined,
+  exits: LocationExit[] | undefined,
   dungeon: unknown | undefined,
-  places: Place[] | undefined
+  places: PlaceRecord[] | undefined
 ): string {
   if (dungeon) {
     // Dungeon navigation handled separately
@@ -190,7 +199,7 @@ function translateExits(
   
   const exitDescriptions = (exits ?? [])
     .filter(e => !isUiLabel(e.label))
-    .map(e => naturalizeExitLabel(e.label, e.destination, places));
+    .map(e => naturalizeExitLabel(e.label, undefined, places));
   
   if (exitDescriptions.length === 0) {
     return 'No obvious exits are visible.';
@@ -205,7 +214,7 @@ function translateExits(
 function naturalizeExitLabel(
   label: string,
   destination: string | undefined,
-  places: Place[] | undefined
+  places: PlaceRecord[] | undefined
 ): string {
   // "road toward Consul" → "a road leading to [destination]"
   if (/toward (?:the )?Consul/i.test(label)) {
@@ -237,33 +246,33 @@ function naturalizeExitLabel(
  * Translate quest objectives to natural language
  */
 function translateObjectives(
-  quests: unknown[] | undefined,
+  quests: Quest[] | undefined,
   questFocus: string | undefined
 ): string {
   if (!quests || quests.length === 0) return '';
   
-  // Find active quest
-  const activeQuest = quests.find((q: any) => 
-    q.id === questFocus || q.state === 'active'
-  ) as any;
+  const activeQuest = quests.find((q) =>
+    q.id === questFocus || q.status === 'active'
+  );
   
   if (!activeQuest) return '';
   
-  const objective = activeQuest.objectiveText ?? activeQuest.title ?? 'unknown objective';
+  const open = (activeQuest.objectives ?? []).find((o) => !o.completed);
+  const objective = open?.description ?? activeQuest.name ?? 'unknown objective';
   return `The player's current objective is: ${objective}.`;
 }
 
 /**
  * Translate inventory to natural summary
  */
-function translateInventory(inventory: any[] | undefined): string {
+function translateInventory(inventory: Item[] | undefined): string {
   if (!inventory || inventory.length === 0) {
     return 'The player has no items.';
   }
   
   const items = inventory
-    .filter((item: any) => item?.name && item.name !== 'Bag' && !item.sealed)
-    .map((item: any) => item.name);
+    .filter((item) => item?.name && item.name !== 'Bag')
+    .map((item) => item.name);
   
   if (items.length === 0) {
     return 'The player has basic street clothes and a sealed bag.';

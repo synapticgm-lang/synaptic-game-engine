@@ -25,7 +25,7 @@ function seed77(): GameState {
     ...s,
     currentLocation: INFIRMARY,
     openingEstablishment: { ...s.openingEstablishment!, complete: true },
-  } as GameState;
+  } as unknown as GameState;
 }
 
 const gm = (turn: number, content: string, systemLog: string[] = []): LogEntry => ({
@@ -60,7 +60,7 @@ describe('s77 Root D: the record is the story, not warden chrome', () => {
         player(13, 'Inspect the immediate surroundings'),
         gm(14, 'The street held still.', ['Warden: Cooldown removed 2 pad(s)']),
       ],
-    } as GameState;
+    } as unknown as GameState;
 
     const sheet = buildInfoSheet(state);
     const last13 = sheet.last.find((l) => l.startsWith('T12 Travel toward Lowmarket'));
@@ -85,7 +85,7 @@ describe('s77 Root D: the record is the story, not warden chrome', () => {
         player(10, 'Travel toward Lowmarket'),
         gm(11, T11),
       ],
-    } as GameState;
+    } as unknown as GameState;
     const packet = buildCompletedEventPacket(state, 'Travel toward Lowmarket');
     expect(packet.infoSheet).toBeTruthy();
     const prompt = formatWriterFacingEvent(packet);
@@ -109,7 +109,7 @@ describe('s77 Root D: the record is the story, not warden chrome', () => {
       ...base,
       turn: 6,
       log: [...(base.log ?? []), player(5, 'Wait'), gm(5, draft)],
-    } as GameState;
+    } as unknown as GameState;
     const repaired = repairRejectedBeat(state, draft, ['atmosphere-only']);
     expect(repaired.repaired).toBe(true);
     expect(repaired.notes.some((n) => /last-resort body|packet stitch/.test(n))).toBe(true);
@@ -136,7 +136,7 @@ describe('s77 Root D: the record is the story, not warden chrome', () => {
         ...s.openingEstablishment!,
         complete: true,
         card: {
-          ...(s.openingEstablishment?.card ?? { castNames: [], props: [], names: [] }),
+          ...(s.openingEstablishment?.card ?? { cast: '', castNames: [], props: [], names: [] }),
           place, cast: 'the scavengers',
           offer: { items: [], accept: 'They hand over a blade.', refuse: 'They keep the junk.', noun: 'offer' },
         },
@@ -152,7 +152,7 @@ describe('s77 Root D: the record is the story, not warden chrome', () => {
           ],
         }],
       }],
-    } as GameState;
+    } as unknown as GameState;
     const asked = applyOpeningOfferChoice(withRoute, 'Ask Mira Flint about the lead').state;
     expect(asked.npcMemories?.some((m) => m.npcName === 'Mira Flint' && (m.location ?? '') === place)).toBe(true);
     expect(formatSceneBlock(asked)).toMatch(/Mira Flint \(person\)/);
@@ -162,8 +162,8 @@ describe('s77 Root D: the record is the story, not warden chrome', () => {
     const named = applyOpeningOfferChoice({
       ...withRoute,
       openingEstablishment: {
-        ...withRoute.openingEstablishment,
-        card: { ...withRoute.openingEstablishment.card, cast: 'Archivist Lene Quill' },
+        ...withRoute.openingEstablishment!,
+        card: { ...withRoute.openingEstablishment!.card!, cast: 'Archivist Lene Quill' },
       },
     }, 'Refuse the offer').state;
     expect(formatSceneBlock(named)).toMatch(/Archivist Lene Quill \(person\)|Lene Quill \(person\)/);

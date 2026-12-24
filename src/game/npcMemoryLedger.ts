@@ -403,8 +403,7 @@ function isEligibleWitness(npcId: string, state: GameState): boolean {
   // Check consciousness (not defeated/unconscious)
   const encounter = state.activeEncounter;
   if (encounter) {
-    const enemy = encounter.enemies?.find(e => e.name === npcId);
-    if (enemy && enemy.currentHP <= 0) return false;
+    if (encounter.name === npcId && encounter.hp <= 0) return false;
   }
   // Assume perception and understanding for now
   // (could be enhanced with NPC traits later)
@@ -463,7 +462,7 @@ export function spreadHubGossip(
   const hubNpcs = (state.arcDirector?.npcLifecycles ?? [])
     .filter(lc => {
       // Check if NPC is at hub
-      const location = state.location?.name;
+      const location = state.currentLocation;
       return location === hubId && lc.state === 'functioning';
     })
     .map(lc => lc.npcId);
@@ -564,15 +563,19 @@ export function retrieveRankedMemories(
   // 5. Same-actor events
   const sameActor = opts?.relevantActors
     ? allMoments.filter(km => 
-        opts.relevantActors!.some(actor => 
-          km.data.actorIds?.includes(actor) || km.data.witnessedNpc === actor
-        )
+        opts.relevantActors!.some(actor => {
+          const actorIds = km.data.actorIds;
+          return (Array.isArray(actorIds) && actorIds.includes(actor)) || km.data.witnessedNpc === actor;
+        })
       )
     : [];
   // 6. Same-faction events
   const sameFaction = opts?.relevantFactions
     ? allMoments.filter(km =>
-        opts.relevantFactions!.some(faction => km.data.factionIds?.includes(faction))
+        opts.relevantFactions!.some(faction => {
+          const factionIds = km.data.factionIds;
+          return Array.isArray(factionIds) && factionIds.includes(faction);
+        })
       )
     : [];
   // 7. Recent events
@@ -665,7 +668,7 @@ export function recordFirstMeet(
     npcId,
     'first_meet',
     {
-      location: state.location?.name,
+      location: state.currentLocation,
       ...data,
     },
     state,
@@ -688,7 +691,7 @@ export function recordBetrayal(
     'betrayal',
     {
       summary,
-      location: state.location?.name,
+      location: state.currentLocation,
       turn: state.turn,
       ...data,
     },
@@ -712,7 +715,7 @@ export function recordDeal(
     'deal',
     {
       summary,
-      location: state.location?.name,
+      location: state.currentLocation,
       turn: state.turn,
       resolved: false,
       ...data,
