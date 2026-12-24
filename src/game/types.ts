@@ -1386,6 +1386,8 @@ export interface GameState {
   activeEncounter?: ActiveEncounter | null;
   /** 29y — a hostile threat that entered the scene at a place, kept there until beaten or fled. Keyed by place. */
   placeThreats?: Record<string, PlaceThreat>;
+  /** Foes beaten for good. They never reseat as living actors, chips, or writer cast. */
+  defeatedFoes?: string[];
   /**
    * q65-DOWNLOCK Package A — last named hub with no live/pending fight and no open dungeon
    * (same place gate as `isSafeHubRest`). Wake target on lifeline; falls back to the start hub.

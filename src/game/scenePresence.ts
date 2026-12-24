@@ -16,6 +16,20 @@ import { isCatalogCastBlockedHere } from './openingCatalogGuard';
 const norm = (s: string | undefined | null) => (s ?? '').replace(/\s+/g, ' ').trim();
 const low = (s: string | undefined | null) => norm(s).toLowerCase();
 
+/** A foe beaten for good stays off living seats. lastKill covers the kill turn on older saves. */
+export function isDefeatedFoeName(state: GameState, name: string): boolean {
+  const want = low(name).replace(/^(?:the|a|an)\s+/, '');
+  if (!want) return false;
+  const names = [
+    ...(state.defeatedFoes ?? []),
+    state.sceneFacts?.lastKill?.outcome === 'victory' ? state.sceneFacts.lastKill.name : '',
+  ];
+  return names.some((raw) => {
+    const have = low(raw).replace(/^(?:the|a|an)\s+/, '');
+    return !!have && (have === want || have.includes(want) || want.includes(have));
+  });
+}
+
 /** Title tokens that prose may use alone for "Title Given" (Innkeep Mara → the innkeep). */
 const ROLE_TITLE_TOKEN =
   /^(?:innkeep|innkeeper|baroness|baron|sister|brother|father|mother|child|sergeant|captain|clerk|guard|priest|handler|keeper)$/i;
@@ -127,6 +141,7 @@ export function peopleHere(state: GameState): string[] {
     ) {
       return;
     }
+    if (isDefeatedFoeName(state, name)) return;
     const key = personKey(name);
     if (!key) return;
     for (const [k, prev] of out) {

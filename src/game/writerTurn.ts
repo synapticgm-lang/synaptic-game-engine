@@ -14,6 +14,10 @@ import {
   proseInventsEmptyCrowd,
   proseInventsUngroundedCraft,
   prosePraisesUngroundedCraft,
+  proseBreaksMechanicalTruth,
+  proseErasesHostiles,
+  proseReversesTravel,
+  inventedPersonName,
   tokenUseMatchesClass,
   unboundFoundLootIds,
   verbFromActionId,
@@ -120,6 +124,8 @@ export type DraftCheck = {
   intent: PlayerIntent;
   engineFact: string;
   previousGm: string;
+  /** State before this turn's commits. Mechanical truth is the delta from this snapshot. */
+  priorState?: GameState;
 };
 /** Render a raw writer reply (token JSON or plain text) to player prose; '' when nothing usable. */
 export function renderWriterDraft(raw: string, state: GameState, packet?: CompletedEventPacket): WriterDraft {
@@ -376,6 +382,37 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   }
   if (proseInventsEmptyCrowd(check.state, check.playerInput, text)) {
     out.push('Crowd lock: there is no crowd or arguing villagers here. Narrate the empty place.');
+  }
+  if (defeatedFoeActsLiving(check.state, text)) {
+    out.push('Fallen lock: a defeated foe cannot act, speak, or stir as a living person.');
+  }
+  if (proseBreaksMechanicalTruth(check.priorState, check.state, text)) {
+    out.push('Mechanical lock: do not narrate a craft, a drink, or a spent stat point this turn did not record.');
+  }
+  const invented = inventedPersonName(check.state, text);
+  if (invented) {
+    out.push(`Cast lock: ${invented} is not in the scene or world cast.`);
+  }
+  if (proseReversesTravel(check.state, text)) {
+    out.push(`Travel lock: they arrived at ${check.state.currentLocation}. Do not write that they left it.`);
+  }
+  if (proseErasesHostiles(check.state, text)) {
+    out.push('Hostile lock: the road cannot be quiet or empty while a foe is present.');
+  }
+  if (emptyTalkPromise(check, text)) {
+    out.push('Talk lock: an empty promise is not an answer. The addressed person must say something concrete.');
+  }
+  if (successfulReadWithoutTell(check, text)) {
+    out.push('Read lock: a successful Read must reveal a concrete tell or clue.');
+  }
+  if (npcSpeaksPlayerLine(check.playerInput, text)) {
+    out.push('Voice lock: an NPC cannot speak the player\'s own question or line.');
+  }
+  if (brokenDialogueQuote(text)) {
+    out.push('Quote lock: speech cannot continue unquoted after the quote closes.');
+  }
+  if (locationEcho(check.state, text)) {
+    out.push('Place name echo: a location name cannot repeat the words just before it.');
   }
   const capsAllow = new Set([
     'HP', 'MP', 'SP', 'XP', 'DC', 'AC', 'STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA', 'STATUS', 'REGISTRATION',
@@ -755,7 +792,17 @@ export async function runWriterTurnWithFightRetry(opts: {
       || p.startsWith('Name echo:')
       || p.startsWith('Repeat echo:')
       || p.startsWith('Meta lock:')
-      || p.startsWith('Inventory lock:');
+      || p.startsWith('Inventory lock:')
+      || p.startsWith('Fallen lock:')
+      || p.startsWith('Mechanical lock:')
+      || p.startsWith('Cast lock:')
+      || p.startsWith('Travel lock:')
+      || p.startsWith('Hostile lock:')
+      || p.startsWith('Talk lock:')
+      || p.startsWith('Read lock:')
+      || p.startsWith('Voice lock:')
+      || p.startsWith('Quote lock:')
+      || p.startsWith('Place name echo:');
   };
   const blocking: string[] = [];
   for (let i = 0; i < done.remaining.length; i++) {
@@ -776,7 +823,17 @@ export async function runWriterTurnWithFightRetry(opts: {
       || p.startsWith('Name echo:')
       || p.startsWith('Repeat echo:')
       || p.startsWith('Meta lock:')
-      || p.startsWith('Inventory lock:')) blocking.push(p);
+      || p.startsWith('Inventory lock:')
+      || p.startsWith('Fallen lock:')
+      || p.startsWith('Mechanical lock:')
+      || p.startsWith('Cast lock:')
+      || p.startsWith('Travel lock:')
+      || p.startsWith('Hostile lock:')
+      || p.startsWith('Talk lock:')
+      || p.startsWith('Read lock:')
+      || p.startsWith('Voice lock:')
+      || p.startsWith('Quote lock:')
+      || p.startsWith('Place name echo:')) blocking.push(p);
   }
   if (!blocking.length) return done;
   // T10RC2 — absence already on the fact: keep a usable empty-room beat for soft answer-family alone.
@@ -877,7 +934,7 @@ export function sealPostWriterProse(
   // T10RC8 — after every append/repair/warden seal: drop unseated speaker attribution.
   // OPEN7B — strip act-echo openings on the sealed page too.
   // OPEN8 — crowd/role Talk answer seal on the sealed page.
-  const seated = dropUnseatedSpeakerLines(state, dropLowercaseFragments(dropTruncatedSentences(cleanPlaceEchoes(cleanDanglingConnectorFragment(dedupeAdjacentSentenceEcho(collapseDoubledSurname(stripStrayAtWords(stripAliasTags(repairMissingSpaceAfterStop(prose))))))))));
+  const seated = dropUnseatedSpeakerLines(state, stripLocationEcho(state, dropLowercaseFragments(dropTruncatedSentences(cleanPlaceEchoes(cleanDanglingConnectorFragment(dedupeAdjacentSentenceEcho(collapseDoubledSurname(stripStrayAtWords(stripAliasTags(repairMissingSpaceAfterStop(prose)))))))))));
   const answered = ensureCrowdOrRoleTalkAnswered(
     dropInventedPcSpeechOnNonTalk(
       dropPlayerActEchoOpening(seated, playerInput),
@@ -1003,8 +1060,90 @@ function recoverUsableWriterPage(prose: string, check: DraftCheck): string {
   if (proseInventsEmptyCrowd(check.state, check.playerInput, next)) {
     next = splitProseSentences(next).filter((sentence) => !proseInventsEmptyCrowd(check.state, check.playerInput, sentence)).join(' ');
   }
+  next = splitProseSentences(next).filter((sentence) => {
+    if (defeatedFoeActsLiving(check.state, sentence)) return false;
+    if (proseBreaksMechanicalTruth(check.priorState, check.state, sentence)) return false;
+    if (inventedPersonName(check.state, sentence)) return false;
+    if (proseReversesTravel(check.state, sentence)) return false;
+    if (proseErasesHostiles(check.state, sentence)) return false;
+    if (npcSpeaksPlayerLine(check.playerInput, sentence)) return false;
+    return true;
+  }).join(' ');
+  next = stripLocationEcho(check.state, next);
   next = next.replace(/\s+/g, ' ').trim();
   return next.length >= 24 && /[A-Za-z]/.test(next) ? next : '';
+}
+
+function defeatedFoeActsLiving(state: GameState, prose: string): boolean {
+  const names = [
+    ...(state.defeatedFoes ?? []),
+    state.sceneFacts?.lastKill?.outcome === 'victory' ? state.sceneFacts.lastKill.name : '',
+  ].filter(Boolean);
+  const text = prose ?? '';
+  for (const name of names) {
+    const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp(`\\b${esc}\\b[^.!?]{0,40}\\b(?:stirred|stopped talking|watched|said|asked|hit|struck|attacked)\\b`, 'i').test(text)) return true;
+    if (new RegExp(`\\b${esc}\\b[^.!?]{0,24}\\bhit them\\b`, 'i').test(text)) return true;
+  }
+  const kill = state.sceneFacts?.lastKill;
+  if (kill?.outcome === 'victory' && kill.turn === state.turn) {
+    const esc = kill.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const sentences = text.split(/(?<=[.!?])\s+/);
+    const diedAt = sentences.findIndex((s) => new RegExp(`\\b${esc}\\b`, 'i').test(s) && /\b(?:down|fell|collapsed|died|dead|killed)\b/i.test(s));
+    if (diedAt >= 0 && sentences.slice(diedAt + 1).some((s) => new RegExp(`\\b${esc}\\b`, 'i').test(s) && /\b(?:hit|struck|attacked|swung)\b/i.test(s))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function emptyTalkPromise(check: DraftCheck, prose: string): boolean {
+  if (!isTalkTurn(check.playerInput, check.intent)) return false;
+  const quotes = [...(prose ?? '').matchAll(/["“]([^"”]+)["”]/g)].map((m) => m[1] ?? '');
+  if (!quotes.length) return true;
+  return quotes.every((q) => /^(?:here's what i can tell you|i will answer|i'll answer|ask,?|let me tell you what i saw|i'll tell you what i saw)\b/i.test(q.trim()) && !/[.!?].+\w/.test(q));
+}
+
+function successfulReadWithoutTell(check: DraftCheck, prose: string): boolean {
+  if (!/^read\b/i.test(check.playerInput ?? '')) return false;
+  const outcome = (check.state.lastCheckResult?.outcome ?? '').toLowerCase();
+  if (outcome && outcome !== 'success' && !/succeed/i.test(check.engineFact ?? '')) return false;
+  if (!/succeed|success/i.test(`${outcome} ${check.engineFact ?? ''}`)) return false;
+  return !/\b(?:scar|glance|tell|clue|notice|saw|favor|limp|ink|mud|hidden|truth)\b/i.test(prose ?? '');
+}
+
+function npcSpeaksPlayerLine(playerInput: string, prose: string): boolean {
+  const line = (playerInput ?? '').replace(/\s+/g, ' ').trim();
+  if (line.length < 12 || /^talk to\b/i.test(line)) return false;
+  const quotes = [...(prose ?? '').matchAll(/["“]([^"”]+)["”]/g)].map((m) => (m[1] ?? '').toLowerCase());
+  return quotes.some((q) => q.includes(line.toLowerCase().replace(/[?.!]+$/g, '')) || line.toLowerCase().includes(q));
+}
+
+function brokenDialogueQuote(prose: string): boolean {
+  const text = prose ?? '';
+  const marks = (text.match(/"/g) ?? []).length;
+  if (marks % 2 === 1) return true;
+  return /"[^"]*,"\s+and\s+[a-z]/i.test(text);
+}
+
+function locationEcho(state: GameState, prose: string): boolean {
+  const place = (state.currentLocation ?? '').trim();
+  if (place.length < 4) return false;
+  const head = place.split(/\s+/)[0] ?? '';
+  if (head.length < 4) return false;
+  const esc = place.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`\\b\\w*${head}\\w*\\s+(?:behind\\s+)?${esc}\\b`, 'i').test(prose ?? '');
+}
+
+function stripLocationEcho(state: GameState, prose: string): string {
+  const place = (state.currentLocation ?? '').trim();
+  if (!place) return prose;
+  const head = place.split(/\s+/)[0] ?? '';
+  if (head.length < 4) return prose;
+  const esc = place.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return (prose ?? '')
+    .replace(new RegExp(`\\bshadows behind ${esc}\\b`, 'gi'), place)
+    .replace(new RegExp(`\\bshadowed ${esc}\\b`, 'gi'), place);
 }
 
 function fleeTurnContradicted(check: DraftCheck, prose: string): boolean {
@@ -1681,6 +1820,7 @@ export function normalizeCommittedProse(
   next = cleanPlaceEchoes(next);
   next = dropTruncatedSentences(next);
   next = dropLowercaseFragments(repairMissingSpaceAfterStop(next));
+  next = stripLocationEcho(check.state, next);
   next = stripMetaGameSentences(next);
   return polishMentions(next, refs, check.state);
 }

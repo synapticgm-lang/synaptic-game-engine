@@ -151,6 +151,12 @@ export function presentNpcRecords(state: GameState): NpcMemory[] {
   const push = (m: NpcMemory) => {
     if (seen.has(m.npcId)) return;
     if (/\bwitness who knows the lead\b/i.test(m.npcName ?? '')) return;
+    const defeated = [
+      ...(state.defeatedFoes ?? []),
+      state.sceneFacts?.lastKill?.outcome === 'victory' ? state.sceneFacts.lastKill.name : '',
+    ].map((n) => (n ?? '').trim().toLowerCase()).filter(Boolean);
+    const who = (m.npcName ?? '').trim().toLowerCase();
+    if (who && defeated.some((n) => n === who || n.includes(who) || who.includes(n))) return;
     seen.add(m.npcId);
     out.push(m);
   };

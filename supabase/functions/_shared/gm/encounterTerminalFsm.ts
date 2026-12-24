@@ -337,6 +337,9 @@ function settleFoePresence(
       lastKill: { name, outcome: 'victory' as const, turn: state.turn, remains: true },
       tension: 'tense',
     });
+    const beaten = [...(next.defeatedFoes ?? [])];
+    if (!beaten.some((n) => n.toLowerCase() === name.toLowerCase())) beaten.push(name);
+    next = { ...next, defeatedFoes: beaten };
   }
   return next;
 }

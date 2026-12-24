@@ -200,6 +200,10 @@ export interface CompletedEventPacket {
   groundingConstraint?: string;
   /** Typed crowd or mediate act when fewer than two people are here and no crowd is on the record. */
   crowdConstraint?: string;
+  /** Hard mechanical truth for this turn: craft, drink, and stat spend that did or did not happen. */
+  mechanicalConstraint?: string;
+  /** Travel this turn, from the place left to the place reached. */
+  travelConstraint?: string;
   /** 29z8 — who/want/where… asked this turn, and how often the player has asked it (1 = first). */
   talkTopic?: string;
   talkAsked?: number;
@@ -1178,7 +1182,21 @@ export function compileNounAllowlist(
     }
   }
   const retired = state.openingEstablishment?.instance?.retiredNames;
-  const dropped = filterRetiredFromAllowlist(out, retired).filter((n) => !isCatalogCastBlockedHere(state, n));
+  const kill = state.sceneFacts?.lastKill;
+  // A corpse that still remains may be named. A beaten foe who is no longer the corpse stays off the list.
+  const corpseName = kill?.outcome === 'victory' && kill.remains
+    ? (kill.name ?? '').trim().toLowerCase()
+    : '';
+  const fallen = [
+    ...(state.defeatedFoes ?? []),
+    kill?.outcome === 'victory' && !kill.remains ? kill.name : '',
+  ].map((n) => (n ?? '').trim().toLowerCase()).filter(Boolean);
+  const dropped = filterRetiredFromAllowlist(out, retired).filter((n) => {
+    if (isCatalogCastBlockedHere(state, n)) return false;
+    const low = n.trim().toLowerCase();
+    if (corpseName && (low === corpseName || low.includes(corpseName) || corpseName.includes(low))) return true;
+    return !fallen.some((f) => f === low || f.includes(low) || low.includes(f));
+  });
   const keptHubs = out.filter(
     (n) => isCampaignHubToken(n, state.campaignBibleId) && !dropped.some((f) => f.toLowerCase() === n.toLowerCase())
   );
@@ -1753,6 +1771,8 @@ export function buildCompletedEventPacket(
     playerAction: meetingMoveBase(action) || '(opening)',
     ...(ungroundedCraftConstraint(state, action) ? { groundingConstraint: ungroundedCraftConstraint(state, action) } : {}),
     ...(emptySceneCrowdConstraint(state, action) ? { crowdConstraint: emptySceneCrowdConstraint(state, action) } : {}),
+    mechanicalConstraint: mechanicalTruthConstraint(extras?.priorState, state, action),
+    ...(travelDirectionConstraint(state) ? { travelConstraint: travelDirectionConstraint(state) } : {}),
     talkTopic: hallTalkTopic(action) ?? undefined,
     talkAsked: hallTalkTopic(action) ? countSameHallTopicRepeats(state, playerInput) : undefined,
     recentBeats: rhythmBeats(state),
@@ -2302,6 +2322,8 @@ export function formatWriterFacingEvent(
     lines.push('Never write "the player" or "the game window" in the story. Name the player character, and keep the page inside the world.');
     if (packet.groundingConstraint) lines.push(packet.groundingConstraint);
     if (packet.crowdConstraint) lines.push(packet.crowdConstraint);
+    if (packet.mechanicalConstraint) lines.push(packet.mechanicalConstraint);
+    if (packet.travelConstraint) lines.push(packet.travelConstraint);
   }
   return lines.join('\n').trim();
 }
@@ -2375,6 +2397,104 @@ export function emptySceneCrowdConstraint(state: GameState, playerAction: string
   if (peopleHere(state).length >= 2) return '';
   if (state.sceneFacts?.crowd === 'present') return '';
   return 'FACT: There is no crowd or arguing villagers here — narrate the empty place instead of inventing villagers.';
+}
+
+function inventoryQty(state: GameState, name: string): number {
+  const want = name.toLowerCase();
+  return (state.inventory ?? []).reduce((n, item) => n + ((item.name ?? '').toLowerCase() === want ? (item.quantity ?? 1) : 0), 0);
+}
+
+function spentStatPoints(state: GameState): number {
+  return (state.character?.statAllocations ?? []).reduce(
+    (n, row) => n + Object.values(row.bonus ?? {}).reduce((m, v) => m + (v ?? 0), 0),
+    0,
+  );
+}
+
+function inventoryGained(prior: GameState | undefined, state: GameState): boolean {
+  if (!prior) return false;
+  const before = new Map((prior.inventory ?? []).map((it) => [it.id, it.quantity ?? 1]));
+  return (state.inventory ?? []).some((it) => (it.quantity ?? 1) > (before.get(it.id) ?? 0));
+}
+
+/** Packet truth: craft, drink, and stat spend follow the engine delta, never the typed wish. */
+export function mechanicalTruthConstraint(prior: GameState | undefined, state: GameState, action: string): string {
+  const crafted = inventoryGained(prior, state);
+  const consumed = !!consumedItemThisTurn(prior, state);
+  const spent = !!prior && spentStatPoints(state) > spentStatPoints(prior);
+  const bits = [
+    crafted ? 'An item was added to the bag this turn.' : 'No item was made or added this turn.',
+    consumed ? `A consumable was spent this turn: ${consumedItemThisTurn(prior, state)}.` : 'No consumable was spent this turn.',
+    spent ? 'A stat point was spent this turn.' : 'No stat point was spent this turn.',
+  ];
+  void action;
+  return `MECHANICAL TRUTH: ${bits.join(' ')} Do not narrate a forged item, a drink, or a spent point that this turn did not record.`;
+}
+
+export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: GameState, prose: string): boolean {
+  const text = prose ?? '';
+  const held = inventoryNames(state);
+  if (/\b(?:forged|forge|nail|horseshoe|clean nail|piece of work|serviceable blade|fine work)\b/i.test(text) && !inventoryGained(prior, state) && !/\b(?:nail|horseshoe|blade|knife)\b/i.test(held)) {
+    return true;
+  }
+  const draughtBefore = prior ? inventoryQty(prior, 'Minor Healing Draught') : inventoryQty(state, 'Minor Healing Draught');
+  const draughtNow = inventoryQty(state, 'Minor Healing Draught');
+  if (/\b(?:drank|drunk|drink)\b/i.test(text) && /\b(?:vial|draught|potion)\b/i.test(text) && draughtNow >= draughtBefore && draughtNow > 0) {
+    return true;
+  }
+  const spent = !!prior && spentStatPoints(state) > spentStatPoints(prior);
+  if (!spent && /\b(?:committed it to Constitution|spent a (?:stat )?point|point was waiting)\b/i.test(text)) {
+    return true;
+  }
+  return false;
+}
+
+export function travelDirectionConstraint(state: GameState): string {
+  const here = (state.currentLocation ?? '').trim();
+  const from = (state.circling?.prevPlace ?? '').trim();
+  const moved = state.circling?.movedTurn != null && state.circling.movedTurn === state.turn;
+  if (!moved || !here || !from || from.toLowerCase() === here.toLowerCase()) return '';
+  return `TRAVEL: from ${from} to ${here}. Narrate arrival at ${here}. Never write that they left ${here} or walked out of ${here}.`;
+}
+
+export function proseReversesTravel(state: GameState, prose: string): boolean {
+  const here = (state.currentLocation ?? '').trim();
+  const moved = state.circling?.movedTurn != null && state.circling.movedTurn === state.turn;
+  if (!here || !moved) return false;
+  const esc = here.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`\\b(?:left|walked out of|stepped out of)\\s+${esc}\\b`, 'i').test(prose ?? '');
+}
+
+export function proseErasesHostiles(state: GameState, prose: string): boolean {
+  if (!state.activeEncounter?.name) return false;
+  return /\b(?:road|lane|street)\s+(?:was|ran)\s+(?:quiet|empty)|\bran empty and quiet\b/i.test(prose ?? '');
+}
+
+export function inventedPersonName(state: GameState, prose: string): string {
+  const allow = [
+    state.character?.name,
+    state.currentLocation,
+    state.activeEncounter?.name,
+    state.sceneFacts?.lastKill?.name,
+    ...(state.places ?? []).map((p) => p.name),
+    ...(state.inventory ?? []).map((i) => i.name),
+    ...(state.npcMemories ?? []).map((m) => m.npcName),
+    ...(state.companions ?? []).map((c) => c.name),
+    ...(state.defeatedFoes ?? []),
+    ...compileNounAllowlist(state),
+  ].filter((n): n is string => !!n).map((n) => n.toLowerCase());
+  const names = (prose ?? '').match(/\b[A-Z][a-z]+\s+[A-Z][a-z]+\b/g) ?? [];
+  for (const name of names) {
+    // "The Void" is the front of "The Void-Touched Scavenger", not a new person.
+    if (/^(?:The|A|An)\s/.test(name)) continue;
+    const at = (prose ?? '').indexOf(name);
+    if (at >= 0 && (prose ?? '').charAt(at + name.length) === '-') continue;
+    const low = name.toLowerCase();
+    if (allow.some((a) => a === low || a.includes(low) || low.includes(a))) continue;
+    if (/^(?:Floor|Spire|Greyhollow|Ranking|Climber|Ash|High|Shadow)\b/.test(name)) continue;
+    return name;
+  }
+  return '';
 }
 
 /** Prose that invents a crowd, shouting, or two arguing voices on an empty scene. */

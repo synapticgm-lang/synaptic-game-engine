@@ -2320,6 +2320,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
             intent: intentForMandate,
             engineFact,
             previousGm,
+            priorState: priorStateForGear,
           },
           rewrite: async (problem) =>
             withTrainLogJob(

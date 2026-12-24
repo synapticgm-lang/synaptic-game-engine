@@ -284,6 +284,10 @@ export function harvestNarrativePeople(
     ) {
       continue;
     }
+    const defeated = (state.defeatedFoes ?? []).map((n) => n.trim().toLowerCase());
+    if (defeated.some((n) => n && (n === name.toLowerCase() || name.toLowerCase().includes(n) || n.includes(name.toLowerCase())))) {
+      continue;
+    }
     // P0-3 Batch 02f: They / Child / hub-role compounds never enter present[] / CAST.
     if (isNonPersonNameToken(name) || isHubRoleCompoundToken(name)) continue;
     if (isCommonNounPersonName(name, openingCastNames(state))) continue;

@@ -21,7 +21,17 @@ function people(state: GameState): Array<{ id: string; name: string }> {
   const out: Array<{ id: string; name: string }> = [];
   const seen = new Set<string>();
   const here = (state.currentLocation ?? '').trim().toLowerCase();
-  const push = (id: string, name: string) => { const k = name.toLowerCase(); if (!name || seen.has(k)) return; seen.add(k); out.push({ id, name }); };
+  const fallen = [
+    ...(state.defeatedFoes ?? []),
+    state.sceneFacts?.lastKill?.outcome === 'victory' ? state.sceneFacts.lastKill.name : '',
+  ].map((n) => (n ?? '').trim().toLowerCase()).filter(Boolean);
+  const push = (id: string, name: string) => {
+    const k = name.toLowerCase();
+    if (!name || seen.has(k)) return;
+    if (fallen.some((n) => n === k || n.includes(k) || k.includes(n))) return;
+    seen.add(k);
+    out.push({ id, name });
+  };
   const left = new Set((state.npcMemories ?? []).filter((m) => m.shouldExit).map((m) => m.npcName.toLowerCase()));
   for (const m of state.npcMemories ?? []) {
     if (m.shouldExit) continue;
