@@ -137,9 +137,21 @@ export function structuralFlagsForTurn(turn, modeHint = '') {
   }
 
   // Location used as an actor: "Greyhollow Inn crouched..."
-  const placeName = String(turn.placeAfter ?? turn.place ?? turn.location ?? '').trim();
-  if (placeName && new RegExp(`\\b${placeName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+(?:crouched|walked|ran|stood|looked|said|says)\\b`).test(prose)) {
-    flags.push({ kind: 'location-as-actor', quote: prose.slice(0, 80), missing: 'place name used as the actor' });
+  const placeNames = [
+    turn.placeAfter,
+    turn.placeBefore,
+    turn.place,
+    turn.location,
+    turn.origin,
+    turn.destination,
+    ...(Array.isArray(turn.places) ? turn.places : []),
+    ...(Array.isArray(turn.nearbyPlaces) ? turn.nearbyPlaces : []),
+  ].map((p) => String(p ?? '').trim()).filter((p, i, arr) => p.length >= 3 && arr.indexOf(p) === i);
+  for (const placeName of placeNames) {
+    if (new RegExp(`\\b${placeName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+(?:crouched|walked|ran|stood|looked|said|says)\\b`).test(prose)) {
+      flags.push({ kind: 'location-as-actor', quote: prose.slice(0, 80), missing: 'place name used as the actor' });
+      break;
+    }
   }
 
   // Item used as a body: "foot of the Worn Iron Shortsword"

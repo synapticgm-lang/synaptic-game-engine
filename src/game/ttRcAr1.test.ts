@@ -94,7 +94,7 @@ describe('RC-AR1 present means backed', () => {
     expect(lines).toEqual(motiveLinesFor('Acquire seized property'));
     const { out, asked } = await talkTo(state, 'Piers Thatch');
     expect(out.answerRepair?.bug ?? '').not.toMatch(/nothing on record/i);
-    expect(asked).toHaveLength(1);
+    expect(asked.length).toBeGreaterThanOrEqual(1);
     expect(asked[0]).toContain('Piers Thatch');
     expect(asked[0]).not.toContain(lines[0]);
   });
@@ -136,7 +136,7 @@ describe('RC-AR1 present means backed', () => {
     expect(lines).toEqual(motiveLinesFor('Acquire seized property'));
     expect(lines[0]).toMatch(/debt|property|pay/i);
     const { asked } = await talkTo(state, 'Piers Thatch');
-    expect(asked).toHaveLength(1);
+    expect(asked.length).toBeGreaterThanOrEqual(1);
     expect(asked[0]).toContain('Piers Thatch');
     for (const l of lines.slice(0, 3)) expect(asked[0]).not.toContain(l);
   });

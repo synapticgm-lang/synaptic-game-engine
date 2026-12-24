@@ -19,7 +19,10 @@ import { openSeededLootable } from './looseItems';
 import { assembleWriterSystemPrompt } from './masterPrompt';
 import { validateWriterOutput, writerPlainInstructions } from './writerContract';
 import { acceptTokenOrLedgerStory, classifyTokenLine } from './tokenProse';
-import { groundedTalkAnswer } from './npcSheet';
+import { repairMissingAnswer, type WriterTurnResult } from './writerTurn';
+import { parsePlayerIntent } from './intentParser';
+import { renderRepairRequest } from './gmSideRequests';
+import { collectSceneAffordances } from './sceneAffordances';
 import { applyTabletopSheet, resolveSheet } from './tabletop/characterBuild';
 import { DEFAULT_HOUSE_RULES } from './rules/houseRules';
 import { pinDice } from './seededRng';
@@ -358,6 +361,28 @@ describe('7 — speaker and entity token roles', () => {
     );
     expect(wrong.prose).not.toMatch(/Vessa said/);
 
+    const sefa = refs.find((r) => r.display === 'Sefa Elder')!;
+    const genuine = acceptTokenOrLedgerStory(
+      JSON.stringify({
+        refs: [
+          { tok: here.tok, id: here.id, use: 'place' },
+          { tok: sefa.tok, id: sefa.id, use: 'speaker' },
+        ],
+        lines: [
+          { fn: 'place', text: `@${here.tok} held the low talk of the camp.`, speaker_tok: null },
+          { fn: 'action', text: 'Jax waited for an answer.', speaker_tok: null },
+          { fn: 'speech', text: 'The caravan is late, and nobody here trusts the road.', speaker_tok: sefa.tok },
+          { fn: 'hook', text: 'The cup stayed on the wood.', speaker_tok: null },
+        ],
+      }),
+      prepared.state,
+      packet,
+      { lenient: true, noLedgerFallback: true },
+    );
+    expect(genuine.prose).toMatch(/Sefa Elder said/);
+    expect(genuine.prose).toMatch(/caravan is late/);
+    expect(genuine.prose).not.toMatch(/I heard what you asked/);
+
     const searchRefs = compileRefEnum(state, [], { action: 'Search the cobbles' });
     const place = searchRefs.find((r) => r.klass === 'place')!;
     const beat = { refs: [{ tok: place.tok, id: place.id, use: 'place' as const }], lines: [] };
@@ -387,14 +412,91 @@ describe('8 — generic Talk grounding', () => {
         { npcId: 'vessa', npcName: 'Vessa', location: 'Consul Caravan Camp', disposition: 'friendly', facts: [], lastSeenTurn: 1, aliases: [], met: true, present: true },
       ],
     } as GameState;
-    const own = groundedTalkAnswer(state, ['Sefa Elder'], 'Talk to Sefa Elder');
-    expect(own?.spoken.words).toMatch(/Consul Caravan Camp/);
-    expect(own?.spoken.words).not.toMatch(/good rival|poems are unfinished/i);
     const prepared = prepareWriterInputWithTownsfolk(state, 'Talk to Sefa Elder', { typed: true });
     expect(prepared.writerFacing).toMatch(/Do not quote a stock motive or biography line/);
+    expect(prepared.writerFacing).not.toMatch(/I heard what you asked/);
+  });
+
+  it('retries a mute addressed Talk and lands the repaired reply, never the canned stub', async () => {
+    const state = {
+      ...createInitialState('Jax', 'rpg'),
+      character: { ...createInitialState('Jax', 'rpg').character, name: 'Jax' },
+      currentLocation: 'Salt Road Waystation',
+      turn: 2,
+      openingEstablishment: { pending: [], answers: {}, complete: true, sceneWritten: true },
+      sceneFacts: {
+        crowd: 'sparse',
+        noise: 'voices',
+        present: ['Sefa Elder', 'Vessa'],
+        props: [],
+        lastBeat: '',
+        updatedTurn: 2,
+        lastAddressee: 'Sefa Elder',
+      },
+      npcMemories: [
+        { npcId: 'sefa', npcName: 'Sefa Elder', location: 'Salt Road Waystation', disposition: 'hostile', facts: [], lastSeenTurn: 1, aliases: [], met: true, present: true },
+        { npcId: 'vessa', npcName: 'Vessa', location: 'Salt Road Waystation', disposition: 'friendly', facts: [], lastSeenTurn: 1, aliases: [], met: true, present: true },
+      ],
+    } as GameState;
+    const playerInput = 'If they are lying to me, I will make sure the watch hears every word of this deal. What are they hiding?';
+    const packet = prepareWriterInputWithTownsfolk(state, playerInput, { typed: true }).packet;
+    const prose = 'Jax leaned in across the bar and said it flat. Vessa watched from the end of the bar.';
+    const turn = { prose, path: 'json', outcome: 'accepted', problems: [], remaining: [], firstDraft: prose } as unknown as WriterTurnResult;
+    const asked: string[] = [];
+    const out = await repairMissingAnswer(turn, {
+      packet,
+      check: { state, playerInput, intent: parsePlayerIntent(playerInput, state), engineFact: '', previousGm: '' },
+      repair: async (req) => {
+        asked.push(renderRepairRequest(req));
+        return '"The watch can hear whatever it likes. The caravan is not your business," Sefa Elder said.';
+      },
+    });
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatch(/Player said:/);
+    expect(asked[0]).toMatch(/Sefa Elder/);
+    expect(asked[0]).not.toMatch(/I heard what you asked/);
+    expect(out.prose).toMatch(/Sefa Elder said/);
+    expect(out.prose).toMatch(/caravan is not your business/);
+    expect(out.prose).not.toMatch(/I heard what you asked/);
+    expect(out.prose).not.toMatch(/Vessa said/);
   });
 });
 
+
+describe('10 — opening talk pad keeps the opening speaker first', () => {
+  it('offers Talk to the opening cast speaker before a later harvested bystander', () => {
+    const state = {
+      ...createInitialState('Jax', 'rpg', undefined, 'opening-pad'),
+      character: { ...createInitialState('Jax', 'rpg').character, name: 'Jax' },
+      currentLocation: 'Salt Road Waystation',
+      turn: 0,
+      openingEstablishment: {
+        pending: [],
+        answers: { where: 'Salt Road Waystation' },
+        complete: false,
+        sceneWritten: true,
+        card: { castNames: ['Sefa Elder'], cast: 'Sefa Elder', place: 'Salt Road Waystation' },
+      },
+      sceneFacts: {
+        crowd: 'sparse',
+        noise: 'voices',
+        present: ['Vessa', 'Sefa Elder'],
+        props: [],
+        lastBeat: '',
+        updatedTurn: 0,
+      },
+      npcMemories: [
+        { npcId: 'vessa', npcName: 'Vessa', location: 'Salt Road Waystation', disposition: 'friendly', facts: [], lastSeenTurn: 0, aliases: [], met: true, present: true },
+        { npcId: 'sefa', npcName: 'Sefa Elder', location: 'Salt Road Waystation', disposition: 'hostile', facts: [], lastSeenTurn: 0, aliases: [], met: true, present: true },
+      ],
+    } as unknown as GameState;
+    const labels = collectSceneAffordances(state).map((c) => c.label);
+    const sefa = labels.findIndex((l) => /Sefa Elder/.test(l));
+    const vessa = labels.findIndex((l) => /Vessa/.test(l));
+    expect(sefa, labels.join(' | ')).toBeGreaterThanOrEqual(0);
+    if (vessa >= 0) expect(sefa, labels.join(' | ')).toBeLessThan(vessa);
+  });
+});
 
 describe('opening physical lock helper', () => {
   it('reads rain and no-walls from opening text without rewriting the card', () => {

@@ -61,7 +61,6 @@ import { scrubOpeningTurnProse } from './openingCatalogGuard';
 import { roadMeetingOpenerLines, writerEngineResult } from './travelJourney';
 import { engineFactForRepair } from './writerCueLines';
 import { isGiverName } from './questGiver';
-import { groundedTalkAnswer, motiveLinesOf } from './npcSheet';
 import { actionVerb, objectWords, stemHit } from './chipRules';
 import { checkPlayCrimes, openingRestatesPlayerAct } from './turnCheck';
 import { chipAddressee, mentionsName, peopleHere } from './chipLegality';
@@ -862,6 +861,8 @@ export function answerRepairPayload(
     said: said.slice(-4).map((line) => line.slice(0, 100)),
     prose: prose.slice(0, 600),
     engineFact: check.engineFact,
+    playerSaid: (check.playerInput ?? '').replace(/\s+/g, ' ').trim().slice(0, 240),
+    place: (check.state.currentLocation ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
   };
 }
 /** The prompt text of {@link answerRepairPayload} (what gm-turn sends the model). */
@@ -896,19 +897,15 @@ export async function repairMissingAnswer(
   const missing = { sentence: '(no answer on the page)', flag: MISSING_ANSWER_PROBLEM, fact };
   // Only a backed line may be quoted: what is on record for them, and their own motive lines.
   // Generic Talk is grounded in the scene and the player's words. Stock motive catchphrases are not the reply.
-  const backed = new Map(here.map((p): [string, string[]] => {
-    const facts = backedAnswerFacts(check.state, p);
-    const grounded = motiveLinesOf(check.state, p).length
-      ? groundedTalkAnswer(check.state, [p], check.playerInput)?.spoken.words
-      : '';
-    return [p, [...facts, ...(grounded ? [grounded] : [])]];
-  }).filter(([, f]) => f.length));
+  // Scene facts are context. A generic Talk reply is not required to copy a stock line.
+  const backed = new Map(here.map((p): [string, string[]] => [p, backedAnswerFacts(check.state, p)]));
   const said = [...alreadySaidLines(check.state, packet).values()].flat();
-  if (!backed.size) return { ...turn, answerRepair: { ...missing, bug: `no backed line for ${here.join(', ')}` } };
-  const speakers = [...backed.keys()];
+  const speakers = here;
   const request = answerRepairPayload(check, speakers, said, turn.prose, backed);
-  const sent = !!opts.repair && !turn.repairs?.some((r) => !r.bug?.startsWith('unlocated'));
-  const raw = sent ? await opts.repair!(request).catch(() => '') : '';
+  // A mute addressed-NPC turn still gets its own answer repair, even if a sentence repair already ran.
+  const sent = !!opts.repair;
+  let raw = sent ? await opts.repair!(request).catch(() => '') : '';
+  if (sent && !raw.trim()) raw = await opts.repair!(request).catch(() => '');
   const line = raw.trim() ? answerReplyLine(raw, check, packet) : undefined;
   const quoted = line?.match(/["“]([^"“”]{3,})["”]/)?.[1] ?? '';
   const bare = line?.replace(/["“][^"“”]*["”]/g, ' ') ?? '';
@@ -928,9 +925,7 @@ export async function repairMissingAnswer(
           ? 'repair reply names nobody here as the speaker'
           : speakers.some((p) => speakerHere(bare, [p]) && speaksOfSelf(quoted, p))
             ? 'repair reply has the speaker talk about themselves by name (a note, not speech)'
-          : !quoteHeldToFacts(quoted, speakers.filter((p) => speakerHere(bare, [p])).flatMap((p) => backed.get(p) ?? []))
-            ? 'repair reply is not held to a backed line'
-            : repeatsSaid(quoted, said)
+          : repeatsSaid(quoted, said)
             ? 'repair reply says an earlier line again'
             : (() => {
                 const still = sentenceGateProblem(check.state, line, check.playerInput)
@@ -939,9 +934,8 @@ export async function repairMissingAnswer(
               })();
   if (!bug) return landAnswer(turn, check, missing, line!);
   const answerRepair = { ...missing, ...(line ? { repaired: line } : {}), bug, ...(!line && raw.trim() ? { reply: raw.trim().slice(0, 600) } : {}) };
-  // The writer's answer failed: land a scene-grounded reply, never a disconnected motive catchphrase.
-  const own = groundedTalkAnswer(check.state, speakers, check.playerInput);
-  return own ? { ...landAnswer(turn, check, answerRepair, own.line), speech: turn.speech && [...turn.speech, own.spoken] } : { ...turn, answerRepair };
+  // Never land a hollow canned non-answer. The page stays without a stub when repair cannot produce a real reply.
+  return { ...turn, answerRepair };
 }
 /** The answer line lands after the beat's first sentence. */
 function landAnswer<T extends WriterTurnResult>(turn: T, check: DraftCheck, missing: SentenceRepair, line: string): T {

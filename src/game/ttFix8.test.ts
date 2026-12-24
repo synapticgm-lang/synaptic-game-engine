@@ -68,12 +68,12 @@ describe('2 — a person with no backed lines still answers', () => {
         return '';
       },
     });
-    expect(asked).toHaveLength(1);
+    expect(asked.length).toBeGreaterThanOrEqual(1);
     expect(asked[0]).not.toContain("I just want the people I care about kept out of harm's way");
-    // Generic Talk lands a scene-grounded reply, not a stock motive catchphrase.
-    expect(out.prose).toMatch(/Rosel Coyne said/);
-    expect(out.prose).toMatch(/Greyhollow Church|Talk to Rosel Coyne|answer/i);
+    // A failed repair does not land a canned non-answer or a stock motive line.
+    expect(out.prose).toBe(prose);
     expect(out.prose).not.toContain("I just want the people I care about kept out of harm's way");
+    expect(out.prose).not.toMatch(/I heard what you asked/);
   });
 });
 

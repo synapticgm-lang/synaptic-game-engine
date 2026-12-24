@@ -17,7 +17,7 @@ import { isPyoaCharterClosed, isPyoaItemDestroyed } from './pyoaBranchLedger';
 import { isPlaceTitleTalkPad, ledgerPlaceTitles } from './slotGlue';
 import { ledgerNeverCastTitles } from './neverCast';
 import { isLastKillTalkPad, matchesLastKillName } from './combatAuthority';
-import { isCombatFamilyPad, shouldStarveCombatPadsOnCover } from './openingEstablishment';
+import { isCombatFamilyPad, openingCastNames, shouldStarveCombatPadsOnCover } from './openingEstablishment';
 /**
  * q75r-ROUNDTYPED — one availability source for refill, chip legality, and resolvers.
  * Travel is blocked while dying or a live fight engages travel (`encounterBlocksTravel`).
@@ -236,9 +236,16 @@ export function closedUniverseFallbackChips(
   }
 
   const lastKill = state.sceneFacts?.lastKill;
+  const openingNames = openingCastNames(state);
   const people = presentNpcRecords(state).filter(isMetNpc).filter(
     (r) => !matchesLastKillName(r.npcName, lastKill) && !isLastKillTalkPad(`Talk to ${r.npcName}`, lastKill),
-  );
+  ).sort((a, b) => {
+    const rank = (name: string) => {
+      const i = openingNames.findIndex((c) => c.toLowerCase() === name.toLowerCase());
+      return i < 0 ? openingNames.length + 1 : i;
+    };
+    return rank(a.npcName) - rank(b.npcName);
+  });
   for (const r of people.slice(0, 2)) {
     const p = r.npcName;
     const entityId = (r.npcId || p).trim();

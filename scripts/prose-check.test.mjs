@@ -160,7 +160,9 @@ describe('structural detectors for DeepSeek 1214 prose faults', () => {
     const place = structuralFlagsForTurn({
       gmProse: 'Greyhollow Inn crouched low and ran their hands over the cobbles.',
       pick: 'Search',
-      placeAfter: 'Greyhollow Inn',
+      placeAfter: 'On the road between places',
+      destination: 'Greyhollow Inn',
+      places: ['Keep Gate', 'Greyhollow Inn'],
     });
     assert.ok(place.some((f) => f.kind === 'location-as-actor'));
 

@@ -28,6 +28,10 @@ export type GmRepairPayload =
       said: string[];
       prose: string;
       engineFact: string;
+      /** The player's words this turn, so the reply can answer them. */
+      playerSaid?: string;
+      /** Where the talk happens. */
+      place?: string;
     };
 
 export type FactCheckLine = { n: number; text: string; speech?: boolean; writing?: boolean };
@@ -66,14 +70,16 @@ function renderSentenceRepair(flagged: SentenceRepairItem[], engineFact: string,
 function renderAnswerRepair(p: Extract<GmRepairPayload, { kind: 'answer' }>): string {
   const pc = p.pc.trim();
   return [
-    'Your story left out the answer. Write ONE sentence in which a person here answers the player.',
-    'Format: the spoken words inside quote marks, plus who said it outside the quotes, e.g. "Words they say," Name said. Use a name from People here as the speaker.',
-    'The spoken words say only what that person is known to say below, in their own voice: first person (I, me, my), never their own name, and never a copy of a note. Add no new fact, person, place, object or task.',
+    'Your story left out the answer. Write ONE sentence in which the addressed person answers the player.',
+    'Format: the spoken words inside quote marks, plus who said it outside the quotes, e.g. "Words they say," Name said. Use a name from People here as the speaker. A declarative quote ends with a comma before said.',
+    'Answer the player in this place, in that person\'s own voice: first person (I, me, my), never their own name, and never a stock biography line or a hollow "I will answer" stub. Add no new person.',
     ...(pc ? [`${pc} is the player's character: never write words, a reply or a decision for ${pc}.`] : []),
     'Reply with only that sentence as plain prose. No JSON, no other text.',
     // T10ECHO — do not paste the typed line into repair input (UI already shows it).
     `Player spoke (already shown in UI; answer with world/NPC consequence — do not restate their words).`,
     `People here: ${p.here.join('; ')}`,
+    ...(p.playerSaid ? [`Player said: ${p.playerSaid}`] : []),
+    ...(p.place ? [`Place: ${p.place}`] : []),
     `Known to say: ${p.known.join(' | ')}`,
     ...(p.said.length ? [`Already said (say something new): ${p.said.slice(-4).map((s) => `"${s.slice(0, 100)}"`).join(' ')}`] : []),
     `Your story so far: ${p.prose.slice(0, 600)}`,
@@ -173,7 +179,10 @@ export function readRepairPayload(raw: unknown): GmRepairPayload | null {
     const said = strList(r.said, REPAIR_CAPS.saidItems, REPAIR_CAPS.saidLine);
     const prose = str(r.prose, REPAIR_CAPS.prose);
     if (pc == null || !here || !known || !said || prose == null) return null;
-    return { kind: 'answer', pc, here, known, said, prose, engineFact };
+    const playerSaid = r.playerSaid == null ? undefined : str(r.playerSaid, 240);
+    const place = r.place == null ? undefined : str(r.place, 80);
+    if (playerSaid === null || place === null) return null;
+    return { kind: 'answer', pc, here, known, said, prose, engineFact, ...(playerSaid ? { playerSaid } : {}), ...(place ? { place } : {}) };
   }
   return null;
 }

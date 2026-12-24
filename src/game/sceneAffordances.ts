@@ -332,7 +332,13 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
       location: state.currentLocation,
     });
   }
-  const people = [...castRecords, ...presentRecords.filter((m) => !castRecords.includes(m) && !isDoorCast(m.npcName))];
+  const openingNames = openingEstablishment.openingCastNames(state);
+  const openingRank = (name: string) => {
+    const i = openingNames.findIndex((c) => c.toLowerCase() === name.toLowerCase());
+    return i < 0 ? openingNames.length + 1 : i;
+  };
+  const people = [...castRecords, ...presentRecords.filter((m) => !castRecords.includes(m) && !isDoorCast(m.npcName))]
+    .sort((a, b) => openingRank(a.npcName) - openingRank(b.npcName));
   let contactNames: Set<string> | null = null;
   if (rpg) {
     contactNames = new Set();
