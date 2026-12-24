@@ -519,11 +519,12 @@ export function resolveTypedFreeText(state: GameState, input: string): TypedFree
   const journeyMoveId = journeyVerbForActionId(raw) === 'traveled' && raw.split(':')[1] !== 'meeting';
   const journeyStep =
     journeyMoveId
+    || isJourneyStepLine(raw)
     || (
       !!j
       && isJourneyUnderway(engaged)
       && j.legsDone < j.legsTotal
-      && (!!journeyChip || isJourneyStepLine(raw))
+      && !!journeyChip
     );
   if (journeyStep) {
     const intentRead = parsePlayerSteps(raw, sheetContextFromState(engaged));

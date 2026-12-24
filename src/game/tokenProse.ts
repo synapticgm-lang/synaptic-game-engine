@@ -903,6 +903,29 @@ function isBareTokenStub(text: string): boolean {
   return false;
 }
 
+/** Same NPC name as both the one who stepped up and the one stepped up to, while the player is someone else. */
+export function npcReplacedPlayerActor(text: string, pcName: string): boolean {
+  const pc = (pcName ?? '').trim();
+  if (!pc) return false;
+  const re = /\b([A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+)+)\s+stepped up to\s+\1\b/;
+  const hit = (text ?? '').match(re);
+  if (!hit) return false;
+  return hit[1]!.toLowerCase() !== pc.toLowerCase();
+}
+
+/** Inventory display used as a person: "friend <item>" or "<item>'s neighbor". */
+export function itemUsedAsPerson(text: string, handed: string): boolean {
+  const body = text ?? '';
+  if (/\bfriend\s+[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){1,4}\b/.test(body) && /\b(?:sword|blade|tunic|draught|axe|bow|shield|staff)\b/i.test(body)) {
+    return true;
+  }
+  if (/\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){1,4}'s\s+neighbor\b/.test(body) && /\b(?:sword|blade|tunic|draught|axe|bow|shield|staff)\b/i.test(body)) {
+    return true;
+  }
+  void handed;
+  return false;
+}
+
 /**
  * T10R — "the careful driver's hand" invents a person not on the ledger.
  * Possessive person + body part is only legal when the possessor is a handed name/role.
@@ -992,9 +1015,11 @@ export function classifyTokenLine(
     if (/unhurt|hp \d+\/\d+/.test(facts) && /\b(?:cuts?|wounds?)\b/.test(narr) && /\bstill\b/.test(narr)) {
       return { ok: false, reason: 'wound-lock' };
     }
-    if (/weather:\s*(?!rain\b|storm\b|unknown\b)\w+/.test(facts) && /\brain(?:ing|ed)?\b/i.test(narr)) return { ok: false, reason: 'weather-lock' };
+    if ((/weather:\s*(?!rain\b|storm\b|unknown\b)\w+/.test(facts) || /\bplace:\s*indoor\b|\bindoors\b/.test(facts)) && /\brain(?:ing|ed)?\b|\bdrizzle\b|\bdownpour\b/i.test(narr)) return { ok: false, reason: 'weather-lock' };
     if (/\b([\w'’-]+(?:\s+[\w'’-]+){0,4})\s+\[\1\]/i.test(line.text ?? '')) return { ok: false, reason: 'echo-name' };
     if (/\b([A-Z][a-z'’-]+)\s+said,\s*["“]\1\b/.test(line.text ?? '')) return { ok: false, reason: 'self-address' };
+    if (pcName && npcReplacedPlayerActor(line.text ?? '', pcName)) return { ok: false, reason: 'self-address' };
+    if (itemUsedAsPerson(line.text ?? '', handedCounts ?? '')) return { ok: false, reason: 'item-person' };
     if (/\b(back streets|open road)\s+between\s+the\s+\1\b/i.test(line.text ?? '')) return { ok: false, reason: 'place-echo' };
     if (/\ba\s+[aeiou]/i.test(narr) && !/\ba\s+(?:one|unique|user|uniform|useful)\b/i.test(narr)) return { ok: false, reason: 'article' };
   }
@@ -1735,6 +1760,13 @@ export function acceptTokenOrLedgerStory(
     return { prose: '', path: 'last-resort', notes: ['no-usable-prose'], usedLastResort: false };
   }
   if (obeyed.prose && isCompleteStoryPage(obeyed.prose) && !isDroughtStubProse(obeyed.prose)) {
+    const weather = state.sceneFacts?.weather;
+    const indoor = !!state.sceneFacts?.indoor;
+    const raining = weather === 'rain' || weather === 'storm';
+    const narrated = obeyed.prose.replace(/["“][^"”]*["”]/g, ' ');
+    if (weather && weather !== 'unknown' && (!raining || indoor) && /\brain(?:ing|ed)?\b|\bdrizzle\b|\bdownpour\b/i.test(narrated)) {
+      return { prose: '', path: 'last-resort', notes: ['weather-lock'], usedLastResort: false };
+    }
     return {
       prose: obeyed.prose,
       path: obeyed.usedLastResort ? 'last-resort' : '13c',

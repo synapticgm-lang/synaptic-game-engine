@@ -93,7 +93,13 @@ export function formatSceneLedgerBlock(state: GameState): string[] {
   const described = [...(ledger?.described ?? [])];
   const rows = () => {
     const out = [...pinned];
-    for (const d of described) out.push(`saw: ${clip(d.line, 70)}`);
+    for (const d of described) {
+      const weather = state.sceneFacts?.weather;
+      const indoor = !!state.sceneFacts?.indoor;
+      const raining = weather === 'rain' || weather === 'storm';
+      if ((!raining || indoor) && /\brain(?:ing|ed)?\b/i.test(d.line)) continue;
+      out.push(`saw: ${clip(d.line, 70)}`);
+    }
     return out;
   };
   while (rows().join('\n').length > currentBudget && described.length) described.shift();

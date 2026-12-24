@@ -1897,7 +1897,8 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
       let systemsArc: ArcDirectorResult | undefined;
       if (!freeOpeningTurn && liveCurrent.openingEstablishment?.complete) {
         const arc = runArcDirectorBeforeGm(liveCurrent, sanitizedInput, {
-          d20: check.d20,
+          // Auto-success checks stamp d20 20 with no roll. Social skills roll their own die.
+          d20: check.skippedRoll ? undefined : check.d20,
           success: check.isSuccess,
           longShot: (check.codeResolutionText ?? '').includes('long-shot') && (check.codeResolutionText ?? '').includes('success'),
         });

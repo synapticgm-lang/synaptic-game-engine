@@ -142,6 +142,7 @@ export function formatPhysicalSceneFacts(state: GameState): string[] {
   if (!f) return [];
   const lines: string[] = [];
   if (f.weather && f.weather !== 'unknown') lines.push(`Weather: ${f.weather}.`);
+  if (f.indoor) lines.push('Place: indoor.');
   if (f.ground) lines.push(`Ground: ${f.ground}.`);
   if (f.terrainConstraints?.length) {
     lines.push(`Terrain: ${f.terrainConstraints.join('; ')}.`);

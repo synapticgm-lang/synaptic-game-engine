@@ -1534,9 +1534,12 @@ export function parsePlayerSteps(
     // Person-aimed take/grab stays `take` (T10X non-loot). Plain talk with threatening tone stays
     // `talk` (M3 speech economy / SRD Communicating); useSkillFromStep still reads tone for rolls.
     const coerceWho = peopleHit ?? priorPerson;
+    const helpfulCraft = /\b(?:offer|repair|mend|fix|sharpen|craft)\b/i.test(clause)
+      && !/\b(?:threaten|intimidate|grab|grip|collar|grapple)\b/i.test(clause);
     if (
       action === 'other'
       && coerceWho
+      && !helpfulCraft
       && (tone === 'threatening'
         || /\b(grab|grip|squeez(?:e|ing)|collar|grapple|pin|throat|blade|dagger|sword|knife|cut\s+off\s+\w+['']?s?\s+escape|cut\s+off\s+\w+['']?s?\s+whisper)\b/i.test(
           clause,

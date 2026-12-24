@@ -2240,6 +2240,7 @@ export function formatWriterFacingEvent(
     : `{"fn":"place","text":"<sentence: ${whereWas}${placeTok ? `, using @${placeTok}` : ''}>"},{"fn":"action","text":"<sentence: ${didWhat}>"},${answerLine},${hookLine}`;
   if (talkedTo && personRef) {
     lines.push(`SPEAKER TOKEN: @${personRef.tok} is ${personRef.display}. The primary speech line speaker_tok must be ${personRef.tok}. A bystander token is not the addressed reply.`);
+    lines.push(`${personRef.display} is present and able to speak. The speech line is their quoted answer. Do not write that they kept his mouth shut, said nothing, or did not answer.`);
   }
   lines.push(`ACTOR: ${who} is the player character and is written by name, never as a PLACE or ITEM token.`);
   if (movingNow) lines.push('This turn is active travel. Narrate walking or moving. Do not open as if the player stood still.');

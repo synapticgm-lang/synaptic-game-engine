@@ -16,7 +16,7 @@ import {
   verbFromActionId,
   type LedgerRef,
 } from './completedEventPacket';
-import { acceptTokenOrLedgerStory, alreadySaidLines, extractJsonObjects, isCompleteStoryPage, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
+import { acceptTokenOrLedgerStory, alreadySaidLines, extractJsonObjects, isCompleteStoryPage, npcReplacedPlayerActor, plainLineFactProblem, refEnumOf, repeatsSaid, storySentences, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
 import { readWireBeat } from './tokenBeatSchema';
 import { mintQuoteId } from './sceneBlock';
 import { polishMentions } from './mentionVariety';
@@ -287,6 +287,36 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
       out.push(
         `Do not restate the player's act (already shown in UI — write the consequence and world/NPC response only).`,
       );
+    }
+  }
+  const weather = check.state.sceneFacts?.weather;
+  const indoor = !!check.state.sceneFacts?.indoor;
+  const raining = weather === 'rain' || weather === 'storm';
+  const narrated = text.replace(/["“][^"”]*["”]/g, ' ');
+  if ((!raining || indoor) && weather && weather !== 'unknown' && /\brain(?:ing|ed)?\b|\bdrizzle\b|\bdownpour\b/i.test(narrated)) {
+    out.push('Weather lock: rain is not on the record. Narrate the locked weather, and never rain indoors.');
+  }
+  if (indoor && /\brain(?:ing|ed)?\b|\bdrizzle\b|\bdownpour\b/i.test(narrated)) {
+    out.push('Weather lock: rain is not on the record indoors.');
+  }
+  if (isTalkTurn(check.playerInput, check.intent) && here.length) {
+    const quoted = /["“][^"”]{2,}["”]/.test(text);
+    if (!quoted) out.push('Someone must answer the player in quoted speech.');
+    if (quoted && /\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b|\bdid not answer\b/i.test(narrated)) {
+      out.push('Silent refusal contradicts the quoted answer. Rewrite the talk beat so the addressed person speaks.');
+    }
+    if (storySentences(text) < 2) out.push('Too thin: the page needs more than one sentence.');
+  }
+  const pc = (check.state.character?.name ?? '').trim();
+  if (pc && npcReplacedPlayerActor(text, pc)) {
+    out.push('Actor lock: an NPC name replaced the player character.');
+  }
+  for (const item of check.state.inventory ?? []) {
+    const name = (item.name ?? '').trim();
+    if (name.length < 3) continue;
+    const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp(`\\bfriend\\s+${esc}\\b|\\b${esc}'s\\s+neighbor\\b`, 'i').test(text)) {
+      out.push('Item lock: an inventory item cannot fill a person slot.');
     }
   }
   if (isOfferRefuseLine(check.playerInput, check.state)) {
@@ -619,7 +649,11 @@ export async function runWriterTurnWithFightRetry(opts: {
     return p.startsWith('Too thin:') || p.startsWith('State the ENGINE RESULT') || p.startsWith("Resolve the player's action")
       || p.startsWith('Show the player acting') || p.startsWith('Wrong voice:')
       || p.startsWith("Player's quoted words in an NPC's mouth:")
-      || p.startsWith('Invented PC speech:');
+      || p.startsWith('Invented PC speech:')
+      || p.startsWith('Weather lock:')
+      || p.startsWith('Silent refusal')
+      || p.startsWith('Actor lock:')
+      || p.startsWith('Item lock:');
   };
   const blocking: string[] = [];
   for (let i = 0; i < done.remaining.length; i++) {
@@ -628,7 +662,11 @@ export async function runWriterTurnWithFightRetry(opts: {
       || p.startsWith('Someone must answer') || p.startsWith("Answer the player's question") || p.startsWith('Show the player acting')
       || p.startsWith('Absent speaker:') || p.startsWith('Wrong voice:')
       || p.startsWith("Player's quoted words in an NPC's mouth:")
-      || p.startsWith('Invented PC speech:')) blocking.push(p);
+      || p.startsWith('Invented PC speech:')
+      || p.startsWith('Weather lock:')
+      || p.startsWith('Silent refusal')
+      || p.startsWith('Actor lock:')
+      || p.startsWith('Item lock:')) blocking.push(p);
   }
   if (!blocking.length) return done;
   // T10RC2 — absence already on the fact: keep a usable empty-room beat for soft answer-family alone.
@@ -890,7 +928,9 @@ export async function repairMissingAnswer(
   const addressee = everyone.find((p) => speakerHere(check.playerInput, [p]));
   const here = addressee ? [addressee] : everyone;
   if (!here.length) return turn;
-  if (hasQuote(turn.prose)) {
+  const silentBesideQuote = /["“][^"”]{2,}["”]/.test(turn.prose)
+    && /\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b|\bdid not answer\b/i.test(turn.prose.replace(/["“][^"”]*["”]/g, ' '));
+  if (hasQuote(turn.prose) && !silentBesideQuote) {
     // "Tilde looked up. "Not tonight," she said." names the speaker in the sentence before the quote.
     const all = splitProseSentences(turn.prose);
     const unquoted = (s: string | undefined) => (s ?? '').replace(/["“][^"“”]*["”]/g, ' ');
@@ -950,8 +990,12 @@ function landAnswer<T extends WriterTurnResult>(turn: T, check: DraftCheck, miss
     '';
   // stripSpeakerSilence derives name tokens from label (Speaker.names is internal to spokenAnswer).
   const cleaned = speaker ? stripSpeakerSilence(turn.prose, { label: speaker }) : turn.prose;
-  const sentences = splitProseSentences(cleaned);
-  const prose = sentences.length > 1 ? [sentences[0], line, ...sentences.slice(1)].join(' ') : `${cleaned.trim()} ${line}`.trim();
+  const sentences = splitProseSentences(cleaned).filter((s) => !/\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b|\bdid not answer\b/i.test(s));
+  const prose = sentences.length > 1 ? [sentences[0], line, ...sentences.slice(1)].join(' ') : `${sentences.join(' ').trim()} ${line}`.trim();
+  // A quote alone, or a quote beside a silence sentence, is not a finished talk page.
+  if (storySentences(prose) < 2 || /\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b/i.test(prose)) {
+    return { ...turn, answerRepair: { ...missing, repaired: line, bug: 'answer would leave a stub or a silence contradiction' }, remaining: writerDraftProblems(turn.prose, check) };
+  }
   return { ...turn, prose, answerRepair: { ...missing, repaired: line }, remaining: writerDraftProblems(prose, check) };
 }
 /**
