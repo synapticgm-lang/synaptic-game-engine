@@ -1,11 +1,10 @@
 import type { GameState, Settings } from './types';
 import { createDefaultSettings, isPlayableSave } from './defaults';
-import { syncContainerOccupancy } from './inventory';
-import { applySaveRepair } from './saveMigration';
-import { ensurePlaceOnMap } from './placeRegistry';
+import { restoreLoadedGameState } from './saveMigration';
 import { setActiveSubscriptionTier } from './subscriptionTiers';
 import { saveFileProblem } from './schemas';
-import { normalizeOfferedActionKeys } from './sceneAffordances';
+import { normalizeSaveCollections } from './saveNormalize';
+import { syncContainerOccupancy } from './inventory';
 const DB_NAME = 'tactical-litrpg';
 const DB_VERSION = 1;
 const STORE_GAME = 'game';
@@ -32,22 +31,15 @@ export async function loadGame(): Promise<GameState | null> {
       void (async () => {
         try {
           const raw = req.result ?? null;
-          if (!raw || saveFileProblem(raw)) {
+          const restored = restoreLoadedGameState(raw);
+          if (!restored) {
             resolve(null);
             return;
           }
-          const state = syncContainerOccupancy(raw);
-          if (!isPlayableSave(state)) {
-            resolve(null);
-            return;
+          if (restored.dirty) {
+            await saveGame(restored.state);
           }
-          const repaired = applySaveRepair(state);
-          const registered = ensurePlaceOnMap(repaired.state, repaired.state.currentLocation);
-          const normalized = normalizeOfferedActionKeys(registered);
-          if (repaired.dirty || normalized !== repaired.state) {
-            await saveGame(normalized);
-          }
-          resolve(normalized);
+          resolve(restored.state);
         } catch (e) {
           reject(e);
         }
@@ -176,12 +168,13 @@ export function importSave(file: File): Promise<GameState> {
     reader.onload = () => {
       try {
         const parsed = JSON.parse(reader.result as string);
-        const problem = saveFileProblem(parsed);
+        const shaped = normalizeSaveCollections(parsed);
+        const problem = saveFileProblem(shaped?.state ?? parsed);
         if (problem) {
           reject(new Error(problem));
           return;
         }
-        const imported = syncContainerOccupancy(parsed as GameState);
+        const imported = syncContainerOccupancy(shaped!.state);
         if (!isPlayableSave(imported)) {
           reject(new Error('This save is from before the playtest wipe. Start a new game.'));
           return;

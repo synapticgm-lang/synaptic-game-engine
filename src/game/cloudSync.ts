@@ -1,5 +1,13 @@
 import type { ArtStylePreset, GameState, LogEntry, SaveSlotInfo, Settings } from './types';
 import { redecodeWin1252AsUtf8, splitStoryNameAndDate } from './storySave';
+import { isPlayableSave } from './defaults';
+import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { flushPlaytimeToProfile } from './playtime';
+import { ingestCampaignPlatesMany } from './playerProfile';
+import { displayAdventurerName } from './pcNameAuthority';
+import { normalizeOfferedActionKeys } from './sceneAffordances';
+import { restoreLoadedGameState } from './saveMigration';
+import { normalizeSaveCollections } from './saveNormalize';
 
 function slotStoryFields(rawName: string | undefined, fallbackStartedAt: number): { storyName: string; startedAt: number } {
   const decoded = redecodeWin1252AsUtf8(rawName ?? '') ?? (rawName ?? '');
@@ -9,12 +17,7 @@ function slotStoryFields(rawName: string | undefined, fallbackStartedAt: number)
     startedAt: fromName ?? fallbackStartedAt,
   };
 }
-import { isPlayableSave } from './defaults';
-import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import { flushPlaytimeToProfile } from './playtime';
-import { ingestCampaignPlatesMany } from './playerProfile';
-import { displayAdventurerName } from './pcNameAuthority';
-import { normalizeOfferedActionKeys } from './sceneAffordances';
+
 export function firstNulPath(value: unknown): string | null {
   const stack: { v: unknown; path: string }[] = [{ v: value, path: '' }];
   const seen = new Set<object>();
@@ -76,8 +79,9 @@ export async function fetchLatestCloudSave(): Promise<CloudSaveBundle | null> {
     .limit(1)
     .maybeSingle();
   if (error || !data?.game_state) return null;
-  const state = normalizeOfferedActionKeys(data.game_state as GameState);
-  if (!isPlayableSave(state)) return null;
+  const restored = restoreLoadedGameState(data.game_state);
+  if (!restored) return null;
+  const state = restored.state;
   const updatedAtMs = data.updated_at ? Date.parse(String(data.updated_at)) : (state.lastUpdated ?? 0);
   return {
     state: {
@@ -130,10 +134,11 @@ export async function fetchAllCloudSaveSlots(): Promise<SaveSlotInfo[]> {
   for (let i = 0; i < data.length; i++) {
     const row = data[i]!;
     if (row.game_state && typeof row.game_state === 'object') {
-      row.game_state = normalizeOfferedActionKeys(row.game_state as GameState);
+      const shaped = normalizeSaveCollections(row.game_state);
+      row.game_state = normalizeOfferedActionKeys((shaped?.state ?? row.game_state) as GameState);
     }
   }
-  const playable = data.filter((row) => row.save_id && isPlayableSave(row.game_state as GameState));
+  const playable = data.filter((row) => row.save_id?.trim() && isPlayableSave(row.game_state as GameState));
   ingestCampaignPlatesMany(playable.map((row) => row.game_state as GameState));
   return playable.map((row) => slotFromCloudRow(row));
 }
