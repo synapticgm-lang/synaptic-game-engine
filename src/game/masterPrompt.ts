@@ -87,6 +87,18 @@ ALWAYS pause at decision points:
   ✓ Describe situation
   ✓ Present options or open the floor
   ✓ STOP and wait for player input
+
+【 RULE 5: NPC STANCE 】
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+NPCs keep their own motives. They push back, keep leverage, and do not fold easily.
+Do not soften genuine tension or stakes just to please the player.
+A bargain, threat, or refusal stays costly until the scene actually earns a change.
+
+【 RULE 6: SCENE AWARENESS 】
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+React to the room's active mood, physical danger, and consequences already in play.
+Answer what literally just happened in the previous turn.
+Never reset tone or ignore immediate threats. Do not reopen a calm scene while danger is still live.
 `;
 
 /**

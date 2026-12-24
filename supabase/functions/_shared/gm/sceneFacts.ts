@@ -26,6 +26,9 @@ const PANEL = /\b(blue panel|system panel|blue screen)\b/i;
 const DIALOGUE = /"[^"]{3,}"|<\s*dialogue\b/i;
 /** Narrated time that actually clears a crowd — not "hours ago" on turn one. */
 const TIME_PASSED = /\b(after (?:a |the )?crowd (?:left|fled|scattered)|street (?:cleared|emptied)|crowd (?:thins|disperses|moves on)|(?:was|were) not always (?:so|this way|empty)|festival (?:is |has )?(?:over|ended|concluded)|(?:once|earlier) (?:there (?:was|were)|crowded))\b/i;
+/** Calm / safety claims that ignore a live combat or danger tension. */
+const LIVE_DANGER_RESET =
+  /\b((?:the )?(?:danger|threat) (?:is gone|has passed|passes|fades|lifts)|calm (?:settles|returns)|(?:everyone|everybody) smiles|the room is safe(?: now)?)\b/i;
 
 // Pack 12 Extended Pattern Detection
 const TIME_DAWN = /\b(dawn|daybreak|first light|sunrise begins)\b/i;
@@ -341,6 +344,9 @@ export function detectSceneContradiction(prev: SceneFacts | undefined, narrative
   if (proseSaysEmpty(narrative)) return null;
   if (prev.noise === 'shouting' && QUIET.test(narrative) && SHOUTING.test(narrative)) {
     return 'Prose claims silence while people are still shouting.';
+  }
+  if ((prev.tension === 'combat' || prev.tension === 'danger') && LIVE_DANGER_RESET.test(narrative)) {
+    return 'Prose resets live danger or tension while the threat is still in the room.';
   }
   return null;
 }
