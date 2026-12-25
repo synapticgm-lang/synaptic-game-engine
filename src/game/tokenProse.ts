@@ -22,7 +22,7 @@ import { writerFacts } from './systemHousing';
 import { aimsAtSelf, extractPlayerQuotedSay, npcHoldsPcQuote } from './intentParser';
 import { buildGroundTruthLedger } from './writerInfoLayer';
 import { BAG_WORD, escRe, narrationOf as narratorWords, WORN_OR_BODY } from './engineFactPatterns';
-import { readWireBeat, refEnumOf, settledPageSlots, TOKEN_USES, type WireLineFn } from './tokenBeatSchema';
+import { decodeCompleteWireBeat, readWireBeat, refEnumOf, settledPageSlots, TOKEN_USES, type WireLineFn } from './tokenBeatSchema';
 import { composeSettledPage } from './turnPrimaryEvent';
 import { offSettingWords, isOffSetting } from './settingVocabulary';
 export type LineFn = WireLineFn;
@@ -63,7 +63,32 @@ const TOK_RE = /@t(\d+)\b/g;
 const tokPaintRe = () => /(?:@t(\d+)\b|\|(\d+)\|)/gi;
 /** `@{tN}` and bare `tN` are not the ledger format. Valid refs are `@tN` only. */
 export function hasInvalidLedgerRef(text: string): boolean {
-  return /@\{t\d+\}|\{@?t\d+\}|(?<!@)(?<!\|)\bt\d+\b/i.test(text ?? '');
+  return /@\{t\d+\}|\{@?t\d+\}|(?<!@)(?<!\|)\bt\d+\b/i.test(text ?? '') || /@\?/.test(text ?? '');
+}
+
+export function looksLikeProtocolResidue(raw: string): boolean {
+  const text = (raw ?? '').trim();
+  if (!text) return false;
+  // Quoted English speech also opens on `"`. Protocol residue is a JSON object/array,
+  // a fence, or a structured wire key — never a said-line that happens to start quoted.
+  if (text.startsWith('{') || text.startsWith('[') || /^```(?:json)?/i.test(text)) return true;
+  return /"speaker_tok"\s*:|"proposals"\s*:|"newPlaces"\s*:|"refs"\s*:|"lines"\s*:/.test(text);
+}
+
+export function unauthorizedForeignScript(text: string, allowed: readonly string[] = []): boolean {
+  let hay = text ?? '';
+  for (const name of allowed) {
+    const bit = (name ?? '').trim();
+    if (bit) hay = hay.split(bit).join(' ');
+  }
+  return /[^\u0000-\u024F\u1E00-\u1EFF\s\p{P}\p{S}\p{N}]/u.test(hay);
+}
+
+export function realizeEnglishItemNouns(text: string): string {
+  return (text ?? '').replace(
+    /\b([Aa])\s+((?:leather|chain|scale|plate|hide|studded leather|ring)\s+(?:armor|armour|mail))\b/g,
+    (_m, _art: string, noun: string) => noun.toLowerCase(),
+  );
 }
 function tokNum(m: RegExpMatchArray): string {
   return (m[1] ?? m[2] ?? '').toLowerCase();
@@ -85,7 +110,7 @@ function isEmptyBracketLabel(display: string | undefined): boolean {
 }
 export function looksLikeTokenJson(raw: string): boolean {
   const t = (raw ?? '').trim();
-  return t.startsWith('{') || /```json/i.test(t) || /"refs"\s*:/.test(t);
+  return t.startsWith('{') || /```json/i.test(t) || /"refs"\s*:/.test(t) || looksLikeProtocolResidue(t);
 }
 function jsonReplyBody(raw: string): string {
   const t = (raw ?? '').trim();
@@ -112,62 +137,11 @@ export function extractJsonObjects(raw: string): string[] {
   }
   return out;
 }
-function extractJsonObject(raw: string): string | null {
-  if (!(raw ?? '').trim()) return null;
-  const body = jsonReplyBody(raw);
-  const start = body.indexOf('{');
-  const end = body.lastIndexOf('}');
-  if (start < 0) return null;
-  const cut = end > start ? body.slice(start, end + 1) : '';
-  if (cut) {
-    try {
-      JSON.parse(cut);
-      return cut;
-    } catch {
-      /* 28g — the writer often drops the final bracket(s); close them below */
-    }
-  }
-  // Cut mid-string is not a complete reply — do not invent a closing quote (mid-word pages).
-  const balanced = balanceJson(body.slice(start));
-  if (!balanced) return null;
-  try {
-    JSON.parse(balanced);
-    return balanced;
-  } catch {
-    return cut || null;
-  }
-}
-/**
- * 28g — close dropped final brackets/braces on an otherwise complete JSON reply.
- * Returns null when the cut landed inside a string (mid-word / mid-sentence) — that is a writer miss.
- */
-function balanceJson(s: string): string | null {
-  const stack: string[] = [];
-  let inStr = false;
-  let esc = false;
-  for (const ch of s) {
-    if (inStr) {
-      if (esc) esc = false;
-      else if (ch === '\\') esc = true;
-      else if (ch === '"') inStr = false;
-      continue;
-    }
-    if (ch === '"') inStr = true;
-    else if (ch === '{') stack.push('}');
-    else if (ch === '[') stack.push(']');
-    else if (ch === '}' || ch === ']') stack.pop();
-  }
-  if (inStr) return null;
-  let out = s.trimEnd();
-  out = out.replace(/,\s*$/, '');
-  return out + stack.reverse().join('');
-}
 /** `action` is what the player did: the person it names is who a line answers when the writer declared more than one speaker. */
 export function parseTokenBeat(raw: string, action = ''): TokenBeat | null {
-  const json = extractJsonObject(raw);
-  if (!json) return null;
+  const wire = decodeCompleteWireBeat(raw);
+  if (!wire) return null;
   try {
-    const wire = readWireBeat(JSON.parse(json));
     if (!wire) return null;
     const { refs } = wire;
     // A speech line with no speaker_tok belongs to the beat's one declared speaker (of several, the one the player
@@ -285,18 +259,18 @@ export function tellsSpeechFromOutside(beat: TokenBeat, enumRefs: LedgerRef[], s
   return changed ? { ...beat, lines } : beat;
 }
 export function extractTokenCandidates(raw: string): string[] {
-  const json = extractJsonObject(raw);
-  if (json) {
-    try {
-      const parsed = JSON.parse(json) as { candidates?: unknown };
-      if (Array.isArray(parsed.candidates)) {
-        return parsed.candidates.map((c) => String(c ?? '')).filter((s) => s.trim());
-      }
-    } catch {
-      /* single object */
+  const wire = decodeCompleteWireBeat(raw);
+  if (!wire) return [];
+  const body = (raw ?? '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/i, '').trim();
+  try {
+    const parsed = JSON.parse(body) as { candidates?: unknown };
+    if (Array.isArray(parsed.candidates)) {
+      return parsed.candidates.map((c) => String(c ?? '')).filter((s) => s.trim());
     }
+  } catch {
+    return [];
   }
-  return raw?.trim() ? [raw] : [];
+  return [body];
 }
 export function lineHasMidSentenceCapital(text: string): boolean {
   const stripped = (text ?? '').replace(TOK_RE, '·');
@@ -1015,9 +989,9 @@ const DOUBLED_SURNAME = /\b([A-Z][a-z]+)\s+\1(['’]s)?\b/g;
 const PERSON_SUBJECT_VERB = '(?:tilted|stood|said|asked|watched|nodded|turned|looked|stepped|waited|smiled|answered|replied|spoke|walked|sat|leaned|their|his|her)';
 const ECHO_STOP = new Set(['the', 'a', 'an', 'and', 'or', 'but', 'to', 'of', 'in', 'on', 'at', 'for', 'with', 'her', 'his', 'their', 'past', 'toward', 'that', 'this']);
 
-/** Drop a leading @ on a non-token @word. `@tN` ledger tokens stay. `@?` is removed entirely. */
+/** Drop a leading @ on a non-token @word. `@tN` ledger tokens stay. Unresolved `@?` stays so the page can fail closed. */
 export function stripStrayAtWords(text: string): string {
-  return (text ?? '').replace(STRAY_AT_WORD, (tok) => (tok === '@?' ? '' : tok.slice(1))).replace(/\s{2,}/g, ' ');
+  return (text ?? '').replace(STRAY_AT_WORD, (tok) => (tok === '@?' ? '@?' : tok.slice(1))).replace(/\s{2,}/g, ' ');
 }
 
 export function strayAtWordLeak(text: string): boolean {
@@ -1513,6 +1487,7 @@ export function renderTokenBeat(beat: TokenBeat, enumRefs: LedgerRef[], opts?: {
   });
   const sentences = lines.map((line) => {
     if (hasInvalidLedgerRef(line.text) || hasInvalidLedgerRef(line.written ?? '')) return '';
+    if (unauthorizedForeignScript(line.text) || unauthorizedForeignScript(line.written ?? '')) return '';
     if (isBareTokenStub(line.text)) return '';
     // Literal empty `[]` is an unbound item/name slot — drop the whole line (never strip to "haft of a.").
     if (hasEmptyBracketSlot(line.text) || hasEmptyBracketSlot(line.written ?? '')) return '';
@@ -1575,12 +1550,12 @@ export function renderTokenBeat(beat: TokenBeat, enumRefs: LedgerRef[], opts?: {
     for (const display of painted) next = collapseEchoedLabel(next, display);
     // T10R — stray bare `@` left after a dropped hook line.
     next = next.replace(/(?:^|\s)@+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
-    next = capitalizeSentenceStarts(tidy(restoreNameCase(next, enumRefs)));
+    next = realizeEnglishItemNouns(capitalizeSentenceStarts(tidy(restoreNameCase(next, enumRefs))));
     // After paint, an empty `[]` means the slot was never filled — drop the line (do not strip in tidy).
-    if (hasEmptyBracketSlot(next)) return '';
+    if (hasEmptyBracketSlot(next) || hasInvalidLedgerRef(next) || unauthorizedForeignScript(next)) return '';
     return next;
   }).filter((s) => s.length > 0);
-  return tidy(sentences.join(' '));
+  return realizeEnglishItemNouns(tidy(sentences.join(' ')));
 }
 export function restoreNameCase(text: string, enumRefs: { display: string }[]): string {
   const runs = new Set<string>();
@@ -1950,6 +1925,9 @@ export function acceptTokenOrLedgerStory(
   const said = alreadySaidLines(state, packet);
   const pcName = state.character?.name;
   const world = offSettingWords(state);
+  if (looksLikeProtocolResidue(raw) && !decodeCompleteWireBeat(raw)) {
+    return { prose: '', path: 'last-resort', notes: ['incomplete-wire'], usedLastResort: true };
+  }
   const candidates = [
     ...extractTokenCandidates(raw),
     ...(opts?.alt ? extractTokenCandidates(opts.alt) : []),
@@ -1965,8 +1943,8 @@ export function acceptTokenOrLedgerStory(
     }
     beat.lines = beat.lines.map((l) => (l.written && !classifyTokenLine({ ...l, text: l.written }, beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressed).ok ? { ...l, written: undefined } : l));
     if (isFullyClean(beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressedSpeakerOf(packet))) {
-      const prose = composeSettledPage({ ...state, completedEvent: packet ?? state.completedEvent }, renderTokenBeat(beat, enumRefs, { possessive: beatPcPossessive(beat.lines, state) }));
-      if (prose && isCompleteStoryPage(prose) && !isDroughtStubProse(prose) && !/@t\d+\b/.test(prose) && !/\|\d+\|/.test(prose) && !hasInvalidLedgerRef(prose)) {
+      const prose = realizeEnglishItemNouns(composeSettledPage({ ...state, completedEvent: packet ?? state.completedEvent }, renderTokenBeat(beat, enumRefs, { possessive: beatPcPossessive(beat.lines, state) })));
+      if (prose && isCompleteStoryPage(prose) && !isDroughtStubProse(prose) && !/@t\d+\b/.test(prose) && !/\|\d+\|/.test(prose) && !hasInvalidLedgerRef(prose) && !unauthorizedForeignScript(prose, known)) {
         return {
           prose,
           path: 'json',
@@ -2037,9 +2015,9 @@ export function acceptTokenOrLedgerStory(
       };
     }
   }
-  const freeform =
-    candidates.find((c) => !parseTokenBeat(c) && !looksLikeTokenJson(c))
-    ?? (looksLikeTokenJson(raw) ? (opts?.lenient ? salvageTokenJsonProse(raw, enumRefs) : '') : raw);
+  const freeform = looksLikeProtocolResidue(raw) || looksLikeTokenJson(raw)
+    ? ''
+    : (candidates.find((c) => !parseTokenBeat(c) && !looksLikeTokenJson(c)) ?? raw);
   // 29z8 — plain prose that still uses @tN / |N| slots: paint them from the REF ENUM, never leave a hole.
   const obeyed = acceptObeyedStoryBody(
     /(?:@t\d+\b|\|\d+\|)/i.test(freeform)

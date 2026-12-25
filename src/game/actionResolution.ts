@@ -220,9 +220,10 @@ function hasQuotedAnswer(prose: string): boolean {
 
 /** Last player line was a question: this beat must answer it in-world. */
 export function gmBeatAnswersPlayerAsk(playerAction: string, narrative: string): boolean {
-  if (!isPlayerQuestion(playerAction)) return true;
+  if (!isPlayerQuestion(playerAction) && !/\bpoint me (?:at|to)\b/i.test(playerAction)) return true;
   const prose = proseOnly(narrative);
   if (isOfferOnlyUnansweredBeat(prose)) return false;
+  if (!hasQuotedAnswer(prose) && !/\bsaid,\s*["“]/i.test(prose)) return false;
   if (proseAnswersPlayerAsk(playerAction, prose)) return true;
   const tokens = askKeywordTokens(playerAction);
   const hits = tokens.filter((t) => prose.toLowerCase().includes(t)).length;

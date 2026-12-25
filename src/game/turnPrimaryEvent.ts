@@ -4,7 +4,7 @@
  * re-parse the player line or invent a competing event.
  */
 import type { GameState } from './types';
-import { parsePlayerSteps, sheetContextFromState, type IntentStep } from './intentParser';
+import { chipActionPlan, parsePlayerSteps, sheetContextFromState, type IntentStep } from './intentParser';
 import { firstFightChoiceSet } from './rules/firstFightGate';
 import { roomHasForge } from './storyCraft';
 
@@ -66,11 +66,18 @@ export interface SettledCraft {
   facility: 'forge' | 'missing-forge' | 'missing-item' | 'no-room';
 }
 
+export interface SettledObligation {
+  id: string;
+  respondent: string;
+  subject: string;
+}
+
 export interface SettledSpeech {
   addressee: string | null;
   missingRecipients: boolean;
   question: boolean;
   offer: boolean;
+  obligations?: SettledObligation[];
 }
 
 export interface SettledTurnRecord {
@@ -112,9 +119,9 @@ export function primaryEventOwnsNarration(kind: PrimaryTurnEventKind | SettledTu
   return kind === 'system-read' || kind === 'stat-spend' || kind === 'stat-refuse' || kind === 'craft';
 }
 
-/** Non-talk settled kinds own the packet verb and action id so a competing talk parse cannot rewrite them. */
+/** Every settled kind owns the packet. An unresolved `other` is still the turn's record. */
 export function settledTurnOwnsPacket(kind: SettledTurnKind | undefined): boolean {
-  return !!kind && kind !== 'other';
+  return !!kind;
 }
 
 export function settledTurnOwnsPage(record: SettledTurnRecord | undefined): boolean {
@@ -214,10 +221,14 @@ export function formatSheetSlots(sheet: SettledSheet, actor: string): string[] {
 }
 
 function presentNames(state: GameState): string[] {
+  const here = (state.currentLocation ?? '').trim().toLowerCase();
   const names = [
     ...(state.sceneFacts?.present ?? []),
     ...(state.npcMemories ?? [])
-      .filter((row) => !row.location || row.location === state.currentLocation)
+      .filter((row) => {
+        const loc = (row.location ?? '').trim().toLowerCase();
+        return !!loc && loc === here;
+      })
       .map((row) => row.npcName),
     state.activeEncounter?.name,
     state.journey?.encounter?.name,
@@ -235,20 +246,44 @@ function presentNames(state: GameState): string[] {
   return out;
 }
 
+function namedPersonInAction(state: GameState, action: string): string | null {
+  const hay = (action ?? '').toLowerCase();
+  const names = [
+    ...(state.sceneFacts?.present ?? []),
+    ...(state.npcMemories ?? []).map((row) => row.npcName),
+    ...(state.companions ?? []).map((row) => row.name),
+  ]
+    .map((name) => (name ?? '').trim())
+    .filter((name) => name.length >= 3)
+    .sort((a, b) => b.length - a.length);
+  return names.find((name) => hay.includes(name.toLowerCase())) ?? null;
+}
+
 function namedAddressee(state: GameState, action: string, step: IntentStep | undefined): string | null {
+  const chip = action.match(/^person:(.+):(talk|ask|insight|read|press|agenda)$/i);
+  if (chip?.[1]) {
+    const id = chip[1].toLowerCase();
+    const mem = (state.npcMemories ?? []).find((row) => (row.npcId ?? '').toLowerCase() === id || (row.npcId ?? '').toLowerCase().endsWith(id) || id.endsWith((row.npcId ?? '').toLowerCase()));
+    if (mem?.npcName) return mem.npcName;
+    const slugHit = [...presentNames(state), ...(state.npcMemories ?? []).map((row) => row.npcName)]
+      .map((name) => (name ?? '').trim())
+      .filter((name) => name.length >= 2)
+      .sort((a, b) => b.length - a.length)
+      .find((name) => {
+        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        return slug === id || id.endsWith(slug) || id.includes(slug);
+      });
+    if (slugHit) return slugHit;
+    return chip[1].replace(/-/g, ' ');
+  }
   const fromStep = (step?.addressee ?? '').trim();
   if (fromStep) return fromStep;
+  const named = namedPersonInAction(state, action);
+  if (named) return named;
   const label = action.match(/^(?:talk to|ask)\s+(.+?)(?:\s+(?:about|whether|where|what|who|why|how|if)\b.*)?$/i);
   if (label?.[1]) {
     const candidate = label[1].replace(/[?.!,].*$/, '').trim();
     if (nameHere(state, candidate)) return candidate;
-  }
-  const chip = action.match(/^person:([^:]+):(talk|ask)$/i);
-  if (chip?.[1]) {
-    const id = chip[1].toLowerCase();
-    const mem = (state.npcMemories ?? []).find((row) => (row.npcId ?? '').toLowerCase() === id || (row.npcId ?? '').toLowerCase().endsWith(id));
-    if (mem?.npcName) return mem.npcName;
-    return chip[1].replace(/-/g, ' ');
   }
   return (step?.target ?? '').trim() || null;
 }
@@ -259,8 +294,18 @@ function nameHere(state: GameState, name: string | null | undefined): boolean {
   return presentNames(state).some((row) => row.toLowerCase() === want || row.toLowerCase().includes(want) || want.includes(row.toLowerCase()));
 }
 
-function governingSteps(state: GameState, action: string): IntentStep[] {
-  return parsePlayerSteps(action, sheetContextFromState(state)).steps;
+function governingSteps(state: GameState, action: string, actionId?: string): IntentStep[] {
+  const ctx = sheetContextFromState(state);
+  const chip = chipActionPlan(actionId ?? '', ctx) ?? chipActionPlan(action, ctx);
+  if (chip) {
+    const person = (actionId ?? action).match(/^person:(.+):(talk|ask|insight|read|press|agenda)$/i);
+    if (person) {
+      const who = namedAddressee(state, actionId ?? action, chip[0]);
+      return chip.map((step) => ({ ...step, addressee: who, target: who }));
+    }
+    return chip;
+  }
+  return parsePlayerSteps(action, ctx).steps;
 }
 
 function specialisedActionId(state: GameState, action: string, steps: IntentStep[], fallback: string | undefined): string {
@@ -280,7 +325,26 @@ function specialisedActionId(state: GameState, action: string, steps: IntentStep
   if (step.action === 'rest' || step.action === 'use_item' || step.action === 'move' || step.action === 'persuade') {
     return `typed:${step.action}`;
   }
+  if (fallback && /^exit:.+:travel$/i.test(fallback)) return fallback;
   return fallback && !/^typed:talk$/.test(fallback) ? fallback : `typed:${step.action}`;
+}
+
+function conversationObligations(action: string, addressee: string | null, question: boolean, offer: boolean): SettledObligation[] {
+  if (!addressee || (!question && !offer)) return [];
+  const text = (action ?? '').replace(/\s+/g, ' ').trim();
+  const subjects: string[] = [];
+  if (/\bblacksmith\b/i.test(text)) subjects.push('blacksmith location');
+  if (/\bforge\b/i.test(text)) subjects.push('forge location');
+  if (/\bsmithy\b/i.test(text)) subjects.push('smithy directions');
+  if (/\bapprentice/i.test(text)) subjects.push('apprenticeship availability');
+  if (/\biron\b/i.test(text)) subjects.push(/\bcost|price|worth\b/i.test(text) ? 'iron supplier and cost' : 'iron supplier');
+  if (/\bcoal\b/i.test(text)) subjects.push(/\bcost|price|worth\b/i.test(text) ? 'coal supplier and cost' : 'coal supplier');
+  if (/\bsmithing\b/i.test(text) && /\bprogress/i.test(text)) subjects.push('smithing progress');
+  if (/\bstill need|remaining/i.test(text)) subjects.push('remaining requirements');
+  if (/\bworth|apprais/i.test(text)) subjects.push('appraisal worth');
+  if (/\bstrongest\b/i.test(text)) subjects.push('strongest opponent');
+  if (!subjects.length && question) subjects.push(text.slice(0, 80) || 'the asked question');
+  return subjects.map((subject, i) => ({ id: `q${i + 1}`, respondent: addressee, subject }));
 }
 
 function skillSlot(line: string): string {
@@ -419,7 +483,7 @@ function progressionOf(state: GameState, extras?: SealTurnExtras): SettledProgre
 
 /** Seal the turn from resolver receipts and the already-parsed steps. */
 export function sealSettledTurn(state: GameState, action: string, extras?: SealTurnExtras): SettledTurnRecord {
-  const steps = governingSteps(state, action);
+  const steps = governingSteps(state, action, extras?.actionId);
   const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
   const sheet = sheetFromState(state);
   const progression = progressionOf(state, extras);
@@ -435,11 +499,15 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
   const attack = steps.some((step) => step.action === 'attack');
   const travel = steps.some((step) => step.action === 'move');
   const restStep = steps.some((step) => step.action === 'rest');
-  const useItem = steps.some((step) => step.action === 'use_item');
+  const chipTravel = /^exit:.+:travel$/i.test(extras?.actionId ?? '') || /^travel toward\b/i.test(action);
+  const useItem = steps.some((step) => step.action === 'use_item')
+    && !/\b(?:draw|unsheathe|ready)\s+(?:(?:my|the|your)\s+)?(?:weapon|sword|blade|steel|shortsword)\b/i.test(action);
   const heal = !useItem && /\bheal\b/i.test(action);
-  const observe = steps.some((step) => step.action === 'inspect')
+  const observe = steps.some((step) => step.action === 'inspect' || step.action === 'system_read')
     || /^read\b/i.test(action)
-    || /\bcheck(?:s|ed|ing)?\s+(?:myself|my(?:self)?|wounds|injuries)\b/i.test(action);
+    || /\bcheck(?:s|ed|ing)?\s+(?:myself|my(?:self)?|wounds|injuries|what)\b/i.test(action)
+    || /\blook back over\b/i.test(action)
+    || /\bhow\s+[\w][\w\s'-]{0,40}\s+regards?\s+me\b/i.test(action);
 
   const base = {
     actor,
@@ -480,6 +548,28 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     };
   }
 
+  if (chipTravel || travel) {
+    const dest = (state.journey?.to ?? steps.find((step) => step.action === 'move')?.destination ?? '').trim();
+    const setOut = !!state.journey && (state.journey.legsDone ?? 0) < (state.journey.legsTotal ?? 0);
+    const fact = dest
+      ? (setOut
+        ? `${actor} set out toward ${dest}. ${dest} is still ahead.`
+        : `${actor} traveled toward ${dest}.`)
+      : `${actor} traveled.`;
+    return {
+      ...base,
+      actionId: extras?.actionId && /^exit:.+:travel$/i.test(extras.actionId) ? extras.actionId : (base.actionId.startsWith('typed:') ? 'typed:move' : base.actionId),
+      kind: 'travel',
+      targets: dest ? [dest] : [],
+      outcome: 'success',
+      fact,
+      required: [fact],
+      pageSlots: [],
+      verb: 'traveled',
+      eventOutcome: setOut ? 'resolved' : 'arrived',
+    };
+  }
+
   if (readSteps && state.engineMode === 'litrpg') {
     const slots = formatSheetSlots(sheet, actor);
     return {
@@ -500,11 +590,17 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     const receipt = state.craftAttempt?.source === 'craft' && state.craftAttempt.turn === (state.turn ?? 0)
       ? craftReceipt(state)
       : undefined;
+    const product = (steps.find((step) => step.action === 'craft')?.target ?? 'the piece').trim() || 'the piece';
+    const repair = /\b(?:repair|mend|sharpen)\b/i.test(action);
     const craft = receipt ?? {
-      product: (steps.find((step) => step.action === 'craft')?.target ?? 'the piece').trim() || 'the piece',
+      product,
       succeeded: false,
-      reason: 'The craft did not succeed.',
-      facility: 'missing-forge' as const,
+      reason: !roomHasForge(state)
+        ? `No ${product} was ${repair ? 'repaired' : 'forged'}. There is no forge here.`
+        : repair
+          ? 'The repair did not happen. Nothing held could be repaired.'
+          : `No ${product} was forged.`,
+      facility: !roomHasForge(state) ? 'missing-forge' as const : repair ? 'missing-item' as const : 'missing-forge' as const,
     };
     const slots = craft.succeeded
       ? [`${craft.product} was forged.`]
@@ -521,104 +617,6 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
       verb: craft.succeeded ? 'forged' : 'failed',
       eventOutcome: craft.succeeded ? 'used' : 'blocked',
       craft,
-    };
-  }
-
-  if (useItem || restStep || heal) {
-    const kind: SettledTurnKind = useItem ? 'use-item' : heal ? 'heal' : 'rest';
-    const fact = kind === 'rest'
-      ? `${actor} rested.`
-      : kind === 'heal'
-        ? `${actor} used a healing item.`
-        : `${actor} used an item.`;
-    return {
-      ...base,
-      kind,
-      targets: [],
-      outcome: 'success',
-      fact,
-      required: [fact],
-      pageSlots: [],
-      verb: 'used',
-      eventOutcome: 'used',
-    };
-  }
-
-  if (observe && !speechStep) {
-    const fact = `${actor} looked.`;
-    return {
-      ...base,
-      kind: 'observe',
-      targets: [],
-      outcome: 'success',
-      fact,
-      required: [],
-      pageSlots: [],
-      verb: 'inspected',
-      eventOutcome: 'inspected',
-    };
-  }
-
-  if (offer || speechStep) {
-    const named = namedAddressee(state, action, speechStep);
-    const wantsVillagers = /\bvillagers?\b/i.test(action);
-    const wantsHerbalist = /\bherbalist\b/i.test(action);
-    const villagersHere = presentNames(state).some((name) => /\bvillagers?\b/i.test(name));
-    const herbalistHere = presentNames(state).some((name) => /\bherbalist\b/i.test(name));
-    const here = named ? nameHere(state, named) : presentNames(state).length > 0;
-    const missing = offer
-      ? ((wantsVillagers && !villagersHere) || (wantsHerbalist && !herbalistHere) || (!wantsVillagers && !wantsHerbalist && !here))
-      : !here;
-    const kind: SettledTurnKind = offer ? 'offer' : speechStep?.action === 'ask_about' || /\b(?:ask|where|whether|what)\b/i.test(action) ? 'ask' : 'talk';
-    const addressee = missing ? null : (named ?? (presentNames(state).length === 1 ? presentNames(state)[0] : null));
-    const offerTerms = [
-      wantsVillagers ? 'villagers' : '',
-      wantsHerbalist ? 'herbalist' : '',
-    ].filter(Boolean).join(' and ');
-    const factSlots = missing
-      ? [
-          `${actor} made the offer${offerTerms ? ` to the ${offerTerms}` : ''}.`,
-          'No villagers are here. Nobody is present to receive the offer.',
-        ]
-      : kind === 'ask'
-        ? [`${actor} asked ${addressee ?? 'the person here'}.`]
-        : kind === 'offer'
-          ? [`${actor} made the offer${offerTerms ? ` to the ${offerTerms}` : ''}.`]
-          : [`${actor} spoke to ${addressee ?? 'the person here'}.`];
-    // Talk and ask stay on the packet. Page slots are the factual receipt the writer cannot own:
-    // a missing audience, or an offer whose terms the player named.
-    const slots = missing || kind === 'offer' ? factSlots : [];
-    const refused = !missing && persuasionFailed(state, action);
-    return {
-      ...base,
-      kind,
-      targets: addressee ? [addressee] : named ? [named] : [],
-      outcome: missing ? 'failure' : refused ? 'refusal' : 'success',
-      reason: missing ? 'No recipients are present.' : refused ? 'The persuasion was refused.' : undefined,
-      fact: refused ? `${addressee ?? 'The person here'} refused.` : factSlots.join(' '),
-      required: factSlots,
-      pageSlots: slots,
-      verb: refused ? 'refused' : 'spoke',
-      eventOutcome: 'spoke',
-      speech: {
-        addressee: missing ? null : (named ?? (presentNames(state).length === 1 ? presentNames(state)[0] : null)),
-        missingRecipients: missing,
-        question: kind === 'ask',
-        offer,
-      },
-    };
-  }
-
-  if (flee) {
-    return {
-      ...base,
-      kind: 'flee',
-      targets: state.activeEncounter?.name ? [state.activeEncounter.name] : [],
-      outcome: 'failure',
-      verb: 'fled',
-      eventOutcome: 'blocked',
-      required: [],
-      pageSlots: [],
     };
   }
 
@@ -671,18 +669,139 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     };
   }
 
+  if (useItem || restStep || heal) {
+    const consumed = extras?.priorState
+      ? (extras.priorState.inventory ?? []).find((item) => {
+        const after = (state.inventory ?? []).find((row) => row.id === item.id);
+        return (after?.quantity ?? 0) < (item.quantity ?? 1);
+      })
+      : undefined;
+    if (useItem && extras?.priorState && !consumed) {
+      const fact = `${actor} did not use an item.`;
+      return {
+        ...base,
+        kind: 'use-item',
+        targets: [],
+        outcome: 'failure',
+        fact,
+        required: [fact],
+        pageSlots: [],
+        verb: 'used',
+        eventOutcome: 'blocked',
+      };
+    }
+    const kind: SettledTurnKind = useItem ? 'use-item' : heal ? 'heal' : 'rest';
+    const fact = kind === 'rest'
+      ? `${actor} rested.`
+      : consumed
+        ? `${actor} used ${consumed.name}.`
+        : extras?.priorState
+          ? `${actor} did not use an item.`
+          : `${actor} attempted to use an item.`;
+    return {
+      ...base,
+      kind,
+      targets: [],
+      outcome: 'success',
+      fact,
+      required: [fact],
+      pageSlots: [],
+      verb: 'used',
+      eventOutcome: 'used',
+    };
+  }
+
+  if (observe && !speechStep) {
+    const fact = /\blook back over\b|\bcheck what\b|\bregards? me\b/i.test(action)
+      ? `${actor} checked their own record.`
+      : `${actor} looked.`;
+    return {
+      ...base,
+      kind: state.engineMode === 'litrpg' && steps.some((step) => step.action === 'system_read') ? 'system-read' : 'observe',
+      targets: [],
+      outcome: 'success',
+      fact,
+      required: [],
+      pageSlots: [],
+      verb: 'inspected',
+      eventOutcome: 'inspected',
+    };
+  }
+
+  if (offer || speechStep) {
+    const named = namedAddressee(state, action, speechStep);
+    const here = named ? nameHere(state, named) : presentNames(state).length > 0;
+    const missing = !here;
+    const kind: SettledTurnKind = offer ? 'offer' : speechStep?.action === 'ask_about' || /\b(?:ask|where|whether|what|point me)\b/i.test(action) ? 'ask' : 'talk';
+    const addressee = missing ? null : (named ?? (presentNames(state).length === 1 ? presentNames(state)[0] : null));
+    const question = kind === 'ask' || /\b(?:ask|where|whether|what|how|who|why|point me|worth)\b/i.test(action);
+    const obligations = conversationObligations(action, addressee, question, offer);
+    const villagersOffer = /\bvillagers?\b/i.test(action);
+    const factSlots = missing
+      ? [
+          offer
+            ? `${actor} made the offer${named ? ` to ${named}` : ''}.`
+            : `${actor} tried to speak${named ? ` to ${named}` : ''}.`,
+          ...(offer ? [action] : []),
+          villagersOffer
+            ? 'No villagers are here. Nobody is present to receive the offer.'
+            : `${named ?? 'The recipient'} is not here. Nobody is present to receive the offer.`,
+        ]
+      : kind === 'ask'
+        ? [`${actor} asked ${addressee ?? 'the person here'}.`]
+        : kind === 'offer'
+          ? [`${actor} made the offer${addressee ? ` to ${addressee}` : ''}.`]
+          : [`${actor} spoke to ${addressee ?? 'the person here'}.`];
+    // Talk and ask stay on the packet. Page slots are the factual receipt the writer cannot own:
+    // a missing audience, or an offer whose terms the player named.
+    const slots = missing || kind === 'offer' ? factSlots : [];
+    const refused = !missing && persuasionFailed(state, action);
+    return {
+      ...base,
+      kind,
+      targets: addressee ? [addressee] : named ? [named] : [],
+      outcome: missing ? 'failure' : refused ? 'refusal' : 'success',
+      reason: missing ? 'No recipients are present.' : refused ? 'The persuasion was refused.' : undefined,
+      fact: refused ? `${addressee ?? 'The person here'} refused.` : factSlots.join(' '),
+      required: factSlots,
+      pageSlots: slots,
+      verb: refused ? 'refused' : 'spoke',
+      eventOutcome: 'spoke',
+      speech: {
+        addressee: missing ? null : (named ?? (presentNames(state).length === 1 ? presentNames(state)[0] : null)),
+        missingRecipients: missing,
+        question,
+        offer,
+        obligations,
+      },
+    };
+  }
+
+  if (flee) {
+    return {
+      ...base,
+      kind: 'flee',
+      targets: state.activeEncounter?.name ? [state.activeEncounter.name] : [],
+      outcome: 'failure',
+      verb: 'fled',
+      eventOutcome: 'blocked',
+      required: [],
+      pageSlots: [],
+    };
+  }
+
   const levelSlots = progression?.leveled ? formatLevelSlots(progression, sheet) : [];
 
   return {
     ...base,
-    kind: travel ? 'travel' : 'other',
+    kind: 'other',
     targets: [],
     outcome: 'success',
-    verb: travel ? 'traveled' : 'used',
-    eventOutcome: travel ? 'arrived' : 'resolved',
+    verb: 'used',
+    eventOutcome: 'resolved',
     required: levelSlots,
     pageSlots: levelSlots,
-    fact: levelSlots.join(' ') || undefined,
+    fact: levelSlots.join(' ') || `${actor} acted.`,
   };
 }
 

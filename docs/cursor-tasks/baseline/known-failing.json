@@ -231,20 +231,6 @@
         "owner":  "state/packet / npc records"
     },
     {
-        "id":  "src/game/playtest28lWriterTurn.test.ts \u003e 28l model-agnostic writer replies \u003e plain prose and broken JSON both",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "writer prompt / one-pass writer"
-    },
-    {
-        "id":  "src/game/playtest28lWriterTurn.test.ts \u003e 28l writer turn (29z8: one pass) \u003e a thin draft is logged and",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "writer prompt / one-pass writer"
-    },
-    {
         "id":  "src/game/playtest28oCircling.test.ts \u003e 28o circling \u003e rests an exact action tried here with no progress,",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",
@@ -564,20 +550,6 @@
         "reason":  "load timeout flake; brief 90: 5/5 alone passes (~2s), assertion holds; 89 gate alone-FAIL was test-gate.mjs -t split by shell:true on Windows (79/80/82/83/89 reports)"
     },
     {
-        "id":  "src/game/roadFightOutcome.test.ts \u003e s72 G — a successful flee slips past the meeting \u003e flee from the thugs in",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "combat / road fight"
-    },
-    {
-        "id":  "src/game/roadFightOutcome.test.ts \u003e s72 G — facing a road meeting \u003e Face the thugs rolls the fight the same",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "combat / road fight"
-    },
-    {
         "id":  "src/game/roomProps.test.ts \u003e filing from checker tags \u003e files a tagged sword, lantern, and cloak as takeable,",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",
@@ -648,13 +620,6 @@
         "owner":  "combat / parked foe road chips"
     },
     {
-        "id":  "src/game/seed94RepairGaps.test.ts \u003e seed 94 — Inspect the panel is sent as a ledger read \u003e an ordinary inspect",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "state/packet / panel ledger read"
-    },
-    {
         "id":  "src/game/shopStock.test.ts \u003e shop stock \u003e drops a ware the writer names that is not on today's shelf",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",
@@ -667,34 +632,6 @@
         "reason":  "also fails on main 6e5c70b9",
         "kind":  "a",
         "owner":  "travel / opening way-out"
-    },
-    {
-        "id":  "src/game/travelMoveAndTurnBack.test.ts \u003e fixW travel moves the party; Turn back goes back \u003e Pursue at the",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "travel / move Turn back"
-    },
-    {
-        "id":  "src/game/travelMoveAndTurnBack.test.ts \u003e fixW travel moves the party; Turn back goes back \u003e Turn back mid-trip",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "travel / move Turn back"
-    },
-    {
-        "id":  "src/game/travelOutcomeFromEngine.test.ts \u003e s71 C — Outcome comes from the travel engine \u003e Turn back mid-trip",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "travel / engine outcome"
-    },
-    {
-        "id":  "src/game/travelOutcomeFromEngine.test.ts \u003e s71 C — Outcome comes from the travel engine \u003e Walk on arrives and",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "travel / engine outcome"
     },
     {
         "id":  "src/game/ttBuildCamps.test.ts \u003e tt-build-camps: road camps are placed places \u003e the first camp is placed once",

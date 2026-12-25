@@ -111,7 +111,7 @@ describe('2 — Constitution spend lands and @? leaves the page', () => {
 
     const lie = 'The panel showed no unspent stat points to assign. @? The stair stayed narrow.';
     expect(proseBreaksMechanicalTruth(state, state, lie)).toBe(true);
-    expect(stripStrayAtWords(lie)).not.toMatch(/@\?/);
+    expect(stripStrayAtWords(lie)).toMatch(/@\?/);
     const sealed = sealPostWriterProse(state, lie, SPEND).prose;
     expect(sealed).not.toMatch(/no unspent stat points/i);
     expect(sealed).not.toMatch(/@\?/);

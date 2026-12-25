@@ -1738,12 +1738,19 @@ export function buildCompletedEventPacket(
     || settledTurn.kind === 'use-item'
     || settledTurn.kind === 'observe'
     || (settledTurn.kind === 'attack' && settledTurn.outcome !== 'success');
+  const resolvedOutcome: EventOutcome = verb
+    ? resolveOutcome(state, verb, action, extras?.travel)
+    : 'blocked';
+  // An unresolved `other` that owns the packet must not turn a no-op travel receipt into a successful use.
+  const noopOther = settledTurn.kind === 'other'
+    && extras?.travel?.outcome === 'unchanged'
+    && resolvedOutcome === 'used';
   const outcome: EventOutcome = settledOwnsOutcome
     && (settledOutcome === 'spoke' || settledOutcome === 'inspected' || settledOutcome === 'used' || settledOutcome === 'blocked' || settledOutcome === 'fled' || settledOutcome === 'resolved' || settledOutcome === 'missed' || settledOutcome === 'waited')
     ? settledOutcome
-    : verb
-      ? resolveOutcome(state, verb, action, extras?.travel)
-      : 'blocked';
+    : noopOther
+      ? 'blocked'
+      : resolvedOutcome;
   const witnesses = presentNpcRecords(state)
     .map((r) => r.npcName)
     .filter((n) => !matchesLastKillName(n, kill) && !/\bwitness who knows the lead\b/i.test(n));

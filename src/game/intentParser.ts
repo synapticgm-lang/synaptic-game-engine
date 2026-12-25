@@ -152,9 +152,9 @@ const RULES: { kind: IntentKind; re: RegExp; label: string }[] = [
   },
   // Practice / gear tests before attack so "practice swings" is not treated as combat.
   { kind: 'observe', re: /\b(practice|test\s+(?:the\s+)?[\w'-]+(?:\s+[\w'-]+){0,3}\s+balance|a\s+few\s+swings|warm[- ]?up)\b/i, label: 'Practice' },
-  { kind: 'attack', re: /\b(attack|strike|slash|stab|shoot|fight|hit|melee|cast fireball|swing\s+(?:at|toward|towards)|grapple|shove|punch|wrestle|brawl|fistfight|unarmed)\b/i, label: 'Attack' },
+  { kind: 'attack', re: /\b(attack|strike|slash|stab|shoot|fight|hit|melee|cast fireball|swing\s+(?:at|toward|towards)|grapple|shove|punch|wrestle|brawl|fistfight|unarmed|challenge)\b/i, label: 'Attack' },
   { kind: 'cast', re: /\b(cast|channel|invoke|spell)\b/i, label: 'Cast / magic' },
-  { kind: 'use_item', re: /\b(use|drink|eat|equip|wield|draw|throw|deploy|attune)\b/i, label: 'Use item' },
+  { kind: 'use_item', re: /\b(use|drink|eat|equip|wield|throw|deploy|attune)\b/i, label: 'Use item' },
   { kind: 'talk', re: TALK_VERB, label: 'Talk' },
   { kind: 'search', re: /\b(search|loot|rummage|investig\w*|open chest|pick lock)\b/i, label: 'Search / interact' },
   // T10AB — "Read <person>" is Wisdom (Insight); document/search "read the page" stays search/observe below.
@@ -227,7 +227,7 @@ export function isSpeechOrProtest(action: string): boolean {
     return true;
   }
   if (
-    !/\b(search|loot|attack|strike|hit|run|walk|go|enter|grab|draw|swing|look around|scan|inspect|flee|leave|retreat|escape|travel|rest|recover|drink|heal|repair|mend|sharpen|check myself)\b/i.test(t)
+    !/\b(search|loot|attack|strike|hit|run|walk|go|enter|grab|draw|swing|look around|scan|inspect|flee|leave|retreat|escape|travel|rest|recover|drink|heal|repair|mend|sharpen|check myself|check what|look back|point me)\b/i.test(t)
     && (/\b(i|i'm|i'd|we|you can'?t|not if|not much)\b/i.test(t) || /^["'“]/.test(t))
     && t.split(/\s+/).length <= 40
   ) {
@@ -294,6 +294,12 @@ function readIntent(input: string): PlayerIntent {
       return { kind: 'refuse', label: 'Refuse / protest', targets: [] };
     }
     return { kind: 'talk', label: 'Talk / protest', targets: [] };
+  }
+  if (isWeaponDrawPrep(text) || isWeaponDrawPrep(input) || isCombatChallenge(text) || isCombatChallenge(input)) {
+    return { kind: 'attack', label: 'Attack', targets: [] };
+  }
+  if (isRetrospectiveRead(text) || isRetrospectiveRead(input)) {
+    return { kind: 'observe', label: 'Observe', targets: [] };
   }
   const statusChip = isSystemStatusChip(input);
   for (const rule of RULES) {
@@ -584,30 +590,115 @@ export function isSystemReadClause(clause: string, ctx: IntentSheetContext = { p
   if (!text) return false;
   if (looksLikeStatSpendLine(text)) return false;
   if (ctx.engineMode === 'litrpg' && /^take stock\b/i.test(text)) return true;
+  if (isRetrospectiveRead(text)) return true;
   return /\bpanel\b|\bcheck status\b|\bping(?:\s+the)?\s+system\b|\bsystem\b[\s\S]{0,48}\b(?:bearings|level|status|panel)\b|\bcheck my (?:system panel|level)\b|^(?:read the device|look inward|ask the world|check your level|reach into the pocket|ping the system(?:\s+for\s+bearings)?)$/i.test(text);
+}
+
+/** Personal history, skill, craft record, or relationship standing — never speech or craft. */
+export function isRetrospectiveRead(clause: string): boolean {
+  const text = (clause ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) return false;
+  if (/\blook back over\b/i.test(text)) return true;
+  if (/\bcheck what\b[\s\S]{0,80}\b(?:skill|gained|forged|made)\b/i.test(text)) return true;
+  if (/\bhow\s+[\w][\w\s'-]{0,40}\s+regards?\s+me\b/i.test(text)) return true;
+  if (/\bwhether I am a (?:black)?smith\b/i.test(text)) return true;
+  return false;
 }
 
 function governingQuestion(text: string): boolean {
   const line = (text ?? '').replace(/\s+/g, ' ').trim();
   if (!line) return false;
   const spoken = line.replace(/"[^"]*"|'[^']*'/g, ' ').replace(/\s+/g, ' ').trim();
+  if (isRetrospectiveRead(spoken)) return true;
   if (/\?/.test(spoken)) return true;
   if (/^(?:ask|i ask)\b/i.test(spoken)) return true;
   return /\b(?:whether|where (?:i|we) can|where can|what it costs|how much)\b/i.test(spoken)
     && /\b(?:ask|tell me)\b/i.test(spoken);
 }
 
-function craftActClause(clause: string): boolean {
+function escapeRe(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const CHIP_ID = /^(?:exit|person|object|item|prop|quest-route|journey|typed|stat|class|origin|travel|recruit):/i;
+
+function slugToken(name: string): string {
+  return (name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+function personFromChipId(chipId: string, ctx: IntentSheetContext): string | null {
+  const hit = chipId.match(/^person:(.+):(talk|ask|insight|read|press|agenda)$/i);
+  if (!hit?.[1]) return null;
+  const id = hit[1].toLowerCase();
+  const pool = [...(ctx.present ?? []), ...(ctx.people ?? [])];
+  const ranked = pool
+    .map((name) => name.trim())
+    .filter((name) => name.length >= 2)
+    .sort((a, b) => b.length - a.length);
+  return ranked.find((name) => {
+    const slug = slugToken(name);
+    return slug === id || id.endsWith(slug) || id.includes(slug) || slug.includes(id.replace(/^town-/, ''));
+  }) ?? null;
+}
+
+/** Chip ids are mechanical plans. Their display text is never reclassified as English. */
+export function chipActionPlan(input: string, ctx: IntentSheetContext = { people: [], places: [], items: [] }): IntentStep[] | null {
+  const text = (input ?? '').replace(/\s+/g, ' ').trim();
+  if (!text || (!CHIP_ID.test(text) && !/^INTENT_/i.test(text))) return null;
+  const person = text.match(/^person:(.+):(talk|ask|insight|read|press|agenda)$/i);
+  if (person) {
+    const who = personFromChipId(text, ctx);
+    const kind = person[2]!.toLowerCase();
+    const action: IntentStepAction = kind === 'ask' ? 'ask_about' : 'talk';
+    return [{ action, target: who, addressee: who, topic: null, say: null, destination: null, tone: null, deal: null, clause: text }];
+  }
+  const travel = text.match(/^exit:([^:]+):travel$/i);
+  if (travel) {
+    return [{ action: 'move', target: travel[1] ?? null, addressee: null, topic: null, say: null, destination: travel[1] ?? null, tone: null, deal: null, clause: text }];
+  }
+  if (/^INTENT_LOOK_AROUND$/i.test(text) || /^INTENT_INSPECT$/i.test(text)) {
+    return [{ action: 'observe', target: null, addressee: null, topic: null, say: null, destination: null, tone: null, deal: null, clause: text }];
+  }
+  return null;
+}
+
+/** Bind known place and person names before mechanical keywords are read. */
+export function maskKnownEntities(clause: string, ctx: IntentSheetContext = { people: [], places: [], items: [] }): string {
+  let text = (clause ?? '').replace(/\s+/g, ' ').trim();
+  const names = [...(ctx.places ?? []), ...(ctx.people ?? []), ...(ctx.present ?? [])]
+    .map((name) => name.trim())
+    .filter((name) => name.length >= 3)
+    .sort((a, b) => b.length - a.length);
+  for (const name of names) {
+    text = text.replace(new RegExp(`\\b${escapeRe(name)}\\b`, 'gi'), ' __ENT__ ');
+  }
+  text = text.replace(/\b(?:spire\s+)?coin\s+exchange\b/gi, ' __ENT__ ');
+  text = text.replace(/\bmana\s+crystal\s+exchange\b/gi, ' __ENT__ ');
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+function craftPredicateText(clause: string, ctx?: IntentSheetContext): string {
+  const masked = maskKnownEntities(clause, ctx);
+  return masked
+    .replace(/\b(?:at|in|to|near|by|beside)\s+(?:the\s+)?(?:forge|smithy|anvil)\b/gi, ' ')
+    .replace(/\b(?:the\s+)?(?:black)?smith\s+who\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function craftActClause(clause: string, ctx?: IntentSheetContext): boolean {
   const text = (clause ?? '').replace(/\s+/g, ' ').trim();
-  if (!text || governingQuestion(text) || clauseHasSpeechMarker(text)) return false;
+  if (!text || governingQuestion(text) || clauseHasSpeechMarker(text) || isRetrospectiveRead(text)) return false;
   if (/\b(?:mention|whether|about)\b/i.test(text)) return false;
+  const verbs = craftPredicateText(text, ctx);
   // Buying, showing, opening, looting, talking, and attacking are never smithing
   // unless the same line also names a forge, smith, repair, mend, or sharpen act.
   if (
     /^(?:i\s+)?(?:buy|purchase|show|open|loot|talk|ask|attack)\b/i.test(text)
-    && !/\b(?:forge|smith|repair|mend|sharpen)\b/i.test(text)
+    && !/\b(?:forge|smith|repair|mend|sharpen)\b/i.test(verbs)
   ) return false;
-  if (/\b(?:forge|smith|repair|mend|sharpen)\b/i.test(text)) return true;
+  if (/\b(?:repair|mend|sharpen)\b/i.test(text)) return true;
+  if (/\b(?:forge|smith)\b/i.test(verbs)) return true;
   if (/\b(?:hammer|heat)\b/i.test(text) && /\binto\b/i.test(text)) return true;
   if (/\b(?:hammer and tongs|tongs and hammer)\b/i.test(text) && /\b(?:forge|nail|horseshoe|blade|sword)\b/i.test(text)) return true;
   return false;
@@ -627,11 +718,11 @@ function craftNounPhrase(raw: string): string | null {
 }
 
 /** Product or held item named by a craft clause. Articles are whole words, never a sliced letter. */
-export function craftProductFromClause(clause: string, items: string[] = []): string | null {
+export function craftProductFromClause(clause: string, items: string[] = [], ctx?: IntentSheetContext): string | null {
   const text = (clause ?? '').replace(/\s+/g, ' ').trim();
-  if (!craftActClause(text)) return null;
+  if (!craftActClause(text, ctx ?? { people: [], places: [], items })) return null;
   const held = items.find((name) => name.length >= 3 && text.toLowerCase().includes(name.toLowerCase()));
-  if (/\b(?:repair|mend|sharpen)\b/i.test(text) && !/\b(?:forge|smith|hammer)\b/i.test(text)) {
+  if (/\b(?:repair|mend|sharpen)\b/i.test(text)) {
     if (held) return held;
     const repaired = text.match(/\b(?:repair|mend|sharpen)\s+(?:(?:a|an|the)\s+)?(.+)$/i);
     return repaired?.[1] ? craftNounPhrase(repaired[1]) : null;
@@ -642,11 +733,19 @@ export function craftProductFromClause(clause: string, items: string[] = []): st
     if (product) return product;
   }
   const forged = text.match(/\b(?:forge|smith)\s+(?:(?:a|an|the)\s+)?(.+)$/i);
-  if (forged?.[1]) {
+  if (forged?.[1] && !/^(?:who|whom|that|which)\b/i.test(forged[1])) {
     const product = craftNounPhrase(forged[1]);
-    if (product) return product;
+    if (product && !/__ENT__/i.test(product)) return product;
   }
   return held ?? null;
+}
+
+function isWeaponDrawPrep(clause: string): boolean {
+  return /\b(?:draw|unsheathe|ready)\s+(?:(?:my|the|your)\s+)?(?:weapon|sword|blade|steel|shortsword)\b/i.test(clause ?? '');
+}
+
+function isCombatChallenge(clause: string): boolean {
+  return /\bchallenge\b/i.test(clause ?? '') && /\b(?:guarding|foe|enemy|monster|hostile|nearest)\b/i.test(clause ?? '');
 }
 
 /** Letter/digit — apostrophe neighbours for I'll / 'em / don't (not a quote delimiter). */
@@ -1147,8 +1246,8 @@ export function isClaimClause(clause: string): boolean {
   return false;
 }
 
-function readDeal(clause: string): IntentDeal | null {
-  const t = clause;
+function readDeal(clause: string, ctx?: IntentSheetContext): IntentDeal | null {
+  const t = maskKnownEntities(clause, ctx);
   const amount = (() => {
     const m = t.match(/\b(\d+)\s*(?:gold|gp|coins?)?\b/i);
     return m ? Number(m[1]) : null;
@@ -1175,8 +1274,8 @@ function readDeal(clause: string): IntentDeal | null {
   if (/\bpromise\b|\bi\s+swear\s+to\b/i.test(t)) {
     return { kind: 'promise', amount, dueDays: due, terms: t.slice(0, 80) };
   }
-    if (/\btrade\b|\bswap\b|\bexchange\b/i.test(t) && !governingQuestion(t)) {
-    return { kind: 'trade', amount, item: null, getItem: null, terms: t.slice(0, 80) };
+    if (/\btrade\b|\bswap\b|\bexchange\b/i.test(t) && !governingQuestion(clause) && !/\b(?:travel|walk|go|head|move|leave|journey|attack|strike|challenge)\b/i.test(t)) {
+    return { kind: 'trade', amount, item: null, getItem: null, terms: clause.slice(0, 80) };
   }
   if (/\boffer\b/i.test(t) && !governingQuestion(t)) {
     return { kind: 'promise', amount, dueDays: due, terms: t.slice(0, 80) };
@@ -1380,7 +1479,9 @@ function speechAddressee(
   // Address framing lives outside the PC utterance (T10C: "…to Vessa and say, '…Yara.'").
   const spokenAt = clauseWithoutQuotedSpeech(clause);
   const framed = spokenAt.match(
-    /\b(?:ask|tell|talk\s+to|speak\s+to|address)\s+(?:the\s+)?([A-Za-z][\w'-]*(?:\s+[A-Za-z][\w'-]*){0,2})/i,
+    /\b(?:ask|tell|talk\s+to|speak\s+to|address|promise)\s+(?:the\s+)?([A-Za-z][\w'-]*(?:\s+[A-Za-z][\w'-]*){0,2})/i,
+  ) ?? spokenAt.match(
+    /\b(?:offer|sell|give|promise)\b[\s\S]{0,48}\bto\s+(?:the\s+)?([A-Za-z][\w'-]*(?:\s+[A-Za-z][\w'-]*){0,2})/i,
   );
   if (framed?.[1] && !/^(?:if|whether|what|who|where|why|how|about)\b/i.test(framed[1])) {
     for (const pool of addressPools) {
@@ -1476,24 +1577,25 @@ function isFalseAuthorityClaim(clause: string): boolean {
 }
 
 /** Commercial stake speech (haggle / fare / price) aimed at a person — Barter family. */
-function isCommercialStakeSpeech(clause: string): boolean {
+function isCommercialStakeSpeech(clause: string, ctx?: IntentSheetContext): boolean {
   return /\b(?:pay|price|passage|fare|coin|haggle|bargain|discount|buy\s+some\s+silence)\b/i.test(
-    clause ?? '',
+    maskKnownEntities(clause ?? '', ctx),
   );
 }
 
 function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStepAction {
   if (looksLikeStatSpendLine(clause)) return 'stat_spend';
-  if (isSystemReadClause(clause, ctx)) return 'system_read';
-  if (governingQuestion(clause)) {
+  if (isSystemReadClause(clause, ctx) || isRetrospectiveRead(clause)) return ctx.engineMode === 'litrpg' && !isRetrospectiveRead(clause) ? 'system_read' : (isRetrospectiveRead(clause) ? 'inspect' : 'system_read');
+  if (isWeaponDrawPrep(clause) || isCombatChallenge(clause)) return 'attack';
+  if (governingQuestion(clause) && !isRetrospectiveRead(clause)) {
     if (/\bask\b/i.test(clause) || /\b(?:where|what|whether|who|why|how)\b/i.test(clause)) return 'ask_about';
     return 'talk';
   }
-  const deal = readDeal(clause);
-  const travelAct = /\b(?:travel|walk|go|head|move|leave|journey)\b/i.test(clause) && !/\b(?:buy|sell|trade|offer|haggle|barter)\b/i.test(clause);
+  const deal = readDeal(clause, ctx);
+  const travelAct = /\b(?:travel|walk|go|head|move|leave|journey)\b/i.test(clause) && !/\b(?:buy|sell|trade|offer|haggle|barter)\b/i.test(maskKnownEntities(clause, ctx));
   if (deal && !travelAct && !/\?|\bwhether\b|\bif\b/i.test(clause)) return 'deal';
   if (/\boffer\b/i.test(clause) && /\bif\b/i.test(clause) && !travelAct) return 'deal';
-  if (craftProductFromClause(clause, ctx.items)) return 'craft';
+  if (craftProductFromClause(clause, ctx.items, ctx)) return 'craft';
   if (/\bask\s+(?:about|regarding)\b|\bask\s+\w[\w\s'-]{0,30}\s+about\b/i.test(clause)) return 'ask_about';
   // Chip family: Press your standing with <NPC> → persuade (one pattern, not per-chip).
   if (/\bpress\s+(?:your\s+)?standing\s+with\b/i.test(clause)) return 'persuade';
@@ -1510,13 +1612,14 @@ function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStep
     return 'take';
   }
   if (/\btake\s+stock\b/i.test(clause)) return ctx.engineMode === 'litrpg' ? 'system_read' : 'inspect';
-  if (/\bcheck(?:s|ed|ing)?\s+(?:myself|my(?:self)?|wounds|injuries)\b/i.test(clause)) return 'inspect';
+  if (/\bcheck(?:s|ed|ing)?\s+(?:myself|my(?:self)?|wounds|injuries|what)\b/i.test(clause)) return 'inspect';
+  if (/\bpoint me (?:at|to)\b/i.test(clause)) return 'ask_about';
   // Asking to be taken on for work is talk. A living person is not a loot target.
   if (/\b(?:apprentice|apprenticeship|hire me|work for|take me on)\b/i.test(clause)) return 'talk';
   if (/\btake\b|\bpick\s+up\b|\bgrab\b/i.test(clause)) return 'take';
   if (/\bparley\b|\btalk\s+(?:it|them)\s+down\b|\bnegotiate\b/i.test(clause)) return 'persuade';
   // Haggle / fare speech without an explicit buy verb still counts as persuade→barter upstream.
-  if (isCommercialStakeSpeech(clause) && !/\b(?:where|what|who|why|how)\b/i.test(clause)) {
+  if (isCommercialStakeSpeech(clause, ctx) && !/\b(?:where|what|who|why|how)\b/i.test(clause)) {
     return 'persuade';
   }
   if (/\brecall\b|\bwhat\s+did\s+\w+\s+tell\b/i.test(clause)) return 'recall';
@@ -1545,7 +1648,10 @@ export function parsePlayerSteps(
   const systemText: string[] = [];
   if (!text) return { steps: [], claims, systemText, scale: 'normal' };
 
-  const clauses = governingQuestion(text) || craftActClause(text) ? [text] : splitClauses(text);
+  const chip = chipActionPlan(text, ctx);
+  if (chip) return { steps: chip, claims, systemText, scale: 'normal' };
+
+  const clauses = governingQuestion(text) || craftActClause(text, ctx) || isRetrospectiveRead(text) ? [text] : splitClauses(text);
   const draft: IntentStep[] = [];
   // Listeners = present when the sheet stamped it (empty = alone); else legacy people pool.
   const listenPool = ctx.present != null ? ctx.present : ctx.people;
@@ -1560,7 +1666,7 @@ export function parsePlayerSteps(
       claims.push(clause);
       continue;
     }
-    const deal = readDeal(clause);
+    const deal = readDeal(clause, ctx);
     let action = classifyStepAction(clause, ctx);
     const say = extractSay(clause);
     const topic = extractTopic(clause);
@@ -1609,7 +1715,7 @@ export function parsePlayerSteps(
       target = peopleHit ?? pickFromPool(clause, ctx.items) ?? pickFromPool(clause, ctx.places);
       if (peopleHit) addressee = peopleHit;
     } else if (action === 'craft') {
-      target = craftProductFromClause(clause, ctx.items);
+      target = craftProductFromClause(clause, ctx.items, ctx);
     } else {
       // T10Z — physical/other: a held item noun wins over a surname collision ("quill" ≠ Quill).
       const itemHit = !speechLike ? pickFromPool(clause, ctx.items) : null;
@@ -1663,7 +1769,21 @@ export function parsePlayerSteps(
       target = coerceWho;
     }
     // Threat/grab steps win over a soft promise-deal parse of the same clause.
-    const useDeal = !!deal && action !== 'intimidate' && action !== 'attack' && action !== 'take' && action !== 'ask_about' && action !== 'talk' && !governingQuestion(clause);
+    const useDeal = !!deal
+      && action !== 'intimidate'
+      && action !== 'attack'
+      && action !== 'take'
+      && action !== 'ask_about'
+      && action !== 'talk'
+      && action !== 'move'
+      && action !== 'sneak'
+      && action !== 'craft'
+      && action !== 'inspect'
+      && action !== 'observe'
+      && action !== 'system_read'
+      && action !== 'rest'
+      && action !== 'use_item'
+      && !governingQuestion(clause);
     draft.push({
       action: useDeal ? 'deal' : action,
       target,
@@ -1729,13 +1849,38 @@ export function parsePlayerSteps(
     if (steps.length >= MAX_STEPS) break;
   }
 
+  const planned = collapseActionPlan(steps);
   // Pure claims/system with no actionable step → empty steps (resolver records "nothing the world can act on").
   return {
-    steps: steps.slice(0, MAX_STEPS),
+    steps: planned.slice(0, MAX_STEPS),
     claims,
     systemText,
     scale: 'normal',
   };
+}
+
+/** Draw, challenge, and fight-pressing attach to one attack. They are not extra resolutions. */
+function collapseActionPlan(steps: IntentStep[]): IntentStep[] {
+  const attacks = steps.filter((step) => step.action === 'attack');
+  if (attacks.length <= 1 && !steps.some((step) => isWeaponDrawPrep(step.clause ?? '') || /\bpressing the fight\b/i.test(step.clause ?? ''))) {
+    return steps;
+  }
+  const out: IntentStep[] = [];
+  let keptAttack = false;
+  for (const step of steps) {
+    const clause = step.clause ?? '';
+    if (isWeaponDrawPrep(clause) && (attacks.length > 0 || steps.some((row) => row.action === 'attack'))) {
+      continue;
+    }
+    if (step.action === 'attack' || /\bpressing the fight\b/i.test(clause) || isCombatChallenge(clause)) {
+      if (keptAttack) continue;
+      keptAttack = true;
+      out.push({ ...step, action: 'attack' });
+      continue;
+    }
+    out.push(step);
+  }
+  return out.length ? out : steps;
 }
 
 /** Map a step onto the legacy single PlayerIntent (chips / checkMath). Specialised actions keep their own label. */

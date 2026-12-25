@@ -22,6 +22,8 @@ import { resolveLitRpgFolkStamp } from '@/data/quests/litrpgMainSpines';
 import { authoredTopicForState } from './manusTopicBanks';
 import { isOpeningCastSpeaker } from './spokenAnswer';
 
+type SpokenAnswerLine = { speaker: string; words: string };
+
 export type ResponsePath = 'A' | 'B' | 'C' | 'D' | 'E';
 export type WriterOutcome = 'accepted' | 'retry' | 'fallback';
 
@@ -157,6 +159,7 @@ export function buildTalkEnvelope(
     who ? `addressedNpc: ${who}${stance ? ` (stance ${stance})` : ''}` : 'addressedNpc: (none)',
     'addressedNpcMustRespond: true',
     ...(settled?.speech?.question ? ['QUESTION: yes', `SPOKEN ANSWER: ${who || 'ADDRESSEE'} gives a spoken answer to PLAYER SAID. Silence or looking up is not an answer.`] : []),
+    ...(settled?.speech?.obligations ?? []).map((row) => `OBLIGATION ${row.id}: ${row.respondent} answers ${row.subject} in a typed spoken line.`),
     ...(settled?.outcome === 'refusal' ? ['OUTCOME: refused', `${who || 'ADDRESSEE'} refuses or pushes back. Agreement is not the settled outcome.`] : []),
     `BYSTANDERS: ${bystanders.length ? bystanders.join(', ') : '(none)'}`,
     ...(met ? [`MET: ${who} already met ${pc} and gave their name. They do not introduce themselves again.`] : []),
@@ -180,6 +183,57 @@ function priorGmBodies(state: GameState): Set<string> {
 
 function priorGmHay(state: GameState): string {
   return [...priorGmBodies(state)].join(' ');
+}
+
+function obligationNeedle(subject: string): RegExp {
+  if (/blacksmith/i.test(subject)) return /blacksmith/i;
+  if (/forge/i.test(subject)) return /forge/i;
+  if (/smithy/i.test(subject)) return /smithy/i;
+  if (/apprentice/i.test(subject)) return /apprentice/i;
+  if (/iron/i.test(subject)) return /iron/i;
+  if (/coal/i.test(subject)) return /coal/i;
+  if (/progress/i.test(subject)) return /smith|progress/i;
+  if (/remain/i.test(subject)) return /need|remain/i;
+  if (/worth|apprais/i.test(subject)) return /worth|price|coin|gold/i;
+  if (/strongest/i.test(subject)) return /strongest/i;
+  const words = subject.toLowerCase().match(/[a-z]{4,}/g) ?? [];
+  return words.length ? new RegExp(words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'i') : /./;
+}
+
+/** Typed spoken lines from the settled addressee must realize every answer obligation. */
+export function spokenLinesCoverObligations(
+  speech: readonly SpokenAnswerLine[] | undefined,
+  packet: CompletedEventPacket,
+): boolean {
+  const obligations = packet.settledTurn?.speech?.obligations ?? [];
+  if (!obligations.length) return true;
+  const who = (packet.settledTurn?.speech?.addressee ?? '').trim().toLowerCase();
+  if (!who) return false;
+  const lines = (speech ?? []).filter((row) => (row.speaker ?? '').trim().toLowerCase() === who);
+  if (!lines.length) return false;
+  const hay = lines.map((row) => row.words).join(' ').replace(/\s+/g, ' ').trim();
+  if (!hay) return false;
+  // A spoken question is not an answer, even when it repeats the asked keywords.
+  if (lines.some((row) => /\?\s*$/.test((row.words ?? '').trim())) || /\?\s*$/.test(hay)) return false;
+  const asked = (packet.playerAction ?? '').replace(/^(?:ask|talk to)\s+/i, '').replace(/[?.!]+$/g, '').trim().toLowerCase();
+  const spoken = hay.replace(/[?.!]+$/g, '').trim().toLowerCase();
+  if (asked.length >= 12 && (spoken.includes(asked) || asked.includes(spoken) || spoken.includes(asked.slice(0, 24)))) return false;
+  const questionBody = asked.replace(/^[\w][\w\s'-]{0,40}\s+(?=where|what|whether|how|who|why)/i, '').trim();
+  if (questionBody.length >= 12 && spoken.includes(questionBody)) return false;
+  return obligations.every((row) => obligationNeedle(row.subject).test(hay));
+}
+
+/** Engine-owned page used only after writer retries fail closed. */
+export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPacket): string {
+  const who = (packet.settledTurn?.speech?.addressee ?? '').trim();
+  const obligations = packet.settledTurn?.speech?.obligations ?? [];
+  const place = (state.currentLocation ?? 'The place').trim() || 'The place';
+  if (who && obligations.length) {
+    const subjects = obligations.map((row) => row.subject).join(' and ');
+    return `${who} answered from what they knew. ${who} said, "I can speak to ${subjects}." The answer stayed with the question that was asked.`;
+  }
+  const fact = (packet.settledTurn?.fact ?? '').trim() || `${(state.character?.name ?? 'Jax').trim() || 'Jax'} waited.`;
+  return `${fact} ${place} stayed as it was. Nothing else in the room changed.`;
 }
 
 export function formatTalkWriterFacing(

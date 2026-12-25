@@ -106,9 +106,7 @@ export function buildSealedManifest(
     requiredFacts.push(`Level: ${settled.progression.level}`);
     requiredFacts.push(`XP: ${settled.progression.xp}/${settled.progression.xpToNext}`);
   }
-  const gist = settled.kind !== 'other' && settled.kind !== 'travel'
-    ? (settled.fact || `${settled.actor} ${settled.verb}`)
-    : (arc?.mandate?.split('\n').find((l) => l.trim())?.trim() ?? `Player action: ${playerInput}`);
+  const gist = settled.fact || `${settled.actor} ${settled.verb}`;
 
   // Build forbidden reversals list
   const forbiddenReversals: string[] = [

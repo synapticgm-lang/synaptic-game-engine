@@ -29,8 +29,9 @@ import {
   verbFromActionId,
   type LedgerRef,
 } from './completedEventPacket';
-import { acceptTokenOrLedgerStory, adjacentSentenceEcho, alreadySaidLines, aliasTagLeak, cleanDanglingConnectorFragment, cleanPlaceEchoes, collapseDoubledSurname, commonNounUsedAsPerson, danglingConnectorFragment, dedupeAdjacentSentenceEcho, dropLowercaseFragments, exactBracketEcho, extractJsonObjects, hasInvalidLedgerRef, isCompleteStoryPage, lowercaseAfterStop, metaGameLeak, missingSpaceAfterStop, npcReplacedPlayerActor, placeEchoLeak, placeNamesOf, placeUsedAsPerson, plainLineFactProblem, refEnumOf, repairMissingSpaceAfterStop, repeatsSaid, storySentences, stripAliasTags, stripStrayAtWords, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
-import { readWireBeat } from './tokenBeatSchema';
+import { acceptTokenOrLedgerStory, adjacentSentenceEcho, alreadySaidLines, aliasTagLeak, cleanDanglingConnectorFragment, cleanPlaceEchoes, collapseDoubledSurname, commonNounUsedAsPerson, danglingConnectorFragment, dedupeAdjacentSentenceEcho, dropLowercaseFragments, exactBracketEcho, extractJsonObjects, hasInvalidLedgerRef, isCompleteStoryPage, looksLikeProtocolResidue, looksLikeTokenJson, lowercaseAfterStop, metaGameLeak, missingSpaceAfterStop, npcReplacedPlayerActor, placeEchoLeak, placeNamesOf, placeUsedAsPerson, plainLineFactProblem, realizeEnglishItemNouns, refEnumOf, repairMissingSpaceAfterStop, repeatsSaid, storySentences, stripAliasTags, stripStrayAtWords, unauthorizedForeignScript, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
+import { decodeCompleteWireBeat, readWireBeat } from './tokenBeatSchema';
+import { engineOwnedWriterPage, spokenLinesCoverObligations } from './talkEnvelope';
 import { mintQuoteId } from './sceneBlock';
 import { polishMentions } from './mentionVariety';
 import { isTalkTurn, unresolvedActionReason } from './actionResolution';
@@ -136,6 +137,8 @@ export type DraftCheck = {
 /** Render a raw writer reply (token JSON or plain text) to player prose; '' when nothing usable. */
 export function renderWriterDraft(raw: string, state: GameState, packet?: CompletedEventPacket): WriterDraft {
   if (!raw?.trim()) return { prose: '', path: 'last-resort' };
+  const protocol = looksLikeProtocolResidue(raw) || looksLikeTokenJson(raw);
+  if (protocol && !decodeCompleteWireBeat(raw)) return { prose: '', path: 'last-resort' };
   // Brief 28 — one contract validator before accept; tags fail (no leak-strip).
   const contract = validateWriterOutput(raw, 'token_prose');
   if (!contract.ok && contract.issues.includes('prose-contract-break')) {
@@ -145,11 +148,14 @@ export function renderWriterDraft(raw: string, state: GameState, packet?: Comple
     lenient: true,
     noLedgerFallback: true,
   });
-  const prose = (accepted.prose ?? '').trim();
+  const prose = realizeEnglishItemNouns((accepted.prose ?? '').trim());
   if (!stripChoiceList(stripActionTags(prose)).trim() || !isCompleteStoryPage(prose)) {
     return { prose: '', path: accepted.path };
   }
-  if (proseBreaksWriterContract(prose)) {
+  if (proseBreaksWriterContract(prose) || hasInvalidLedgerRef(prose) || unauthorizedForeignScript(prose)) {
+    return { prose: '', path: accepted.path };
+  }
+  if (packet && accepted.speech && !spokenLinesCoverObligations(accepted.speech, packet)) {
     return { prose: '', path: accepted.path };
   }
   const { refs, speech, quotes, dropped } = accepted;
@@ -521,7 +527,7 @@ export function runWriterTurn(opts: {
   const check = checkWithSearchFound(opts.check);
   const rendered = renderWriterDraft(opts.firstRaw, check.state, packet);
   const salvaged = rendered.prose ? '' : salvageUsableWriterDraft(opts.firstRaw, packet);
-  const first = salvaged ? { ...rendered, prose: salvaged, path: rendered.path === 'last-resort' ? '13c' as const : rendered.path } : rendered;
+  const first = salvaged ? { ...rendered, prose: salvaged, path: '13c' as const } : rendered;
   const problems = writerDraftProblems(first.prose, check);
   if (!first.prose) return { ...first, outcome: 'empty', problems, remaining: problems, firstDraft: '' };
   // Brief 06: speech is the typed beat only — do not append canned said-lines.
@@ -770,7 +776,7 @@ export async function runWriterTurnWithFightRetry(opts: {
     const recovered = recoverWeatherLockPage(opts.firstRaw, opts.check.state)
       || recoverUsableWriterPage(turn.prose || (reprintRaw ? '' : salvageUsableWriterDraft(opts.firstRaw, opts.packet)), opts.check)
       || (reprintRaw ? travelArrivalPage(opts.check.state) : '');
-    if (recovered) {
+    if (recovered && !looksLikeProtocolResidue(recovered)) {
       return {
         ...turn,
         prose: recovered,
@@ -780,6 +786,8 @@ export async function runWriterTurnWithFightRetry(opts: {
         draftRetry: 'retried',
       };
     }
+    const owned = acceptedEngineOwnedPage(opts, turn);
+    if (owned) return owned;
     return turn;
   }
   const answered = await repairMissingAnswer(await repairRejectedSentences(turn, opts), opts);
@@ -993,6 +1001,8 @@ export async function runWriterTurnWithFightRetry(opts: {
     if (keptPage) {
       return { ...done, prose: keptPage, remaining: writerDraftProblems(keptPage, opts.check), draftRetry: 'retried', fightDraft };
     }
+    const owned = acceptedEngineOwnedPage(opts, done);
+    if (owned) return { ...owned, fightDraft };
     // Brief 06 — empty miss; upstream drivers show honest Try again (no fight painter).
     return {
       ...done,
@@ -1033,8 +1043,11 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
     engineFact: state.completedEvent?.engineResult ?? playerInput,
     previousGm: '',
   };
+  if (looksLikeProtocolResidue(prose)) {
+    return composeSettledPage(state, '');
+  }
   let next = tidyWriterPage(state, prose);
-  next = splitProseSentences(next).filter((sentence) => !hasInvalidLedgerRef(sentence) && !hardTruthSentence(check, sentence) && !npcRepeatsPlayerQuestion(check, sentence)).join(' ');
+  next = splitProseSentences(next).filter((sentence) => !hasInvalidLedgerRef(sentence) && !unauthorizedForeignScript(sentence) && !hardTruthSentence(check, sentence) && !npcRepeatsPlayerQuestion(check, sentence)).join(' ');
   next = splitProseSentences(next).filter((sentence) => !cannedEngineLine(sentence) && !quotedStageDirection(sentence) && !playerQuestionOutsideQuotes(playerInput, sentence) && !bareReadSpeech(playerInput, sentence)).join(' ');
   next = scrubInventedPersonNames(state, next);
   if (!settledTurnRetiresOutcomeRewrite(state.completedEvent?.settledTurn)) {
@@ -1058,6 +1071,7 @@ function tidyWriterPage(state: GameState, prose: string): string {
   next = repairMissingSpaceAfterStop(next);
   next = stripAliasTags(next);
   next = stripStrayAtWords(next);
+  next = realizeEnglishItemNouns(next);
   next = collapseDoubledSurname(next);
   next = dedupeAdjacentSentenceEcho(next);
   next = cleanDanglingConnectorFragment(next);
@@ -1223,40 +1237,37 @@ export function recoverSilenceBesideQuotePage(prose: string): string {
   return '';
 }
 
-/** Paint a usable HTTP 200 reply when the line gate dropped every sentence. */
-function salvageUsableWriterDraft(raw: string, packet: CompletedEventPacket): string {
+/** Protocol salvage stays closed. Genuine plain prose may still commit when it is not a WireBeat. */
+function salvageUsableWriterDraft(raw: string, _packet: CompletedEventPacket): string {
   const text = (raw ?? '').trim();
   if (!text) return '';
-  let prose = '';
-  if (!text.startsWith('{') && !text.startsWith('[')) {
-    prose = text;
-  } else {
-    const bits: string[] = [];
-    for (const cand of extractJsonObjects(text)) {
-      try {
-        const obj = JSON.parse(cand) as { lines?: { text?: string }[] };
-        for (const line of obj.lines ?? []) {
-          if (typeof line?.text === 'string' && line.text.trim()) bits.push(line.text.trim());
-        }
-      } catch { /* not a token beat */ }
-    }
-    prose = bits.join(' ');
-    for (const ref of packet.refEnum ?? []) {
-      const tok = (ref.tok ?? '').replace(/^@/, '');
-      if (!tok || !ref.display) continue;
-      prose = prose.replace(new RegExp(`@${tok}\\b`, 'gi'), ref.display);
-    }
-    prose = prose.replace(/@t\d+\b/g, ' ');
-  }
-  prose = cleanDanglingConnectorFragment(dedupeAdjacentSentenceEcho(collapseDoubledSurname(stripStrayAtWords(stripAliasTags(prose)))));
-  prose = stripMetaGameSentences(prose).replace(/\s+/g, ' ').trim();
-  return prose.length >= 24 && /[A-Za-z]/.test(prose) && isCompleteStoryPage(prose) ? prose : '';
+  if (looksLikeProtocolResidue(text) || looksLikeTokenJson(text)) return '';
+  if (!/[A-Za-z]/.test(text)) return '';
+  return text;
+}
+
+function acceptedEngineOwnedPage(
+  opts: { packet: CompletedEventPacket; check: DraftCheck },
+  turn: WriterTurnRetryResult,
+): WriterTurnRetryResult | null {
+  const owned = engineOwnedWriterPage(opts.check.state, opts.packet);
+  if (!owned || !isCompleteStoryPage(owned) || looksLikeProtocolResidue(owned)) return null;
+  const who = opts.packet.settledTurn?.speech?.addressee;
+  if (!spokenLinesCoverObligations(who ? [{ speaker: who, words: owned }] : [], opts.packet)) return null;
+  return {
+    ...turn,
+    prose: owned,
+    outcome: 'accepted',
+    path: 'last-resort',
+    remaining: [],
+    draftRetry: 'painted',
+  };
 }
 
 /** Pass 7 leaks have a deterministic repair. A non-empty usable page never becomes the retry line. */
 function recoverUsableWriterPage(prose: string, check: DraftCheck): string {
   let next = (prose ?? '').replace(/\s+/g, ' ').trim();
-  if (!next) return '';
+  if (!next || looksLikeProtocolResidue(next)) return '';
   next = stripAliasTags(next);
   next = stripStrayAtWords(next);
   next = collapseDoubledSurname(next);
@@ -2232,7 +2243,7 @@ export function sentenceRepairRequest(
 /** The answer repair's one plain reply sentence (or two); undefined when the reply holds none. */
 function answerReplyLine(raw: string, check: DraftCheck, packet: CompletedEventPacket): string | undefined {
   const rendered = renderWriterDraft(raw, check.state, packet).prose
-    || (/^\s*[[{]/.test(raw) ? '' : stripChoiceList(stripActionTags(raw)).trim());
+    || (looksLikeProtocolResidue(raw) || /^\s*[[{]/.test(raw) ? '' : stripChoiceList(stripActionTags(raw)).trim());
   if (!rendered) return undefined;
   // A line wrapped whole in quotes loses them; an attributed reply that opens and closes on a quote keeps them.
   const clean = (s: string) => s.replace(/^\s*(?:\d+[.)]\s*|[-*]\s*)/, '').replace(/^"([^"]*)"$/, '$1').trim();
