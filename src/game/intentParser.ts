@@ -13,6 +13,18 @@ import { presentNpcRecords } from './npcRecords';
 import { isJourneyUnderway } from './travelJourney';
 import { splitProseSentences } from './proseSentences';
 
+/** Local copy so the edge intent parser does not pull the ability-point module graph. */
+function looksLikeStatSpendLine(input: string): boolean {
+  const t = (input ?? '').replace(/\s+/g, ' ').trim();
+  if (!t) return false;
+  if (/^stat:/i.test(t) || /^(?:label:)?\+\d+\s+[a-z]+$/i.test(t)) return true;
+  if (/^let the system choose$/i.test(t) || /\blet the system (?:choose|pick|decide|spend)\b/i.test(t)) return true;
+  const ability = /\b(?:constitution|strength|dexterity|intelligence|wisdom|charisma|con|str|dex|int|wis|cha)\b/i;
+  const spend = /\b(?:raise|put|add|spend|assign|allocate|increase|boost|invest|pump|level up|use|apply|commit|choose|pick)\b/i;
+  if (/\b(?:stat\s+points?|unspent)\b/i.test(t) && (spend.test(t) || ability.test(t))) return true;
+  return spend.test(t) && ability.test(t);
+}
+
 /**
  * Deleted injection (2026-08-30W). Was `groundPlayerAction` for attack/flee
  * with no threat. Must never appear on the bubble, in GM playerAction, or in prose.
@@ -200,7 +212,7 @@ export function isSpeechOrProtest(action: string): boolean {
   if (!t) return false;
   // A question or protest stays talk even when a noun like "the watch" matches a look verb.
   if (/\?/.test(t) && !isRoomLayoutExploreAsk(t)) return true;
-  if (LOOK_OR_PHYSICAL.test(t)) return false;
+  if (LOOK_OR_PHYSICAL.test(t) || looksLikeStatSpendLine(t)) return false;
   if (isRoomLayoutExploreAsk(t)) return false;
   // A haggle or purchase is a commercial act. The broad "I …" heuristic must not tag it as talk.
   if (/\b(?:haggle|barter|bargain|buy|sell|purchase)\b/i.test(t) && !TALK_VERB.test(t)) return false;
@@ -258,6 +270,9 @@ export function parsePlayerIntent(input: string, _state?: GameState): PlayerInte
 function readIntent(input: string): PlayerIntent {
   const text = primaryActionClause(input);
   if (/\btake\s+stock\b/i.test(input)) {
+    return { kind: 'observe', label: 'Observe', targets: [] };
+  }
+  if (looksLikeStatSpendLine(input) || looksLikeStatSpendLine(text)) {
     return { kind: 'observe', label: 'Observe', targets: [] };
   }
   if (isRoomLayoutExploreAsk(text) || isRoomLayoutExploreAsk(input)) {
@@ -1386,6 +1401,7 @@ function isCommercialStakeSpeech(clause: string): boolean {
 function classifyStepAction(clause: string): IntentStepAction {
   const deal = readDeal(clause);
   if (deal) return 'deal';
+  if (looksLikeStatSpendLine(clause) || /\b(?:system panel|unspent stat points?|check my new hp)\b/i.test(clause)) return 'observe';
   if (/\bask\s+(?:about|regarding)\b|\bask\s+\w[\w\s'-]{0,30}\s+about\b/i.test(clause)) return 'ask_about';
   // Chip family: Press your standing with <NPC> → persuade (one pattern, not per-chip).
   if (/\bpress\s+(?:your\s+)?standing\s+with\b/i.test(clause)) return 'persuade';

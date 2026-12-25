@@ -9,6 +9,7 @@ import { modeProfile } from './rules/modeProfile';
 import { levelBar, XP_TURN_SURPLUS_CAP } from './rules/xpPace';
 import { hidesPart, type SystemHousingConfig } from './systemHousing';
 import { presentLevelUp, sharedLevelUp, srdLevelUp } from './rules/advancement';
+import { unspentStatPoints } from './rules/abilityPoints';
 import type { Rng } from './rules/dice';
 
 export interface CharacterXpApplyResult {
@@ -52,7 +53,7 @@ export function applyCharacterXpGain(
     const up = next.srd ? srdLevelUp(base, toLevel, rng) : sharedLevelUp(base, toLevel);
     next = up.character;
     levelsGained += 1;
-    notes.push(...presentLevelUp(next.srd ? 'dnd' : mode, up.info));
+    notes.push(...presentLevelUp(next.srd ? 'dnd' : mode, up.info, unspentStatPoints({ engineMode: mode, character: next })));
     // After a level-up, always take the current curve (no save migration of the old bar).
     xpToNext = srdBar ? dndXpToNext(next.level) : levelBar(mode, next.level);
     if (oneLevelCap) {

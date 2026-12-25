@@ -304,6 +304,12 @@ export function ledgerChangeFact(changes: string[] | null | undefined): string {
   return changes.length ? `Changed since the last read: ${changes.join('; ')}.` : 'Nothing changed since the last read.';
 }
 
+/** Current level and HP the writer must not contradict on a System readout. */
+export function ledgerCurrentFact(state: GameState): string {
+  const c = state.character;
+  return `CURRENT: Level ${c?.level ?? 1}; HP ${c?.hp ?? 0} / ${c?.maxHp ?? 0}.`;
+}
+
 /** A code-written ledger-read line for a stitch: what the player did, then only what changed. */
 export function ledgerReadStitch(housing: string | null | undefined, changes: string[] | null | undefined): string {
   const did =

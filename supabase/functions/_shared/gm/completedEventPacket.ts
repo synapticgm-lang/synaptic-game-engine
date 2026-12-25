@@ -235,7 +235,7 @@ export interface CompletedEventPacket {
   /** Locked weather / ground / terrain / gate access for this beat. */
   physicalScene?: string[];
   /** Live HP/MP/SP the writer must not contradict. */
-  resources?: { hp: number; maxHp: number; mp?: number; maxMp?: number; sp?: number; maxSp?: number };
+  resources?: { hp: number; maxHp: number; mp?: number; maxMp?: number; sp?: number; maxSp?: number; level?: number };
   /** This turn's check, when one resolved. */
   lastCheck?: { label: string; outcome: string };
   /** Lifeline recovery after a lost fight. The writer must narrate the defeat. */
@@ -1782,6 +1782,7 @@ export function buildCompletedEventPacket(
     resources: {
       hp: state.character?.hp ?? 0,
       maxHp: state.character?.maxHp ?? 0,
+      level: state.character?.level ?? 1,
       ...(typeof state.character?.mp === 'number' ? { mp: state.character.mp, maxMp: state.character.maxMp ?? state.character.mp } : {}),
       ...(typeof state.character?.sp === 'number' ? { sp: state.character.sp, maxSp: state.character.maxSp ?? state.character.sp } : {}),
     },
@@ -2167,6 +2168,11 @@ export function formatWriterFacingEvent(
       ? 'Nothing shows these facts; they are simply known. Only the change is given, never the sheet, speech or story'
       : 'The game paints it; only the change is given, never the sheet, speech or story';
     lines.push(`${ledgerReadLabel(readHousing)} (game chrome: ${writerHousingClause(packet.systemBlock)} ${readShows}): ${ledgerChangeFact(packet.ledgerChanges)}`);
+    const level = packet.resources?.level ?? 1;
+    const hpNow = packet.hp?.current ?? packet.resources?.hp;
+    const hpMax = packet.hp?.max ?? packet.resources?.maxHp;
+    if (hpNow != null && hpMax != null) lines.push(`CURRENT: Level ${level}; HP ${hpNow} / ${hpMax}.`);
+    else lines.push(`CURRENT: Level ${level}.`);
   }
   if (packet.reader) lines.push(formatReaderLine(packet.reader));
   // Housing scene physics only — never formatSystemBlock's "SYSTEM: … Known: health, …"
@@ -2426,7 +2432,10 @@ export function prosePraisesUngroundedCraft(state: GameState, prose: string): bo
   if (metalwork) return true;
   if (roomHasForgeTool(state)) return false;
   if (/\b(?:knife|blade|hammer|forged|horseshoe)\b/i.test(held)) return false;
-  return /\b(?:forged piece|work you showed|temper(?:'s|’s) uneven|your joins hold|steady hands|treat(?:s|ed)? hot metal)\b/i.test(text);
+  if (/\b(?:forged piece|work you showed|temper(?:'s|’s) uneven|your joins hold|steady hands?|treat(?:s|ed)? hot metal|clean shape|swing of the hammer|temper a blade|handle a threat)\b/i.test(text)) {
+    return true;
+  }
+  return false;
 }
 
 const CROWD_ACT = /\b(?:villagers|crowd|arguing|mediate)\b/i;
@@ -2487,7 +2496,20 @@ export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: 
     return true;
   }
   const spent = prior ? spentStatPoints(state) > spentStatPoints(prior) : !!state.completedEvent?.statPointSpent;
-  if (!spent && /\b(?:committed it to Constitution|pushed them into Constitution|spent a (?:stat )?point|point was waiting|HP total ticked up)\b/i.test(text)) {
+  if (!spent && /\b(?:committed it to Constitution|pushed them into Constitution|spent a (?:stat )?point|point was waiting|HP total ticked up|points were allocated|settling of vitality|unseen points)\b/i.test(text)) {
+    return true;
+  }
+  const level = state.character?.level ?? 1;
+  if (level !== 1 && /\bLevel one\b/i.test(text)) return true;
+  const hpNow = state.character?.hp ?? 0;
+  const hpDropped = (prior && hpNow < (prior.character?.hp ?? hpNow))
+    || (() => {
+      const painted = [...(state.log ?? [])].reverse().find((e) => e?.role === 'gm' && e.systemWindow?.lines?.length);
+      const line = painted?.systemWindow?.lines?.find((row) => /^HP:/i.test(row));
+      const was = Number(line?.match(/HP:\s*(\d+)/i)?.[1]);
+      return Number.isFinite(was) && hpNow < was;
+    })();
+  if (hpDropped && /\b(?:nothing had changed|nothing changed|told them nothing)\b/i.test(text)) {
     return true;
   }
   if (prior && (state.character?.hp ?? 0) <= (prior.character?.hp ?? 0) && /\bHP total ticked up\b/i.test(text)) {
@@ -2675,16 +2697,49 @@ function knownNameForSurname(state: GameState, surname: string): string {
 /** Drop a combat-log hit count, a dangling surname after "the stranger", and broken speech joins. */
 export function polishStoryJoins(state: GameState, prose: string): string {
   let next = prose ?? '';
-  next = next.replace(/\b(?:The stranger|(?:The\s+)?[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\s+hit them \d+ times\.\s*/g, '');
+  next = next.replace(/\b(?:The stranger|(?:The\s+)?[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\s+hit them(?: \d+ times)?\.\s*/g, '');
+  next = next.replace(/\bThe stranger,\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b/g, '$1');
+  next = next.replace(/\bThe stranger's\s+[a-z]+,\s+/g, '');
   next = next.replace(/\b([Tt]he stranger)\s+([A-Z][a-z]+)\b/g, (all, role: string, surname: string) => {
     if (!knownCastSurnames(state).has(surname.toLowerCase())) return all;
     const known = knownNameForSurname(state, surname);
     if (!known) return role;
     return role.startsWith('T') ? known : known.charAt(0).toLowerCase() + known.slice(1);
   });
+  next = next.replace(/\bSomeone in need said,/g, 'A person nearby said,');
+  next = next.replace(/\.,\s+/g, '. ');
+  // T35 leaked `.'. ` — an extra stop after a closed quote. Never swap the quote and the stop.
+  next = next.replace(/([.!?])(['"”’])\.\s+/g, '$1$2 ');
+  next = next.replace(/\.",\s+/g, '." ');
   next = next.replace(/\b(said|asked|answered|replied)\s*,\s*\./gi, '$1.');
   next = next.replace(/\b(said|asked|answered|replied)\s*\.\s*,/gi, '$1.');
   next = next.replace(/\b(said|asked)\s*,\s*,/gi, '$1,');
+  for (const item of state.inventory ?? []) {
+    const name = (item.name ?? '').trim();
+    if (name.length < 3) continue;
+    const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    next = next.replace(new RegExp(`\\b${esc}\\s+x\\d+\\b`, 'gi'), name);
+  }
+  const encounter = state.journey?.encounter;
+  const leader = (encounter?.name ?? '').trim();
+  const introduced = !!leader && (
+    (state.npcMemories ?? []).some((m) => (m.npcName ?? '').trim().toLowerCase() === leader.toLowerCase() && (m.introSpoken || (m.said ?? []).length))
+    || (state.log ?? []).some((row) => row.role === 'gm' && new RegExp(`\\b${leader.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(row.content ?? ''))
+  );
+  // Generated thug leaders stay off the page until introduced. Camp and meeting names stay whole.
+  if (leader && encounter?.kind === 'thugs' && !introduced) {
+    const parts = leader.split(/\s+/);
+    const first = parts[0] ?? '';
+    const rest = parts.slice(1).join(' ');
+    if (/^[A-Z][a-z]+$/.test(first)) {
+      const escFirst = first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const escRest = rest.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const bare = rest
+        ? new RegExp(`\\b${escFirst}\\b(?!\\s+${escRest}\\b)`, 'g')
+        : new RegExp(`\\b${escFirst}\\b`, 'g');
+      next = next.replace(bare, groundedRoleForName(leader));
+    }
+  }
   // "the quiet, dark the back streets" — keep the article on a real noun ("the wagons, but the Void").
   next = next.replace(
     /\bthe\s+((?:(?!(?:but|and|or|the|a|an)\b)[a-z]+,\s*)+(?:(?!(?:but|and|or|the|a|an)\b)[a-z]+))\s+the\s+(?=[a-z])/gi,

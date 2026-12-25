@@ -50,7 +50,7 @@ export function isGenericBridgeNarrative(narrative: string): boolean {
 }
 
 const PHYSICAL_PLAY =
-  /\b(?:attack|charge|hunt|climb|travel|push deeper|ready(?:\s+weapon)?|spend|allocate|assign|raise|rest|keep watch|explore|look for|look around|scout|search|inspect|haggle|barter|bargain|buy|sell|purchase)\b/i;
+  /\b(?:attack|charge|hunt|climb|travel|push deeper|ready(?:\s+weapon)?|spend|allocate|assign|raise|put|rest|keep watch|explore|look for|look around|scout|search|inspect|haggle|barter|bargain|buy|sell|purchase|unspent|stat points?|system panel)\b/i;
 const COMMERCIAL_PLAY =
   /\b(?:haggle|barter|bargain|buy|sell|purchase)\b/i;
 const SPEECH_ACT =

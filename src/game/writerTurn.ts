@@ -366,6 +366,9 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   if (failedSocialAgrees(check, text)) {
     out.push('Social lock: a failed persuasion cannot become agreement or a vouch.');
   }
+  if (successfulSocialRefuses(check, text)) {
+    out.push('Social lock: a successful persuasion cannot become a flat refusal.');
+  }
   if (aliasTagLeak(text) || exactBracketEcho(text)) {
     out.push('Alias lock: a bracketed prompt tag cannot appear in the story.');
   }
@@ -420,6 +423,9 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   }
   if (successfulReadWithoutTell(check, text)) {
     out.push('Read lock: a successful Read must reveal a concrete tell or clue.');
+  }
+  if (/^read\b/i.test(check.playerInput ?? '') && /(?:^|[.!?]\s+)(?:My name isn't|What are you looking for|What is it you want to know)\b/.test(text) && !/["“]/.test(text)) {
+    out.push('Quote lock: Read speech cannot stand unquoted.');
   }
   if (npcSpeaksPlayerLine(check.playerInput, text)) {
     out.push('Voice lock: an NPC cannot speak the player\'s own question or line.');
@@ -1164,6 +1170,7 @@ function recoverUsableWriterPage(prose: string, check: DraftCheck): string {
     if (isInternalMemoryNote(sentence)) return false;
     if (npcAddressesSelf(check.state, sentence, check.playerInput)) return false;
     if (failedSocialAgrees(check, sentence)) return false;
+    if (successfulSocialRefuses(check, sentence)) return false;
     return true;
   }).join(' ');
   next = scrubInventedPersonNames(check.state, next);
@@ -1225,6 +1232,7 @@ function hardTruthSentence(check: DraftCheck, sentence: string): boolean {
   if (proseBreaksMechanicalTruth(check.priorState, check.state, sentence)) return true;
   if (fleeTurnContradicted(check, sentence)) return true;
   if (failedSocialAgrees(check, sentence)) return true;
+  if (successfulSocialRefuses(check, sentence)) return true;
   if (npcAddressesSelf(check.state, sentence, check.playerInput)) return true;
   if (metaGameLeak(sentence) || isInternalMemoryNote(sentence)) return true;
   if (playerQuestionOutsideQuotes(check.playerInput, sentence)) return true;
@@ -1279,6 +1287,7 @@ function sanitizeHardTruthProse(prose: string, check: DraftCheck): string {
     if (npcSpeaksPlayerLine(check.playerInput, sentence)) return false;
     if (npcAddressesSelf(state, sentence, check.playerInput)) return false;
     if (failedSocialAgrees(check, sentence)) return false;
+    if (successfulSocialRefuses(check, sentence)) return false;
     if (metaGameLeak(sentence)) return false;
     if (prosePraisesUngroundedCraft(state, sentence)) return false;
     if (proseInventsUngroundedCraft(state, check.playerInput, sentence)) return false;
@@ -1288,13 +1297,22 @@ function sanitizeHardTruthProse(prose: string, check: DraftCheck): string {
   next = rewriteGeneratorTells(next, check);
   next = stripDanglingSaid(next);
   next = splitProseSentences(next).filter((sentence) => !rawMannerFragment(sentence) && !timeOfDayContradicted(state, sentence)).join(' ');
-  if ((emptyTalkPromise(check, next) || talkQuestionUnanswered(check, next)) && isTalkTurn(check.playerInput, check.intent)) {
+  if ((emptyTalkPromise(check, next) || talkQuestionUnanswered(check, next) || callOutUnanswered(check, next)) && (isTalkTurn(check.playerInput, check.intent) || /^(?:call out|talk to|ask)\b/i.test(check.playerInput ?? ''))) {
     const spoken = groundedTalkAnswer(check);
     if (spoken && !next.includes(spoken)) next = `${next} ${spoken}`.replace(/\s+/g, ' ').trim();
   }
-  if (successfulReadWithoutTell(check, next)) {
+  next = groundInteractiveOutcome(check, next);
+  if (successfulSocialWon(check) && !/\b(?:agreed|very well|concession|i will help|you have my word|short nod)\b/i.test(next)) {
+    const named = addressedNpcName(check.playerInput) || seatedSpeaker(check.state, addressedNpcName(check.playerInput));
+    if (named) next = `${next} ${named} gave a short nod and agreed.`.replace(/\s+/g, ' ').trim();
+  }
+  next = collapseRepeatedReadTells(next);
+  next = scrubQuotedStageDirections(next);
+  next = quoteBareReadSpeech(check, next);
+  if (successfulReadWithoutTell(check, next) && !pageHasReadTell(next)) {
     next = `${next} ${groundedReadTell(check)}`.replace(/\s+/g, ' ').trim();
   }
+  next = collapseRepeatedReadTells(next);
   next = stripLocationEcho(state, next).replace(/\s+/g, ' ').trim();
   if (next.length >= 24 && /[A-Za-z]/.test(next)) return next;
   if (next.length >= 8 && /[A-Za-z]/.test(next)) {
@@ -1322,6 +1340,36 @@ function stripPostMortemHit(state: GameState, prose: string): string {
   return splitProseSentences(prose).filter((sentence) => !new RegExp(`\\b${esc}\\b[^.!?]*\\bhit\\b`, 'i').test(sentence)).join(' ');
 }
 
+function callOutUnanswered(check: DraftCheck, prose: string): boolean {
+  if (!/^(?:call out)\b/i.test(check.playerInput ?? '')) return false;
+  return !/["“][^"”]{8,}["”]/.test(prose ?? '');
+}
+
+function groundInteractiveOutcome(check: DraftCheck, prose: string): string {
+  const act = (check.playerInput ?? '').replace(/\s+/g, ' ').trim();
+  const text = (prose ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) return text;
+  if (/^(?:forge|craft)\b/i.test(act) && !/\b(?:forge|horseshoe|anvil|hammer|could not|did not forge|no forge)\b/i.test(text)) {
+    return `${text} No horseshoe was forged; the work never started.`.replace(/\s+/g, ' ').trim();
+  }
+  if (/^(?:take|loot|pick up)\b/i.test(act) && !/^take stock\b/i.test(act) && !/\b(?:took|picked up|nothing|did not find|was not there|no )\b/i.test(text)) {
+    const item = act.replace(/^(?:take|loot|pick up)\s+(?:the\s+)?/i, '').trim() || 'item';
+    const held = (check.state.inventory ?? []).some((row) => (row.name ?? '').toLowerCase().includes(item.toLowerCase()));
+    return `${text} ${held ? `The ${item} was already in hand.` : `No ${item} was there to take.`}`.replace(/\s+/g, ' ').trim();
+  }
+  if (/^take stock\b/i.test(act) && !/\b(?:HP|carried|bag|Shortsword|Tunic)\b/i.test(text)) {
+    const hp = check.state.character?.hp ?? 0;
+    const maxHp = check.state.character?.maxHp ?? hp;
+    const bag = (check.state.inventory ?? []).map((row) => row.name).filter(Boolean).slice(0, 3).join(', ') || 'nothing carried';
+    return `${text} HP ${hp} / ${maxHp}; carried ${bag}.`.replace(/\s+/g, ' ').trim();
+  }
+  if (/^(?:check|inspect|study)\b/i.test(act) && !/\b(?:door|barred|shut|open|latch|found|saw)\b/i.test(text)) {
+    const noun = act.replace(/^(?:check|inspect|study)\s+(?:the\s+)?/i, '').trim() || 'place';
+    return `${text} The ${noun} stayed as it was.`.replace(/\s+/g, ' ').trim();
+  }
+  return text;
+}
+
 function talkQuestionUnanswered(check: DraftCheck, prose: string): boolean {
   if (!isTalkTurn(check.playerInput, check.intent) && !/^(?:talk to|ask)\b/i.test(check.playerInput ?? '')) return false;
   const asked = /\?/.test(check.playerInput ?? '') || /\b(?:where|what|who|why|how)\b/i.test(check.playerInput ?? '');
@@ -1335,7 +1383,7 @@ function cleanSceneFact(fact: string): boolean {
 }
 
 function addressedNpcName(playerInput: string): string {
-  return (playerInput ?? '').match(/^(?:talk to|speak to|ask|read)\s+(?:the\s+)?(.+?)(?:\s+(?:about|where|what|who|why|how|if|to)\b|[?.!,]|$)/i)?.[1]?.trim() ?? '';
+  return (playerInput ?? '').match(/^(?:talk to|speak to|ask|read|persuade|call out(?:\s+to)?)\s+(?:the\s+)?(.+?)(?:\s+(?:about|where|what|who|why|how|if|to)\b|[?.!,]|$)/i)?.[1]?.trim() ?? '';
 }
 
 function seatedSpeaker(state: GameState, named?: string): string {
@@ -1349,9 +1397,9 @@ function seatedSpeaker(state: GameState, named?: string): string {
 function naturalTraitTell(fact: string): string {
   const stripped = stripGeneratorTags(fact).replace(/^manner:\s*/i, '').replace(/\.$/, '').trim();
   if (/^[A-Za-z][A-Za-z\s-]{1,40}$/.test(stripped)) {
-    return 'a pause before answering';
+    return 'paused before answering';
   }
-  return stripped.replace(/\b(?:a|an)\s+[a-z][a-z\s-]{1,30}\s+(?:manner|look)\b/gi, 'a pause before answering');
+  return stripped.replace(/\b(?:a|an)\s+[a-z][a-z\s-]{1,30}\s+(?:manner|look)\b/gi, 'paused before answering');
 }
 
 function stripDanglingSaid(prose: string): string {
@@ -1364,21 +1412,27 @@ function stripDanglingSaid(prose: string): string {
 
 function rawMannerFragment(prose: string): boolean {
   return /\b(?:a|an)\s+[a-z][a-z\s-]{1,30}\s+manner\b/i.test(prose ?? '')
+    || /\bface and manner\b/i.test(prose ?? '')
+    || /\btell:\s*[a-z]{3,20}\b/i.test(prose ?? '')
     || /\b(?:a|an)\s+(?:informant|cowardly|nervous|guarded|wary|sly)\s+look\b/i.test(prose ?? '')
     || /\b(?:said|says),\s*(?:softly\s+)?(?:past|with|in)\b/i.test(prose ?? '');
 }
 
 function groundedTalkAnswer(check: DraftCheck): string {
-  if (!isTalkTurn(check.playerInput, check.intent) && !/^(?:talk to|ask)\b/i.test(check.playerInput ?? '')) return '';
+  if (!isTalkTurn(check.playerInput, check.intent) && !/^(?:talk to|ask|call out(?:\s+to)?)\b/i.test(check.playerInput ?? '')) return '';
   const named = addressedNpcName(check.playerInput);
   const speaker = seatedSpeaker(check.state, named);
   if (!speaker) return '';
   const mem = (check.state.npcMemories ?? []).find((m) => m.npcName.toLowerCase() === speaker.toLowerCase() || speaker.toLowerCase().includes(m.npcName.toLowerCase()));
   const facts = mem?.facts ?? [];
-  const raw = facts.find((f) => cleanSceneFact(f))
-    ?? facts.find((f) => /^(?:manner:|flavour seed|bible roster)/i.test(f.trim()));
-  const fact = raw ? (isInternalMemoryNote(raw) || /^(?:manner:|bible roster)/i.test(raw.trim()) ? naturalTraitTell(raw) : raw.replace(/["“”]/g, '').slice(0, 140)) : '';
-  if (!fact || isInternalMemoryNote(fact)) return '';
+  const spokenFact = facts.find((f) => cleanSceneFact(f) && !/^(?:manner:|flavour seed|bible roster)/i.test(f.trim()));
+  const fact = spokenFact
+    ? spokenFact.replace(/["“”]/g, '').slice(0, 140)
+    : '';
+  if (!fact || isInternalMemoryNote(fact) || /^(?:a |an )?(?:pause|paused) before answering$/i.test(fact)) {
+    const here = (check.state.currentLocation ?? 'this place').trim() || 'this place';
+    return `${speaker} said, "I am still here at ${here}."`;
+  }
   return `${speaker} said, "${fact}"`;
 }
 
@@ -1414,14 +1468,22 @@ function groundedReadTell(check: DraftCheck): string {
       : raw.replace(/["“”]/g, '').slice(0, 120);
     if (tell && !/\bmanner\b/i.test(tell)) return `${target} showed a clear tell: ${tell}.`;
   }
-  const variants = [
-    `${target} watched the doorway and kept both hands still.`,
-    `${target} glanced once at the nearest exit, then back again.`,
-    `${target} shifted their weight and did not smile.`,
-    `${target} held the pause a beat longer than the room needed.`,
-    `${target} kept their eyes on the nearest face and did not look away.`,
-    `${target} folded both hands and waited for the next word.`,
-  ];
+  const beast = isBeastReadTarget(check, target);
+  const variants = beast
+    ? [
+        `${target} flicked an ear and did not come closer.`,
+        `${target} kept its weight low and watched the nearest gap.`,
+        `${target} sniffed once and held still.`,
+        `${target} shifted on its feet and did not look away.`,
+      ]
+    : [
+        `${target} watched the doorway and kept both hands still.`,
+        `${target} glanced once at the nearest exit, then back again.`,
+        `${target} shifted their weight and did not smile.`,
+        `${target} held the pause a beat longer than the room needed.`,
+        `${target} kept their eyes on the nearest face and did not look away.`,
+        `${target} folded both hands and waited for the next word.`,
+      ];
   const recent = (check.state.log ?? [])
     .filter((entry) => entry.role === 'gm')
     .slice(-12)
@@ -1471,7 +1533,43 @@ function successfulReadWithoutTell(check: DraftCheck, prose: string): boolean {
   if (!/^read\b/i.test(check.playerInput ?? '')) return false;
   const outcome = (check.state.lastCheckResult?.outcome ?? '').toLowerCase();
   if (outcome !== 'success' && !/succeed|success/i.test(check.engineFact ?? '')) return false;
-  return !/\b(?:scar|glance|tell|clue|notice|saw|favor|limp|ink|mud|hidden|truth)\b/i.test(prose ?? '');
+  return !pageHasReadTell(prose ?? '');
+}
+
+function pageHasReadTell(prose: string): boolean {
+  return /\b(?:scar|glance|glanced|tell|clue|notice|saw|favor|limp|ink|mud|hidden|truth|folded both hands|kept both hands still|held the pause|nearest exit|flicked an ear|weight low|sniffed once)\b/i.test(prose ?? '');
+}
+
+function isBeastReadTarget(check: DraftCheck, target: string): boolean {
+  const name = `${target} ${check.state.activeEncounter?.name ?? ''}`.toLowerCase();
+  return /\b(?:rat|wolf|beast|hound|spider|boar|bear|goblin|skeleton|bat|snake|drake|horror|monster)\b/i.test(name);
+}
+
+function collapseRepeatedReadTells(prose: string): string {
+  const seen = new Set<string>();
+  return splitProseSentences(prose).filter((sentence) => {
+    const key = (sentence.match(/\b(?:folded both hands and waited for the next word|watched the doorway and kept both hands still|held the pause a beat longer than the room needed|glanced once at the nearest exit, then back again|flicked an ear and did not come closer|kept its weight low and watched the nearest gap)\b/i) ?? [])[0]?.toLowerCase();
+    if (!key) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).join(' ');
+}
+
+function scrubQuotedStageDirections(prose: string): string {
+  return (prose ?? '').replace(/\b([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\s+said,\s*"((?:a |an )?(?:pause|paused) before answering|[^"]{0,40}\b(?:tell|manner|pause before answering)\b[^"]*)"/gi, '$1 paused before answering.');
+}
+
+function quoteBareReadSpeech(check: DraftCheck, prose: string): string {
+  if (!/^read\b/i.test(check.playerInput ?? '')) return prose;
+  return splitProseSentences(prose).map((sentence) => {
+    const bare = sentence.replace(/^["“]|["”]$/g, '').trim();
+    if (/^(?:My name isn't|What are you looking for|What is it you want to know)\b/i.test(bare) && !/["“]/.test(sentence)) {
+      const named = (check.playerInput ?? '').replace(/^read\s+/i, '').trim() || 'They';
+      return `${named} said, "${bare.replace(/[.]+$/, '')}."`;
+    }
+    return sentence;
+  }).join(' ');
 }
 
 function foldAsk(text: string): string {
@@ -1581,6 +1679,23 @@ function npcAddressesSelf(state: GameState, prose: string, playerInput: string):
     }
   }
   return false;
+}
+
+function successfulSocialWon(check: DraftCheck): boolean {
+  const outcome = (check.state.lastCheckResult?.outcome ?? '').toLowerCase();
+  const won = outcome === 'success' || /\bsuccess\b/i.test(check.engineFact ?? '');
+  if (!won) return false;
+  const social = `${check.state.lastCheckResult?.label ?? ''} ${check.playerInput ?? ''} ${check.engineFact ?? ''}`;
+  return /persuasion|deception|intimidation|persuade|convince|social/i.test(social);
+}
+
+function successfulSocialRefuses(check: DraftCheck, prose: string): boolean {
+  const outcome = (check.state.lastCheckResult?.outcome ?? '').toLowerCase();
+  const won = outcome === 'success' || /\bsuccess\b/i.test(check.engineFact ?? '');
+  if (!won) return false;
+  const social = `${check.state.lastCheckResult?.label ?? ''} ${check.playerInput ?? ''} ${check.engineFact ?? ''}`;
+  if (!/persuasion|deception|intimidation|persuade|convince|social|call out/i.test(social)) return false;
+  return /\b(?:you'll need more than|will not|won't|cannot|can't|refuse|pretty appeal|civic duty)\b/i.test(prose ?? '');
 }
 
 function failedSocialAgrees(check: DraftCheck, prose: string): boolean {

@@ -524,6 +524,8 @@ import {
   withHouseRules,
 } from './rules/houseRules';
 import {
+  looksLikeStatSpendLine,
+  rewriteStatPointReceipts,
   settleStatPoints,
   statSpendFromInput,
   unspentStatPoints,
@@ -1684,9 +1686,9 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         lastScene: storyProseForGround,
         settings: settingsRef.current,
         // Local parse already has the act — skip the extra small-model round trip.
-        skipModel: grounded.intent.kind !== 'other' || grounded.rewritten || isPhysicalPlayLine(typedAction),
+        skipModel: grounded.intent.kind !== 'other' || grounded.rewritten || isPhysicalPlayLine(typedAction) || looksLikeStatSpendLine(typedAction),
       });
-      if (!grounded.rewritten && interpreted.messy && interpreted.meaning && !isPhysicalPlayLine(typedAction)) {
+      if (!grounded.rewritten && interpreted.messy && interpreted.meaning && !isPhysicalPlayLine(typedAction) && !looksLikeStatSpendLine(typedAction)) {
         const meaning = interpreted.meaning;
         if (
           !isSaferSceneLeak(meaning)
@@ -2061,16 +2063,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         const line = spine.receipts[i]!;
         if (line && !pendingArcStatusReceipts.includes(line)) pendingArcStatusReceipts.push(line);
       }
-      {
-        const left = unspentStatPoints(liveCurrent);
-        pendingArcStatusReceipts = pendingArcStatusReceipts.map((line) => {
-          if (!/^Stats:/.test(line) || !/\bunspent stat points? remains?\b/i.test(line)) return line;
-          const clause = left
-            ? `${left} unspent stat point${left === 1 ? '' : 's'} remain${left === 1 ? 's' : ''}.`
-            : '0 unspent stat points remain.';
-          return line.replace(/\b\d+ unspent stat points? remains?\./i, clause);
-        });
-      }
+      pendingArcStatusReceipts = rewriteStatPointReceipts(liveCurrent, pendingArcStatusReceipts);
       // 28g — the engine's resolved result for this action is a required fact for the writer and the warden.
       const engineFact = engineResultFact([
         ...(systemsArc?.systemReceipts ?? []),
@@ -2714,14 +2707,11 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
             pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...spent.receipts];
           }
         }
-        const left = unspentStatPoints(liveCurrent);
-        pendingArcStatusReceipts = pendingArcStatusReceipts.map((line) => {
-          if (!/^Stats:/.test(line) || !/\bunspent stat points? remains?\b/i.test(line)) return line;
-          const clause = left
-            ? `${left} unspent stat point${left === 1 ? '' : 's'} remain${left === 1 ? 's' : ''}.`
-            : '0 unspent stat points remain.';
-          return line.replace(/\b\d+ unspent stat points? remains?\./i, clause);
-        });
+        pendingArcStatusReceipts = rewriteStatPointReceipts(liveCurrent, pendingArcStatusReceipts);
+        gmEntry.systemLog = filterSystemLogForEngine(
+          rewriteStatPointReceipts(liveCurrent, gmEntry.systemLog ?? []),
+          liveCurrent.engineMode,
+        );
       }
       const updates = extractUpdates(liveCurrent, result.text);
       if (updates.character) {
@@ -4113,7 +4103,8 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       const combatSummary = ledgerRound
         ? formatCombatReceipt({ combat: ledgerRound }) ?? undefined
         : undefined;
-      const arcReceipts = pendingArcStatusReceipts ?? [];
+      pendingArcStatusReceipts = rewriteStatPointReceipts(liveCurrent, pendingArcStatusReceipts ?? []);
+      const arcReceipts = pendingArcStatusReceipts;
       const record = commitTurnRecord(liveCurrent, mergedStateDraft, [...mergedSystemLog, ...arcReceipts], {
         combatSummary,
         why: `Player: ${sanitizedInput.slice(0, 120)}`,

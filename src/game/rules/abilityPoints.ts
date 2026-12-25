@@ -164,6 +164,29 @@ const ABILITY_WORDS: Record<AttributeKey, string> = {
 const SPEND_VERB = /\b(?:raise|put|add|spend|assign|allocate|increase|boost|invest|pump|level up|use|apply|commit|choose|pick)\b/i;
 const NUMBER_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
 
+/** A typed line that asks to spend waiting points, even before the sheet is checked. */
+export function looksLikeStatSpendLine(input: string): boolean {
+  const t = (input ?? '').replace(/\s+/g, ' ').trim();
+  if (!t) return false;
+  if (t.startsWith(STAT_ID) || /^(?:label:)?\+\d+\s+[a-z]+$/i.test(t)) return true;
+  if (t.toLowerCase() === STAT_SYSTEM_CHOICE_CHIP.toLowerCase() || /\blet the system (?:choose|pick|decide|spend)\b/i.test(t)) return true;
+  const ability = /\b(?:constitution|strength|dexterity|intelligence|wisdom|charisma|con|str|dex|int|wis|cha)\b/i;
+  if (/\b(?:stat\s+points?|unspent)\b/i.test(t) && (SPEND_VERB.test(t) || ability.test(t))) return true;
+  return SPEND_VERB.test(t) && ability.test(t);
+}
+
+/** Rewrite every Stats remaining-count clause from the sheet the HUD uses. */
+export function rewriteStatPointReceipts(state: GameState, receipts: string[]): string[] {
+  const left = unspentStatPoints(state);
+  const clause = left
+    ? `${left} unspent stat point${left === 1 ? '' : 's'} remain${left === 1 ? 's' : ''}.`
+    : '0 unspent stat points remain.';
+  return receipts.map((line) => {
+    if (!/^Stats:/.test(line) || !/\bunspent stat points? remains?\b/i.test(line)) return line;
+    return line.replace(/\b\d+ unspent stat points? remains?\./i, clause);
+  });
+}
+
 /** The points this line spends while points wait: a chip, "+2 DEX", or a spend verb naming abilities. */
 export function statSpendFromInput(state: GameState, input: string): Partial<Attributes> | 'system' | null {
   if (unspentStatPoints(state) <= 0) return null;
