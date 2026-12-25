@@ -1032,7 +1032,7 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
     engineFact: state.completedEvent?.engineResult ?? playerInput,
     previousGm: '',
   };
-  let next = tidyWriterPage(state, prose);
+  let next = restoreKnownSpeaker(state, tidyWriterPage(state, prose), playerInput);
   next = splitProseSentences(next).filter((sentence) => !hardTruthSentence(check, sentence) && !npcRepeatsPlayerQuestion(check, sentence)).join(' ');
   next = splitProseSentences(next).filter((sentence) => !cannedEngineLine(sentence) && !quotedStageDirection(sentence) && !playerQuestionOutsideQuotes(playerInput, sentence) && !bareReadSpeech(playerInput, sentence)).join(' ');
   next = scrubInventedPersonNames(state, next);
@@ -1159,20 +1159,25 @@ function groundedActionOutcome(check: DraftCheck): string {
     const noun = act.replace(/^(?:check|inspect|study)\s+(?:the\s+)?/i, '').trim() || 'place';
     return `The ${noun} stayed as it was.`;
   }
-  if (/^read\b/i.test(act)) {
-    const named = act.replace(/^read\s+/i, '').trim() || 'the person here';
-    const ok = (check.state.lastCheckResult?.outcome ?? '').toLowerCase() === 'success';
-    return ok ? `${pc} read ${named} and caught one clear observation.` : `${pc} read ${named} and caught nothing new.`;
-  }
-  if (/\b(?:system panel|check status|my level)\b/i.test(act) && !/\b(?:put|spend|assign|allocate)\b/i.test(act)) {
-    const level = check.state.character?.level ?? 1;
-    const hp = check.state.character?.hp ?? 0;
-    const maxHp = check.state.character?.maxHp ?? hp;
-    const prev = check.state.lastExplicitSystemRead;
-    const delta = prev && prev.hp !== hp ? ` HP ${prev.hp} → ${hp}.` : '';
-    return `Level ${level}. HP ${hp} / ${maxHp}.${delta}`;
-  }
   return '';
+}
+
+function restoreKnownSpeaker(state: GameState, prose: string, playerInput: string): string {
+  const text = (prose ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) return text;
+  const addressed = (state.sceneFacts?.lastAddressee ?? '').trim()
+    || addressedNpcName(playerInput)
+    || '';
+  const present = (state.sceneFacts?.present ?? []).map((name) => (name ?? '').trim());
+  const known = present.find((name) => name.toLowerCase() === addressed.toLowerCase())
+    || (present.filter((name) => /^[A-Z]/.test(name) && name.split(/\s+/).length >= 1 && !/^(?:bandit|the stranger)$/i.test(name)).length === 1
+      ? present.find((name) => /^[A-Z]/.test(name) && !/^(?:bandit|the stranger)$/i.test(name))
+      : '');
+  if (!known) return text;
+  if (known.toLowerCase() === 'bandit' || known.toLowerCase() === 'the stranger') return text;
+  return text
+    .replace(/\bthe stranger\b/gi, known)
+    .replace(/\bBandit\b/g, known);
 }
 const wordCount = (s: string) => (s.match(/[A-Za-z0-9][\w'’-]*/g) ?? []).length;
 /** Drop trailing sentences until the beat fits the word cap (spoken / dest / first two stay). */

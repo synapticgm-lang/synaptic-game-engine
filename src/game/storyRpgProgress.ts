@@ -40,6 +40,7 @@ import { isPlayInputLocked } from './playPhase';
 import type { BibleId } from './pyoaTypes';
 import { applyQuestRouteOutcome, openRouteView, placeIdForStep } from './questRoutes';
 import { questStepNeedsDeed } from './questDeed';
+import { resolveStoryCraftTurn } from './storyCraft';
 
 export type StoryRpgTurn = {
   state: GameState;
@@ -337,8 +338,15 @@ export function applyStoryRpgTurn(state: GameState, playerInput: string, opts: {
     };
   }
 
+  const craft = resolveStoryCraftTurn(next, action);
+  if (craft) {
+    return { state: craft.state, receipts: [...receipts, ...craft.receipts, craft.fact] };
+  }
+
   const stance = detectStanceTreatment(action);
-  const target = stance === 'kind' || stance === 'hard' ? stanceTarget(next, action) : null;
+  const completedHelp = stance === 'kind' && /\b(help|heal|spare|give|share|comfort|protect|gift)\b/i.test(action)
+    && !/\b(offer|trade|bargain|haggle|barter)\b/i.test(action);
+  const target = (completedHelp || stance === 'hard') ? stanceTarget(next, action) : null;
   if (target) {
     const key = target.toLowerCase();
     const before = (next.npcMemories ?? []).find((m) => m.npcName.toLowerCase() === key)?.disposition ?? 'unknown';

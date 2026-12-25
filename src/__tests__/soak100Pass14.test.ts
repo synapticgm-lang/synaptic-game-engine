@@ -150,7 +150,7 @@ describe('3 — Read tells strip generator tags', () => {
     expect(writerDraftProblems(leak, draftCheck(state, 'Read Baroness Mirelle', 'Insight succeeded.')).join(' ')).toMatch(/memory|Flavour|Datasworn|tell/i);
     const sealed = sealPostWriterProse(state, leak, 'Read Baroness Mirelle').prose;
     expect(sealed).not.toMatch(/Flavour seed|Datasworn|Bible roster|showed a clear tell/i);
-    expect(sealed).toMatch(/Baroness Mirelle|read/i);
+    expect(sealed).not.toMatch(/caught one clear observation|caught nothing new/i);
   });
 });
 

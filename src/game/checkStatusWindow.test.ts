@@ -62,10 +62,12 @@ describe('s73 K — Check Status paints the System window', () => {
     expect(entry.systemWindow?.lines.some((l) => /^XP: 25\/225$/.test(l))).toBe(true);
   });
 
-  it('the writer packet carries the WINDOW line with only what changed, never the sheet', () => {
+  it('the writer packet carries the WINDOW change and the full structured sheet', () => {
     const writer = formatWriterFacingEvent(buildCompletedEventPacket(summoned('private_window'), 'Check Status'));
     expect(writer).toMatch(/WINDOW \(game chrome[^)]*\): First read/);
-    expect(writer).not.toMatch(/Name: Jax; Level 2;/);
+    expect(writer).toMatch(/SHEET:.*Level: 2/);
+    expect(writer).toMatch(/HP: /);
+    expect(writer).toMatch(/XP: /);
   });
 
   it('a react line quoting Pocket and Mark is not dropped as capital', () => {

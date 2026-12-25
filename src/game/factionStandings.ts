@@ -220,7 +220,8 @@ export function detectStanceTreatment(action: string): StanceTreatment | null {
   ) {
     return 'hard';
   }
-  if (/\b(help|heal|spare|thank|apologiz|give|share|comfort|protect|honest|kind|offer)\b/i.test(a)) {
+  if (/\b(offer|trade|bargain|haggle|barter)\b/i.test(a)) return 'curious';
+  if (/\b(help|heal|spare|thank|apologiz|give|share|comfort|protect|honest|kind)\b/i.test(a)) {
     return 'kind';
   }
   if (/\b(walk away|leave|go another|another direction|ignore)\b/i.test(a)) return 'walkaway';

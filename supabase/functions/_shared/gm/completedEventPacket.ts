@@ -44,7 +44,7 @@ import { isInternalMemoryNote, openingCastRecords, presentNpcRecords, recordsFor
 import { hereSpotFact } from './hereSpot.ts';
 import { gateFactLines } from './skillGates.ts';
 import { sealedCastNames } from './beatContract.ts';
-import { ledgerChangeFact, ledgerReadChanges, ledgerReadStitch, ledgerSheetLine } from './litrpgSystemWindow.ts';
+import { ledgerChangeFact, ledgerReadChanges, ledgerReadSnapshot, ledgerReadStitch, ledgerSheetLine } from './litrpgSystemWindow.ts';
 import {
   applyOpeningHousingLine,
   formatSystemBlock,
@@ -294,6 +294,10 @@ export interface CompletedEventPacket {
   systemBlock?: string;
   /** The player read the System window (Inspect the panel / Check Status): a ledger read, not an act in the room. */
   ledgerRead?: boolean;
+  /** Full structured System sheet on an explicit read. */
+  ledgerSheet?: string;
+  /** Concrete observation grounded for a Read turn. */
+  readObservation?: string;
   /** 28g — the engine's resolved result for the player's action (fight / flee / parley / rest). Required fact. */
   engineResult?: string;
   /**
@@ -1839,7 +1843,11 @@ export function buildCompletedEventPacket(
     ledgerChanges: ledgerRead ? ledgerReadChanges(state) : undefined,
     systemBlock: state.systemHousing ? formatSystemBlock(state.systemHousing) : undefined,
     ledgerRead: ledgerRead || undefined,
-    engineResult: withRoadMeetingEvent(state, extras?.engineResult) || undefined,
+    ledgerSheet: ledgerRead ? ledgerReadSnapshot(state) || undefined : undefined,
+    readObservation: /^read\b/i.test(action) ? readObservationFact(state, action, target) || undefined : undefined,
+    engineResult: settledSpendWriterFact(extras?.priorState, state, action)
+      || withRoadMeetingEvent(state, extras?.engineResult)
+      || undefined,
     readerStepResults: extras?.readerStepResults?.length ? extras.readerStepResults : undefined,
     questCues: extras?.questCues?.length ? extras.questCues : undefined,
     movement,
@@ -2168,9 +2176,10 @@ export function formatWriterFacingEvent(
   if (panelRead) {
     const readHousing = housingFromSystemBlock(packet.systemBlock);
     const readShows = readHousing === 'world_status'
-      ? 'Nothing shows these facts; they are simply known. Only the change is given, never the sheet, speech or story'
-      : 'The game paints it; only the change is given, never the sheet, speech or story';
+      ? 'Nothing shows these facts; they are simply known. The full sheet is required, with any change since the last read'
+      : 'The game paints it. The full sheet is required, with any change since the last read';
     lines.push(`${ledgerReadLabel(readHousing)} (game chrome: ${writerHousingClause(packet.systemBlock)} ${readShows}): ${ledgerChangeFact(packet.ledgerChanges)}`);
+    if (packet.ledgerSheet) lines.push(`SHEET: ${packet.ledgerSheet}`);
     const level = packet.resources?.level ?? 1;
     const hpNow = packet.hp?.current ?? packet.resources?.hp;
     const hpMax = packet.hp?.max ?? packet.resources?.maxHp;
@@ -2262,6 +2271,7 @@ export function formatWriterFacingEvent(
     lines.push(readOk
       ? 'READ: the check succeeded. Narrate one concrete observation. A neutral read is not a threat.'
       : 'READ: the check did not succeed. Do not invent a tell or treat the person as a threat.');
+    if (packet.readObservation) lines.push(`READ OBSERVATION: ${packet.readObservation}`);
   }
   lines.push('');
   lines.push('TOKEN PROSE — return JSON only (no markdown).');  // 28l — the count comes before the example and the example has four full lines: writers copy the
@@ -2456,6 +2466,53 @@ export function emptySceneCrowdConstraint(state: GameState, playerAction: string
 function inventoryQty(state: GameState, name: string): number {
   const want = name.toLowerCase();
   return (state.inventory ?? []).reduce((n, item) => n + ((item.name ?? '').toLowerCase() === want ? (item.quantity ?? 1) : 0), 0);
+}
+
+const SPEND_VERB = /\b(?:raise|put|add|spend|assign|allocate|increase|boost|invest|pump|level up|use|apply|commit|choose|pick)\b/i;
+
+/** Local copy: the edge packet must not import abilityPoints. */
+function looksLikeSpendLine(input: string): boolean {
+  const t = (input ?? '').replace(/\s+/g, ' ').trim();
+  if (!t) return false;
+  if (/^stat:/i.test(t) || /^(?:label:)?\+\d+\s+[a-z]+$/i.test(t)) return true;
+  if (/\blet the system (?:choose|pick|decide|spend)\b/i.test(t)) return true;
+  const ability = /\b(?:constitution|strength|dexterity|intelligence|wisdom|charisma|con|str|dex|int|wis|cha)\b/i;
+  if (/\b(?:stat\s+points?|unspent)\b/i.test(t) && (SPEND_VERB.test(t) || ability.test(t))) return true;
+  return SPEND_VERB.test(t) && ability.test(t);
+}
+
+const SPEND_KEYS = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'] as const;
+
+/** After settle, a spend or a zero-point refusal is the writer's primary event. */
+function settledSpendWriterFact(prior: GameState | undefined, state: GameState, action: string): string | null {
+  if (state.engineMode !== 'litrpg' || !looksLikeSpendLine(action)) return null;
+  const before = prior?.character?.attributes;
+  const after = state.character?.attributes;
+  if (prior && before && after && spentStatPoints(state) > spentStatPoints(prior)) {
+    const bits = SPEND_KEYS
+      .filter((key) => (after[key] ?? 0) > (before[key] ?? 0))
+      .map((key) => `+${(after[key] ?? 0) - (before[key] ?? 0)} ${key} (${before[key]} → ${after[key]})`);
+    if (!bits.length) return null;
+    const left = unspentPointsWaiting(state);
+    const tail = left > 0
+      ? ` ${left} unspent stat point${left === 1 ? '' : 's'} remain${left === 1 ? 's' : ''}.`
+      : ' 0 unspent stat points remain.';
+    return `The player put free stat points into ${bits.join(', ')}.${tail}`;
+  }
+  if (unspentPointsWaiting(state) <= 0) return 'No unspent stat points remain.';
+  return null;
+}
+
+function readObservationFact(state: GameState, action: string, target?: string): string {
+  if (isLedgerReadAction(action)) return '';
+  const named = (target ?? '').trim() || action.replace(/^read\s+/i, '').trim();
+  const memory = (state.npcMemories ?? []).find((row) => row.npcName.toLowerCase() === named.toLowerCase()
+    || named.toLowerCase().includes(row.npcName.toLowerCase()));
+  const fact = (memory?.facts ?? [])
+    .map((line) => stripGeneratorTags(line).trim())
+    .find((line) => line && !isInternalMemoryNote(line));
+  if (fact) return fact;
+  return '';
 }
 
 function spentStatPoints(state: GameState): number {

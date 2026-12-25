@@ -1564,6 +1564,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
     hydratePlayFromLog({ persist: false });
       let liveCurrent = stateRef.current;
       let statSpendSettled = false;
+      let statSpendFact = '';
       const priorStateForGear: GameState = {
         ...liveCurrent,
         inventory: (liveCurrent.inventory ?? []).map((item) => ({ ...item })),
@@ -2057,6 +2058,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
           if (spent.settled) {
             liveCurrent = spent.state;
             statSpendSettled = true;
+            statSpendFact = spent.fact ?? '';
             pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...spent.receipts];
           }
         }
@@ -2067,7 +2069,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         if (line && !pendingArcStatusReceipts.includes(line)) pendingArcStatusReceipts.push(line);
       }
       // 28g — the engine's resolved result for this action is a required fact for the writer and the warden.
-      const engineFact = engineResultFact([
+      const engineFact = statSpendFact || engineResultFact([
         ...(systemsArc?.systemReceipts ?? []),
         ...(systemsArc?.fightFacts ? [systemsArc.fightFacts] : []),
         ...offerTurn.receipts,

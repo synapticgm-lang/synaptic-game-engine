@@ -135,7 +135,7 @@ describe('29z9j seed 72 — a short turn-back is the same scene', () => {
 });
 
 describe('29z9j seed 72 — the panel shows ledger lines', () => {
-  it('Check Status hands the writer the window read, not the sheet', () => {
+  it('Check Status hands the writer the window read and the full sheet', () => {
     const allParts = Object.fromEntries(SYSTEM_PART_IDS.map((p) => [p, true])) as Record<SystemPartId, boolean>;
     const s = base({
       character: { ...base().character!, name: 'Jax' },
@@ -143,7 +143,7 @@ describe('29z9j seed 72 — the panel shows ledger lines', () => {
     });
     const writer = formatWriterFacingEvent(buildCompletedEventPacket(s, 'Check Status'));
     expect(writer).toMatch(/WINDOW \(game chrome[^)]*\): (?:First read|Changed since the last read|Nothing changed)/);
-    expect(writer).not.toMatch(/Name: Jax; Level/);
+    expect(writer).toMatch(/SHEET:.*Level:/);
     expect(formatWriterFacingEvent(buildCompletedEventPacket(s, 'Look around'))).not.toContain('WINDOW (');
   });
 });

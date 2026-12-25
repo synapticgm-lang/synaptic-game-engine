@@ -322,7 +322,21 @@ export function ledgerReadChanges(state: GameState): string[] | null {
   return out;
 }
 
-/** The writer's fact for a ledger read: only the change, never the sheet. */
+/** Full structured sheet for an explicit System read: level, HP, MP, XP, stats, and skills. */
+export function ledgerReadSnapshot(state: GameState): string {
+  const sheet = buildLitrpgSystemWindow(state);
+  if (!sheet) return '';
+  const lines = [...sheet.lines];
+  if (!lines.some((line) => /^Skills:/i.test(line))) {
+    const named = (state.character?.namedSkills ?? [])
+      .map((row) => (row.level != null ? `${row.id} ${row.level}` : row.id))
+      .filter(Boolean);
+    lines.push(`Skills: ${named.length ? named.join(', ') : 'none recorded'}`);
+  }
+  return lines.join('; ');
+}
+
+/** The writer's change line for a ledger read. The full sheet is supplied beside it. */
 export function ledgerChangeFact(changes: string[] | null | undefined): string {
   if (!changes) return 'First read: the game shows the whole window; there is nothing earlier to compare.';
   return changes.length ? `Changed since the last read: ${changes.join('; ')}.` : 'Nothing changed since the last read.';
