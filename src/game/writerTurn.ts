@@ -3,7 +3,7 @@ import { renderRepairRequest, type GmRepairPayload } from './gmSideRequests';
 import { openingCastFacts } from './npcSheet';
 import type { GameState } from './types';
 import { searchFoundOf, type FactSheet } from './factSheet';
-import { givePcTheirQuote, stripUnauthorizedNpcSpeech, typedQuoteSpeaker, type PlayerIntent, type PresentSpeaker } from './intentParser';
+import { givePcTheirQuote, parsePlayerIntent, stripUnauthorizedNpcSpeech, typedQuoteSpeaker, type PlayerIntent, type PresentSpeaker } from './intentParser';
 import type { CompletedEventPacket, TokenUseRef } from './completedEventPacket';
 import {
   formatRefEnumForWriter,
@@ -18,6 +18,7 @@ import {
   proseErasesHostiles,
   proseReversesTravel,
   inventedPersonName,
+  groundedRoleForName,
   tokenUseMatchesClass,
   unboundFoundLootIds,
   verbFromActionId,
@@ -331,7 +332,7 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
     const name = (item.name ?? '').trim();
     if (name.length < 3) continue;
     const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (new RegExp(`\\bfriend\\s+${esc}\\b|\\b${esc}'s\\s+neighbor\\b`, 'i').test(text)) {
+    if (new RegExp(`\\bfriend\\s+${esc}\\b|\\b${esc}'s\\s+neighbor\\b|\\b${esc}(?:'s|’s)\\s+(?:palm|hand|hands|face|eyes|fingers|mouth)\\b`, 'i').test(text)) {
       out.push('Item lock: an inventory item cannot fill a person slot.');
     }
   }
@@ -377,6 +378,9 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   if (fleeTurnContradicted(check, text)) {
     out.push('Flee lock: a flee turn cannot narrate a weapon swing or the foe running off.');
   }
+  if (uiLabelInDialogue(text)) {
+    out.push('Label lock: a choice label cannot stand inside NPC dialogue.');
+  }
   if (proseInventsUngroundedCraft(check.state, check.playerInput, text) || prosePraisesUngroundedCraft(check.state, text)) {
     out.push('Inventory lock: do not invent a knife, hammer, or anvil Jax does not carry and this room does not hold.');
   }
@@ -408,8 +412,11 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   if (npcSpeaksPlayerLine(check.playerInput, text)) {
     out.push('Voice lock: an NPC cannot speak the player\'s own question or line.');
   }
-  if (brokenDialogueQuote(text)) {
+  if (brokenDialogueQuote(text) || playerQuestionOutsideQuotes(check.playerInput, text)) {
     out.push('Quote lock: speech cannot continue unquoted after the quote closes.');
+  }
+  if (talkQuestionUnanswered(check, text)) {
+    out.push('Talk lock: the addressed person must answer the question.');
   }
   if (locationEcho(check.state, text)) {
     out.push('Place name echo: a location name cannot repeat the words just before it.');
@@ -802,7 +809,10 @@ export async function runWriterTurnWithFightRetry(opts: {
       || p.startsWith('Read lock:')
       || p.startsWith('Voice lock:')
       || p.startsWith('Quote lock:')
-      || p.startsWith('Place name echo:');
+      || p.startsWith('Place name echo:')
+      || p.startsWith('Flee lock:')
+      || p.startsWith('Label lock:')
+      || p.startsWith('Place lock:');
   };
   const blocking: string[] = [];
   for (let i = 0; i < done.remaining.length; i++) {
@@ -833,7 +843,10 @@ export async function runWriterTurnWithFightRetry(opts: {
       || p.startsWith('Read lock:')
       || p.startsWith('Voice lock:')
       || p.startsWith('Quote lock:')
-      || p.startsWith('Place name echo:')) blocking.push(p);
+      || p.startsWith('Place name echo:')
+      || p.startsWith('Flee lock:')
+      || p.startsWith('Label lock:')
+      || p.startsWith('Place lock:')) blocking.push(p);
   }
   if (!blocking.length) return done;
   // T10RC2 — absence already on the fact: keep a usable empty-room beat for soft answer-family alone.
@@ -884,26 +897,39 @@ export async function runWriterTurnWithFightRetry(opts: {
     const weathered = done.remaining.some((p) => p.startsWith('Weather lock:'))
       ? recoverWeatherLockPage(done.prose, opts.check.state)
       : '';
-    if (weathered) return { ...done, prose: weathered, remaining: writerDraftProblems(weathered, opts.check), draftRetry: 'retried', fightDraft };
+    if (weathered) {
+      const sealedWeather = sealedHardTruthPage(weathered, opts.check) || hardTruthFallbackPage(opts.check);
+      return { ...done, prose: sealedWeather, remaining: writerDraftProblems(sealedWeather, opts.check), draftRetry: 'retried', fightDraft };
+    }
     if (done.remaining.some((p) => p.startsWith('Weather lock:'))) {
       const fromRaw = recoverWeatherLockPage(opts.firstRaw, opts.check.state);
-      if (fromRaw) return { ...done, prose: fromRaw, remaining: writerDraftProblems(fromRaw, opts.check), draftRetry: 'retried', fightDraft };
+      if (fromRaw) {
+        const sealedRaw = sealedHardTruthPage(fromRaw, opts.check) || hardTruthFallbackPage(opts.check);
+        return { ...done, prose: sealedRaw, remaining: writerDraftProblems(sealedRaw, opts.check), draftRetry: 'retried', fightDraft };
+      }
     }
     if (done.remaining.some((p) => p.startsWith('Silent refusal'))) {
       const quiet = recoverSilenceBesideQuotePage(done.prose);
       if (quiet && storySentences(quiet) >= 2) {
-        return { ...done, prose: quiet, remaining: writerDraftProblems(quiet, opts.check), draftRetry: 'retried', fightDraft };
+        const sealedQuiet = sealedHardTruthPage(quiet, opts.check) || hardTruthFallbackPage(opts.check);
+        return { ...done, prose: sealedQuiet, remaining: writerDraftProblems(sealedQuiet, opts.check), draftRetry: 'retried', fightDraft };
       }
     }
     const kept = recoverUsableWriterPage(done.prose, opts.check);
     if (kept) return { ...done, prose: kept, remaining: writerDraftProblems(kept, opts.check), draftRetry: 'retried', fightDraft };
-    return { ...done, draftRetry: 'retried', fightDraft };
+    const sealedMiss = sealedHardTruthPage(done.prose, opts.check);
+    if (sealedMiss) return { ...done, prose: sealedMiss, remaining: writerDraftProblems(sealedMiss, opts.check), draftRetry: 'retried', fightDraft };
+    return { ...done, prose: hardTruthFallbackPage(opts.check), remaining: writerDraftProblems(hardTruthFallbackPage(opts.check), opts.check), draftRetry: 'retried', fightDraft };
   }
   // The fact gate owns the page. A hard miss keeps the writer draft; the engine page
   // is used only when that gate leaves nothing, or the writer draft itself is empty.
   const rescued = recoverUsableWriterPage(done.prose || salvageUsableWriterDraft(opts.firstRaw, opts.packet), opts.check);
   if (rescued) {
     return { ...done, prose: rescued, remaining: writerDraftProblems(rescued, opts.check), draftRetry: 'retried', fightDraft };
+  }
+  const sealedHard = sealedHardTruthPage(done.prose || opts.firstRaw, opts.check);
+  if (sealedHard) {
+    return { ...done, prose: sealedHard, remaining: writerDraftProblems(sealedHard, opts.check), draftRetry: 'retried', fightDraft };
   }
   if (!done.prose.trim()) {
     // Brief 06 — empty miss; upstream drivers show honest Try again (no fight painter).
@@ -919,7 +945,8 @@ export async function runWriterTurnWithFightRetry(opts: {
       fightDraft,
     };
   }
-  return { ...done, draftRetry: 'retried', fightDraft };
+  const fallback = hardTruthFallbackPage(opts.check);
+  return { ...done, prose: fallback, remaining: writerDraftProblems(fallback, opts.check), draftRetry: 'retried', fightDraft };
 }
 /**
  * T10AK — after post-writer stages (clause normalize / warden / words-guard) can drop a spoken answer,
@@ -944,8 +971,16 @@ export function sealPostWriterProse(
     state,
     playerInput,
   );
+  const scrubbed = scrubOpeningTurnProse(state, answered);
+  const check: DraftCheck = {
+    state,
+    playerInput,
+    intent: parsePlayerIntent(playerInput, state),
+    engineFact: state.completedEvent?.engineResult ?? playerInput,
+    previousGm: '',
+  };
   return {
-    prose: scrubOpeningTurnProse(state, answered),
+    prose: sealedHardTruthPage(scrubbed, check) || hardTruthFallbackPage(check),
   };
 }
 const wordCount = (s: string) => (s.match(/[A-Za-z0-9][\w'’-]*/g) ?? []).length;
@@ -1070,8 +1105,115 @@ function recoverUsableWriterPage(prose: string, check: DraftCheck): string {
     return true;
   }).join(' ');
   next = stripLocationEcho(check.state, next);
+  next = sealedHardTruthPage(next, check);
   next = next.replace(/\s+/g, ' ').trim();
   return next.length >= 24 && /[A-Za-z]/.test(next) ? next : '';
+}
+
+const HARD_TRUTH = /^(?:Cast lock:|Mechanical lock:|Travel lock:|Flee lock:|Label lock:|Item lock:|Talk lock:|Read lock:|Fallen lock:|Quote lock:)/;
+
+function sealedHardTruthPage(prose: string, check: DraftCheck): string {
+  const sealed = sanitizeHardTruthProse(prose, check);
+  if (sealed && !writerDraftProblems(sealed, check).some((p) => HARD_TRUTH.test(p))) return sealed;
+  return '';
+}
+
+function hardTruthFallbackPage(check: DraftCheck): string {
+  const pc = (check.state.character?.name ?? 'Jax').trim() || 'Jax';
+  const here = (check.state.currentLocation ?? 'the room').trim() || 'the room';
+  if (isTalkTurn(check.playerInput, check.intent) || /^(?:talk to|ask)\b/i.test(check.playerInput ?? '')) {
+    return `${pc} waited. ${groundedTalkAnswer(check)}`;
+  }
+  if (/^read\b/i.test(check.playerInput ?? '')) {
+    return `${pc} watched closely. ${groundedReadTell(check)}`;
+  }
+  if (/\b(?:try to flee|flee|escape|fled)\b/i.test(check.playerInput ?? '') || /\b(?:fled|escaped)\b/i.test(check.engineFact ?? '')) {
+    return `${pc} broke away and got clear. The way ahead stayed open.`;
+  }
+  return `${pc} stayed at ${here}. The moment held without a new claim.`;
+}
+
+/** Final seal: a rejected draft is repaired here so the raw violation never reaches the player. */
+function sanitizeHardTruthProse(prose: string, check: DraftCheck): string {
+  let next = (prose ?? '').replace(/\s+/g, ' ').trim();
+  if (!next) return '';
+  const state = check.state;
+  const pc = (state.character?.name ?? 'Jax').trim() || 'Jax';
+  for (const item of state.inventory ?? []) {
+    const name = (item.name ?? '').trim();
+    if (name.length < 3) continue;
+    const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    next = next.replace(new RegExp(`\\b${esc}(?:'s|’s)\\s+(palm|hand|hands|face|eyes|fingers|mouth)\\b`, 'gi'), `${pc}'s $1`);
+  }
+  for (let i = 0; i < 4; i++) {
+    const invented = inventedPersonName(state, next);
+    if (!invented) break;
+    next = next.replace(new RegExp(`\\b${invented.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'), groundedRoleForName(invented));
+  }
+  next = next.replace(/["“]\s*(?:Talk to|Read|Ask)\s+[^"”]+["”]/gi, '"I heard you."');
+  next = splitProseSentences(next).filter((sentence) => !playerQuestionOutsideQuotes(check.playerInput, sentence)).join(' ');
+  next = splitProseSentences(next).filter((sentence) => {
+    if (proseBreaksMechanicalTruth(check.priorState, state, sentence)) return false;
+    if (proseReversesTravel(state, sentence)) return false;
+    if (defeatedFoeActsLiving(state, sentence)) return false;
+    if (fleeTurnContradicted(check, sentence)) return false;
+    return true;
+  }).join(' ');
+  next = stripPostMortemHit(state, next);
+  if (emptyTalkPromise(check, next) || talkQuestionUnanswered(check, next)) {
+    next = `${next} ${groundedTalkAnswer(check)}`.replace(/\s+/g, ' ').trim();
+  }
+  if (successfulReadWithoutTell(check, next)) {
+    next = `${next} ${groundedReadTell(check)}`.replace(/\s+/g, ' ').trim();
+  }
+  next = stripLocationEcho(state, next).replace(/\s+/g, ' ').trim();
+  return next.length >= 24 && /[A-Za-z]/.test(next) ? next : '';
+}
+
+function stripPostMortemHit(state: GameState, prose: string): string {
+  const kill = state.sceneFacts?.lastKill;
+  if (kill?.outcome !== 'victory' || kill.turn !== state.turn) return prose;
+  const esc = kill.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const toldDown = /\b(?:down|fell|collapsed|died|dead|did not get up|did not rise)\b/i.test(prose);
+  if (!toldDown) return prose;
+  return splitProseSentences(prose).filter((sentence) => !new RegExp(`\\b${esc}\\b[^.!?]*\\bhit\\b`, 'i').test(sentence)).join(' ');
+}
+
+function talkQuestionUnanswered(check: DraftCheck, prose: string): boolean {
+  if (!isTalkTurn(check.playerInput, check.intent) && !/^(?:talk to|ask)\b/i.test(check.playerInput ?? '')) return false;
+  const asked = /\?/.test(check.playerInput ?? '') || /\b(?:where|what|who|why|how)\b/i.test(check.playerInput ?? '');
+  if (!asked) return false;
+  return !/["“][^"”]{8,}["”]/.test(prose ?? '');
+}
+
+function groundedTalkAnswer(check: DraftCheck): string {
+  const named = (check.playerInput ?? '').match(/^(?:talk to|speak to|ask)\s+(?:the\s+)?(.+?)(?:\s+(?:where|what|who|why|how|about)\b|[?.!]|$)/i)?.[1]?.trim();
+  const here = named || (check.state.sceneFacts?.present ?? []).find(Boolean) || 'They';
+  const mem = (check.state.npcMemories ?? []).find((m) => m.npcName.toLowerCase() === here.toLowerCase());
+  const fact = (mem?.facts ?? (check.state.npcMemories ?? []).flatMap((m) => m.facts ?? [])).find((f) => f.trim().length > 8);
+  const line = fact ? fact.replace(/["“”]/g, '').slice(0, 140) : `The way through ${check.state.currentLocation} is still open.`;
+  return `${here} said, "${line}"`;
+}
+
+function playerQuestionOutsideQuotes(playerInput: string, prose: string): boolean {
+  const asked = (playerInput ?? '').replace(/\s+/g, ' ').trim();
+  if (!/\?/.test(asked)) return false;
+  const bare = asked.replace(/^(?:talk to|speak to|ask)\s+\S+(?:\s+\S+)?\s+/i, '').replace(/[?.!]+$/g, '').trim();
+  if (bare.length < 8) return false;
+  const outside = (prose ?? '').replace(/["“][^"”]*["”]/g, ' ');
+  return outside.toLowerCase().includes(bare.toLowerCase());
+}
+
+function groundedReadTell(check: DraftCheck): string {
+  const target = (check.playerInput ?? '').replace(/^read\s+/i, '').trim() || 'They';
+  const mem = (check.state.npcMemories ?? []).find((m) => m.npcName.toLowerCase() === target.toLowerCase());
+  const fact = (mem?.facts ?? []).find((f) => f.trim().length > 4);
+  if (fact) return `${target} showed a clear tell: ${fact.replace(/["“”]/g, '').slice(0, 120)}.`;
+  return `${target} kept one shoulder turned away, a plain tell that the talk was not finished.`;
+}
+
+function uiLabelInDialogue(prose: string): boolean {
+  return /["“]\s*(?:Talk to|Read|Ask)\s+[A-Z][^"”]*["”]/.test(prose ?? '');
 }
 
 function defeatedFoeActsLiving(state: GameState, prose: string): boolean {
@@ -1101,14 +1243,13 @@ function emptyTalkPromise(check: DraftCheck, prose: string): boolean {
   if (!isTalkTurn(check.playerInput, check.intent)) return false;
   const quotes = [...(prose ?? '').matchAll(/["“]([^"”]+)["”]/g)].map((m) => m[1] ?? '');
   if (!quotes.length) return true;
-  return quotes.every((q) => /^(?:here's what i can tell you|i will answer|i'll answer|ask,?|let me tell you what i saw|i'll tell you what i saw)\b/i.test(q.trim()) && !/[.!?].+\w/.test(q));
+  return quotes.every((q) => /^(?:here's what i can tell you|i will answer|i'll answer|i'll tell you|ask,?|let me tell you what i saw|i'll tell you what i saw|i'll tell you what i know)\b/i.test(q.trim()) && !/[.!?].+\w/.test(q));
 }
 
 function successfulReadWithoutTell(check: DraftCheck, prose: string): boolean {
   if (!/^read\b/i.test(check.playerInput ?? '')) return false;
   const outcome = (check.state.lastCheckResult?.outcome ?? '').toLowerCase();
-  if (outcome && outcome !== 'success' && !/succeed/i.test(check.engineFact ?? '')) return false;
-  if (!/succeed|success/i.test(`${outcome} ${check.engineFact ?? ''}`)) return false;
+  if (outcome !== 'success' && !/succeed|success/i.test(check.engineFact ?? '')) return false;
   return !/\b(?:scar|glance|tell|clue|notice|saw|favor|limp|ink|mud|hidden|truth)\b/i.test(prose ?? '');
 }
 
@@ -1151,7 +1292,8 @@ function fleeTurnContradicted(check: DraftCheck, prose: string): boolean {
     || /\b(?:fled|escaped)\b/i.test(check.engineFact ?? '');
   if (!fled) return false;
   const text = prose ?? '';
-  if (/\b(?:swung|struck|slashed|stabbed)\b/i.test(text)) return true;
+  if (/\b(?:swung|struck|slashed|stabbed|lunged)\b/i.test(text)) return true;
+  if (/\bturned and ran\b/i.test(text)) return true;
   return /\b(?:ran off|stumbled back)\b/i.test(text) && !/\b(?:broke away|got away|fled|escaped)\b/i.test(text);
 }
 
@@ -1205,7 +1347,16 @@ export async function recoverPostGatePage(opts: {
   const intent = { kind: 'other' } as DraftCheck['intent'];
   const talk = isTalkTurn(opts.playerInput, intent) || /^(?:talk to|ask)\b/i.test(opts.playerInput.trim());
   const quoted = /["“][^"”]{2,}["”]/.test(prose);
-  if (storySentences(prose) >= 2 && (!talk || quoted)) return prose;
+  if (storySentences(prose) >= 2 && (!talk || quoted)) {
+    const check: DraftCheck = {
+      state: opts.state,
+      playerInput: opts.playerInput,
+      intent: parsePlayerIntent(opts.playerInput, opts.state),
+      engineFact: opts.state.completedEvent?.engineResult ?? opts.playerInput,
+      previousGm: '',
+    };
+    return sealedHardTruthPage(prose, check) || hardTruthFallbackPage(check);
+  }
   let raw = '';
   try {
     raw = await opts.rewrite(talk && !quoted
@@ -1215,8 +1366,15 @@ export async function recoverPostGatePage(opts: {
   const next = (raw ?? '').replace(/\s+/g, ' ').trim();
   // A rewrite callback must hand back painted prose. Raw token JSON is not a page.
   if (!next || next.startsWith('{') || /"lines"\s*:/.test(next)) return prose;
-  if (storySentences(next) >= 2 && (!talk || /["“][^"”]{2,}["”]/.test(next))) return next;
-  return prose;
+  const check: DraftCheck = {
+    state: opts.state,
+    playerInput: opts.playerInput,
+    intent: parsePlayerIntent(opts.playerInput, opts.state),
+    engineFact: opts.state.completedEvent?.engineResult ?? opts.playerInput,
+    previousGm: '',
+  };
+  if (storySentences(next) >= 2 && (!talk || /["“][^"”]{2,}["”]/.test(next))) return sealedHardTruthPage(next, check) || hardTruthFallbackPage(check);
+  return sealedHardTruthPage(prose, check) || hardTruthFallbackPage(check);
 }
 /** "thugs" → "thug", "thieves" → "thief", "witches" → "witch": one member of a group held here. */
 function oneOfGroup(plural: string): string | null {
@@ -1702,7 +1860,8 @@ async function runWriterTurnFightOnly(opts: {
   const withFacts = <T extends WriterTurnResult>(turn: T): T => {
     const fight = terminalFightOutcome(state.completedEvent?.engineResult);
     if (!fight) return turn;
-    const prose = withMissingFightFacts(state, turn.prose, fightPov);
+    const told = withMissingFightFacts(state, turn.prose, fightPov);
+    const prose = sealedHardTruthPage(told, opts.check) || hardTruthFallbackPage(opts.check);
     const combatLog = terminalOutcomeSentence(fight, fightPov);
     return {
       ...turn,

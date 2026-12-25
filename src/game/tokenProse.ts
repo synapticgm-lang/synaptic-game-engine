@@ -1177,6 +1177,9 @@ export function itemUsedAsPerson(text: string, handed: string): boolean {
   if (/\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){1,4}'s\s+neighbor\b/.test(body) && /\b(?:sword|blade|tunic|draught|axe|bow|shield|staff)\b/i.test(body)) {
     return true;
   }
+  if (/\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){1,4}(?:'s|’s)\s+(?:palm|hand|hands|face|eyes|fingers|mouth)\b/.test(body) && /\b(?:sword|blade|tunic|draught|axe|bow|shield|staff|iron)\b/i.test(body)) {
+    return true;
+  }
   void handed;
   return false;
 }

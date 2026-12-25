@@ -202,6 +202,10 @@ export interface CompletedEventPacket {
   crowdConstraint?: string;
   /** Hard mechanical truth for this turn: craft, drink, and stat spend that did or did not happen. */
   mechanicalConstraint?: string;
+  /** True only when the bag gained an item this turn. */
+  itemsAdded?: boolean;
+  /** True only when a stat allocation rose this turn. */
+  statPointSpent?: boolean;
   /** Travel this turn, from the place left to the place reached. */
   travelConstraint?: string;
   /** 29z8 — who/want/where… asked this turn, and how often the player has asked it (1 = first). */
@@ -1772,6 +1776,8 @@ export function buildCompletedEventPacket(
     ...(ungroundedCraftConstraint(state, action) ? { groundingConstraint: ungroundedCraftConstraint(state, action) } : {}),
     ...(emptySceneCrowdConstraint(state, action) ? { crowdConstraint: emptySceneCrowdConstraint(state, action) } : {}),
     mechanicalConstraint: mechanicalTruthConstraint(extras?.priorState, state, action),
+    itemsAdded: inventoryGained(extras?.priorState, state),
+    statPointSpent: !!extras?.priorState && spentStatPoints(state) > spentStatPoints(extras.priorState),
     ...(travelDirectionConstraint(state) ? { travelConstraint: travelDirectionConstraint(state) } : {}),
     talkTopic: hallTalkTopic(action) ?? undefined,
     talkAsked: hallTalkTopic(action) ? countSameHallTopicRepeats(state, playerInput) : undefined,
@@ -2434,7 +2440,8 @@ export function mechanicalTruthConstraint(prior: GameState | undefined, state: G
 export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: GameState, prose: string): boolean {
   const text = prose ?? '';
   const held = inventoryNames(state);
-  if (/\b(?:forged|forge|nail|horseshoe|clean nail|piece of work|serviceable blade|fine work)\b/i.test(text) && !inventoryGained(prior, state) && !/\b(?:nail|horseshoe|blade|knife)\b/i.test(held)) {
+  const gained = prior ? inventoryGained(prior, state) : !!state.completedEvent?.itemsAdded;
+  if (/\b(?:forged|forge|nail|horseshoe|clean nail|piece of work|serviceable blade|fine work|worked it into|hammer it|vouch for that steel|got the touch)\b/i.test(text) && !gained && !/\b(?:nail|horseshoe|blade|knife)\b/i.test(held)) {
     return true;
   }
   const draughtBefore = prior ? inventoryQty(prior, 'Minor Healing Draught') : inventoryQty(state, 'Minor Healing Draught');
@@ -2442,27 +2449,41 @@ export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: 
   if (/\b(?:drank|drunk|drink)\b/i.test(text) && /\b(?:vial|draught|potion)\b/i.test(text) && draughtNow >= draughtBefore && draughtNow > 0) {
     return true;
   }
-  const spent = !!prior && spentStatPoints(state) > spentStatPoints(prior);
-  if (!spent && /\b(?:committed it to Constitution|spent a (?:stat )?point|point was waiting)\b/i.test(text)) {
+  const spent = prior ? spentStatPoints(state) > spentStatPoints(prior) : !!state.completedEvent?.statPointSpent;
+  if (!spent && /\b(?:committed it to Constitution|pushed them into Constitution|spent a (?:stat )?point|point was waiting|HP total ticked up)\b/i.test(text)) {
+    return true;
+  }
+  if (prior && (state.character?.hp ?? 0) <= (prior.character?.hp ?? 0) && /\bHP total ticked up\b/i.test(text)) {
     return true;
   }
   return false;
 }
 
-export function travelDirectionConstraint(state: GameState): string {
+function travelEnds(state: GameState): { from: string; here: string; moved: boolean } {
   const here = (state.currentLocation ?? '').trim();
-  const from = (state.circling?.prevPlace ?? '').trim();
+  const from = (state.previousLocationSheet?.name ?? state.circling?.prevPlace ?? '').trim();
   const moved = state.circling?.movedTurn != null && state.circling.movedTurn === state.turn;
-  if (!moved || !here || !from || from.toLowerCase() === here.toLowerCase()) return '';
-  return `TRAVEL: from ${from} to ${here}. Narrate arrival at ${here}. Never write that they left ${here} or walked out of ${here}.`;
+  return { from, here, moved };
+}
+
+export function travelDirectionConstraint(state: GameState): string {
+  const { from, here, moved } = travelEnds(state);
+  if (!here) return '';
+  if (!moved) return `TRAVEL: still at ${here}. Do not narrate leaving, walking away, or walking out of ${here}.`;
+  if (!from || from.toLowerCase() === here.toLowerCase()) return '';
+  return `TRAVEL: from ${from} to ${here}. Narrate arrival at ${here}. Never write that they left ${here}, walked out of ${here}, or walked away from ${here}.`;
 }
 
 export function proseReversesTravel(state: GameState, prose: string): boolean {
-  const here = (state.currentLocation ?? '').trim();
-  const moved = state.circling?.movedTurn != null && state.circling.movedTurn === state.turn;
-  if (!here || !moved) return false;
-  const esc = here.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`\\b(?:left|walked out of|stepped out of)\\s+${esc}\\b`, 'i').test(prose ?? '');
+  const { from, here, moved } = travelEnds(state);
+  if (!here) return false;
+  const text = prose ?? '';
+  const esc = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const departs = (place: string) => !!place && new RegExp(`\\b(?:left|walked out of|stepped out of|walked away from|out of)\\s+(?:the\\s+)?(?:busy\\s+)?${esc(place)}\\b`, 'i').test(text);
+  if (departs(here)) return true;
+  if (!moved && departs(from)) return true;
+  if (moved && from && new RegExp(`\\b(?:arrived at|walked into|entered)\\s+${esc(from)}\\b`, 'i').test(text)) return true;
+  return false;
 }
 
 export function proseErasesHostiles(state: GameState, prose: string): boolean {
@@ -2490,11 +2511,21 @@ export function inventedPersonName(state: GameState, prose: string): string {
     const at = (prose ?? '').indexOf(name);
     if (at >= 0 && (prose ?? '').charAt(at + name.length) === '-') continue;
     const low = name.toLowerCase();
-    if (allow.some((a) => a === low || a.includes(low) || low.includes(a))) continue;
+    if (allow.some((a) => a === low || a.endsWith(` ${low}`) || low.endsWith(` ${a}`))) continue;
     if (/^(?:Floor|Spire|Greyhollow|Ranking|Climber|Ash|High|Shadow)\b/.test(name)) continue;
+    if (/\b(?:Farm|Gate|Plaza|Inn|Hall|Camp|Road|Streets?|Antechamber|Board|Church|Keep|Market|Yard|Bridge|Tower|Mill|Shop|Table|Lane|Path|Woods?|Cave|Crypt)\b/.test(name)) continue;
+    const before = (prose ?? '').slice(Math.max(0, at - 16), at);
+    if (/\b(?:at|in|to|from|toward|towards|near|into|onto|across)\s+$/i.test(before)) continue;
     return name;
   }
   return '';
+}
+
+/** Replace an ungrounded full name with a role already implied by the name, never a new person. */
+export function groundedRoleForName(name: string): string {
+  if (/\belder\b/i.test(name)) return 'the elder';
+  if (/\b(?:frost|bandit|raider|thug|rider)\b/i.test(name)) return 'the bandit leader';
+  return 'the other figure';
 }
 
 /** Prose that invents a crowd, shouting, or two arguing voices on an empty scene. */
@@ -2533,7 +2564,7 @@ function hasChoiceListLeak(text: string): boolean {
   );
 }
 function prematureLoot(prose: string, packet: CompletedEventPacket): boolean {
-  if (packet.loot.length > 0 || packet.outcome === 'looted') return false;
+  if ((packet.loot ?? []).length > 0 || packet.outcome === 'looted') return false;
   if (packet.justKilled || packet.outcome === 'killed') return false;
   if (!packet.combatLive && packet.outcome !== 'hit' && packet.outcome !== 'bloodied' && packet.outcome !== 'spawned') {
     return false;

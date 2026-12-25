@@ -232,7 +232,9 @@ export function withMissingFightFacts(state: GameState, prose: string, pov: Figh
   const fight = terminalFightOutcome(fact);
   const out = fightFactsLeftOut(state, prose);
   const before = fight && out.forced ? forcedAttemptSentence(fight, pov) : '';
-  const after = out.hit ? foeHitSentence(fact, pov) : '';
+  // A victory page that already has the foe down must not grow a hit after the body.
+  const toldDown = fight?.outcome === 'victory' && /\b(?:down|fell|collapsed|died|dead|did not get up|did not rise)\b/i.test(prose);
+  const after = out.hit && !toldDown ? foeHitSentence(fact, pov) : '';
   return [before, prose.trim(), after].filter(Boolean).join(' ');
 }
 
