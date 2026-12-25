@@ -131,7 +131,11 @@ function craftItem(state: GameState, r: CraftRecipe): DowntimeResult {
   const id = `tt-craft-${state.turn ?? 0}-${slug}`;
   const made = makeItem(r, id);
   const clock = advanceClock({ ...state, gold, purse: { coins: paid, gold }, inventory: inv }, 24 * r.days);
-  const next: GameState = { ...clock.state, inventory: addItem(clock.state.inventory ?? [], made) };
+  const next: GameState = {
+    ...clock.state,
+    inventory: addItem(clock.state.inventory ?? [], made),
+    craftAttempt: { turn: state.turn ?? 0, succeeded: true, source: 'craft', itemName: made.name },
+  };
   const days = r.days === 1 ? '1 day' : `${r.days} days`;
   const toolNote = r.requireArcana ? `Arcana, ${tool}` : tool;
   return {

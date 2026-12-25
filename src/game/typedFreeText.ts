@@ -38,7 +38,7 @@ import { clauseNamesHeirloom, transferHeirloom } from './heirlooms';
 import { engageAddressedInHereSpot } from './hereSpot';
 import { isLedgerReadAction, resolveItemIdFromState } from './completedEventPacket';
 import { ledgerChangeFact, ledgerReadChanges, ledgerSheetLine } from './litrpgSystemWindow';
-import { settleStatPoints, statSpendFromInput } from './rules/abilityPoints';
+import { statSpendFromInput } from './rules/abilityPoints';
 import { buildClauseWriterFact } from './writerCueLines';
 import { searchFoundOf } from './factSheet';
 import { proseSaysEmpty } from './chipRules';
@@ -555,31 +555,7 @@ export function resolveTypedFreeText(state: GameState, input: string): TypedFree
   // on the packet's chrome line (ledgerChanges). ENGINE RESULT carries none of it: a repair handed the
   // readout as its engine fact pasted the receipt into prose.
   // Pass 16 — a compound panel line that spends a waiting point must settle before a read-only readout.
-  if (statSpendFromInput(live, raw)) {
-    const spent = settleStatPoints(live, raw);
-    if (spent.settled) {
-      live = spent.state;
-      const hp = live.character?.hp ?? 0;
-      const maxHp = live.character?.maxHp ?? hp;
-      const fact = `${spent.fact ?? spent.receipts[0] ?? 'Stat points spent.'} HP ${hp} / ${maxHp}.`;
-      return {
-        receipts: spent.receipts.length ? spent.receipts : [`Stats: ${fact}`],
-        facts: [fact],
-        engineResult: fact,
-        intentRead,
-        stepResults: [{
-          tried: raw.slice(0, 80),
-          done: true,
-          reason: 'stat spend',
-          engineResult: fact,
-          economySlot: 'action',
-        }],
-        lastAddressee,
-        economyUsed: economy,
-        state: live,
-      };
-    }
-  }
+  // Stat spends settle once in resolveTurn, before the writer packet.
   if (isLedgerReadAction(raw) && ledgerSheetLine(live) && !statSpendFromInput(live, raw)) {
     const changes = ledgerReadChanges(live);
     const fact = ledgerChangeFact(changes);

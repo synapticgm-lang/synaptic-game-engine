@@ -186,7 +186,8 @@ describe('4 — talk, read, labels, and travel stay grounded', () => {
     const read = 'Faye Hart stood by the bar and said nothing new. The room stayed ordinary.';
     expect(writerDraftProblems(read, draftCheck({ ...state, lastCheckResult: { label: 'Insight', d20s: [16], kept: 16, advState: 'normal', mods: [], total: 16, dc: 10, outcome: 'success' } }, 'Read Faye Hart', 'Insight succeeded.')).join(' ')).toMatch(/read|tell|insight/i);
     const sealedRead = sealPostWriterProse({ ...state, lastCheckResult: { label: 'Insight', d20s: [16], kept: 16, advState: 'normal', mods: [], total: 16, dc: 10, outcome: 'success' } }, read, 'Read Faye Hart').prose;
-    expect(sealedRead).toMatch(/tell|Lowgate/i);
+    expect(sealedRead).toMatch(/Faye Hart|read/i);
+    expect(sealedRead).not.toMatch(/showed a clear tell/i);
 
     const stayed = {
       ...baseState('litrpg', 'soak100l-travel'),

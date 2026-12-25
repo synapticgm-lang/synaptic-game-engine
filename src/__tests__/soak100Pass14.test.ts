@@ -113,8 +113,9 @@ describe('2 — Talk fallbacks never clobber a real turn or pick the wrong NPC',
     const wrong = 'Lisle Tew said, "The chapel keeps its side door shut." The hall stayed quiet.';
     expect(isTalkTurn(asked, parsePlayerIntent(asked, state))).toBe(true);
     const sealedAsk = sealPostWriterProse(state, 'The hall stayed quiet.', asked).prose;
-    expect(sealedAsk).toMatch(/Kellan Hart said/i);
+    expect(sealedAsk).toMatch(/Kellan Hart/i);
     expect(sealedAsk).not.toMatch(/Lisle Tew said/i);
+    expect(sealedAsk).not.toMatch(/I am still here at/i);
     expect(sealedAsk).not.toMatch(CANNED);
 
     const promise = 'Kellan Hart said, "Here\'s what I can tell you," and looked away. The hall stayed quiet.';
@@ -148,8 +149,8 @@ describe('3 — Read tells strip generator tags', () => {
     const leak = 'Baroness Mirelle showed a clear tell: Flavour seed (Datasworn): Cowardly. The inn stayed quiet.';
     expect(writerDraftProblems(leak, draftCheck(state, 'Read Baroness Mirelle', 'Insight succeeded.')).join(' ')).toMatch(/memory|Flavour|Datasworn|tell/i);
     const sealed = sealPostWriterProse(state, leak, 'Read Baroness Mirelle').prose;
-    expect(sealed).not.toMatch(/Flavour seed|Datasworn|Bible roster/i);
-    expect(sealed).toMatch(/tell|cowardly|shoulder/i);
+    expect(sealed).not.toMatch(/Flavour seed|Datasworn|Bible roster|showed a clear tell/i);
+    expect(sealed).toMatch(/Baroness Mirelle|read/i);
   });
 });
 

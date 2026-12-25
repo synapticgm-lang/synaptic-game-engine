@@ -90,7 +90,7 @@ import { placeScale } from './placeAuthority';
 import { peopleHere } from './chipLegality';
 import { applyRestHeal } from './recoveryRules';
 import { settleClassChoice } from './rules/characterClass';
-import { settleStatPoints, statSpendFromInput } from './rules/abilityPoints';
+import { statSpendFromInput } from './rules/abilityPoints';
 import { settleSkillUse } from './rules/skillGrowth';
 import { settleRewardBox, settleTitleChoice } from './rules/achievements';
 import { settleCompanions } from './rules/companions';
@@ -832,13 +832,7 @@ export function runArcDirectorBeforeGm(
     systemReceipts.push(...cls.receipts);
     if (cls.fact) mandates.push(`ENGINE RESULT (required fact — state it plainly): ${cls.fact}`);
     downtimeSettled = cls.settled;
-    if (!downtimeSettled) {
-      const stats = settleStatPoints(working, playerInput);
-      working = stats.state;
-      systemReceipts.push(...stats.receipts);
-      if (stats.fact) mandates.push(`ENGINE RESULT (required fact — state it plainly): ${stats.fact}`);
-      downtimeSettled = stats.settled;
-    }
+    // Stat spends settle once in resolveTurn, before the writer packet.
     // LitRPG titles and reward boxes: switching the worn title, opening a box. Neither is talk to anyone.
     for (const settle of [settleTitleChoice, settleRewardBox]) {
       if (downtimeSettled) break;

@@ -19,6 +19,7 @@ import {
   proseReversesTravel,
   inventedPersonName,
   scrubInventedPersonNames,
+  polishStoryJoins,
   isInternalMemoryNote,
   stripGeneratorTags,
   travelEnds,
@@ -1019,21 +1020,11 @@ export function sealPostWriterProse(
   prose: string,
   playerInput: string,
 ): { prose: string; spoken?: SpokenAnswer } {
-  // Brief 06: do not append canned speech after the typed beat.
-  // T10RC8 — after every append/repair/warden seal: drop unseated speaker attribution.
-  // OPEN7B — strip act-echo openings on the sealed page too.
-  // OPEN8 — crowd/role Talk answer seal on the sealed page.
-  const seated = dropUnseatedSpeakerLines(state, stripLocationEcho(state, dropLowercaseFragments(dropTruncatedSentences(cleanPlaceEchoes(cleanDanglingConnectorFragment(dedupeAdjacentSentenceEcho(collapseDoubledSurname(stripStrayAtWords(stripAliasTags(repairMissingSpaceAfterStop(prose)))))))))));
-  const answered = ensureCrowdOrRoleTalkAnswered(
-    dropInventedPcSpeechOnNonTalk(
-      dropPlayerActEchoOpening(seated, playerInput),
-      playerInput,
-      state.character?.name,
-    ),
-    state,
-    playerInput,
-  );
-  const scrubbed = scrubOpeningTurnProse(state, answered);
+  return { prose: finalizeWriterPage(state, prose, playerInput) };
+}
+
+/** One final page gate. Running it twice returns the same page. */
+export function finalizeWriterPage(state: GameState, prose: string, playerInput: string): string {
   const check: DraftCheck = {
     state,
     playerInput,
@@ -1041,11 +1032,147 @@ export function sealPostWriterProse(
     engineFact: state.completedEvent?.engineResult ?? playerInput,
     previousGm: '',
   };
-  // A usable HTTP 200 draft stays the repair source when cleaners peel it under a story body.
-  const source = usableHttpDraft(scrubbed) ? scrubbed : (usableHttpDraft(prose) ? prose : scrubbed);
-  return {
-    prose: scrubInventedPersonNames(state, keepRepairedPage(check, source)),
-  };
+  let next = tidyWriterPage(state, prose);
+  next = splitProseSentences(next).filter((sentence) => !hardTruthSentence(check, sentence) && !npcRepeatsPlayerQuestion(check, sentence)).join(' ');
+  next = splitProseSentences(next).filter((sentence) => !cannedEngineLine(sentence) && !quotedStageDirection(sentence) && !playerQuestionOutsideQuotes(playerInput, sentence) && !bareReadSpeech(playerInput, sentence)).join(' ');
+  next = scrubInventedPersonNames(state, next);
+  next = withGroundedActionOutcome(check, next);
+  next = tidyWriterPage(state, next);
+  if (!next.trim()) next = withGroundedActionOutcome(check, '');
+  return tidyWriterPage(state, next);
+}
+
+function tidyWriterPage(state: GameState, prose: string): string {
+  let next = (prose ?? '').replace(/\s+/g, ' ').trim();
+  const pc = (state.character?.name ?? 'Jax').trim() || 'Jax';
+  for (const item of state.inventory ?? []) {
+    const name = (item.name ?? '').trim();
+    if (name.length < 3) continue;
+    const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    next = next.replace(new RegExp(`\\b${esc}(?:'s|’s)\\s+(palm|hand|hands|face|eyes|fingers|mouth)\\b`, 'gi'), `${pc}'s $1`);
+  }
+  next = repairMissingSpaceAfterStop(next);
+  next = stripAliasTags(next);
+  next = stripStrayAtWords(next);
+  next = collapseDoubledSurname(next);
+  next = dedupeAdjacentSentenceEcho(next);
+  next = cleanDanglingConnectorFragment(next);
+  next = cleanPlaceEchoes(next);
+  next = dropTruncatedSentences(next);
+  next = dropLowercaseFragments(next);
+  next = stripLocationEcho(state, next);
+  next = dropUnseatedSpeakerLines(state, next);
+  next = polishStoryJoins(state, next);
+  next = next.replace(/([.!?])(['"”’])\.\s+/g, '$1$2 ');
+  next = next.replace(/([”"])\s*,\s*([“"])/g, '$1 $2');
+  return next.replace(/\s+/g, ' ').trim();
+}
+
+function npcRepeatsPlayerQuestion(check: DraftCheck, sentence: string): boolean {
+  const asked = (check.playerInput ?? '').replace(/^(?:talk to|speak to|ask)\s+/i, '');
+  const name = shortAddressee(check, check.playerInput ?? '');
+  const question = asked.replace(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*`, 'i'), '').replace(/[?.!]+$/g, '').trim();
+  if (question.length < 8) return false;
+  return (sentence ?? '').toLowerCase().includes(question.toLowerCase());
+}
+
+function bareReadSpeech(playerInput: string, sentence: string): boolean {
+  if (!/^read\b/i.test(playerInput ?? '')) return false;
+  const text = (sentence ?? '').trim();
+  if (/["“]/.test(text) || /\b(?:said|asked|answered)\b/i.test(text)) return false;
+  return /^(?:My name isn't|What are you looking for|What is it you want)\b/i.test(text);
+}
+
+function quotedStageDirection(sentence: string): boolean {
+  return /\bsaid,\s*["“](?:a pause before answering|paused before answering)["”]/i.test(sentence ?? '');
+}
+
+function cannedEngineLine(sentence: string): boolean {
+  return /\bI am still here at\b/i.test(sentence)
+    || /\bheld the rest of the moment\b/i.test(sentence)
+    || /\bimmediate surroundings stayed as it was\b/i.test(sentence)
+    || /\bshowed a clear tell:/i.test(sentence);
+}
+
+function withGroundedActionOutcome(check: DraftCheck, prose: string): string {
+  const outcome = groundedActionOutcome(check);
+  if (!outcome) return prose;
+  const text = (prose ?? '').replace(/\s+/g, ' ').trim();
+  if (text.includes(outcome) || actionOutcomeAlreadyOnPage(check, text)) return text;
+  return `${text} ${outcome}`.replace(/\s+/g, ' ').trim();
+}
+
+function actionOutcomeAlreadyOnPage(check: DraftCheck, prose: string): boolean {
+  const act = (check.playerInput ?? '').replace(/\s+/g, ' ').trim();
+  if (/^(?:talk to|speak to|ask|call out)\b/i.test(act)) {
+    const named = addressedNpcName(act);
+    return !!named && new RegExp(`\\b${named.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(prose)
+      && /\b(?:spoke|asked|called|answered|said)\b/i.test(prose);
+  }
+  if (/^(?:forge|craft)\b/i.test(act)) return /\b(?:forge|horseshoe|anvil|hammer|could not|did not forge|no forge|was forged)\b/i.test(prose);
+  if (/^(?:take|loot|pick up)\b/i.test(act) && !/^take stock\b/i.test(act)) return /\b(?:took|picked up|nothing|did not find|was not there|no )\b/i.test(prose);
+  if (/^take stock\b/i.test(act)) return /\b(?:HP|carried|bag)\b/i.test(prose);
+  if (/^(?:check|inspect|study)\b/i.test(act) && !/\b(?:system panel|level|status)\b/i.test(act)) {
+    return /\b(?:door|barred|shut|open|latch|found|saw|stayed as it was)\b/i.test(prose);
+  }
+  if (/^read\b/i.test(act)) return /\bread\b/i.test(prose);
+  if (/\b(?:system panel|check status|my level)\b/i.test(act) && !/\b(?:put|spend|assign|allocate)\b/i.test(act)) {
+    return /\bLevel\s+\d+\b/i.test(prose) && /\bHP\b/i.test(prose);
+  }
+  return false;
+}
+
+function shortAddressee(check: DraftCheck, act: string): string {
+  const named = addressedNpcName(act);
+  const seated = seatedSpeaker(check.state, named);
+  if (seated) return seated;
+  return named.match(/^[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){0,2}/)?.[0] || 'the person here';
+}
+
+function groundedActionOutcome(check: DraftCheck): string {
+  const act = (check.playerInput ?? '').replace(/\s+/g, ' ').trim();
+  const pc = (check.state.character?.name ?? 'Jax').trim() || 'Jax';
+  if (/^(?:talk to|speak to|ask)\b/i.test(act)) {
+    const named = shortAddressee(check, act);
+    return `${pc} spoke to ${named}.`;
+  }
+  if (/^call out\b/i.test(act)) {
+    const named = shortAddressee(check, act);
+    return `${pc} called out to ${named}.`;
+  }
+  if (/^(?:forge|craft)\b/i.test(act)) {
+    const made = check.state.craftAttempt?.succeeded && check.state.craftAttempt.source === 'craft';
+    return made ? `${check.state.craftAttempt?.itemName ?? 'The piece'} was forged.` : 'No horseshoe was forged.';
+  }
+  if (/^(?:take|loot|pick up)\b/i.test(act) && !/^take stock\b/i.test(act)) {
+    const item = act.replace(/^(?:take|loot|pick up)\s+(?:the\s+)?/i, '').trim() || 'item';
+    const held = (check.state.inventory ?? []).some((row) => (row.name ?? '').toLowerCase().includes(item.toLowerCase()));
+    return held ? `The ${item} was already in hand.` : `No ${item} was there to take.`;
+  }
+  if (/^take stock\b/i.test(act)) {
+    const hp = check.state.character?.hp ?? 0;
+    const maxHp = check.state.character?.maxHp ?? hp;
+    const bag = (check.state.inventory ?? []).map((row) => row.name).filter(Boolean).slice(0, 3).join(', ') || 'nothing carried';
+    return `HP ${hp} / ${maxHp}; carried ${bag}.`;
+  }
+  if (/^(?:check|inspect|study)\b/i.test(act) && !/\b(?:system panel|level|status)\b/i.test(act)) {
+    const noun = act.replace(/^(?:check|inspect|study)\s+(?:the\s+)?/i, '').trim() || 'place';
+    return `The ${noun} stayed as it was.`;
+  }
+  if (/^read\b/i.test(act)) {
+    const named = act.replace(/^read\s+/i, '').trim() || 'the person here';
+    const ok = (check.state.lastCheckResult?.outcome ?? '').toLowerCase() === 'success';
+    return ok ? `${pc} read ${named} and caught one clear observation.` : `${pc} read ${named} and caught nothing new.`;
+  }
+  if (/\b(?:system panel|check status|my level)\b/i.test(act) && !/\b(?:put|spend|assign|allocate)\b/i.test(act)) {
+    const level = check.state.character?.level ?? 1;
+    const hp = check.state.character?.hp ?? 0;
+    const maxHp = check.state.character?.maxHp ?? hp;
+    const prev = check.state.lastExplicitSystemRead;
+    const delta = prev && prev.hp !== hp ? ` HP ${prev.hp} → ${hp}.` : '';
+    return `Level ${level}. HP ${hp} / ${maxHp}.${delta}`;
+  }
+  return '';
 }
 const wordCount = (s: string) => (s.match(/[A-Za-z0-9][\w'’-]*/g) ?? []).length;
 /** Drop trailing sentences until the beat fits the word cap (spoken / dest / first two stay). */
@@ -1208,18 +1335,7 @@ function usableHttpDraft(prose: string): boolean {
 }
 
 function keepRepairedPage(check: DraftCheck, prose: string): string {
-  const sealed = sealedHardTruthPage(prose, check);
-  if (sealed) return scrubInventedPersonNames(check.state, sealed);
-  const repaired = sanitizeHardTruthProse(prose, check);
-  if (repaired) return scrubInventedPersonNames(check.state, repaired);
-  if (!(prose ?? '').trim()) {
-    const arrival = travelArrivalPage(check.state);
-    if (arrival && !writerDraftProblems(arrival, check).some((p) => HARD_TRUTH.test(p))) return arrival;
-  }
-  // A usable HTTP 200 draft is repaired and kept. It never collapses to an empty retry page.
-  const kept = keepUsableHttpDraft(check, prose);
-  if (kept) return kept;
-  return '';
+  return finalizeWriterPage(check.state, prose, check.playerInput);
 }
 
 function hardTruthSentence(check: DraftCheck, sentence: string): boolean {
@@ -1247,23 +1363,12 @@ function padKeptPage(check: DraftCheck, prose: string): string {
 }
 
 function keepUsableHttpDraft(check: DraftCheck, prose: string): string {
-  const raw = (prose ?? '').replace(/\s+/g, ' ').trim();
-  if (!raw || !/[A-Za-z]/.test(raw)) return '';
-  let next = stripDanglingSaid(scrubInventedPersonNames(check.state, raw));
-  next = splitProseSentences(next).filter((sentence) => !hardTruthSentence(check, sentence)).join(' ');
-  next = next.replace(/\s+/g, ' ').trim();
-  if (usableHttpDraft(next)) return next;
-  if (next.length >= 8 && /[A-Za-z]/.test(next)) {
-    const padded = padKeptPage(check, next);
-    if (padded && !splitProseSentences(padded).some((sentence) => hardTruthSentence(check, sentence))) return padded;
-  }
-  // A usable HTTP 200 draft stays a page. Never restore a sentence the hard-truth filter dropped.
-  if (!usableHttpDraft(raw) && raw.length < 12) return '';
-  return padKeptPage(check, '');
+  return finalizeWriterPage(check.state, prose, check.playerInput);
 }
 
 /** Final seal: a rejected draft is repaired here so the raw violation never reaches the player. */
 function sanitizeHardTruthProse(prose: string, check: DraftCheck): string {
+  return finalizeWriterPage(check.state, prose, check.playerInput);
   let next = (prose ?? '').replace(/\s+/g, ' ').trim();
   if (!next) return '';
   const state = check.state;

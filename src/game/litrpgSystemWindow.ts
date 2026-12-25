@@ -272,13 +272,37 @@ function lastPaintedWindow(state: GameState): LitrpgSystemWindow | null {
   return hit?.systemWindow ?? null;
 }
 
+/** Snapshot taken only when the player explicitly reads the System panel. */
+export function recordExplicitSystemRead(state: GameState): GameState {
+  const c = state.character;
+  return {
+    ...state,
+    lastExplicitSystemRead: {
+      turn: state.turn ?? 0,
+      level: c?.level ?? 1,
+      hp: c?.hp ?? 0,
+      maxHp: c?.maxHp ?? 0,
+      stats: { ...(c?.attributes ?? {}) },
+    },
+  };
+}
+
+function explicitReadWindow(state: GameState): LitrpgSystemWindow | null {
+  const snap = state.lastExplicitSystemRead;
+  if (!snap) return null;
+  return {
+    heading: 'SYSTEM',
+    lines: [`Level: ${snap.level}`, `HP: ${snap.hp} / ${snap.maxHp}`],
+  };
+}
+
 /**
- * What changed on the window since the last painted plate, field by field ("XP 0 → 75").
- * Null when there is no window or no earlier plate to compare with. The plate itself is the window.
+ * What changed since the previous explicit System read.
+ * A combat popup is not that previous read. Painted plates are the fallback only before the first explicit read.
  */
 export function ledgerReadChanges(state: GameState): string[] | null {
   const now = buildLitrpgSystemWindow(state);
-  const before = now ? lastPaintedWindow(state) : null;
+  const before = now ? (explicitReadWindow(state) ?? lastPaintedWindow(state)) : null;
   if (!now || !before) return null;
   const was = new Map(before.lines.map(windowField));
   const seen = new Set<string>();

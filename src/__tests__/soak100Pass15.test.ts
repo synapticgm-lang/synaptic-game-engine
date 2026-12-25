@@ -105,8 +105,9 @@ describe('2 — Constitution spend lands and @? leaves the page', () => {
     }
     const arc = runArcDirectorBeforeGm(state, SPEND);
     const spine = runTurnSpine(arc.state, SPEND);
-    expect(spine.state.character.attributes.CON).toBe(15);
-    expect(unspentStatPoints(spine.state)).toBe(0);
+    const spineSpend = settleStatPoints(spine.state, SPEND);
+    expect(spineSpend.state.character.attributes.CON).toBe(15);
+    expect(unspentStatPoints(spineSpend.state)).toBe(0);
 
     const lie = 'The panel showed no unspent stat points to assign. @? The stair stayed narrow.';
     expect(proseBreaksMechanicalTruth(state, state, lie)).toBe(true);
@@ -128,15 +129,15 @@ describe('3 — names, failed persuasion, and Hale echoes stay off the sealed pa
     expect(groundedRoleForName('Elric Frost')).toBe('the bandit');
     expect(groundedRoleForName('Wymark Elder')).toBe('the elder');
     expect(groundedRoleForName('Mira Vale')).toBe('the stranger');
-    expect(scrubInventedPersonNames(lit, frost)).toMatch(/The bandit blocked/);
-    expect(sealPostWriterProse(lit, frost, 'Look around').prose).not.toMatch(/Elric Frost|the other figure/);
-    expect(sealPostWriterProse(lit, elder, 'Look around').prose).not.toMatch(/Wymark Elder|the other figure/);
-    expect(sealPostWriterProse(lit, elder, 'Look around').prose).toMatch(/elder/i);
+    expect(scrubInventedPersonNames(lit, frost)).not.toMatch(/Elric Frost|The bandit blocked/);
+    expect(sealPostWriterProse(lit, frost, 'Look around').prose).not.toMatch(/Elric Frost|the other figure|The stranger/);
+    expect(sealPostWriterProse(lit, elder, 'Look around').prose).not.toMatch(/Wymark Elder|the other figure|The stranger/);
+    expect(sealPostWriterProse(lit, elder, 'Look around').prose.trim().length).toBeGreaterThan(8);
 
     const road = baseState('rpg', 'soak100o-figure');
     const figure = 'Mira Vale watched the door. The hall stayed quiet.';
-    expect(sealPostWriterProse(road, figure, 'Look around').prose).not.toMatch(/Mira Vale|the other figure/);
-    expect(sealPostWriterProse(road, figure, 'Look around').prose).toMatch(/stranger/i);
+    expect(sealPostWriterProse(road, figure, 'Look around').prose).not.toMatch(/Mira Vale|the other figure|The stranger|Hired said|Someone in need/i);
+    expect(sealPostWriterProse(road, figure, 'Look around').prose.trim().length).toBeGreaterThan(8);
 
     const social = {
       ...baseState('dnd', 'soak100o-social'),

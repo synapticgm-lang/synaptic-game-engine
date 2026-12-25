@@ -275,6 +275,9 @@ function readIntent(input: string): PlayerIntent {
   if (looksLikeStatSpendLine(input) || looksLikeStatSpendLine(text)) {
     return { kind: 'observe', label: 'Observe', targets: [] };
   }
+  if (/\b(?:system panel|check my level|my level)\b/i.test(input) && !looksLikeStatSpendLine(input)) {
+    return { kind: 'observe', label: 'Observe', targets: [] };
+  }
   if (isRoomLayoutExploreAsk(text) || isRoomLayoutExploreAsk(input)) {
     return { kind: 'observe', label: 'Observe', targets: [] };
   }
@@ -1401,7 +1404,7 @@ function isCommercialStakeSpeech(clause: string): boolean {
 function classifyStepAction(clause: string): IntentStepAction {
   const deal = readDeal(clause);
   if (deal) return 'deal';
-  if (looksLikeStatSpendLine(clause) || /\b(?:system panel|unspent stat points?|check my new hp)\b/i.test(clause)) return 'observe';
+  if (looksLikeStatSpendLine(clause) || /\b(?:system panel|unspent stat points?|check my new hp|check my level|my level)\b/i.test(clause)) return 'observe';
   if (/\bask\s+(?:about|regarding)\b|\bask\s+\w[\w\s'-]{0,30}\s+about\b/i.test(clause)) return 'ask_about';
   // Chip family: Press your standing with <NPC> → persuade (one pattern, not per-chip).
   if (/\bpress\s+(?:your\s+)?standing\s+with\b/i.test(clause)) return 'persuade';

@@ -125,6 +125,7 @@ import {
   handedRefs,
   isDroughtStubProse,
   isLastGmReprint,
+  isLedgerReadAction,
   isUnaskedCombatClose,
   ledgerActionStitch,
   pageWhenClauseWithheld,
@@ -262,6 +263,7 @@ import {
   formatTrapReceipt,
 } from './ledgerTrap';
 import {
+  recordExplicitSystemRead,
   withLitrpgSystemWindow,
 } from './litrpgSystemWindow';
 import {
@@ -525,7 +527,6 @@ import {
 } from './rules/houseRules';
 import {
   looksLikeStatSpendLine,
-  rewriteStatPointReceipts,
   settleStatPoints,
   statSpendFromInput,
   unspentStatPoints,
@@ -1562,6 +1563,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
     void persist(optimisticState);
     hydratePlayFromLog({ persist: false });
       let liveCurrent = stateRef.current;
+      let statSpendSettled = false;
       const priorStateForGear: GameState = {
         ...liveCurrent,
         inventory: (liveCurrent.inventory ?? []).map((item) => ({ ...item })),
@@ -2054,6 +2056,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
           const spent = settleStatPoints(liveCurrent, spendLine);
           if (spent.settled) {
             liveCurrent = spent.state;
+            statSpendSettled = true;
             pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...spent.receipts];
           }
         }
@@ -2063,7 +2066,6 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         const line = spine.receipts[i]!;
         if (line && !pendingArcStatusReceipts.includes(line)) pendingArcStatusReceipts.push(line);
       }
-      pendingArcStatusReceipts = rewriteStatPointReceipts(liveCurrent, pendingArcStatusReceipts);
       // 28g — the engine's resolved result for this action is a required fact for the writer and the warden.
       const engineFact = engineResultFact([
         ...(systemsArc?.systemReceipts ?? []),
@@ -2692,27 +2694,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         { id: uid(), turn: liveCurrent.turn + 1, raw: `[Code RNG] ${codeResolutionText}` },
         ...result.rolls.map((r) => ({ id: uid(), turn: liveCurrent.turn + 1, raw: r }))
       ];
-      {
-        const spendLine = statSpendFromInput(liveCurrent, typedAction)
-          ? typedAction
-          : statSpendFromInput(liveCurrent, sanitizedInput)
-            ? sanitizedInput
-            : statSpendFromInput(liveCurrent, contentSanitized)
-              ? contentSanitized
-              : '';
-        if (spendLine) {
-          const spent = settleStatPoints(liveCurrent, spendLine);
-          if (spent.settled) {
-            liveCurrent = spent.state;
-            pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...spent.receipts];
-          }
-        }
-        pendingArcStatusReceipts = rewriteStatPointReceipts(liveCurrent, pendingArcStatusReceipts);
-        gmEntry.systemLog = filterSystemLogForEngine(
-          rewriteStatPointReceipts(liveCurrent, gmEntry.systemLog ?? []),
-          liveCurrent.engineMode,
-        );
-      }
+      gmEntry.systemLog = filterSystemLogForEngine(gmEntry.systemLog ?? [], liveCurrent.engineMode);
       const updates = extractUpdates(liveCurrent, result.text);
       if (updates.character) {
         updates.character = {
@@ -3190,7 +3172,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       ];
       const baseChar = { ...workingState.character, ...(updates.character ?? {}) };
       // A LitRPG spend settled this turn owns the sheet. Extracted HP lines must not restore the old scores.
-      if (liveCurrent.statSpendTurn === liveCurrent.turn && liveCurrent.character) {
+      if (statSpendSettled && liveCurrent.character) {
         baseChar.attributes = liveCurrent.character.attributes;
         baseChar.statAllocations = liveCurrent.character.statAllocations;
         baseChar.maxHp = liveCurrent.character.maxHp;
@@ -4035,6 +4017,9 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         lastLongRestAt: liveCurrent.lastLongRestAt,
         daysWithoutFood: liveCurrent.daysWithoutFood,
         character: baseChar,
+        lastExplicitSystemRead: (isLedgerReadAction(sanitizedInput) || isLedgerReadAction(typedAction))
+          ? recordExplicitSystemRead({ ...liveCurrent, character: baseChar, turn: nextTurn }).lastExplicitSystemRead
+          : liveCurrent.lastExplicitSystemRead,
         quests: enrichQuests(preserveArcQuestProgress(liveCurrent.quests, updatedQuests)),
         activeEncounter: updatedEncounter ?? liveCurrent.activeEncounter ?? null,
         currentLocation: finalLocationName,
@@ -4063,6 +4048,11 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         ],
         rolls: [...liveCurrent.rolls, ...newRolls],
         inventory: stackUnequippedDuplicates([...inventoryAfterFormChange, ...newInventoryItems]),
+        craftAttempt: liveCurrent.craftAttempt?.source === 'craft' && liveCurrent.craftAttempt.turn === liveCurrent.turn
+          ? liveCurrent.craftAttempt
+          : (newInventoryItems.length
+            ? { turn: liveCurrent.turn, succeeded: false, source: 'found' as const, itemName: newInventoryItems[0]?.name }
+            : liveCurrent.craftAttempt),
         lorebook: mergedLorebook,
         turn: nextTurn,
         pendingImagePrompt: result.imagePrompt,
@@ -4103,7 +4093,6 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       const combatSummary = ledgerRound
         ? formatCombatReceipt({ combat: ledgerRound }) ?? undefined
         : undefined;
-      pendingArcStatusReceipts = rewriteStatPointReceipts(liveCurrent, pendingArcStatusReceipts ?? []);
       const arcReceipts = pendingArcStatusReceipts;
       const record = commitTurnRecord(liveCurrent, mergedStateDraft, [...mergedSystemLog, ...arcReceipts], {
         combatSummary,

@@ -204,6 +204,8 @@ export interface CompletedEventPacket {
   mechanicalConstraint?: string;
   /** True only when the bag gained an item this turn. */
   itemsAdded?: boolean;
+  /** True only when this turn's craft record says the player made the item. */
+  playerCrafted?: boolean;
   /** True only when a stat allocation rose this turn. */
   statPointSpent?: boolean;
   /** Travel this turn, from the place left to the place reached. */
@@ -314,7 +316,7 @@ export interface CompletedEventPacket {
 }
 // T10V — "Ping the System for bearings" is a ledger read (System answers with its plate), not an empty room act.
 const LEDGER_READ_ACTION =
-  /\bpanel\b|\bcheck status\b|\bping(?:\s+the)?\s+system\b|\bsystem\b[\s\S]{0,48}\bbearings\b|^(?:read the device|look inward|ask the world|check your level|reach into the pocket|ping the system(?:\s+for\s+bearings)?)$/i;
+  /\bpanel\b|\bcheck status\b|\bping(?:\s+the)?\s+system\b|\bsystem\b[\s\S]{0,48}\b(?:bearings|level|status|panel)\b|\bcheck my (?:system panel|level)\b|^(?:read the device|look inward|ask the world|check your level|reach into the pocket|ping the system(?:\s+for\s+bearings)?)$/i;
 /** A panel read that also spends a waiting point is a spend, not a read-only readout. */
 const LEDGER_SPEND_ACTION =
   /\b(?:put|spend|assign|allocate|raise|add|invest|boost)\b[\s\S]{0,80}\b(?:constitution|strength|dexterity|intelligence|wisdom|charisma|con|str|dex|int|wis|cha)\b/i;
@@ -1797,6 +1799,7 @@ export function buildCompletedEventPacket(
     ...(emptySceneCrowdConstraint(state, action) ? { crowdConstraint: emptySceneCrowdConstraint(state, action) } : {}),
     mechanicalConstraint: mechanicalTruthConstraint(extras?.priorState, state, action),
     itemsAdded: inventoryGained(extras?.priorState, state),
+    playerCrafted: !!(state.craftAttempt?.succeeded && state.craftAttempt.source === 'craft'),
     statPointSpent: !!extras?.priorState && spentStatPoints(state) > spentStatPoints(extras.priorState),
     ...(travelDirectionConstraint(state) ? { travelConstraint: travelDirectionConstraint(state) } : {}),
     talkTopic: hallTalkTopic(action) ?? undefined,
@@ -2251,6 +2254,15 @@ export function formatWriterFacingEvent(
   lines.push('');
   // MENTION list derives from SCENE (packet.allowlist already rebuilt from it when sceneBlock is set).
   lines.push(`YOU MAY ONLY MENTION: ${packet.allowlist.length ? packet.allowlist.join(', ') : 'none'}.`);
+  lines.push(`ALLOWED CAST: ${packet.allowlist.filter((name) => /^[A-Z]/.test(name)).slice(0, 12).join(', ') || 'none'}. Use these names.`);
+  if (packet.playerCrafted) lines.push('WORK RECORD: the player made an item. Praise of that work may stand.');
+  else lines.push('WORK RECORD: the player did not forge an item. Found loot is not player-made work.');
+  if (/^read\b/i.test(packet.playerAction ?? '')) {
+    const readOk = packet.lastCheck?.outcome === 'success';
+    lines.push(readOk
+      ? 'READ: the check succeeded. Narrate one concrete observation. A neutral read is not a threat.'
+      : 'READ: the check did not succeed. Do not invent a tell or treat the person as a threat.');
+  }
   lines.push('');
   lines.push('TOKEN PROSE — return JSON only (no markdown).');  // 28l — the count comes before the example and the example has four full lines: writers copy the
   // example's shape, and a one-line example came back as one place-name line.
@@ -2423,19 +2435,11 @@ export function proseInventsUngroundedCraft(state: GameState, playerAction: stri
 
 /** NPC praise of a forged piece when Jax holds none and the room has no forge. */
 export function prosePraisesUngroundedCraft(state: GameState, prose: string): boolean {
-  if (state.completedEvent?.itemsAdded) return false;
-  const held = inventoryNames(state);
+  // Found loot can add an item. Praise of player-made work follows the craft record only.
+  if (state.craftAttempt?.succeeded && state.craftAttempt.source === 'craft') return false;
+  if (state.completedEvent?.playerCrafted) return false;
   const text = prose ?? '';
-  if (/\b(?:seated true|strike is clean)\b/i.test(text)) return true;
-  const metalwork = /\b(?:hinge|blade|nail|horseshoe|steel|forged)\b/i.test(text)
-    && /\b(?:hinge|seated true|strike is clean|forged|horseshoe|clean steel|true steel|nail|clean)\b/i.test(text);
-  if (metalwork) return true;
-  if (roomHasForgeTool(state)) return false;
-  if (/\b(?:knife|blade|hammer|forged|horseshoe)\b/i.test(held)) return false;
-  if (/\b(?:forged piece|work you showed|temper(?:'s|’s) uneven|your joins hold|steady hands?|treat(?:s|ed)? hot metal|clean shape|swing of the hammer|temper a blade|handle a threat)\b/i.test(text)) {
-    return true;
-  }
-  return false;
+  return /\b(?:swing(?:s)? a hammer|hammer fine|clean work|forged piece|work you showed|seated true|strike is clean|swing of the hammer|your joins hold|steady hands?|clean shape|temper a blade|handle a threat)\b/i.test(text);
 }
 
 const CROWD_ACT = /\b(?:villagers|crowd|arguing|mediate)\b/i;
@@ -2460,6 +2464,7 @@ function spentStatPoints(state: GameState): number {
     0,
   );
 }
+// Packet math stays local so the edge graph does not import abilityPoints. The count matches LITRPG_STAT_POINTS_PER_LEVEL = 1.
 
 function inventoryGained(prior: GameState | undefined, state: GameState): boolean {
   if (!prior) return false;
@@ -2720,26 +2725,6 @@ export function polishStoryJoins(state: GameState, prose: string): string {
     const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     next = next.replace(new RegExp(`\\b${esc}\\s+x\\d+\\b`, 'gi'), name);
   }
-  const encounter = state.journey?.encounter;
-  const leader = (encounter?.name ?? '').trim();
-  const introduced = !!leader && (
-    (state.npcMemories ?? []).some((m) => (m.npcName ?? '').trim().toLowerCase() === leader.toLowerCase() && (m.introSpoken || (m.said ?? []).length))
-    || (state.log ?? []).some((row) => row.role === 'gm' && new RegExp(`\\b${leader.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(row.content ?? ''))
-  );
-  // Generated thug leaders stay off the page until introduced. Camp and meeting names stay whole.
-  if (leader && encounter?.kind === 'thugs' && !introduced) {
-    const parts = leader.split(/\s+/);
-    const first = parts[0] ?? '';
-    const rest = parts.slice(1).join(' ');
-    if (/^[A-Z][a-z]+$/.test(first)) {
-      const escFirst = first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const escRest = rest.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const bare = rest
-        ? new RegExp(`\\b${escFirst}\\b(?!\\s+${escRest}\\b)`, 'g')
-        : new RegExp(`\\b${escFirst}\\b`, 'g');
-      next = next.replace(bare, groundedRoleForName(leader));
-    }
-  }
   // "the quiet, dark the back streets" — keep the article on a real noun ("the wagons, but the Void").
   next = next.replace(
     /\bthe\s+((?:(?!(?:but|and|or|the|a|an)\b)[a-z]+,\s*)+(?:(?!(?:but|and|or|the|a|an)\b)[a-z]+))\s+the\s+(?=[a-z])/gi,
@@ -2749,29 +2734,30 @@ export function polishStoryJoins(state: GameState, prose: string): string {
   return next.replace(/\s+,/g, ',').replace(/\s{2,}/g, ' ').trim();
 }
 
-/** Swap every ungrounded full name for a grounded role, including on a salvaged page. */
+/** Drop sentences that name a person who is not on the allowed cast. Do not rewrite the name into a role. */
 export function scrubInventedPersonNames(state: GameState, prose: string): string {
-  let next = prose ?? '';
-  const surnames = knownCastSurnames(state);
-  for (let i = 0; i < 6; i++) {
-    const invented = inventedPersonName(state, next);
-    if (!invented) break;
-    const role = groundedRoleForName(invented);
-    const esc = invented.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    next = next.replace(new RegExp(`\\b${esc}\\b`, 'g'), (match, offset: number, whole: string) => {
-      const after = whole.slice(offset + match.length);
-      const before = whole.slice(0, offset).replace(/\s+$/g, '');
-      const start = !before || /[.!?]["”']?$/.test(before);
-      // Never leave "The stranger, Alden Hollin" or "The stranger, the heavy stone doors".
-      if (/^\s*,\s*(?:(?:the|a|an)\b|[A-Z][a-z]+\s+[A-Z][a-z]+\b)/.test(after)) return '';
-      // Never replace only the first word and leave a known surname dangling.
-      const following = after.match(/^\s+([A-Z][a-z]+)\b/);
-      if (following && surnames.has(following[1]!.toLowerCase())) return match;
-      return start ? role.charAt(0).toUpperCase() + role.slice(1) : role;
-    });
-    next = next.replace(/,\s*,/g, ',').replace(/^\s*,\s*/, '');
-  }
-  return polishStoryJoins(state, next);
+  const sentences = (prose ?? '').split(/(?<=[.!?])\s+/).filter(Boolean);
+  const kept = sentences.map((sentence) => {
+    let next = sentence;
+    for (let i = 0; i < 4; i++) {
+      const invented = inventedPersonName(state, next);
+      if (!invented) break;
+      const esc = invented.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      next = next.replace(new RegExp(`\\b${esc}\\b,?\\s*`, 'g'), '').replace(/\s+/g, ' ').trim();
+    }
+    return next;
+  }).filter((sentence) => {
+    if (!sentence || inventedPersonName(state, sentence)) return false;
+    if (/\b(?:Hired said|Someone in need said)\b/i.test(sentence)) return false;
+    const encounter = state.journey?.encounter;
+    const leader = (encounter?.name ?? '').trim();
+    const first = leader.split(/\s+/)[0] ?? '';
+    if (encounter?.kind === 'thugs' && /^[A-Z][a-z]+$/.test(first) && new RegExp(`\\b${first}\\b`).test(sentence) && !sentence.includes(leader)) {
+      return false;
+    }
+    return true;
+  });
+  return polishStoryJoins(state, kept.join(' '));
 }
 
 /** Prose that invents a crowd, shouting, or two arguing voices on an empty scene. */

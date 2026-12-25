@@ -1093,8 +1093,21 @@ export interface GameState {
   log: LogEntry[];
   rolls: RollRecord[];
   turn: number;
-  /** Turn index when a LitRPG free stat point was last settled. One spend line settles once. */
-  statSpendTurn?: number;
+  /** Last explicit System-panel read. Combat popups do not replace this snapshot. */
+  lastExplicitSystemRead?: {
+    turn: number;
+    level: number;
+    hp: number;
+    maxHp: number;
+    stats: Partial<Record<AttributeKey, number>>;
+  };
+  /** Whether the player forged or found the latest item. Praise follows a successful craft only. */
+  craftAttempt?: {
+    turn: number;
+    succeeded: boolean;
+    source: 'craft' | 'found';
+    itemName?: string;
+  };
   seed: string;
   pendingImagePrompt?: string[] | null;
   choices?: string[];
