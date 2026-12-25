@@ -71,7 +71,14 @@ export function resolveStoryCraftTurn(state: GameState, input: string): StoryCra
   const atForge = roomHasForge(state);
   const turn = state.turn ?? 0;
 
-  if (!atForge) return null;
+  if (!atForge) {
+    return failedCraft(
+      state,
+      itemName,
+      `Craft: ${itemName} — not forged (no forge here)`,
+      `No ${itemName} was forged. There is no forge here.`,
+    );
+  }
   if (repair && !held) {
     return failedCraft(state, itemName, `Craft: ${itemName} — not repaired (nothing held to repair)`, 'The repair did not happen. Nothing held could be repaired.');
   }

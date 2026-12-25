@@ -11,8 +11,8 @@ import { narratesPcInThirdPerson, pcPov, pcStorySubject, povExample } from './na
 import { cleanPlaceLabel, playerFacingLocation, proseRoomPlace, underwayHereLabel } from './locationName';
 import { isCrowdFillerToken, isSystemWindowLabel, realPresentPeople } from './chromeAuthority';
 import { selectRecentLogForContext } from './sceneContextTail';
-import { parsePlayerIntent, type IntentKind } from './intentParser';
-import { choosePrimaryTurnEvent, primaryEventOwnsNarration, type PrimaryTurnEvent } from './turnPrimaryEvent';
+import { parsePlayerIntent, parsePlayerSteps, sheetContextFromState, type IntentKind } from './intentParser';
+import { choosePrimaryTurnEvent, primaryEventOwnsNarration, sealSettledTurn, type PrimaryTurnEvent, type SettledTurnRecord } from './turnPrimaryEvent';
 import { firstFightChoiceSet } from './rules/firstFightGate';
 import { formatInfoSheet } from './infoSheet';
 import { buildFactSheet, formatFactSheetForWriter, inventoryGainedThisTurn, type FactSheet } from './factSheet';
@@ -321,6 +321,8 @@ export interface CompletedEventPacket {
   factSheet?: FactSheet;
   /** The turn's primary event, chosen once before this packet was built. */
   primaryEvent?: PrimaryTurnEvent;
+  /** Settled turn record. Packet, manifest, fact sheet, talk envelope, and page slots read this. */
+  settledTurn?: SettledTurnRecord;
   /** Real place records the writer may name. Never invented from the player line. */
   knownPlaces?: string[];
   /** Exclusive first-fight gate labels, from the same choice set the pad commits. */
@@ -455,6 +457,23 @@ function isIntentKind(raw: string): raw is IntentKind {
   return Object.prototype.hasOwnProperty.call(INTENT_KINDS, raw);
 }
 
+const TYPED_STEP_VERBS: Record<string, EngineVerb> = {
+  system_read: 'read',
+  stat_spend: 'used',
+  stat_refuse: 'used',
+  craft: 'used',
+  inspect: 'inspected',
+  ask_about: 'spoke',
+  deal: 'spoke',
+  buy: 'used',
+  take: 'looted',
+  persuade: 'spoke',
+  intimidate: 'spoke',
+  deceive: 'spoke',
+  sneak: 'traveled',
+  recall: 'spoke',
+};
+
 /** D-100 — the verb for a typed-box line, from the engine's own intent kind (travel extras decide the move result). */
 function typedLineVerb(kind: IntentKind): EngineVerb {
   switch (kind) {
@@ -488,6 +507,10 @@ function typedLineVerb(kind: IntentKind): EngineVerb {
  * engine's own parsePlayerIntent. Clicks never come here, so a label-only button still fails missing-action-id.
  */
 export function typedLineActionId(state: GameState, line: string): string {
+  const step = parsePlayerSteps(line, sheetContextFromState(state)).steps[0];
+  if (step && (step.action === 'system_read' || step.action === 'stat_spend' || step.action === 'stat_refuse' || step.action === 'craft' || step.action === 'ask_about' || step.action === 'deal' || step.action === 'inspect')) {
+    return `${TYPED_LINE_KIND}:${step.action}`;
+  }
   return `${TYPED_LINE_KIND}:${parsePlayerIntent(line, state).kind}`;
 }
 
@@ -516,7 +539,16 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
   if (kind === 'bounty' || kind === 'recruit' || kind === 'romance' || kind === 'quest-offer') return 'spoke';
   if (kind === 'ending') return 'chose';
   if (kind === 'pickup') return 'looted';
-  if (kind === TYPED_LINE_KIND) return isIntentKind(tail) ? typedLineVerb(tail) : null;
+  if (kind === TYPED_LINE_KIND) {
+    if (isIntentKind(tail)) return typedLineVerb(tail);
+    return TYPED_STEP_VERBS[tail] ?? null;
+  }
+  if (kind === 'first-fight') {
+    if (tail === 'talk') return 'spoke';
+    if (tail === 'fight') return 'attacked';
+    if (tail === 'back-off') return 'fled';
+    return null;
+  }
   if (kind === 'person' || kind === 'shop') {
     if (tail === 'talk' || tail === 'agenda' || tail === 'insight' || tail === 'press' || tail === 'trade') {
       return 'spoke';
@@ -542,7 +574,7 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
     return null;
   }
   if (kind === 'sign') return 'read';
-  if (kind === 'INTENT_ATTACK' || kind === 'fight' || kind === 'first-fight') return 'attacked';
+  if (kind === 'INTENT_ATTACK' || kind === 'fight') return 'attacked';
   if (kind === 'INTENT_FLEE') return 'fled';
   if (kind === 'INTENT_PARLEY') return 'parleyed';
   if (
@@ -1059,6 +1091,9 @@ export type PacketBuildExtras = {
   priorState?: GameState;
   /** D-100 — the line came from the free-typing box (never a click): a line on no chip gets `typed:<IntentKind>`. */
   typed?: boolean;
+  /** XP already settled onto the sheet before this packet was sealed. */
+  xpGained?: number;
+  progressionNotes?: string[];
 };
 function liveEncounterHp(state: GameState): { current: number; max: number } | undefined {
   const enc = state.activeEncounter;
@@ -1675,8 +1710,11 @@ export function buildCompletedEventPacket(
   const action = lastPlayerAction(state, playerInput);
   const chipId = resolveActionIdFromState(state, action);
   const typedId = !chipId && extras?.typed && action.trim() ? typedLineActionId(state, action) : null;
-  const actionId = chipId ?? typedId ?? undefined;
-  const verb = typedId ? verbFromActionId(typedId) : resolveVerbFromState(state, action);
+  const settledTurn = sealSettledTurn(state, action, { ...extras, actionId: chipId ?? typedId ?? undefined });
+  const actionId = (chipId ?? typedId ?? settledTurn.actionId) || undefined;
+  const verb = primaryEventOwnsNarration(settledTurn.kind)
+    ? (verbFromActionId(actionId) ?? (settledTurn.verb as EngineVerb))
+    : (typedId ? verbFromActionId(typedId) : resolveVerbFromState(state, action));
   const target = extractTarget(action, state);
   // A fight this turn's own mechanics ended (fled, or the killing blow) has no live foe to bind.
   const encounterEndedThisTurn = !!extras?.priorState?.activeEncounter && !state.activeEncounter;
@@ -1691,9 +1729,13 @@ export function buildCompletedEventPacket(
     && kill.turn === state.turn
     && !state.activeEncounter;
   // Brief 55 — only resolve when the verb is in the union; invalid packets fail loudly before the writer.
-  const outcome = verb
-    ? resolveOutcome(state, verb, action, extras?.travel)
-    : 'blocked';
+  const settledOutcome = settledTurn.eventOutcome;
+  const outcome: EventOutcome = primaryEventOwnsNarration(settledTurn.kind)
+    && (settledOutcome === 'spoke' || settledOutcome === 'inspected' || settledOutcome === 'used' || settledOutcome === 'blocked' || settledOutcome === 'fled' || settledOutcome === 'resolved')
+    ? settledOutcome
+    : verb
+      ? resolveOutcome(state, verb, action, extras?.travel)
+      : 'blocked';
   const witnesses = presentNpcRecords(state)
     .map((r) => r.npcName)
     .filter((n) => !matchesLastKillName(n, kill) && !/\bwitness who knows the lead\b/i.test(n));
@@ -1705,7 +1747,7 @@ export function buildCompletedEventPacket(
     if (cast) allowExtras.push(cast);
   }
   const primaryEvent = choosePrimaryTurnEvent(state, action, extras);
-  const ledgerRead = primaryEvent.kind === 'system-read';
+  const ledgerRead = settledTurn.kind === 'system-read' || primaryEvent.kind === 'system-read';
   // A ledger read is not an act in the room: the System window is not a ref the writer can bind as
   // an actor, a prop or a thing that answers. Scene mentions were still copying the prop through.
   const refOpts = { hallTalk, engineResult: extras?.engineResult, action };
@@ -1741,8 +1783,8 @@ export function buildCompletedEventPacket(
   }
   const refRecords = formatRefRecords(state, referencedIds) || undefined;
   const movementRaw = movementFact(state, action) || undefined;
-  const movement = primaryEventOwnsNarration(primaryEvent.kind) && movementRaw
-    ? movementRaw.replace(/\s*Narrate one arrival[^.]*\./gi, '').replace(/\s*nothing more happens at [^.]*\./gi, '').trim() || undefined
+  const movement = primaryEventOwnsNarration(settledTurn.kind) && !settledTurn.secondary?.travel
+    ? undefined
     : movementRaw;
   const leg = state.journey;
   const heading = (leg?.reversing ? (leg.origin ?? leg.to) : (leg?.aimedToward ?? leg?.to) ?? '').trim().toLowerCase();
@@ -1766,8 +1808,8 @@ export function buildCompletedEventPacket(
     pc: { name: state.character?.name ?? null, gender: state.character?.gender ?? null },
     actionId,
     ...(targetIds.length ? { targetIds } : {}),
-    verb: verb ?? '',
-    target,
+    verb: primaryEventOwnsNarration(settledTurn.kind) ? (verb ?? 'used') : (verb ?? ''),
+    target: settledTurn.targets[0] || target,
     outcome,
     ...(priorGm?.id
       ? {
@@ -1857,12 +1899,13 @@ export function buildCompletedEventPacket(
     ledgerRead: ledgerRead || undefined,
     ledgerSheet: ledgerRead ? ledgerReadSnapshot(state) || undefined : undefined,
     readObservation: /^read\b/i.test(action) ? readObservationFact(state, action, target) || undefined : undefined,
-    engineResult: (primaryEvent.kind === 'stat-spend' || primaryEvent.kind === 'stat-refuse' || primaryEvent.kind === 'craft'
-      ? primaryEvent.fact
+    engineResult: (primaryEventOwnsNarration(settledTurn.kind) || settledTurn.kind === 'offer' || settledTurn.speech?.missingRecipients
+      ? settledTurn.fact
       : undefined)
-      || (primaryEventOwnsNarration(primaryEvent.kind) ? undefined : withRoadMeetingEvent(state, extras?.engineResult))
+      || withRoadMeetingEvent(state, extras?.engineResult)
       || undefined,
     primaryEvent,
+    settledTurn,
     knownPlaces: (state.places ?? []).map((place) => (place.name ?? '').trim()).filter(Boolean),
     ...(firstFightChoiceSet(state).active ? { firstFightChoices: firstFightChoiceSet(state).options } : {}),
     readerStepResults: extras?.readerStepResults?.length ? extras.readerStepResults : undefined,
@@ -2150,7 +2193,11 @@ export function formatWriterFacingEvent(
   }
   lines.push(
     'COMPLETED EVENT:',
-    panelRead ? ledgerReadEventLine(who, pov.him, housingFromSystemBlock(packet.systemBlock)) : `${who} ${packet.verb}${target}.`,
+    panelRead
+      ? ledgerReadEventLine(who, pov.him, housingFromSystemBlock(packet.systemBlock))
+      : packet.settledTurn?.kind === 'offer' && packet.settledTurn.fact
+        ? packet.settledTurn.fact
+        : `${who} ${packet.verb}${target}.`,
     `Outcome: ${panelRead ? 'the current sheet is below' : packet.outcome}.`,
   );
   // Brief 47 — committed action + target ids (facts, not a restatement of the player label; T10ECHO stays).
@@ -2297,7 +2344,7 @@ export function formatWriterFacingEvent(
   lines.push('');
   lines.push('TOKEN PROSE — return JSON only (no markdown).');  // 28l — the count comes before the example and the example has four full lines: writers copy the
   // example's shape, and a one-line example came back as one place-name line.
-  const ownsNarration = primaryEventOwnsNarration(packet.primaryEvent?.kind);
+  const ownsNarration = primaryEventOwnsNarration(packet.settledTurn?.kind ?? packet.primaryEvent?.kind);
   const movingNow = !ownsNarration && (
     /^(?:Moved this turn|Reversing this turn)/.test(packet.movement ?? '')
     || packet.verb === 'traveled'

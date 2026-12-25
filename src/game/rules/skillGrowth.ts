@@ -180,6 +180,7 @@ export function settleSkillUse(state: GameState, input: string, opts: SkillUseOp
       || !t
       || isTravelPad(t)
       || isJourneyStepLine(t)
+      || next.completedEvent?.settledTurn?.kind === 'system-read'
       || isLedgerReadAction(t)
       || isTypedSystemRead(next, t)
       || intent.kind === 'attack'

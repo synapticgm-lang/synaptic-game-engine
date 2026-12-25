@@ -22,7 +22,8 @@ import { writerFacts } from './systemHousing';
 import { aimsAtSelf, extractPlayerQuotedSay, npcHoldsPcQuote } from './intentParser';
 import { buildGroundTruthLedger } from './writerInfoLayer';
 import { BAG_WORD, escRe, narrationOf as narratorWords, WORN_OR_BODY } from './engineFactPatterns';
-import { readWireBeat, refEnumOf, TOKEN_USES, type WireLineFn } from './tokenBeatSchema';
+import { readWireBeat, refEnumOf, settledPageSlots, TOKEN_USES, type WireLineFn } from './tokenBeatSchema';
+import { composeSettledPage } from './turnPrimaryEvent';
 import { offSettingWords, isOffSetting } from './settingVocabulary';
 export type LineFn = WireLineFn;
 export interface TokenLine {
@@ -1967,7 +1968,7 @@ export function acceptTokenOrLedgerStory(
     }
     beat.lines = beat.lines.map((l) => (l.written && !classifyTokenLine({ ...l, text: l.written }, beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressed).ok ? { ...l, written: undefined } : l));
     if (isFullyClean(beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressedSpeakerOf(packet))) {
-      const prose = renderTokenBeat(beat, enumRefs, { possessive: beatPcPossessive(beat.lines, state) });
+      const prose = composeSettledPage({ ...state, completedEvent: packet ?? state.completedEvent }, renderTokenBeat(beat, enumRefs, { possessive: beatPcPossessive(beat.lines, state) }));
       if (prose && isCompleteStoryPage(prose) && !isDroughtStubProse(prose) && !/@t\d+\b/.test(prose) && !/\|\d+\|/.test(prose) && !hasInvalidLedgerRef(prose)) {
         return {
           prose,

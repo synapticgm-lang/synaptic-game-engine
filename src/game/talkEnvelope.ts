@@ -136,8 +136,11 @@ export function buildTalkEnvelope(
   packet: CompletedEventPacket
 ): string {
   // A parley is spoken to the foe the engine resolved, not to whoever is first on the cast list.
+  const settled = packet.settledTurn;
+  if (settled && settled.kind !== 'talk' && settled.kind !== 'ask' && settled.kind !== 'offer') return '';
+  if (settled?.speech?.missingRecipients) return '';
   const foe = packet.verb === 'parleyed' ? (packet.target ?? '').trim() : '';
-  const who = foe || addressedCastName(state, playerInput);
+  const who = settled?.speech?.addressee || foe || addressedCastName(state, playerInput);
   const met = !foe && !!who && hasMetBefore(state, who);
   const fact = foe ? '' : legalAddresseeFact(state, playerInput);
   const askedAgain = /\b(?:again|repeat|remind me|one more time)\b/i.test(playerInput ?? '');

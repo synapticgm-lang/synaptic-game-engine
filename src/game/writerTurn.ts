@@ -5,6 +5,7 @@ import type { GameState } from './types';
 import { searchFoundOf, type FactSheet } from './factSheet';
 import { givePcTheirQuote, parsePlayerIntent, stripUnauthorizedNpcSpeech, typedQuoteSpeaker, type PlayerIntent, type PresentSpeaker } from './intentParser';
 import type { CompletedEventPacket, TokenUseRef } from './completedEventPacket';
+import { composeSettledPage, settledTurnRetiresOutcomeRewrite } from './turnPrimaryEvent';
 import {
   formatRefEnumForWriter,
   isAlreadyShownStoryReprint,
@@ -1036,10 +1037,13 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
   next = splitProseSentences(next).filter((sentence) => !hasInvalidLedgerRef(sentence) && !hardTruthSentence(check, sentence) && !npcRepeatsPlayerQuestion(check, sentence)).join(' ');
   next = splitProseSentences(next).filter((sentence) => !cannedEngineLine(sentence) && !quotedStageDirection(sentence) && !playerQuestionOutsideQuotes(playerInput, sentence) && !bareReadSpeech(playerInput, sentence)).join(' ');
   next = scrubInventedPersonNames(state, next);
-  next = withGroundedActionOutcome(check, next);
+  if (!settledTurnRetiresOutcomeRewrite(state.completedEvent?.settledTurn)) {
+    next = withGroundedActionOutcome(check, next);
+  }
+  next = composeSettledPage(state, next);
   next = tidyWriterPage(state, next);
-  if (!next.trim()) next = withGroundedActionOutcome(check, '');
-  return tidyWriterPage(state, next);
+  if (!next.trim()) next = composeSettledPage(state, '');
+  return composeSettledPage(state, tidyWriterPage(state, next));
 }
 
 function tidyWriterPage(state: GameState, prose: string): string {
@@ -1391,7 +1395,9 @@ function sanitizeHardTruthProse(prose: string, check: DraftCheck): string {
     const spoken = groundedTalkAnswer(check);
     if (spoken && !next.includes(spoken)) next = `${next} ${spoken}`.replace(/\s+/g, ' ').trim();
   }
-  next = groundInteractiveOutcome(check, next);
+  if (!settledTurnRetiresOutcomeRewrite(check.state.completedEvent?.settledTurn)) {
+    next = groundInteractiveOutcome(check, next);
+  }
   if (successfulSocialWon(check) && !/\b(?:agreed|very well|concession|i will help|you have my word|short nod)\b/i.test(next)) {
     const named = addressedNpcName(check.playerInput) || seatedSpeaker(check.state, addressedNpcName(check.playerInput));
     if (named) next = `${next} ${named} gave a short nod and agreed.`.replace(/\s+/g, ' ').trim();

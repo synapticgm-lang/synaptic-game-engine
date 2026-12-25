@@ -2108,8 +2108,21 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
             check.isSuccess && !check.skippedRoll && (check.attr === 'INT' || check.attr === 'WIS'),
         },
       ).xp;
+      const pendingXp = arcXp + pendingSandboxXp;
+      let progressionNotes: string[] = [];
+      if (pendingXp > 0 && liveCurrent.character) {
+        const levelBefore = liveCurrent.character.level ?? 1;
+        const leveled = applyCharacterXpGain(liveCurrent.character, pendingXp, liveCurrent.engineMode, liveCurrent.systemHousing);
+        liveCurrent = { ...liveCurrent, character: leveled.character };
+        const granted = grantLevelSkills(liveCurrent, levelBefore);
+        liveCurrent = granted.state;
+        progressionNotes = [...leveled.notes, ...granted.receipts];
+        pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...progressionNotes];
+      }
       const preparedEvent = prepareWriterInputWithTownsfolk(liveCurrent, sanitizedInput, {
-        xp: arcXp + pendingSandboxXp,
+        xp: pendingXp,
+        progressionNotes,
+        xpGained: pendingXp,
         engineResult: engineFact,
         readerStepResults: readerStepResults.length ? readerStepResults : undefined,
         questCues: questOfferTurn?.cues,
@@ -2119,6 +2132,11 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         typed,
       });
       liveCurrent = preparedEvent.state;
+      if (!freeOpeningTurn && liveCurrent.openingEstablishment?.complete) {
+        const manifest = buildSealedManifest(liveCurrent, sanitizedInput, systemsArc);
+        liveCurrent = attachSealedManifest(liveCurrent, manifest);
+        sealedManifestBlock = formatSealedManifestBlock(manifest);
+      }
       stateRef.current = liveCurrent;
       const frozenEngineFacts = captureTurnEngineFacts(liveCurrent);
       const useMud = shouldUseSilentMudTurn({
@@ -3939,7 +3957,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         const sandboxNotes = [...sandboxXp.notes];
         systemNoticeFeed.push(...(sandboxXp.noticeNotes ?? sandboxXp.notes), ...sandboxXp.lootNotes);
         const sandboxKeys = sandboxXp.awardKeys;
-        if (sandboxXp.xp > 0) {
+        if (sandboxXp.xp > 0 && (liveCurrent.character?.level ?? 1) === (stateAtTurnStart.character?.level ?? 1)) {
           const startXp = stateAtTurnStart.character?.xp ?? 0;
           const already = Math.max(0, (baseChar.xp ?? 0) - startXp);
           if (sandboxXp.xp > already) baseChar.xp = (baseChar.xp ?? 0) + (sandboxXp.xp - already);
@@ -3959,7 +3977,17 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       // Cascade level-ups for ledger + sandbox XP this turn (code-owned progression).
       {
         const xpBefore = stateAtTurnStart.character?.xp ?? 0;
-        const gained = Math.max(0, (baseChar.xp ?? 0) - xpBefore);
+        const alreadyLeveled = (liveCurrent.character?.level ?? 1) > (stateAtTurnStart.character?.level ?? 1);
+        const gained = alreadyLeveled ? 0 : Math.max(0, (baseChar.xp ?? 0) - xpBefore);
+        if (alreadyLeveled && liveCurrent.character) {
+          baseChar.level = liveCurrent.character.level;
+          baseChar.xp = liveCurrent.character.xp;
+          baseChar.xpToNext = liveCurrent.character.xpToNext;
+          baseChar.maxHp = liveCurrent.character.maxHp;
+          baseChar.hp = liveCurrent.character.hp;
+          baseChar.skills = liveCurrent.character.skills;
+          baseChar.skillsGrantedThrough = liveCurrent.character.skillsGrantedThrough;
+        }
         if (gained > 0) {
           const leveled = applyCharacterXpGain({ ...baseChar, xp: xpBefore }, gained, liveCurrent.engineMode, liveCurrent.systemHousing);
           Object.assign(baseChar, leveled.character);
@@ -3970,7 +3998,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         }
         const xpVoice = xpGainVoiceAside(workingState, gained);
         workingState = xpVoice.state;
-        const granted = grantLevelSkills({ ...workingState, character: baseChar }, liveCurrent.character?.level ?? 1);
+        const granted = grantLevelSkills({ ...workingState, character: baseChar }, stateAtTurnStart.character?.level ?? 1);
         Object.assign(baseChar, granted.state.character);
         if (granted.receipts.length) mergedSystemLog = [...mergedSystemLog, ...granted.receipts];
       }

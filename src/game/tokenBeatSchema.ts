@@ -17,8 +17,16 @@ import {
 /** The turn's REF ENUM: the committed packet's rows, or compiled from the ledger when no packet holds them. */
 export function refEnumOf(state: GameState, packet?: CompletedEventPacket): LedgerRef[] {
   if (packet?.refEnum?.length) return packet.refEnum;
-  const hallTalk = packet?.verb === 'spoke' || packet?.outcome === 'spoke';
+  const settled = packet?.settledTurn;
+  const hallTalk = settled
+    ? settled.kind === 'talk' || settled.kind === 'ask' || settled.kind === 'offer'
+    : packet?.verb === 'spoke' || packet?.outcome === 'spoke';
   return compileRefEnum(state, [], { hallTalk });
+}
+
+/** Required factual slots for a contract-owned turn. The writer does not own these lines. */
+export function settledPageSlots(packet?: CompletedEventPacket): string[] {
+  return packet?.settledTurn?.pageSlots ?? [];
 }
 
 /** One source: writerContract (brief 28). Re-exported for wire readers. */

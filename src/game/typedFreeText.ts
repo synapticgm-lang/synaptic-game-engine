@@ -363,6 +363,42 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
     return speechStep(step, here, state);
   }
 
+  if (step.action === 'craft') {
+    const attempt = state.craftAttempt;
+    const product = (attempt?.itemName ?? step.target ?? 'the piece').trim() || 'the piece';
+    const succeeded = !!attempt?.succeeded;
+    const fact = succeeded
+      ? `${product} was forged.`
+      : `No ${product} was forged. There is no forge here.`;
+    return {
+      tried,
+      done: succeeded,
+      reason: succeeded ? 'craft succeeded' : 'craft failed',
+      engineResult: fact,
+      economySlot: slot,
+    };
+  }
+
+  if (step.action === 'stat_spend' || step.action === 'stat_refuse') {
+    return {
+      tried,
+      done: false,
+      reason: 'stat spend settles before the writer',
+      engineResult: 'The stat spend is settled from the sheet, not from this clause alone.',
+      economySlot: slot,
+    };
+  }
+
+  if (step.action === 'system_read') {
+    return {
+      tried,
+      done: true,
+      reason: 'system readout',
+      engineResult: 'The System sheet is the settled readout.',
+      economySlot: slot,
+    };
+  }
+
   if (step.action === 'deal' && step.deal) {
     const who = step.addressee?.trim() || 'someone here';
     const d = step.deal;

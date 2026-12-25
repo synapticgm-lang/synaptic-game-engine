@@ -7,7 +7,6 @@
 import type { GameState, NpcMemory } from './types';
 import type { CompletedEventPacket, LedgerRef, PacketBuildExtras } from './completedEventPacket';
 import { formatWriterFacingEvent, prepareRetrospectiveWriterInput } from './completedEventPacket';
-import { applyCharacterXpGain } from './characterXp';
 import { addressedCastName, buildTalkEnvelope } from './talkEnvelope';
 import { presentNpcRecords } from './npcRecords';
 import { ensureNpcSheet, npcSheetWriterLine, pickNpcSheet, type SheetPlace } from './npcSheet';
@@ -163,17 +162,7 @@ export function prepareWriterInputWithTownsfolk(
   const peopled = recordPersonaFromAction(withStance, playerInput, { engineResult: extras?.engineResult });
   // M7: companions decide own acts (refuse / disagree / act-alone) from persona + wants.
   const withCompanionActs = applyCompanionOwnActions(peopled, playerInput);
-  const awarded = (extras?.xp ?? 0) > 0 && withCompanionActs.character
-    ? {
-      ...withCompanionActs,
-      character: applyCharacterXpGain(
-        withCompanionActs.character,
-        extras!.xp!,
-        withCompanionActs.engineMode,
-        withCompanionActs.systemHousing,
-      ).character,
-    }
-    : withCompanionActs;
+  const awarded = withCompanionActs;
   const actEngine = (awarded.companionOwnActs ?? []).map((a) => a.detail).join(' ');
   const prepared = prepareRetrospectiveWriterInput(awarded, playerInput, {
     ...extras,
@@ -195,7 +184,8 @@ export function prepareWriterInputWithTownsfolk(
     ...(townsfolk.length ? { townsfolk } : {}),
     ...(stances.length ? { stances } : {}),
   };
-  const spoke = packet.outcome === 'spoke' || packet.verb === 'spoke';
+  const speech = packet.settledTurn?.kind === 'talk' || packet.settledTurn?.kind === 'ask' || packet.settledTurn?.kind === 'offer';
+  const spoke = speech && !packet.settledTurn?.speech?.missingRecipients;
   if (spoke && !packet.talkContext) {
     packet = { ...packet, talkContext: buildTalkEnvelope(prepared.state, packet.playerAction, packet) };
   }

@@ -381,14 +381,19 @@ export function buildFactSheet(
     openLedger,
     gear: gearOf(state, packet.loot ?? []),
     beat: {
-      verb: packet.verb,
-      outcome: packet.outcome,
+      verb: packet.settledTurn?.verb ?? packet.verb,
+      outcome: packet.settledTurn?.eventOutcome ?? packet.outcome,
       engineResult:
         packet.engineResult ||
+        packet.settledTurn?.fact ||
         (state.companionOwnActs?.length
           ? state.companionOwnActs.map((a) => a.detail).join(' ')
           : undefined),
-      steps: beatSteps(packet, state),
+      steps: packet.readerStepResults?.length
+        ? beatSteps(packet, state)
+        : packet.settledTurn
+          ? [{ outcome: packet.settledTurn.outcome, detail: packet.settledTurn.fact || `${packet.settledTurn.verb}${packet.settledTurn.targets[0] ? ` → ${packet.settledTurn.targets[0]}` : ''}` }]
+          : beatSteps(packet, state),
     },
     player: {
       typed: clip(typed, 300),

@@ -191,7 +191,7 @@ describe('A — typed System reads, spends, and refusals own the primary event',
 
     const awarded = applyCharacterXpGain(before.character, 46, 'litrpg', before.systemHousing);
     expect(awarded.character.xp).toBe(46);
-    const prepared = prepareWriterInputWithTownsfolk(before, T4, { xp: 46 });
+    const prepared = prepareWriterInputWithTownsfolk({ ...before, character: awarded.character }, T4, { xp: 46, xpGained: 46 });
     expect(primaryOf(prepared.packet)).toBe('system-read');
     expect(prepared.state.character.xp).toBe(46);
     const facing = prepared.writerFacing;
@@ -329,7 +329,9 @@ describe('B — Story RPG craft uses a resolved product, not raw-text regex', ()
 
   it('a real forge uses the resolved product, current-place forge only, and commits atomically', () => {
     const hall = rpgState('p21-forge', 27);
-    expect(resolveStoryCraftTurn(hall, 'I forge a horseshoe.')).toBeNull();
+    const hallCraft = resolveStoryCraftTurn(hall, 'I forge a horseshoe.');
+    expect(hallCraft?.state.craftAttempt?.succeeded).toBe(false);
+    expect(hallCraft?.fact ?? '').toMatch(/forge/i);
     const atHall = applyStoryRpgTurn(hall, 'I forge a horseshoe.');
     expect(atHall.state.craftAttempt?.succeeded).not.toBe(true);
     expect((atHall.state.inventory ?? []).some((item) => /horseshoe/i.test(item.name ?? ''))).toBe(false);

@@ -84,6 +84,7 @@ export function shouldAttachLitrpgSystemWindow(args: {
   if (priorGmCount(args.state) === 0) return true;
   if ((args.systemLog ?? []).some((l) => /^Companion: .+ (?:joined you|left your party)/.test(l))) return true;
   if (playerAskedAboutSystemPanel(args.playerInput ?? '')) return true;
+  if (args.state.completedEvent?.settledTurn?.kind === 'system-read' || args.state.completedEvent?.settledTurn?.kind === 'stat-spend' || args.state.completedEvent?.settledTurn?.kind === 'stat-refuse') return true;
   if (isSystemReadClause(args.playerInput ?? '', sheetContextFromState(args.state)) || isLedgerReadAction(args.playerInput ?? '')) return true;
   if (playerLockedNameThisLine(args.playerInput ?? '')) return true;
   if ((args.systemLog ?? []).some((l) => /level\s*up|^Class: (?:Class taken|The System assigned)|^Stats:|^(?:Skill up|Skill rank up|Technique learned|Perk gained|Title earned|Title):/i.test(l))) return true;

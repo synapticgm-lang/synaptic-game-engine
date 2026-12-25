@@ -197,10 +197,16 @@ export function statSpendFromInput(state: GameState, input: string): Partial<Att
   return Object.keys(out).length ? out : null;
 }
 
+export interface StatSettleReceipt {
+  kind: 'stat-spend' | 'stat-refuse';
+  fact: string;
+}
+
 export interface StatSettle {
   state: GameState;
   receipts: string[];
   fact?: string;
+  receipt?: StatSettleReceipt;
   /** The player's line was the spend (not talk to anyone in the scene). */
   settled: boolean;
 }
@@ -223,7 +229,7 @@ export function settleStatPoints(state: GameState, input: string): StatSettle {
   // A spend attempt with nothing left stays a spend and refuses. It does not fall through to talk.
   if (pick && waiting <= 0) {
     const fact = 'No unspent stat points remain.';
-    return { state, receipts: [`Stats: ${fact}`], fact, settled: true };
+    return { state, receipts: [`Stats: ${fact}`], fact, receipt: { kind: 'stat-refuse', fact }, settled: true };
   }
   if (waiting <= 0) return none;
   // An explicit spend still lands when a leftover encounter flag is set; a fight line does not spend.
@@ -246,6 +252,7 @@ export function settleStatPoints(state: GameState, input: string): StatSettle {
     state: spent.state,
     receipts: [`Stats: ${how} free stat points — ${raiseText(spent.raise)}.${hp}${left}`],
     fact: `The player put free stat points into ${raiseText(spent.raise)}.${hp}${left}`,
+    receipt: { kind: 'stat-spend', fact: `The player put free stat points into ${raiseText(spent.raise)}.${hp}${left}` },
     settled: true,
   };
 }
