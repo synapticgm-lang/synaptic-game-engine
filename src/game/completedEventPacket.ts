@@ -12,7 +12,7 @@ import { cleanPlaceLabel, playerFacingLocation, proseRoomPlace, underwayHereLabe
 import { isCrowdFillerToken, isSystemWindowLabel, realPresentPeople } from './chromeAuthority';
 import { selectRecentLogForContext } from './sceneContextTail';
 import { parsePlayerIntent, parsePlayerSteps, sheetContextFromState, type IntentKind } from './intentParser';
-import { choosePrimaryTurnEvent, primaryEventOwnsNarration, sealSettledTurn, type PrimaryTurnEvent, type SettledTurnRecord } from './turnPrimaryEvent';
+import { choosePrimaryTurnEvent, primaryEventOwnsNarration, sealSettledTurn, settledTurnOwnsPacket, type PrimaryTurnEvent, type SettledTurnRecord } from './turnPrimaryEvent';
 import { firstFightChoiceSet } from './rules/firstFightGate';
 import { formatInfoSheet } from './infoSheet';
 import { buildFactSheet, formatFactSheetForWriter, inventoryGainedThisTurn, type FactSheet } from './factSheet';
@@ -508,7 +508,7 @@ function typedLineVerb(kind: IntentKind): EngineVerb {
  */
 export function typedLineActionId(state: GameState, line: string): string {
   const step = parsePlayerSteps(line, sheetContextFromState(state)).steps[0];
-  if (step && (step.action === 'system_read' || step.action === 'stat_spend' || step.action === 'stat_refuse' || step.action === 'craft' || step.action === 'ask_about' || step.action === 'deal' || step.action === 'inspect')) {
+  if (step && step.action !== 'other') {
     return `${TYPED_LINE_KIND}:${step.action}`;
   }
   return `${TYPED_LINE_KIND}:${parsePlayerIntent(line, state).kind}`;
@@ -550,7 +550,8 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
     return null;
   }
   if (kind === 'person' || kind === 'shop') {
-    if (tail === 'talk' || tail === 'agenda' || tail === 'insight' || tail === 'press' || tail === 'trade') {
+    if (tail === 'insight') return 'inspected';
+    if (tail === 'talk' || tail === 'agenda' || tail === 'press' || tail === 'trade') {
       return 'spoke';
     }
     return null;
@@ -1711,8 +1712,9 @@ export function buildCompletedEventPacket(
   const chipId = resolveActionIdFromState(state, action);
   const typedId = !chipId && extras?.typed && action.trim() ? typedLineActionId(state, action) : null;
   const settledTurn = sealSettledTurn(state, action, { ...extras, actionId: chipId ?? typedId ?? undefined });
-  const actionId = (chipId ?? typedId ?? settledTurn.actionId) || undefined;
-  const verb = primaryEventOwnsNarration(settledTurn.kind)
+  const ownsPacket = settledTurnOwnsPacket(settledTurn.kind);
+  const actionId = (chipId ?? (ownsPacket ? settledTurn.actionId : null) ?? typedId ?? settledTurn.actionId) || undefined;
+  const verb = ownsPacket || primaryEventOwnsNarration(settledTurn.kind)
     ? (verbFromActionId(actionId) ?? (settledTurn.verb as EngineVerb))
     : (typedId ? verbFromActionId(typedId) : resolveVerbFromState(state, action));
   const target = extractTarget(action, state);
@@ -1730,8 +1732,14 @@ export function buildCompletedEventPacket(
     && !state.activeEncounter;
   // Brief 55 — only resolve when the verb is in the union; invalid packets fail loudly before the writer.
   const settledOutcome = settledTurn.eventOutcome;
-  const outcome: EventOutcome = primaryEventOwnsNarration(settledTurn.kind)
-    && (settledOutcome === 'spoke' || settledOutcome === 'inspected' || settledOutcome === 'used' || settledOutcome === 'blocked' || settledOutcome === 'fled' || settledOutcome === 'resolved')
+  const settledOwnsOutcome = primaryEventOwnsNarration(settledTurn.kind)
+    || settledTurn.kind === 'rest'
+    || settledTurn.kind === 'heal'
+    || settledTurn.kind === 'use-item'
+    || settledTurn.kind === 'observe'
+    || (settledTurn.kind === 'attack' && settledTurn.outcome !== 'success');
+  const outcome: EventOutcome = settledOwnsOutcome
+    && (settledOutcome === 'spoke' || settledOutcome === 'inspected' || settledOutcome === 'used' || settledOutcome === 'blocked' || settledOutcome === 'fled' || settledOutcome === 'resolved' || settledOutcome === 'missed' || settledOutcome === 'waited')
     ? settledOutcome
     : verb
       ? resolveOutcome(state, verb, action, extras?.travel)
@@ -1808,8 +1816,8 @@ export function buildCompletedEventPacket(
     pc: { name: state.character?.name ?? null, gender: state.character?.gender ?? null },
     actionId,
     ...(targetIds.length ? { targetIds } : {}),
-    verb: primaryEventOwnsNarration(settledTurn.kind) ? (verb ?? 'used') : (verb ?? ''),
-    target: settledTurn.targets[0] || target,
+    verb: ownsPacket || primaryEventOwnsNarration(settledTurn.kind) ? (verb ?? 'used') : (verb ?? ''),
+    target: settledTurn.kind === 'attack' ? (settledTurn.targets[0] || undefined) : (settledTurn.targets[0] || target),
     outcome,
     ...(priorGm?.id
       ? {
@@ -1899,7 +1907,7 @@ export function buildCompletedEventPacket(
     ledgerRead: ledgerRead || undefined,
     ledgerSheet: ledgerRead ? ledgerReadSnapshot(state) || undefined : undefined,
     readObservation: /^read\b/i.test(action) ? readObservationFact(state, action, target) || undefined : undefined,
-    engineResult: (primaryEventOwnsNarration(settledTurn.kind) || settledTurn.kind === 'offer' || settledTurn.speech?.missingRecipients
+    engineResult: (primaryEventOwnsNarration(settledTurn.kind) || settledTurn.kind === 'offer' || settledTurn.kind === 'attack' || settledTurn.kind === 'rest' || settledTurn.kind === 'heal' || settledTurn.kind === 'use-item' || settledTurn.speech?.missingRecipients || settledTurn.outcome === 'refusal'
       ? settledTurn.fact
       : undefined)
       || withRoadMeetingEvent(state, extras?.engineResult)

@@ -109,6 +109,7 @@ import { resolveHookLock, talkContradictsLockedWhy } from './hookLock';
 import { giverIsHere, giverSpoke, playerAsksForTalkStage, talkStageGiver, talkStepPerson } from './questGiver';
 import type { SpokenLine } from './tokenProse';
 import { selectEligibleCrisis } from './socialCrisis';
+import { parsePlayerSteps, sheetContextFromState } from './intentParser';
 import type { SocialCrisis } from './socialCrisisTypes';
 // WS-4 Wave D+: Encounter Density Governance
 import {
@@ -993,7 +994,11 @@ export function runArcDirectorBeforeGm(
 
   // WS-7 Wave 1: Social crisis — mandate only when we can materialize pads (suppress false STATUS)
   let socialCrisisSelected: SocialCrisis | null = null;
-  if (!working.activeEncounter) {
+  const crisisSteps = parsePlayerSteps(playerInput, sheetContextFromState(working)).steps;
+  const crisisSocial = crisisSteps.some((step) =>
+    step.action === 'talk' || step.action === 'ask_about' || step.action === 'deal' || step.action === 'persuade',
+  );
+  if (!working.activeEncounter && crisisSocial) {
     socialCrisisSelected = selectEligibleCrisis(working);
     // Prefer suppress: chrome without mediation pads trains dead System. Wire pads later.
     if (socialCrisisSelected && working.engineMode === 'rpg') {

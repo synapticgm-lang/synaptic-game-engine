@@ -159,7 +159,7 @@ const RULES: { kind: IntentKind; re: RegExp; label: string }[] = [
   { kind: 'search', re: /\b(search|loot|rummage|investig\w*|open chest|pick lock)\b/i, label: 'Search / interact' },
   // T10AB — "Read <person>" is Wisdom (Insight); document/search "read the page" stays search/observe below.
   { kind: 'observe', re: /\bread\s+[A-Z]/i, label: 'Insight' },
-  { kind: 'observe', re: /\b(observ\w*|scan|listen|look|study|inspect|watch|assess|examin\w*)\b/i, label: 'Observe' },
+  { kind: 'observe', re: /\b(observ\w*|scan|listen|look|study|inspect|watch|assess|examin\w*|check(?:s|ed|ing)?\s+(?:myself|my(?:self)?|wounds|injuries))\b/i, label: 'Observe' },
   // Brief 20 — travel / wait are plain action ids (move / observe), not free-text "other".
   // Wait only: bare "hold" must not steal "hold the door" / "hold him" into observe.
   { kind: 'move', re: /\b(go|move|walk|travel|sneak|climb|enter|leave|head|approach|edge toward)\b/i, label: 'Move' },
@@ -180,7 +180,7 @@ export function isAskNearbyPerson(action: string): boolean {
 }
 
 const LOOK_OR_PHYSICAL =
-  /\b(look around|look towards?|look at|look for|scout|search|inspect|scan|examin|assess|watch|study|enter|sneak|attack|go to|walk to|walk away|head to|approach|circle|survey|flee|run away|retreat|escape|back away|leave|what'?s?\s+(?:is\s+)?around|around me|surroundings)\b/i;
+  /\b(look around|look towards?|look at|look for|scout|search|inspect|scan|examin|assess|watch|study|enter|sneak|attack|strike|hit|swing|go to|walk to|walk away|head to|approach|circle|survey|flee|run away|retreat|escape|back away|leave|travel|walk|rest|recover|drink|heal|repair|mend|sharpen|check myself|check my|what'?s?\s+(?:is\s+)?around|around me|surroundings)\b/i;
 
 const SPEECH_OR_PROTEST =
   /\b(who'?s in charge|who is in charge|didn'?t agree|don'?t agree|are you joking|are you (?:serious|kidding)|i didn'?t (?:sign(?:\s+up)?|ask for|agree)|not agreeing|good luck\b|who'?s responsible|who (?:runs|controls) this|this is (?:a joke|ridiculous)|i didn'?t (?:ask|want) (?:for )?this|bend the knee|why should i|not much use|what(?:'s| is) (?:in )?it for me|don'?t (?:tell me|order me|make me)|who (?:are you|do you think)|i(?:'| a)?m not (?:your|here to)|i just (?:bend|kneel|obey|agree))\b/i;
@@ -227,7 +227,7 @@ export function isSpeechOrProtest(action: string): boolean {
     return true;
   }
   if (
-    !/\b(search|loot|attack|run|walk|go|enter|grab|draw|swing|look around|scan|inspect|flee|leave|retreat|escape)\b/i.test(t)
+    !/\b(search|loot|attack|strike|hit|run|walk|go|enter|grab|draw|swing|look around|scan|inspect|flee|leave|retreat|escape|travel|rest|recover|drink|heal|repair|mend|sharpen|check myself)\b/i.test(t)
     && (/\b(i|i'm|i'd|we|you can'?t|not if|not much)\b/i.test(t) || /^["'“]/.test(t))
     && t.split(/\s+/).length <= 40
   ) {
@@ -1490,8 +1490,9 @@ function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStep
     return 'talk';
   }
   const deal = readDeal(clause);
-  if (deal && !/\?|\bwhether\b|\bif\b/i.test(clause)) return 'deal';
-  if (/\boffer\b/i.test(clause) && /\bif\b/i.test(clause)) return 'deal';
+  const travelAct = /\b(?:travel|walk|go|head|move|leave|journey)\b/i.test(clause) && !/\b(?:buy|sell|trade|offer|haggle|barter)\b/i.test(clause);
+  if (deal && !travelAct && !/\?|\bwhether\b|\bif\b/i.test(clause)) return 'deal';
+  if (/\boffer\b/i.test(clause) && /\bif\b/i.test(clause) && !travelAct) return 'deal';
   if (craftProductFromClause(clause, ctx.items)) return 'craft';
   if (/\bask\s+(?:about|regarding)\b|\bask\s+\w[\w\s'-]{0,30}\s+about\b/i.test(clause)) return 'ask_about';
   // Chip family: Press your standing with <NPC> → persuade (one pattern, not per-chip).
@@ -1509,6 +1510,7 @@ function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStep
     return 'take';
   }
   if (/\btake\s+stock\b/i.test(clause)) return ctx.engineMode === 'litrpg' ? 'system_read' : 'inspect';
+  if (/\bcheck(?:s|ed|ing)?\s+(?:myself|my(?:self)?|wounds|injuries)\b/i.test(clause)) return 'inspect';
   // Asking to be taken on for work is talk. A living person is not a loot target.
   if (/\b(?:apprentice|apprenticeship|hire me|work for|take me on)\b/i.test(clause)) return 'talk';
   if (/\btake\b|\bpick\s+up\b|\bgrab\b/i.test(clause)) return 'take';

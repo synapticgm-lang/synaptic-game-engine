@@ -166,20 +166,6 @@
         "owner":  "pad/ranking / loiter"
     },
     {
-        "id":  "src/game/playtest08aRetrospectiveNarrator.test.ts \u003e 08a — Fate/useGame: GM is called after packet exists \u003e",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "state/packet / useGame Fate"
-    },
-    {
-        "id":  "src/game/playtest08aRetrospectiveNarrator.test.ts \u003e 08a — packet includes kill + lastKill when HP hits 0 \u003e",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "state/packet / useGame Fate"
-    },
-    {
         "id":  "src/game/playtest08dSilentEngine.test.ts \u003e 08d — Silent Engine \u003e composeFreeMudTurn never emits flavor under",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",

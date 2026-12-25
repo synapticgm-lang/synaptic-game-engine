@@ -156,6 +156,8 @@ export function buildTalkEnvelope(
     `ADDRESSEE: ${who || 'no named speaker on the ledger'}`,
     who ? `addressedNpc: ${who}${stance ? ` (stance ${stance})` : ''}` : 'addressedNpc: (none)',
     'addressedNpcMustRespond: true',
+    ...(settled?.speech?.question ? ['QUESTION: yes', `SPOKEN ANSWER: ${who || 'ADDRESSEE'} gives a spoken answer to PLAYER SAID. Silence or looking up is not an answer.`] : []),
+    ...(settled?.outcome === 'refusal' ? ['OUTCOME: refused', `${who || 'ADDRESSEE'} refuses or pushes back. Agreement is not the settled outcome.`] : []),
     `BYSTANDERS: ${bystanders.length ? bystanders.join(', ') : '(none)'}`,
     ...(met ? [`MET: ${who} already met ${pc} and gave their name. They do not introduce themselves again.`] : []),
     told
@@ -185,7 +187,8 @@ export function formatTalkWriterFacing(
   state: GameState,
   opts?: { stricter?: boolean; perspective?: NarrativePerspective }
 ): string {
-  const spoke = packet.outcome === 'spoke' || packet.verb === 'spoke';
+  const speech = packet.settledTurn?.kind === 'talk' || packet.settledTurn?.kind === 'ask' || packet.settledTurn?.kind === 'offer';
+  const spoke = speech && (packet.outcome === 'spoke' || packet.verb === 'spoke' || packet.settledTurn?.outcome === 'refusal');
   const talkContext =
     (packet.talkContext ?? '').trim() || (spoke ? buildTalkEnvelope(state, packet.playerAction, packet) : '');
   const stamped = talkContext ? { ...packet, talkContext } : packet;

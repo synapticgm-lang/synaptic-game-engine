@@ -100,6 +100,8 @@ export function buildSealedManifest(
   
   const settled = state.completedEvent?.settledTurn ?? sealSettledTurn(state, playerInput);
   if (settled.fact) requiredFacts.unshift(`Settled: ${settled.fact}`);
+  if (settled.speech?.addressee) requiredFacts.unshift(`Addressee: ${settled.speech.addressee}`);
+  if (settled.outcome === 'refusal') requiredFacts.unshift('Outcome: refused');
   if (settled.progression?.leveled) {
     requiredFacts.push(`Level: ${settled.progression.level}`);
     requiredFacts.push(`XP: ${settled.progression.xp}/${settled.progression.xpToNext}`);

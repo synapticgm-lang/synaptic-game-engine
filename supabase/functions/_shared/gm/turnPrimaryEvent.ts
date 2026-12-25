@@ -23,7 +23,10 @@ export type SettledTurnKind =
   | 'observe'
   | 'flee'
   | 'attack'
-  | 'travel';
+  | 'travel'
+  | 'rest'
+  | 'heal'
+  | 'use-item';
 
 export type SettledOutcome = 'success' | 'failure' | 'refusal';
 
@@ -107,6 +110,11 @@ const ATTR_KEYS = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'] as const;
 
 export function primaryEventOwnsNarration(kind: PrimaryTurnEventKind | SettledTurnKind | undefined): boolean {
   return kind === 'system-read' || kind === 'stat-spend' || kind === 'stat-refuse' || kind === 'craft';
+}
+
+/** Non-talk settled kinds own the packet verb and action id so a competing talk parse cannot rewrite them. */
+export function settledTurnOwnsPacket(kind: SettledTurnKind | undefined): boolean {
+  return !!kind && kind !== 'other';
 }
 
 export function settledTurnOwnsPage(record: SettledTurnRecord | undefined): boolean {
@@ -269,7 +277,75 @@ function specialisedActionId(state: GameState, action: string, steps: IntentStep
   if (step.action === 'flee') return 'typed:flee';
   if (step.action === 'attack') return 'typed:attack';
   if (step.action === 'observe' || step.action === 'inspect') return `typed:${step.action === 'inspect' ? 'inspect' : 'observe'}`;
-  return fallback || `typed:${step.action}`;
+  if (step.action === 'rest' || step.action === 'use_item' || step.action === 'move' || step.action === 'persuade') {
+    return `typed:${step.action}`;
+  }
+  return fallback && !/^typed:talk$/.test(fallback) ? fallback : `typed:${step.action}`;
+}
+
+function skillSlot(line: string): string {
+  const match = (line ?? '').trim().match(/^([A-Za-z][\w'-]*)\s+rank\s+(\d+)/i);
+  if (!match) return (line ?? '').replace(/\.$/, '').trim();
+  const raw = match[1] ?? '';
+  const label = raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
+  return `${label} rank ${match[2]}`;
+}
+
+function formatLevelSlots(progression: SettledProgression, sheet: SettledSheet): string[] {
+  const skills = progression.skills
+    .filter((line) => /athletics/i.test(line))
+    .map((line) => `${skillSlot(line)}.`);
+  return [
+    `System: Level up. Now level ${progression.level}.`,
+    `Level ${progression.level}.`,
+    `XP ${progression.xp}/${progression.xpToNext}.`,
+    `HP ${sheet.hp}/${sheet.maxHp}.`,
+    `${progression.unspent} unspent stat point${progression.unspent === 1 ? '' : 's'}.`,
+    ...skills,
+  ].filter(Boolean);
+}
+
+function dispositionOf(state: GameState, name: string): string {
+  const want = name.trim().toLowerCase();
+  const mem = (state.npcMemories ?? []).find((row) => (row.npcName ?? '').trim().toLowerCase() === want);
+  return (mem?.disposition ?? mem?.attitude ?? 'neutral').toString();
+}
+
+function isCompanionName(state: GameState, name: string): boolean {
+  const want = name.trim().toLowerCase();
+  return (state.companions ?? []).some((row) => (row.name ?? '').trim().toLowerCase() === want);
+}
+
+function isHostileName(state: GameState, name: string): boolean {
+  const want = name.trim().toLowerCase();
+  if (!want) return false;
+  const encounter = (state.activeEncounter?.name ?? '').trim().toLowerCase();
+  if (encounter && (encounter === want || encounter.includes(want) || want.includes(encounter))) return true;
+  return dispositionOf(state, name) === 'hostile';
+}
+
+function hostileNames(state: GameState): string[] {
+  const names: string[] = [];
+  const encounter = (state.activeEncounter?.name ?? '').trim();
+  if (encounter && (state.activeEncounter?.hp ?? 1) > 0) names.push(encounter);
+  for (const name of presentNames(state)) {
+    if (isHostileName(state, name) && !names.some((row) => row.toLowerCase() === name.toLowerCase())) names.push(name);
+  }
+  return names;
+}
+
+function namedAttackTarget(action: string): string | null {
+  const match = (action ?? '').match(/\b(?:attack|strike|hit|swing(?:\s+at)?|fight)\s+(?:the\s+)?(.+)$/i);
+  const raw = (match?.[1] ?? '').replace(/[.!?]+$/, '').trim();
+  if (!raw || /^(?:nearest foe|them|him|her|it|foe|enemy)$/i.test(raw)) return null;
+  return raw;
+}
+
+function persuasionFailed(state: GameState, action: string): boolean {
+  const check = state.lastCheckResult;
+  if (!check || check.outcome !== 'failure') return false;
+  const label = `${check.label ?? ''} ${check.spec?.skill ?? ''}`;
+  return /persuasion|social|influence/i.test(label) || /\b(?:persuade|convince)\b/i.test(action);
 }
 
 function craftReceipt(state: GameState): SettledCraft | undefined {
@@ -358,6 +434,12 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
   const flee = steps.some((step) => step.action === 'flee') || /^(?:try to )?flee\b/i.test(action);
   const attack = steps.some((step) => step.action === 'attack');
   const travel = steps.some((step) => step.action === 'move');
+  const restStep = steps.some((step) => step.action === 'rest');
+  const useItem = steps.some((step) => step.action === 'use_item');
+  const heal = !useItem && /\bheal\b/i.test(action);
+  const observe = steps.some((step) => step.action === 'inspect')
+    || /^read\b/i.test(action)
+    || /\bcheck(?:s|ed|ing)?\s+(?:myself|my(?:self)?|wounds|injuries)\b/i.test(action);
 
   const base = {
     actor,
@@ -442,6 +524,41 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     };
   }
 
+  if (useItem || restStep || heal) {
+    const kind: SettledTurnKind = useItem ? 'use-item' : heal ? 'heal' : 'rest';
+    const fact = kind === 'rest'
+      ? `${actor} rested.`
+      : kind === 'heal'
+        ? `${actor} used a healing item.`
+        : `${actor} used an item.`;
+    return {
+      ...base,
+      kind,
+      targets: [],
+      outcome: 'success',
+      fact,
+      required: [fact],
+      pageSlots: [],
+      verb: 'used',
+      eventOutcome: 'used',
+    };
+  }
+
+  if (observe && !speechStep) {
+    const fact = `${actor} looked.`;
+    return {
+      ...base,
+      kind: 'observe',
+      targets: [],
+      outcome: 'success',
+      fact,
+      required: [],
+      pageSlots: [],
+      verb: 'inspected',
+      eventOutcome: 'inspected',
+    };
+  }
+
   if (offer || speechStep) {
     const named = namedAddressee(state, action, speechStep);
     const wantsVillagers = /\bvillagers?\b/i.test(action);
@@ -471,16 +588,17 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     // Talk and ask stay on the packet. Page slots are the factual receipt the writer cannot own:
     // a missing audience, or an offer whose terms the player named.
     const slots = missing || kind === 'offer' ? factSlots : [];
+    const refused = !missing && persuasionFailed(state, action);
     return {
       ...base,
       kind,
       targets: addressee ? [addressee] : named ? [named] : [],
-      outcome: missing ? 'failure' : 'success',
-      reason: missing ? 'No recipients are present.' : undefined,
-      fact: factSlots.join(' '),
+      outcome: missing ? 'failure' : refused ? 'refusal' : 'success',
+      reason: missing ? 'No recipients are present.' : refused ? 'The persuasion was refused.' : undefined,
+      fact: refused ? `${addressee ?? 'The person here'} refused.` : factSlots.join(' '),
       required: factSlots,
       pageSlots: slots,
-      verb: 'spoke',
+      verb: refused ? 'refused' : 'spoke',
       eventOutcome: 'spoke',
       speech: {
         addressee: missing ? null : (named ?? (presentNames(state).length === 1 ? presentNames(state)[0] : null)),
@@ -505,10 +623,46 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
   }
 
   if (attack) {
+    const named = namedAttackTarget(action);
+    const namedHere = named && nameHere(state, named) ? presentNames(state).find((row) => row.toLowerCase() === named.toLowerCase() || row.toLowerCase().includes(named.toLowerCase()) || named.toLowerCase().includes(row.toLowerCase())) ?? named : named;
+    const friendlyNamed = !!namedHere && !isHostileName(state, namedHere) && (isCompanionName(state, namedHere) || nameHere(state, namedHere));
+    const hostiles = hostileNames(state);
+    const killThisTurn = state.sceneFacts?.lastKill?.turn === (state.turn ?? 0)
+      && state.sceneFacts?.lastKill?.outcome === 'victory';
+    if (friendlyNamed && namedHere) {
+      const fact = `${namedHere} is a companion, not a hostile. The swing does not land.`;
+      return {
+        ...base,
+        kind: 'attack',
+        targets: [namedHere],
+        outcome: 'refusal',
+        reason: fact,
+        fact,
+        required: [fact],
+        pageSlots: [fact],
+        verb: 'attacked',
+        eventOutcome: 'blocked',
+      };
+    }
+    if (!hostiles.length && !killThisTurn) {
+      const fact = 'No hostile is here. The attack does not land.';
+      return {
+        ...base,
+        kind: 'attack',
+        targets: [],
+        outcome: 'failure',
+        reason: fact,
+        fact,
+        required: [fact],
+        pageSlots: [fact],
+        verb: 'attacked',
+        eventOutcome: 'missed',
+      };
+    }
     return {
       ...base,
       kind: 'attack',
-      targets: [],
+      targets: [hostiles[0]!],
       outcome: 'success',
       verb: 'attacked',
       eventOutcome: 'hit',
@@ -517,16 +671,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     };
   }
 
-  const levelSlots = progression?.leveled
-    ? [
-        `Level ${progression.level}.`,
-        `XP ${progression.xp}/${progression.xpToNext}.`,
-        `HP ${sheet.hp}/${sheet.maxHp}.`,
-        `${progression.unspent} unspent stat point${progression.unspent === 1 ? '' : 's'}.`,
-        ...progression.notes,
-        ...progression.skills.filter((line) => /athletics/i.test(line)).map((line) => `Athletics ${line}.`),
-      ].filter(Boolean)
-    : [];
+  const levelSlots = progression?.leveled ? formatLevelSlots(progression, sheet) : [];
 
   return {
     ...base,
