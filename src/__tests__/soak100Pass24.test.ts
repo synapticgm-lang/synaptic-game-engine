@@ -464,12 +464,12 @@ describe('Pass 24 questions, Read turns, and failed persuasion keep the settled 
     setActiveSubscriptionTier('free');
     const start = tabletopReady('p24-read', 5);
     const prepared = prepareWriterInputWithTownsfolk(start, READ_BANDIT, { typed: true });
-    expect(prepared.packet.settledTurn?.kind).toBe('observe');
+    expect(prepared.packet.settledTurn?.kind).toBe('insight');
     expect(prepared.packet.verb).not.toBe('spoke');
     expect(prepared.packet.talkContext ?? '').toBe('');
     expect(prepared.writerFacing).not.toMatch(/\bTALK:/);
     const next = await resolveTurnHeadless(start, settings(), READ_BANDIT, { dryRun: false, typed: true });
-    expect(next.completedEvent?.settledTurn?.kind).toBe('observe');
+    expect(next.completedEvent?.settledTurn?.kind).toBe('insight');
     expect(next.completedEvent?.verb).not.toBe('spoke');
     expect(next.completedEvent?.talkContext ?? '').toBe('');
   });

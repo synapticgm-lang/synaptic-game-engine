@@ -23,7 +23,6 @@ import { aimsAtSelf, extractPlayerQuotedSay, npcHoldsPcQuote } from './intentPar
 import { buildGroundTruthLedger } from './writerInfoLayer';
 import { BAG_WORD, escRe, narrationOf as narratorWords, WORN_OR_BODY } from './engineFactPatterns';
 import { decodeCompleteWireBeat, readWireBeat, refEnumOf, settledPageSlots, TOKEN_USES, type WireLineFn } from './tokenBeatSchema';
-import { composeSettledPage } from './turnPrimaryEvent';
 import { offSettingWords, isOffSetting } from './settingVocabulary';
 export type LineFn = WireLineFn;
 export interface TokenLine {
@@ -1114,13 +1113,13 @@ export function repairMissingSpaceAfterStop(prose: string): string {
   return (prose ?? '').replace(/(?<=[a-z])\.(?=[A-Z][a-z])/g, '. ');
 }
 
-/** Drop a lowercase clause left after a full stop. The sentence splitter keeps `take. the` as one sentence. */
+/** Rejoin a lowercase continuation after a false stop. Do not delete the clause. */
 export function dropLowercaseFragments(prose: string): string {
   const text = repairMissingSpaceAfterStop(prose ?? '');
-  return text.replace(/\.\s+([a-z][^.!?]*)([.!?]?)/g, (full, _clause: string, _stop: string, offset: number) => {
+  return text.replace(/\.\s+([a-z][^.!?]*)([.!?]?)/g, (full, clause: string, stop: string, offset: number) => {
     const before = text.slice(Math.max(0, offset - 8), offset + 1);
     if (STOP_ABBREV.test(before) || /\b[a-z]\.$/i.test(before)) return full;
-    return '.';
+    return ` ${clause}${stop || '.'}`;
   }).replace(/\s+/g, ' ').trim();
 }
 
@@ -1943,7 +1942,7 @@ export function acceptTokenOrLedgerStory(
     }
     beat.lines = beat.lines.map((l) => (l.written && !classifyTokenLine({ ...l, text: l.written }, beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressed).ok ? { ...l, written: undefined } : l));
     if (isFullyClean(beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressedSpeakerOf(packet))) {
-      const prose = realizeEnglishItemNouns(composeSettledPage({ ...state, completedEvent: packet ?? state.completedEvent }, renderTokenBeat(beat, enumRefs, { possessive: beatPcPossessive(beat.lines, state) })));
+      const prose = realizeEnglishItemNouns(renderTokenBeat(beat, enumRefs, { possessive: beatPcPossessive(beat.lines, state) }));
       if (prose && isCompleteStoryPage(prose) && !isDroughtStubProse(prose) && !/@t\d+\b/.test(prose) && !/\|\d+\|/.test(prose) && !hasInvalidLedgerRef(prose) && !unauthorizedForeignScript(prose, known)) {
         return {
           prose,

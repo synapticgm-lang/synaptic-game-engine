@@ -463,6 +463,9 @@ const TYPED_STEP_VERBS: Record<string, EngineVerb> = {
   stat_refuse: 'used',
   craft: 'used',
   inspect: 'inspected',
+  insight: 'inspected',
+  status_read: 'read',
+  mediate: 'spoke',
   ask_about: 'spoke',
   deal: 'spoke',
   buy: 'used',
@@ -550,8 +553,8 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
     return null;
   }
   if (kind === 'person' || kind === 'shop') {
-    if (tail === 'insight') return 'inspected';
-    if (tail === 'talk' || tail === 'agenda' || tail === 'press' || tail === 'trade') {
+    if (tail === 'insight' || tail === 'read' || tail === 'skill') return 'inspected';
+    if (tail === 'talk' || tail === 'agenda' || tail === 'press' || tail === 'trade' || tail === 'ask') {
       return 'spoke';
     }
     return null;
@@ -1737,6 +1740,13 @@ export function buildCompletedEventPacket(
     || settledTurn.kind === 'heal'
     || settledTurn.kind === 'use-item'
     || settledTurn.kind === 'observe'
+    || settledTurn.kind === 'status-read'
+    || settledTurn.kind === 'insight'
+    || settledTurn.kind === 'buy'
+    || settledTurn.kind === 'mediate'
+    || settledTurn.kind === 'talk'
+    || settledTurn.kind === 'ask'
+    || settledTurn.kind === 'offer'
     || (settledTurn.kind === 'attack' && settledTurn.outcome !== 'success');
   const resolvedOutcome: EventOutcome = verb
     ? resolveOutcome(state, verb, action, extras?.travel)
@@ -2842,7 +2852,11 @@ export function polishStoryJoins(state: GameState, prose: string): string {
   // "the quiet, dark the back streets" — keep the article on a real noun ("the wagons, but the Void").
   next = next.replace(
     /\bthe\s+((?:(?!(?:but|and|or|the|a|an)\b)[a-z]+,\s*)+(?:(?!(?:but|and|or|the|a|an)\b)[a-z]+))\s+the\s+(?=[a-z])/gi,
-    'the $1 ',
+    (full, span: string) => {
+      const last = (span.trim().split(/\s+/).pop() ?? '').toLowerCase();
+      if (/ing$/.test(last) || /(?:ed|es)$/.test(last)) return full;
+      return `the ${span} `;
+    },
   );
   next = next.replace(/\bthe\s+the\b/gi, 'the');
   return next.replace(/\s+,/g, ',').replace(/\s{2,}/g, ' ').trim();

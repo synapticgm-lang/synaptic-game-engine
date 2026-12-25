@@ -298,8 +298,11 @@ function readIntent(input: string): PlayerIntent {
   if (isWeaponDrawPrep(text) || isWeaponDrawPrep(input) || isCombatChallenge(text) || isCombatChallenge(input)) {
     return { kind: 'attack', label: 'Attack', targets: [] };
   }
-  if (isRetrospectiveRead(text) || isRetrospectiveRead(input)) {
-    return { kind: 'observe', label: 'Observe', targets: [] };
+  if ((isRetrospectiveRead(text) || isRetrospectiveRead(input)) && !addressedQuestion(text || input)) {
+    return { kind: 'observe', label: 'Personal record', targets: [] };
+  }
+  if (/^read\s+[A-Z]/i.test(text) || /^read\s+[A-Z]/i.test(input)) {
+    return { kind: 'observe', label: 'Insight', targets: [] };
   }
   const statusChip = isSystemStatusChip(input);
   for (const rule of RULES) {
@@ -427,7 +430,10 @@ export type IntentStepAction =
   | 'stat_spend'
   | 'stat_refuse'
   | 'craft'
-  | 'inspect';
+  | 'inspect'
+  | 'insight'
+  | 'status_read'
+  | 'mediate';
 
 export interface IntentDeal {
   kind: DealKind;
@@ -590,7 +596,6 @@ export function isSystemReadClause(clause: string, ctx: IntentSheetContext = { p
   if (!text) return false;
   if (looksLikeStatSpendLine(text)) return false;
   if (ctx.engineMode === 'litrpg' && /^take stock\b/i.test(text)) return true;
-  if (isRetrospectiveRead(text)) return true;
   return /\bpanel\b|\bcheck status\b|\bping(?:\s+the)?\s+system\b|\bsystem\b[\s\S]{0,48}\b(?:bearings|level|status|panel)\b|\bcheck my (?:system panel|level)\b|^(?:read the device|look inward|ask the world|check your level|reach into the pocket|ping the system(?:\s+for\s+bearings)?)$/i.test(text);
 }
 
@@ -605,29 +610,54 @@ export function isRetrospectiveRead(clause: string): boolean {
   return false;
 }
 
+function addressedQuestion(text: string): boolean {
+  const line = (text ?? '').replace(/\s+/g, ' ').trim();
+  if (!line) return false;
+  if (/^(?:ask|i ask|talk to|speak to)\b/i.test(line)) return true;
+  return /\b(?:ask|tell me)\b/i.test(line) && /\b(?:where|what|whether|who|why|how|if)\b/i.test(line);
+}
+
 function governingQuestion(text: string): boolean {
   const line = (text ?? '').replace(/\s+/g, ' ').trim();
   if (!line) return false;
   const spoken = line.replace(/"[^"]*"|'[^']*'/g, ' ').replace(/\s+/g, ' ').trim();
-  if (isRetrospectiveRead(spoken)) return true;
+  if (isRetrospectiveRead(spoken) && !addressedQuestion(spoken)) return false;
   if (/\?/.test(spoken)) return true;
   if (/^(?:ask|i ask)\b/i.test(spoken)) return true;
   return /\b(?:whether|where (?:i|we) can|where can|what it costs|how much)\b/i.test(spoken)
     && /\b(?:ask|tell me)\b/i.test(spoken);
 }
 
+function isOpeningClaimChip(clause: string): boolean {
+  const text = (clause ?? '').replace(/\s+/g, ' ').trim();
+  return /^opening:(?:accept|refuse)$/i.test(text)
+    || /^(?:claim your|enroll and claim|refuse the claim)\b/i.test(text);
+}
+
+function isReadinessOnly(clause: string): boolean {
+  return /\bready to (?:fight|strike|attack)\b/i.test(clause ?? '')
+    && !/\b(?:attack|strike|slash|stab|shoot|swing\s+at|challenge)\b/i.test((clause ?? '').replace(/\bready to (?:fight|strike|attack)\b/gi, ' '));
+}
+
+function personInsightTarget(clause: string, ctx: IntentSheetContext): string | null {
+  const raw = /^(?:read)\s+(.+)$/i.exec((clause ?? '').trim())?.[1]?.replace(/[.!?]+$/, '').trim();
+  if (!raw) return null;
+  const pool = [...(ctx.present ?? []), ...(ctx.people ?? [])];
+  return pickFromPool(raw, pool) ?? pickFromPool(clause, pool);
+}
+
 function escapeRe(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-const CHIP_ID = /^(?:exit|person|object|item|prop|quest-route|journey|typed|stat|class|origin|travel|recruit):/i;
+const CHIP_ID = /^(?:exit|person|object|item|prop|quest-route|journey|typed|stat|class|origin|travel|recruit|opening):/i;
 
 function slugToken(name: string): string {
   return (name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
 function personFromChipId(chipId: string, ctx: IntentSheetContext): string | null {
-  const hit = chipId.match(/^person:(.+):(talk|ask|insight|read|press|agenda)$/i);
+  const hit = chipId.match(/^person:(.+):(talk|ask|insight|read|skill|press|agenda)$/i);
   if (!hit?.[1]) return null;
   const id = hit[1].toLowerCase();
   const pool = [...(ctx.present ?? []), ...(ctx.people ?? [])];
@@ -645,12 +675,22 @@ function personFromChipId(chipId: string, ctx: IntentSheetContext): string | nul
 export function chipActionPlan(input: string, ctx: IntentSheetContext = { people: [], places: [], items: [] }): IntentStep[] | null {
   const text = (input ?? '').replace(/\s+/g, ' ').trim();
   if (!text || (!CHIP_ID.test(text) && !/^INTENT_/i.test(text))) return null;
-  const person = text.match(/^person:(.+):(talk|ask|insight|read|press|agenda)$/i);
+  const person = text.match(/^person:(.+):(talk|ask|insight|read|skill|press|agenda)$/i);
   if (person) {
     const who = personFromChipId(text, ctx);
     const kind = person[2]!.toLowerCase();
-    const action: IntentStepAction = kind === 'ask' ? 'ask_about' : 'talk';
-    return [{ action, target: who, addressee: who, topic: null, say: null, destination: null, tone: null, deal: null, clause: text }];
+    const action: IntentStepAction = kind === 'ask'
+      ? 'ask_about'
+      : kind === 'insight' || kind === 'read' || kind === 'skill'
+        ? 'insight'
+        : 'talk';
+    return [{ action, target: who, addressee: action === 'insight' ? null : who, topic: null, say: null, destination: null, tone: null, deal: null, clause: text }];
+  }
+  if (/^opening:accept$/i.test(text)) {
+    return [{ action: 'other', target: null, addressee: null, topic: null, say: null, destination: null, tone: null, deal: null, clause: text }];
+  }
+  if (/^opening:refuse$/i.test(text)) {
+    return [{ action: 'refuse', target: null, addressee: null, topic: null, say: null, destination: null, tone: null, deal: null, clause: text }];
   }
   const travel = text.match(/^exit:([^:]+):travel$/i);
   if (travel) {
@@ -1549,9 +1589,9 @@ function extractTopic(clause: string): string | null {
 
 function extractDestination(clause: string, ctx: IntentSheetContext): string | null {
   const toward = clause.match(
-    /\b(?:to|toward|towards|into|for)\s+(?:the\s+)?([A-Za-z][\w'-]*(?:\s+[A-Za-z][\w'-]*){0,3})/i
+    /\b(?:to|toward|towards|into)\s+(?:the\s+)?(.+?)(?=\s*,\s*ready\b|[.!?]|$)/i
   );
-  const raw = toward?.[1]?.trim() ?? pickFromPool(clause, ctx.places);
+  const raw = (toward?.[1] ?? '').replace(/\s+/g, ' ').trim() || pickFromPool(clause, ctx.places);
   return raw || null;
 }
 
@@ -1572,7 +1612,9 @@ function isFalseAuthorityClaim(clause: string): boolean {
     return true;
   }
   // Disguise props + spoken cover ("fake mustache" … "I'm here to…") stay buy/talk; lie verbs above cover explicit.
-  if (/\b(?:pretend|claim|pass\s+(?:myself|ourselves)\s+off)\b/i.test(t)) return true;
+  if (isOpeningClaimChip(t)) return false;
+  if (/\b(?:pretend|pass\s+(?:myself|ourselves)\s+off)\b/i.test(t)) return true;
+  if (/\bclaim\b/i.test(t) && /\b(?:sent\s+me|authorized|i(?:'| a)m (?:the|here as)|cover)\b/i.test(t)) return true;
   return false;
 }
 
@@ -1585,12 +1627,17 @@ function isCommercialStakeSpeech(clause: string, ctx?: IntentSheetContext): bool
 
 function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStepAction {
   if (looksLikeStatSpendLine(clause)) return 'stat_spend';
-  if (isSystemReadClause(clause, ctx) || isRetrospectiveRead(clause)) return ctx.engineMode === 'litrpg' && !isRetrospectiveRead(clause) ? 'system_read' : (isRetrospectiveRead(clause) ? 'inspect' : 'system_read');
-  if (isWeaponDrawPrep(clause) || isCombatChallenge(clause)) return 'attack';
-  if (governingQuestion(clause) && !isRetrospectiveRead(clause)) {
+  if (isOpeningClaimChip(clause)) return 'other';
+  if (isSystemReadClause(clause, ctx)) return 'system_read';
+  if (addressedQuestion(clause) || (governingQuestion(clause) && !isRetrospectiveRead(clause))) {
     if (/\bask\b/i.test(clause) || /\b(?:where|what|whether|who|why|how)\b/i.test(clause)) return 'ask_about';
     return 'talk';
   }
+  if (isRetrospectiveRead(clause) || /\btake\s+stock\b/i.test(clause)) return ctx.engineMode === 'litrpg' && /\btake\s+stock\b/i.test(clause) ? 'system_read' : 'status_read';
+  if (personInsightTarget(clause, ctx) || (/^read\s+[A-Z]/i.test(clause) && !/\bread\s+(?:the|a|an)\b/i.test(clause))) return 'insight';
+  if (/\bmediate\b/i.test(clause)) return 'mediate';
+  if (isReadinessOnly(clause) && /\b(?:climb|go|head|move|walk)\b/i.test(clause)) return 'move';
+  if (isWeaponDrawPrep(clause) || isCombatChallenge(clause)) return 'attack';
   const deal = readDeal(clause, ctx);
   const travelAct = /\b(?:travel|walk|go|head|move|leave|journey)\b/i.test(clause) && !/\b(?:buy|sell|trade|offer|haggle|barter)\b/i.test(maskKnownEntities(clause, ctx));
   if (deal && !travelAct && !/\?|\bwhether\b|\bif\b/i.test(clause)) return 'deal';
@@ -1611,7 +1658,7 @@ function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStep
   if (/\bpalm\b/i.test(clause) && !/\b(?:my|your|his|her|their|a|the)\s+palms?\b/i.test(clause)) {
     return 'take';
   }
-  if (/\btake\s+stock\b/i.test(clause)) return ctx.engineMode === 'litrpg' ? 'system_read' : 'inspect';
+  if (/\btake\s+stock\b/i.test(clause)) return ctx.engineMode === 'litrpg' ? 'system_read' : 'status_read';
   if (/\bcheck(?:s|ed|ing)?\s+(?:myself|my(?:self)?|wounds|injuries|what)\b/i.test(clause)) return 'inspect';
   if (/\bpoint me (?:at|to)\b/i.test(clause)) return 'ask_about';
   // Asking to be taken on for work is talk. A living person is not a loot target.
@@ -1651,7 +1698,7 @@ export function parsePlayerSteps(
   const chip = chipActionPlan(text, ctx);
   if (chip) return { steps: chip, claims, systemText, scale: 'normal' };
 
-  const clauses = governingQuestion(text) || craftActClause(text, ctx) || isRetrospectiveRead(text) ? [text] : splitClauses(text);
+  const clauses = governingQuestion(text) || craftActClause(text, ctx) || (isRetrospectiveRead(text) && !addressedQuestion(text)) ? [text] : splitClauses(text);
   const draft: IntentStep[] = [];
   // Listeners = present when the sheet stamped it (empty = alone); else legacy people pool.
   const listenPool = ctx.present != null ? ctx.present : ctx.people;
@@ -1711,9 +1758,15 @@ export function parsePlayerSteps(
       else if (peopleHit && !pickFromPool(clause, ctx.items)) addressee = peopleHit;
       // Buy/quote after a gesture at someone inherits that listener (compound disguise+buy).
       else if (action === 'buy' && priorPerson) addressee = priorPerson;
-    } else if (action === 'attack' || action === 'search' || action === 'observe' || action === 'system_read' || action === 'stat_spend' || action === 'stat_refuse') {
+    } else if (action === 'insight') {
+      target = personInsightTarget(clause, ctx) ?? peopleHit;
+      addressee = null;
+    } else if (action === 'status_read' || action === 'system_read') {
+      target = null;
+      addressee = null;
+    } else if (action === 'attack' || action === 'search' || action === 'observe' || action === 'stat_spend' || action === 'stat_refuse') {
       target = peopleHit ?? pickFromPool(clause, ctx.items) ?? pickFromPool(clause, ctx.places);
-      if (peopleHit) addressee = peopleHit;
+      if (peopleHit && action !== 'observe') addressee = peopleHit;
     } else if (action === 'craft') {
       target = craftProductFromClause(clause, ctx.items, ctx);
     } else {
@@ -1893,7 +1946,7 @@ export function intentFromStep(step: IntentStep): PlayerIntent {
     || step.action === 'deal'
     || step.action === 'recall'
       ? 'talk'
-      : step.action === 'system_read' || step.action === 'stat_spend' || step.action === 'stat_refuse' || step.action === 'inspect'
+      : step.action === 'system_read' || step.action === 'stat_spend' || step.action === 'stat_refuse' || step.action === 'inspect' || step.action === 'insight' || step.action === 'status_read'
         ? 'observe'
         : step.action === 'craft'
           ? 'other'
@@ -1904,7 +1957,7 @@ export function intentFromStep(step: IntentStep): PlayerIntent {
                 ? 'use_item'
                 : 'search'
             : (step.action as IntentKind);
-  const specialised = step.action === 'system_read' || step.action === 'stat_spend' || step.action === 'stat_refuse' || step.action === 'craft' || step.action === 'ask_about' || step.action === 'deal';
+  const specialised = step.action === 'system_read' || step.action === 'stat_spend' || step.action === 'stat_refuse' || step.action === 'craft' || step.action === 'ask_about' || step.action === 'deal' || step.action === 'insight' || step.action === 'status_read' || step.action === 'buy' || step.action === 'mediate';
   const targets = [step.addressee, step.target, step.destination].filter(Boolean) as string[];
   return {
     kind: kind in { observe: 1, move: 1, talk: 1, attack: 1, use_item: 1, cast: 1, rest: 1, search: 1, flee: 1, refuse: 1, other: 1 }

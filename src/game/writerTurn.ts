@@ -5,7 +5,7 @@ import type { GameState } from './types';
 import { searchFoundOf, type FactSheet } from './factSheet';
 import { givePcTheirQuote, parsePlayerIntent, stripUnauthorizedNpcSpeech, typedQuoteSpeaker, type PlayerIntent, type PresentSpeaker } from './intentParser';
 import type { CompletedEventPacket, TokenUseRef } from './completedEventPacket';
-import { composeSettledPage, settledTurnRetiresOutcomeRewrite } from './turnPrimaryEvent';
+import { composeSettledPage, composedPageHasRequiredParts, sealSettledTurn, settledTurnRetiresOutcomeRewrite } from './turnPrimaryEvent';
 import {
   formatRefEnumForWriter,
   isAlreadyShownStoryReprint,
@@ -32,6 +32,7 @@ import {
 import { acceptTokenOrLedgerStory, adjacentSentenceEcho, alreadySaidLines, aliasTagLeak, cleanDanglingConnectorFragment, cleanPlaceEchoes, collapseDoubledSurname, commonNounUsedAsPerson, danglingConnectorFragment, dedupeAdjacentSentenceEcho, dropLowercaseFragments, exactBracketEcho, extractJsonObjects, hasInvalidLedgerRef, isCompleteStoryPage, looksLikeProtocolResidue, looksLikeTokenJson, lowercaseAfterStop, metaGameLeak, missingSpaceAfterStop, npcReplacedPlayerActor, placeEchoLeak, placeNamesOf, placeUsedAsPerson, plainLineFactProblem, realizeEnglishItemNouns, refEnumOf, repairMissingSpaceAfterStop, repeatsSaid, storySentences, stripAliasTags, stripStrayAtWords, unauthorizedForeignScript, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
 import { decodeCompleteWireBeat, readWireBeat } from './tokenBeatSchema';
 import { engineOwnedWriterPage, spokenLinesCoverObligations } from './talkEnvelope';
+import { debugLogger } from './debugLogger';
 import { mintQuoteId } from './sceneBlock';
 import { polishMentions } from './mentionVariety';
 import { isTalkTurn, unresolvedActionReason } from './actionResolution';
@@ -135,13 +136,27 @@ export type DraftCheck = {
   priorState?: GameState;
 };
 /** Render a raw writer reply (token JSON or plain text) to player prose; '' when nothing usable. */
-export function renderWriterDraft(raw: string, state: GameState, packet?: CompletedEventPacket): WriterDraft {
-  if (!raw?.trim()) return { prose: '', path: 'last-resort' };
+function logWriterReject(raw: string, reason: string): void {
+  debugLogger.record('WRITER_REJECT', `Writer draft rejected: ${reason}`, {
+    reason,
+    raw: (raw ?? '').slice(0, 2000),
+  });
+}
+
+export function renderWriterDraft(raw: string, state: GameState, packet?: CompletedEventPacket, opts?: { partial?: boolean }): WriterDraft {
+  if (!raw?.trim()) {
+    logWriterReject(raw, 'empty writer reply');
+    return { prose: '', path: 'last-resort' };
+  }
   const protocol = looksLikeProtocolResidue(raw) || looksLikeTokenJson(raw);
-  if (protocol && !decodeCompleteWireBeat(raw)) return { prose: '', path: 'last-resort' };
+  if (protocol && !decodeCompleteWireBeat(raw)) {
+    logWriterReject(raw, 'incomplete WireBeat or protocol residue');
+    return { prose: '', path: 'last-resort' };
+  }
   // Brief 28 — one contract validator before accept; tags fail (no leak-strip).
   const contract = validateWriterOutput(raw, 'token_prose');
   if (!contract.ok && contract.issues.includes('prose-contract-break')) {
+    logWriterReject(raw, 'prose-contract-break');
     return { prose: '', path: 'last-resort' };
   }
   const accepted = acceptTokenOrLedgerStory(raw, state, packet, {
@@ -150,12 +165,16 @@ export function renderWriterDraft(raw: string, state: GameState, packet?: Comple
   });
   const prose = realizeEnglishItemNouns((accepted.prose ?? '').trim());
   if (!stripChoiceList(stripActionTags(prose)).trim() || !isCompleteStoryPage(prose)) {
+    logWriterReject(raw, 'incomplete story page');
     return { prose: '', path: accepted.path };
   }
   if (proseBreaksWriterContract(prose) || hasInvalidLedgerRef(prose) || unauthorizedForeignScript(prose)) {
+    logWriterReject(raw, 'writer contract, ledger ref, or foreign script');
     return { prose: '', path: accepted.path };
   }
-  if (packet && accepted.speech && !spokenLinesCoverObligations(accepted.speech, packet)) {
+  const needsAnswer = !opts?.partial && !!(packet?.settledTurn?.speech?.answers?.length || packet?.settledTurn?.speech?.obligations?.length);
+  if (packet && needsAnswer && !spokenLinesCoverObligations(accepted.speech ?? [], packet)) {
+    logWriterReject(raw, 'settled answer missing from typed speech');
     return { prose: '', path: accepted.path };
   }
   const { refs, speech, quotes, dropped } = accepted;
@@ -1035,28 +1054,48 @@ export function sealPostWriterProse(
 }
 
 /** One final page gate. Running it twice returns the same page. */
+function stateWithSettledTurn(state: GameState, playerInput: string): GameState {
+  if (state.completedEvent?.settledTurn) return state;
+  const settledTurn = sealSettledTurn(state, playerInput);
+  const completedEvent = {
+    ...(state.completedEvent ?? {}),
+    settledTurn,
+    playerAction: state.completedEvent?.playerAction ?? playerInput,
+  } as CompletedEventPacket;
+  return { ...state, completedEvent };
+}
+
 export function finalizeWriterPage(state: GameState, prose: string, playerInput: string): string {
+  const sealed = stateWithSettledTurn(state, playerInput);
   const check: DraftCheck = {
-    state,
+    state: sealed,
     playerInput,
-    intent: parsePlayerIntent(playerInput, state),
-    engineFact: state.completedEvent?.engineResult ?? playerInput,
+    intent: parsePlayerIntent(playerInput, sealed),
+    engineFact: sealed.completedEvent?.engineResult ?? playerInput,
     previousGm: '',
   };
   if (looksLikeProtocolResidue(prose)) {
-    return composeSettledPage(state, '');
+    return composeSettledPage(sealed, engineOwnedWriterPage(sealed, sealed.completedEvent!));
   }
-  let next = tidyWriterPage(state, prose);
+  let next = tidyWriterPage(sealed, prose);
   next = splitProseSentences(next).filter((sentence) => !hasInvalidLedgerRef(sentence) && !unauthorizedForeignScript(sentence) && !hardTruthSentence(check, sentence) && !npcRepeatsPlayerQuestion(check, sentence)).join(' ');
   next = splitProseSentences(next).filter((sentence) => !cannedEngineLine(sentence) && !quotedStageDirection(sentence) && !playerQuestionOutsideQuotes(playerInput, sentence) && !bareReadSpeech(playerInput, sentence)).join(' ');
-  next = scrubInventedPersonNames(state, next);
-  if (!settledTurnRetiresOutcomeRewrite(state.completedEvent?.settledTurn)) {
+  next = scrubInventedPersonNames(sealed, next);
+  if (!settledTurnRetiresOutcomeRewrite(sealed.completedEvent?.settledTurn)) {
     next = withGroundedActionOutcome(check, next);
   }
-  next = composeSettledPage(state, next);
-  next = tidyWriterPage(state, next);
-  if (!next.trim()) next = composeSettledPage(state, '');
-  return composeSettledPage(state, tidyWriterPage(state, next));
+  next = composeSettledPage(sealed, next);
+  next = tidyWriterPage(sealed, next);
+  if (!next.trim()) next = composeSettledPage(sealed, engineOwnedWriterPage(sealed, sealed.completedEvent!));
+  next = composeSettledPage(sealed, tidyWriterPage(sealed, next));
+  next = splitProseSentences(next).filter((sentence) => !isInternalMemoryNote(sentence)).join(' ');
+  next = stripGeneratorTags(next);
+  if (!composedPageHasRequiredParts(sealed, next) && sealed.completedEvent) {
+    next = composeSettledPage(sealed, engineOwnedWriterPage(sealed, sealed.completedEvent));
+    next = splitProseSentences(next).filter((sentence) => !isInternalMemoryNote(sentence)).join(' ');
+    next = stripGeneratorTags(next);
+  }
+  return next;
 }
 
 function tidyWriterPage(state: GameState, prose: string): string {
@@ -1153,8 +1192,9 @@ function groundedActionOutcome(check: DraftCheck): string {
   const act = (check.playerInput ?? '').replace(/\s+/g, ' ').trim();
   const pc = (check.state.character?.name ?? 'Jax').trim() || 'Jax';
   if (/^(?:talk to|speak to|ask)\b/i.test(act)) {
-    const named = shortAddressee(check, act);
-    return `${pc} spoke to ${named}.`;
+    const settled = check.state.completedEvent?.settledTurn?.speech?.answers?.[0]?.fact;
+    if (settled) return settled;
+    return '';
   }
   if (/^call out\b/i.test(act)) {
     const named = shortAddressee(check, act);
@@ -1871,7 +1911,7 @@ function stripMetaGameSentences(prose: string): string {
   const kept = splitProseSentences(text).filter((sentence) => !metaGameLeak(sentence));
   const next = kept.join(' ').replace(/\s+/g, ' ').trim();
   if (next.length >= 24) return next;
-  return text.replace(/\b(?:a|the|new)\s+player\b|\bthe\s+(?:game\s+(?:window|screen|ui|interface|menu|log|showed|displayed|prompt)|player)\b/gi, '').replace(/\s+/g, ' ').trim();
+  return next;
 }
 
 /** Drop rain sentences when the locked sky is not rain. A failed rewrite must not seal the rainy draft. */
@@ -2292,7 +2332,7 @@ function repairTokenLines(
   for (const item of items) {
     const painted: string[] = [];
     for (const line of item.lines) {
-      const drawn = renderWriterDraft(JSON.stringify({ refs: item.refs, lines: [line] }), check.state, packet);
+      const drawn = renderWriterDraft(JSON.stringify({ refs: item.refs, lines: [line] }), check.state, packet, { partial: true });
       if (drawn.path !== 'json' || !drawn.prose) return { bug: `repair reply failed the line gate: ${line.text.slice(0, 200)}` };
       if (line.fn === 'place' || drawn.refs?.some((r) => r.id === 'here')) {
         return { bug: 'repair reply re-places the PC: a place line or HERE bound in a repair' };

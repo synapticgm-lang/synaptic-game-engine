@@ -200,14 +200,41 @@ function obligationNeedle(subject: string): RegExp {
   return words.length ? new RegExp(words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'i') : /./;
 }
 
-/** Typed spoken lines from the settled addressee must realize every answer obligation. */
+function answerRealized(hay: string, answer: { kind: string; fact: string; subject: string }): boolean {
+  const text = hay.replace(/\s+/g, ' ').trim();
+  if (!text) return false;
+  const quoted = answer.fact.match(/"([^"]+)"/)?.[1];
+  if (quoted && text.toLowerCase().includes(quoted.toLowerCase().replace(/\.$/, ''))) return true;
+  if (answer.kind === 'does_not_know') {
+    if (/\b(?:does not know|do not know|cannot say|can't say|don't know)\b/i.test(text)) return true;
+    const words = text.toLowerCase().match(/[a-z]{4,}/g) ?? [];
+    return words.length >= 4 && !/\?\s*$/.test(text);
+  }
+  if (answer.kind === 'refuses' || answer.kind === 'declines') return /\b(?:refus|declin|will not|won't)\w*\b/i.test(text);
+  if (answer.kind === 'no_living_respondent') return /\b(?:no living|nobody|not here|no one)\b/i.test(text);
+  if (answer.kind === 'conditional' || answer.kind === 'accepts') return /\b(?:offer|condition|accept|agree|if)\b/i.test(text);
+  if (answer.kind === 'known_fact') {
+    const factWords = (quoted ?? answer.fact).toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length >= 4);
+    const subjectWords = answer.subject.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length >= 4);
+    const hayWords = text.toLowerCase();
+    const factHits = factWords.filter((word) => hayWords.includes(word)).length;
+    const subjectHits = subjectWords.filter((word) => hayWords.includes(word)).length;
+    return factHits >= 2 || (subjectWords.length > 0 && subjectHits === subjectWords.length);
+  }
+  const words = answer.subject.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length >= 4);
+  return words.length === 0 || words.some((word) => text.toLowerCase().includes(word));
+}
+
+/** Typed spoken lines from the settled addressee must realize every settled answer. */
 export function spokenLinesCoverObligations(
   speech: readonly SpokenAnswerLine[] | undefined,
   packet: CompletedEventPacket,
 ): boolean {
+  const answers = packet.settledTurn?.speech?.answers ?? [];
   const obligations = packet.settledTurn?.speech?.obligations ?? [];
-  if (!obligations.length) return true;
+  if (!answers.length && !obligations.length) return true;
   const who = (packet.settledTurn?.speech?.addressee ?? '').trim().toLowerCase();
+  if (!who && answers.some((row) => row.kind === 'no_living_respondent')) return true;
   if (!who) return false;
   const lines = (speech ?? []).filter((row) => (row.speaker ?? '').trim().toLowerCase() === who);
   if (!lines.length) return false;
@@ -215,24 +242,28 @@ export function spokenLinesCoverObligations(
   if (!hay) return false;
   // A spoken question is not an answer, even when it repeats the asked keywords.
   if (lines.some((row) => /\?\s*$/.test((row.words ?? '').trim())) || /\?\s*$/.test(hay)) return false;
+  if (answers.length && answers.every((row) => answerRealized(hay, row))) return true;
   const asked = (packet.playerAction ?? '').replace(/^(?:ask|talk to)\s+/i, '').replace(/[?.!]+$/g, '').trim().toLowerCase();
   const spoken = hay.replace(/[?.!]+$/g, '').trim().toLowerCase();
   if (asked.length >= 12 && (spoken.includes(asked) || asked.includes(spoken) || spoken.includes(asked.slice(0, 24)))) return false;
   const questionBody = asked.replace(/^[\w][\w\s'-]{0,40}\s+(?=where|what|whether|how|who|why)/i, '').trim();
   if (questionBody.length >= 12 && spoken.includes(questionBody)) return false;
+  if (answers.length) return answers.every((row) => answerRealized(hay, row));
   return obligations.every((row) => obligationNeedle(row.subject).test(hay));
 }
 
 /** Engine-owned page used only after writer retries fail closed. */
 export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPacket): string {
-  const who = (packet.settledTurn?.speech?.addressee ?? '').trim();
-  const obligations = packet.settledTurn?.speech?.obligations ?? [];
+  const record = packet.settledTurn;
+  const answers = record?.speech?.answers ?? [];
   const place = (state.currentLocation ?? 'The place').trim() || 'The place';
-  if (who && obligations.length) {
-    const subjects = obligations.map((row) => row.subject).join(' and ');
-    return `${who} answered from what they knew. ${who} said, "I can speak to ${subjects}." The answer stayed with the question that was asked.`;
+  const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
+  const who = (record?.speech?.addressee ?? '').trim();
+  if (answers.length) {
+    const receipt = who ? `${actor} spoke to ${who}.` : '';
+    return `${answers.map((row) => row.fact).join(' ')} ${receipt} ${place} stayed as it was.`.replace(/\s+/g, ' ').trim();
   }
-  const fact = (packet.settledTurn?.fact ?? '').trim() || `${(state.character?.name ?? 'Jax').trim() || 'Jax'} waited.`;
+  const fact = (record?.fact ?? '').trim() || `${(state.character?.name ?? 'Jax').trim() || 'Jax'} waited.`;
   return `${fact} ${place} stayed as it was. Nothing else in the room changed.`;
 }
 

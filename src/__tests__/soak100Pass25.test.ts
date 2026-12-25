@@ -373,7 +373,7 @@ describe('Pass 25 Suite A — action planning and settlement', () => {
     expect(steps.some((step) => /who taught me/i.test(step.target ?? ''))).toBe(false);
     expect(resolveStoryCraftTurn(hall, T99_LOOKBACK)).toBeNull();
     const sealed = sealSettledTurn(hall, T99_LOOKBACK);
-    expect(['system-read', 'observe']).toContain(sealed.kind);
+    expect(['status-read', 'system-read']).toContain(sealed.kind);
     expect(sealed.craft).toBeUndefined();
     expect(sealed.fact ?? '').not.toMatch(/who taught me|not forged/i);
     const next = await resolveTurnHeadless(hall, settings(), T99_LOOKBACK, { dryRun: false, typed: true });
@@ -400,7 +400,7 @@ describe('Pass 25 Suite A — action planning and settlement', () => {
     expect(steps.some((step) => step.action === 'talk' || step.action === 'ask_about' || step.action === 'deal')).toBe(false);
     expect(typedLineActionId(hall, T94_CHECK)).not.toBe('typed:talk');
     const sealed = sealSettledTurn(hall, T94_CHECK);
-    expect(['system-read', 'observe']).toContain(sealed.kind);
+    expect(['status-read', 'system-read']).toContain(sealed.kind);
     expect(settledTurnOwnsPacket(sealed.kind)).toBe(true);
     expect(sealed.speech?.addressee ?? null).toBeNull();
     const prepared = prepareWriterInputWithTownsfolk(hall, T94_CHECK, { typed: true });
@@ -518,7 +518,8 @@ describe('Pass 25 Suite B — conversational obligations', () => {
       rewrite: async () => T89_FRAGMENT,
     });
     expect(done.prose).toMatch(/Lisle Moss/i);
-    expect(done.prose).toMatch(/blacksmith|forge/i);
+    expect(done.prose).toMatch(/blacksmith|forge|does not know|Village smithy/i);
+    expect(done.prose).not.toMatch(/answered from what they knew|I can speak to|The answer stayed with the question/i);
     expect(done.prose).not.toMatch(/speaker_tok|proposals|newPlaces/);
     expect(done.prose).not.toBe(T89_FRAGMENT);
   });

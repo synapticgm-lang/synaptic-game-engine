@@ -39,7 +39,7 @@ export interface StarterQuest {
   recommendedLevel: number;
   objectives: string[];
   /** Per objective: where (or with whom) it is taken, for steps whose wording names neither. */
-  objectiveAnchors?: Array<{ place?: string; placeId?: string | null; people?: string[]; room?: string; verb?: string; object?: string; routes?: import('@/game/types').QuestRoute[] } | undefined>;
+  objectiveAnchors?: Array<{ place?: string; placeId?: string | null; people?: string[]; room?: string; verb?: string; object?: string; routes?: import('./types.ts').QuestRoute[] } | undefined>;
   rewards: string;
   type?: 'main' | 'side' | 'faction';
 }
