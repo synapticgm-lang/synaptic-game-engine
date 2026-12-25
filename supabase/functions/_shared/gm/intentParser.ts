@@ -601,10 +601,29 @@ function craftActClause(clause: string): boolean {
   const text = (clause ?? '').replace(/\s+/g, ' ').trim();
   if (!text || governingQuestion(text) || clauseHasSpeechMarker(text)) return false;
   if (/\b(?:mention|whether|about)\b/i.test(text)) return false;
+  // Buying, showing, opening, looting, talking, and attacking are never smithing
+  // unless the same line also names a forge, smith, repair, mend, or sharpen act.
+  if (
+    /^(?:i\s+)?(?:buy|purchase|show|open|loot|talk|ask|attack)\b/i.test(text)
+    && !/\b(?:forge|smith|repair|mend|sharpen)\b/i.test(text)
+  ) return false;
   if (/\b(?:forge|smith|repair|mend|sharpen)\b/i.test(text)) return true;
   if (/\b(?:hammer|heat)\b/i.test(text) && /\binto\b/i.test(text)) return true;
   if (/\b(?:hammer and tongs|tongs and hammer)\b/i.test(text) && /\b(?:forge|nail|horseshoe|blade|sword)\b/i.test(text)) return true;
   return false;
+}
+
+/** A craft product is an item noun phrase, never the player's raw sentence. */
+function craftNounPhrase(raw: string): string | null {
+  const product = (raw ?? '')
+    .replace(/[?.!,].*$/, '')
+    .replace(/\s+(?:from|at|for|with)\s+.*$/i, '')
+    .replace(/\s+or\s+.*$/i, '')
+    .replace(/^(?:a|an|the)\s+/i, '')
+    .trim();
+  if (!product || /^(?:i|we|you)\b/i.test(product)) return null;
+  if (/\b(?:buy|show|open|loot|talk|attack)\b/i.test(product)) return null;
+  return product;
 }
 
 /** Product or held item named by a craft clause. Articles are whole words, never a sliced letter. */
@@ -612,20 +631,22 @@ export function craftProductFromClause(clause: string, items: string[] = []): st
   const text = (clause ?? '').replace(/\s+/g, ' ').trim();
   if (!craftActClause(text)) return null;
   const held = items.find((name) => name.length >= 3 && text.toLowerCase().includes(name.toLowerCase()));
-  if (/\b(?:repair|mend|sharpen)\b/i.test(text) && !/\b(?:forge|smith|hammer)\b/i.test(text)) return held ?? null;
+  if (/\b(?:repair|mend|sharpen)\b/i.test(text) && !/\b(?:forge|smith|hammer)\b/i.test(text)) {
+    if (held) return held;
+    const repaired = text.match(/\b(?:repair|mend|sharpen)\s+(?:(?:a|an|the)\s+)?(.+)$/i);
+    return repaired?.[1] ? craftNounPhrase(repaired[1]) : null;
+  }
   const into = text.match(/\binto\s+(?:(?:a|an|the)\s+)?(.+)$/i);
   if (into?.[1]) {
-    const product = into[1].replace(/[?.!,].*$/, '').replace(/\s+from\s+.*$/i, '').trim();
-    if (product) return product.replace(/^(?:a|an|the)\s+/i, '');
+    const product = craftNounPhrase(into[1]);
+    if (product) return product;
   }
   const forged = text.match(/\b(?:forge|smith)\s+(?:(?:a|an|the)\s+)?(.+)$/i);
   if (forged?.[1]) {
-    const product = forged[1].replace(/\s+from\s+.*$/i, '').replace(/\s+at\s+.*$/i, '').replace(/[?.!,].*$/, '').trim();
-    if (product) return product.replace(/^(?:a|an|the)\s+/i, '');
+    const product = craftNounPhrase(forged[1]);
+    if (product) return product;
   }
-  const after = text.replace(/^(?:i\s+)?(?:forge|smith)\s+/i, '').replace(/\s+at\s+.*$/i, '').trim();
-  const product = after.replace(/^(?:a|an|the)\s+/i, '').replace(/[?.!,].*$/, '').trim();
-  return product || held || null;
+  return held ?? null;
 }
 
 /** Letter/digit — apostrophe neighbours for I'll / 'em / don't (not a quote delimiter). */

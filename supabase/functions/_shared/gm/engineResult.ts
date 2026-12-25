@@ -135,9 +135,11 @@ export function forcedAttemptSentence(fight: TerminalFight, pov: FightPov = { wh
   if (!fight.forced || !fight.forcedBy) return '';
   const who = capFirst(pov.who);
   const at = fightWhere(where, onRoad);
+  const foe = (fight.foe ?? '').trim();
+  if (!foe) return '';
   return fight.forcedBy === 'parley'
-    ? `${who} tried to talk ${fight.foe} down${at}, but ${fight.foe} would not listen and forced the fight.`
-    : `${who} tried to break away${at}, but ${fight.foe} would not let ${pov.him} go and forced the fight.`;
+    ? `${who} tried to talk ${foe} down${at}, but ${foe} would not listen and forced the fight.`
+    : `${who} tried to break away${at}, but ${foe} would not let ${pov.him} go and forced the fight.`;
 }
 
 /** The foe hits on the PC the engine rolled this turn, as one plain sentence ('' when none). */

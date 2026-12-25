@@ -316,7 +316,8 @@ function spendFact(prior: GameState | undefined, state: GameState): { kind: 'sta
     const tail = left > 0
       ? ` ${left} unspent stat point${left === 1 ? '' : 's'} remain${left === 1 ? 's' : ''}.`
       : ' 0 unspent stat points remain.';
-    return { kind: 'stat-spend', fact: `The player put free stat points into ${bits.join(', ')}.${tail}` };
+    const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
+    return { kind: 'stat-spend', fact: `${actor} put free stat points into ${bits.join(', ')}.${tail}` };
   }
   return null;
 }
@@ -349,7 +350,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
   const actionId = specialisedActionId(state, action, steps, extras?.actionId);
   const spendSteps = steps.some((step) => step.action === 'stat_spend' || step.action === 'stat_refuse');
   const readSteps = steps.some((step) => step.action === 'system_read');
-  const craftSteps = steps.some((step) => step.action === 'craft') || !!state.craftAttempt;
+  const craftSteps = state.engineMode !== 'litrpg' && steps.some((step) => step.action === 'craft');
   const speechStep = steps.find((step) =>
     step.action === 'talk' || step.action === 'ask_about' || step.action === 'deal' || step.action === 'persuade',
   );
@@ -380,7 +381,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
       ...(kind === 'stat-refuse'
         ? [`${actor} tried to spend a stat point.`, 'No unspent stat points remain.']
         : [fact ?? `${actor} spent a stat point.`]),
-      ...(readSteps || /\b(?:hp|hit points|wounds|panel|status)\b/i.test(action) ? formatSheetSlots(sheet, actor) : formatSheetSlots(sheet, actor)),
+      ...formatSheetSlots(sheet, actor),
     ];
     return {
       ...base,
@@ -413,8 +414,11 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     };
   }
 
-  if (craftSteps && (steps.some((step) => step.action === 'craft') || state.craftAttempt)) {
-    const craft = craftReceipt(state) ?? {
+  if (craftSteps) {
+    const receipt = state.craftAttempt?.source === 'craft' && state.craftAttempt.turn === (state.turn ?? 0)
+      ? craftReceipt(state)
+      : undefined;
+    const craft = receipt ?? {
       product: (steps.find((step) => step.action === 'craft')?.target ?? 'the piece').trim() || 'the piece',
       succeeded: false,
       reason: 'The craft did not succeed.',
@@ -518,6 +522,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
         `Level ${progression.level}.`,
         `XP ${progression.xp}/${progression.xpToNext}.`,
         `HP ${sheet.hp}/${sheet.maxHp}.`,
+        `${progression.unspent} unspent stat point${progression.unspent === 1 ? '' : 's'}.`,
         ...progression.notes,
         ...progression.skills.filter((line) => /athletics/i.test(line)).map((line) => `Athletics ${line}.`),
       ].filter(Boolean)
@@ -561,7 +566,8 @@ export function composeSettledPage(state: GameState, prose: string): string {
   const text = (prose ?? '').replace(/\s+/g, ' ').trim();
   const missing = record.pageSlots.filter((slot) => slot && !slotAlreadyOnPage(text, slot, record));
   if (!missing.length) return text;
-  return `${record.pageSlots.join(' ')} ${text}`.replace(/\s+/g, ' ').trim();
+  // Only the slots the page does not already carry. A compound spend already shows the sheet once.
+  return `${missing.join(' ')} ${text}`.replace(/\s+/g, ' ').trim();
 }
 
 function slotAlreadyOnPage(text: string, slot: string, record: SettledTurnRecord): boolean {

@@ -2732,8 +2732,8 @@ export function inventedPersonName(state: GameState, prose: string): string {
     ...(state.npcMemories ?? []).filter((m) => !m.shouldExit).map((m) => m.npcName),
     ...(state.companions ?? []).map((c) => c.name),
     ...compileNounAllowlist(state),
+    ...(state.defeatedFoes ?? []),
   ].filter((n): n is string => !!n)
-    .filter((n) => !(state.defeatedFoes ?? []).some((foe) => foe.trim().toLowerCase() === n.toLowerCase()))
     .map((n) => n.toLowerCase());
   const known = knownPlaceOrItemNames(state).map((n) => n.toLowerCase());
   const text = prose ?? '';

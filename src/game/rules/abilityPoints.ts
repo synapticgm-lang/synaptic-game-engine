@@ -248,11 +248,13 @@ export function settleStatPoints(state: GameState, input: string): StatSettle {
     ? ` ${leftCount} unspent stat point${leftCount === 1 ? '' : 's'} remain${leftCount === 1 ? 's' : ''}.`
     : ' 0 unspent stat points remain.';
   const how = pick === 'system' ? 'The System spent' : 'Spent';
+  const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
+  const fact = `${actor} put free stat points into ${raiseText(spent.raise)}.${hp}${left}`;
   return {
     state: spent.state,
     receipts: [`Stats: ${how} free stat points — ${raiseText(spent.raise)}.${hp}${left}`],
-    fact: `The player put free stat points into ${raiseText(spent.raise)}.${hp}${left}`,
-    receipt: { kind: 'stat-spend', fact: `The player put free stat points into ${raiseText(spent.raise)}.${hp}${left}` },
+    fact,
+    receipt: { kind: 'stat-spend', fact },
     settled: true,
   };
 }

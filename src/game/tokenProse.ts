@@ -68,9 +68,6 @@ export function hasInvalidLedgerRef(text: string): boolean {
 function tokNum(m: RegExpMatchArray): string {
   return (m[1] ?? m[2] ?? '').toLowerCase();
 }
-function isPipeTok(m: RegExpMatchArray): boolean {
-  return (m[0] ?? '').startsWith('|');
-}
 function tidy(text: string): string {
   return (text ?? '')
     .replace(/\s{2,}/g, ' ')
@@ -1831,7 +1828,7 @@ export function paintTokensOrDrop(text: string, display: (tok: string) => string
     if (hasEmptyBracketSlot(s)) return false;
     const bracketToks = [...s.matchAll(bracketTokRe())];
     if (bracketToks.some((t) => !resolved(tokId(t)))) return false;
-    return [...s.matchAll(tokPaintRe())].every((t) => isPipeTok(t) || resolved(tokId(t)));
+    return [...s.matchAll(tokPaintRe())].every((t) => resolved(tokId(t)));
   });
   const paintedLabels = new Set<string>();
   const joined = kept

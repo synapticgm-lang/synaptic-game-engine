@@ -364,7 +364,9 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
   }
 
   if (step.action === 'craft') {
-    const attempt = state.craftAttempt;
+    const attempt = state.craftAttempt?.source === 'craft' && state.craftAttempt.turn === (state.turn ?? 0)
+      ? state.craftAttempt
+      : undefined;
     const product = (attempt?.itemName ?? step.target ?? 'the piece').trim() || 'the piece';
     const succeeded = !!attempt?.succeeded;
     const fact = succeeded

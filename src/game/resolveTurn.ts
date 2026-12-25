@@ -1575,6 +1575,10 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
       const questsAtTurnStart = liveCurrent.quests ?? [];
       const hereAtTurnStart = liveCurrent.currentLocation ?? '';
       const stateAtTurnStart = liveCurrent;
+      // A craft or found-item receipt belongs to the turn that wrote it. The next turn starts clean.
+      if (liveCurrent.craftAttempt) {
+        liveCurrent = { ...liveCurrent, craftAttempt: undefined };
+      }
       let circlingRecorded: GameState | null = null;
       liveCurrent = applySystemRename(
         {
@@ -4105,11 +4109,11 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         ],
         rolls: [...liveCurrent.rolls, ...newRolls],
         inventory: stackUnequippedDuplicates([...inventoryAfterFormChange, ...newInventoryItems]),
-        craftAttempt: liveCurrent.craftAttempt?.source === 'craft' && liveCurrent.craftAttempt.turn === liveCurrent.turn
+        craftAttempt: liveCurrent.craftAttempt?.turn === liveCurrent.turn
           ? liveCurrent.craftAttempt
           : (newInventoryItems.length
             ? { turn: liveCurrent.turn, succeeded: false, source: 'found' as const, itemName: newInventoryItems[0]?.name }
-            : liveCurrent.craftAttempt),
+            : undefined),
         lorebook: mergedLorebook,
         turn: nextTurn,
         pendingImagePrompt: result.imagePrompt,
