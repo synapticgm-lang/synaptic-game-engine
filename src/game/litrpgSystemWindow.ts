@@ -3,6 +3,7 @@
  * Code-owned. Not a GM prompt. Not STATUS "Turn results".
  */
 import { isLedgerReadAction } from './completedEventPacket';
+import { isSystemReadClause, sheetContextFromState } from './intentParser';
 import { characterNameIsGeneric, hallTalkAsksPanel } from './openingEstablishment';
 import { UNNAMED_ADVENTURER, sanitizePcName } from './pcNameAuthority';
 import { isPartOn, writerFacts, type SystemPartId } from './systemHousing';
@@ -83,7 +84,7 @@ export function shouldAttachLitrpgSystemWindow(args: {
   if (priorGmCount(args.state) === 0) return true;
   if ((args.systemLog ?? []).some((l) => /^Companion: .+ (?:joined you|left your party)/.test(l))) return true;
   if (playerAskedAboutSystemPanel(args.playerInput ?? '')) return true;
-  if (isLedgerReadAction(args.playerInput ?? '')) return true;
+  if (isSystemReadClause(args.playerInput ?? '', sheetContextFromState(args.state)) || isLedgerReadAction(args.playerInput ?? '')) return true;
   if (playerLockedNameThisLine(args.playerInput ?? '')) return true;
   if ((args.systemLog ?? []).some((l) => /level\s*up|^Class: (?:Class taken|The System assigned)|^Stats:|^(?:Skill up|Skill rank up|Technique learned|Perk gained|Title earned|Title):/i.test(l))) return true;
   // XP-D1 OPEN — attach window when the Opening Rite completes this turn.

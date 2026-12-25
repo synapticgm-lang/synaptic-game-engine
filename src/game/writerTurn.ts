@@ -28,7 +28,7 @@ import {
   verbFromActionId,
   type LedgerRef,
 } from './completedEventPacket';
-import { acceptTokenOrLedgerStory, adjacentSentenceEcho, alreadySaidLines, aliasTagLeak, cleanDanglingConnectorFragment, cleanPlaceEchoes, collapseDoubledSurname, commonNounUsedAsPerson, danglingConnectorFragment, dedupeAdjacentSentenceEcho, dropLowercaseFragments, exactBracketEcho, extractJsonObjects, isCompleteStoryPage, lowercaseAfterStop, metaGameLeak, missingSpaceAfterStop, npcReplacedPlayerActor, placeEchoLeak, placeNamesOf, placeUsedAsPerson, plainLineFactProblem, refEnumOf, repairMissingSpaceAfterStop, repeatsSaid, storySentences, stripAliasTags, stripStrayAtWords, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
+import { acceptTokenOrLedgerStory, adjacentSentenceEcho, alreadySaidLines, aliasTagLeak, cleanDanglingConnectorFragment, cleanPlaceEchoes, collapseDoubledSurname, commonNounUsedAsPerson, danglingConnectorFragment, dedupeAdjacentSentenceEcho, dropLowercaseFragments, exactBracketEcho, extractJsonObjects, hasInvalidLedgerRef, isCompleteStoryPage, lowercaseAfterStop, metaGameLeak, missingSpaceAfterStop, npcReplacedPlayerActor, placeEchoLeak, placeNamesOf, placeUsedAsPerson, plainLineFactProblem, refEnumOf, repairMissingSpaceAfterStop, repeatsSaid, storySentences, stripAliasTags, stripStrayAtWords, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
 import { readWireBeat } from './tokenBeatSchema';
 import { mintQuoteId } from './sceneBlock';
 import { polishMentions } from './mentionVariety';
@@ -1032,8 +1032,8 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
     engineFact: state.completedEvent?.engineResult ?? playerInput,
     previousGm: '',
   };
-  let next = restoreKnownSpeaker(state, tidyWriterPage(state, prose), playerInput);
-  next = splitProseSentences(next).filter((sentence) => !hardTruthSentence(check, sentence) && !npcRepeatsPlayerQuestion(check, sentence)).join(' ');
+  let next = tidyWriterPage(state, prose);
+  next = splitProseSentences(next).filter((sentence) => !hasInvalidLedgerRef(sentence) && !hardTruthSentence(check, sentence) && !npcRepeatsPlayerQuestion(check, sentence)).join(' ');
   next = splitProseSentences(next).filter((sentence) => !cannedEngineLine(sentence) && !quotedStageDirection(sentence) && !playerQuestionOutsideQuotes(playerInput, sentence) && !bareReadSpeech(playerInput, sentence)).join(' ');
   next = scrubInventedPersonNames(state, next);
   next = withGroundedActionOutcome(check, next);
@@ -1111,7 +1111,9 @@ function actionOutcomeAlreadyOnPage(check: DraftCheck, prose: string): boolean {
   }
   if (/^(?:forge|craft)\b/i.test(act)) return /\b(?:forge|horseshoe|anvil|hammer|could not|did not forge|no forge|was forged)\b/i.test(prose);
   if (/^(?:take|loot|pick up)\b/i.test(act) && !/^take stock\b/i.test(act)) return /\b(?:took|picked up|nothing|did not find|was not there|no )\b/i.test(prose);
-  if (/^take stock\b/i.test(act)) return /\b(?:HP|carried|bag)\b/i.test(prose);
+  if (/^take stock\b/i.test(act) && check.state.completedEvent?.primaryEvent?.kind !== 'system-read') {
+    return /\b(?:HP|carried|bag)\b/i.test(prose);
+  }
   if (/^(?:check|inspect|study)\b/i.test(act) && !/\b(?:system panel|level|status)\b/i.test(act)) {
     return /\b(?:door|barred|shut|open|latch|found|saw|stayed as it was)\b/i.test(prose);
   }
@@ -1149,35 +1151,13 @@ function groundedActionOutcome(check: DraftCheck): string {
     const held = (check.state.inventory ?? []).some((row) => (row.name ?? '').toLowerCase().includes(item.toLowerCase()));
     return held ? `The ${item} was already in hand.` : `No ${item} was there to take.`;
   }
-  if (/^take stock\b/i.test(act)) {
+  if (/^take stock\b/i.test(act) && check.state.completedEvent?.primaryEvent?.kind !== 'system-read') {
     const hp = check.state.character?.hp ?? 0;
     const maxHp = check.state.character?.maxHp ?? hp;
     const bag = (check.state.inventory ?? []).map((row) => row.name).filter(Boolean).slice(0, 3).join(', ') || 'nothing carried';
     return `HP ${hp} / ${maxHp}; carried ${bag}.`;
   }
-  if (/^(?:check|inspect|study)\b/i.test(act) && !/\b(?:system panel|level|status)\b/i.test(act)) {
-    const noun = act.replace(/^(?:check|inspect|study)\s+(?:the\s+)?/i, '').trim() || 'place';
-    return `The ${noun} stayed as it was.`;
-  }
   return '';
-}
-
-function restoreKnownSpeaker(state: GameState, prose: string, playerInput: string): string {
-  const text = (prose ?? '').replace(/\s+/g, ' ').trim();
-  if (!text) return text;
-  const addressed = (state.sceneFacts?.lastAddressee ?? '').trim()
-    || addressedNpcName(playerInput)
-    || '';
-  const present = (state.sceneFacts?.present ?? []).map((name) => (name ?? '').trim());
-  const known = present.find((name) => name.toLowerCase() === addressed.toLowerCase())
-    || (present.filter((name) => /^[A-Z]/.test(name) && name.split(/\s+/).length >= 1 && !/^(?:bandit|the stranger)$/i.test(name)).length === 1
-      ? present.find((name) => /^[A-Z]/.test(name) && !/^(?:bandit|the stranger)$/i.test(name))
-      : '');
-  if (!known) return text;
-  if (known.toLowerCase() === 'bandit' || known.toLowerCase() === 'the stranger') return text;
-  return text
-    .replace(/\bthe stranger\b/gi, known)
-    .replace(/\bBandit\b/g, known);
 }
 const wordCount = (s: string) => (s.match(/[A-Za-z0-9][\w'’-]*/g) ?? []).length;
 /** Drop trailing sentences until the beat fits the word cap (spoken / dest / first two stay). */
@@ -1467,15 +1447,15 @@ function groundInteractiveOutcome(check: DraftCheck, prose: string): string {
     const held = (check.state.inventory ?? []).some((row) => (row.name ?? '').toLowerCase().includes(item.toLowerCase()));
     return `${text} ${held ? `The ${item} was already in hand.` : `No ${item} was there to take.`}`.replace(/\s+/g, ' ').trim();
   }
-  if (/^take stock\b/i.test(act) && !/\b(?:HP|carried|bag|Shortsword|Tunic)\b/i.test(text)) {
+  if (
+    /^take stock\b/i.test(act)
+    && check.state.completedEvent?.primaryEvent?.kind !== 'system-read'
+    && !/\b(?:HP|carried|bag|Shortsword|Tunic)\b/i.test(text)
+  ) {
     const hp = check.state.character?.hp ?? 0;
     const maxHp = check.state.character?.maxHp ?? hp;
     const bag = (check.state.inventory ?? []).map((row) => row.name).filter(Boolean).slice(0, 3).join(', ') || 'nothing carried';
     return `${text} HP ${hp} / ${maxHp}; carried ${bag}.`.replace(/\s+/g, ' ').trim();
-  }
-  if (/^(?:check|inspect|study)\b/i.test(act) && !/\b(?:door|barred|shut|open|latch|found|saw)\b/i.test(text)) {
-    const noun = act.replace(/^(?:check|inspect|study)\s+(?:the\s+)?/i, '').trim() || 'place';
-    return `${text} The ${noun} stayed as it was.`.replace(/\s+/g, ' ').trim();
   }
   return text;
 }

@@ -1,9 +1,10 @@
 /**
  * Story RPG forge and repair. Tabletop crafting stays in downtimeTurn.
- * A real forge or repair at a smithy records the craft result and advances smithing.
+ * A typed craft step names the product or held item. The current place owns the forge.
  */
 import type { GameState, Item } from './types';
 import { addItem } from './inventory';
+import { parsePlayerSteps, sheetContextFromState } from './intentParser';
 
 export interface StoryCraftResult {
   state: GameState;
@@ -11,35 +12,27 @@ export interface StoryCraftResult {
   fact: string;
 }
 
-const CRAFT_ACT = /\b(?:forge|forged|forging|smith|repair|mend|sharpen)\b/i;
 const FORGE_ROOM = /\b(?:forge|anvil|smithy)\b/i;
 
-function roomHasForge(state: GameState): boolean {
+/** Forge presence is the current place only: its name, record, and the props here. */
+export function roomHasForge(state: GameState): boolean {
+  const here = (state.currentLocation ?? '').trim();
+  const place = (state.places ?? []).find((row) => (row.name ?? '').trim().toLowerCase() === here.toLowerCase());
   const bits = [
-    state.currentLocation,
+    here,
+    place?.name,
+    place?.kind,
+    place?.description && !/\bno\s+(?:forge|anvil|smithy)\b/i.test(place.description) ? place.description : '',
     ...(state.sceneFacts?.props ?? []),
-    ...(state.places ?? []).flatMap((place) => [place.name, place.description, place.kind]),
   ];
   return FORGE_ROOM.test(bits.filter(Boolean).join(' '));
 }
 
-function heldRepairTarget(state: GameState, action: string): Item | undefined {
+function heldRepairTarget(state: GameState, product: string): Item | undefined {
   const held = state.inventory ?? [];
-  const named = held.find((item) => action.toLowerCase().includes((item.name ?? '').toLowerCase()) && (item.name ?? '').length >= 3);
-  if (named) return named;
-  if (/\b(?:blade|knife|sword|horseshoe)\b/i.test(action)) {
-    return held.find((item) => /\b(?:blade|knife|sword|horseshoe)\b/i.test(item.name ?? ''));
-  }
-  return undefined;
-}
-
-function craftItemName(action: string): string {
-  if (/\brepair|mend|sharpen\b/i.test(action)) {
-    const blade = action.match(/\b((?:dull\s+)?(?:blade|knife|sword))\b/i)?.[1];
-    return blade ? blade.replace(/\bdull\s+/i, '').trim() : 'blade';
-  }
-  const named = action.match(/\b(?:forge|smith)\s+(?:a|an|the)?\s*([a-z][a-z\s-]{1,40})/i)?.[1];
-  return (named ?? 'horseshoe').replace(/\s+at\s+.*$/i, '').trim() || 'horseshoe';
+  const want = product.toLowerCase();
+  return held.find((item) => (item.name ?? '').toLowerCase() === want)
+    ?? held.find((item) => (item.name ?? '').toLowerCase().includes(want) && want.length >= 3);
 }
 
 function bumpSmithing(state: GameState): GameState {
@@ -54,37 +47,33 @@ function bumpSmithing(state: GameState): GameState {
   return { ...state, character: { ...character, namedSkills: next } };
 }
 
-/** Resolve a Story RPG forge or repair. Null when the line is not smithing work. */
+function failedCraft(state: GameState, itemName: string, receipt: string, fact: string): StoryCraftResult {
+  return {
+    state: {
+      ...state,
+      craftAttempt: { turn: state.turn ?? 0, succeeded: false, source: 'craft', itemName },
+    },
+    receipts: [receipt],
+    fact,
+  };
+}
+
+/** Resolve a Story RPG forge or repair from the typed craft step. Null when the line is not smithing work. */
 export function resolveStoryCraftTurn(state: GameState, input: string): StoryCraftResult | null {
   if (state.engineMode !== 'rpg' || !state.character) return null;
-  const action = (input ?? '').replace(/\s+/g, ' ').trim();
-  if (!action || !CRAFT_ACT.test(action)) return null;
+  const steps = parsePlayerSteps(input, sheetContextFromState(state)).steps;
+  const craft = steps.find((step) => step.action === 'craft');
+  const itemName = (craft?.target ?? '').trim();
+  if (!craft || !itemName) return null;
 
-  const repair = /\b(?:repair|mend|sharpen)\b/i.test(action);
-  const held = repair ? heldRepairTarget(state, action) : undefined;
+  const repair = /\b(?:repair|mend|sharpen)\b/i.test(craft.clause ?? input);
+  const held = repair ? heldRepairTarget(state, itemName) : undefined;
   const atForge = roomHasForge(state);
-  const itemName = craftItemName(action);
   const turn = state.turn ?? 0;
 
+  if (!atForge) return null;
   if (repair && !held) {
-    return {
-      state: {
-        ...state,
-        craftAttempt: { turn, succeeded: false, source: 'craft', itemName },
-      },
-      receipts: [`Craft: ${itemName} — not repaired (nothing held to repair)`],
-      fact: `The repair did not happen. Nothing held could be repaired.`,
-    };
-  }
-  if (!repair && !atForge) {
-    return {
-      state: {
-        ...state,
-        craftAttempt: { turn, succeeded: false, source: 'craft', itemName },
-      },
-      receipts: [`Craft: ${itemName} — not forged (no forge here)`],
-      fact: `No ${itemName} was forged. There is no forge here.`,
-    };
+    return failedCraft(state, itemName, `Craft: ${itemName} — not repaired (nothing held to repair)`, 'The repair did not happen. Nothing held could be repaired.');
   }
 
   let next = state;
@@ -99,13 +88,16 @@ export function resolveStoryCraftTurn(state: GameState, input: string): StoryCra
   } else {
     const made: Item = {
       id: `craft-${turn}-${itemName.toLowerCase().replace(/\s+/g, '-')}`,
-      name: itemName.replace(/^\w/, (ch) => ch.toUpperCase()),
+      name: itemName,
       rarity: 'Common',
       quantity: 1,
       description: 'Forged at the smithy.',
     };
     const added = addItem(next, made);
-    if (added.ok) next = added.state;
+    if (!added.ok) {
+      return failedCraft(state, itemName, `Craft: ${itemName} — not forged (no room in the bag)`, `No ${itemName} was forged. The bag had no room.`);
+    }
+    next = added.state;
   }
 
   next = bumpSmithing({

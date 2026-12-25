@@ -5,6 +5,7 @@
  */
 import { resolveCheckContext, runPlayerCheck, type SkillTierName } from '../checkMath';
 import { isLedgerReadAction } from '../completedEventPacket';
+import { isTypedSystemRead } from '../turnPrimaryEvent';
 import { parsePlayerIntent } from '../intentParser';
 import { isTravelPad } from '../padUniverse';
 import { hidesPart } from '../systemHousing';
@@ -180,6 +181,7 @@ export function settleSkillUse(state: GameState, input: string, opts: SkillUseOp
       || isTravelPad(t)
       || isJourneyStepLine(t)
       || isLedgerReadAction(t)
+      || isTypedSystemRead(next, t)
       || intent.kind === 'attack'
       || !ctx
       || ctx.autoSucceed

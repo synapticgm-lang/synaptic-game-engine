@@ -7,6 +7,7 @@
 import type { GameState, NpcMemory } from './types';
 import type { CompletedEventPacket, LedgerRef, PacketBuildExtras } from './completedEventPacket';
 import { formatWriterFacingEvent, prepareRetrospectiveWriterInput } from './completedEventPacket';
+import { applyCharacterXpGain } from './characterXp';
 import { addressedCastName, buildTalkEnvelope } from './talkEnvelope';
 import { presentNpcRecords } from './npcRecords';
 import { ensureNpcSheet, npcSheetWriterLine, pickNpcSheet, type SheetPlace } from './npcSheet';
@@ -162,13 +163,24 @@ export function prepareWriterInputWithTownsfolk(
   const peopled = recordPersonaFromAction(withStance, playerInput, { engineResult: extras?.engineResult });
   // M7: companions decide own acts (refuse / disagree / act-alone) from persona + wants.
   const withCompanionActs = applyCompanionOwnActions(peopled, playerInput);
-  const actEngine = (withCompanionActs.companionOwnActs ?? []).map((a) => a.detail).join(' ');
-  const prepared = prepareRetrospectiveWriterInput(withCompanionActs, playerInput, {
+  const awarded = (extras?.xp ?? 0) > 0 && withCompanionActs.character
+    ? {
+      ...withCompanionActs,
+      character: applyCharacterXpGain(
+        withCompanionActs.character,
+        extras!.xp!,
+        withCompanionActs.engineMode,
+        withCompanionActs.systemHousing,
+      ).character,
+    }
+    : withCompanionActs;
+  const actEngine = (awarded.companionOwnActs ?? []).map((a) => a.detail).join(' ');
+  const prepared = prepareRetrospectiveWriterInput(awarded, playerInput, {
     ...extras,
     engineResult: [extras?.engineResult, actEngine].filter(Boolean).join(' ') || extras?.engineResult,
     readerStepResults: [
       ...(extras?.readerStepResults ?? []),
-      ...(withCompanionActs.companionOwnActs ?? []).map((a) => ({
+      ...(awarded.companionOwnActs ?? []).map((a) => ({
         tried: playerInput,
         done: false,
         reason: a.detail,

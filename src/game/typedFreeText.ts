@@ -37,6 +37,7 @@ import {
 import { clauseNamesHeirloom, transferHeirloom } from './heirlooms';
 import { engageAddressedInHereSpot } from './hereSpot';
 import { isLedgerReadAction, resolveItemIdFromState } from './completedEventPacket';
+import { isTypedSystemRead } from './turnPrimaryEvent';
 import { ledgerChangeFact, ledgerReadChanges, ledgerSheetLine } from './litrpgSystemWindow';
 import { statSpendFromInput } from './rules/abilityPoints';
 import { buildClauseWriterFact } from './writerCueLines';
@@ -108,6 +109,10 @@ const MECHANICAL_ACTIONS = new Set([
   'flee',
   'rest',
   'observe',
+  'system_read',
+  'stat_spend',
+  'stat_refuse',
+  'craft',
 ]);
 
 /**
@@ -556,7 +561,7 @@ export function resolveTypedFreeText(state: GameState, input: string): TypedFree
   // readout as its engine fact pasted the receipt into prose.
   // Pass 16 — a compound panel line that spends a waiting point must settle before a read-only readout.
   // Stat spends settle once in resolveTurn, before the writer packet.
-  if (isLedgerReadAction(raw) && ledgerSheetLine(live) && !statSpendFromInput(live, raw)) {
+  if ((isTypedSystemRead(live, raw) || isLedgerReadAction(raw)) && ledgerSheetLine(live) && !statSpendFromInput(live, raw)) {
     const changes = ledgerReadChanges(live);
     const fact = ledgerChangeFact(changes);
     const one: StepResolution = {

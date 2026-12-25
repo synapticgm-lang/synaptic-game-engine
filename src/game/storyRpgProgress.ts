@@ -340,7 +340,8 @@ export function applyStoryRpgTurn(state: GameState, playerInput: string, opts: {
 
   const craft = resolveStoryCraftTurn(next, action);
   if (craft) {
-    return { state: craft.state, receipts: [...receipts, ...craft.receipts, craft.fact] };
+    next = craft.state;
+    receipts.push(...craft.receipts, craft.fact);
   }
 
   const stance = detectStanceTreatment(action);

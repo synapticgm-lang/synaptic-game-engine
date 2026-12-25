@@ -46,6 +46,7 @@ import { rememberedThreatChips } from './placeThreats';
 import { questOfferChips } from './questOffers';
 import { dyingPadChips } from './tabletop/combatChips';
 import { isDying } from './tabletop/roundFight';
+import { firstFightChoiceSet } from './rules/firstFightChoice';
 
 /** Typed scene chip the pad owner commits and display shows (brief 66). */
 export type ScenePadChip = {
@@ -204,6 +205,26 @@ export function finalSceneOptionChips(
   // The LitRPG System class offer owns the bar the same way — only its typed chips.
   const classOffer = classOfferChips(state);
   if (classOffer.length) return classOffer;
+
+  // The first-fight gate owns an exclusive chip set. Pass it through unchanged.
+  // Mid-journey, the same gate set stays, and the journey movers stay beside it.
+  const firstFight = firstFightChoiceSet(state);
+  if (firstFight.active && firstFight.chips.length) {
+    const gate = firstFight.chips.map((chip) => ({
+      label: chip.label,
+      actionId: chip.actionId,
+      kind: chip.kind,
+    }));
+    if (!(isJourneyUnderway(state) && !state.activeEncounter)) return gate;
+    const seen = new Set(gate.map((chip) => chip.label.toLowerCase()));
+    const movers = journeyPadChips(state).filter((chip) => {
+      const low = chip.label.toLowerCase();
+      if (seen.has(low)) return false;
+      seen.add(low);
+      return true;
+    });
+    return [...gate, ...movers];
+  }
 
   const n = sceneOptionCount(state.engineMode);
   const setup = setupOptionLabels(state);

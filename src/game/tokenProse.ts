@@ -56,12 +56,16 @@ const UNBOUND_ANIMATE = new RegExp(
   `\\b(?:(?:a|an|the)\\s+${ROLE_DESC}(?:${ROLE_NOUNS.join('|')})|(?:two|three|four|five|six|both|several)\\s+${ROLE_DESC}(?:${ROLE_NOUNS.join('|')})(?:e?s)?)\\b`,
   'i'
 );
-/** Ledger tokens: `@tN` (preferred), bare `tN`, or `|N|` if the writer used ordinal slots. */
+/** Ledger tokens: one format, `@tN`. */
 const TOK_RE = /@t(\d+)\b/g;
 /** Fresh each call — global regexes keep lastIndex across matchAll/replace. */
-const tokPaintRe = () => /(?:@t(\d+)\b|\bt(\d+)\b|\|(\d+)\|)/gi;
+const tokPaintRe = () => /(?:@t(\d+)\b|\|(\d+)\|)/gi;
+/** `@{tN}` and bare `tN` are not the ledger format. Valid refs are `@tN` only. */
+export function hasInvalidLedgerRef(text: string): boolean {
+  return /@\{t\d+\}|\{@?t\d+\}|(?<!@)(?<!\|)\bt\d+\b/i.test(text ?? '');
+}
 function tokNum(m: RegExpMatchArray): string {
-  return (m[1] ?? m[2] ?? m[3] ?? '').toLowerCase();
+  return (m[1] ?? m[2] ?? '').toLowerCase();
 }
 function isPipeTok(m: RegExpMatchArray): boolean {
   return (m[0] ?? '').startsWith('|');
@@ -597,10 +601,10 @@ function toksInText(text: string): string[] {
   // Prefer `@tN`; also count bare `tN` so unresolved digits never reach the book as holes.
   // `|N|` is painted or dropped as a slot; it must not drop the whole sentence (name already on the page).
   // The `@t` sigil with no number is still a token: it names no REF ENUM row, so it never binds or paints.
-  const re = /@t(\d+)\b|@t(?!\d)|\b(?<!@)t(\d+)\b/g;
+  const re = /@t(\d+)\b|@t(?!\d)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text ?? ''))) {
-    const n = m[1] ?? m[2];
+    const n = m[1];
     const id = n ? `t${n}` : 't';
     if (seen.has(id)) continue;
     seen.add(id);
@@ -1247,6 +1251,7 @@ export function classifyTokenLine(
   if (line.fn === 'speech' && line.text.includes('\\')) return { ok: false, reason: 'speech-shape' };
   // T10R — writer hook that is only `@` / `@tN` is never a book sentence.
   if (isBareTokenStub(line.text)) return { ok: false, reason: 'unbound-tok' };
+  if (hasInvalidLedgerRef(line.text) || hasInvalidLedgerRef(line.written ?? '')) return { ok: false, reason: 'unbound-tok' };
   // T10O — mid-word truncate from a partial JSON draft ("…distance, q...") is not a finished line.
   // Structural: ends with ellipsis after a short alphabetic stub (1–3 letters), not a deliberate "…".
   if (/\b[a-z]{1,3}\.\.\.\s*$/i.test((line.text ?? '').trim())) {
@@ -1509,6 +1514,7 @@ export function renderTokenBeat(beat: TokenBeat, enumRefs: LedgerRef[], opts?: {
     return !used.some((t) => unbound.has(t) || !nounPaintLabel(byTok.get(t)?.display));
   });
   const sentences = lines.map((line) => {
+    if (hasInvalidLedgerRef(line.text) || hasInvalidLedgerRef(line.written ?? '')) return '';
     if (isBareTokenStub(line.text)) return '';
     // Literal empty `[]` is an unbound item/name slot — drop the whole line (never strip to "haft of a.").
     if (hasEmptyBracketSlot(line.text) || hasEmptyBracketSlot(line.written ?? '')) return '';
@@ -1528,9 +1534,9 @@ export function renderTokenBeat(beat: TokenBeat, enumRefs: LedgerRef[], opts?: {
     // Bracketed token slots (`[@t1]`): fill from the bound id and drop the brackets — never `[]`.
     let bracketMiss = false;
     let next = once.replace(
-      /\[(?:@t(\d+)\b|t(\d+)\b|\|(\d+)\|)\]/gi,
-      (_m, atN: string | undefined, bareN: string | undefined, pipeN: string | undefined) => {
-        const row = byTok.get(`t${atN ?? bareN ?? pipeN ?? ''}`);
+      /\[(?:@t(\d+)\b|\|(\d+)\|)\]/gi,
+      (_m, atN: string | undefined, pipeN: string | undefined) => {
+        const row = byTok.get(`t${atN ?? pipeN ?? ''}`);
         const paint = nounPaintLabel(row?.display);
         if (!paint) {
           bracketMiss = true;
@@ -1542,18 +1548,17 @@ export function renderTokenBeat(beat: TokenBeat, enumRefs: LedgerRef[], opts?: {
     );
     if (bracketMiss || hasEmptyBracketSlot(next)) return '';
     next = next.replace(
-      /(\b(?:the|a|an)\s+)?(?:@t(\d+)\b|\bt(\d+)\b|\|(\d+)\|)(['’]s\b)?/gi,
+      /(\b(?:the|a|an)\s+)?(?:@t(\d+)\b|\|(\d+)\|)(['’]s\b)?/gi,
       (
         _m,
         art: string | undefined,
         atN: string | undefined,
-        bareN: string | undefined,
         pipeN: string | undefined,
         poss: string | undefined,
         offset: number,
         src: string,
       ) => {
-        const n = atN ?? bareN ?? pipeN ?? '';
+        const n = atN ?? pipeN ?? '';
         const row = byTok.get(`t${n}`);
         // Missing / blank / article-only paint: never blank the slot (holes like "The in Place" / "the sat").
         // Line filter already drops unresolved toks; keep the raw token only as a last resort.
@@ -1818,8 +1823,9 @@ export function paintTokensOrDrop(text: string, display: (tok: string) => string
     if (typeof painted !== 'string' || !painted.trim() || isEmptyBracketLabel(painted)) return undefined;
     return painted;
   };
-  const bracketTokRe = () => /\[(?:@t(\d+)\b|t(\d+)\b|\|(\d+)\|)\]/gi;
+  const bracketTokRe = () => /\[(?:@t(\d+)\b|\|(\d+)\|)\]/gi;
   const kept = sentences.filter((s) => {
+    if (hasInvalidLedgerRef(s)) return false;
     // Empty `[]` with no token inside: unbound item/name slot — drop the sentence.
     if (hasEmptyBracketSlot(s)) return false;
     const bracketToks = [...s.matchAll(bracketTokRe())];
@@ -1830,13 +1836,13 @@ export function paintTokensOrDrop(text: string, display: (tok: string) => string
   const joined = kept
     .map((s) => {
       // Bracketed token slots (`[@t1]` / `[t1]`): fill from the bound id, drop the brackets.
-      let line = s.replace(bracketTokRe(), (_m, atN: string | undefined, bareN: string | undefined, pipeN: string | undefined) => {
-        const label = resolved(`t${(atN ?? bareN ?? pipeN ?? '').toLowerCase()}`);
+      let line = s.replace(bracketTokRe(), (_m, atN: string | undefined, pipeN: string | undefined) => {
+        const label = resolved(`t${(atN ?? pipeN ?? '').toLowerCase()}`);
         if (label) paintedLabels.add(label);
         return label ?? '';
       });
-      line = line.replace(tokPaintRe(), (m, atN: string | undefined, bareN: string | undefined, pipeN: string | undefined) => {
-        const label = resolved(`t${(atN ?? bareN ?? pipeN ?? '').toLowerCase()}`);
+      line = line.replace(tokPaintRe(), (m, atN: string | undefined, pipeN: string | undefined) => {
+        const label = resolved(`t${(atN ?? pipeN ?? '').toLowerCase()}`);
         if (label) paintedLabels.add(label);
         if (label) return label;
         return pipeN ? '' : m;
@@ -1962,7 +1968,7 @@ export function acceptTokenOrLedgerStory(
     beat.lines = beat.lines.map((l) => (l.written && !classifyTokenLine({ ...l, text: l.written }, beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressed).ok ? { ...l, written: undefined } : l));
     if (isFullyClean(beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressedSpeakerOf(packet))) {
       const prose = renderTokenBeat(beat, enumRefs, { possessive: beatPcPossessive(beat.lines, state) });
-      if (prose && isCompleteStoryPage(prose) && !isDroughtStubProse(prose) && !/@t\d+\b/.test(prose) && !/\|\d+\|/.test(prose)) {
+      if (prose && isCompleteStoryPage(prose) && !isDroughtStubProse(prose) && !/@t\d+\b/.test(prose) && !/\|\d+\|/.test(prose) && !hasInvalidLedgerRef(prose)) {
         return {
           prose,
           path: 'json',

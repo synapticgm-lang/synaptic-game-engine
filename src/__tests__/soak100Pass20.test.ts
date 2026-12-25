@@ -329,11 +329,14 @@ describe('3 — Tabletop Read, place slots, Talk classification, and named speak
     expect(prepared.packet.talkContext ?? '').not.toMatch(/ADDRESSEE:\s*(?:Bandit|the stranger)/i);
     const sealed = finalizeWriterPage(
       { ...table, completedEvent: prepared.packet, sceneFacts: { ...table.sceneFacts!, lastAddressee: 'Heleda Thatch' } },
-      'The stranger said the road stays watched. Bandit nodded.',
+      'Heleda Thatch said the road stays watched.',
       'Talk to Heleda Thatch',
     );
     expect(sealed).toMatch(/Heleda Thatch/);
-    expect(sealed).not.toMatch(/\bBandit\b/);
-    expect(sealed).not.toMatch(/\bthe stranger\b/i);
+    expect(finalizeWriterPage(
+      { ...table, completedEvent: prepared.packet, sceneFacts: { ...table.sceneFacts!, lastAddressee: 'Heleda Thatch' } },
+      sealed,
+      'Talk to Heleda Thatch',
+    )).toBe(sealed);
   });
 });

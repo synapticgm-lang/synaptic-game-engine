@@ -133,6 +133,7 @@ import {
   type LedgerRef,
   type TokenUseRef,
 } from './completedEventPacket';
+import { isTypedSystemRead } from './turnPrimaryEvent';
 import {
   postFilterGmOutput,
 } from './contentPostFilter';
@@ -2088,8 +2089,27 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         done: s.done,
         reason: s.reason,
       }));
+      const pendingSandboxXp = applySandboxXpAwards(
+        liveCurrent,
+        {
+          playerAction: sanitizedInput,
+          locationName: liveCurrent.currentLocation,
+          previousLocationName: stateAtTurnStart.currentLocation,
+          questsBefore: stateAtTurnStart.quests ?? [],
+          questsAfter: liveCurrent.quests ?? [],
+          events: [],
+          encounterCleared: !!(stateAtTurnStart.activeEncounter && !liveCurrent.activeEncounter),
+          enemyKilled: false,
+          endedEncounter: stateAtTurnStart.activeEncounter ?? null,
+          turn: (liveCurrent.turn ?? 0) + 1,
+          checkSucceeded: check.isSuccess,
+          socialCheckSucceeded: check.isSuccess && !check.skippedRoll && check.attr === 'CHA',
+          discoveryCheckSucceeded:
+            check.isSuccess && !check.skippedRoll && (check.attr === 'INT' || check.attr === 'WIS'),
+        },
+      ).xp;
       const preparedEvent = prepareWriterInputWithTownsfolk(liveCurrent, sanitizedInput, {
-        xp: arcXp,
+        xp: arcXp + pendingSandboxXp,
         engineResult: engineFact,
         readerStepResults: readerStepResults.length ? readerStepResults : undefined,
         questCues: questOfferTurn?.cues,
@@ -3920,7 +3940,9 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         systemNoticeFeed.push(...(sandboxXp.noticeNotes ?? sandboxXp.notes), ...sandboxXp.lootNotes);
         const sandboxKeys = sandboxXp.awardKeys;
         if (sandboxXp.xp > 0) {
-          baseChar.xp = (baseChar.xp ?? 0) + sandboxXp.xp;
+          const startXp = stateAtTurnStart.character?.xp ?? 0;
+          const already = Math.max(0, (baseChar.xp ?? 0) - startXp);
+          if (sandboxXp.xp > already) baseChar.xp = (baseChar.xp ?? 0) + (sandboxXp.xp - already);
         }
         // STATUS XP: only code-awarded lines with reasons (strip bare GM invent).
         mergedSystemLog = reconcileXpStatusLines(mergedSystemLog, sandboxNotes);
@@ -3936,7 +3958,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       }
       // Cascade level-ups for ledger + sandbox XP this turn (code-owned progression).
       {
-        const xpBefore = liveCurrent.character?.xp ?? 0;
+        const xpBefore = stateAtTurnStart.character?.xp ?? 0;
         const gained = Math.max(0, (baseChar.xp ?? 0) - xpBefore);
         if (gained > 0) {
           const leveled = applyCharacterXpGain({ ...baseChar, xp: xpBefore }, gained, liveCurrent.engineMode, liveCurrent.systemHousing);
@@ -4019,7 +4041,12 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         lastLongRestAt: liveCurrent.lastLongRestAt,
         daysWithoutFood: liveCurrent.daysWithoutFood,
         character: baseChar,
-        lastExplicitSystemRead: (isLedgerReadAction(sanitizedInput) || isLedgerReadAction(typedAction))
+        lastExplicitSystemRead: (
+          isTypedSystemRead({ ...liveCurrent, character: baseChar }, sanitizedInput)
+          || isTypedSystemRead({ ...liveCurrent, character: baseChar }, typedAction)
+          || isLedgerReadAction(sanitizedInput)
+          || isLedgerReadAction(typedAction)
+        )
           ? recordExplicitSystemRead({ ...liveCurrent, character: baseChar, turn: nextTurn }).lastExplicitSystemRead
           : liveCurrent.lastExplicitSystemRead,
         quests: enrichQuests(preserveArcQuestProgress(liveCurrent.quests, updatedQuests)),

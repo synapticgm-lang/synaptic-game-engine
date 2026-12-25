@@ -328,9 +328,16 @@ describe('4 — craft praise, successful persuasion, and dropped actions stay gr
     const stock = sealPostWriterProse(road, one, 'Take stock').prose;
     expect(stock).not.toMatch(/held the rest of the moment/);
     expect(stock).toMatch(/HP|bag|carried|Shortsword|Tunic|Ash Hall/i);
-    const checked = sealPostWriterProse(road, one, 'Check the ash door').prose;
+    const checkedState = {
+      ...road,
+      completedEvent: buildCompletedEventPacket(road, 'Check the ash door', {
+        engineResult: 'The ash door stayed barred.',
+      }),
+    } as GameState;
+    const checked = sealPostWriterProse(checkedState, 'The ash door stayed barred.', 'Check the ash door').prose;
     expect(checked).not.toMatch(/held the rest of the moment/);
     expect(checked).toMatch(/ash door|barred|shut|open|latch/i);
+    expect(checked).not.toMatch(/surroundings stayed as it was/i);
     expect(storySentences(talk)).toBeGreaterThan(1);
     const cut = sealPostWriterProse(road, 'Lisle said, "The hall forge stays', 'Talk to Lisle').prose;
     expect(cut).not.toMatch(/Lisle said, "The hall forge stays$/);

@@ -416,7 +416,12 @@ export type IntentStepAction =
   | 'sneak'
   | 'take'
   | 'buy'
-  | 'recall';
+  | 'recall'
+  | 'system_read'
+  | 'stat_spend'
+  | 'stat_refuse'
+  | 'craft'
+  | 'inspect';
 
 export interface IntentDeal {
   kind: DealKind;
@@ -460,6 +465,7 @@ export interface IntentSheetContext {
   places: string[];
   items: string[];
   lastAddressee?: string | null;
+  engineMode?: string | null;
 }
 
 export interface StepResolution {
@@ -568,7 +574,35 @@ export function sheetContextFromState(state?: GameState | null): IntentSheetCont
     places: uniq(places),
     items: uniq(items),
     lastAddressee: state.sceneFacts?.lastAddressee ?? null,
+    engineMode: state.engineMode ?? null,
   };
+}
+
+/** Existing System-read phrases, owned here so later stages do not reclassify the line. */
+export function isSystemReadClause(clause: string, ctx: IntentSheetContext = { people: [], places: [], items: [] }): boolean {
+  const text = (clause ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) return false;
+  if (looksLikeStatSpendLine(text)) return false;
+  if (ctx.engineMode === 'litrpg' && /^take stock$/i.test(text)) return true;
+  return /\bpanel\b|\bcheck status\b|\bping(?:\s+the)?\s+system\b|\bsystem\b[\s\S]{0,48}\b(?:bearings|level|status|panel)\b|\bcheck my (?:system panel|level)\b|^(?:read the device|look inward|ask the world|check your level|reach into the pocket|ping the system(?:\s+for\s+bearings)?)$/i.test(text);
+}
+
+function craftActClause(clause: string): boolean {
+  const text = (clause ?? '').replace(/\s+/g, ' ').trim();
+  if (!text || /\?/.test(text) || clauseHasSpeechMarker(text)) return false;
+  if (/\b(?:mention|whether|about)\b/i.test(text)) return false;
+  return /^(?:i\s+)?(?:forge|smith|repair|mend|sharpen)\b/i.test(text);
+}
+
+/** Product or held item named by a craft clause. Articles are whole words, never a sliced letter. */
+export function craftProductFromClause(clause: string, items: string[] = []): string | null {
+  const text = (clause ?? '').replace(/\s+/g, ' ').trim();
+  if (!craftActClause(text)) return null;
+  const held = items.find((name) => name.length >= 3 && text.toLowerCase().includes(name.toLowerCase()));
+  if (/\b(?:repair|mend|sharpen)\b/i.test(text)) return held ?? null;
+  const after = text.replace(/^(?:i\s+)?(?:forge|smith)\s+/i, '').replace(/\s+at\s+.*$/i, '').trim();
+  const product = after.replace(/^(?:a|an|the)\s+/i, '').replace(/[?.!,].*$/, '').trim();
+  return product || held || null;
 }
 
 /** Letter/digit — apostrophe neighbours for I'll / 'em / don't (not a quote delimiter). */
@@ -1401,10 +1435,12 @@ function isCommercialStakeSpeech(clause: string): boolean {
   );
 }
 
-function classifyStepAction(clause: string): IntentStepAction {
+function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStepAction {
   const deal = readDeal(clause);
-  if (deal) return 'deal';
-  if (looksLikeStatSpendLine(clause) || /\b(?:system panel|unspent stat points?|check my new hp|check my level|my level)\b/i.test(clause)) return 'observe';
+  if (deal && !/\?|\bwhether\b|\bif\b/i.test(clause)) return 'deal';
+  if (looksLikeStatSpendLine(clause)) return 'stat_spend';
+  if (isSystemReadClause(clause, ctx)) return 'system_read';
+  if (craftProductFromClause(clause, ctx.items)) return 'craft';
   if (/\bask\s+(?:about|regarding)\b|\bask\s+\w[\w\s'-]{0,30}\s+about\b/i.test(clause)) return 'ask_about';
   // Chip family: Press your standing with <NPC> → persuade (one pattern, not per-chip).
   if (/\bpress\s+(?:your\s+)?standing\s+with\b/i.test(clause)) return 'persuade';
@@ -1471,7 +1507,7 @@ export function parsePlayerSteps(
       continue;
     }
     const deal = readDeal(clause);
-    let action = classifyStepAction(clause);
+    let action = classifyStepAction(clause, ctx);
     const say = extractSay(clause);
     const topic = extractTopic(clause);
     const tone = readTone(clause);
@@ -1515,9 +1551,11 @@ export function parsePlayerSteps(
       else if (peopleHit && !pickFromPool(clause, ctx.items)) addressee = peopleHit;
       // Buy/quote after a gesture at someone inherits that listener (compound disguise+buy).
       else if (action === 'buy' && priorPerson) addressee = priorPerson;
-    } else if (action === 'attack' || action === 'search' || action === 'observe') {
+    } else if (action === 'attack' || action === 'search' || action === 'observe' || action === 'system_read' || action === 'stat_spend' || action === 'stat_refuse') {
       target = peopleHit ?? pickFromPool(clause, ctx.items) ?? pickFromPool(clause, ctx.places);
       if (peopleHit) addressee = peopleHit;
+    } else if (action === 'craft') {
+      target = craftProductFromClause(clause, ctx.items);
     } else {
       // T10Z — physical/other: a held item noun wins over a surname collision ("quill" ≠ Quill).
       const itemHit = !speechLike ? pickFromPool(clause, ctx.items) : null;
@@ -1656,13 +1694,17 @@ export function intentFromStep(step: IntentStep): PlayerIntent {
     || step.action === 'deal'
     || step.action === 'recall'
       ? 'talk'
-      : step.action === 'sneak' || step.action === 'take' || step.action === 'buy'
-        ? step.action === 'sneak'
-          ? 'move'
-          : step.action === 'buy'
-            ? 'use_item'
-            : 'search'
-        : (step.action as IntentKind);
+      : step.action === 'system_read' || step.action === 'stat_spend' || step.action === 'stat_refuse' || step.action === 'inspect'
+        ? 'observe'
+        : step.action === 'craft'
+          ? 'other'
+          : step.action === 'sneak' || step.action === 'take' || step.action === 'buy'
+            ? step.action === 'sneak'
+              ? 'move'
+              : step.action === 'buy'
+                ? 'use_item'
+                : 'search'
+            : (step.action as IntentKind);
   const targets = [step.addressee, step.target, step.destination].filter(Boolean) as string[];
   return {
     kind: kind in { observe: 1, move: 1, talk: 1, attack: 1, use_item: 1, cast: 1, rest: 1, search: 1, flee: 1, refuse: 1, other: 1 }

@@ -12,6 +12,8 @@ import { cleanPlaceLabel, playerFacingLocation, proseRoomPlace, underwayHereLabe
 import { isCrowdFillerToken, isSystemWindowLabel, realPresentPeople } from './chromeAuthority';
 import { selectRecentLogForContext } from './sceneContextTail';
 import { parsePlayerIntent, type IntentKind } from './intentParser';
+import { choosePrimaryTurnEvent, primaryEventOwnsNarration, type PrimaryTurnEvent } from './turnPrimaryEvent';
+import { firstFightChoiceSet } from './rules/firstFightGate';
 import { formatInfoSheet } from './infoSheet';
 import { buildFactSheet, formatFactSheetForWriter, inventoryGainedThisTurn, type FactSheet } from './factSheet';
 import { formatRefRecords, formatSceneBlock, matchesOpeningWords, mentionFromScene, recalledSaidLines } from './sceneBlock';
@@ -44,7 +46,7 @@ import { isInternalMemoryNote, openingCastRecords, presentNpcRecords, recordsFor
 import { hereSpotFact } from './hereSpot';
 import { gateFactLines } from './skillGates';
 import { sealedCastNames } from './beatContract';
-import { ledgerChangeFact, ledgerReadChanges, ledgerReadSnapshot, ledgerReadStitch, ledgerSheetLine } from './litrpgSystemWindow';
+import { ledgerChangeFact, ledgerReadChanges, ledgerReadSnapshot } from './litrpgSystemWindow';
 import {
   applyOpeningHousingLine,
   formatSystemBlock,
@@ -317,6 +319,12 @@ export interface CompletedEventPacket {
    * (info layer + info sheet dump). Settings slot reserved for 6b.
    */
   factSheet?: FactSheet;
+  /** The turn's primary event, chosen once before this packet was built. */
+  primaryEvent?: PrimaryTurnEvent;
+  /** Real place records the writer may name. Never invented from the player line. */
+  knownPlaces?: string[];
+  /** Exclusive first-fight gate labels, from the same choice set the pad commits. */
+  firstFightChoices?: string[];
 }
 // T10V — "Ping the System for bearings" is a ledger read (System answers with its plate), not an empty room act.
 const LEDGER_READ_ACTION =
@@ -1696,7 +1704,8 @@ export function buildCompletedEventPacket(
     const cast = openingCastLabel(state);
     if (cast) allowExtras.push(cast);
   }
-  const ledgerRead = !!ledgerSheetLine(state) && isLedgerReadAction(action);
+  const primaryEvent = choosePrimaryTurnEvent(state, action, extras);
+  const ledgerRead = primaryEvent.kind === 'system-read';
   // A ledger read is not an act in the room: the System window is not a ref the writer can bind as
   // an actor, a prop or a thing that answers. Scene mentions were still copying the prop through.
   const refOpts = { hallTalk, engineResult: extras?.engineResult, action };
@@ -1731,7 +1740,10 @@ export function buildCompletedEventPacket(
     if (actLower.includes(m.npcName.toLowerCase()) && !referencedIds.includes(m.npcId)) referencedIds.push(m.npcId);
   }
   const refRecords = formatRefRecords(state, referencedIds) || undefined;
-  const movement = movementFact(state, action) || undefined;
+  const movementRaw = movementFact(state, action) || undefined;
+  const movement = primaryEventOwnsNarration(primaryEvent.kind) && movementRaw
+    ? movementRaw.replace(/\s*Narrate one arrival[^.]*\./gi, '').replace(/\s*nothing more happens at [^.]*\./gi, '').trim() || undefined
+    : movementRaw;
   const leg = state.journey;
   const heading = (leg?.reversing ? (leg.origin ?? leg.to) : (leg?.aimedToward ?? leg?.to) ?? '').trim().toLowerCase();
   const destinationRef = leg && (/^Moved this turn: on from /.test(movement ?? '') || /^Reversing this turn:/.test(movement ?? ''))
@@ -1845,9 +1857,14 @@ export function buildCompletedEventPacket(
     ledgerRead: ledgerRead || undefined,
     ledgerSheet: ledgerRead ? ledgerReadSnapshot(state) || undefined : undefined,
     readObservation: /^read\b/i.test(action) ? readObservationFact(state, action, target) || undefined : undefined,
-    engineResult: settledSpendWriterFact(extras?.priorState, state, action)
-      || withRoadMeetingEvent(state, extras?.engineResult)
+    engineResult: (primaryEvent.kind === 'stat-spend' || primaryEvent.kind === 'stat-refuse' || primaryEvent.kind === 'craft'
+      ? primaryEvent.fact
+      : undefined)
+      || (primaryEventOwnsNarration(primaryEvent.kind) ? undefined : withRoadMeetingEvent(state, extras?.engineResult))
       || undefined,
+    primaryEvent,
+    knownPlaces: (state.places ?? []).map((place) => (place.name ?? '').trim()).filter(Boolean),
+    ...(firstFightChoiceSet(state).active ? { firstFightChoices: firstFightChoiceSet(state).options } : {}),
     readerStepResults: extras?.readerStepResults?.length ? extras.readerStepResults : undefined,
     questCues: extras?.questCues?.length ? extras.questCues : undefined,
     movement,
@@ -2134,7 +2151,7 @@ export function formatWriterFacingEvent(
   lines.push(
     'COMPLETED EVENT:',
     panelRead ? ledgerReadEventLine(who, pov.him, housingFromSystemBlock(packet.systemBlock)) : `${who} ${packet.verb}${target}.`,
-    `Outcome: ${panelRead ? 'read the change below' : packet.outcome}.`,
+    `Outcome: ${panelRead ? 'the current sheet is below' : packet.outcome}.`,
   );
   // Brief 47 — committed action + target ids (facts, not a restatement of the player label; T10ECHO stays).
   if (packet.actionId) lines.push(`ACTION ID: ${packet.actionId}`);
@@ -2176,15 +2193,19 @@ export function formatWriterFacingEvent(
   if (panelRead) {
     const readHousing = housingFromSystemBlock(packet.systemBlock);
     const readShows = readHousing === 'world_status'
-      ? 'Nothing shows these facts; they are simply known. The full sheet is required, with any change since the last read'
-      : 'The game paints it. The full sheet is required, with any change since the last read';
+      ? 'Nothing shows these facts; they are simply known. The current values requested are required: level, HP, MP, XP, stats, and skills. Changes since the last read are extra context only'
+      : 'The game paints it. The current values requested are required: level, HP, MP, XP, stats, and skills. Changes since the last read are extra context only';
     lines.push(`${ledgerReadLabel(readHousing)} (game chrome: ${writerHousingClause(packet.systemBlock)} ${readShows}): ${ledgerChangeFact(packet.ledgerChanges)}`);
     if (packet.ledgerSheet) lines.push(`SHEET: ${packet.ledgerSheet}`);
     const level = packet.resources?.level ?? 1;
     const hpNow = packet.hp?.current ?? packet.resources?.hp;
     const hpMax = packet.hp?.max ?? packet.resources?.maxHp;
-    if (hpNow != null && hpMax != null) lines.push(`CURRENT: Level ${level}; HP ${hpNow} / ${hpMax}.`);
-    else lines.push(`CURRENT: Level ${level}.`);
+    const mpNow = packet.resources?.mp;
+    const mpMax = packet.resources?.maxMp;
+    const currentBits = [`Level ${level}`];
+    if (hpNow != null && hpMax != null) currentBits.push(`HP ${hpNow} / ${hpMax}`);
+    if (mpNow != null) currentBits.push(`MP ${mpNow} / ${mpMax ?? mpNow}`);
+    lines.push(`CURRENT: ${currentBits.join('; ')}.`);
   }
   if (packet.reader) lines.push(formatReaderLine(packet.reader));
   // Housing scene physics only — never formatSystemBlock's "SYSTEM: … Known: health, …"
@@ -2276,10 +2297,13 @@ export function formatWriterFacingEvent(
   lines.push('');
   lines.push('TOKEN PROSE — return JSON only (no markdown).');  // 28l — the count comes before the example and the example has four full lines: writers copy the
   // example's shape, and a one-line example came back as one place-name line.
-  const movingNow = /^(?:Moved this turn|Reversing this turn)/.test(packet.movement ?? '')
+  const ownsNarration = primaryEventOwnsNarration(packet.primaryEvent?.kind);
+  const movingNow = !ownsNarration && (
+    /^(?:Moved this turn|Reversing this turn)/.test(packet.movement ?? '')
     || packet.verb === 'traveled'
     || packet.outcome === 'set out'
-    || packet.outcome === 'arrived';
+    || packet.outcome === 'arrived'
+  );
   const whereWas = movingNow
     ? povExample(pov, { second: 'where you walked this turn', third: 'where {N} walked this turn', first: 'where I walked this turn' })
     : povExample(pov, { second: 'where you were', third: 'where {N} was', first: 'where I was' });
@@ -2302,7 +2326,7 @@ export function formatWriterFacingEvent(
       ? enumRefs.find((r) => tokenUseMatchesClass('speaker', r.klass) && r.display.toLowerCase() === addressedName.toLowerCase())
       : undefined)
     ?? enumRefs.find((r) => tokenUseMatchesClass('speaker', r.klass));
-  const talkedTo = (packet.verb === 'spoke' || !!packet.talkTopic) && !!personRef;
+  const talkedTo = !ownsNarration && (packet.verb === 'spoke' || !!packet.talkTopic) && !!personRef;
   const askedBefore = talkedTo && (packet.talkAsked ?? 0) >= 2;
   // The shape names real REF ENUM rows by their own tokens: the writer binds by tok and code looks up the id.
   const dest = packet.destinationRef;
@@ -2323,8 +2347,8 @@ export function formatWriterFacingEvent(
     ...(dest && dest.tok !== placeTok ? [`{"tok":"${dest.tok}","use":"place"}`] : []),
   ].join(',');
   const didWhat = panelRead
-    ? `what changed since ${who} last looked — ${housingClause}`
-    : dest
+    ? `the current level, HP, MP, XP, stats, and skills — ${housingClause}`
+    : dest && !ownsNarration
       ? `${whatDid}, naming @${dest.tok} as where ${who} was headed`
       : whatDid;
   const hookLine = `{"fn":"hook","text":"<sentence: one thing ${who} can see or hear in front of them now — never a choice, a decision, a task still to do, or time passing>"}`;
@@ -2334,6 +2358,12 @@ export function formatWriterFacingEvent(
   if (talkedTo && personRef) {
     lines.push(`SPEAKER TOKEN: @${personRef.tok} is ${personRef.display}. The primary speech line speaker_tok must be ${personRef.tok}. A bystander token is not the addressed reply.`);
     lines.push(`${personRef.display} is present and able to speak. The speech line is their quoted answer. Do not write that they kept his mouth shut, said nothing, or did not answer.`);
+  }
+  if (packet.firstFightChoices?.length) {
+    lines.push(`FIRST FIGHT: ${packet.firstFightChoices.join(' / ')}. These are the only choices this beat.`);
+  }
+  if (packet.knownPlaces?.length) {
+    lines.push(`KNOWN PLACES: ${packet.knownPlaces.join(', ')}.`);
   }
   lines.push(`ACTOR: ${who} is the player character and is written by name, never as a PLACE or ITEM token.`);
   if (personRef) {
@@ -2466,41 +2496,6 @@ export function emptySceneCrowdConstraint(state: GameState, playerAction: string
 function inventoryQty(state: GameState, name: string): number {
   const want = name.toLowerCase();
   return (state.inventory ?? []).reduce((n, item) => n + ((item.name ?? '').toLowerCase() === want ? (item.quantity ?? 1) : 0), 0);
-}
-
-const SPEND_VERB = /\b(?:raise|put|add|spend|assign|allocate|increase|boost|invest|pump|level up|use|apply|commit|choose|pick)\b/i;
-
-/** Local copy: the edge packet must not import abilityPoints. */
-function looksLikeSpendLine(input: string): boolean {
-  const t = (input ?? '').replace(/\s+/g, ' ').trim();
-  if (!t) return false;
-  if (/^stat:/i.test(t) || /^(?:label:)?\+\d+\s+[a-z]+$/i.test(t)) return true;
-  if (/\blet the system (?:choose|pick|decide|spend)\b/i.test(t)) return true;
-  const ability = /\b(?:constitution|strength|dexterity|intelligence|wisdom|charisma|con|str|dex|int|wis|cha)\b/i;
-  if (/\b(?:stat\s+points?|unspent)\b/i.test(t) && (SPEND_VERB.test(t) || ability.test(t))) return true;
-  return SPEND_VERB.test(t) && ability.test(t);
-}
-
-const SPEND_KEYS = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'] as const;
-
-/** After settle, a spend or a zero-point refusal is the writer's primary event. */
-function settledSpendWriterFact(prior: GameState | undefined, state: GameState, action: string): string | null {
-  if (state.engineMode !== 'litrpg' || !looksLikeSpendLine(action)) return null;
-  const before = prior?.character?.attributes;
-  const after = state.character?.attributes;
-  if (prior && before && after && spentStatPoints(state) > spentStatPoints(prior)) {
-    const bits = SPEND_KEYS
-      .filter((key) => (after[key] ?? 0) > (before[key] ?? 0))
-      .map((key) => `+${(after[key] ?? 0) - (before[key] ?? 0)} ${key} (${before[key]} → ${after[key]})`);
-    if (!bits.length) return null;
-    const left = unspentPointsWaiting(state);
-    const tail = left > 0
-      ? ` ${left} unspent stat point${left === 1 ? '' : 's'} remain${left === 1 ? 's' : ''}.`
-      : ' 0 unspent stat points remain.';
-    return `The player put free stat points into ${bits.join(', ')}.${tail}`;
-  }
-  if (unspentPointsWaiting(state) <= 0) return 'No unspent stat points remain.';
-  return null;
 }
 
 function readObservationFact(state: GameState, action: string, target?: string): string {
