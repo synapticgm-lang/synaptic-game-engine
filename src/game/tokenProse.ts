@@ -884,7 +884,7 @@ export function plainLineFactProblem(text: string, state: GameState, packet?: Co
   if (commonNounUsedAsPerson(text, handedProperNames(state, packet))) return 'a common noun used as a person';
   if (strayAtWordLeak(text)) return 'a stray @word leaked from the prompt';
   if (doubledSurnameLeak(text)) return 'a doubled surname';
-  if (META_GAME_LEAK.test(text)) return 'an out-of-world meta phrase';
+  if (metaGameLeak(text)) return 'an out-of-world meta phrase';
   if (aliasTagLeak(text)) return 'a bracketed alias tag leaked from the prompt';
   if (lineHasUnhandedCount(text, handed)) return 'a count the scene never handed';
   if (lineHasOutOfWorldThing(text, handed, offSettingWords(state))) return 'a thing this world has no word for';
@@ -976,12 +976,13 @@ export function placeEchoLeak(text: string): boolean {
   PLACE_OF_ECHO.lastIndex = 0;
   SPACE_HYPHEN.lastIndex = 0;
   ADJ_AT_PLACE.lastIndex = 0;
-  return DOUBLED_ARTICLE.test(body) || PLACE_OF_ECHO.test(body) || SPACE_HYPHEN.test(body) || ADJ_AT_PLACE.test(body);
+  return /\bthe\s+the\b/i.test(body) || DOUBLED_ARTICLE.test(body) || PLACE_OF_ECHO.test(body) || SPACE_HYPHEN.test(body) || ADJ_AT_PLACE.test(body);
 }
 
 /** Collapse a doubled article, an X-of-X place echo, a spaced hyphen, and "on the foggy at". */
 export function cleanPlaceEchoes(text: string): string {
   return (text ?? '')
+    .replace(/\bthe\s+the\b/gi, 'the')
     .replace(DOUBLED_ARTICLE, 'the $1')
     .replace(PLACE_OF_ECHO, '$1')
     .replace(SPACE_HYPHEN, '-shaped')
@@ -1158,7 +1159,21 @@ export function cleanDanglingConnectorFragment(prose: string): string {
 }
 
 export const META_GAME_LEAK =
-  /\bthe\s+(?:game\s+(?:window|screen|ui|interface|menu|log|showed|displayed|prompt)|player)\b/i;
+  /\bthe\s+(?:game\s+(?:window|screen|ui|interface|menu|log|showed|displayed|prompt)|player)\b|\b(?:a|the|new)\s+player\b/i;
+
+/** Meta leak, except a literal musical or sport "player". */
+export function metaGameLeak(text: string): boolean {
+  const body = text ?? '';
+  if (!META_GAME_LEAK.test(body)) return false;
+  if (
+    /\b(?:a|the|new)\s+player\b/i.test(body)
+    && /\b(?:piano|violin|lute|harp|song|music|sport|team|match|ball)\b/i.test(body)
+    && !/\bthe\s+(?:game\s+(?:window|screen|ui|interface|menu|log|showed|displayed|prompt)|player)\b/i.test(body)
+  ) {
+    return false;
+  }
+  return true;
+}
 
 export function placeNamesOf(state: GameState, packet?: CompletedEventPacket): string[] {
   const refs = (packet?.refEnum ?? []).filter((r) => r.klass === 'place').map((r) => r.display);
@@ -1253,7 +1268,7 @@ export function classifyTokenLine(
   if (handedCounts != null && line.fn !== 'speech' && lineHasWrongTimeOfDay(line.text, handedCounts)) {
     return { ok: false, reason: 'time' };
   }
-  if (line.fn === 'speech' && /check failed/.test((handedCounts ?? '').toLowerCase()) && /\b(?:i'll take|i will take|fine,? i|agreed|deal|accept)\b/i.test(String(line.spoken || line.text || ''))) {
+  if (line.fn === 'speech' && /check failed/.test((handedCounts ?? '').toLowerCase()) && /\b(?:i'll take|i will take|fine,? i|agreed|deal|accept|put in a word|i'll vouch|i will vouch)\b/i.test(String(line.spoken || line.text || ''))) {
     return { ok: false, reason: 'check-fail' };
   }
   if (line.fn !== 'speech') {
@@ -1279,6 +1294,7 @@ export function classifyTokenLine(
       return { ok: false, reason: 'place-person' };
     }
     if (/\b([A-Z][a-z'’-]+)\s+said,\s*["“]\1\b/.test(line.text ?? '')) return { ok: false, reason: 'self-address' };
+    if (/\b([A-Z][a-z'’-]+)(?:\s+[A-Z][a-z'’-]+)?\s+said,\s*["“][^"”]*(?:^|[,!]\s*|,)\1\b/.test(line.text ?? '')) return { ok: false, reason: 'self-address' };
     if (pcName && npcReplacedPlayerActor(line.text ?? '', pcName)) return { ok: false, reason: 'self-address' };
     if (itemUsedAsPerson(line.text ?? '', handedCounts ?? '')) return { ok: false, reason: 'item-person' };
     if (/\b(back streets|open road)\s+between\s+the\s+\1\b/i.test(line.text ?? '')) return { ok: false, reason: 'place-echo' };

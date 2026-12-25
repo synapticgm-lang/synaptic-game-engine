@@ -27,12 +27,17 @@ export function syncSheetToMovedHere<T extends GameState>(state: T, hereAtTurnSt
   const start = (hereAtTurnStart ?? '').trim();
   if (!here || samePlace(here, start)) return state;
   const sheet = state.locationSheet;
-  if (sheet?.name && samePlace(sheet.name, here)) return state;
-  const previous: LocationSheet | null = sheet
-    ? { ...cloneSheet(sheet), name: start || sheet.name }
-    : start
-      ? { name: start, climate: '', timeOfDay: '', interactables: [], exits: [], presentNpcIds: [] }
+  // Travel may already have renamed the sheet to HERE. Still stash the turn-start place as the origin.
+  const previous: LocationSheet | null = start && !samePlace(start, here)
+    ? (sheet && !samePlace(sheet.name, here)
+      ? { ...cloneSheet(sheet), name: start }
+      : { name: start, climate: '', timeOfDay: '', interactables: [], exits: [], presentNpcIds: [] })
+    : sheet
+      ? { ...cloneSheet(sheet), name: start || sheet.name }
       : state.previousLocationSheet ?? null;
+  if (sheet?.name && samePlace(sheet.name, here)) {
+    return { ...state, previousLocationSheet: previous };
+  }
   return {
     ...state,
     previousLocationSheet: previous,

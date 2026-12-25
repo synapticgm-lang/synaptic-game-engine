@@ -6,8 +6,12 @@ import { UNDERWAY_HERE, underwayHereLabel } from './locationName.ts';
 import { resolvePlace } from './places.ts';
 import { companionTravelConsent } from './companionAgency.ts';
 import { withMemoryPresentFlag } from './presentAuthority.ts';
-const SHEET_BOOKKEEPING = /^(?:Bible roster|Introduced in play|Seen in play|Knows the player as|Authored line|Speech:)/i;
+const SHEET_BOOKKEEPING = /^(?:Bible roster|Introduced in play|Seen in play|Treated kindly|Talked\s*\/\s*asked|Knows the player as|Authored line|Speech:)/i;
 const VOICE_NOTE = /^Speech:/i;
+/** Internal telemetry is never a player-facing memory line. */
+export function isInternalMemoryNote(fact: string): boolean {
+  return SHEET_BOOKKEEPING.test(fact ?? '') || /Introduced in play|Seen in play|Treated kindly|Talked\s*\/\s*asked|Bible roster:|\bT\d+\b/i.test(fact ?? '');
+}
 export function sheetMemoryLine(m: NpcMemory, pcName?: string | null): string {
   if (!isMetNpc(m)) return '';
   const pc = (m.knownPlayerName || pcName || '').trim() || 'the player';
@@ -32,7 +36,7 @@ export function formatNpcMemoriesForPrompt(
   if (!list.length) return '(none)';
   return list
     .map((m) => {
-      const notes = m.facts.filter((f) => !VOICE_NOTE.test(f)).slice(-3);
+      const notes = m.facts.filter((f) => !VOICE_NOTE.test(f) && !isInternalMemoryNote(f)).slice(-3);
       const line = `${m.npcName} [${m.disposition}] — ${(notes.join('; ') || 'no notes')}${
         m.relationshipSummary ? ` | ${m.relationshipSummary}` : ''
       }`;

@@ -40,7 +40,7 @@ import {
   matchesLastKillName,
   type LastKill,
 } from './combatAuthority';
-import { openingCastRecords, presentNpcRecords, recordsForEntries, sheetMemoryLine } from './npcRecords';
+import { isInternalMemoryNote, openingCastRecords, presentNpcRecords, recordsForEntries, sheetMemoryLine } from './npcRecords';
 import { hereSpotFact } from './hereSpot';
 import { gateFactLines } from './skillGates';
 import { sealedCastNames } from './beatContract';
@@ -1899,8 +1899,13 @@ function movementLine(state: GameState, stay: string): string {
   }
   const spot = hereSpotFact(state);
   if (spot && !movedNow) return spot;
-  const prev = c?.prevPlace?.replace(/\s+/g, ' ').trim() ?? '';
-  const from = prev && !isRoadLabel(prev) && prev.toLowerCase() !== here.toLowerCase() ? prev : '';
+  const prev = [
+    state.previousLocationSheet?.name,
+    c?.prevPlace,
+    state.journey?.origin,
+    state.journey?.from,
+  ].map((n) => (n ?? '').replace(/\s+/g, ' ').trim()).find((n) => n && !isRoadLabel(n) && n.toLowerCase() !== here.toLowerCase()) ?? '';
+  const from = prev;
   const road = state.sceneFacts?.roadProvenance;
   if (movedNow && road?.reversing && !road.reachedDestination) {
     return `Turned back this turn: reversing from the midpoint back to ${road.origin}. ${road.aimedToward} was never reached and was not departed. Narrate the return toward ${road.origin}; never say they left ${road.aimedToward} or that the road ran past ${road.aimedToward} as a place they had entered.`;
@@ -2456,12 +2461,34 @@ export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: 
   if (prior && (state.character?.hp ?? 0) <= (prior.character?.hp ?? 0) && /\bHP total ticked up\b/i.test(text)) {
     return true;
   }
+  if (!gained && /\bdecent job\b/i.test(text) && !/\b(?:nail|horseshoe|blade|knife)\b/i.test(held)) {
+    return true;
+  }
+  const waiting = unspentPointsWaiting(state);
+  if (waiting > 0 && /\b(?:no new points waited|no (?:stat )?points? (?:were |was )?waiting|nothing waited there)\b/i.test(text)) {
+    return true;
+  }
+  if (draughtNow > 0 && /\b(?:vial|draught)\b/i.test(text) && /\b(?:was|is|sat) empty\b/i.test(text)) {
+    return true;
+  }
   return false;
+}
+
+function unspentPointsWaiting(state: GameState): number {
+  if (state.engineMode !== 'litrpg' || !state.character || state.character.srd) return 0;
+  const earned = Math.max(0, (state.character.level ?? 1) - 1);
+  return Math.max(0, earned - spentStatPoints(state));
 }
 
 function travelEnds(state: GameState): { from: string; here: string; moved: boolean } {
   const here = (state.currentLocation ?? '').trim();
-  const from = (state.previousLocationSheet?.name ?? state.circling?.prevPlace ?? '').trim();
+  const candidates = [
+    state.previousLocationSheet?.name,
+    state.circling?.prevPlace,
+    state.journey?.origin,
+    state.journey?.from,
+  ].map((n) => (n ?? '').trim()).filter(Boolean);
+  const from = candidates.find((n) => n.toLowerCase() !== here.toLowerCase()) ?? '';
   const moved = state.circling?.movedTurn != null && state.circling.movedTurn === state.turn;
   return { from, here, moved };
 }
@@ -2469,9 +2496,9 @@ function travelEnds(state: GameState): { from: string; here: string; moved: bool
 export function travelDirectionConstraint(state: GameState): string {
   const { from, here, moved } = travelEnds(state);
   if (!here) return '';
-  if (!moved) return `TRAVEL: still at ${here}. Do not narrate leaving, walking away, or walking out of ${here}.`;
-  if (!from || from.toLowerCase() === here.toLowerCase()) return '';
-  return `TRAVEL: from ${from} to ${here}. Narrate arrival at ${here}. Never write that they left ${here}, walked out of ${here}, or walked away from ${here}.`;
+  if (!moved) return `TRAVEL: still at ${here}. Do not narrate leaving, walking away, or walking out of ${here}${from ? `, and do not narrate leaving ${from}` : ''}.`;
+  if (!from) return `TRAVEL: arrived at ${here}. Do not narrate setting out from ${here} or aiming for ${here}.`;
+  return `TRAVEL: from ${from} to ${here}. Narrate arrival at ${here}. Never write that they left ${here}, walked out of ${here}, walked away from ${here}, set out from ${here}, or aimed for ${here}.`;
 }
 
 export function proseReversesTravel(state: GameState, prose: string): boolean {
@@ -2479,9 +2506,15 @@ export function proseReversesTravel(state: GameState, prose: string): boolean {
   if (!here) return false;
   const text = prose ?? '';
   const esc = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const departs = (place: string) => !!place && new RegExp(`\\b(?:left|walked out of|stepped out of|walked away from|out of)\\s+(?:the\\s+)?(?:busy\\s+)?${esc(place)}\\b`, 'i').test(text);
+  const departs = (place: string) => !!place && new RegExp(`\\b(?:left|walked out of|stepped out of|walked away from|set out from|out of)\\s+(?:the\\s+)?(?:busy\\s+|lit-up\\s+)?${esc(place)}\\b`, 'i').test(text);
+  if (/\bset out from\s+(?:the\s+)?([^,.]{2,60}?),\s*aiming for\s+(?:the\s+)?\1\b/i.test(text)) return true;
+  if (new RegExp(`\\b(?:set out from|aiming for)\\s+(?:the\\s+)?${esc(here)}\\b`, 'i').test(text) && (!from || moved)) return true;
   if (departs(here)) return true;
   if (!moved && departs(from)) return true;
+  if (!moved && from) {
+    const tail = from.split(/\s+/).pop() ?? '';
+    if (tail.length > 3 && new RegExp(`\\bleft\\b[^.!?]{0,48}\\b${esc(tail)}\\b`, 'i').test(text)) return true;
+  }
   if (moved && from && new RegExp(`\\b(?:arrived at|walked into|entered)\\s+${esc(from)}\\b`, 'i').test(text)) return true;
   return false;
 }
@@ -2489,6 +2522,19 @@ export function proseReversesTravel(state: GameState, prose: string): boolean {
 export function proseErasesHostiles(state: GameState, prose: string): boolean {
   if (!state.activeEncounter?.name) return false;
   return /\b(?:road|lane|street)\s+(?:was|ran)\s+(?:quiet|empty)|\bran empty and quiet\b/i.test(prose ?? '');
+}
+
+const ITEM_OR_PLACE_WORD = /^(?:Worn|Iron|Shortsword|Longsword|Sword|Blade|Tunic|Leather|Draught|Axe|Bow|Shield|Staff|Chapel|Table|Gate|Plaza|Road|Hall|Inn|Farm|Camp|Streets?|Antechamber|Board|Church|Keep|Market|Yard|Bridge|Tower|Mill|Shop|Lane|Path|Side|High|Patched|Minor|Healing|Coin|Exchange)$/i;
+
+function knownPlaceOrItemNames(state: GameState): string[] {
+  return [
+    state.currentLocation,
+    state.previousLocationSheet?.name,
+    state.circling?.prevPlace,
+    state.activeEncounter?.name,
+    ...(state.places ?? []).map((p) => p.name),
+    ...(state.inventory ?? []).map((i) => i.name),
+  ].filter((n): n is string => !!n && n.trim().length > 1);
 }
 
 export function inventedPersonName(state: GameState, prose: string): string {
@@ -2504,22 +2550,35 @@ export function inventedPersonName(state: GameState, prose: string): string {
     ...(state.defeatedFoes ?? []),
     ...compileNounAllowlist(state),
   ].filter((n): n is string => !!n).map((n) => n.toLowerCase());
-  const names = (prose ?? '').match(/\b[A-Z][a-z]+\s+[A-Z][a-z]+\b/g) ?? [];
-  for (const name of names) {
+  const known = knownPlaceOrItemNames(state).map((n) => n.toLowerCase());
+  const text = prose ?? '';
+  const re = /\b[A-Z][a-z]+\s+[A-Z][a-z]+\b/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text))) {
+    const name = match[0];
     // "The Void" is the front of "The Void-Touched Scavenger", not a new person.
     if (/^(?:The|A|An)\s/.test(name)) continue;
-    const at = (prose ?? '').indexOf(name);
-    if (at >= 0 && (prose ?? '').charAt(at + name.length) === '-') continue;
+    const at = match.index;
+    if (text.charAt(at + name.length) === '-' || (at > 0 && text.charAt(at - 1) === '-')) continue;
+    const words = name.split(/\s+/);
+    const pc = (state.character?.name ?? '').trim().toLowerCase();
+    // A sentence opener plus the PC name ("Between Jax") is not a new person.
+    if (/^(?:Between|Toward|Towards|After|Before|Under|Over|Across|Beside|Against|Through|Without|Within|During|While|Since|Until|Upon|Into|Onto|From|With|When|Where|Then|Once|Still|Just|Only|Even|Also|Later)$/i.test(words[0] ?? '')) continue;
+    if (pc && words.some((word) => word.toLowerCase() === pc || pc.startsWith(`${word.toLowerCase()} `))) continue;
     const low = name.toLowerCase();
-    if (allow.some((a) => a === low || a.endsWith(` ${low}`) || low.endsWith(` ${a}`))) continue;
+    // A known full name may license its own tail ("Orel Vane" inside "High Chanter Orel Vane").
+    // A bare token such as "Frost" cannot license a new full name.
+    if (allow.some((a) => a === low || a.endsWith(` ${low}`))) continue;
+    if (name.split(/\s+/).some((word) => ITEM_OR_PLACE_WORD.test(word))) continue;
     if (/^(?:Floor|Spire|Greyhollow|Ranking|Climber|Ash|High|Shadow)\b/.test(name)) continue;
-    if (/\b(?:Farm|Gate|Plaza|Inn|Hall|Camp|Road|Streets?|Antechamber|Board|Church|Keep|Market|Yard|Bridge|Tower|Mill|Shop|Table|Lane|Path|Woods?|Cave|Crypt)\b/.test(name)) continue;
-    const before = (prose ?? '').slice(Math.max(0, at - 16), at);
-    if (/\b(?:at|in|to|from|toward|towards|near|into|onto|across)\s+$/i.test(before)) continue;
+    const tail = text.slice(at).toLowerCase();
+    if (known.some((full) => full === low || (full.startsWith(`${low} `) && tail.startsWith(full)))) continue;
     return name;
   }
   return '';
 }
+
+export { isInternalMemoryNote };
 
 /** Replace an ungrounded full name with a role already implied by the name, never a new person. */
 export function groundedRoleForName(name: string): string {
