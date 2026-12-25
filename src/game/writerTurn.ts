@@ -20,6 +20,8 @@ import {
   inventedPersonName,
   groundedRoleForName,
   isInternalMemoryNote,
+  stripGeneratorTags,
+  travelEnds,
   tokenUseMatchesClass,
   unboundFoundLootIds,
   verbFromActionId,
@@ -355,7 +357,7 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   if (metaGameLeak(text)) {
     out.push('Meta lock: the story cannot name the player or the game window.');
   }
-  if (isInternalMemoryNote(text) || /\b(?:Introduced in play|Seen in play|Treated kindly|Talked\s*\/\s*asked|Bible roster:)\b/i.test(text)) {
+  if (isInternalMemoryNote(text) || /\b(?:Introduced in play|Seen in play|Treated kindly|Talked\s*\/\s*asked|Bible roster:|Flavour seed|Datasworn)\b/i.test(text)) {
     out.push('Memory lock: an internal memory note cannot be spoken or shown as a tell.');
   }
   if (npcAddressesSelf(check.state, text, check.playerInput)) {
@@ -536,6 +538,18 @@ export function runWriterTurn(opts: {
     )
   ) {
     const note = 'Do not reprint the already shown story bubble; write a new beat (or say facts did not change).';
+    const arrival = travelArrivalPage(check.state);
+    if (arrival) {
+      return {
+        ...first,
+        prose: arrival,
+        path: '13c',
+        outcome: 'accepted',
+        problems: [...new Set([...problems, note])],
+        remaining: writerDraftProblems(arrival, check),
+        firstDraft: first.prose,
+      };
+    }
     return {
       ...first,
       prose: '',
@@ -735,8 +749,11 @@ export async function runWriterTurnWithFightRetry(opts: {
 }): Promise<WriterTurnRetryResult> {
   const turn = await runWriterTurnFightOnly(opts);
   if (turn.outcome !== 'accepted' || turn.path === 'last-resort') {
+    const reprintRaw = isAlreadyShownStoryReprint(opts.firstRaw, opts.check.state, opts.packet)
+      || isAlreadyShownStoryReprint(salvageUsableWriterDraft(opts.firstRaw, opts.packet), opts.check.state, opts.packet);
     const recovered = recoverWeatherLockPage(opts.firstRaw, opts.check.state)
-      || recoverUsableWriterPage(turn.prose || salvageUsableWriterDraft(opts.firstRaw, opts.packet), opts.check);
+      || recoverUsableWriterPage(turn.prose || (reprintRaw ? '' : salvageUsableWriterDraft(opts.firstRaw, opts.packet)), opts.check)
+      || (reprintRaw ? travelArrivalPage(opts.check.state) : '');
     if (recovered) {
       return {
         ...turn,
@@ -937,7 +954,9 @@ export async function runWriterTurnWithFightRetry(opts: {
   }
   // The fact gate owns the page. A hard miss keeps the writer draft; the engine page
   // is used only when that gate leaves nothing, or the writer draft itself is empty.
-  const rescued = recoverUsableWriterPage(done.prose || salvageUsableWriterDraft(opts.firstRaw, opts.packet), opts.check);
+  const reprintDone = isAlreadyShownStoryReprint(opts.firstRaw, opts.check.state, opts.packet);
+  const rescued = recoverUsableWriterPage(done.prose || (reprintDone ? '' : salvageUsableWriterDraft(opts.firstRaw, opts.packet)), opts.check)
+    || (reprintDone ? travelArrivalPage(opts.check.state) : '');
   if (rescued) {
     return { ...done, prose: rescued, remaining: writerDraftProblems(rescued, opts.check), draftRetry: 'retried', fightDraft };
   }
@@ -946,6 +965,11 @@ export async function runWriterTurnWithFightRetry(opts: {
     return { ...done, prose: sealedHard, remaining: writerDraftProblems(sealedHard, opts.check), draftRetry: 'retried', fightDraft };
   }
   if (!done.prose.trim()) {
+    const keptRaw = reprintDone ? '' : salvageUsableWriterDraft(opts.firstRaw, opts.packet);
+    const keptPage = recoverUsableWriterPage(keptRaw, opts.check) || travelArrivalPage(opts.check.state);
+    if (keptPage) {
+      return { ...done, prose: keptPage, remaining: writerDraftProblems(keptPage, opts.check), draftRetry: 'retried', fightDraft };
+    }
     // Brief 06 — empty miss; upstream drivers show honest Try again (no fight painter).
     return {
       ...done,
@@ -1122,9 +1146,11 @@ function recoverUsableWriterPage(prose: string, check: DraftCheck): string {
     return true;
   }).join(' ');
   next = stripLocationEcho(check.state, next);
-  next = sealedHardTruthPage(next, check);
+  next = sealedHardTruthPage(next, check) || next;
   next = next.replace(/\s+/g, ' ').trim();
-  return next.length >= 24 && /[A-Za-z]/.test(next) ? next : '';
+  if (next.length >= 24 && /[A-Za-z]/.test(next) && !writerDraftProblems(next, check).some((p) => HARD_TRUTH.test(p))) return next;
+  const arrival = travelArrivalPage(check.state);
+  return arrival && !writerDraftProblems(arrival, check).some((p) => HARD_TRUTH.test(p)) ? arrival : '';
 }
 
 const HARD_TRUTH = /^(?:Cast lock:|Mechanical lock:|Travel lock:|Flee lock:|Label lock:|Item lock:|Talk lock:|Read lock:|Fallen lock:|Quote lock:|Voice lock:|Meta lock:|Memory lock:|Social lock:)/;
@@ -1135,11 +1161,22 @@ function sealedHardTruthPage(prose: string, check: DraftCheck): string {
   return '';
 }
 
+function travelArrivalPage(state: GameState): string {
+  const { from, here, moved } = travelEnds(state);
+  if (!moved || !here) return '';
+  const pc = (state.character?.name ?? 'Jax').trim() || 'Jax';
+  const left = from && from.toLowerCase() !== here.toLowerCase() ? ` from ${from}` : '';
+  return `${pc} arrived at ${here}${left}. The new ground opened ahead.`;
+}
+
 function hardTruthFallbackPage(check: DraftCheck): string {
   const pc = (check.state.character?.name ?? 'Jax').trim() || 'Jax';
   const here = (check.state.currentLocation ?? 'the room').trim() || 'the room';
+  const arrival = travelArrivalPage(check.state);
+  if (arrival) return arrival;
   if (isTalkTurn(check.playerInput, check.intent) || /^(?:talk to|ask)\b/i.test(check.playerInput ?? '')) {
-    return `${pc} waited. ${groundedTalkAnswer(check)}`;
+    const spoken = groundedTalkAnswer(check);
+    if (spoken) return `${pc} waited. ${spoken}`;
   }
   if (/^read\b/i.test(check.playerInput ?? '')) {
     return `${pc} watched closely. ${groundedReadTell(check)}`;
@@ -1183,8 +1220,10 @@ function sanitizeHardTruthProse(prose: string, check: DraftCheck): string {
     return true;
   }).join(' ');
   next = stripPostMortemHit(state, next);
-  if (emptyTalkPromise(check, next) || talkQuestionUnanswered(check, next)) {
-    next = `${next} ${groundedTalkAnswer(check)}`.replace(/\s+/g, ' ').trim();
+  next = rewriteGeneratorTells(next, check);
+  if ((emptyTalkPromise(check, next) || talkQuestionUnanswered(check, next)) && isTalkTurn(check.playerInput, check.intent)) {
+    const spoken = groundedTalkAnswer(check);
+    if (spoken && !next.includes(spoken)) next = `${next} ${spoken}`.replace(/\s+/g, ' ').trim();
   }
   if (successfulReadWithoutTell(check, next)) {
     next = `${next} ${groundedReadTell(check)}`.replace(/\s+/g, ' ').trim();
@@ -1214,29 +1253,46 @@ function cleanSceneFact(fact: string): boolean {
   return text.length > 8 && !isInternalMemoryNote(text);
 }
 
+function addressedNpcName(playerInput: string): string {
+  return (playerInput ?? '').match(/^(?:talk to|speak to|ask|read)\s+(?:the\s+)?(.+?)(?:\s+(?:about|where|what|who|why|how|if|to)\b|[?.!,]|$)/i)?.[1]?.trim() ?? '';
+}
+
 function seatedSpeaker(state: GameState, named?: string): string {
   const present = (state.sceneFacts?.present ?? []).map((n) => (n ?? '').trim()).filter(Boolean);
   const want = (named ?? '').trim().toLowerCase();
-  if (want) {
-    const hit = present.find((n) => n.toLowerCase() === want || n.toLowerCase().includes(want) || want.includes(n.toLowerCase()));
-    if (hit) return hit;
-  }
-  return present[0] ?? '';
+  if (!want) return '';
+  const hit = present.find((n) => n.toLowerCase() === want || n.toLowerCase().includes(want) || want.includes(n.toLowerCase()));
+  return hit ?? '';
 }
 
-function groundedSpeaker(check: DraftCheck, named?: string): string {
-  return seatedSpeaker(check.state, named) || 'The person here';
+function naturalTraitTell(fact: string): string {
+  const stripped = stripGeneratorTags(fact).replace(/^manner:\s*/i, '').trim();
+  if (/^[A-Za-z][A-Za-z\s-]{1,40}$/.test(stripped)) return `a ${stripped.toLowerCase()} manner`;
+  return stripped;
 }
 
 function groundedTalkAnswer(check: DraftCheck): string {
-  const named = (check.playerInput ?? '').match(/^(?:talk to|speak to|ask)\s+(?:the\s+)?([A-Z][\w'’-]*(?:\s+[A-Z][\w'’-]*){0,2})/)?.[1]?.trim();
+  if (!isTalkTurn(check.playerInput, check.intent) && !/^(?:talk to|ask)\b/i.test(check.playerInput ?? '')) return '';
+  const named = addressedNpcName(check.playerInput);
   const speaker = seatedSpeaker(check.state, named);
-  if (!speaker) return 'No one here answered.';
-  const mem = (check.state.npcMemories ?? []).find((m) => m.npcName.toLowerCase() === speaker.toLowerCase());
-  const fact = (mem?.facts ?? []).find(cleanSceneFact);
-  const place = (check.state.currentLocation ?? 'here').trim() || 'here';
-  const line = fact ? fact.replace(/["“”]/g, '').slice(0, 140) : `I am here at ${place}, and I can speak plainly.`;
+  if (!speaker) return '';
+  const mem = (check.state.npcMemories ?? []).find((m) => m.npcName.toLowerCase() === speaker.toLowerCase() || speaker.toLowerCase().includes(m.npcName.toLowerCase()));
+  const raw = (mem?.facts ?? []).find((f) => cleanSceneFact(f) || /^(?:manner:|flavour seed)/i.test(f.trim()));
+  const fact = raw ? (isInternalMemoryNote(raw) || /^(?:manner:)/i.test(raw.trim()) ? naturalTraitTell(raw) : raw.replace(/["“”]/g, '').slice(0, 140)) : '';
+  const line = fact || 'The question landed, and the answer stayed with what this room already showed.';
   return `${speaker} said, "${line}"`;
+}
+
+function rewriteGeneratorTells(prose: string, check: DraftCheck): string {
+  const text = prose ?? '';
+  if (!/\b(?:Flavour seed|Datasworn|Bible roster)\b/i.test(text)) return text;
+  return splitProseSentences(text).map((sentence) => {
+    if (!/\b(?:Flavour seed|Datasworn|Bible roster)\b/i.test(sentence)) return sentence;
+    const named = addressedNpcName(check.playerInput) || seatedSpeaker(check.state, addressedNpcName(check.playerInput));
+    const trait = naturalTraitTell(sentence.replace(/^.*?(?:tell|showed)[:\s]*/i, ''));
+    const who = named || 'They';
+    return `${who} showed a clear tell: ${trait}.`;
+  }).join(' ');
 }
 
 function playerQuestionOutsideQuotes(playerInput: string, prose: string): boolean {
@@ -1250,10 +1306,15 @@ function playerQuestionOutsideQuotes(playerInput: string, prose: string): boolea
 
 function groundedReadTell(check: DraftCheck): string {
   const named = (check.playerInput ?? '').replace(/^read\s+/i, '').trim();
-  const target = seatedSpeaker(check.state, named) || 'The person here';
-  const mem = (check.state.npcMemories ?? []).find((m) => m.npcName.toLowerCase() === target.toLowerCase());
-  const fact = (mem?.facts ?? []).find(cleanSceneFact);
-  if (fact) return `${target} showed a clear tell: ${fact.replace(/["“”]/g, '').slice(0, 120)}.`;
+  const target = seatedSpeaker(check.state, named) || named || 'The person here';
+  const mem = (check.state.npcMemories ?? []).find((m) => m.npcName.toLowerCase() === target.toLowerCase() || target.toLowerCase().includes(m.npcName.toLowerCase()));
+  const raw = (mem?.facts ?? []).find((f) => cleanSceneFact(f) || /(?:flavour seed|datasworn|manner:|bible roster)/i.test(f));
+  if (raw) {
+    const tell = isInternalMemoryNote(raw) || /(?:flavour seed|datasworn|bible roster|manner:)/i.test(raw)
+      ? naturalTraitTell(raw)
+      : raw.replace(/["“”]/g, '').slice(0, 120);
+    if (tell) return `${target} showed a clear tell: ${tell}.`;
+  }
   return `${target} kept one shoulder turned away, a plain tell that the talk was not finished.`;
 }
 
@@ -1323,7 +1384,15 @@ function npcAddressesSelf(state: GameState, prose: string, playerInput: string):
   }
   const addressed = (playerInput ?? '').match(/^(?:talk to|speak to|ask|read)\s+(?:the\s+)?(.+)$/i)?.[1]?.trim();
   if (addressed && /\b(?:i will|i'll)\s+tell\s+(?:her|him)\b/i.test(text)) return true;
-  void state;
+  if (/\bvouch\b/i.test(playerInput ?? '') && /\b(?:i'll|i will)\s+vouch\b/i.test(text)) {
+    const who = addressedNpcName(playerInput) || addressed || '';
+    const target = (playerInput ?? '').match(/\bwith\s+(?:the\s+)?([A-Za-z][\w'’-]*(?:\s+[A-Za-z][\w'’-]*){0,2})/i)?.[1]?.trim() ?? '';
+    const speaker = who.toLowerCase();
+    const want = target.toLowerCase();
+    if (who && want && (speaker === want || speaker.includes(want) || want.includes(speaker.split(/\s+/).pop() ?? ''))) {
+      return true;
+    }
+  }
   return false;
 }
 

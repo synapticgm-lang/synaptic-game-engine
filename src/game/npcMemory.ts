@@ -682,10 +682,10 @@ export function seedBibleNpcRoster(state: GameState, bible: CampaignBible | unde
       const second = row.traits?.[1] ?? row.traits?.[0] ?? 'plain';
       row = { ...row, traits: [descriptor, second === descriptor ? 'plain' : second].slice(0, 2) };
     } else if (state.engineMode === 'dnd' && descriptor) {
-      const flavour = `Flavour seed (Datasworn): ${descriptor}`;
+      const flavour = `Manner: ${descriptor}`;
       let hasFlavour = false;
       for (let fi = 0; fi < row.facts.length; fi++) {
-        if (row.facts[fi]!.startsWith('Flavour seed (Datasworn):')) hasFlavour = true;
+        if (row.facts[fi]!.startsWith('Manner:') || row.facts[fi]!.startsWith('Flavour seed (Datasworn):')) hasFlavour = true;
       }
       if (!hasFlavour) {
         row = { ...row, facts: [...row.facts, flavour].slice(0, MAX_FACTS_PER_NPC) };

@@ -6,11 +6,25 @@ import { UNDERWAY_HERE, underwayHereLabel } from './locationName.ts';
 import { resolvePlace } from './places.ts';
 import { companionTravelConsent } from './companionAgency.ts';
 import { withMemoryPresentFlag } from './presentAuthority.ts';
-const SHEET_BOOKKEEPING = /^(?:Bible roster|Introduced in play|Seen in play|Treated kindly|Talked\s*\/\s*asked|Knows the player as|Authored line|Speech:)/i;
+const SHEET_BOOKKEEPING = /^(?:Bible roster|Introduced in play|Seen in play|Treated kindly|Talked\s*\/\s*asked|Knows the player as|Authored line|Speech:|Flavour seed)/i;
 const VOICE_NOTE = /^Speech:/i;
+const GENERATOR_TAG = /\b(?:Flavour seed\s*\([^)]*\)\s*:|Bible roster\s*:|\(\s*Datasworn\s*\)|\bDatasworn\s*:)/i;
+/** Strip generator / source tags so a trait can be spoken as in-world prose. */
+export function stripGeneratorTags(fact: string): string {
+  return (fact ?? '')
+    .replace(/\bFlavour seed\s*\([^)]*\)\s*:\s*/gi, '')
+    .replace(/\bBible roster\s*:\s*/gi, '')
+    .replace(/\(\s*Datasworn\s*\)/gi, '')
+    .replace(/\bDatasworn\s*:\s*/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 /** Internal telemetry is never a player-facing memory line. */
 export function isInternalMemoryNote(fact: string): boolean {
-  return SHEET_BOOKKEEPING.test(fact ?? '') || /Introduced in play|Seen in play|Treated kindly|Talked\s*\/\s*asked|Bible roster:|\bT\d+\b/i.test(fact ?? '');
+  const text = fact ?? '';
+  return SHEET_BOOKKEEPING.test(text)
+    || GENERATOR_TAG.test(text)
+    || /Introduced in play|Seen in play|Treated kindly|Talked\s*\/\s*asked|Bible roster:|Flavour seed|\bDatasworn\b|\bT\d+\b/i.test(text);
 }
 export function sheetMemoryLine(m: NpcMemory, pcName?: string | null): string {
   if (!isMetNpc(m)) return '';
@@ -22,7 +36,7 @@ export function sheetMemoryLine(m: NpcMemory, pcName?: string | null): string {
   if (times > 0) bits.push(`has met ${pc} before (${times === 1 ? 'once' : `${times} times`})`);
   if (m.knownPlayerName) bits.push(`knows them as ${m.knownPlayerName}`);
   if (m.disposition && m.disposition !== 'unknown') bits.push(`disposition ${m.disposition}`);
-  const history = m.facts.filter((f) => !SHEET_BOOKKEEPING.test(f)).slice(-2);
+  const history = m.facts.filter((f) => !SHEET_BOOKKEEPING.test(f) && !isInternalMemoryNote(f)).slice(-2);
   if (history.length) bits.push(`remembers: ${history.join('; ')}`);
   const head = bits.length ? `${m.npcName} ${bits.join(', ')}.` : `${m.npcName}.`;
   return `${head} They greet ${pc} as someone they know: no introducing themselves again, no asking the name again.`;

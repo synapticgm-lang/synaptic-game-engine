@@ -690,25 +690,11 @@
         "owner":  "travel / move Turn back"
     },
     {
-        "id":  "src/game/travelMoveAndTurnBack.test.ts \u003e fixW travel moves the party; Turn back goes back \u003e Travel toward the",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "travel / move Turn back"
-    },
-    {
         "id":  "src/game/travelMoveAndTurnBack.test.ts \u003e fixW travel moves the party; Turn back goes back \u003e Turn back mid-trip",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",
         "kind":  "a",
         "owner":  "travel / move Turn back"
-    },
-    {
-        "id":  "src/game/travelOutcomeFromEngine.test.ts \u003e s71 C — Outcome comes from the travel engine \u003e a leg that does not",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "travel / engine outcome"
     },
     {
         "id":  "src/game/travelOutcomeFromEngine.test.ts \u003e s71 C — Outcome comes from the travel engine \u003e Turn back mid-trip",

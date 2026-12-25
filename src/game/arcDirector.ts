@@ -90,7 +90,7 @@ import { placeScale } from './placeAuthority';
 import { peopleHere } from './chipLegality';
 import { applyRestHeal } from './recoveryRules';
 import { settleClassChoice } from './rules/characterClass';
-import { settleStatPoints } from './rules/abilityPoints';
+import { settleStatPoints, statSpendFromInput } from './rules/abilityPoints';
 import { settleSkillUse } from './rules/skillGrowth';
 import { settleRewardBox, settleTitleChoice } from './rules/achievements';
 import { settleCompanions } from './rules/companions';
@@ -825,7 +825,8 @@ export function runArcDirectorBeforeGm(
 
   // LitRPG class: the System's offer at the end of the tutorial, and the pick. A pick is not talk to anyone.
   let downtimeSettled = false;
-  if (!engineFight) {
+  const spendLine = !!statSpendFromInput(working, playerInput);
+  if (!engineFight || spendLine) {
     const cls = settleClassChoice(working, playerInput);
     working = cls.state;
     systemReceipts.push(...cls.receipts);

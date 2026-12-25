@@ -14,6 +14,9 @@ import {
   validateActionHard,
 } from './actionValidation';
 import {
+  isPhysicalPlayLine,
+} from './actionResolution';
+import {
   callGm,
   callGmCheck,
   callGmRepair,
@@ -1673,9 +1676,9 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         lastScene: storyProseForGround,
         settings: settingsRef.current,
         // Local parse already has the act — skip the extra small-model round trip.
-        skipModel: grounded.intent.kind !== 'other' || grounded.rewritten,
+        skipModel: grounded.intent.kind !== 'other' || grounded.rewritten || isPhysicalPlayLine(typedAction),
       });
-      if (!grounded.rewritten && interpreted.messy && interpreted.meaning) {
+      if (!grounded.rewritten && interpreted.messy && interpreted.meaning && !isPhysicalPlayLine(typedAction)) {
         const meaning = interpreted.meaning;
         if (
           !isSaferSceneLeak(meaning)
@@ -1898,12 +1901,16 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
       let pendingArcStatusReceipts: string[] = [];
       let systemsArc: ArcDirectorResult | undefined;
       if (!freeOpeningTurn && liveCurrent.openingEstablishment?.complete) {
-        const arc = runArcDirectorBeforeGm(liveCurrent, sanitizedInput, {
+        const arc = runArcDirectorBeforeGm(
+          liveCurrent,
+          /\b(?:spend|raise|put|add|assign|allocate|increase|boost|invest|pump)\b/i.test(typedAction) ? typedAction : sanitizedInput,
+          {
           // Auto-success checks stamp d20 20 with no roll. Social skills roll their own die.
           d20: check.skippedRoll ? undefined : check.d20,
           success: check.isSuccess,
-          longShot: (check.codeResolutionText ?? '').includes('long-shot') && (check.codeResolutionText ?? '').includes('success'),
-        });
+            longShot: (check.codeResolutionText ?? '').includes('long-shot') && (check.codeResolutionText ?? '').includes('success'),
+          },
+        );
         systemsArc = arc;
         liveCurrent = arc.state;
         const manifest = buildSealedManifest(liveCurrent, sanitizedInput, arc);
@@ -2433,7 +2440,9 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
               stateRef.current = liveCurrent;
             }
             if (gate.withheld) {
-              const page = pageWhenClauseWithheld(liveCurrent, writerPacket, sanitizedInput);
+              const kept = (draft ?? '').replace(/\s+/g, ' ').trim();
+              const sealedKept = kept.length >= 24 ? sealPostWriterProse(liveCurrent, kept, sanitizedInput).prose : '';
+              const page = sealedKept || pageWhenClauseWithheld(liveCurrent, writerPacket, sanitizedInput);
               result = { ...result, text: page };
               debugLogger.record('WARN', 'Fact gate left no prose', { turn: liveCurrent.turn });
             } else {

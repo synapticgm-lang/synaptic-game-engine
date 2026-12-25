@@ -205,15 +205,19 @@ export function inventoryGainedThisTurn(before: GameState | undefined, after: Ga
   return gained;
 }
 
+function carryingKey(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+x\d+$/i, '');
+}
+
 export function carryingForSheet(names: string[], gainedThisTurn: readonly string[] = [], cap = 12): string[] {
   const listed = names.slice(0, cap);
-  const have = new Set(listed.map((name) => name.trim().toLowerCase()).filter(Boolean));
-  const held = new Set(names.map((name) => name.trim().toLowerCase()).filter(Boolean));
+  const have = new Set(listed.map((name) => carryingKey(name)).filter(Boolean));
+  const held = new Set(names.map((name) => carryingKey(name)).filter(Boolean));
   for (const raw of gainedThisTurn) {
     const name = raw.trim();
-    const key = name.toLowerCase();
+    const key = carryingKey(name);
     if (!key || have.has(key) || !held.has(key)) continue;
-    const display = names.find((item) => item.trim().toLowerCase() === key) ?? name;
+    const display = names.find((item) => carryingKey(item) === key) ?? name;
     listed.push(display);
     have.add(key);
   }
@@ -223,7 +227,10 @@ export function carryingForSheet(names: string[], gainedThisTurn: readonly strin
 function gearOf(state: GameState, gainedThisTurn: readonly string[] = []): FactSheetGear {
   const kit = writerFacts(state);
   const worn = kit.carried.filter((i) => i.equipped).map((i) => i.name);
-  const carrying = kit.carried.filter((i) => !i.equipped).map((i) => i.name);
+  const carrying = kit.carried.filter((i) => !i.equipped).map((i) => {
+    const qty = i.quantity ?? 1;
+    return qty > 1 ? `${i.name} x${qty}` : i.name;
+  });
   return {
     worn,
     carrying: carryingForSheet(carrying, gainedThisTurn),

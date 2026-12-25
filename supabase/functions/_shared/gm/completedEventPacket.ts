@@ -40,7 +40,7 @@ import {
   matchesLastKillName,
   type LastKill,
 } from './combatAuthority.ts';
-import { isInternalMemoryNote, openingCastRecords, presentNpcRecords, recordsForEntries, sheetMemoryLine } from './npcRecords.ts';
+import { isInternalMemoryNote, openingCastRecords, presentNpcRecords, recordsForEntries, sheetMemoryLine, stripGeneratorTags } from './npcRecords.ts';
 import { hereSpotFact } from './hereSpot.ts';
 import { gateFactLines } from './skillGates.ts';
 import { sealedCastNames } from './beatContract.ts';
@@ -605,6 +605,12 @@ export function resolveActionIdFromState(state: GameState, input: string): strin
   if (low === 'check what you carry') return 'INTENT_INSPECT';
   if (low === 'confirm push on') return 'journey:push-on:confirm';
   if (low === 'cancel') return 'journey:push-on:cancel';
+  // A travel chip id or its label still resolves after the pad is cleared or restamped.
+  if (/^(?:exit|person|object|item|prop|quest-route|journey|typed|stat|class|origin|travel):/i.test(t) && verbFromActionId(t)) {
+    return t;
+  }
+  const travelToward = t.match(/^travel toward\s+(.+)$/i);
+  if (travelToward?.[1]?.trim()) return `exit:${travelToward[1].trim()}:travel`;
   // Brief 47 — origin / Quick start after the chip pad was cleared still maps to the committed origin id.
   const origin = (state.character?.origin ?? '').trim();
   if (origin && (low === 'quick start' || /^origin:/i.test(t))) {
@@ -848,6 +854,10 @@ export function targetIdExistsInState(state: GameState, rawId: string): boolean 
     if ((state.activeDungeon?.nodes ?? []).some((n) => n.id === place || (n.name ?? '').toLowerCase() === place.toLowerCase())) {
       return true;
     }
+    const aimed = (state.journey?.to ?? state.journey?.aimedToward ?? '').trim();
+    if (aimed && (aimed === place || aimed.toLowerCase() === place.toLowerCase())) return true;
+    const prev = (state.previousLocationSheet?.name ?? state.circling?.prevPlace ?? '').trim();
+    if (prev && (prev === place || prev.toLowerCase() === place.toLowerCase())) return true;
     return false;
   }
   if (id.startsWith('sign:')) {
@@ -1353,11 +1363,12 @@ export function compileRefEnum(
   const engineResult = (opts?.engineResult ?? '').toLowerCase();
   for (const item of state.inventory ?? []) {
     if (item.equipped || !item.name) continue;
-    const display = kitRefDisplay(item.name, state.engineMode === 'dnd');
+    const qty = item.quantity ?? 1;
+    const display = qty > 1 ? `${kitRefDisplay(item.name, state.engineMode === 'dnd')} x${qty}` : kitRefDisplay(item.name, state.engineMode === 'dnd');
     if (engineResult && engineResult.includes(item.name.toLowerCase())) {
       add(`kit:${slugRefId(item.name)}`, display, 'carried', 'the engine result hands it over this turn; carried, not worn');
     } else if (!opts?.hallTalk && (state.engineMode !== 'dnd' || turnUsesKit(item.name, kitTurn))) {
-      add(`kit:${slugRefId(item.name)}`, display, 'carried', 'carried, not worn');
+      add(`kit:${slugRefId(item.name)}`, display, 'carried', qty > 1 ? `carried, not worn; stack ${qty}` : 'carried, not worn');
     }
   }
   const addWindow = (label: string) => {
@@ -2471,6 +2482,14 @@ export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: 
   if (draughtNow > 0 && /\b(?:vial|draught)\b/i.test(text) && /\b(?:was|is|sat) empty\b/i.test(text)) {
     return true;
   }
+  for (const item of state.inventory ?? []) {
+    const name = (item.name ?? '').trim();
+    const qty = item.quantity ?? 1;
+    if (!name || qty < 2) continue;
+    const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp(`\\b(?:only(?:\\s+had)?\\s+one|a single|just one|only one)\\s+${esc}\\b`, 'i').test(text)) return true;
+    if (new RegExp(`\\b${esc}\\b[^.!?]{0,40}\\b(?:only(?:\\s+had)?\\s+one|a single|just one)\\b`, 'i').test(text)) return true;
+  }
   return false;
 }
 
@@ -2480,15 +2499,16 @@ function unspentPointsWaiting(state: GameState): number {
   return Math.max(0, earned - spentStatPoints(state));
 }
 
-function travelEnds(state: GameState): { from: string; here: string; moved: boolean } {
+export function travelEnds(state: GameState): { from: string; here: string; moved: boolean } {
   const here = (state.currentLocation ?? '').trim();
+  const dest = (state.journey?.to ?? state.journey?.aimedToward ?? '').trim();
   const candidates = [
     state.previousLocationSheet?.name,
     state.circling?.prevPlace,
     state.journey?.origin,
     state.journey?.from,
   ].map((n) => (n ?? '').trim()).filter(Boolean);
-  const from = candidates.find((n) => n.toLowerCase() !== here.toLowerCase()) ?? '';
+  const from = candidates.find((n) => n.toLowerCase() !== here.toLowerCase() && (!dest || n.toLowerCase() !== dest.toLowerCase())) ?? '';
   const moved = state.circling?.movedTurn != null && state.circling.movedTurn === state.turn;
   return { from, here, moved };
 }
@@ -2516,6 +2536,18 @@ export function proseReversesTravel(state: GameState, prose: string): boolean {
     if (tail.length > 3 && new RegExp(`\\bleft\\b[^.!?]{0,48}\\b${esc(tail)}\\b`, 'i').test(text)) return true;
   }
   if (moved && from && new RegExp(`\\b(?:arrived at|walked into|entered)\\s+${esc(from)}\\b`, 'i').test(text)) return true;
+  const dest = (state.journey?.to ?? state.journey?.aimedToward ?? (moved ? here : '')).trim();
+  if (dest && dest.toLowerCase() !== (from || '').toLowerCase() && departs(dest)) return true;
+  if (dest) {
+    const tail = dest.split(/\s+/).pop() ?? '';
+    if (
+      tail.length > 3
+      && new RegExp(`\\bset out from\\b[^.!?]{0,48}\\b${esc(tail)}\\b`, 'i').test(text)
+      && new RegExp(`\\btoward(?:\\s+the)?\\s+${esc(tail)}\\b`, 'i').test(text)
+    ) {
+      return true;
+    }
+  }
   return false;
 }
 
@@ -2578,7 +2610,7 @@ export function inventedPersonName(state: GameState, prose: string): string {
   return '';
 }
 
-export { isInternalMemoryNote };
+export { isInternalMemoryNote, stripGeneratorTags };
 
 /** Replace an ungrounded full name with a role already implied by the name, never a new person. */
 export function groundedRoleForName(name: string): string {

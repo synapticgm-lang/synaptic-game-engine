@@ -205,7 +205,9 @@ function raiseText(r: AbilityRaise): string {
 export function settleStatPoints(state: GameState, input: string): StatSettle {
   const none: StatSettle = { state, receipts: [], settled: false };
   const waiting = unspentStatPoints(state);
-  if (state.engineMode !== 'litrpg' || waiting <= 0 || state.activeEncounter || state.roundCombat) return none;
+  if (state.engineMode !== 'litrpg' || waiting <= 0) return none;
+  // An explicit spend still lands when a leftover encounter flag is set; a fight line does not spend.
+  if ((state.activeEncounter || state.roundCombat) && !statSpendFromInput(state, input)) return none;
   if (hidesPart(state.systemHousing, 'level')) {
     const spent = spendStatPoints(state, systemStatPick(state, waiting));
     return spent ? { state: spent.state, receipts: [], settled: false } : none;
