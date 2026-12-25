@@ -93,7 +93,7 @@ import { engineAllowsCombat } from './beatContract';
 import { initEncounterTerminal } from './encounterTerminalFsm';
 import { buildHereSpot, isOutOfTalkingRange, TALKING_RANGE_FT, withinPlaceSpot } from './hereSpot';
 import { presentNpcRecords } from './npcRecords';
-import { applyPresenceFacts, emptyPresenceFacts, seat, withMemoryPresentFlag } from './presentAuthority';
+import { applyPresenceFacts, emptyPresenceFacts, exitNpc, seat, withMemoryPresentFlag } from './presentAuthority';
 import { UNDERWAY_HERE, underwayHereLabel } from './locationName';
 import { createHashRng, hashUnit, keyedRng } from './seededRng';
 import { nameWords, pickPersonName } from './personNames';
@@ -1472,16 +1472,21 @@ export function roadMeetingOnBeat(state: Pick<GameState, 'journey' | 'turn'>): {
   return { label: `${ENCOUNTER_LABEL[e.kind]}${meetingCount(e)}`, count: Math.max(1, e.count ?? 1) };
 }
 /** Road-meeting event row (name else label). The row is the meeting class, never a person present. */
-export function roadMeetingRef(state: Pick<GameState, 'journey' | 'turn' | 'sceneFacts' | 'currentLocation'>): { display: string; note: string } | null {
+export function roadMeetingRef(state: Pick<GameState, 'journey' | 'turn' | 'sceneFacts' | 'currentLocation' | 'npcMemories' | 'log'>): { display: string; note: string } | null {
   const e = meetingOnBeat(state);
   if (!e || !SPEAKING_KINDS.has(e.kind)) return null;
   // T10RC1 — out-of-range road names are not speaker/actor refs (same isOutOfTalkingRange gate).
-  const display = e.name ?? ENCOUNTER_LABEL[e.kind];
+  const introduced = !!e.name && roadLeaderIntroduced(state, e.name);
+  const closed = roadMeetingOver(e);
+  // A victory beat must not hand the writer an unintroduced generated leader name.
+  const hideName = closed && !!e.name && !introduced;
+  const display = hideName ? ENCOUNTER_LABEL[e.kind] : (e.name ?? ENCOUNTER_LABEL[e.kind]);
   if (isOutOfTalkingRange(state as GameState, display)) return null;
   const idea = encounterOpenerIdea(e);
   // OP-1: the picked idea is the backing for what this person says (its gist), never a line to quote.
   const gist = idea ? `; opens with: ${idea.situation}, ${idea.intent}` : '';
-  return { display, note: `${meetingWho(e)}; met on the road, not someone already here${gist}` };
+  const who = hideName ? `${ENCOUNTER_LABEL[e.kind]}${meetingCount(e)}` : meetingWho(e);
+  return { display, note: `${who}; met on the road, not someone already here${gist}` };
 }
 /** Receipt fragment for this stretch (chrome + ENGINE RESULT; the writer names who or what). */
 function encounterNote(j: TravelJourney): string {
@@ -1595,6 +1600,29 @@ export function roadFoeForEngine(state: GameState, raw: string): ActiveEncounter
 export function isRoadFoe(state: Pick<GameState, 'journey'>, foe: ActiveEncounter | null | undefined): boolean {
   return !!foe && !!state.journey?.encounter && ROAD_FOE_SOURCES.has(foe.source ?? '');
 }
+/** True when the player already heard this road leader's generated name. */
+export function roadLeaderIntroduced(state: Pick<GameState, 'npcMemories' | 'log'>, name: string): boolean {
+  const want = (name ?? '').trim();
+  if (!want) return false;
+  const mem = (state.npcMemories ?? []).find((m) => (m.npcName ?? '').trim().toLowerCase() === want.toLowerCase());
+  if (mem?.introSpoken || (mem?.said ?? []).length) return true;
+  const esc = want.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return (state.log ?? []).some((row) => row.role === 'gm' && new RegExp(`\\b${esc}\\b`, 'i').test(row.content ?? ''));
+}
+
+/** After a road victory the generated leader is gone, even when the fight was logged as the thugs. */
+export function markRoadLeaderDefeated(state: GameState, enc: RoadEncounter | null | undefined): GameState {
+  const leader = (enc?.name ?? '').trim();
+  if (!leader) return state;
+  const beaten = [...(state.defeatedFoes ?? [])];
+  if (!beaten.some((n) => n.toLowerCase() === leader.toLowerCase())) beaten.push(leader);
+  const label = enc ? ENCOUNTER_LABEL[enc.kind] : '';
+  if (label && !beaten.some((n) => n.toLowerCase() === label.toLowerCase())) beaten.push(label);
+  let next = exitNpc({ ...state, defeatedFoes: beaten }, leader, 'defeated');
+  if (label) next = exitNpc(next, label, 'defeated');
+  return { ...next, defeatedFoes: beaten };
+}
+
 export function settleRoadMeeting(
   state: GameState,
   outcome: 'victory' | 'escape' | 'parleyResolved' | 'defeat' | 'capture'
@@ -1610,7 +1638,8 @@ export function settleRoadMeeting(
         : { ...enc, lost: true, closedTurn: state.turn };
   const memory = CAMP_MEMORY[outcome];
   const kept = enc.camp && memory ? recordCampOutcome(state, enc.camp.placeId, memory) : state;
-  return { ...kept, journey: { ...j, encounter: next } };
+  const closed = { ...kept, journey: { ...j, encounter: next } };
+  return outcome === 'victory' ? markRoadLeaderDefeated(closed, enc) : closed;
 }
 /** D-93a — the meeting's Talk failed outside round combat: the meeting stays open with Talk spent. */
 export function refuseRoadTalk(state: GameState): GameState {
@@ -2352,7 +2381,8 @@ function withQuietRoadCast(commit: TravelCommit): TravelCommit {
     && enc.kind !== 'lair'
     && enc.kind !== 'wildlife'
     && enc.kind !== 'monster'
-    && (enc.engaged || (!enc.escaped && !enc.lost && enc.closedTurn == null));
+    && !roadMeetingOver(enc)
+    && enc.closedTurn == null;
   const meetingName =
     speakableLive
     && !(typeof enc!.distanceFt === 'number' && enc!.distanceFt > TALKING_RANGE_FT)

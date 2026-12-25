@@ -377,6 +377,8 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     const name = plainSecondPersonRoleName(rawName);
     // T10Q5R — never chip a missing / empty-room / placeholder seat (Nobody, blank name).
     if (!name || isEmptyRoomPersonSlot(name) || isBlockedPersonChipName(name)) continue;
+    const pc = (state.character?.name ?? '').trim();
+    if (pc && name.toLowerCase() === pc.toLowerCase()) continue;
     const personKey = canonical.npcId || `npc:${name}`;
     // A bare record id (`town-hobb-barrow`) reads as `place:` in storyChipTargetsAreReal; the target is typed npc:.
     const entityId = personKey.startsWith('npc:') ? personKey : `npc:${name}`;

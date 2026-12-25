@@ -175,6 +175,8 @@ export function presentNpcRecords(state: GameState): NpcMemory[] {
     ].map((n) => (n ?? '').trim().toLowerCase()).filter(Boolean);
     const who = (m.npcName ?? '').trim().toLowerCase();
     if (who && defeated.some((n) => n === who || n.includes(who) || who.includes(n))) return;
+    const pc = (state.character?.name ?? '').trim().toLowerCase();
+    if (pc && who === pc) return;
     seen.add(m.npcId);
     out.push(m);
   };
@@ -248,7 +250,8 @@ export function presentNpcRecords(state: GameState): NpcMemory[] {
       push(hit ? { ...hit, location: state.currentLocation } : { npcId: id, npcName: name, disposition: 'neutral', facts: [], lastSeenTurn: state.turn ?? 0, location: state.currentLocation });
     }
   }
-  return out.filter((m) => !m.shouldExit && !isOutOfTalkingRange(state, m.npcName) && !isBlockedPersonChipName(m.npcName));
+  const pc = (state.character?.name ?? '').trim().toLowerCase();
+  return out.filter((m) => !m.shouldExit && !isOutOfTalkingRange(state, m.npcName) && !isBlockedPersonChipName(m.npcName) && (!pc || (m.npcName ?? '').trim().toLowerCase() !== pc));
 }
 export function npcNamesAt(state: GameState, place: string): string[] {
   const at = (place ?? '').trim();

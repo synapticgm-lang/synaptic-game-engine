@@ -2041,7 +2041,9 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
           ? typedAction
           : statSpendFromInput(liveCurrent, sanitizedInput)
             ? sanitizedInput
-            : '';
+            : statSpendFromInput(liveCurrent, contentSanitized)
+              ? contentSanitized
+              : '';
         if (spendLine) {
           const spent = settleStatPoints(liveCurrent, spendLine);
           if (spent.settled) {
@@ -3105,6 +3107,10 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         if (deathPage && !/\bYou are dead\./i.test(cleanText)) {
           cleanText = deathPage;
         }
+      }
+      if (!storyHasBody(cleanText) && storyHasBody(result.text)) {
+        const kept = sealPostWriterProse(liveCurrent, result.text, sanitizedInput).prose;
+        if (storyHasBody(kept)) cleanText = kept;
       }
       if (!storyHasBody(cleanText) && !useMud && !authoredBook) {
         // Brief 06 — writer miss shows honest Try again; no canned last-resort / sealed stitch.

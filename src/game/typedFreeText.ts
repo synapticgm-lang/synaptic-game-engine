@@ -38,6 +38,7 @@ import { clauseNamesHeirloom, transferHeirloom } from './heirlooms';
 import { engageAddressedInHereSpot } from './hereSpot';
 import { isLedgerReadAction, resolveItemIdFromState } from './completedEventPacket';
 import { ledgerChangeFact, ledgerReadChanges, ledgerSheetLine } from './litrpgSystemWindow';
+import { settleStatPoints, statSpendFromInput } from './rules/abilityPoints';
 import { buildClauseWriterFact } from './writerCueLines';
 import { searchFoundOf } from './factSheet';
 import { proseSaysEmpty } from './chipRules';
@@ -553,7 +554,12 @@ export function resolveTypedFreeText(state: GameState, input: string): TypedFree
   // Free text is never rejected; the readout is code-owned (systemWindow) and reaches the writer only
   // on the packet's chrome line (ledgerChanges). ENGINE RESULT carries none of it: a repair handed the
   // readout as its engine fact pasted the receipt into prose.
-  if (isLedgerReadAction(raw) && ledgerSheetLine(live)) {
+  // Pass 16 — a compound panel line that spends a waiting point must settle before a read-only readout.
+  if (statSpendFromInput(live, raw)) {
+    const spent = settleStatPoints(live, raw);
+    if (spent.settled) live = spent.state;
+  }
+  if (isLedgerReadAction(raw) && ledgerSheetLine(live) && !statSpendFromInput(live, raw)) {
     const changes = ledgerReadChanges(live);
     const fact = ledgerChangeFact(changes);
     const one: StepResolution = {

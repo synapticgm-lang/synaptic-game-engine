@@ -275,6 +275,8 @@ export interface CompletedEventPacket {
   openingRiteRefusePersist?: string;
   /** 11b — mode-safe spoken identity (no Pactborn on tabletop). */
   engineMode?: string;
+  /** Locked clock slot so dawn/night/morning cannot drift in the prose. */
+  timeOfDay?: string;
   /** 14a — this-turn ledger ids for token prose. Single source with compileRefEnum. */
   refEnum?: LedgerRef[];
   /** 14a — bound uses after a successful JSON beat (harvest prefers these). */
@@ -313,9 +315,14 @@ export interface CompletedEventPacket {
 // T10V — "Ping the System for bearings" is a ledger read (System answers with its plate), not an empty room act.
 const LEDGER_READ_ACTION =
   /\bpanel\b|\bcheck status\b|\bping(?:\s+the)?\s+system\b|\bsystem\b[\s\S]{0,48}\bbearings\b|^(?:read the device|look inward|ask the world|check your level|reach into the pocket|ping the system(?:\s+for\s+bearings)?)$/i;
+/** A panel read that also spends a waiting point is a spend, not a read-only readout. */
+const LEDGER_SPEND_ACTION =
+  /\b(?:put|spend|assign|allocate|raise|add|invest|boost)\b[\s\S]{0,80}\b(?:constitution|strength|dexterity|intelligence|wisdom|charisma|con|str|dex|int|wis|cha)\b/i;
 /** The one test for "the player read the ledger": the packet and the System window both ask it. */
 export function isLedgerReadAction(action: string): boolean {
-  return LEDGER_READ_ACTION.test((action ?? '').trim());
+  const text = (action ?? '').trim();
+  if (LEDGER_SPEND_ACTION.test(text)) return false;
+  return LEDGER_READ_ACTION.test(text);
 }
 /** The floating panel is a ledger, not a prop, once the player is reading it. */
 function stateWithoutSystemWindowProp(state: GameState): GameState {
@@ -1765,6 +1772,7 @@ export function buildCompletedEventPacket(
     justKilled,
     combatLive: !!enc && !justKilled,
     mood: state.sceneFacts?.tension && state.sceneFacts.tension !== 'unknown' ? state.sceneFacts.tension : undefined,
+    timeOfDay: state.sceneFacts?.timeOfDay && state.sceneFacts.timeOfDay !== 'unknown' ? state.sceneFacts.timeOfDay : undefined,
     phase: justKilled ? 'cleared' : enc?.phase ? enc.phase : state.sceneFacts?.pendingEncounter ? 'pending' : 'idle',
     allowlist,
     refEnum,
@@ -2228,6 +2236,9 @@ export function formatWriterFacingEvent(
     lines.push(`OPENING RITE REFUSAL: ${packet.openingRiteRefusePersist}`);
   }
   if (packet.mood) lines.push(`Mood: ${packet.mood}.`);
+  if (packet.timeOfDay && packet.timeOfDay !== 'unknown') {
+    lines.push(`TIME: it is ${packet.timeOfDay}. Do not write dawn as fading day, night as low sun, or morning as late day.`);
+  }
   if (opts?.stricter) {
     lines.push('STRICT: Use only the nouns listed. Outcome is immutable.');
   }
@@ -2375,7 +2386,9 @@ function inventoryNames(state: GameState): string {
 export function ungroundedCraftConstraint(state: GameState, playerAction: string): string {
   const act = (playerAction ?? '').trim();
   if (!act || act === '(opening)') return '';
-  const craft = CRAFT_CLAIM.test(act) || (CRAFT_OFFER.test(act) && CRAFT_ITEM.test(act));
+  // An offer to repair someone else's blade is not a claim that Jax forged or holds that blade.
+  const repairOffer = /\b(?:repair|mend|fix|sharpen)\b/i.test(act) && !CRAFT_CLAIM.test(act);
+  const craft = CRAFT_CLAIM.test(act) || (!repairOffer && CRAFT_OFFER.test(act) && CRAFT_ITEM.test(act));
   if (!craft) return '';
   const held = inventoryNames(state);
   const missingItem = [...act.toLowerCase().matchAll(/\b(knife|blade|horseshoe|hammer|iron)\b/g)]
@@ -2407,7 +2420,7 @@ export function prosePraisesUngroundedCraft(state: GameState, prose: string): bo
   if (roomHasForgeTool(state)) return false;
   const held = inventoryNames(state);
   if (/\b(?:knife|blade|hammer|forged|horseshoe)\b/i.test(held)) return false;
-  return /\b(?:forged piece|work you showed|temper(?:'s|’s) uneven|your joins hold)\b/i.test(prose ?? '');
+  return /\b(?:forged piece|work you showed|temper(?:'s|’s) uneven|your joins hold|steady hands|treat(?:s|ed)? hot metal)\b/i.test(prose ?? '');
 }
 
 const CROWD_ACT = /\b(?:villagers|crowd|arguing|mediate)\b/i;
@@ -2478,7 +2491,7 @@ export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: 
     return true;
   }
   const waiting = unspentPointsWaiting(state);
-  if (waiting > 0 && /\b(?:no new points waited|no (?:stat )?points? (?:were |was )?waiting|nothing waited there|no unspent stat points?|no (?:unspent )?stat points? to assign|panel showed no unspent)\b/i.test(text)) {
+  if (waiting > 0 && /\b(?:no new points waited|no (?:stat )?points? (?:were |was )?waiting|nothing waited there|no unspent stat points?|no (?:unspent )?stat points? to assign|panel showed no unspent|free points dropped to zero|points dropped to zero|no free points(?: left)?)\b/i.test(text)) {
     return true;
   }
   const holdsDraught = (state.inventory ?? []).some((item) => /draught|vial|potion/i.test(item.name ?? '') && (item.quantity ?? 1) > 0);
@@ -2533,6 +2546,7 @@ export function proseReversesTravel(state: GameState, prose: string): boolean {
   if (/\bset out from\s+(?:the\s+)?([^,.]{2,60}?),\s*aiming for\s+(?:the\s+)?\1\b/i.test(text)) return true;
   if (new RegExp(`\\b(?:set out from|aiming for)\\s+(?:the\\s+)?${esc(here)}\\b`, 'i').test(text) && (!from || moved)) return true;
   if (departs(here)) return true;
+  if (here && new RegExp(`\\bleft\\b[^.!?]{0,48}\\b${esc(here)}\\b[^.!?]{0,24}\\bbehind\\b`, 'i').test(text)) return true;
   if (!moved && departs(from)) return true;
   if (!moved && from) {
     const tail = from.split(/\s+/).pop() ?? '';
@@ -2580,11 +2594,12 @@ export function inventedPersonName(state: GameState, prose: string): string {
     state.sceneFacts?.lastKill?.name,
     ...(state.places ?? []).map((p) => p.name),
     ...(state.inventory ?? []).map((i) => i.name),
-    ...(state.npcMemories ?? []).map((m) => m.npcName),
+    ...(state.npcMemories ?? []).filter((m) => !m.shouldExit).map((m) => m.npcName),
     ...(state.companions ?? []).map((c) => c.name),
-    ...(state.defeatedFoes ?? []),
     ...compileNounAllowlist(state),
-  ].filter((n): n is string => !!n).map((n) => n.toLowerCase());
+  ].filter((n): n is string => !!n)
+    .filter((n) => !(state.defeatedFoes ?? []).some((foe) => foe.trim().toLowerCase() === n.toLowerCase()))
+    .map((n) => n.toLowerCase());
   const known = knownPlaceOrItemNames(state).map((n) => n.toLowerCase());
   const text = prose ?? '';
   const re = /\b[A-Z][a-z]+\s+[A-Z][a-z]+\b/g;
@@ -2631,12 +2646,16 @@ export function scrubInventedPersonNames(state: GameState, prose: string): strin
     const role = groundedRoleForName(invented);
     const esc = invented.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     next = next.replace(new RegExp(`\\b${esc}\\b`, 'g'), (match, offset: number, whole: string) => {
+      const after = whole.slice(offset + match.length);
       const before = whole.slice(0, offset).replace(/\s+$/g, '');
       const start = !before || /[.!?]["”']?$/.test(before);
+      // Never leave "The stranger, Alden Hollin" or "The stranger, the heavy stone doors".
+      if (/^\s*,\s*(?:(?:the|a|an)\b|[A-Z][a-z]+\s+[A-Z][a-z]+\b)/.test(after)) return '';
       return start ? role.charAt(0).toUpperCase() + role.slice(1) : role;
     });
+    next = next.replace(/,\s*,/g, ',').replace(/^\s*,\s*/, '');
   }
-  return next.replace(/\bthe\s+the\b/gi, 'the');
+  return next.replace(/\bthe\s+the\b/gi, 'the').replace(/\s+,/g, ',').replace(/\s{2,}/g, ' ').trim();
 }
 
 /** Prose that invents a crowd, shouting, or two arguing voices on an empty scene. */

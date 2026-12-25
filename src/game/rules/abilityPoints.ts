@@ -223,12 +223,14 @@ export function settleStatPoints(state: GameState, input: string): StatSettle {
   const spent = spendStatPoints(state, pick === 'system' ? systemStatPick(state, waiting) : pick);
   if (!spent) return none;
   const hp = spent.maxHpAfter !== spent.maxHpBefore ? ` HP max ${spent.maxHpBefore} → ${spent.maxHpAfter}.` : '';
-  const left = spent.left ? ` ${spent.left} point${spent.left > 1 ? 's' : ''} left.` : '';
+  const left = spent.left
+    ? ` ${spent.left} unspent stat point${spent.left === 1 ? '' : 's'} remain${spent.left === 1 ? 's' : ''}.`
+    : ' 0 unspent stat points remain.';
   const how = pick === 'system' ? 'The System spent' : 'Spent';
   return {
     state: spent.state,
     receipts: [`Stats: ${how} free stat points — ${raiseText(spent.raise)}.${hp}${left}`],
-    fact: `The player put free stat points into ${raiseText(spent.raise)}.${hp}`,
+    fact: `The player put free stat points into ${raiseText(spent.raise)}.${hp}${left}`,
     settled: true,
   };
 }

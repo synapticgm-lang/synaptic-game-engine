@@ -142,6 +142,8 @@ export function peopleHere(state: GameState): string[] {
       return;
     }
     if (isDefeatedFoeName(state, name)) return;
+    const pc = (state.character?.name ?? '').trim();
+    if (pc && name.toLowerCase() === pc.toLowerCase()) return;
     const key = personKey(name);
     if (!key) return;
     for (const [k, prev] of out) {

@@ -249,6 +249,8 @@ export function closedUniverseFallbackChips(
   });
   for (const r of people.filter((row) => !isBlockedPersonChipName(row.npcName)).slice(0, 2)) {
     const p = r.npcName;
+    const pc = (state.character?.name ?? '').trim();
+    if (pc && p.trim().toLowerCase() === pc.toLowerCase()) continue;
     const entityId = (r.npcId || p).trim().replace(/^npc:/, '');
     const talk = /sergeant|guard|warden|fence|contact|handler|merchant|vendor/i.test(p);
     const label = talk ? `Talk to ${p}` : `Ask ${p} what they want`;

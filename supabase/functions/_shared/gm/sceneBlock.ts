@@ -29,6 +29,8 @@ function people(state: GameState): Array<{ id: string; name: string }> {
     const k = name.toLowerCase();
     if (!name || seen.has(k)) return;
     if (fallen.some((n) => n === k || n.includes(k) || k.includes(n))) return;
+    const pc = (state.character?.name ?? '').trim().toLowerCase();
+    if (pc && k === pc) return;
     seen.add(k);
     out.push({ id, name });
   };
