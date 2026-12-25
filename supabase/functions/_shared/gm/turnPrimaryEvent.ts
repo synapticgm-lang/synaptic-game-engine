@@ -473,10 +473,10 @@ function askedSubject(action: string): string {
   const asked = text.match(/\bask(?:s|ed)?\b[\s\S]*$/i)?.[0] ?? '';
   const pointed = text.match(/\bpoint me (?:at|to)\s+(.+)$/i)?.[1] ?? '';
   const question = text.match(/\b(?:whether|where|what|who|why|how)\b[\s\S]*$/i)?.[0] ?? '';
-  let subject = (about || asked || pointed || question).replace(/[?.!]+$/g, '').trim();
+  let subject = (about || asked || pointed || question).replace(/[?.!]+/g, ' ').replace(/\s+/g, ' ').trim();
   subject = subject
     .replace(/^(?:ask(?:s|ed)?|about|regarding)\s+/i, '')
-    .replace(/^[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){0,3}\s+/u, '')
+    .replace(/^(?!(?:What|Where|Who|Why|How|Whether|Which)\b)[A-Z][\w'’-]+(?:\s+(?!(?:What|Where|Who|Why|How|Whether|Which)\b)[A-Z][\w'’-]+){0,3}\s+/u, '')
     .replace(/^(?:about|regarding)\s+/i, '')
     .trim();
   if (!subject || /^i\s+/i.test(subject) || /^[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){0,3}$/u.test(subject)) {
@@ -571,7 +571,7 @@ function settleConversationAnswers(
     respondent: addressee,
     kind: 'does_not_know',
     subject,
-    fact: `${addressee} does not know ${subject}.`,
+    fact: `${addressee} does not know.`,
   }];
 }
 
@@ -1209,12 +1209,20 @@ function namedTravelDestination(state: GameState, raw: string): string {
   return want;
 }
 
+function attributedReplyOnPage(text: string, who: string): boolean {
+  const name = who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = text.match(new RegExp(`${name}[^.!?]{0,48}\\b(?:said|answered|replied)\\b[,:]?\\s*["“]([^"”]+)["”]`, 'i'));
+  const words = (match?.[1] ?? '').trim();
+  return words.length >= 4 && !/\?\s*$/.test(words);
+}
+
 function slotAlreadyOnPage(text: string, slot: string, record: SettledTurnRecord): boolean {
   if (text.includes(slot) || text.includes(slot.replace(/\.$/, ''))) return true;
   const quoted = slot.match(/"([^"]+)"/)?.[1];
   if (quoted && text.includes(quoted)) return true;
   const who = (record.speech?.addressee ?? '').trim();
   const actor = (record.actor ?? '').trim();
+  if (who && (record.speech?.answers ?? []).some((row) => row.fact === slot) && attributedReplyOnPage(text, who)) return true;
   if (who && (slot === `${who} heard ${actor}.` || slot === `${actor} spoke to ${who}.`)) {
     const named = text.toLowerCase().includes(who.toLowerCase());
     const spoken = new RegExp(`${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^.!?]{0,80}\\b(?:said|asked|answered)\\b|["“][^"”]{2,}["”]`, 'i').test(text);

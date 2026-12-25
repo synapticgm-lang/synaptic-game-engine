@@ -1126,8 +1126,10 @@ function tidyWriterPage(state: GameState, prose: string): string {
 }
 
 function npcRepeatsPlayerQuestion(check: DraftCheck, sentence: string): boolean {
-  const asked = (check.playerInput ?? '').replace(/^(?:talk to|speak to|ask)\s+/i, '');
-  const name = shortAddressee(check, check.playerInput ?? '');
+  const input = (check.playerInput ?? '').replace(/\s+/g, ' ').trim();
+  if (!/^(?:talk to|speak to|ask)\b/i.test(input) && !/\?/.test(input)) return false;
+  const asked = input.replace(/^(?:talk to|speak to|ask)\s+/i, '');
+  const name = shortAddressee(check, input);
   const question = asked.replace(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*`, 'i'), '').replace(/[?.!]+$/g, '').trim();
   if (question.length < 8) return false;
   return (sentence ?? '').toLowerCase().includes(question.toLowerCase());
