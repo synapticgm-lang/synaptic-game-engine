@@ -13,6 +13,7 @@ import { commitAutoFightLedger } from './combatAuthority';
 import { arrivePendingEncounter, initEncounterTerminal, tickEncounterTerminal } from './encounterTerminalFsm';
 import { profileForEncounter } from './lootTableRegistry';
 import { gainLootMoney, lootMoneyFound, lootMoneyText } from './rules/coins';
+import { stackUnequippedDuplicates } from './inventory';
 import { encounterKind, milestoneXp, payCompanionsFightXp, paySummonsFightXp, takesPartyShare } from './xpRules';
 import { milestoneAreaOpts } from './placeAuthority';
 import { applyCharacterXpGain } from './characterXp';
@@ -571,7 +572,7 @@ export function resolveEngineFight(state: GameState, playerInput: string): Engin
           : Math.max(0, (working.character.mp ?? 0) - 1),
       sp: Math.max(0, (next.character.sp ?? 0) - Math.max(2, (result.rounds || 1) * 2)),
     },
-    inventory: [...(next.inventory ?? []), ...result.loot],
+    inventory: stackUnequippedDuplicates([...(next.inventory ?? []), ...result.loot]),
     lootPity: result.lootPity
       ? { byTier: { ...(next.lootPity?.byTier ?? {}), [result.lootPity.tier]: result.lootPity.next } }
       : next.lootPity,

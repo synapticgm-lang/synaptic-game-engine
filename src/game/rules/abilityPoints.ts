@@ -212,23 +212,27 @@ export function settleStatPoints(state: GameState, input: string): StatSettle {
   const none: StatSettle = { state, receipts: [], settled: false };
   const waiting = unspentStatPoints(state);
   if (state.engineMode !== 'litrpg' || waiting <= 0) return none;
+  // Arc, spine, and the post-spine pass all see the same typed line. Spend it once.
+  if (state.statSpendTurn === state.turn) return none;
   // An explicit spend still lands when a leftover encounter flag is set; a fight line does not spend.
   if ((state.activeEncounter || state.roundCombat) && !statSpendFromInput(state, input)) return none;
-  if (hidesPart(state.systemHousing, 'level')) {
-    const spent = spendStatPoints(state, systemStatPick(state, waiting));
-    return spent ? { state: spent.state, receipts: [], settled: false } : none;
-  }
   const pick = statSpendFromInput(state, input);
+  // A housing that hides the level still spends a named ability. Silent class-priority spend is only for a line that names none.
+  if (hidesPart(state.systemHousing, 'level') && !pick) {
+    const spent = spendStatPoints(state, systemStatPick(state, waiting));
+    return spent ? { state: { ...spent.state, statSpendTurn: state.turn }, receipts: [], settled: false } : none;
+  }
   if (!pick) return none;
   const spent = spendStatPoints(state, pick === 'system' ? systemStatPick(state, waiting) : pick);
   if (!spent) return none;
+  const leftCount = unspentStatPoints(spent.state);
   const hp = spent.maxHpAfter !== spent.maxHpBefore ? ` HP max ${spent.maxHpBefore} → ${spent.maxHpAfter}.` : '';
-  const left = spent.left
-    ? ` ${spent.left} unspent stat point${spent.left === 1 ? '' : 's'} remain${spent.left === 1 ? 's' : ''}.`
+  const left = leftCount
+    ? ` ${leftCount} unspent stat point${leftCount === 1 ? '' : 's'} remain${leftCount === 1 ? 's' : ''}.`
     : ' 0 unspent stat points remain.';
   const how = pick === 'system' ? 'The System spent' : 'Spent';
   return {
-    state: spent.state,
+    state: { ...spent.state, statSpendTurn: state.turn },
     receipts: [`Stats: ${how} free stat points — ${raiseText(spent.raise)}.${hp}${left}`],
     fact: `The player put free stat points into ${raiseText(spent.raise)}.${hp}${left}`,
     settled: true,

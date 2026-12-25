@@ -962,7 +962,7 @@ export async function runWriterTurnWithFightRetry(opts: {
     if (kept) return { ...done, prose: kept, remaining: writerDraftProblems(kept, opts.check), draftRetry: 'retried', fightDraft };
     const sealedMiss = sealedHardTruthPage(done.prose, opts.check);
     if (sealedMiss) return { ...done, prose: sealedMiss, remaining: writerDraftProblems(sealedMiss, opts.check), draftRetry: 'retried', fightDraft };
-    const keptMiss = keepRepairedPage(opts.check, done.prose);
+    const keptMiss = keepRepairedPage(opts.check, done.prose) || keepRepairedPage(opts.check, opts.firstRaw);
     return { ...done, prose: keptMiss, remaining: writerDraftProblems(keptMiss, opts.check), draftRetry: 'retried', fightDraft };
   }
   // The fact gate owns the page. A hard miss keeps the writer draft; the engine page
@@ -998,7 +998,10 @@ export async function runWriterTurnWithFightRetry(opts: {
       fightDraft,
     };
   }
-  const fallback = keepRepairedPage(opts.check, done.prose) || keepRepairedPage(opts.check, opts.firstRaw);
+  const fallback = keepRepairedPage(opts.check, done.prose)
+    || keepRepairedPage(opts.check, opts.firstRaw)
+    || (usableHttpDraft(done.prose) ? scrubInventedPersonNames(opts.check.state, done.prose) : '')
+    || (usableHttpDraft(opts.firstRaw) ? scrubInventedPersonNames(opts.check.state, opts.firstRaw) : '');
   return { ...done, prose: fallback, remaining: writerDraftProblems(fallback, opts.check), draftRetry: 'retried', fightDraft };
 }
 /**
@@ -1212,32 +1215,43 @@ function keepRepairedPage(check: DraftCheck, prose: string): string {
   return '';
 }
 
+function hardTruthSentence(check: DraftCheck, sentence: string): boolean {
+  if (npcSpeaksPlayerLine(check.playerInput, sentence)) return true;
+  if (rawMannerFragment(sentence) || timeOfDayContradicted(check.state, sentence)) return true;
+  if (proseReversesTravel(check.state, sentence)) return true;
+  if (prosePraisesUngroundedCraft(check.state, sentence)) return true;
+  if (proseInventsUngroundedCraft(check.state, check.playerInput, sentence)) return true;
+  if (defeatedFoeActsLiving(check.state, sentence)) return true;
+  if (proseBreaksMechanicalTruth(check.priorState, check.state, sentence)) return true;
+  if (fleeTurnContradicted(check, sentence)) return true;
+  if (failedSocialAgrees(check, sentence)) return true;
+  if (npcAddressesSelf(check.state, sentence, check.playerInput)) return true;
+  if (metaGameLeak(sentence) || isInternalMemoryNote(sentence)) return true;
+  if (playerQuestionOutsideQuotes(check.playerInput, sentence)) return true;
+  return false;
+}
+
+function padKeptPage(check: DraftCheck, prose: string): string {
+  const here = (check.state.currentLocation ?? 'The place').trim() || 'The place';
+  const base = (prose ?? '').replace(/\s+/g, ' ').trim();
+  const padded = `${base} ${here} held the rest of the moment.`.replace(/\s+/g, ' ').trim();
+  return usableHttpDraft(padded) ? padded : '';
+}
+
 function keepUsableHttpDraft(check: DraftCheck, prose: string): string {
-  if (!usableHttpDraft(prose)) return '';
-  let next = stripDanglingSaid(scrubInventedPersonNames(check.state, (prose ?? '').replace(/\s+/g, ' ').trim()));
-  next = splitProseSentences(next).filter((sentence) => {
-    if (npcSpeaksPlayerLine(check.playerInput, sentence)) return false;
-    if (rawMannerFragment(sentence) || timeOfDayContradicted(check.state, sentence)) return false;
-    if (proseReversesTravel(check.state, sentence)) return false;
-    if (prosePraisesUngroundedCraft(check.state, sentence)) return false;
-    if (proseInventsUngroundedCraft(check.state, check.playerInput, sentence)) return false;
-    if (defeatedFoeActsLiving(check.state, sentence)) return false;
-    if (proseBreaksMechanicalTruth(check.priorState, check.state, sentence)) return false;
-    if (fleeTurnContradicted(check, sentence)) return false;
-    if (failedSocialAgrees(check, sentence)) return false;
-    if (npcAddressesSelf(check.state, sentence, check.playerInput)) return false;
-    if (metaGameLeak(sentence) || isInternalMemoryNote(sentence)) return false;
-    if (playerQuestionOutsideQuotes(check.playerInput, sentence)) return false;
-    return true;
-  }).join(' ');
+  const raw = (prose ?? '').replace(/\s+/g, ' ').trim();
+  if (!raw || !/[A-Za-z]/.test(raw)) return '';
+  let next = stripDanglingSaid(scrubInventedPersonNames(check.state, raw));
+  next = splitProseSentences(next).filter((sentence) => !hardTruthSentence(check, sentence)).join(' ');
   next = next.replace(/\s+/g, ' ').trim();
   if (usableHttpDraft(next)) return next;
-  if (next.length >= 12 && /[A-Za-z]/.test(next)) {
-    const here = (check.state.currentLocation ?? 'The place').trim() || 'The place';
-    const padded = `${next} ${here} held the rest of the moment.`.replace(/\s+/g, ' ').trim();
-    return usableHttpDraft(padded) ? padded : '';
+  if (next.length >= 8 && /[A-Za-z]/.test(next)) {
+    const padded = padKeptPage(check, next);
+    if (padded && !splitProseSentences(padded).some((sentence) => hardTruthSentence(check, sentence))) return padded;
   }
-  return '';
+  // A usable HTTP 200 draft stays a page. Never restore a sentence the hard-truth filter dropped.
+  if (!usableHttpDraft(raw) && raw.length < 12) return '';
+  return padKeptPage(check, '');
 }
 
 /** Final seal: a rejected draft is repaired here so the raw violation never reaches the player. */
@@ -1283,11 +1297,11 @@ function sanitizeHardTruthProse(prose: string, check: DraftCheck): string {
   }
   next = stripLocationEcho(state, next).replace(/\s+/g, ' ').trim();
   if (next.length >= 24 && /[A-Za-z]/.test(next)) return next;
-  if (next.length >= 12 && /[A-Za-z]/.test(next)) {
+  if (next.length >= 8 && /[A-Za-z]/.test(next)) {
     const padded = keepUsableHttpDraft(check, next);
     if (padded) return padded;
   }
-  return keepUsableHttpDraft(check, prose);
+  return keepUsableHttpDraft(check, next || prose);
 }
 
 function timeOfDayContradicted(state: GameState, prose: string): boolean {
@@ -1335,11 +1349,9 @@ function seatedSpeaker(state: GameState, named?: string): string {
 function naturalTraitTell(fact: string): string {
   const stripped = stripGeneratorTags(fact).replace(/^manner:\s*/i, '').replace(/\.$/, '').trim();
   if (/^[A-Za-z][A-Za-z\s-]{1,40}$/.test(stripped)) {
-    const trait = stripped.toLowerCase();
-    const article = /^[aeiou]/.test(trait) ? 'an' : 'a';
-    return `${article} ${trait} look`;
+    return 'a pause before answering';
   }
-  return stripped;
+  return stripped.replace(/\b(?:a|an)\s+[a-z][a-z\s-]{1,30}\s+(?:manner|look)\b/gi, 'a pause before answering');
 }
 
 function stripDanglingSaid(prose: string): string {
@@ -1352,6 +1364,7 @@ function stripDanglingSaid(prose: string): string {
 
 function rawMannerFragment(prose: string): boolean {
   return /\b(?:a|an)\s+[a-z][a-z\s-]{1,30}\s+manner\b/i.test(prose ?? '')
+    || /\b(?:a|an)\s+(?:informant|cowardly|nervous|guarded|wary|sly)\s+look\b/i.test(prose ?? '')
     || /\b(?:said|says),\s*(?:softly\s+)?(?:past|with|in)\b/i.test(prose ?? '');
 }
 
@@ -1406,9 +1419,18 @@ function groundedReadTell(check: DraftCheck): string {
     `${target} glanced once at the nearest exit, then back again.`,
     `${target} shifted their weight and did not smile.`,
     `${target} held the pause a beat longer than the room needed.`,
+    `${target} kept their eyes on the nearest face and did not look away.`,
+    `${target} folded both hands and waited for the next word.`,
   ];
-  const pick = Math.abs((check.state.turn ?? 0) + target.length) % variants.length;
-  return variants[pick]!;
+  const recent = (check.state.log ?? [])
+    .filter((entry) => entry.role === 'gm')
+    .slice(-12)
+    .map((entry) => entry.content ?? '')
+    .join(' ');
+  const unused = variants.filter((line) => !recent.includes(line));
+  const pool = unused.length ? unused : variants;
+  const pick = Math.abs((check.state.turn ?? 0) + target.length) % pool.length;
+  return pool[pick]!;
 }
 
 function uiLabelInDialogue(prose: string): boolean {
@@ -1506,13 +1528,19 @@ function quoteEchoesPlayerLine(quote: string, playerInput: string): boolean {
   const core = playerSpokenCore(playerInput);
   if (q.length < 12 || core.length < 12) return false;
   if (core.includes(q) || q.includes(core)) return true;
+  const spoken = foldAsk(playerInput).replace(/[?.!]+$/g, '');
+  if (spoken.length >= 12 && (q.includes(spoken) || spoken.includes(q))) return true;
   const grams = ngrams(core, 5);
   if (grams.some((gram) => gram.length >= 16 && q.includes(gram))) return true;
+  const offerGrams = ngrams(contentWords(spoken || core).join(' '), 3);
+  const quoteGrams = new Set(ngrams(contentWords(q).join(' '), 3));
+  const shared = offerGrams.filter((gram) => quoteGrams.has(gram));
+  // An offer or typed statement repeated by the NPC is an echo, including a line that also asks.
+  if (shared.length >= 2) return true;
   // A real answer may share nouns with a question. Content n-grams catch offers and typed statements.
   const asked = askedRemainder(playerInput);
   if (/\?/.test(playerInput ?? '') || /^(?:where|what|who|why|how)\b/i.test(asked)) return false;
-  const quoteGrams = new Set(ngrams(contentWords(q).join(' '), 3));
-  return ngrams(contentWords(core).join(' '), 3).some((gram) => quoteGrams.has(gram));
+  return shared.length >= 1;
 }
 
 function npcSpeaksPlayerLine(playerInput: string, prose: string): boolean {
@@ -1539,6 +1567,7 @@ function npcAddressesSelf(state: GameState, prose: string, playerInput: string):
     const quote = match[2] ?? '';
     const esc = first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     if (first.length >= 3 && new RegExp(`(?:^|[,!]\\s*)${esc}\\b|,\\s*${esc}\\b|\\b${esc}\\s*[.!?]$`, 'i').test(quote)) return true;
+    if (first.length >= 3 && new RegExp(`\\byou(?:'re|’re| are)\\s+${esc}\\b`, 'i').test(quote)) return true;
   }
   const addressed = (playerInput ?? '').match(/^(?:talk to|speak to|ask|read)\s+(?:the\s+)?(.+)$/i)?.[1]?.trim();
   if (addressed && /\b(?:i will|i'll)\s+tell\s+(?:her|him)\b/i.test(text)) return true;
@@ -1660,7 +1689,9 @@ export async function recoverPostGatePage(opts: {
       engineFact: opts.state.completedEvent?.engineResult ?? opts.playerInput,
       previousGm: '',
     };
-    return keepRepairedPage(check, prose);
+    const kept = keepRepairedPage(check, prose);
+    if (kept) return kept;
+    return keepUsableHttpDraft(check, prose);
   }
   let raw = '';
   try {
@@ -1678,7 +1709,9 @@ export async function recoverPostGatePage(opts: {
     engineFact: opts.state.completedEvent?.engineResult ?? opts.playerInput,
     previousGm: '',
   };
-  if (storySentences(next) >= 2 && (!talk || /["“][^"”]{2,}["”]/.test(next))) return keepRepairedPage(check, next) || keepUsableHttpDraft(check, prose);
+  if (storySentences(next) >= 2 && (!talk || /["“][^"”]{2,}["”]/.test(next))) {
+    return keepRepairedPage(check, next) || keepUsableHttpDraft(check, prose);
+  }
   return keepRepairedPage(check, prose) || keepRepairedPage(check, next) || keepUsableHttpDraft(check, prose);
 }
 /** "thugs" → "thug", "thieves" → "thief", "witches" → "witch": one member of a group held here. */

@@ -526,6 +526,7 @@ import {
 import {
   settleStatPoints,
   statSpendFromInput,
+  unspentStatPoints,
 } from './rules/abilityPoints';
 import {
   formatPreRollLine,
@@ -720,6 +721,9 @@ import {
 import {
   dropInsultGear,
 } from './wornGear';
+import {
+  stackUnequippedDuplicates,
+} from './inventory';
 import {
   registerWriterIntroductions,
 } from './writerIntroductions';
@@ -2057,6 +2061,16 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         const line = spine.receipts[i]!;
         if (line && !pendingArcStatusReceipts.includes(line)) pendingArcStatusReceipts.push(line);
       }
+      {
+        const left = unspentStatPoints(liveCurrent);
+        pendingArcStatusReceipts = pendingArcStatusReceipts.map((line) => {
+          if (!/^Stats:/.test(line) || !/\bunspent stat points? remains?\b/i.test(line)) return line;
+          const clause = left
+            ? `${left} unspent stat point${left === 1 ? '' : 's'} remain${left === 1 ? 's' : ''}.`
+            : '0 unspent stat points remain.';
+          return line.replace(/\b\d+ unspent stat points? remains?\./i, clause);
+        });
+      }
       // 28g — the engine's resolved result for this action is a required fact for the writer and the warden.
       const engineFact = engineResultFact([
         ...(systemsArc?.systemReceipts ?? []),
@@ -2466,7 +2480,10 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
             if (gate.withheld) {
               const kept = (draft ?? '').replace(/\s+/g, ' ').trim();
               const sealedKept = kept.length >= 24 ? sealPostWriterProse(liveCurrent, kept, sanitizedInput).prose : '';
-              const page = sealedKept || pageWhenClauseWithheld(liveCurrent, writerPacket, sanitizedInput);
+              // A usable HTTP 200 draft stays the page when seal or the withheld-clause path would empty it.
+              const page = sealedKept
+                || (kept.length >= 24 ? sealPostWriterProse(liveCurrent, kept, sanitizedInput).prose : '')
+                || pageWhenClauseWithheld(liveCurrent, writerPacket, sanitizedInput);
               result = { ...result, text: page };
               debugLogger.record('WARN', 'Fact gate left no prose', { turn: liveCurrent.turn });
             } else {
@@ -2682,6 +2699,30 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         { id: uid(), turn: liveCurrent.turn + 1, raw: `[Code RNG] ${codeResolutionText}` },
         ...result.rolls.map((r) => ({ id: uid(), turn: liveCurrent.turn + 1, raw: r }))
       ];
+      {
+        const spendLine = statSpendFromInput(liveCurrent, typedAction)
+          ? typedAction
+          : statSpendFromInput(liveCurrent, sanitizedInput)
+            ? sanitizedInput
+            : statSpendFromInput(liveCurrent, contentSanitized)
+              ? contentSanitized
+              : '';
+        if (spendLine) {
+          const spent = settleStatPoints(liveCurrent, spendLine);
+          if (spent.settled) {
+            liveCurrent = spent.state;
+            pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...spent.receipts];
+          }
+        }
+        const left = unspentStatPoints(liveCurrent);
+        pendingArcStatusReceipts = pendingArcStatusReceipts.map((line) => {
+          if (!/^Stats:/.test(line) || !/\bunspent stat points? remains?\b/i.test(line)) return line;
+          const clause = left
+            ? `${left} unspent stat point${left === 1 ? '' : 's'} remain${left === 1 ? 's' : ''}.`
+            : '0 unspent stat points remain.';
+          return line.replace(/\b\d+ unspent stat points? remains?\./i, clause);
+        });
+      }
       const updates = extractUpdates(liveCurrent, result.text);
       if (updates.character) {
         updates.character = {
@@ -3111,6 +3152,10 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       if (!storyHasBody(cleanText) && storyHasBody(result.text)) {
         const kept = sealPostWriterProse(liveCurrent, result.text, sanitizedInput).prose;
         if (storyHasBody(kept)) cleanText = kept;
+        else {
+          const resealed = sealPostWriterProse(liveCurrent, result.text, sanitizedInput).prose;
+          if (storyHasBody(resealed)) cleanText = resealed;
+        }
       }
       if (!storyHasBody(cleanText) && !useMud && !authoredBook) {
         // Brief 06 — writer miss shows honest Try again; no canned last-resort / sealed stitch.
@@ -3154,6 +3199,12 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         ...newLoreCards.filter((c) => !existingLoreIds.has(c.id)),
       ];
       const baseChar = { ...workingState.character, ...(updates.character ?? {}) };
+      // A LitRPG spend settled this turn owns the sheet. Extracted HP lines must not restore the old scores.
+      if (liveCurrent.statSpendTurn === liveCurrent.turn && liveCurrent.character) {
+        baseChar.attributes = liveCurrent.character.attributes;
+        baseChar.statAllocations = liveCurrent.character.statAllocations;
+        baseChar.maxHp = liveCurrent.character.maxHp;
+      }
       if (ledgerRound) {
         baseChar.hp = ledgerRound.playerHpAfter;
       } else if (ledgerFlee && !ledgerFlee.fled) {
@@ -4021,7 +4072,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
           ...(lootVideoEntry ? [lootVideoEntry] : []),
         ],
         rolls: [...liveCurrent.rolls, ...newRolls],
-        inventory: [...inventoryAfterFormChange, ...newInventoryItems],
+        inventory: stackUnequippedDuplicates([...inventoryAfterFormChange, ...newInventoryItems]),
         lorebook: mergedLorebook,
         turn: nextTurn,
         pendingImagePrompt: result.imagePrompt,

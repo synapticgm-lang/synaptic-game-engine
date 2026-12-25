@@ -1098,6 +1098,8 @@ export interface GameState {
   log: LogEntry[];
   rolls: RollRecord[];
   turn: number;
+  /** Turn index when a LitRPG free stat point was last settled. One spend line settles once. */
+  statSpendTurn?: number;
   seed: string;
   pendingImagePrompt?: string[] | null;
   choices?: string[];

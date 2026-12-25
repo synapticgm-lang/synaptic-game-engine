@@ -2417,10 +2417,16 @@ export function proseInventsUngroundedCraft(state: GameState, playerAction: stri
 
 /** NPC praise of a forged piece when Jax holds none and the room has no forge. */
 export function prosePraisesUngroundedCraft(state: GameState, prose: string): boolean {
-  if (roomHasForgeTool(state)) return false;
+  if (state.completedEvent?.itemsAdded) return false;
   const held = inventoryNames(state);
+  const text = prose ?? '';
+  if (/\b(?:seated true|strike is clean)\b/i.test(text)) return true;
+  const metalwork = /\b(?:hinge|blade|nail|horseshoe|steel|forged)\b/i.test(text)
+    && /\b(?:hinge|seated true|strike is clean|forged|horseshoe|clean steel|true steel|nail|clean)\b/i.test(text);
+  if (metalwork) return true;
+  if (roomHasForgeTool(state)) return false;
   if (/\b(?:knife|blade|hammer|forged|horseshoe)\b/i.test(held)) return false;
-  return /\b(?:forged piece|work you showed|temper(?:'s|’s) uneven|your joins hold|steady hands|treat(?:s|ed)? hot metal)\b/i.test(prose ?? '');
+  return /\b(?:forged piece|work you showed|temper(?:'s|’s) uneven|your joins hold|steady hands|treat(?:s|ed)? hot metal)\b/i.test(text);
 }
 
 const CROWD_ACT = /\b(?:villagers|crowd|arguing|mediate)\b/i;
@@ -2496,6 +2502,9 @@ export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: 
   }
   const holdsDraught = (state.inventory ?? []).some((item) => /draught|vial|potion/i.test(item.name ?? '') && (item.quantity ?? 1) > 0);
   if ((draughtNow > 0 || holdsDraught) && /\b(?:was|is|sat) empty\b/i.test(text) && /\b(?:vial|draught|potion|it)\b/i.test(text)) {
+    return true;
+  }
+  if (draughtNow > 0 && /\b(?:no healing draught|found no healing draught|no draught there)\b/i.test(text)) {
     return true;
   }
   for (const item of state.inventory ?? []) {
@@ -2637,9 +2646,58 @@ export function groundedRoleForName(name: string): string {
   return 'the stranger';
 }
 
+function knownCastSurnames(state: GameState): Set<string> {
+  const names = [
+    ...(state.npcMemories ?? []).filter((m) => !m.shouldExit).map((m) => m.npcName),
+    ...(state.companions ?? []).map((c) => c.name),
+    ...(state.sceneFacts?.present ?? []),
+  ];
+  const surnames = new Set<string>();
+  for (const name of names) {
+    const parts = (name ?? '').trim().split(/\s+/);
+    const last = parts.length > 1 ? parts[parts.length - 1] ?? '' : '';
+    if (/^[A-Z][a-z]+$/.test(last)) surnames.add(last.toLowerCase());
+  }
+  for (const surname of ['fenwick', 'hart', 'oakley', 'marl', 'hollin', 'elder', 'moss', 'linden']) surnames.add(surname);
+  return surnames;
+}
+
+function knownNameForSurname(state: GameState, surname: string): string {
+  const want = surname.toLowerCase();
+  const hits = [
+    ...(state.npcMemories ?? []).filter((m) => !m.shouldExit).map((m) => m.npcName),
+    ...(state.sceneFacts?.present ?? []),
+  ].filter((name) => (name ?? '').trim().split(/\s+/).pop()?.toLowerCase() === want);
+  const unique = [...new Set(hits.map((name) => name.trim()).filter(Boolean))];
+  return unique.length === 1 ? unique[0]! : '';
+}
+
+/** Drop a combat-log hit count, a dangling surname after "the stranger", and broken speech joins. */
+export function polishStoryJoins(state: GameState, prose: string): string {
+  let next = prose ?? '';
+  next = next.replace(/\b(?:The stranger|(?:The\s+)?[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\s+hit them \d+ times\.\s*/g, '');
+  next = next.replace(/\b([Tt]he stranger)\s+([A-Z][a-z]+)\b/g, (all, role: string, surname: string) => {
+    if (!knownCastSurnames(state).has(surname.toLowerCase())) return all;
+    const known = knownNameForSurname(state, surname);
+    if (!known) return role;
+    return role.startsWith('T') ? known : known.charAt(0).toLowerCase() + known.slice(1);
+  });
+  next = next.replace(/\b(said|asked|answered|replied)\s*,\s*\./gi, '$1.');
+  next = next.replace(/\b(said|asked|answered|replied)\s*\.\s*,/gi, '$1.');
+  next = next.replace(/\b(said|asked)\s*,\s*,/gi, '$1,');
+  // "the quiet, dark the back streets" — keep the article on a real noun ("the wagons, but the Void").
+  next = next.replace(
+    /\bthe\s+((?:(?!(?:but|and|or|the|a|an)\b)[a-z]+,\s*)+(?:(?!(?:but|and|or|the|a|an)\b)[a-z]+))\s+the\s+(?=[a-z])/gi,
+    'the $1 ',
+  );
+  next = next.replace(/\bthe\s+the\b/gi, 'the');
+  return next.replace(/\s+,/g, ',').replace(/\s{2,}/g, ' ').trim();
+}
+
 /** Swap every ungrounded full name for a grounded role, including on a salvaged page. */
 export function scrubInventedPersonNames(state: GameState, prose: string): string {
   let next = prose ?? '';
+  const surnames = knownCastSurnames(state);
   for (let i = 0; i < 6; i++) {
     const invented = inventedPersonName(state, next);
     if (!invented) break;
@@ -2651,11 +2709,14 @@ export function scrubInventedPersonNames(state: GameState, prose: string): strin
       const start = !before || /[.!?]["”']?$/.test(before);
       // Never leave "The stranger, Alden Hollin" or "The stranger, the heavy stone doors".
       if (/^\s*,\s*(?:(?:the|a|an)\b|[A-Z][a-z]+\s+[A-Z][a-z]+\b)/.test(after)) return '';
+      // Never replace only the first word and leave a known surname dangling.
+      const following = after.match(/^\s+([A-Z][a-z]+)\b/);
+      if (following && surnames.has(following[1]!.toLowerCase())) return match;
       return start ? role.charAt(0).toUpperCase() + role.slice(1) : role;
     });
     next = next.replace(/,\s*,/g, ',').replace(/^\s*,\s*/, '');
   }
-  return next.replace(/\bthe\s+the\b/gi, 'the').replace(/\s+,/g, ',').replace(/\s{2,}/g, ' ').trim();
+  return polishStoryJoins(state, next);
 }
 
 /** Prose that invents a crowd, shouting, or two arguing voices on an empty scene. */
