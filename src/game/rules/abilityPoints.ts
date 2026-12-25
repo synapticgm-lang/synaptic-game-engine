@@ -161,18 +161,24 @@ const ABILITY_WORDS: Record<AttributeKey, string> = {
   WIS: 'wis(?:dom)?',
   CHA: 'cha(?:risma)?',
 };
-const SPEND_VERB = /\b(?:raise|put|add|spend|assign|allocate|increase|boost|invest|pump|level up)\b/i;
+const SPEND_VERB = /\b(?:raise|put|add|spend|assign|allocate|increase|boost|invest|pump|level up|use|apply|commit|choose|pick)\b/i;
 const NUMBER_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
 
 /** The points this line spends while points wait: a chip, "+2 DEX", or a spend verb naming abilities. */
 export function statSpendFromInput(state: GameState, input: string): Partial<Attributes> | 'system' | null {
   if (unspentStatPoints(state) <= 0) return null;
-  const t = (input ?? '').replace(/\s+/g, ' ').trim().replace(/[.!]+$/, '');
+  const t = (input ?? '').replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '');
   if (!t) return null;
   if (t.startsWith(STAT_ID)) return statSpendFromActionId(t);
+  const labeled = t.match(/^(?:label:)?\+(\d+)\s+([a-z]+)$/i);
+  if (labeled) {
+    const key = ABILITY_KEYS.find((k) => new RegExp(`^${ABILITY_WORDS[k]}$`, 'i').test(labeled[2] ?? ''));
+    return key ? { [key]: Number(labeled[1]) || 1 } : null;
+  }
   if (t.toLowerCase() === STAT_SYSTEM_CHOICE_CHIP.toLowerCase() || /\blet the system (?:choose|pick|decide|spend)\b/i.test(t)) return 'system';
   const plusForm = /^(?:\+\d+\s+[a-z]+(?:\s*(?:,|and)\s*)?)+$/i.test(t);
-  if (!plusForm && !SPEND_VERB.test(t)) return null;
+  const pointAsk = /\b(?:stat\s+)?points?(?:\(s\))?\b/i.test(t) || /\bunspent\b/i.test(t);
+  if (!plusForm && !SPEND_VERB.test(t) && !pointAsk) return null;
   const out: Partial<Attributes> = {};
   for (const k of ABILITY_KEYS) {
     const re = new RegExp(`(?:\\+?(\\d+|a|an|one|two|three|four|five)\\s+(?:(?:stat\\s+)?points?\\s+)?(?:(?:in|into|to|on)\\s+)?(?:my\\s+)?)?\\b${ABILITY_WORDS[k]}\\b`, 'i');

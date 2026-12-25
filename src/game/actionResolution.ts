@@ -50,7 +50,9 @@ export function isGenericBridgeNarrative(narrative: string): boolean {
 }
 
 const PHYSICAL_PLAY =
-  /\b(?:attack|charge|hunt|climb|travel|push deeper|ready(?:\s+weapon)?|spend|allocate|assign|raise|rest|keep watch|explore|look for|look around|scout|search|inspect)\b/i;
+  /\b(?:attack|charge|hunt|climb|travel|push deeper|ready(?:\s+weapon)?|spend|allocate|assign|raise|rest|keep watch|explore|look for|look around|scout|search|inspect|haggle|barter|bargain|buy|sell|purchase)\b/i;
+const COMMERCIAL_PLAY =
+  /\b(?:haggle|barter|bargain|buy|sell|purchase)\b/i;
 const SPEECH_ACT =
   /\b(?:ask|tell|say|said|talk(?:\s+to)?|speak(?:\s+to)?|shout(?:ing)?|yell(?:ing)?|whisper(?:ing)?|call(?:ing)?\s+out|greet(?:ing)?)\b/i;
 
@@ -70,6 +72,9 @@ export function isTalkTurn(playerAction: string, intent: PlayerIntent): boolean 
   if (quietAction) return false;
   // Pass 14 — a climb, charge, hunt, rest, or stat spend is never Talk just because intent said talk.
   if (isPhysicalPlayLine(playerAction)) return false;
+  // Pass 15 — a barter or purchase is a commercial act, not a Talk completeness turn.
+  const commercial = (playerAction ?? '').replace(/\s+/g, ' ').trim();
+  if (COMMERCIAL_PLAY.test(commercial) && !SPEECH_ACT.test(commercial) && !/["\u201c]/.test(commercial)) return false;
   if (intent.kind === 'talk') return true;
   // T10V — explicit speech only. The broad isSpeechOrProtest "I …" heuristic treated physical
   // acts (flick / lean / toss) as talk and dumped a motive quote ("she'd said") onto the page.

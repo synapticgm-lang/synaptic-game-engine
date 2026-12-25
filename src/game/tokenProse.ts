@@ -1008,14 +1008,14 @@ export function stripAliasTags(text: string): string {
     .trim());
 }
 
-const STRAY_AT_WORD = /(?<!\w)@(?!t\d+\b)[A-Za-z][A-Za-z0-9_-]*\b/g;
+const STRAY_AT_WORD = /(?<!\w)@(?!t\d+\b)(?:[A-Za-z][A-Za-z0-9_-]*\b|\?)/g;
 const DOUBLED_SURNAME = /\b([A-Z][a-z]+)\s+\1(['’]s)?\b/g;
 const PERSON_SUBJECT_VERB = '(?:tilted|stood|said|asked|watched|nodded|turned|looked|stepped|waited|smiled|answered|replied|spoke|walked|sat|leaned|their|his|her)';
 const ECHO_STOP = new Set(['the', 'a', 'an', 'and', 'or', 'but', 'to', 'of', 'in', 'on', 'at', 'for', 'with', 'her', 'his', 'their', 'past', 'toward', 'that', 'this']);
 
-/** Drop a leading @ on a non-token @word. `@tN` ledger tokens stay. */
+/** Drop a leading @ on a non-token @word. `@tN` ledger tokens stay. `@?` is removed entirely. */
 export function stripStrayAtWords(text: string): string {
-  return (text ?? '').replace(STRAY_AT_WORD, (tok) => tok.slice(1));
+  return (text ?? '').replace(STRAY_AT_WORD, (tok) => (tok === '@?' ? '' : tok.slice(1))).replace(/\s{2,}/g, ' ');
 }
 
 export function strayAtWordLeak(text: string): boolean {

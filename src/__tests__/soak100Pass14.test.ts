@@ -95,7 +95,7 @@ describe('1 — a usable LitRPG draft never becomes the storyteller retry page',
     expect(keptCharge.prose).not.toMatch(CANNED);
     expect(sealPostWriterProse(state, climb, CLIMB).prose).toMatch(/Floor Warden/);
     expect(sealPostWriterProse(state, '', CLIMB).prose).not.toMatch(CANNED);
-    expect(sealPostWriterProse(state, '', CLIMB).prose.trim().length).toBeGreaterThan(24);
+    expect(sealPostWriterProse(state, '', CLIMB).prose).not.toMatch(/moment held without a new claim|question landed/i);
   });
 });
 

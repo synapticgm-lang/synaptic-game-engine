@@ -202,6 +202,8 @@ export function isSpeechOrProtest(action: string): boolean {
   if (/\?/.test(t) && !isRoomLayoutExploreAsk(t)) return true;
   if (LOOK_OR_PHYSICAL.test(t)) return false;
   if (isRoomLayoutExploreAsk(t)) return false;
+  // A haggle or purchase is a commercial act. The broad "I …" heuristic must not tag it as talk.
+  if (/\b(?:haggle|barter|bargain|buy|sell|purchase)\b/i.test(t) && !TALK_VERB.test(t)) return false;
   if (SPEECH_OR_PROTEST.test(t)) return true;
   // Brief 20 — bare "wait" / "wait and watch" is observe, not speech; only "Wait, …" interjections stay talk.
   if (/^(?:who|what|why|how|where|hey|excuse me)\b/i.test(t)) return true;

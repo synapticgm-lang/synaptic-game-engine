@@ -2449,6 +2449,8 @@ export function mechanicalTruthConstraint(prior: GameState | undefined, state: G
     consumed ? `A consumable was spent this turn: ${consumedItemThisTurn(prior, state)}.` : 'No consumable was spent this turn.',
     spent ? 'A stat point was spent this turn.' : 'No stat point was spent this turn.',
   ];
+  const waiting = unspentPointsWaiting(state);
+  if (waiting > 0) bits.push(`${waiting} unspent stat point${waiting === 1 ? '' : 's'} remain.`);
   void action;
   return `MECHANICAL TRUTH: ${bits.join(' ')} Do not narrate a forged item, a drink, or a spent point that this turn did not record.`;
 }
@@ -2476,10 +2478,11 @@ export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: 
     return true;
   }
   const waiting = unspentPointsWaiting(state);
-  if (waiting > 0 && /\b(?:no new points waited|no (?:stat )?points? (?:were |was )?waiting|nothing waited there)\b/i.test(text)) {
+  if (waiting > 0 && /\b(?:no new points waited|no (?:stat )?points? (?:were |was )?waiting|nothing waited there|no unspent stat points?|no (?:unspent )?stat points? to assign|panel showed no unspent)\b/i.test(text)) {
     return true;
   }
-  if (draughtNow > 0 && /\b(?:vial|draught)\b/i.test(text) && /\b(?:was|is|sat) empty\b/i.test(text)) {
+  const holdsDraught = (state.inventory ?? []).some((item) => /draught|vial|potion/i.test(item.name ?? '') && (item.quantity ?? 1) > 0);
+  if ((draughtNow > 0 || holdsDraught) && /\b(?:was|is|sat) empty\b/i.test(text) && /\b(?:vial|draught|potion|it)\b/i.test(text)) {
     return true;
   }
   for (const item of state.inventory ?? []) {
@@ -2615,8 +2618,25 @@ export { isInternalMemoryNote, stripGeneratorTags };
 /** Replace an ungrounded full name with a role already implied by the name, never a new person. */
 export function groundedRoleForName(name: string): string {
   if (/\belder\b/i.test(name)) return 'the elder';
-  if (/\b(?:frost|bandit|raider|thug|rider)\b/i.test(name)) return 'the bandit leader';
-  return 'the other figure';
+  if (/\b(?:frost|bandit|raider|thug|rider)\b/i.test(name)) return 'the bandit';
+  return 'the stranger';
+}
+
+/** Swap every ungrounded full name for a grounded role, including on a salvaged page. */
+export function scrubInventedPersonNames(state: GameState, prose: string): string {
+  let next = prose ?? '';
+  for (let i = 0; i < 6; i++) {
+    const invented = inventedPersonName(state, next);
+    if (!invented) break;
+    const role = groundedRoleForName(invented);
+    const esc = invented.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    next = next.replace(new RegExp(`\\b${esc}\\b`, 'g'), (match, offset: number, whole: string) => {
+      const before = whole.slice(0, offset).replace(/\s+$/g, '');
+      const start = !before || /[.!?]["”']?$/.test(before);
+      return start ? role.charAt(0).toUpperCase() + role.slice(1) : role;
+    });
+  }
+  return next.replace(/\bthe\s+the\b/gi, 'the');
 }
 
 /** Prose that invents a crowd, shouting, or two arguing voices on an empty scene. */

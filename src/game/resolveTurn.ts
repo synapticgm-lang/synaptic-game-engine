@@ -524,6 +524,10 @@ import {
   withHouseRules,
 } from './rules/houseRules';
 import {
+  settleStatPoints,
+  statSpendFromInput,
+} from './rules/abilityPoints';
+import {
   formatPreRollLine,
   formatResultLine,
   planBeginnerRollHint,
@@ -1903,7 +1907,11 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
       if (!freeOpeningTurn && liveCurrent.openingEstablishment?.complete) {
         const arc = runArcDirectorBeforeGm(
           liveCurrent,
-          /\b(?:spend|raise|put|add|assign|allocate|increase|boost|invest|pump)\b/i.test(typedAction) ? typedAction : sanitizedInput,
+          statSpendFromInput(liveCurrent, typedAction)
+            ? typedAction
+            : statSpendFromInput(liveCurrent, sanitizedInput)
+              ? sanitizedInput
+              : /\b(?:spend|raise|put|add|assign|allocate|increase|boost|invest|pump)\b/i.test(typedAction) ? typedAction : sanitizedInput,
           {
           // Auto-success checks stamp d20 20 with no roll. Social skills roll their own die.
           d20: check.skippedRoll ? undefined : check.d20,
@@ -2028,6 +2036,20 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
       // M3 — same turn spine as Fate (read → resolve with economy → commit → FactSheet/TurnLog via packet).
       const spine = runTurnSpine(liveCurrent, sanitizedInput);
       liveCurrent = spine.state;
+      {
+        const spendLine = statSpendFromInput(liveCurrent, typedAction)
+          ? typedAction
+          : statSpendFromInput(liveCurrent, sanitizedInput)
+            ? sanitizedInput
+            : '';
+        if (spendLine) {
+          const spent = settleStatPoints(liveCurrent, spendLine);
+          if (spent.settled) {
+            liveCurrent = spent.state;
+            pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...spent.receipts];
+          }
+        }
+      }
       stateRef.current = liveCurrent;
       for (let i = 0; i < spine.receipts.length; i++) {
         const line = spine.receipts[i]!;
