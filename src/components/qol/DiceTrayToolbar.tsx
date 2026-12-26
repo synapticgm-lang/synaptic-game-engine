@@ -9,7 +9,7 @@ import type { DiceMaterial } from '@/game/cosmeticCatalog';
 import { DiceFormulaBuilder, type RollResult } from './DiceFormulaBuilder';
 import { DicePreview, liveDiceItem } from '../DicePreview';
 
-type DieType = 4 | 6 | 8 | 10 | 12 | 20;
+type DieType = 4 | 6 | 8 | 10 | 12 | 20 | 100;
 type Modifier = 'none' | '+1' | '+2' | 'adv' | 'dis';
 
 interface RollEntry {
@@ -29,6 +29,7 @@ const DICE: { die: DieType; label: string; color: string; glow: string }[] = [
   { die: 10, label: 'd10', color: 'text-sky-300',    glow: 'hover:shadow-sky-500/30' },
   { die: 12, label: 'd12', color: 'text-violet-300', glow: 'hover:shadow-violet-500/30' },
   { die: 20, label: 'd20', color: 'text-crimson-300',glow: 'hover:shadow-crimson-500/40' },
+  { die: 100, label: 'd100', color: 'text-amber-200', glow: 'hover:shadow-amber-400/30' },
 ];
 
 const MOD_LABELS: Record<Modifier, string> = {
