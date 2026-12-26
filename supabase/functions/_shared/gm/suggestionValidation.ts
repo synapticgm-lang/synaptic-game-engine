@@ -20,7 +20,7 @@ const NAMED_THREAT_CLAIM =
 // the object is not deixis, not a scene prop, and not a generic scene/body noun — see collectUnsupportedClaims.
 // q75r3: restore `with` after q75r cut; attributive "book with the palace seal" skips via scene-grounded head NP.
 const ITEM_USE_CLAIM =
-  /\b(?:(?:use|equip|give|hand\s+over|offer|throw|lob|toss|drink|eat|wield|draw|deploy|detonate|load|pull\s+out|unsheathe|brandish)\s+(?:(?:a|an|the|my|your)\s+)?|fire\s+(?:a|an|the|my|your)\s+|with\s+(?:a|an|the|my|your)\s+)([a-z][\w'\-]+(?:\s+[a-z][\w'\-]+){0,3})/i;
+  /\b(?:(?:use[sd]?|using|equip(?:s|ped|ping)?|give[sn]?|gave|given|hand(?:s|ed)?\s+over|offer(?:s|ed|ing)?|throw[sn]?|threw|thrown|lob(?:s|bed|bing)?|toss(?:es|ed|ing)?|drink[s]?|drank|drunk|eat[s]?|ate|eaten|wield(?:s|ed|ing)?|draw[sn]?|drew|drawn|deploy(?:s|ed|ing)?|detonate[sd]?|load(?:s|ed|ing)?|pull(?:s|ed|ing)?\s+out|unsheathe[sd]?|brandish(?:es|ed|ing)?)\s+(?:(?:a|an|the|my|your)\s+)?|fire[sd]?\s+(?:a|an|the|my|your)\s+|with\s+(?:a|an|the|my|your)\s+)([a-z][\w'\-]+(?:\s+[a-z][\w'\-]+){0,3})/i;
 
 /** Pronoun / deixis object of use/toss/with — not an inventory name (same family as findUngroundedNamedClaims). */
 const DEIXIS_OBJECT = new Set(['it', 'them', 'him', 'her', 'this', 'that', 'those', 'these']);
@@ -121,8 +121,8 @@ function knownEntityNames(state: GameState, storyProse = ''): Set<string> {
 
 function inventoryCatalog(state: GameState): string[] {
   return [
-    ...state.inventory.map((i) => normalize(i.name)),
-    ...state.materials.map((m) => normalize(m.name)),
+    ...(state.inventory ?? []).map((i) => normalize(i.name)),
+    ...(state.materials ?? []).map((m) => normalize(m.name)),
     ...(state.containers ?? []).map((c) => normalize(c.name)),
   ];
 }

@@ -94,6 +94,7 @@ export function buildCaptureRow(args: {
   usage: unknown;
 }): Record<string, unknown> | null {
   const { client, state, attempts } = args;
+  if (String((state as { engineMode?: unknown }).engineMode ?? '') === 'pyoa') return null;
   const answered = [...attempts].reverse().find((a) => !a.failed && (a.servedProvider || a.text)) ?? attempts[attempts.length - 1];
   const servedProvider = answered?.servedProvider ?? null;
   const servedModel = answered?.servedModel ?? null;

@@ -15,7 +15,7 @@ import { locationChangedRecently } from './sceneContextTail.ts';
 import { isJourneyUnderway } from './travelJourney.ts';
 
 const ROLE_ACTOR_VERBS =
-  /(?:falls?\s+into\s+step|falls?\s+in\s+beside|keeps?\s+pace|takes?|says?|asks?|nods?|watches?|hands?|counts?|offers?|steps?|follows?|arrives?|waits?|bars?|greets?|looks\s+up|walks?)\b/i;
+  /(?:falls?\s+into\s+step|fell\s+into\s+step|falls?\s+in\s+beside|fell\s+in\s+beside|keeps?\s+pace|kept\s+pace|takes?|took|says?|said|asks?|asked|nods?|nodded|watches?|watched|hands?|handed|counts?|counted|offers?|offered|steps?|stepped|follows?|followed|arrives?|arrived|waits?|waited|bars?|barred|greets?|greeted|looks\s+up|looked\s+up|walks?|walked)\b/i;
 
 const GLUED_ROLE_COMPOUND =
   /\b(?:the\s+)?stranger\s+clerk\b|\b(?:the\s+)?clerk\s+stranger\b/i;
@@ -175,7 +175,7 @@ export function isInventedNamedIdentity(state: GameState, text: string): boolean
     const before = body.slice(Math.max(0, m.index - 8), m.index);
     if (
       /\bthe\s+$/i.test(before)
-      || /^(?:'s)?\s+(?:nods?|says?|asks?|looks?|stands?|waits?|watches?|steps?|answers?)/i.test(after)
+      || /^(?:'s)?\s+(?:nods?|nodded|says?|said|asks?|asked|looks?|looked|stands?|stood|waits?|waited|watches?|watched|steps?|stepped|answers?|answered)/i.test(after)
     ) {
       return true;
     }
