@@ -229,7 +229,7 @@ import { seedWorldMapPlaces } from './worldMapAuthority';
 
 import { closeDungeon } from './dungeonLifecycle';
 
-import { applyPresenceFacts } from './presentAuthority';
+import { applyPresenceFacts, presenceFactsPatch } from './presentAuthority';
 import { placeQuestGivers, seedOpeningCastLocations } from './npcRecords';
 import { starterArrival } from './questGiver';
 
@@ -2586,16 +2586,15 @@ export function useGame() {
           : liveCurrent.lootPity,
         memorableMoments: autoMemorable.nextState,
         log: [...liveCurrent.log, playerEntry, gmEntry],
-        sceneFacts: {
-          crowd: (ledger.sceneFacts ?? liveCurrent.sceneFacts)?.crowd ?? 'unknown',
-          noise: (ledger.sceneFacts ?? liveCurrent.sceneFacts)?.noise ?? 'unknown',
-          present: (ledger.sceneFacts ?? liveCurrent.sceneFacts)?.present ?? [],
-          props: (ledger.sceneFacts ?? liveCurrent.sceneFacts)?.props ?? [],
-          ...(ledger.sceneFacts ?? liveCurrent.sceneFacts),
-          lastKill: ledger.sceneFacts?.lastKill ?? liveCurrent.sceneFacts?.lastKill,
-          lastBeat: narrativeText.slice(0, 180),
-          updatedTurn: newTurn,
-        },
+        sceneFacts: presenceFactsPatch(
+          ledger.sceneFacts ?? liveCurrent.sceneFacts,
+          {
+            lastKill: ledger.sceneFacts?.lastKill ?? liveCurrent.sceneFacts?.lastKill,
+            lastBeat: narrativeText.slice(0, 180),
+            updatedTurn: newTurn,
+          },
+          newTurn,
+        ),
         lastUpdated: Date.now(),
       }, result.goldGained, result.coinsGained);
       {

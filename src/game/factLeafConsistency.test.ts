@@ -19,7 +19,7 @@ import type { GameState, NpcMemory } from './types';
 import { emptySceneFacts } from './sceneFacts';
 
 function settings() {
-  return { ...createDefaultSettings(), contentMode: 'adult' as const };
+  return { ...createDefaultSettings(), contentMode: 'adult' as const, perspective: 'third-person' as const };
 }
 
 function consequence(payload: DelayedConsequence['payload'], type: DelayedConsequence['type'] = 'ending_unlock'): DelayedConsequence {

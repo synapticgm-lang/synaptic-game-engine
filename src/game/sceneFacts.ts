@@ -382,14 +382,13 @@ export function applyCommittedNarrative(
     && !TIME_PASSED.test(narrative)
     && !proseSaysEmpty(narrative)
   ) {
-    const held = state.sceneFacts;
     merged = {
-      ...mergeSceneFacts(held, extracted),
-      crowd: held?.crowd ?? extracted.crowd,
-      noise: held?.noise === 'shouting' ? 'shouting' : extracted.noise,
-      lastBeat: held?.lastBeat ?? extracted.lastBeat,
+      ...mergeSceneFacts(state.sceneFacts, extracted),
+      crowd: state.sceneFacts?.crowd ?? extracted.crowd,
+      noise: state.sceneFacts?.noise === 'shouting' ? 'shouting' : extracted.noise,
+      lastBeat: state.sceneFacts?.lastBeat ?? extracted.lastBeat,
       updatedTurn: turn,
-      crowdCount: held?.crowdCount,
+      crowdCount: state.sceneFacts?.crowdCount,
     };
   } else {
     merged = mergeSceneFacts(state.sceneFacts, extracted);

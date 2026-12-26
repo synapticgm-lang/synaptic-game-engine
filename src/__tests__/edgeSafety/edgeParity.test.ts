@@ -47,14 +47,6 @@ describe('Deno import hygiene and boot safety', () => {
   it('type-query gaps stay at the known deno-check set (runtime boot still erases them)', () => {
     expect(findTypeQueryGaps()).toEqual([
       'supabase/functions/_shared/gm/campaignBibleTypes.ts: alias type query @/game/types',
-      'supabase/functions/_shared/gm/types.ts: missing type-query target ./arcDirector.ts',
-      'supabase/functions/_shared/gm/types.ts: missing type-query target ./campaignContract.ts',
-      'supabase/functions/_shared/gm/types.ts: missing type-query target ./craftBookCompiler.ts',
-      'supabase/functions/_shared/gm/types.ts: missing type-query target ./craftKeepers.ts',
-      'supabase/functions/_shared/gm/types.ts: missing type-query target ./gmVoiceProfile.ts',
-      'supabase/functions/_shared/gm/types.ts: missing type-query target ./replayHash.ts',
-      'supabase/functions/_shared/gm/types.ts: missing type-query target ./runManifest.ts',
-      'supabase/functions/_shared/gm/types.ts: missing type-query target ./sealedManifest.ts',
     ]);
   });
 
