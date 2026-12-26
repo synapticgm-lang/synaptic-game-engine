@@ -1675,6 +1675,7 @@ function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStep
   if (isReadinessOnly(clause) && /\b(?:climb|go|head|move|walk)\b/i.test(clause)) return 'move';
   if (isWeaponDrawPrep(clause)) return 'attack';
   if (spokenChallengeOrCall(clause)) return 'talk';
+  if (/\bcall(?:ing)?\s+out\b/i.test(clause) && /\b(?:lie|liar|lying)\b/i.test(clause)) return 'talk';
   if (/\b(?:i\s+refuse|refuse the|i\s+decline|decline the|no thanks)\b/i.test(clause)) return 'refuse';
   if (/\bwho are you\b/i.test(clause)) return 'talk';
   const deal = readDeal(clause, ctx);

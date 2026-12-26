@@ -311,6 +311,15 @@ export function validateWriterDraft(prose: string, check: DraftCheck): WriterDra
       severity: 'mandatory',
     });
   }
+  if (proseCreditsUngroundedFeat(check.state, prose)) {
+    mapped.push({
+      code: 'truth',
+      slot: 'feat',
+      detail: 'The page credited a feat the turn did not record.',
+      mandatory: true,
+      severity: 'mandatory',
+    });
+  }
   const kind = packet?.settledTurn?.kind;
   if (kind && kind !== 'system-read' && kind !== 'stat-spend' && kind !== 'stat-refuse' && /\bSystem\b/i.test((prose ?? '').replace(/["“][^"”]*["”]/g, ' '))) {
     mapped.push({
@@ -321,7 +330,73 @@ export function validateWriterDraft(prose: string, check: DraftCheck): WriterDra
       severity: 'mandatory',
     });
   }
+  const narrated = (prose ?? '').replace(/["“][^"”]*["”]/g, ' ');
+  if (kind && kind !== 'system-read' && kind !== 'stat-spend' && kind !== 'stat-refuse' && /\b(?:interface online|window painted itself|behind (?:his|her|their|[A-Za-z][\w'’-]+'s) eyes)\b/i.test(narrated)) {
+    mapped.push({
+      code: 'system',
+      slot: 'system',
+      detail: 'Scene narration announced interface activity the turn did not settle as a read.',
+      mandatory: true,
+      severity: 'mandatory',
+    });
+  }
+  const who = (packet?.settledTurn?.speech?.addressee ?? '').trim();
+  if (who && spokenLinesCoverObligations(undefined, packet!, prose) && narratorDeniesSpokenReply(prose, who)) {
+    mapped.push({
+      code: 'response',
+      slot: who,
+      detail: 'The addressed respondent cannot both speak and be narrated as silent.',
+      mandatory: true,
+      severity: 'mandatory',
+    });
+  }
   return mapped;
+}
+
+/** A talk reply cannot credit the player with a feat the record does not hold. */
+function proseCreditsUngroundedFeat(state: GameState, prose: string): boolean {
+  const text = (prose ?? '').replace(/\s+/g, ' ').trim();
+  if (!/\byou(?:'ve| have) (?:already )?(?:shown|proved)\b|\byou know how to\b/i.test(text)) return false;
+  if (state.sceneFacts?.lastKill?.turn === state.turn) return false;
+  if (state.lastCheckResult?.outcome === 'success') return false;
+  if (state.craftAttempt?.succeeded) return false;
+  return true;
+}
+
+/** Narrator denial of speech after the same respondent has already spoken. */
+function namesRespondent(text: string, who: string): boolean {
+  const full = who.trim();
+  if (!full) return false;
+  if (new RegExp(`\\b${full.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text)) return true;
+  return full.split(/\s+/).filter((part) => part.length >= 3).some((part) => new RegExp(`\\b${part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text));
+}
+
+function narratorDeniesSpokenReply(prose: string, who: string): boolean {
+  const named = { test: (text: string) => namesRespondent(text, who) };
+  const denial = /\b(?:said nothing(?:\s+at all)?|stayed silent|kept (?:silent|quiet)|gave nothing back|gave no answer|offered no reply|no answer came|mouth stayed closed|kept (?:his|her|their) mouth shut|answer did not come)\b/i;
+  const sentences = (prose ?? '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+/);
+  let spoke = false;
+  for (const sentence of sentences) {
+    const quoted = /["“][^"”]{2,}["”]/.test(sentence) && /\b(?:said|answered|replied)\b/i.test(sentence.replace(/["“][^"”]*["”]/g, ' '));
+    if (quoted && (named.test(sentence) || spoke)) spoke = true;
+    const narrated = sentence.replace(/["“][^"”]*["”]/g, ' ');
+    if (spoke && denial.test(narrated) && (named.test(narrated) || /\b(?:he|she|they)\b/i.test(narrated))) return true;
+    if (!spoke && denial.test(narrated) && named.test(narrated)) {
+      const later = sentences.slice(sentences.indexOf(sentence) + 1).join(' ');
+      if (/["“][^"”]{2,}["”]/.test(later) && named.test(later)) return true;
+    }
+  }
+  return false;
+}
+
+function dropSilenceBesideSpeech(prose: string, who: string): string {
+  if (!who || !narratorDeniesSpokenReply(prose, who)) return prose;
+  const denial = /\b(?:said nothing(?:\s+at all)?|stayed silent|kept (?:silent|quiet)|gave nothing back|gave no answer|offered no reply|no answer came|mouth stayed closed|kept (?:his|her|their) mouth shut|answer did not come)\b/i;
+  return splitProseSentences(prose).filter((sentence) => {
+    const narrated = sentence.replace(/["“][^"”]*["”]/g, ' ');
+    if (!denial.test(narrated)) return true;
+    return !(namesRespondent(narrated, who) || /\b(?:he|she|they)\b/i.test(narrated));
+  }).join(' ');
 }
 
 const SPEECH_ACT = '(?:said|says|told|tells|asked|asks|answered|answers|replied|replies|spoke|speaks|whispered|muttered|called|calls)';
@@ -360,8 +435,15 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   ) {
     out.push('Do not invent a forged knife, anvil, or unmade work.');
   }
+  if (proseCreditsUngroundedFeat(check.state, text)) {
+    out.push('Do not credit a feat the turn did not record.');
+  }
   const why = unresolvedActionReason(check.playerInput, text, check.intent, check.previousGm, check.engineFact);
-  if (why) out.push(unresolvedProblem(why, check.playerInput, check.engineFact));
+  const openAsk = why === 'question unanswered'
+    && !!check.state.completedEvent?.settledTurn?.speech?.answers?.length
+    && check.state.completedEvent.settledTurn.speech.answers.every((row) => row.kind === 'open')
+    && spokenLinesCoverObligations(undefined, check.state.completedEvent, text);
+  if (why && !openAsk) out.push(unresolvedProblem(why, check.playerInput, check.engineFact));
   const gate = classifyBeatCommit(check.state, text, check.playerInput);
   if (!gate.accept) out.push(...(gate.details?.length ? gate.details : gate.reasons));
   // Exact-repeat trim lives on the fact gate. This check no longer rewrites a page for collage or a thin beat.
@@ -454,9 +536,12 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   }
   if (isTalkTurn(check.playerInput, check.intent) && here.length) {
     const packet = check.state.completedEvent;
+    const openReply = (packet?.settledTurn?.speech?.answers ?? []).every((row) => row.kind === 'open')
+      && !!packet?.settledTurn?.speech?.addressee
+      && new RegExp(`\\b${(packet.settledTurn.speech.addressee ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} (?:answered|gave an answer)\\b`, 'i').test(text);
     if (packet?.settledTurn?.speech?.answers?.length && !spokenLinesCoverObligations(undefined, packet, text)) {
       out.push('The settled response is not realized by the addressed respondent.');
-    } else if (!quotedNow && packet?.settledTurn?.speech?.addressee) {
+    } else if (!quotedNow && packet?.settledTurn?.speech?.addressee && !openReply) {
       out.push('Someone must answer the player in quoted speech.');
     }
     const addressed = (packet?.settledTurn?.speech?.addressee ?? addressedTalkName(check.playerInput, here, check.engineFact)).trim();
@@ -1066,6 +1151,7 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
   let next = tidyWriterPage(sealed, source);
   next = splitProseSentences(next).filter((sentence) => !hasInvalidLedgerRef(sentence) && !unauthorizedForeignScript(sentence) && !hardTruthSentence(check, sentence) && !npcRepeatsPlayerQuestion(check, sentence)).join(' ');
   next = splitProseSentences(next).filter((sentence) => !cannedEngineLine(sentence) && !quotedStageDirection(sentence) && !playerQuestionOutsideQuotes(playerInput, sentence) && !bareReadSpeech(playerInput, sentence)).join(' ');
+  next = dropSilenceBesideSpeech(next, (sealed.completedEvent?.settledTurn?.speech?.addressee ?? '').trim());
   next = scrubInventedPersonNames(sealed, next);
   const incoming = validateWriterDraft(next, check).filter((issue) => issue.mandatory);
   if (incoming.length && sealed.completedEvent) {
@@ -1372,8 +1458,8 @@ function recoverUsableWriterPage(prose: string, check: DraftCheck): string {
   next = dropTruncatedSentences(next);
   next = dropLowercaseFragments(repairMissingSpaceAfterStop(next));
   next = stripMetaGameSentences(next);
-  if (proseInventsUngroundedCraft(check.state, check.playerInput, next) || proseClaimsUngroundedWork(check.state, check.playerInput, next)) {
-    next = splitProseSentences(next).filter((sentence) => !proseInventsUngroundedCraft(check.state, check.playerInput, sentence) && !proseClaimsUngroundedWork(check.state, check.playerInput, sentence)).join(' ');
+  if (proseInventsUngroundedCraft(check.state, check.playerInput, next) || proseClaimsUngroundedWork(check.state, check.playerInput, next) || proseCreditsUngroundedFeat(check.state, next)) {
+    next = splitProseSentences(next).filter((sentence) => !proseInventsUngroundedCraft(check.state, check.playerInput, sentence) && !proseClaimsUngroundedWork(check.state, check.playerInput, sentence) && !proseCreditsUngroundedFeat(check.state, sentence)).join(' ');
   }
   if (fleeTurnContradicted(check, next)) {
     next = splitProseSentences(next).filter((sentence) => !fleeTurnContradicted(check, sentence)).join(' ');

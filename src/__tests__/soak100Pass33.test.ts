@@ -288,7 +288,7 @@ describe('Pass 33 Suite D — insight tense, silence beside speech, and look-bac
     const packet = buildCompletedEventPacket(hall, 'Talk to Faye Hart.', { typed: true });
     const page = finalizeWriterPage(
       { ...hall, completedEvent: packet },
-      'Faye Hart said, "Faye promised to watch the river road." The hall held still.',
+      'Faye Hart said, "I promised to watch the river road." The hall held still.',
       'Talk to Faye Hart.',
     );
     expect(page).toMatch(/river road/);

@@ -87,6 +87,7 @@ export interface SettledObligation {
 export type SettledAnswerKind =
   | 'known_fact'
   | 'does_not_know'
+  | 'open'
   | 'refuses'
   | 'accepts'
   | 'declines'
@@ -99,6 +100,10 @@ export interface SettledAnswer {
   kind: SettledAnswerKind;
   subject: string;
   fact: string;
+  /** Grounded context for an open reply. Never a required quote. */
+  context?: string;
+  /** Subject the reply must not invent when no hard record exists. */
+  boundary?: string;
 }
 
 export interface SettledInsight {
@@ -150,6 +155,7 @@ export interface SealTurnExtras {
   actionId?: string;
   xpGained?: number;
   progressionNotes?: string[];
+  questCues?: string[];
 }
 
 const ATTR_KEYS = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'] as const;
@@ -552,10 +558,6 @@ function knownFactFor(state: GameState, who: string, action: string): string | n
   const asked = askedSubject(action).toLowerCase();
   const nameBits = new Set(who.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
   const words = asked.split(/[^a-z0-9]+/).filter((word) => word.length >= 4 && !nameBits.has(word));
-  if (/\bregards?\s+me\b/i.test(action)) {
-    const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
-    return `${who} regards ${actor} as ${dispositionOf(state, who)}`;
-  }
   for (const fact of mem?.facts ?? []) {
     const line = (fact ?? '').replace(/\s+/g, ' ').trim();
     if (!line || /^Insight read:/i.test(line) || isInternalMemoryNote(line) || /^met on the road\.?$/i.test(line)) continue;
@@ -618,6 +620,32 @@ function encounterWantFor(state: GameState, who: string): string | null {
   return want.replace(/\.$/, '');
 }
 
+function openResponse(
+  state: GameState,
+  addressee: string,
+  subject: string,
+  boundary?: string,
+): SettledAnswer {
+  const facts = (npcRecord(state, addressee)?.facts ?? [])
+    .map((row) => (row ?? '').replace(/\s+/g, ' ').trim())
+    .filter((row) => row && !isInternalMemoryNote(row) && !/^Insight read:/i.test(row));
+  const context = [
+    dispositionOf(state, addressee),
+    prosePlaceName(state),
+    state.currentLocation ?? '',
+    ...facts,
+  ].map((row) => row.replace(/\s+/g, ' ').trim()).filter(Boolean).join('; ');
+  return {
+    id: 'a1',
+    respondent: addressee,
+    kind: 'open',
+    subject,
+    fact: `${addressee} gave an answer.`,
+    context,
+    ...(boundary ? { boundary } : {}),
+  };
+}
+
 function settleConversationAnswers(
   state: GameState,
   action: string,
@@ -637,43 +665,17 @@ function settleConversationAnswers(
       fact: 'No living person is here to answer.',
     }];
   }
-  if (isLivingHostile(state, addressee) && question && !offer) {
-    const known = knownFactFor(state, addressee, action);
-    if (known && !isInternalMemoryNote(known)) {
-      return [{
-        id: 'a1',
-        respondent: addressee,
-        kind: 'known_fact',
-        subject,
-        fact: `${addressee} said, "${spokenAs(addressee, known)}."`,
-      }];
-    }
+  if (!offer && persuasionFailed(state, action)) {
     return [{
       id: 'a1',
       respondent: addressee,
       kind: 'refuses',
       subject,
-      fact: `${addressee} will not answer.`,
+      fact: `${addressee} said, "I will not."`,
     }];
   }
   if (!question && !offer) {
-    const known = usableNpcFact(state, addressee);
-    if (known) {
-      return [{
-        id: 'a1',
-        respondent: addressee,
-        kind: 'known_fact',
-        subject: 'the current talk',
-        fact: `${addressee} said, "${spokenAs(addressee, known)}."`,
-      }];
-    }
-    return [{
-      id: 'a1',
-      respondent: addressee,
-      kind: 'does_not_know',
-      subject: 'the current talk',
-      fact: `${addressee} has no established fact to add.`,
-    }];
+    return [openResponse(state, addressee, 'the current talk')];
   }
   if (offer) {
     const refused = persuasionFailed(state, action);
@@ -706,23 +708,20 @@ function settleConversationAnswers(
         fact: `${addressee} said, "I will consider it, if ${spokenAs(addressee, terms)}."`,
       }];
     }
-    const known = usableNpcFact(state, addressee);
-    if (known) {
+    const cue = (extras?.questCues ?? []).map((row) => row.replace(/\s+/g, ' ').trim()).find(Boolean);
+    if (cue) {
       return [{
         id: 'a1',
         respondent: addressee,
         kind: 'conditional',
         subject,
-        fact: `${addressee} said, "${spokenAs(addressee, known)}."`,
+        fact: cue.endsWith('.') ? cue : `${cue}.`,
       }];
     }
-    return [{
-      id: 'a1',
-      respondent: addressee,
-      kind: 'does_not_know',
-      subject,
-      fact: `${addressee} has no established terms for that offer.`,
-    }];
+    return [openResponse(state, addressee, subject)];
+  }
+  if (/\bregards?\s+me\b/i.test(action)) {
+    return [openResponse(state, addressee, subject)];
   }
   const known = knownFactFor(state, addressee, action);
   if (known && !isInternalMemoryNote(known)) {
@@ -734,22 +733,7 @@ function settleConversationAnswers(
       fact: `${addressee} said, "${spokenAs(addressee, known)}."`,
     }];
   }
-  if (npcLacksAskedFact(state, addressee, action) || question) {
-    return [{
-      id: 'a1',
-      respondent: addressee,
-      kind: 'does_not_know',
-      subject,
-      fact: `${addressee} said, "I do not know."`,
-    }];
-  }
-  return [{
-    id: 'a1',
-    respondent: addressee,
-    kind: 'does_not_know',
-    subject,
-    fact: `${addressee} has no established fact to add.`,
-  }];
+  return [openResponse(state, addressee, subject, npcLacksAskedFact(state, addressee, action) || question ? subject : undefined)];
 }
 
 function inventoryNamesGained(before: GameState | undefined, after: GameState): string[] {
@@ -964,7 +948,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
   const readSteps = steps.some((step) => step.action === 'system_read');
   const craftSteps = state.engineMode !== 'litrpg' && steps.some((step) => step.action === 'craft');
   const speechStep = steps.find((step) =>
-    step.action === 'talk' || step.action === 'ask_about' || step.action === 'deal' || step.action === 'persuade',
+    step.action === 'talk' || step.action === 'ask_about' || step.action === 'deal' || step.action === 'persuade' || step.action === 'deceive' || step.action === 'intimidate',
   );
   const offer = steps.some((step) => step.action === 'deal');
   const flee = steps.some((step) => step.action === 'flee');
@@ -1066,7 +1050,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     const setOut = !!state.journey && (state.journey.legsDone ?? 0) < (state.journey.legsTotal ?? 0) && (!planned || planned.toLowerCase() === journeyTo.toLowerCase());
     const fact = dest
       ? (setOut
-        ? `${actor} set out toward ${dest}. ${dest} is still ahead.`
+        ? `${actor} set out toward ${dest}.`
         : `${actor} traveled toward ${dest}.`)
       : `${actor} traveled.`;
     return {
@@ -1115,9 +1099,13 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
           : `No ${product} was forged.`,
       facility: !roomHasForge(state) ? 'missing-forge' as const : repair ? 'missing-item' as const : 'missing-forge' as const,
     };
+    const refusal = `No ${craft.product} was ${repair ? 'repaired' : 'forged'}.`;
     const slots = craft.succeeded
       ? [`${craft.product} was forged.`]
-      : [`No ${craft.product} was forged.`, craft.reason];
+      : [...new Set([
+          ...(craft.reason.toLowerCase().includes(refusal.toLowerCase()) ? [] : [refusal]),
+          craft.reason,
+        ])];
     return {
       ...base,
       kind: 'craft',
@@ -1457,7 +1445,8 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
       ? []
       : settleConversationAnswers(state, action, bound, question, offer, missing || !bound, extras);
     const gained = extras?.priorState ? inventoryNamesGained(extras.priorState, state) : [];
-    const answerSlots = answers.map((row) => row.fact);
+    const answerSlots = answers.filter((row) => row.kind !== 'open').map((row) => row.fact);
+    const questOutcome = (extras?.questCues ?? []).map((row) => row.replace(/\s+/g, ' ').trim()).filter(Boolean);
     const villagersOffer = /\bvillagers?\b/i.test(action);
     const offerTopic = /\bherbalist\b/i.test(action) ? ' to find the herbalist' : '';
     const tradeFact = tradeDone && bound
@@ -1476,10 +1465,12 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
       : [
           ...(claimFact ? [claimFact] : []),
           ...(tradeFact ? [tradeFact] : []),
+          ...questOutcome,
           ...(answerSlots.filter(Boolean)),
         ];
     const refused = !missing && persuasionFailed(state, action);
     const pageFacts = factSlots;
+    const openFact = bound && answers.some((row) => row.kind === 'open') ? `${bound} gave an answer.` : '';
     return {
       ...base,
       kind,
@@ -1488,7 +1479,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
       reason: missing || !bound ? 'No recipients are present.' : refused ? 'The persuasion was refused.' : undefined,
       fact: refused
         ? `${bound ?? 'The person here'} refused.`
-        : factSlots.join(' '),
+        : (factSlots.join(' ') || openFact),
       required: pageFacts,
       pageSlots: pageFacts,
       verb: refused ? 'refused' : 'spoke',
@@ -1635,7 +1626,7 @@ function systemReadoutBlock(record: SettledTurnRecord): string {
 }
 
 function requiredPageParts(record: SettledTurnRecord): string[] {
-  const answers = (record.speech?.answers ?? []).map((row) => row.fact).filter(Boolean);
+  const answers = (record.speech?.answers ?? []).filter((row) => row.kind !== 'open').map((row) => row.fact).filter(Boolean);
   const mechanical = (record.required ?? []).filter((slot) => slot && !answers.includes(slot));
   const readout = systemReadoutBlock(record);
   return [...(readout ? [readout] : []), ...mechanical, ...answers].filter(Boolean);
@@ -1694,9 +1685,11 @@ export function composeSettledPage(state: GameState, prose: string): string {
     return true;
   });
   if (missing.length) next = `${missing.join(' ')} ${next}`.replace(/\s+/g, ' ').trim();
+  next = next.replace(/\b((?:the road|[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)*) is still ahead\.)(?:\s+\1)+/gi, '$1');
+  next = next.replace(/\bthe road is still ahead\.\s*the road is still ahead\./gi, 'the road is still ahead.');
   if (record.kind === 'travel') {
     const dest = (record.targets[0] ?? '').trim();
-    if (dest && !isRoadLabel(dest) && !next.toLowerCase().includes(dest.toLowerCase())) {
+    if (dest && !isRoadLabel(dest) && !/^the road$/i.test(dest) && !next.toLowerCase().includes(dest.toLowerCase()) && !/\bstill ahead\b/i.test(next)) {
       next = `${next} ${dest} is still ahead.`.replace(/\s+/g, ' ').trim();
     }
     const setOut = new RegExp(`\\b${actor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} set out\\b`, 'gi');
@@ -1814,8 +1807,9 @@ function slotAlreadyOnPage(text: string, slot: string, record: SettledTurnRecord
     if (dest && !isRoadLabel(dest) && text.toLowerCase().includes(dest.toLowerCase())) return true;
     if (/\b(?:set out|walked|traveled|travelled|heading|headed)\b/i.test(text)) return true;
   }
-  if ((record.speech?.answers ?? []).some((row) => row.fact === slot && row.kind === 'does_not_know')) {
-    if (/\b(?:do not know|does not know|don't know|cannot say|can't say|no established)\b/i.test(text)) return true;
+  if ((record.speech?.answers ?? []).some((row) => row.kind === 'open' && (row.fact === slot || !slot))) {
+    const who = (record.speech?.addressee ?? '').trim();
+    if (who && attributedReplyOnPage(text, who)) return true;
   }
   if (record.kind === 'insight' && slot === record.fact) {
     const tell = (record.insight?.tell ?? '').trim();

@@ -190,7 +190,7 @@ describe('Pass 32 Suite B — no invented dialogue or canned closers', () => {
   it('normal talk, ask, and bargain drafts with real writer dialogue stay untouched', () => {
     const hall = rpgHall('p32-pass', 29);
     const talk = 'Talk to Faye Hart.';
-    const talkDraft = 'Faye Hart looked up from the bench. "Faye promised to watch the river road," Faye Hart said.';
+    const talkDraft = 'Faye Hart looked up from the bench. "I promised to watch the river road," Faye Hart said.';
     const talkPage = finalizeWriterPage(
       { ...hall, completedEvent: buildCompletedEventPacket(hall, talk, { typed: true }) },
       talkDraft,
@@ -259,7 +259,7 @@ describe('Pass 32 Suite C — history labels, insight receipts, and silence besi
     const hall = rpgHall('p32-silence', 99);
     const page = finalizeWriterPage(
       { ...hall, completedEvent: buildCompletedEventPacket(hall, 'Talk to Faye Hart.', { typed: true }) },
-      'Faye Hart said, "Faye promised to watch the river road."',
+      'Faye Hart said, "I promised to watch the river road."',
       'Talk to Faye Hart.',
     );
     expect(page).toMatch(/river road/);

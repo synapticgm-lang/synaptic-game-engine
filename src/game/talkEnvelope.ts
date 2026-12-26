@@ -24,6 +24,7 @@ import { isOpeningCastSpeaker } from './spokenAnswer';
 import { prosePlaceName, UNDERWAY_HERE } from './locationName';
 import { splitProseSentences } from './proseSentences';
 import { livingHostileRoster } from './hostileRoster';
+import { isInternalMemoryNote } from './npcRecords';
 
 type SpokenAnswerLine = { speaker: string; words: string };
 
@@ -154,7 +155,12 @@ export function buildTalkEnvelope(
   const beats = packet.infoSheet ? [] : (packet.recentBeats ?? []).slice(-2).map((b) => `- ${clip(b, 220)}`);
   const bystanders = who ? bystandersOf(state, who) : livingCast(state);
   const stance = who ? stanceOf(state, who) : '';
-  const answers = (settled?.speech?.answers ?? []).map((row) => `${row.respondent}: ${row.fact}`).join(' ');
+  const answers = (settled?.speech?.answers ?? []).map((row) => {
+    if (row.kind !== 'open') return `${row.respondent}: ${row.fact}`;
+    const context = (row.context ?? '').trim();
+    const boundary = (row.boundary ?? '').trim();
+    return `${row.respondent}: open in-character reply${context ? `. Context: ${context}` : ''}${boundary ? `. Do not invent: ${boundary}` : ''}`;
+  }).join(' ');
   return [
     'TURN RECORD',
     `PLAYER ATTEMPT: ${clip(playerInput, 240) || '(empty)'}`,
@@ -193,7 +199,7 @@ function pageNamesSpeaker(text: string, who: string): boolean {
   if (!who.trim() || !bare.trim()) return false;
   if (new RegExp(`\\b${escapeName(who)}\\b`, 'i').test(bare)) return true;
   const parts = who.split(/\s+/).filter((word) => word.length >= 3);
-  return parts.length > 1 && parts.some((word) => new RegExp(`\\b${escapeName(word)}\\b`).test(bare));
+  return parts.length > 1 && parts.some((word) => new RegExp(`\\b${escapeName(word)}\\b`, 'i').test(bare));
 }
 
 /** Quotes already painted on the page, kept only when that addressee owns the said-tag. */
@@ -226,13 +232,47 @@ function quotesSpokenBy(prose: string, who: string): string[] {
   return out;
 }
 
-function answerRealized(hay: string, answer: { kind: string; fact: string; subject: string }): boolean {
+function knowledgeLimited(text: string): boolean {
+  return /\b(?:does not know|do not know|cannot say|can't say|don't know|not sure|have not|haven't|no established)\b/i.test(text);
+}
+
+function assertsUnrecordedSubject(text: string, subject: string): boolean {
+  const words = subject.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length >= 4 && !/^(?:whether|about|where|what|that|this|with|from|have|will|they|them|still|turns)$/.test(word));
+  if (words.length < 1) return false;
+  const hits = words.filter((word) => text.toLowerCase().includes(word)).length;
+  return hits >= Math.min(2, words.length) && !knowledgeLimited(text);
+}
+
+function groundedWord(hay: string, word: string): boolean {
+  const stem = word.replace(/s$/, '');
+  return new RegExp(`\\b(?:${word}|${stem}|${stem}s)\\b`, 'i').test(hay);
+}
+
+function openReplyGrounded(text: string, answer: { context?: string; subject: string; respondent?: string }): boolean {
+  if (/\b(?:i(?:'ll| will) tell you|i will answer|ask me later)\b/i.test(text)) return false;
+  const claim = /\b(?:under|behind|beside)\b/i.test(text)
+    || /\bleads?\b[\s\S]{0,24}\bto\b/i.test(text)
+    || /\b(?:is|are|was|were|stays?)\b[\s\S]{0,32}\b(?:open|empty|shut|barred|fresh|watched|under)\b/i.test(text);
+  if (!claim) return true;
+  const grounded = `${answer.context ?? ''} ${answer.subject ?? ''}`;
+  const ignore = /^(?:that|this|with|from|have|will|they|them|said|here|there|then|than|what|when|your|you|the|and|stay|stays|keep|keeps|lead|leads|watch|watches|watched|after|under|quiet|today|open|shut|empty|fresh|still|plainly|their|about|which|would|could|should)$/;
+  const words = text.toLowerCase().match(/[a-z]{4,}/g) ?? [];
+  return words.filter((word) => !ignore.test(word)).every((word) => groundedWord(grounded, word));
+}
+
+function answerRealized(hay: string, answer: { kind: string; fact: string; subject: string; boundary?: string; context?: string; respondent?: string }): boolean {
   const text = hay.replace(/\s+/g, ' ').trim();
   if (!text) return false;
+  if (answer.kind === 'open') {
+    if (/\?\s*$/.test(text)) return false;
+    if (answer.boundary && assertsUnrecordedSubject(text, answer.boundary)) return false;
+    if (!openReplyGrounded(text, { ...answer, respondent: (answer as { respondent?: string }).respondent })) return false;
+    return text.length >= 4;
+  }
   const quoted = answer.fact.match(/"([^"]+)"/)?.[1];
   if (quoted && text.toLowerCase().includes(quoted.toLowerCase().replace(/\.$/, ''))) return true;
   if (answer.kind === 'does_not_know') {
-    return /\b(?:does not know|do not know|cannot say|can't say|don't know|no established)\b/i.test(text);
+    return knowledgeLimited(text);
   }
   if (answer.kind === 'refuses' || answer.kind === 'declines') return /\b(?:refus|declin|will not|won't)\w*\b/i.test(text);
   if (answer.kind === 'no_living_respondent') return /\b(?:no living|nobody|not here|no one)\b/i.test(text);
@@ -262,7 +302,8 @@ export function spokenLinesCoverObligations(
   if (!who && answers.some((row) => row.kind === 'no_living_respondent')) return true;
   if (!who) return false;
   const page = (prose ?? '').replace(/\s+/g, ' ').trim();
-  if (answers.every((row) => {
+  const openOnly = answers.every((row) => row.kind === 'open');
+  if (!openOnly && answers.every((row) => {
     const fact = (row.fact ?? '').replace(/\s+/g, ' ').trim();
     return !!fact && page.toLowerCase().includes(fact.replace(/\.$/, '').toLowerCase());
   })) return true;
@@ -270,9 +311,10 @@ export function spokenLinesCoverObligations(
   // Token beats often put the quote inside a react line, so typed speech can be empty
   // while the painted page already holds the addressed reply.
   const quoted = lines.length ? lines.map((row) => row.words) : quotesSpokenBy(prose ?? '', who);
-  if (!quoted.length) return false;
+  const answeredStub = openOnly && new RegExp(`\\b${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} (?:answered|gave an answer)\\b`, 'i').test(page);
+  if (!quoted.length) return answeredStub;
   const hay = quoted.join(' ').replace(/\s+/g, ' ').trim();
-  if (!hay) return false;
+  if (!hay) return answeredStub;
   // A spoken question is not an answer, even when it repeats the asked keywords.
   if (quoted.some((row) => /\?\s*$/.test(row.trim())) || /\?\s*$/.test(hay)) return false;
   return answers.every((row) => {
@@ -280,6 +322,15 @@ export function spokenLinesCoverObligations(
     const fact = (row.fact ?? '').replace(/\.$/, '').trim().toLowerCase();
     return !!fact && hay.toLowerCase().includes(fact);
   });
+}
+
+function openEngineLine(state: GameState, row: { respondent: string; context?: string }): string {
+  const fact = (state.npcMemories ?? [])
+    .find((mem) => mem.npcName.toLowerCase() === row.respondent.trim().toLowerCase())
+    ?.facts?.map((line) => (line ?? '').replace(/\s+/g, ' ').trim())
+    .find((line) => line && !isInternalMemoryNote(line) && !/^Insight read:/i.test(line) && !/^manner:/i.test(line) && !/^met on the road\.?$/i.test(line));
+  if (fact) return `${row.respondent} said, "${fact.replace(/\.$/, '')}."`;
+  return `${row.respondent} answered in their own voice.`;
 }
 
 /** Engine-owned page used only after writer retries fail closed. */
@@ -291,7 +342,7 @@ export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPa
   const slots = [
     ...(record?.pageSlots ?? []),
     ...(record?.required ?? []),
-    ...answers.map((row) => row.fact),
+    ...answers.map((row) => row.kind === 'open' ? openEngineLine(state, row) : row.fact),
   ].map((row) => row.replace(/\s+/g, ' ').trim()).filter(Boolean);
   if (!slots.length && record?.fact) slots.push(record.fact.replace(/\s+/g, ' ').trim());
   const seen = new Set<string>();

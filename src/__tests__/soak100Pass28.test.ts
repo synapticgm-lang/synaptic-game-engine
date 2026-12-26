@@ -182,12 +182,13 @@ describe('Pass 28 Suite B — answers, respondent, and fallback', () => {
     setActiveSubscriptionTier('free');
   });
 
-  it('an open question with no established fact settles the limitation honestly', () => {
+  it('an open question with no established fact settles an open reply, not a record sentence', () => {
     const state = rpgHall('p28-open', 44);
     const sealed = sealSettledTurn(state, 'Ask Kellan Hart whether the mill wheel still turns.');
     expect(sealed.speech?.addressee).toMatch(/Kellan Hart/);
-    expect(sealed.speech?.answers?.some((row) => row.kind === 'does_not_know')).toBe(true);
-    expect(sealed.speech?.answers?.[0]?.fact ?? '').toMatch(DOES_NOT_KNOW);
+    expect(sealed.speech?.answers?.some((row) => row.kind === 'open')).toBe(true);
+    expect(sealed.speech?.answers?.[0]?.fact ?? '').not.toMatch(DOES_NOT_KNOW);
+    expect(sealed.speech?.answers?.[0]?.boundary ?? '').toMatch(/mill wheel/i);
   });
 
   it('a settled limitation is realized, and an invented answer does not replace it', () => {
@@ -199,8 +200,8 @@ describe('Pass 28 Suite B — answers, respondent, and fallback', () => {
     const page = composeSettledPage(sealed, answered);
     expect(page).toMatch(DOES_NOT_KNOW);
     const finalized = finalizeWriterPage(sealed, 'Kellan Hart said, "The mill wheel still turns, slow but true." The hall stayed quiet.', line);
-    expect(finalized).toMatch(DOES_NOT_KNOW);
     expect(finalized).not.toMatch(/mill wheel still turns, slow but true/);
+    expect(finalized).toMatch(/Kellan Hart/);
   });
 
   it('LitRPG T99 binds Hale Oakley, not Wenna', () => {

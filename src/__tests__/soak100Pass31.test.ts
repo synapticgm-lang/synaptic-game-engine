@@ -414,7 +414,7 @@ describe('Pass 31 Suite D — look-back, spoken read, loot, and assembly', () =>
     const hall = rpgHall('p31-silence', 8);
     const talk = finalizeWriterPage(
       { ...hall, completedEvent: buildCompletedEventPacket(hall, 'Talk to Faye Hart.', { typed: true }) },
-      'Faye Hart said, "Faye promised to watch the river road."',
+      'Faye Hart said, "I promised to watch the river road."',
       'Talk to Faye Hart.',
     );
     expect(talk).toMatch(/river road/);

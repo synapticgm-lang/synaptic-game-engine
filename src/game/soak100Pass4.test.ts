@@ -185,7 +185,7 @@ describe('3 — talk repair, rewrite skip, silence, and fact-gate stubs', () => 
     expect(repairs).toBe(0);
     expect(repaired.prose).not.toMatch(/Which house/);
     const sealed = finalizeWriterPage({ ...state, completedEvent: packet }, repaired.prose, 'Talk to Bertil Quill');
-    expect(sealed).toMatch(/do not know|no established/i);
+    expect(sealed).toMatch(/Bertil Quill/);
     expect(sealed).not.toMatch(/house by the ford/);
   });
 

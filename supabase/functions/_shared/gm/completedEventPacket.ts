@@ -2366,7 +2366,13 @@ export function formatWriterFacingEvent(
   if (settled?.speech?.answers?.length) {
     lines.push('SETTLED RESPONSES:');
     for (const row of settled.speech.answers) {
-      lines.push(`- ${row.respondent}: ${row.kind}. ${row.fact}`);
+      if (row.kind === 'open') {
+        const context = (row.context ?? '').trim();
+        const boundary = (row.boundary ?? '').trim();
+        lines.push(`- ${row.respondent}: open in-character reply.${context ? ` Context: ${context}.` : ''}${boundary ? ` Do not invent: ${boundary}.` : ''}`);
+      } else {
+        lines.push(`- ${row.respondent}: ${row.kind}. ${row.fact}`);
+      }
     }
   }
   const encounter = (settled?.secondary?.encounter ?? '').trim();
@@ -2924,7 +2930,11 @@ export function polishStoryJoins(state: GameState, prose: string): string {
   const foe = (state.sceneFacts?.lastKill?.name ?? '').trim();
   const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
   if (foe) {
-    next = next.replace(new RegExp(`\\b${actor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'s body lay\\s+(?!in\\b)`, 'gi'), `${foe}'s body lay in `);
+    const actorEsc = actor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const foeEsc = foe.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    next = next.replace(new RegExp(`\\b${actorEsc}'s body lay\\s+(?!in\\b)`, 'gi'), `${foe}'s body lay `);
+    next = next.replace(new RegExp(`\\b(?:On\\s+)?${actorEsc}'s body were\\b`, 'gi'), `On ${foe}'s body were`);
+    next = next.replace(new RegExp(`\\bOn ${foeEsc}'s body were\\b`, 'gi'), `On ${foe}'s body were`);
   }
   next = next.replace(/\b((?:On the )?body lay) in ((?:leather|hide|scale|chain|plate|padded|studded|ring)\b)/gi, '$1 $2');
   next = next.replace(/\bTalked\s*\/\s*asked\s*\(T\d+\)\.?/gi, '');

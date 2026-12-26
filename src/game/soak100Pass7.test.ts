@@ -156,6 +156,7 @@ describe('5 — the addressed NPC must speak, and a landed answer cannot be deni
     const heledaPacket = buildCompletedEventPacket(heleda, 'Talk to Heleda');
     expect(validateWriterDraft(denied, draftCheck({ ...heleda, completedEvent: heledaPacket }, 'Talk to Heleda')).some((issue) => issue.mandatory)).toBe(true);
     expect(recoverSilenceBesideQuotePage(denied)).toBe(denied);
-    expect(finalizeWriterPage({ ...heleda, completedEvent: heledaPacket }, denied, 'Talk to Heleda')).toMatch(/do not know|no established/i);
+    expect(finalizeWriterPage({ ...heleda, completedEvent: heledaPacket }, denied, 'Talk to Heleda')).toMatch(/Heleda/);
+    expect(finalizeWriterPage({ ...heleda, completedEvent: heledaPacket }, denied, 'Talk to Heleda')).not.toMatch(/answer did not come|ford is watched/i);
   });
 });

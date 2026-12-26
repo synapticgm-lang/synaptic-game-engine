@@ -464,7 +464,7 @@ describe('Pass 29 Suite E — leaked labels, contradictions, and assembly', () =
     const hall = rpgHall('p29-col', 42);
     const talkPage = finalizeWriterPage(
       { ...hall, completedEvent: buildCompletedEventPacket(hall, 'Talk to Col.', { typed: true }) },
-      'Col said, "Col keeps the east door."',
+      'Col said, "I keep the east door."',
       'Talk to Col.',
     );
     expect(talkPage).toMatch(/east door/);

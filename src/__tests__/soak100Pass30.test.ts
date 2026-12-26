@@ -412,7 +412,7 @@ describe('Pass 30 Suite E — buy, parley, Faye, road, and assembly', () => {
 
     const talk = finalizeWriterPage(
       { ...hall, completedEvent: buildCompletedEventPacket(hall, 'Talk to Faye Hart.', { typed: true }) },
-      'Faye Hart said, "Faye promised to watch the river road."',
+      'Faye Hart said, "I promised to watch the river road."',
       'Talk to Faye Hart.',
     );
     expect(talk).toMatch(/river road/);

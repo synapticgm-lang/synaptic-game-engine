@@ -12,7 +12,7 @@ export type ClaimedWork = {
 };
 
 const CLAIM =
-  /\b(?:inspect|assess|examine|look at|show(?:ed|ing)?|praise|finished (?:forge )?work|forge work|what I (?:made|forged)|laid out the (?:finished )?work)\b/i;
+  /\b(?:inspect|assess|examine|praise|show(?:ed|ing)?)\b[\s\S]{0,48}\b(?:(?:finished |forge |crafted )?work|what I (?:made|forged)|forged)\b|\b(?:finished (?:forge )?work|forge work|what I (?:made|forged)|laid out the (?:finished )?work)\b/i;
 
 function craftedName(state: GameState): string {
   const attempt = state.craftAttempt;
@@ -57,8 +57,8 @@ export function proseClaimsUngroundedWork(state: GameState, action: string, pros
   if (!text) return false;
   const claim = resolveClaimedWork(state, action);
   const praises = /\b(?:clean work|fine work|clean shape|steady hands?|swing (?:of )?the hammer|swing a hammer|hot metal|temper(?:'s| is| a blade)?|hinge is seated|joins hold|praise[sd]?)\b/i.test(text);
-  const handles = /\b(?:inspect(?:ed|s)?|assess(?:ed|es)?|handl(?:ed|es)|held out|held the forged|laid (?:the |out )?work|finished (?:forge )?work|work you showed|what (?:I|they|you) (?:made|forged)|forged)\b/i.test(text);
+  const handles = /\b(?:handl(?:ed|es)|held out|held the forged|laid (?:the |out )?work|finished (?:forge )?work|work you showed|what (?:I|they|you) (?:made|forged)|forged)\b/i.test(text);
   if (praises || handles) return true;
   if (!claim.claimed || claim.available) return false;
-  return handles;
+  return /\b(?:inspect(?:ed|s)?|assess(?:ed|es)?)\b/i.test(text);
 }
