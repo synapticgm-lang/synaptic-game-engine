@@ -355,7 +355,10 @@ describe('Pass 26 Suite C — retrospective reads are not physical inspection', 
     expect(steps.some((step) => step.action === 'talk' || step.action === 'ask_about')).toBe(false);
     const sealed = sealSettledTurn(state, line);
     expect(['status-read', 'system-read']).toContain(sealed.kind);
-    expect(sealed.speech?.addressee ?? null).toBeNull();
+    const named = line.match(/\bhow\s+([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\s+regards?\s+me\b/)?.[1] ?? '';
+    const here = (state.sceneFacts?.present ?? []).some((name) => name.toLowerCase() === named.toLowerCase());
+    if (named && here) expect(sealed.speech?.addressee ?? null).toBe(named);
+    else expect(sealed.speech?.addressee ?? null).toBeNull();
     expect(settledTurnOwnsPacket(sealed.kind)).toBe(true);
     const next = await resolveTurnHeadless(state, settings(), line, { dryRun: false, typed: true });
     expect(lastGm(next)).not.toMatch(/inspect(?:ed|s)? (?:Hale|Kellan|Edda|Lisle)/i);

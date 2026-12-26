@@ -262,12 +262,12 @@ export function primaryActionClause(input: string): string {
  * Map free-text player input to a coarse programmatic intent.
  * Used for Warden rules and turn summaries — not a full command language yet.
  */
-export function parsePlayerIntent(input: string, _state?: GameState): PlayerIntent {
-  const intent = readIntent(input);
+export function parsePlayerIntent(input: string, state?: GameState): PlayerIntent {
+  const intent = readIntent(input, state);
   return aimsAtSelf(input) ? { ...intent, targetsSelf: true } : intent;
 }
 
-function readIntent(input: string): PlayerIntent {
+function readIntent(input: string, state?: GameState): PlayerIntent {
   const text = primaryActionClause(input);
   if (/\btake\s+stock\b/i.test(input)) {
     return { kind: 'observe', label: 'Observe', targets: [] };
@@ -295,7 +295,9 @@ function readIntent(input: string): PlayerIntent {
     }
     return { kind: 'talk', label: 'Talk / protest', targets: [] };
   }
-  if (isWeaponDrawPrep(text) || isWeaponDrawPrep(input) || isCombatChallenge(text) || isCombatChallenge(input)) {
+  const hostiles = sheetContextFromState(state).hostiles;
+  const attackVerb = /\b(?:attack|strike|slash|stab|shoot|fight|hit|melee|swing)\b/i.test(input);
+  if (isWeaponDrawPrep(text) || isWeaponDrawPrep(input) || ((isCombatChallenge(text) || isCombatChallenge(input)) && ((hostiles ?? []).length || attackVerb))) {
     return { kind: 'attack', label: 'Attack', targets: [] };
   }
   if ((isRetrospectiveRead(text) || isRetrospectiveRead(input)) && !addressedQuestion(text || input)) {
@@ -307,6 +309,9 @@ function readIntent(input: string): PlayerIntent {
   const statusChip = isSystemStatusChip(input);
   for (const rule of RULES) {
     if (statusChip && rule.kind === 'talk') continue;
+    if (rule.kind === 'attack' && challengeWithoutHostile(input, hostiles) && !/\b(?:attack|strike|slash|stab|shoot|fight|hit|melee)\b/i.test(input)) {
+      continue;
+    }
     if (rule.re.test(text)) {
       const targets =
         text.match(/\b(?:the|a|an)\s+([a-z][\w'-]+(?:\s+[a-z][\w'-]+){0,2})/gi)?.map((t) =>
@@ -479,6 +484,8 @@ export interface IntentSheetContext {
   items: string[];
   lastAddressee?: string | null;
   engineMode?: string | null;
+  /** Living hostiles actually here. A challenge with none of these is not an attack. */
+  hostiles?: string[];
 }
 
 export interface StepResolution {
@@ -581,6 +588,13 @@ export function sheetContextFromState(state?: GameState | null): IntentSheetCont
     }
     return out;
   };
+  const hostiles = [
+    ...(state.activeEncounter?.name && (state.activeEncounter.hp ?? 1) > 0 ? [state.activeEncounter.name] : []),
+    ...(state.npcMemories ?? [])
+      .filter((row) => row.disposition === 'hostile' && present.some((name) => name.toLowerCase() === (row.npcName ?? '').toLowerCase()))
+      .map((row) => row.npcName),
+    ...present.filter((name) => /\b(?:thug|bandit|rat|foe|hostile|monster)\b/i.test(name)),
+  ].filter(Boolean) as string[];
   return {
     people: uniq(people),
     present: uniq(present),
@@ -588,7 +602,15 @@ export function sheetContextFromState(state?: GameState | null): IntentSheetCont
     items: uniq(items),
     lastAddressee: state.sceneFacts?.lastAddressee ?? null,
     engineMode: state.engineMode ?? null,
+    hostiles: uniq(hostiles),
   };
+}
+
+function challengeWithoutHostile(clause: string, hostiles: readonly string[] | undefined): boolean {
+  return /\bchallenge\b/i.test(clause ?? '')
+    && Array.isArray(hostiles)
+    && hostiles.length === 0
+    && !/\b(?:attack|strike|hit|swing|fight)\b/i.test(clause ?? '');
 }
 
 /** Existing System-read phrases, owned here so later stages do not reclassify the line. */
@@ -1641,7 +1663,8 @@ function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStep
   if (personInsightTarget(clause, ctx) || (/^read\s+[A-Z]/i.test(clause) && !/\bread\s+(?:the|a|an)\b/i.test(clause))) return 'insight';
   if (/\bmediate\b/i.test(clause)) return 'mediate';
   if (isReadinessOnly(clause) && /\b(?:climb|go|head|move|walk)\b/i.test(clause)) return 'move';
-  if (isWeaponDrawPrep(clause) || isCombatChallenge(clause)) return 'attack';
+  if (isWeaponDrawPrep(clause) || (isCombatChallenge(clause) && (ctx.hostiles ?? []).length)) return 'attack';
+  if (challengeWithoutHostile(clause, ctx.hostiles)) return clauseHasSpeechMarker(clause) ? 'talk' : 'other';
   const deal = readDeal(clause, ctx);
   const travelAct = /\b(?:travel|walk|go|head|move|leave|journey)\b/i.test(clause) && !/\b(?:buy|sell|trade|offer|haggle|barter)\b/i.test(maskKnownEntities(clause, ctx));
   if (deal && !travelAct && !/\?|\bwhether\b|\bif\b/i.test(clause)) return 'deal';
@@ -1679,6 +1702,9 @@ function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStep
   if (clauseHasSpeechMarker(clause)) return 'talk';
   for (const rule of RULES) {
     if (rule.kind === 'talk' || rule.kind === 'refuse') continue;
+    if (rule.kind === 'attack' && challengeWithoutHostile(clause, ctx.hostiles) && !/\b(?:attack|strike|slash|stab|shoot|fight|hit|melee)\b/i.test(clause)) {
+      continue;
+    }
     if (rule.re.test(clause)) {
       return rule.kind as IntentStepAction;
     }
@@ -1935,7 +1961,7 @@ function collapseActionPlan(steps: IntentStep[]): IntentStep[] {
     if (isWeaponDrawPrep(clause) && (attacks.length > 0 || steps.some((row) => row.action === 'attack'))) {
       continue;
     }
-    if (step.action === 'attack' || /\bpressing the fight\b/i.test(clause) || isCombatChallenge(clause)) {
+    if (step.action === 'attack' || /\bpressing the fight\b/i.test(clause)) {
       if (keptAttack) continue;
       keptAttack = true;
       out.push({ ...step, action: 'attack' });

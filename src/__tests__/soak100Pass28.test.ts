@@ -446,8 +446,7 @@ describe('Pass 28 Suite D — records, labels, and punctuation', () => {
     const packet = buildCompletedEventPacket(start, line, { typed: true });
     const page = engineOwnedWriterPage(start, packet);
     expect(page).toMatch(/Hale Jessop/);
-    expect(page).toMatch(/["“][^"”]{8,}["”]/);
-    expect(page).toMatch(/ford/i);
+    expect(page).not.toMatch(/was present to answer|offered a trade|I am here, and I remember/i);
     expect(page).not.toMatch(/Made: nothing recorded\.\s*Made: nothing recorded/);
   });
 

@@ -2609,6 +2609,21 @@ export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: 
   if (/\b(?:forged|worked it into|hammer it|vouch for that steel|got the touch|clean nail|piece of work|serviceable blade|fine work|horseshoe)\b/i.test(claimText) && !gained && !/\b(?:nail|horseshoe|blade|knife)\b/i.test(held)) {
     return true;
   }
+  const crafted = !!(state.craftAttempt?.succeeded && state.craftAttempt.source === 'craft') || !!state.completedEvent?.playerCrafted;
+  if (!crafted && /\b(?:laid out|set out|held out|showed)\b/i.test(unquotedNarration(text)) && /\b(?:finished|forge|forged|smith(?:ing)? work|knife|horseshoe|blade)\b/i.test(unquotedNarration(text))) {
+    return true;
+  }
+  const buyFailed = state.completedEvent?.settledTurn?.kind === 'buy' && state.completedEvent.settledTurn.outcome !== 'success';
+  if (buyFailed && /\b(?:set|laid|placed|handed|bought|paid)\b/i.test(unquotedNarration(text)) && /\b(?:iron|coal|crate|goods)\b/i.test(unquotedNarration(text))) {
+    return true;
+  }
+  if (buyFailed) {
+    const price = (state.completedEvent?.settledTurn?.fact ?? '').match(/\b(\d+)\s+coin\b/i)?.[1];
+    const quoted = [...text.matchAll(/["“]([^"”]+)["”]/g)].map((row) => row[1] ?? '').join(' ');
+    if (price && /\b(?:coin|price|cost)\b/i.test(quoted) && !new RegExp(`\\b${price}\\b`).test(quoted) && /\b\d+\b/.test(quoted)) {
+      return true;
+    }
+  }
   if (!talkOrAskAction(state) && /\b(?:nail|horseshoe)\b/i.test(unquotedNarration(text)) && /\b(?:forged|made|worked|received|gained|took)\b/i.test(unquotedNarration(text)) && !gained && !/\b(?:nail|horseshoe|blade|knife)\b/i.test(held)) {
     return true;
   }
@@ -2858,7 +2873,12 @@ export function polishStoryJoins(state: GameState, prose: string): string {
   next = next.replace(/\bempty-grouped\b/gi, 'empty');
   next = next.replace(/\bThe travel step resolved as done\.\s*/gi, '');
   next = next.replace(/\bThe System logged the move as done\.\s*/gi, '');
+  next = next.replace(/\bThe System marked the move as done\.\s*/gi, '');
   next = next.replace(/\bThe System marked the quiet\.\s*/gi, '');
+  next = next.replace(/[^.!?]*\bThe system chimed quietly in their head\b[^.!?]*[.!?]\s*/gi, '');
+  next = next.replace(/[^.!?]*\beight small marks of experience\b[^.!?]*[.!?]\s*/gi, '');
+  next = next.replace(/[^.!?]*\bseventeen experience points gained\b[^.!?]*[.!?]\s*/gi, '');
+  next = next.replace(/\b(?:a|an)\s+suit\s+of\s+(?:the\s+)?((?:leather|chain|scale|plate|hide|studded leather|ring)\s+(?:armor|armour|mail))\b/gi, '$1');
   next = next.replace(/\bSystem:\s*path confirmed\.\s*/gi, '');
   next = next.replace(/[^.!?]*\bThe System recorded the arrival\b[^.!?]*[.!?]\s*/gi, '');
   next = next.replace(/[^.!?]*\bThe system's voice was flat\b[^.!?]*[.!?]\s*/gi, '');

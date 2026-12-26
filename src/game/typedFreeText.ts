@@ -303,6 +303,16 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
     };
   }
 
+  if (/\bchallenge\b/i.test(clause) && !/\b(?:attack|strike|hit|swing|fight)\b/i.test(clause) && !hostileParleyContext(state)) {
+    return {
+      tried,
+      done: true,
+      reason: 'called out with no hostile here',
+      engineResult: `${(state?.character?.name ?? 'Jax').trim() || 'Jax'} called out, and no hostile answered.`,
+      economySlot: slot,
+    };
+  }
+
   if (step.unplacedMove || ((step.action === 'move' || step.action === 'sneak') && !step.destination)) {
     return {
       tried,

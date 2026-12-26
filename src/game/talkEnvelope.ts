@@ -141,7 +141,8 @@ export function buildTalkEnvelope(
 ): string {
   // A parley is spoken to the foe the engine resolved, not to whoever is first on the cast list.
   const settled = packet.settledTurn;
-  if (settled && settled.kind !== 'talk' && settled.kind !== 'ask' && settled.kind !== 'offer') return '';
+  const lookBackReply = settled?.kind === 'status-read' && !!settled.speech?.addressee && !settled.speech.missingRecipients;
+  if (settled && settled.kind !== 'talk' && settled.kind !== 'ask' && settled.kind !== 'offer' && !lookBackReply) return '';
   if (settled?.speech?.missingRecipients) return '';
   const foe = packet.verb === 'parleyed' ? (packet.target ?? '').trim() : '';
   const who = settled?.speech?.addressee || foe || addressedCastName(state, playerInput);
@@ -294,7 +295,7 @@ export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPa
   if (!slots.length && record?.fact) slots.push(record.fact.replace(/\s+/g, ' ').trim());
   const seen = new Set<string>();
   const unique: string[] = [];
-  const banned = /I heard you, and I will answer from what I know of|I am here at |I am here, and I remember|I am here, and I can answer|answered \w+ and stayed in the talk|stayed in the talk|stayed in sight|stayed as it was|is still here|heard the offer|named no terms yet|kept the turn moving|kept watch|refused to answer|moment stayed with what was settled|turn stayed with the settled facts|spoke with Jax|Talked\s*\/\s*asked/i;
+  const banned = /I heard you, and I will answer from what I know of|I am here at |I am here, and I remember|I am here, and I can answer|answered \w+ and stayed in the talk|stayed in the talk|stayed in sight|stayed as it was|is still here|heard the offer|named no terms yet|kept the turn moving|kept watch|refused to answer|moment stayed with what was settled|turn stayed with the settled facts|spoke with Jax|Talked\s*\/\s*asked|was present to answer|offered a trade to/i;
   for (const slot of slots) {
     const key = slot.toLowerCase();
     if (seen.has(key)) continue;
@@ -347,8 +348,9 @@ export function formatTalkWriterFacing(
   state: GameState,
   opts?: { stricter?: boolean; perspective?: NarrativePerspective }
 ): string {
-  const speech = packet.settledTurn?.kind === 'talk' || packet.settledTurn?.kind === 'ask' || packet.settledTurn?.kind === 'offer';
-  const spoke = speech && (packet.outcome === 'spoke' || packet.verb === 'spoke' || packet.settledTurn?.outcome === 'refusal');
+  const speech = packet.settledTurn?.kind === 'talk' || packet.settledTurn?.kind === 'ask' || packet.settledTurn?.kind === 'offer'
+    || (packet.settledTurn?.kind === 'status-read' && !!packet.settledTurn.speech?.addressee);
+  const spoke = speech && (packet.outcome === 'spoke' || packet.verb === 'spoke' || packet.settledTurn?.outcome === 'refusal' || packet.settledTurn?.kind === 'status-read');
   const talkContext =
     (packet.talkContext ?? '').trim() || (spoke ? buildTalkEnvelope(state, packet.playerAction, packet) : '');
   const stamped = talkContext ? { ...packet, talkContext } : packet;

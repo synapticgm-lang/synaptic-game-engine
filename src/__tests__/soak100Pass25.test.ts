@@ -395,6 +395,9 @@ describe('Pass 25 Suite A — action planning and settlement', () => {
         lastBeat: '',
         updatedTurn: 94,
       },
+      npcMemories: present
+        ? [{ npcId: 'lisle-moss', npcName: 'Lisle Moss', disposition: 'neutral', facts: [], lastSeenTurn: 94, location: 'Ash Hall', met: true }]
+        : [{ npcId: 'lisle-moss', npcName: 'Lisle Moss', disposition: 'neutral', facts: [], lastSeenTurn: 90, location: 'Village smithy', met: true }],
     });
     const steps = parsePlayerSteps(T94_CHECK, sheetContextFromState(hall)).steps;
     expect(steps.some((step) => step.action === 'talk' || step.action === 'ask_about' || step.action === 'deal')).toBe(false);
@@ -402,14 +405,15 @@ describe('Pass 25 Suite A — action planning and settlement', () => {
     const sealed = sealSettledTurn(hall, T94_CHECK);
     expect(['status-read', 'system-read']).toContain(sealed.kind);
     expect(settledTurnOwnsPacket(sealed.kind)).toBe(true);
-    expect(sealed.speech?.addressee ?? null).toBeNull();
+    if (present) expect(sealed.speech?.addressee ?? null).toBe('Lisle Moss');
+    else expect(sealed.speech?.addressee ?? null).toBeNull();
     const prepared = prepareWriterInputWithTownsfolk(hall, T94_CHECK, { typed: true });
-    expect(prepared.packet.talkContext ?? '').toBe('');
+    if (!present) expect(prepared.packet.talkContext ?? '').toBe('');
     expect(prepared.packet.actionId ?? '').not.toMatch(/typed:talk/);
     const manifest = buildSealedManifest(hall, T94_CHECK);
     expect(manifest.gist).not.toMatch(/SOCIAL CRISIS|vigil/i);
     const next = await resolveTurnHeadless(hall, settings(), T94_CHECK, { dryRun: false, typed: true });
-    expect(next.completedEvent?.talkContext ?? '').toBe('');
+    if (!present) expect(next.completedEvent?.talkContext ?? '').toBe('');
     expect(next.completedEvent?.actionId ?? '').not.toMatch(/typed:talk/);
     expect(lastGm(next)).not.toMatch(/price/i);
   });
@@ -603,11 +607,11 @@ describe('Pass 25 Suite D — tabletop roles and language rendering', () => {
     expect(sealed.kind).toBe('offer');
     expect(sealed.speech?.addressee).toBe('Zora Underhill');
     expect(sealed.speech?.missingRecipients).toBe(false);
-    expect(sealed.fact ?? '').toMatch(/Zora Underhill/);
-    expect(sealed.fact ?? '').not.toMatch(/No villagers|Nobody is present|herbalist/i);
+    expect(sealed.fact ?? '').not.toMatch(/No villagers|Nobody is present|was present to answer|offered a trade/i);
     const next = await resolveTurnHeadless(start, settings(), T24_OFFER, { dryRun: false, typed: true });
     expect(next.completedEvent?.settledTurn?.speech?.addressee).toBe('Zora Underhill');
-    expect(lastGm(next)).not.toMatch(/No villagers are here/i);
+    expect(lastGm(next)).toMatch(/Zora Underhill/);
+    expect(lastGm(next)).not.toMatch(/No villagers are here|was present to answer|offered a trade/i);
 
     const zoraGone = tabletopReady('p25-offer-gone', 24, {
       sceneFacts: { crowd: 'sparse', noise: 'quiet', present: ['Missing Herbalist'], props: [], lastBeat: '', updatedTurn: 24 },

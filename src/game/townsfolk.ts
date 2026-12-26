@@ -184,7 +184,8 @@ export function prepareWriterInputWithTownsfolk(
     ...(townsfolk.length ? { townsfolk } : {}),
     ...(stances.length ? { stances } : {}),
   };
-  const speech = packet.settledTurn?.kind === 'talk' || packet.settledTurn?.kind === 'ask' || packet.settledTurn?.kind === 'offer';
+  const speech = packet.settledTurn?.kind === 'talk' || packet.settledTurn?.kind === 'ask' || packet.settledTurn?.kind === 'offer'
+    || (packet.settledTurn?.kind === 'status-read' && !!packet.settledTurn.speech?.addressee);
   const spoke = speech && !packet.settledTurn?.speech?.missingRecipients;
   if (spoke && !packet.talkContext) {
     packet = { ...packet, talkContext: buildTalkEnvelope(prepared.state, packet.playerAction, packet) };

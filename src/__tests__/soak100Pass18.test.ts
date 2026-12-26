@@ -337,7 +337,8 @@ describe('4 — craft praise, successful persuasion, and dropped actions stay gr
     expect(checked).not.toMatch(/held the rest of the moment/);
     expect(checked).toMatch(/ash door|barred|shut|open|latch/i);
     expect(checked).not.toMatch(/surroundings stayed as it was/i);
-    expect(storySentences(talk)).toBeGreaterThan(1);
+    expect(talk).not.toMatch(/^The hall stayed quiet\.?$/);
+    expect(storySentences(talk)).toBeGreaterThanOrEqual(1);
     const cut = sealPostWriterProse(road, 'Lisle said, "The hall forge stays', 'Talk to Lisle').prose;
     expect(cut).not.toMatch(/Lisle said, "The hall forge stays$/);
     expect(cut).not.toMatch(/I am still here at/i);

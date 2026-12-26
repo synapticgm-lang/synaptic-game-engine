@@ -403,6 +403,12 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   if (quotedNow && SILENCE_BESIDE_QUOTE.test(narrated)) {
     out.push('Silent refusal contradicts the quoted answer. Rewrite the talk beat so the addressed person speaks.');
   }
+  const lookBackWho = (check.state.completedEvent?.settledTurn?.speech?.addressee ?? '').trim();
+  if (check.state.completedEvent?.settledTurn?.kind === 'status-read' && lookBackWho && here.some((name) => name.toLowerCase() === lookBackWho.toLowerCase() || name.toLowerCase().includes(lookBackWho.toLowerCase()))) {
+    if (!quotedNow || !new RegExp(`\\b${lookBackWho.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text)) {
+      out.push(`Look-back lock: ${lookBackWho} is here and must answer in prose.`);
+    }
+  }
   if (isTalkTurn(check.playerInput, check.intent) && here.length) {
     if (!quotedNow) out.push('Someone must answer the player in quoted speech.');
     if (storySentences(text) < 2) out.push('Too thin: the page needs more than one sentence.');
@@ -844,6 +850,16 @@ export function ensureCrowdOrRoleTalkAnswered(
   return text;
 }
 
+function coherentWriterPage(raw: string, check: DraftCheck): string {
+  const packet = check.state.completedEvent;
+  const rendered = packet ? renderWriterDraft(raw, check.state, packet).prose : '';
+  const text = (rendered || raw || '').replace(/\s+/g, ' ').trim();
+  if (!text || looksLikeProtocolResidue(text)) return '';
+  if (storySentences(text) < 2) return '';
+  if ((text.match(/[A-Za-z0-9][\w'’-]*/g) ?? []).length < 12) return '';
+  return text;
+}
+
 /** One structured retry, then the engine-owned page. No salvage rewrites after accept. */
 export async function runWriterTurnWithFightRetry(opts: {
   firstRaw: string;
@@ -873,6 +889,14 @@ export async function runWriterTurnWithFightRetry(opts: {
 
   if (prose && !mandatory.length) {
     return { ...accepted, prose, outcome: 'accepted', remaining: writerDraftProblems(prose, check) };
+  }
+  const coherentOriginal = coherentWriterPage(opts.firstRaw, check);
+  const talkTurn = isTalkTurn(check.playerInput, check.intent);
+  if (talkTurn && coherentOriginal && !mandatory.some((issue) => /truth|lock|absent|invent|mechanical|weather|hostile|travel/i.test(issue.detail))) {
+    const kept = finalizeWriterPage(check.state, coherentOriginal, check.playerInput);
+    if (kept.trim()) {
+      return { ...accepted, prose: kept, outcome: 'accepted', remaining: writerDraftProblems(kept, check), firstDraft: coherentOriginal };
+    }
   }
 
   if (!fightAlreadyRetried) {
@@ -956,7 +980,11 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
   if (quiet) next = quiet;
   next = next.replace(/\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)? does not know\.\s*/g, '');
   const talkWho = (sealed.completedEvent?.settledTurn?.speech?.addressee ?? '').trim();
-  const writerTalk = !!(talkWho && /["“][^"”]{4,}["”]/.test(next) && new RegExp(`\\b${talkWho.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(next));
+  const talkFirst = talkWho.split(/\s+/)[0] ?? '';
+  const writerTalk = !!(talkWho && /["“][^"”]{4,}["”]/.test(next) && (
+    new RegExp(`\\b${talkWho.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(next)
+    || (talkFirst.length >= 3 && new RegExp(`\\b${talkFirst.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(next))
+  ));
   if (!writerTalk) next = composeSettledPage(sealed, next);
   next = tidyWriterPage(sealed, next);
   next = lockSettledProse(sealed, next);
@@ -975,6 +1003,22 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
     next = polishStoryJoins(sealed, next);
   }
   if (!writerTalk && (!next.trim() || looksLikeProtocolResidue(next)) && sealed.completedEvent) {
+    next = composeSettledPage(sealed, engineOwnedWriterPage(sealed, sealed.completedEvent));
+    next = splitProseSentences(next).filter((sentence) => !isInternalMemoryNote(sentence)).join(' ');
+    next = stripGeneratorTags(next);
+    next = polishStoryJoins(sealed, next);
+  }
+  const silentWho = (sealed.completedEvent?.settledTurn?.speech?.addressee ?? '').trim();
+  const silentKind = sealed.completedEvent?.settledTurn?.kind;
+  if (
+    sealed.completedEvent
+    && silentWho
+    && (silentKind === 'talk' || silentKind === 'ask' || silentKind === 'offer')
+    && storySentences(next) <= 1
+    && !/["“][^"”]{4,}["”]/.test(next)
+    && !new RegExp(`\\b${silentWho.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(next)
+    && !((silentWho.split(/\s+/)[0] ?? '').length >= 3 && new RegExp(`\\b${(silentWho.split(/\s+/)[0] ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(next))
+  ) {
     next = composeSettledPage(sealed, engineOwnedWriterPage(sealed, sealed.completedEvent));
     next = splitProseSentences(next).filter((sentence) => !isInternalMemoryNote(sentence)).join(' ');
     next = stripGeneratorTags(next);
@@ -1214,7 +1258,7 @@ function answerersHere(check: DraftCheck, packet: CompletedEventPacket): string[
   }
   return out;
 }
-const SILENCE_BESIDE_QUOTE = /\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b|\bdid not answer\b|\bdid not (?:say a (?:single )?word|speak|answer)\b|\bdidn't (?:say a (?:single )?word|speak|answer)\b|\b(?:his|her|their)\s+mouth\s+stayed\s+(?:closed|shut)\b|\b(?:his|her|their)\s+lips\s+stayed\s+(?:pressed|shut|closed)\b|\bthe answer did not come\b|\bno answer came\b|\bnever answered\b|\bsaid what was plainly unsaid\b|\bwaited for a reply that did not come\b|\bgave nothing back\b|\blooked up without answering\b/i;
+const SILENCE_BESIDE_QUOTE = /\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b|\bdid not answer\b|\bdid not (?:say a (?:single )?word|speak|answer)\b|\bdidn't (?:say a (?:single )?word|speak|answer)\b|\bstayed silent\b|\bremained silent\b|\bgave no answer\b|\b(?:his|her|their)\s+mouth\s+stayed\s+(?:closed|shut)\b|\b(?:his|her|their)\s+lips\s+stayed\s+(?:pressed|shut|closed)\b|\bthe answer did not come\b|\bno answer came\b|\bnever answered\b|\bsaid what was plainly unsaid\b|\bwaited for a reply that did not come\b|\bgave nothing back\b|\blooked up without answering\b/i;
 const hasQuote = (prose: string) => /["“][^"“”]{3,}["”]/.test(prose);
 
 /** Drop silence sentences that sit beside a quote. Empty when the page would lose the quote. */
@@ -1222,7 +1266,16 @@ export function recoverSilenceBesideQuotePage(prose: string): string {
   if (!hasQuote(prose)) return '';
   const narrated = (prose ?? '').replace(/["“][^"”]*["”]/g, ' ');
   if (!SILENCE_BESIDE_QUOTE.test(narrated)) return '';
-  const kept = splitProseSentences(prose).filter((s) => !SILENCE_BESIDE_QUOTE.test(s.replace(/["“][^"”]*["”]/g, ' ')));
+  const kept = splitProseSentences(prose).flatMap((sentence) => {
+    const spoken = /["“][^"”]{2,}["”]/.test(sentence);
+    if (!SILENCE_BESIDE_QUOTE.test(sentence.replace(/["“][^"”]*["”]/g, ' '))) return [sentence];
+    if (!spoken) return [];
+    const stripped = sentence
+      .replace(/(?:^|[;,]\s*|\s+)(?:and\s+)?[^"“]*?\b(?:did not answer|didn't answer|stayed silent|remained silent|gave no answer|said nothing|never answered|gave nothing away)\b[^"“]*/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return stripped && hasQuote(stripped) ? [stripped] : [sentence];
+  });
   const next = kept.join(' ').replace(/\s+/g, ' ').trim();
   if (hasQuote(next) && !SILENCE_BESIDE_QUOTE.test(next.replace(/["“][^"”]*["”]/g, ' '))) return next;
   return '';
@@ -1382,7 +1435,6 @@ function sanitizeHardTruthProse(prose: string, check: DraftCheck): string {
     next = next.replace(new RegExp(`\\b${esc}(?:'s|’s)\\s+(palm|hand|hands|face|eyes|fingers|mouth)\\b`, 'gi'), `${pc}'s $1`);
   }
   next = scrubInventedPersonNames(state, next);
-  next = next.replace(/["“]\s*(?:Talk to|Read|Ask)\s+[^"”]+["”]/gi, '"I heard you."');
   next = next.replace(/\bthe\s+the\b/gi, 'the');
   next = splitProseSentences(next).filter((sentence) => !playerQuestionOutsideQuotes(check.playerInput, sentence)).join(' ');
   next = splitProseSentences(next).filter((sentence) => {

@@ -84,10 +84,15 @@ export function unauthorizedForeignScript(text: string, allowed: readonly string
 }
 
 export function realizeEnglishItemNouns(text: string): string {
-  return (text ?? '').replace(
-    /\b([Aa])\s+((?:leather|chain|scale|plate|hide|studded leather|ring)\s+(?:armor|armour|mail))\b/g,
-    (_m, _art: string, noun: string) => noun.toLowerCase(),
-  );
+  return (text ?? '')
+    .replace(
+      /\b(?:a|an)\s+suit\s+of\s+(?:the\s+)?((?:leather|chain|scale|plate|hide|studded leather|ring)\s+(?:armor|armour|mail))\b/gi,
+      (_m, noun: string) => noun.toLowerCase(),
+    )
+    .replace(
+      /\b([Aa])\s+((?:leather|chain|scale|plate|hide|studded leather|ring)\s+(?:armor|armour|mail))\b/g,
+      (_m, _art: string, noun: string) => noun.toLowerCase(),
+    );
 }
 function tokNum(m: RegExpMatchArray): string {
   return (m[1] ?? m[2] ?? '').toLowerCase();
