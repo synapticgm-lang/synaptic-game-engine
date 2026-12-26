@@ -5,7 +5,7 @@ import { isOutOfTalkingRange } from './hereSpot.ts';
 import { UNDERWAY_HERE, underwayHereLabel } from './locationName.ts';
 import { resolvePlace } from './places.ts';
 import { companionTravelConsent } from './companionAgency.ts';
-import { withMemoryPresentFlag } from './presentAuthority.ts';
+import { seat, withMemoryPresentFlag } from './presentAuthority.ts';
 const SHEET_BOOKKEEPING = /^(?:Bible roster|Introduced in play|Seen in play|Knows the player as|Authored line|Speech:)/i;
 const VOICE_NOTE = /^Speech:/i;
 export function sheetMemoryLine(m: NpcMemory, pcName?: string | null): string {
@@ -145,6 +145,17 @@ function companionRecords(state: GameState): NpcMemory[] {
   }
   return out;
 }
+/** Seat a remembered person the current beat names, even when the memory has no place stamp. */
+export function seatMemoriesNamedInProse(state: GameState, prose: string): GameState {
+  const text = (prose ?? '').toLowerCase();
+  if (!text) return state;
+  const names = (state.npcMemories ?? [])
+    .filter((m) => !m.memoryOnly && (m.npcName ?? '').trim() && text.includes(m.npcName.trim().toLowerCase()))
+    .map((m) => m.npcName.trim());
+  if (!names.length) return state;
+  return seat(state, names);
+}
+
 export function presentNpcRecords(state: GameState): NpcMemory[] {
   const out: NpcMemory[] = [];
   const seen = new Set<string>();

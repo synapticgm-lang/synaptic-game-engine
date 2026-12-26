@@ -19,6 +19,7 @@ import type { CirclingMemory, GameState, QuestObjective } from './types';
 import { hubsForBibleId, matchHub, outdoorHubTravelChoices, questTravelSite } from './outdoorHubs';
 import { discoveredPlaceKeys } from './places';
 import { isMetNpc, presentNpcRecords } from './npcRecords';
+import { shopChips } from './shopChips';
 import { engineAllowsCombat } from './beatContract';
 import { isRoadLabel, isTripHere } from './travelJourney';
 import { giverIsHere, isTalkStageObjective, talkStageGiver } from './questGiver';
@@ -26,7 +27,8 @@ import { hallTopicAlreadyAnswered } from './openingEstablishment';
 import { modeProfile } from './rules/modeProfile';
 import { travelChipMoves } from './chipLegality';
 import { objectiveOpensInterior } from './enterInterior';
-import { storyRpgDecisionChip } from './storyRpgProgress';
+import { standingContactsHere, storyRpgDecisionChip } from './storyRpgProgress';
+import { openRouteView } from './questRoutes';
 import { tabletopStepAnchor, tabletopStepChip } from './tabletopQuestProgress';
 import { mainSpineQuest } from './questPlay';
 import { stallPressureActive } from './openThreads';
@@ -661,6 +663,8 @@ export function chipProgressScore(state: GameState, chip: string): number {
     // is not the Fate-weighted first pick while Ask chips sit open (s9601 T160–T165).
     if (samePlace(d, prev)) return 9 + repeat;
     if ((mem?.recentPlaces ?? []).some((p) => samePlace(d, p))) return 8 + repeat;
+    // OPEN2 — after a no-progress run, a way-on travel chip outranks another search.
+    if (turnsWithoutProgress(state) >= STALL_N) return 0 + repeat;
     const visited = (state.places ?? []).some((p) => p.lastVisitedTurn != null && p.name.toLowerCase() === d);
     // OPEN9 — aimless Walk/Travel while Gather stock exists ranks worse than Gather.
     // LitRPG / Story RPG only — tabletop road Walk on must stay ahead of Keep lookout (29w).
@@ -681,10 +685,21 @@ export function chipProgressScore(state: GameState, chip: string): number {
   ) {
     return 5 + repeat;
   }
-  if (/^(?:enter|next unexplored room|fight the|open the|search the)\b/i.test(chip)) return 1 + repeat;
-  const unmet = presentNpcRecords(state).filter((m) => !isMetNpc(m)).map((m) => m.npcName.toLowerCase());
-  if (unmet.some((n) => lower.includes(n))) return 2 + repeat;
+  if (/^(?:enter|next unexplored room|fight the|open the|search the|check the chest)\b/i.test(chip)) return 1 + repeat;
   const fam = actionFamily(chip);
+  const unmet = presentNpcRecords(state).filter((m) => !isMetNpc(m)).map((m) => m.npcName.toLowerCase());
+  // First Talk/Ask with an unmet person is progress. Standing / contact labels that only mention the name are not.
+  if (fam === 'talk' && unmet.some((n) => lower.includes(n))) return 2 + repeat;
+  if (shopChips(state).some((c) => c.label.toLowerCase() === lower)) return 1 + repeat;
+  // A contact route with nobody here who stands with the player fails on pick (OPT4-2). Rank it below Wait.
+  const contactRoute = (openRouteView(state)?.step.routes ?? []).find(
+    (r) => r.kind === 'contact' && (r.label ?? '').trim().toLowerCase() === lower,
+  );
+  if (contactRoute && standingContactsHere(state).length === 0) return 7 + repeat;
+  // Standing is optional RPG chrome. It ranks below first Talk and Search so it cannot crowd those chips.
+  if (presentNpcRecords(state).some((m) => chip === `Press your standing with ${(m.npcName ?? '').trim()}`)) {
+    return 4 + repeat;
+  }
   // T10AR — under stall, an untried talk/agenda chip outranks revisit travel.
   if (fam === 'talk' && triedAgo(state, chip) == null && stallPressureActive(state)) return 1 + repeat;
   if (fam === 'fight') return 1 + repeat;

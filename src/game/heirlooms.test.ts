@@ -125,7 +125,7 @@ describe('heirlooms', () => {
     expect(s.npcMemories?.find((m) => m.npcId === id)?.heirloom?.holderId).toBe('player');
     expect(s.stateTxLog?.some((t) => /Heirloom gift/i.test(t.summary))).toBe(true);
 
-    const packet = buildCompletedEventPacket(s, 'look around');
+    const packet = buildCompletedEventPacket(s, 'look around', { typed: true });
     const row = buildFactSheet(s, packet, 'look around').present.find((p) => p.name === 'Sheriff Brann');
     expect(row?.signature).toBeUndefined();
 
@@ -134,12 +134,12 @@ describe('heirlooms', () => {
       npcMemories: [memory(id, 'Sheriff Brann', 'sheriff')],
       sceneFacts: { present: ['Sheriff Brann'], props: [], crowd: 'sparse', noise: 'quiet', lastBeat: '', updatedTurn: 4 },
     }), 'Sheriff Brann', 'Lowmarket');
-    const shown = buildFactSheet(before, buildCompletedEventPacket(before, 'look'), 'look').present.find((p) => p.name === 'Sheriff Brann');
+    const shown = buildFactSheet(before, buildCompletedEventPacket(before, 'look', { typed: true }), 'look').present.find((p) => p.name === 'Sheriff Brann');
     expect(shown?.signature).toBe(label);
     expect(shown?.carried).toEqual([label]);
     const mention = await applyFactGate({
       prose: `Sheriff Brann kept the ${label} at his side.`,
-      sheet: buildFactSheet(before, buildCompletedEventPacket(before, 'look'), 'look'),
+      sheet: buildFactSheet(before, buildCompletedEventPacket(before, 'look', { typed: true }), 'look'),
       pcName: 'Jax',
       factCheckEnabled: false,
     });
@@ -147,13 +147,15 @@ describe('heirlooms', () => {
     expect(mention.prose).toMatch(/old campaign blade/i);
     const pocket = await applyFactGate({
       prose: 'Jax pocketed the old campaign blade.',
-      sheet: buildFactSheet(before, buildCompletedEventPacket(before, 'look'), 'look'),
+      sheet: buildFactSheet(before, buildCompletedEventPacket(before, 'look', { typed: true }), 'look'),
       pcName: 'Jax',
       factCheckEnabled: false,
+      refs: [{ tok: 't1', id: 'kit:old-campaign-blade', use: 'prop_used' }],
+      refEnum: [{ tok: 't0', id: 'here', display: 'Lowmarket', klass: 'place' }],
     });
     expect(pocket.prose).not.toMatch(/old campaign blade/i);
     const moved = transferHeirloom(before, id, 'gift');
-    const afterSheet = buildFactSheet(moved, buildCompletedEventPacket(moved, 'look'), 'look');
+    const afterSheet = buildFactSheet(moved, buildCompletedEventPacket(moved, 'look', { typed: true }), 'look');
     const held = await applyFactGate({
       prose: 'Jax pocketed the old campaign blade.',
       sheet: afterSheet,
@@ -200,7 +202,7 @@ describe('heirlooms', () => {
     const row = buildFactSheet({
       ...roster,
       sceneFacts: { present: ['Harker Vale'], props: [], crowd: 'sparse', noise: 'quiet', lastBeat: '', updatedTurn: 4 },
-    }, buildCompletedEventPacket(roster, 'look'), 'look').present.find((p) => p.name === 'Harker Vale');
+    }, buildCompletedEventPacket(roster, 'look', { typed: true }), 'look').present.find((p) => p.name === 'Harker Vale');
     expect(row?.signature).toBe('harbor stamp');
     expect(row?.carried).toEqual(['harbor stamp']);
 

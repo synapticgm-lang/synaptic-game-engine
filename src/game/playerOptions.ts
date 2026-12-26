@@ -16,7 +16,7 @@ import { roundCombatChips } from './tabletop/combatChips';
 import { canSkipAheadTo } from './fastForward';
 import { originPad } from './rules/rpgOrigin';
 import { tabletopCreationPending } from './tabletop/creationFlow';
-import { finalSceneOptionChips } from './finalOptions';
+import { finalSceneOptionChips, sceneOptionCount } from './finalOptions';
 import { isStorytellerRetryPage } from './openingWriterNotes';
 import { boundEngineChip, engineChips } from './choicePipeline';
 
@@ -122,11 +122,22 @@ export function shapePlayerOptionsAsRecords(
     ...bound,
     ...candidates.filter((o) => !bound.some((b) => b.actionId === o.actionId)),
   ];
-  return finalSceneOptionChips(state, ordered).map((c) => ({
+  const writerIds = bound.map((o) => o.actionId);
+  const chips = finalSceneOptionChips(
+    state,
+    ordered,
+    writerIds.length <= sceneOptionCount(state.engineMode) ? writerIds : [],
+  ).map((c) => ({
     actionId: c.actionId,
     label: c.label,
     ...(c.entityId ? { entityId: c.entityId } : {}),
   }));
+  // Brief 12: a legal writer label stays on its bound action id when that id is on the pad.
+  for (const writer of bound) {
+    const at = chips.findIndex((c) => c.actionId === writer.actionId);
+    if (at >= 0) chips[at] = { ...chips[at]!, label: writer.label };
+  }
+  return chips;
 }
 
 /** Drop raw ids, unreachable travel, and thread chips that only restate. Cap via finalOptions. */

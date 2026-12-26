@@ -26,7 +26,7 @@ import {
 import { isClosedScenePersonPad } from './closedScenePerson';
 import { isObjectPersonPad, ledgerSlotPeople } from './slotGlue';
 import { isLastKillTalkPad, matchesLastKillName } from './combatAuthority';
-import { presentNpcRecords } from './npcRecords';
+import { presentNpcRecords, seatMemoriesNamedInProse } from './npcRecords';
 import { spineEngineChipLabels } from './pyoaSpine';
 import { enumerateLegalEdges as enumerateBeatEdges, edgesToChoiceLabels as beatEdgeLabels } from './choiceEdge';
 import { enumerateLegalEdges as enumerateGraphEdges, edgesToChoiceLabels as graphEdgeLabels } from './graphChoices';
@@ -37,6 +37,7 @@ import { openingOfferOrRiteActionId, openingOfferPads } from './openingEstablish
 import { storyRpgDecisionChip } from './storyRpgProgress';
 import { tabletopStepChip } from './tabletopQuestProgress';
 import { shopChips } from './shopChips';
+import { merchantHere } from './merchant';
 import { inspirationRerollPads } from './rules/houseRules';
 import { originPad } from './rules/rpgOrigin';
 import { isJourneyStepLine, isJourneyUnderway, journeyPads } from './travelJourney';
@@ -74,6 +75,10 @@ export function resolveAskTalkChip(
 ): { label: string; entityId: string } | 'drop' | null {
   const raw = (label ?? '').replace(/\s+/g, ' ').trim();
   if (!raw) return null;
+  // Fight / shop / route chips carry foe: or npc: targets that are not talk binds.
+  // label: fallbacks still go through the CAST templates below.
+  const actionId = (opts?.actionId ?? '').trim();
+  if (actionId && !actionId.startsWith('person:') && !actionId.startsWith('label:')) return null;
   // D-90a: every present record is addressable, met or not (same people the affordance builder chips).
   const present = presentNpcRecords(state).filter(
     (r) => !matchesLastKillName(r.npcName, state.sceneFacts?.lastKill),
@@ -736,14 +741,22 @@ export function engineChips(state: GameState, storyProse = ''): EngineChip[] {
       // Brief 57 — opening offer/rite ids from openingOfferOrRiteActionId (one source).
       const openingAction = kind === 'opening' ? openingOfferOrRiteActionId(state, label) : null;
       // TT-H1 / free-input: bind by own action id (plan §4), not label-parsed intent.
+      const shopChip = kind === 'shop' ? shopChips(state).find((c) => c.label.toLowerCase() === low) : undefined;
+      const shopMerchant = shopChip ? merchantHere(state) : undefined;
+      const rawShopId = (shopMerchant?.npcId || shopMerchant?.npcName || '').trim();
+      const shopEntity = rawShopId
+        ? (rawShopId.startsWith('npc:') ? rawShopId : `npc:${shopMerchant?.npcName || rawShopId}`)
+        : '';
       const action =
         kind === 'inspiration-reroll'
           ? `inspiration-reroll:${low}`
           : openingAction
             ? openingAction
-            : entityId
-              ? `person:${entityId}:agenda`
-              : engineChipActionKey(label) || `label:${low}`;
+            : shopChip && shopEntity
+              ? `shop:${shopEntity}:${shopChip.item.toLowerCase().split(' ').join('-')}:${shopChip.kind}`
+              : entityId
+                ? `person:${entityId}:agenda`
+                : engineChipActionKey(label) || `label:${low}`;
       // VR1-a: CheckSpec from checkForAction (pure). Label stays the plain action (§4 chip contract).
       const check = kind === 'inspiration-reroll' ? null : checkForAction(state, parsePlayerIntent(label, state), label);
       // q45b-SLOT: category from the builder record. Exit/hub move. A journey step
@@ -918,10 +931,15 @@ export function boundEngineChip(choice: string, state: GameState, storyProse = '
   }
   const key = engineChipActionKey(t);
   if (!key) return null;
+  const bare = key.endsWith('|') ? key.slice(0, -1) : key;
+  let fallback: EngineChip | null = null;
   for (const chip of chips) {
-    if (chip.action === key) return chip;
+    if (chip.action === key || chip.action === bare || `${chip.action}|` === key) {
+      if (chip.kind === 'affordance') return chip;
+      if (!fallback) fallback = chip;
+    }
   }
-  return null;
+  return fallback;
 }
 
 /**
@@ -1355,6 +1373,7 @@ export function assembleEnginePads(
   storyProse = '',
   lastPlayerAction = ''
 ): string[] {
+  state = seatMemoriesNamedInProse(state, storyProse);
   const n = sceneOptionCount(state.engineMode);
   const excluded = excludedPadFamilies(state);
   let merged = Array.from(

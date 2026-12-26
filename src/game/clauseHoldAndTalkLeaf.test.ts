@@ -19,7 +19,6 @@ import {
   storyAfterClauseCheck,
   type ClauseCheckChat,
 } from './clauseCheck';
-import { applyFactGate } from './factGate';
 import type { FactSheet } from './factSheet';
 import { buildContextPrompt } from './systemPrompt';
 import { formatTalkWriterFacing } from './talkEnvelope';
@@ -142,7 +141,7 @@ describe('clause check fail-closed', () => {
 
   it('publishing uses the engine page, never the draft, and a second call does not move HP, XP, or gold', () => {
     const state = baseState();
-    const packet = buildCompletedEventPacket(state, 'hello Mira');
+    const packet = buildCompletedEventPacket(state, 'hello Mira', { typed: true });
     const before = { hp: state.character.hp, xp: state.character.xp, gold: state.gold, inv: state.inventory?.length };
     // Brief 06 — clause withhold / writer miss are empty (honest Try again upstream).
     const page = pageWhenClauseWithheld(state, packet, 'hello Mira');
@@ -289,22 +288,28 @@ describe('clause check fail-closed', () => {
   });
 
   it('a one-word or punctuation claim does not cover every sentence', async () => {
-    const out = await applyFactGate({
+    const out = await checkAndRepairProse({
+      factSheet: sheet(),
       prose: 'Mira answers you by the lamp. UNCHECKED_VAULT_9f3c stays shut.',
-      sheet: sheet(),
+      player: sheet().player,
+      chat: async () => ({
+        claims: [{ c: 'Mira', kind: 'fact' as const, support: 'Present: Mira' }],
+      }),
     });
-    expect(out.withheld).toBe(false);
-    expect(out.prose).toContain('Mira answers you by the lamp');
+    expect(out.withheld).toBe(true);
     expect(out.prose).not.toContain('UNCHECKED_VAULT_9f3c');
   });
 
   it('a nonempty claim list that skips a sentence is not a pass', async () => {
-    const out = await applyFactGate({
+    const out = await checkAndRepairProse({
+      factSheet: sheet(),
       prose: 'Mira answers you. UNCHECKED_SENTENCE_9f3c opens the vault.',
-      sheet: sheet(),
+      player: sheet().player,
+      chat: async () => ({
+        claims: [{ c: 'Mira answers you', kind: 'fact' as const, support: 'Present: Mira' }],
+      }),
     });
-    expect(out.withheld).toBe(false);
-    expect(out.prose).toContain('Mira answers you');
+    expect(out.withheld).toBe(true);
     expect(out.prose).not.toContain('UNCHECKED_SENTENCE_9f3c');
   });
 
@@ -381,7 +386,7 @@ describe('clause check fail-closed', () => {
 
   it('live and Fate keep the engine page once when a flagged repair does not land', async () => {
     const state = baseState();
-    const packet = buildCompletedEventPacket(state, 'hello Mira');
+    const packet = buildCompletedEventPacket(state, 'hello Mira', { typed: true });
     const before = { hp: state.character.hp, xp: state.character.xp, gold: state.gold };
     const draft = 'You open the last box. Musty oak fills the air.';
     const clause = await checkAndRepairProse({
@@ -411,12 +416,15 @@ describe('clause check fail-closed', () => {
     expect(state.gold).toBe(before.gold);
     const live = readFileSync(resolve(__dirname, './useGame.ts'), 'utf8');
     const fate = readFileSync(resolve(__dirname, './fateAutoplay.ts'), 'utf8');
+    const turn = readFileSync(resolve(__dirname, './resolveTurn.ts'), 'utf8');
+    expect(live).toContain('resolveTurn');
+    expect(fate).toContain('resolveTurnHeadless');
     expect(live).not.toContain('storyAfterClauseCheck');
     expect(fate).not.toContain('storyAfterClauseCheck');
+    expect(turn).not.toContain('storyAfterClauseCheck');
     expect(live).not.toContain('checkAndRepairProse');
     expect(fate).not.toContain('checkAndRepairProse');
-    expect(live).toContain('pageWhenClauseWithheld');
-    expect(fate).toContain('pageWhenClauseWithheld');
+    expect(turn).toContain('pageWhenClauseWithheld');
     expect(live).not.toContain('keep writer prose');
     expect(fate).not.toContain('leave prose');
   });
@@ -425,9 +433,9 @@ describe('clause check fail-closed', () => {
 describe('client and edge writer leaf', () => {
   it('talk, look, and travel leaves match, and the NPC secret stays off both', () => {
     const state = baseState();
-    const talk = prepareWriterInputWithTownsfolk(state, 'Tell Mira the lamp is out', { xp: 0, engineResult: 'Mira heard you.' });
-    const look = prepareWriterInputWithTownsfolk(state, 'Look around', { xp: 0, engineResult: 'You stayed.' });
-    const travel = prepareWriterInputWithTownsfolk(state, 'Travel toward the street', { xp: 0, engineResult: 'You set out.' });
+    const talk = prepareWriterInputWithTownsfolk(state, 'Tell Mira the lamp is out', { xp: 0, engineResult: 'Mira heard you.', typed: true });
+    const look = prepareWriterInputWithTownsfolk(state, 'Look around', { xp: 0, engineResult: 'You stayed.', typed: true });
+    const travel = prepareWriterInputWithTownsfolk(state, 'Travel toward the street', { xp: 0, engineResult: 'You set out.', typed: true });
 
     for (const prepared of [talk, look, travel]) {
       const edge = buildContextPrompt(prepared.state, prepared.packet.playerAction);
@@ -445,7 +453,7 @@ describe('client and edge writer leaf', () => {
 
   it('the edge formatter prints the packet talk context and does not rebuild a second envelope', () => {
     const state = baseState();
-    const packet = buildCompletedEventPacket(state, 'Tell Mira the lamp is out');
+    const packet = buildCompletedEventPacket(state, 'Tell Mira the lamp is out', { typed: true });
     const stamped = { ...packet, talkContext: 'TALK:\nPLAYER SAID: Tell Mira the lamp is out\nADDRESSEE: Mira' };
     const edge = formatWriterFacingEvent(stamped);
     expect(edge.startsWith('TALK:\nPLAYER SAID: Tell Mira the lamp is out\nADDRESSEE: Mira')).toBe(true);

@@ -234,6 +234,8 @@ describe('LK-1: locks and alarms', () => {
         name: 'Rook',
       },
     });
+    const miss = resolveLockAttempt(s, 'search for an alarm on the iron chest', { spotD20: 1 });
+    expect(miss?.state.lockAttempts?.['chest-1']?.alarmSpotted).not.toBe(true);
     const spot = resolveLockAttempt(s, 'search for an alarm on the iron chest', { spotD20: 18 });
     expect(spot?.state.lockAttempts?.['chest-1']?.alarmSpotted).toBe(true);
     s = spot!.state;

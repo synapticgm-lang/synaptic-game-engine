@@ -214,8 +214,9 @@ function sentencePieces(prose: string, ranges: Array<[number, number]>): Piece[]
   const out: Piece[] = [];
   let start = 0;
   for (let i = 0; i < prose.length; i++) {
-    if (inSpeech(ranges, i)) continue;
-    if (!/[.!?…]/.test(prose[i]!)) continue;
+    const quoteEnd = ranges.some(([, end]) => end === i + 1);
+    if (inSpeech(ranges, i) && !quoteEnd) continue;
+    if (!quoteEnd && !/[.!?…]/.test(prose[i]!)) continue;
     let j = i + 1;
     while (j < prose.length && /["”')\]]/.test(prose[j]!)) j += 1;
     const newlineAfter = j < prose.length && /[\r\n]/.test(prose[j]!);
@@ -895,6 +896,40 @@ export async function applyFactGate(args: {
     }
   }
 
+  // Checker object tags file room props. Ids still own keep/cut; this pass never changes a verdict.
+  if (factOn && args.factCheck) {
+    const keptSpans = spans.filter((s) => (s.verdict === 'colour' || s.verdict === 'allowed') && !s.writing);
+    if (keptSpans.length) {
+      let reply: CandidateCheck[] = [];
+      try {
+        const got = await args.factCheck({
+          sheet: args.sheet,
+          lines: keptSpans.map((s, i) => ({
+            n: i + 1,
+            text: s.writing || s.speech ? s.text : withInlineSpeech(s.text),
+            speech: s.speech,
+            writing: s.writing,
+          })),
+        });
+        reply = Array.isArray(got) ? got : [];
+      } catch {
+        reply = [];
+      }
+      keptSpans.forEach((span, i) => {
+        const row = reply.find((r) => r.n === i + 1);
+        const objects = (row?.objects ?? []).map(readObjectTag).filter((tag): tag is FactObjectTag => !!tag);
+        if (!objects.length) return;
+        objectNotes.push({
+          text: span.text,
+          speech: !!span.speech,
+          writing: false,
+          kept: true,
+          objects,
+        });
+      });
+    }
+  }
+
   for (const span of spans) {
     const kept = span.verdict === 'colour' || span.verdict === 'allowed';
     if (!kept || span.speech || span.writing) continue;
@@ -904,6 +939,13 @@ export async function applyFactGate(args: {
     if (!objects.length) continue;
     if (existing) existing.objects = objects;
     else objectNotes.push({ text: span.text, speech: false, writing: false, kept: true, objects });
+    span.objectOnly = true;
+  }
+  for (const span of spans) {
+    const kept = span.verdict === 'colour' || span.verdict === 'allowed';
+    if (!kept || span.speech || span.writing) continue;
+    const note = objectNotes.find((row) => row.text === span.text);
+    if (note?.objects.length) span.objectOnly = true;
   }
   const result = finish(args.prose, spans, pieces, args.recentProse ?? [], people);
   result.objectNotes = objectNotes;

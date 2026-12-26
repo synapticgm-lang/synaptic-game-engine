@@ -1623,7 +1623,11 @@ export function travelEngineLines(commit: TravelCommit): string[] {
         end++;
       }
       r = `${r.slice(0, at + 5)}${commit.pushOnSlot}${r.slice(end)}`;
+    } else if (!new RegExp(`\\(${TIME_SLOT}\\)`, 'i').test(r)) {
+      r = `${r.replace(/\.+$/, '')} (now ${commit.pushOnSlot})`;
     }
+    // Travel: receipts stay STATUS-only; the writer still needs the chip's clock slot.
+    lines.push(`It is now ${commit.pushOnSlot}.`);
   }
   lines.push(r);
   return lines;

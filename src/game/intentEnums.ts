@@ -227,6 +227,9 @@ export function inferIntent(text: string): PlayerIntent {
   if (/\b(ask|question|inquire)\b/.test(lower)) {
     return PlayerIntent.INTENT_ASK;
   }
+  if (/^(?:wait|pause|hold|stand still)\b/.test(lower)) {
+    return PlayerIntent.INTENT_WAIT;
+  }
   if (/\b(listen|hear|eavesdrop)\b/.test(lower)) {
     return PlayerIntent.INTENT_LISTEN;
   }

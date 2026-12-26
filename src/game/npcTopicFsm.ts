@@ -154,8 +154,13 @@ export function recordNpcTopic(
   input: string
 ): { state: GameState; exhausted: boolean; npc?: string; topic?: string } {
   const verb = resolveVerbFromState(state, input);
-  if (verb !== 'spoke' && verb !== 'parleyed') return { state, exhausted: false };
   const npc = extractNpcFromInput(input, state);
+  if (verb !== 'spoke' && verb !== 'parleyed') {
+    if (!npc) return { state, exhausted: false };
+    const low = (input ?? '').trim().toLowerCase();
+    const talkish = low.startsWith('talk') || low.startsWith('ask') || low.startsWith('press') || low.startsWith('speak') || low.startsWith('greet');
+    if (!talkish) return { state, exhausted: false };
+  }
   if (!npc) return { state, exhausted: false };
 
   const topic = topicKey(input);

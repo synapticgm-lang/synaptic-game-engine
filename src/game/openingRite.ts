@@ -160,16 +160,43 @@ export function riteAcceptLabelForState(state: GameState, chip: string): string 
       const low = chip.replace(/\s+/g, ' ').trim().toLowerCase();
       const onlyName = steps.some(
         (s) => isNameAskStep(s) && (s.label ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low,
-      );
-      // An accept chip that still asks for the name stays dropped (D-126).
-      return onlyName || proseAsksForPcName(chip) ? null : chip;
+      ) || low === 'give your name';
+      if (onlyName) return null;
+      // D-139: name-ask steps drop out, but the rite's own remaining decision stays.
+      // SI typed data has only the name step; the table refuse is the remaining registration.
+      if (proseAsksForPcName(chip) || chipAsksNameThenRite(chip)) {
+        const refuse = (riteEntryForState(state)?.refuseChip ?? '').trim();
+        if (refuse) return remainingRiteAcceptAfterName(refuse, name);
+        return null;
+      }
+      return chip;
     }
+    // Remaining typed steps replace the accept only when the table chip itself asks for the name.
+    // A catalog decision such as Sign the pact stays, even when the seed-picked hook has other steps.
+    const low = chip.replace(/\s+/g, ' ').trim().toLowerCase();
+    const tableIsNameAsk = proseAsksForPcName(chip) || steps.some(
+      (s) => isNameAskStep(s) && (s.label ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low,
+    );
+    if (!tableIsNameAsk) return chip;
     const rest = kept.map((s) => s.label).join(' and ');
     const label = rest.charAt(0).toUpperCase() + rest.slice(1);
     return /\s/.test(label) ? label : `${label} as ${name}`;
   }
   // No typed steps: do not English-split the chip (brief 02 deleted that parser).
   return chip;
+}
+
+/** Name-ask plus a remaining rite clause on the same table chip (D-139). */
+function chipAsksNameThenRite(chip: string): boolean {
+  const low = (chip ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  return proseAsksForPcName(chip) && low !== 'give your name' && /\s/.test(low);
+}
+
+/** Remaining rite accept after the name is locked, from the table refuse chip. */
+function remainingRiteAcceptAfterName(refuseChip: string, name: string): string {
+  const rest = refuseChip.replace(/^Refuse to\s+/i, '').replace(/^Refuse\s+/i, '').trim();
+  const verb = rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : 'Register';
+  return `${verb} as ${name}`;
 }
 
 export function openingRiteAcceptChip(state: GameState): string | null {

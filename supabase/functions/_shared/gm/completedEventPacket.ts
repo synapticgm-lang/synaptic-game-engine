@@ -11,7 +11,7 @@ import { narratesPcInThirdPerson, pcPov, pcStorySubject, povExample } from './na
 import { cleanPlaceLabel, playerFacingLocation, proseRoomPlace, underwayHereLabel } from './locationName.ts';
 import { isCrowdFillerToken, isSystemWindowLabel, realPresentPeople } from './chromeAuthority.ts';
 import { selectRecentLogForContext } from './sceneContextTail.ts';
-import { parsePlayerIntent, type IntentKind } from './intentParser.ts';
+import { parsePlayerIntent, WAIT_INTENT_LABEL, type IntentKind } from './intentParser.ts';
 import { formatInfoSheet } from './infoSheet.ts';
 import { buildFactSheet, formatFactSheetForWriter, inventoryGainedThisTurn, type FactSheet } from './factSheet.ts';
 import { formatRefRecords, formatSceneBlock, matchesOpeningWords, mentionFromScene, recalledSaidLines } from './sceneBlock.ts';
@@ -442,9 +442,12 @@ function typedLineVerb(kind: IntentKind): EngineVerb {
 /**
  * D-100 — the one id a free-typing-box line gets when it matches no committed chip: `typed:<IntentKind>` from the
  * engine's own parsePlayerIntent. Clicks never come here, so a label-only button still fails missing-action-id.
+ * Wait stays observe for dice (brief 20) but the packet verb is waited, same as the INTENT_WAIT chip.
  */
 export function typedLineActionId(state: GameState, line: string): string {
-  return `${TYPED_LINE_KIND}:${parsePlayerIntent(line, state).kind}`;
+  const intent = parsePlayerIntent(line, state);
+  if (intent.label === WAIT_INTENT_LABEL) return `${TYPED_LINE_KIND}:wait`;
+  return `${TYPED_LINE_KIND}:${intent.kind}`;
 }
 
 /** A person's Talk chip (`person:<id>:talk`); their Ask-about, Read and Press chips are other person actions. */
@@ -472,19 +475,44 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
   if (kind === 'bounty' || kind === 'recruit' || kind === 'romance' || kind === 'quest-offer') return 'spoke';
   if (kind === 'ending') return 'chose';
   if (kind === 'pickup') return 'looted';
-  if (kind === TYPED_LINE_KIND) return isIntentKind(tail) ? typedLineVerb(tail) : null;
+  if (kind === TYPED_LINE_KIND) {
+    if (tail === 'wait') return 'waited';
+    return isIntentKind(tail) ? typedLineVerb(tail) : null;
+  }
   if (kind === 'person' || kind === 'shop') {
-    if (tail === 'talk' || tail === 'agenda' || tail === 'insight' || tail === 'press' || tail === 'trade') {
+    if (
+      tail === 'talk'
+      || tail === 'agenda'
+      || tail === 'insight'
+      || tail === 'press'
+      || tail === 'trade'
+      || tail === 'buy'
+      || tail === 'sell'
+      || tail === 'skill'
+      || tail === 'system'
+      || tail === 'standing'
+      || tail === 'contact'
+    ) {
       return 'spoke';
     }
+    if (tail === 'closer') return 'traveled';
     return null;
   }
   if (kind === 'journey') return journeyVerbForActionId(id) as EngineVerb | null;
   if (kind === 'exit' || kind === 'travel') return 'traveled';
   if (kind === 'object' || kind === 'item' || kind === 'prop') {
     if (tail === 'search' || tail === 'loot') return 'inspected';
-    if (tail === 'use') return 'used';
-    if (tail === 'inspect' || tail === 'examine' || tail === 'read') return 'inspected';
+    if (tail === 'use' || tail === 'open' || tail === 'force') return 'used';
+    if (
+      tail === 'inspect'
+      || tail === 'examine'
+      || tail === 'read'
+      || tail === 'listen'
+      || tail === 'notice'
+      || tail === 'investigate'
+    ) {
+      return 'inspected';
+    }
     return null;
   }
   if (kind === 'quest-route') {
@@ -498,6 +526,8 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
     return null;
   }
   if (kind === 'sign') return 'read';
+  if (kind === 'thread' || kind === 'stall') return 'spoke';
+  if (kind === 'wait') return 'waited';
   if (kind === 'INTENT_ATTACK' || kind === 'fight' || kind === 'first-fight') return 'attacked';
   if (kind === 'INTENT_FLEE') return 'fled';
   if (kind === 'INTENT_PARLEY') return 'parleyed';
@@ -615,11 +645,14 @@ export function resolveItemIdFromState(state: GameState, input: string): string 
   return hit?.id ?? null;
 }
 
-/** Packet / loiter helper: verb from the resolved action id (hall-talk lines stay spoken via isHallTalkPlayerLine). */
-export function resolveVerbFromState(state: GameState, input: string): EngineVerb | null {
+/** Packet / loiter helper: verb from the resolved action id (hall-talk lines stay spoken via isHallTalkPlayerLine).
+ * D-100 — typed free text uses typedLineActionId only when the caller marks the line as typed.
+ */
+export function resolveVerbFromState(state: GameState, input: string, typed = false): EngineVerb | null {
   const actionId = resolveActionIdFromState(state, input);
   if (actionId) return verbFromActionId(actionId);
   const t = (input ?? '').replace(/\s+/g, ' ').trim();
+  if (typed && t) return verbFromActionId(typedLineActionId(state, t));
   if (
     isHallTalkPlayerLine(t)
     || playerAskedWhyPulled(t)
@@ -743,12 +776,21 @@ function extractTargetIds(state: GameState, input: string, actionId?: string): s
   if (actionId?.startsWith('origin:')) push(actionId);
   if (actionId?.startsWith('person:')) {
     // person:npc:Name:talk → npc:Name
-    const body = actionId.replace(/^person:/, '').replace(/:(?:talk|agenda|insight|skill|system|standing|contact)$/i, '');
+    const body = actionId.replace(/^person:/, '').replace(/:(?:talk|agenda|insight|skill|system|standing|contact|closer)$/i, '');
     if (body.startsWith('npc:') || body.startsWith('foe:')) push(body);
   }
   if (actionId?.startsWith('exit:')) {
     const dest = actionId.replace(/^exit:/, '').replace(/:travel$/i, '');
     if (dest) push(`place:${dest}`);
+  }
+  if (actionId?.startsWith('fight:foe:')) {
+    const foe = actionId.replace(/^fight:foe:/, '').replace(/:(?:attack|flee|parley)$/i, '');
+    if (foe) push(`foe:${foe}`);
+  }
+  if (actionId?.startsWith('item:') || actionId?.startsWith('object:') || actionId?.startsWith('prop:')) {
+    const rest = actionId.replace(/:(?:use|open|force|inspect|search|loot|examine|read|listen|notice|investigate)$/i, '');
+    if (rest.startsWith('object:prop:')) push(`prop:${rest.slice('object:prop:'.length)}`);
+    else if (rest) push(rest);
   }
   if (actionId && /:sign$|-sign$/i.test(actionId.split(':').pop() ?? '')) {
     const qid = actionId.split(':')[1];
@@ -776,15 +818,24 @@ export function targetIdExistsInState(state: GameState, rawId: string): boolean 
   }
   if (id.startsWith('npc:')) {
     const name = id.slice(4).trim();
-    if ((state.npcMemories ?? []).some((m) => m.npcId === id || (m.npcName ?? '').trim() === name)) {
+    if ((state.npcMemories ?? []).some((m) => {
+      const npcId = (m.npcId ?? '').trim();
+      const npcName = (m.npcName ?? '').trim();
+      return npcId === id || npcId === name || npcName === name
+        || npcName.toLowerCase() === name.toLowerCase()
+        || (npcId && `npc:${npcId}` === id);
+    })) {
       return true;
     }
     return livingLedgerPeople(state).some((n) => n === name || n.toLowerCase() === name.toLowerCase());
   }
   if (id.startsWith('foe:')) {
     const name = id.slice(4).trim().toLowerCase();
-    const enc = (state.activeEncounter?.name ?? '').trim().toLowerCase();
-    return !!name && enc === name;
+    if (!name) return false;
+    const live = (state.activeEncounter?.name ?? '').trim().toLowerCase();
+    if (live === name) return true;
+    const pending = (state.sceneFacts?.pendingEncounter?.name ?? '').trim().toLowerCase();
+    return pending === name;
   }
   if (id.startsWith('place:')) {
     const place = id.slice(6).trim();
@@ -802,10 +853,13 @@ export function targetIdExistsInState(state: GameState, rawId: string): boolean 
     const exits = state.locationSheet?.exits ?? [];
     if (exits.some((ex) => {
       const dest = (ex.label ?? '').trim();
-      return dest === place || dest.toLowerCase() === place.toLowerCase();
+      const exitId = (ex.id ?? '').trim();
+      return dest === place || dest.toLowerCase() === place.toLowerCase()
+        || exitId === place || exitId.toLowerCase() === place.toLowerCase();
     })) {
       return true;
     }
+    if (questRouteHasEntity(state, id) || questRouteHasEntity(state, `place:${place}`)) return true;
     // Hub keys / names from the bible travel graph (exit chips use these as Dest).
     if (matchHub(hubsForBibleId(state.campaignBibleId), place)) return true;
     // D-137 — a door to a room on the active dungeon map is a real destination.
@@ -845,6 +899,13 @@ export function targetIdExistsInState(state: GameState, rawId: string): boolean 
     }
     const props = state.sceneFacts?.props ?? [];
     if (props.some((p) => p === rest || p.toLowerCase() === rest.toLowerCase())) return true;
+    if ((state.locationSheet?.interactables ?? []).some((it) => {
+      const iid = (it.id ?? '').trim();
+      const name = (it.name ?? '').trim();
+      return iid === rest || iid === id || name === rest || name.toLowerCase() === rest.toLowerCase();
+    })) {
+      return true;
+    }
     const here = (state.currentLocation ?? '').trim();
     if (rest.startsWith('place:')) {
       return targetIdExistsInState(state, rest);
@@ -855,7 +916,35 @@ export function targetIdExistsInState(state: GameState, rawId: string): boolean 
     }
     return targetIdExistsInState(state, rest.startsWith('place:') ? rest : `place:${rest}`);
   }
-  if (id.startsWith('quest:')) return false;
+  if (id.startsWith('quest:')) {
+    const qid = id.slice('quest:'.length).trim();
+    return !!qid && (state.quests ?? []).some((q) => q.id === qid || q.id === id);
+  }
+  if (id.startsWith('thread:')) {
+    const tid = id.slice('thread:'.length).trim();
+    return !!tid && (state.openThreads ?? []).some((t) => t.id === tid || t.id === id || t.entityId === id);
+  }
+  if (
+    id.startsWith('contact:')
+    || id.startsWith('standing:')
+    || id.startsWith('study:')
+    || id.startsWith('system:')
+  ) {
+    return questRouteHasEntity(state, id);
+  }
+  return false;
+}
+
+function questRouteHasEntity(state: GameState, entityId: string): boolean {
+  const want = (entityId ?? '').trim();
+  if (!want) return false;
+  for (const q of state.quests ?? []) {
+    for (const o of q.objectives ?? []) {
+      for (const r of o.routes ?? []) {
+        if ((r.entityId ?? '') === want) return true;
+      }
+    }
+  }
   return false;
 }
 
@@ -867,10 +956,23 @@ export function targetIdIsRealInState(state: GameState, rawId: string): boolean 
   const tid = (rawId ?? '').trim();
   if (!tid) return false;
   if (tid.includes(':')) return targetIdExistsInState(state, tid);
+  if ((state.npcMemories ?? []).some((m) => (m.npcId ?? '').trim() === tid || (m.npcName ?? '').trim() === tid)) {
+    return true;
+  }
+  if ((state.inventory ?? []).some((it) => it.id === tid || (it.name ?? '') === tid)) return true;
+  if ((state.locationSheet?.interactables ?? []).some((it) => (it.id ?? '').trim() === tid || (it.name ?? '').trim() === tid)) {
+    return true;
+  }
+  if ((state.locationSheet?.exits ?? []).some((ex) => (ex.id ?? '').trim() === tid || (ex.label ?? '').trim() === tid)) {
+    return true;
+  }
+  if ((state.openThreads ?? []).some((t) => t.id === tid || t.entityId === tid)) return true;
+  if ((state.quests ?? []).some((q) => q.id === tid)) return true;
   return (
     targetIdExistsInState(state, `place:${tid}`)
     || targetIdExistsInState(state, `npc:${tid}`)
     || targetIdExistsInState(state, `item:${tid}`)
+    || targetIdExistsInState(state, `object:${tid}`)
   );
 }
 
@@ -886,14 +988,14 @@ export function storyChipTargetsAreReal(
   if (entityId?.trim()) {
     const e = entityId.trim();
     if (!ids.includes(e)) ids.push(e);
-    // Exit / travel chips often carry a bare dest name; normalise to place:.
-    if (!e.includes(':')) {
-      const asPlace = `place:${e}`;
-      if (!ids.includes(asPlace)) ids.push(asPlace);
-    }
   }
   for (const tid of ids) {
-    if (!targetIdIsRealInState(state, tid)) return false;
+    if (targetIdIsRealInState(state, tid)) continue;
+    // Exit / travel chips often carry a bare dest name; accept the place: form when that dest is real.
+    if (!tid.includes(':') && (id.startsWith('exit:') || id.startsWith('travel:') || id.startsWith('journey:'))) {
+      if (targetIdIsRealInState(state, `place:${tid}`)) continue;
+    }
+    return false;
   }
   return true;
 }
@@ -1424,8 +1526,8 @@ export function resolveOutcome(
     if (settled.outcome === 'parleyResolved') return 'spoke';
     return 'defeated';
   }
-  // A foe is 'spawned' only on the turn it goes live; still honour the player's verb below.
-  if (enc && !justKilled && enc.startedTurn === state.turn && isCombatVerb(verb)) {
+  // A foe is 'spawned' only on the turn it goes live. Inspect / wait stay the player's own outcome.
+  if (enc && !justKilled && enc.startedTurn === state.turn && verb !== 'inspected' && verb !== 'waited') {
     return 'spawned';
   }
   switch (verb) {
@@ -1496,8 +1598,8 @@ export function pageOpeners(state: GameState, action: string): string[] {
   return [...new Set(recordedBeatOpeners(beats))];
 }
 export type LoiterStreakFamily = 'inspect' | 'wait' | null;
-export function classifyLoiterFamily(state: GameState, input: string): LoiterStreakFamily {
-  const verb = resolveVerbFromState(state, input);
+export function classifyLoiterFamily(state: GameState, input: string, typed = false): LoiterStreakFamily {
+  const verb = resolveVerbFromState(state, input, typed);
   if (verb === 'inspected') return 'inspect';
   if (verb === 'waited') return 'wait';
   return null;
@@ -1511,13 +1613,14 @@ function hereKey(state: GameState): string {
  */
 export function nextLoiterStreaks(
   state: GameState,
-  playerInput?: string
+  playerInput?: string,
+  typed = false
 ): { inspectStreak: number; waitStreak: number; loiterHere: string } {
   const here = hereKey(state);
   const prevHere = (state.sceneFacts?.loiterHere ?? '').trim().toLowerCase();
   const action = lastPlayerAction(state, playerInput);
-  const verb = resolveVerbFromState(state, action);
-  const fam = classifyLoiterFamily(state, action);
+  const verb = resolveVerbFromState(state, action, typed);
+  const fam = classifyLoiterFamily(state, action, typed);
   const combat = !!state.activeEncounter;
   const leftScene =
     verb === 'traveled'
@@ -1575,7 +1678,7 @@ export function buildCompletedEventPacket(
   const chipId = resolveActionIdFromState(state, action);
   const typedId = !chipId && extras?.typed && action.trim() ? typedLineActionId(state, action) : null;
   const actionId = chipId ?? typedId ?? undefined;
-  const verb = typedId ? verbFromActionId(typedId) : resolveVerbFromState(state, action);
+  const verb = resolveVerbFromState(state, action, extras?.typed === true);
   const target = extractTarget(action, state);
   // A fight this turn's own mechanics ended (fled, or the killing blow) has no live foe to bind.
   const encounterEndedThisTurn = !!extras?.priorState?.activeEncounter && !state.activeEncounter;
@@ -1649,7 +1752,7 @@ export function buildCompletedEventPacket(
   const xp = hidesPart(state.systemHousing, 'experience')
     ? 0
     : extras?.xp ?? (justKilled || outcome === 'killed' ? 25 : 0);
-  const streaks = nextLoiterStreaks(state, playerInput);
+  const streaks = nextLoiterStreaks(state, playerInput, extras?.typed === true);
   const focusNoun = ledgerFocusNoun(state);
   const placeFacts = ledgerPlaceFacts(state);
   const askedWantAtCard = hallTalkTopic(action) === 'want' && atOpeningPlace(state);
@@ -2408,7 +2511,7 @@ export function prepareRetrospectiveWriterInput(
   extras?: PacketBuildExtras
 ): { state: GameState; packet: CompletedEventPacket; writerFacing: string } {
   const packet = buildCompletedEventPacket(state, playerInput, extras);
-  const streaks = nextLoiterStreaks(state, playerInput);
+  const streaks = nextLoiterStreaks(state, playerInput, extras?.typed === true);
   const facts = state.sceneFacts ?? emptySceneFacts(state.turn);
   const next = {
     ...state,
