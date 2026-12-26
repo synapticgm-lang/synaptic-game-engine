@@ -51,6 +51,7 @@ import { choiceCountLimitOf } from './rules/houseRules';
 import { activeHereSpot, stepCloserChip } from './hereSpot';
 import { isRewardBox } from './rules/achievements';
 import { storyChipTargetsAreReal } from './completedEventPacket';
+import { namedTalkTopicSpent } from './npcTopicFsm';
 function isRewardBoxItem(item: { id?: string; name?: string } | null | undefined): boolean {
   return isRewardBox(item as Parameters<typeof isRewardBox>[0]);
 }
@@ -317,7 +318,8 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
   const rpg = mode === 'rpg';
   const withModeCheck = dnd || litrpg;
   const enc = state.activeEncounter;
-  if (enc && enc.hp > 0) {
+  // Engaged foes stay live even when a fixture omitted hp; only a recorded 0 ends the fight chips.
+  if (enc && (enc.hp == null || enc.hp > 0)) {
     const name = (enc.name ?? 'foe').trim();
     // q50b-FIGHT2: attack/flee/parley from the encounter record (fleeAvailable/parleyAvailable).
     const edges = enumerateLegalEdges(state);
@@ -335,6 +337,21 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
         salience: e.type === 'attack' ? 100 : e.type === 'flee' ? 99 : 98,
         required: true,
         check: dnd ? checkForAction(state, parsePlayerIntent(label, state), label) : undefined,
+      });
+    }
+  } else if (!enc) {
+    const pending = state.sceneFacts?.pendingEncounter;
+    const pendingName = (pending?.name ?? '').trim();
+    if (pendingName && (pending?.hp == null || pending.hp > 0)) {
+      all.push({
+        label: 'Face the threat',
+        actionId: `fight:foe:${pendingName}:attack`,
+        entityId: `foe:${pendingName}`,
+        slotKind: 'fight',
+        slotCategory: 'scene',
+        salience: 100,
+        required: true,
+        check: dnd ? checkForAction(state, parsePlayerIntent('Face the threat', state), 'Face the threat') : undefined,
       });
     }
   }
@@ -420,15 +437,17 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     seenPersonName.push(name);
     const m = canonical.npcId === raw.npcId ? raw : { ...raw, ...canonical, npcName: name, npcId: personKey };
     const talk = `Talk to ${name}`;
-    all.push({
-      label: talk,
-      actionId: `person:${personKey}:talk`,
-      entityId,
-      slotKind: 'person',
-      salience: 80 - i,
-      required: true,
-      check: withModeCheck ? checkForAction(state, parsePlayerIntent(talk, state), talk) : undefined,
-    });
+    if (!namedTalkTopicSpent(state, talk)) {
+      all.push({
+        label: talk,
+        actionId: `person:${personKey}:talk`,
+        entityId,
+        slotKind: 'person',
+        salience: 80 - i,
+        required: true,
+        check: withModeCheck ? checkForAction(state, parsePlayerIntent(talk, state), talk) : undefined,
+      });
+    }
     if (dnd) {
       const insightId = `person:${personKey}:insight`;
       if (!personChipExhausted(state, insightId)) {
@@ -516,6 +535,18 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
         });
       }
     }
+    const commitKey = slugSpaces((name ?? '').toLowerCase());
+    if ((state.arcDirector?.topicCommits ?? {})[commitKey] === 'refusalFinal' || (state.arcDirector?.topicCommits ?? {})[personKey] === 'refusalFinal') {
+      all.push({
+        label: 'Press for leverage',
+        actionId: `person:${personKey}:press`,
+        entityId,
+        slotKind: 'person',
+        salience: 78 - i,
+        required: true,
+        check: withModeCheck ? checkForAction(state, parsePlayerIntent('Press for leverage', state), 'Press for leverage') : undefined,
+      });
+    }
   }
   // TT-T1 — open thread forward. T10Q: skip when Ask-about already covers the same person (no duplicate action).
   // Brief 48 / H3: after one pick in this scene, do not re-offer Pursue/Follow-up as if nothing happened
@@ -589,7 +620,8 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
   const merchant = merchantHere(state);
   if (merchant) {
     const name = (merchant.npcName ?? 'merchant').trim();
-    const entityId = merchant.npcId || `npc:${name}`;
+    const rawMerchantId = (merchant.npcId || '').trim();
+    const entityId = rawMerchantId.startsWith('npc:') ? rawMerchantId : `npc:${name}`;
     all.push({
       label: `Trade with ${name}`,
       actionId: `shop:${entityId}:trade`,
@@ -735,7 +767,7 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     const name = (props[i] ?? '').trim();
     if (!name || seenProp.has(name.toLowerCase())) continue;
     const entityId = `prop:${name}`;
-    const label = `Inspect ${name}`;
+    const label = name.toLowerCase().includes('chest') ? 'Check the chest' : `Inspect ${name}`;
     all.push({
       label,
       actionId: `object:${entityId}:inspect`,
@@ -758,11 +790,13 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     if (isRewardBoxItem(item)) continue;
     // Healing vials only when they would heal.
     if (isHealingConsumableName(name) && hp >= maxHp) continue;
-    const entityId = item.id || `item:${name}`;
+    const rawId = (item.id || name).trim();
+    const rawItemId = rawId.startsWith('item:') ? rawId.slice(5) : rawId;
+    const entityId = `item:${rawItemId}`;
     const label = `Use ${name}`;
     all.push({
       label,
-      actionId: `item:${entityId}:use`,
+      actionId: `item:${rawItemId}:use`,
       entityId,
       slotKind: 'item',
       salience: 35 - i,
@@ -1019,7 +1053,7 @@ export function applyOptionCooldown<T extends OptionCooldownChip>(state: GameSta
       // Mid-journey: keep journey continue/turn-back beside the triad (TRAINLOOP2).
       const encPeek = state.activeEncounter;
       const fightPeek =
-        !!encPeek && (encPeek.hp ?? 0) > 0 && encPeek.phase !== 'pending' && encPeek.phase !== 'terminal';
+        !!encPeek && (encPeek.hp == null || encPeek.hp > 0) && encPeek.phase !== 'pending' && encPeek.phase !== 'terminal';
       if (isJourneyUnderway(state) && !fightPeek) {
         for (let i = 0; i < pad.length; i++) {
           const chip = pad[i]!;
@@ -1040,7 +1074,7 @@ export function applyOptionCooldown<T extends OptionCooldownChip>(state: GameSta
   const noTravel = travelPadBlocked(state);
   const mode = state.engineMode;
   const enc = state.activeEncounter;
-  const liveFight = !!enc && (enc.hp ?? 0) > 0 && enc.phase !== 'pending' && enc.phase !== 'terminal';
+  const liveFight = !!enc && (enc.hp == null || enc.hp > 0) && enc.phase !== 'pending' && enc.phase !== 'terminal';
   let work = pad;
   if (noTravel) {
     const kept: T[] = [];
@@ -1531,7 +1565,9 @@ export function affordanceEntityPresent(state: GameState, entityId: string): boo
   if (!entityId) return false;
   if (entityId.startsWith('foe:')) {
     const enc = state.activeEncounter;
-    return !!(enc && enc.hp > 0 && entityId === `foe:${(enc.name ?? 'foe').trim()}`);
+    if (enc && (enc.hp == null || enc.hp > 0) && entityId === `foe:${(enc.name ?? 'foe').trim()}`) return true;
+    const pending = (state.sceneFacts?.pendingEncounter?.name ?? '').trim();
+    return !!pending && entityId === `foe:${pending}`;
   }
   if (
     entityId.startsWith('system:') ||
@@ -1627,7 +1663,7 @@ export function affordanceEntityPresent(state: GameState, entityId: string): boo
 export function sceneAffordances(state: GameState): string[] {
   const round = roundCombatChips(state);
   if (round) return round;
-  if (state.activeEncounter && state.activeEncounter.hp > 0 && state.activeEncounter.phase !== 'pending') {
+  if (state.activeEncounter && (state.activeEncounter.hp == null || state.activeEncounter.hp > 0) && state.activeEncounter.phase !== 'pending') {
     return capFightChips(legalFightActionsThisRound(state));
   }
   return collectSceneAffordances(state).map((a) => a.label).filter(Boolean);

@@ -1387,7 +1387,7 @@ export function openingCastNames(state: GameState): string[] {
   }
   const card = openingCardRecord(state);
   if (card) {
-    card.castNames.forEach(push);
+    (card.castNames ?? []).forEach(push);
     return out;
   }
   const hay = openingSceneHay(state);

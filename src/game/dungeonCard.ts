@@ -420,10 +420,11 @@ export function buildDungeonCard(
   const nodes: MapNode[] = gen.nodes.map((g) => {
     const r = gen.rooms.find((x) => x.id === g.id)!;
     const id = g.id;
-    const label = roomName(r);
+    const label = g.id === gen.entryId ? theme.entry : roomName(r);
+    if (g.id === gen.entryId) usedNames.add(theme.entry);
     const hidden: NodeHidden = { traps: [], lootables: [], secrets: [], mobs: [] };
     const tags = ['dungeon-card', ...(g.tags ?? [])];
-    if (r.role === 'entry') {
+    if (r.role === 'entry' || g.id === gen.entryId) {
       tags.push('entry', `biome:${ctx.biome}`, `theme-source:${ctx.source}`, `layout:${gen.templateIds.join('+')}`);
       for (const m of ctx.modifiers) tags.push(`threat:${m.tag}`);
     }

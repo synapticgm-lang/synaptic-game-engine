@@ -77,32 +77,11 @@
         "owner": "opening / rite pads"
     },
     {
-        "id": "src/game/openingRite.test.ts > XP-D1 OPEN cover pin > coverContinuePads keeps card Accept/Refuse when the offer",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "opening / rite pads"
-    },
-    {
-        "id": "src/game/openingRite.test.ts > XP-D1 OPEN cover pin > coverContinuePads pins Registration (accept + refuse) for",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "opening / rite pads"
-    },
-    {
         "id": "src/game/playtest02aResidualFixes.test.ts > playtest02a — RPG T50 residual fixes > Fix 3: Tighter loiter",
         "class": "L",
         "reason": "also fails on main 6e5c70b9",
         "kind": "a",
         "owner": "pad/ranking / loiter"
-    },
-    {
-        "id": "src/game/playtest12OptionsActionIds.test.ts > brief 12 options carry actionId + writer label >",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "pad/ranking / actionId"
     },
     {
         "id": "src/game/playtest27dInfoLayerNpcRecords.test.ts > 27d one record per NPC > left-behind stitch names exactly",
@@ -133,28 +112,6 @@
         "owner": "pad/ranking / loiter interrupt"
     },
     {
-        "id": "src/game/playtest29z9jLiveChips.test.ts > 29z9j live chips — alone start > page 1 alone offers search, look",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "pad/ranking / alone start"
-    },
-    {
-        "id": "src/game/playtest31hGapClose.test.ts > playtest31h — gap close P0 ledger owners > P0-2 encounter hard-filters",
-        "class": "P",
-        "reason": "pins H3 starve/cooldown/hard-filter pad cull John retired"
-    },
-    {
-        "id": "src/game/playtest31hGapClose.test.ts > playtest31h — gap close P0 ledger owners > P0-4 PYOA lock drops",
-        "class": "P",
-        "reason": "pins H3 starve/cooldown/hard-filter pad cull John retired"
-    },
-    {
-        "id": "src/game/playtest31hGapClose.test.ts > playtest31h — gap close P0 ledger owners > P1-6 NPC tactic disposition",
-        "class": "P",
-        "reason": "pins H3 starve/cooldown/hard-filter pad cull John retired"
-    },
-    {
         "id": "src/game/playtest31jCriticBatchCD.test.ts > playtest31jCriticBatchCD > Batch D — stripChoiceList + dual",
         "class": "L",
         "reason": "also fails on main 6e5c70b9",
@@ -183,13 +140,6 @@
         "owner": "pad/ranking / world-moving pad"
     },
     {
-        "id": "src/game/playtest31sGeminiT50P0.test.ts > playtest31sGeminiT50P0 > P0-D — Wall Sergeant dialogue treadmill >",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "pad/ranking / dialogue treadmill"
-    },
-    {
         "id": "src/game/playtest31tBatchT.test.ts > playtest31tBatchT > P0-3 — never commit stitch/chrome as the sole beat >",
         "class": "L",
         "reason": "also fails on main 6e5c70b9",
@@ -197,60 +147,11 @@
         "owner": "writer prompt / stitch-as-beat ban"
     },
     {
-        "id": "src/game/playtest31tBatchT.test.ts > playtest31tBatchT > P0-5 — spatial authority + travel yo-yo lock > locks",
-        "class": "P",
-        "reason": "pins H3 starve/cooldown/hard-filter pad cull John retired"
-    },
-    {
         "id": "src/game/playtest31vBatchV.test.ts > playtest31vBatchV > P0-C — combat purgatory interrupts > detects identical",
         "class": "L",
         "reason": "also fails on main 6e5c70b9",
         "kind": "a",
         "owner": "combat / purgatory interrupt"
-    },
-    {
-        "id": "src/game/playtest48StaleScenePad.test.ts > brief 48 — stale scene pad > Pursue picked once in this scene is not",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "pad/ranking / scene-key Pursue"
-    },
-    {
-        "id": "src/game/playtestEngine40Fix.test.ts > engine40 opening sheet and cleared foes > drops Follow up thread chips",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "pad/ranking / follow-up threads"
-    },
-    {
-        "id": "src/game/playtestEngine40LiveGuard.test.ts > engine40 live-path option guard > a no-resolver 'Travel toward",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "pad/ranking / live option guard"
-    },
-    {
-        "id": "src/game/playtestEngine40LiveGuard.test.ts > engine40 live-path option guard > 'Face the threat' and 'Buy …'",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "pad/ranking / live option guard"
-    },
-    {
-        "id": "src/game/playtestOpen2NoProgress.test.ts > XP-D1 OPEN2 no-progress chips > Minor Health Vial Use chip is",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "b",
-        "owner": "H3",
-        "kindNote": "OPEN2 no-progress starve/cap pin"
-    },
-    {
-        "id": "src/game/playtestOpen2NoProgress.test.ts > XP-D1 OPEN2 no-progress chips > simulated inventory-chip spam ends",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "b",
-        "owner": "H3",
-        "kindNote": "OPEN2 inventory spam starve/cap pin"
     },
     {
         "id": "src/game/playtestOpen8TalkAnswer.test.ts > OPEN8 — crowd/role Talk always answered (7402 T5/T6) > empty seats",
@@ -295,20 +196,6 @@
         "owner": "writer prompt / Ask-about answers"
     },
     {
-        "id": "src/game/playtestT10AA.test.ts > T10AA salt-road s9401 Hale answers + Edda loop > b. failed place/contact",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "writer prompt / Ask-about answers"
-    },
-    {
-        "id": "src/game/playtestT10AG.test.ts > T10AG class pick is progress; Walk on stays on the pad (s9701 T21–T23) > Walk",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "travel / stall Walk on"
-    },
-    {
         "id": "src/game/playtestT10AG.test.ts > T10AG hub stall moves the world (s9601 T126–T150 / s9501 T124–T131) > stall at",
         "class": "L",
         "reason": "also fails on main 6e5c70b9",
@@ -342,13 +229,6 @@
         "reason": "also fails on main 6e5c70b9",
         "kind": "a",
         "owner": "state/packet / listener presence"
-    },
-    {
-        "id": "src/game/playtestT10AN.test.ts > T10AN — out of talking range chips + place truth > Ask / Read cult chips are",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "pad/ranking / out-of-range Ask"
     },
     {
         "id": "src/game/playtestT10RPGLOOP.test.ts > T10COMBO stall Make camp when push-on day is spent (no Exhaustion-6 Walk",
@@ -386,60 +266,11 @@
         "owner": "pad/ranking / unbound social"
     },
     {
-        "id": "src/game/pr43RiteChipsSurvive.test.ts > PR43 — the open rite keeps both chips on a named SI start > a committed",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "opening / rite chip survival"
-    },
-    {
-        "id": "src/game/pr43RiteChipsSurvive.test.ts > PR43 — the open rite keeps both chips on a named SI start > a name-ask",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "opening / rite chip survival"
-    },
-    {
-        "id": "src/game/pr43RiteChipsSurvive.test.ts > PR43 — the open rite keeps both chips on a named SI start > the",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "opening / rite chip survival"
-    },
-    {
-        "id": "src/game/roomProps.test.ts > filing from checker tags > files a tagged sword, lantern, and cloak as takeable,",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "state/packet / room props"
-    },
-    {
-        "id": "src/game/roomProps.test.ts > room props from a kept narration > does not file a speech boast, and glory words",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "state/packet / room props"
-    },
-    {
-        "id": "src/game/roomProps.test.ts > room props from a kept narration > files a desk, a hung sword, and armour, then",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "state/packet / room props"
-    },
-    {
         "id": "src/game/s77RootBOpening.test.ts > seed 77 infirmary card compiles its cast, offer and spine > after New Game",
         "class": "L",
         "reason": "also fails on main 6e5c70b9",
         "kind": "a",
         "owner": "opening / card cast"
-    },
-    {
-        "id": "src/game/s77RootCEngineResult.test.ts > s77 Root C: the engine settles the result, one final chip pass > a",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "state/packet / engine result"
     },
     {
         "id": "src/game/s77RootDRecord.test.ts > s77 Root D: the record is the story, not warden chrome > when the",
@@ -477,41 +308,6 @@
         "owner": "combat / parked foe road chips"
     },
     {
-        "id": "src/game/transitStuckLoop.test.ts > TRAINLOOP2 transit-stuck — every premade tabletop world > opening has a way",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "travel / opening way-out"
-    },
-    {
-        "id": "src/game/ttBuildCamps.test.ts > tt-build-camps: road camps are placed places > the first camp is placed once",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "travel / road camps"
-    },
-    {
-        "id": "src/game/ttC1a.test.ts > q37-C1a scene affordances > C1-1: guard + closed door yields person and object chips",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "pad/ranking / sceneAffordances"
-    },
-    {
-        "id": "src/game/ttC1a.test.ts > q37-C1a scene affordances > C1-5: opening an unlocked door carries no CheckSpec",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "pad/ranking / sceneAffordances"
-    },
-    {
-        "id": "src/game/ttC1a.test.ts > q37-C1a scene affordances > OPT1-1: two NPCs + quest + unvisited exit + merchant get",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "pad/ranking / sceneAffordances"
-    },
-    {
         "id": "src/game/ttC1b.test.ts > q37-C1b free-input + repeat + cuts > OPT1-7: activeSituation Stealth is never a",
         "class": "L",
         "reason": "also fails on main 6e5c70b9",
@@ -538,69 +334,6 @@
         "reason": "also fails on main 6e5c70b9",
         "kind": "a",
         "owner": "combat / drought spawn"
-    },
-    {
-        "id": "src/game/ttG1a.test.ts > q38-G1a TT-G1 + OPT-4 > OPT4-2: salt-road Pick an approach with no Friendly contact",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "pad/ranking / Pick an approach"
-    },
-    {
-        "id": "src/game/ttMap2.test.ts > q50e-MAP2 read-through exits > (b) a location sheet and no place record offers",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "travel / map exits"
-    },
-    {
-        "id": "src/game/ttOpt1m.test.ts > q42-OPT1m LitRPG / RPG affordance adapters > OPT1-1 LitRPG: two NPCs + exit +",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "pad/ranking / LitRPG RPG affordances"
-    },
-    {
-        "id": "src/game/ttOpt1m.test.ts > q42-OPT1m LitRPG / RPG affordance adapters > OPT1-1 RPG: standing + contact on",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "pad/ranking / LitRPG RPG affordances"
-    },
-    {
-        "id": "src/game/ttOpt1m.test.ts > q42-OPT1m LitRPG / RPG affordance adapters > OPT1-1 shared: removing an NPC from the",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "pad/ranking / LitRPG RPG affordances"
-    },
-    {
-        "id": "src/game/ttOpt4m.test.ts > q42-OPT4m LitRPG/RPG quest route data (OPT-4) > OPT4-2: salt-road Pick an approach",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "pad/ranking / quest route OPT-4"
-    },
-    {
-        "id": "src/game/ttT1b.test.ts > q39-T1b OPT-5 stalls > OPT5-1: turnsSinceProgress over N offers a",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "pad/ranking / stall offer"
-    },
-    {
-        "id": "src/game/ttTravel.test.ts > tt-travel — exhaustion (SRD 5.2.1) > q31-L4 — push-on hands Extended Travel + the",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "travel / exhaustion push-on"
-    },
-    {
-        "id": "src/game/unansweredAsk.test.ts > conversation beat — not look-around only > does not leave Inspect the",
-        "class": "L",
-        "reason": "also fails on main 6e5c70b9",
-        "kind": "a",
-        "owner": "pad/ranking / unanswered Ask"
     },
     {
         "id": "src/game/writerInstructionContentSlot.test.ts > writer instruction never enters ENGINE RESULT content slot >",

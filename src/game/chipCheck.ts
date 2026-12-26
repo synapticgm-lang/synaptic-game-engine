@@ -8,6 +8,7 @@ import { exitPlaceNames } from './placeNames';
 import { tabletopStepChip } from './tabletopQuestProgress';
 import { isCheckSystemChip } from './systemNotice';
 import { roundCombatChips } from './tabletop/combatChips';
+import { facesThreatChipAllowed } from './director';
 
 /**
  * tt-build-chipcheck: every chip kind names the code that resolves it. A chip whose kind is not here (or that no
@@ -45,6 +46,7 @@ export function chipKindOf(state: GameState, label: string, prose = ''): ChipKin
   const l = low(label);
   if (!l) return null;
   if (isCheckSystemChip(label)) return 'system';
+  if (/^Face the threat$/i.test(label) && facesThreatChipAllowed(state)) return 'beat';
   if (/^skip ahead to\s+/i.test(label)) {
     const dest = label.replace(/^skip ahead to\s+/i, '').replace(/\.+$/, '').trim().toLowerCase();
     const known = (state.places ?? []).some(

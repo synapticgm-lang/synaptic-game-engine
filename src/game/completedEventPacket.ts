@@ -480,17 +480,39 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
     return isIntentKind(tail) ? typedLineVerb(tail) : null;
   }
   if (kind === 'person' || kind === 'shop') {
-    if (tail === 'talk' || tail === 'agenda' || tail === 'insight' || tail === 'press' || tail === 'trade') {
+    if (
+      tail === 'talk'
+      || tail === 'agenda'
+      || tail === 'insight'
+      || tail === 'press'
+      || tail === 'trade'
+      || tail === 'buy'
+      || tail === 'sell'
+      || tail === 'skill'
+      || tail === 'system'
+      || tail === 'standing'
+      || tail === 'contact'
+    ) {
       return 'spoke';
     }
+    if (tail === 'closer') return 'traveled';
     return null;
   }
   if (kind === 'journey') return journeyVerbForActionId(id) as EngineVerb | null;
   if (kind === 'exit' || kind === 'travel') return 'traveled';
   if (kind === 'object' || kind === 'item' || kind === 'prop') {
     if (tail === 'search' || tail === 'loot') return 'inspected';
-    if (tail === 'use') return 'used';
-    if (tail === 'inspect' || tail === 'examine' || tail === 'read') return 'inspected';
+    if (tail === 'use' || tail === 'open' || tail === 'force') return 'used';
+    if (
+      tail === 'inspect'
+      || tail === 'examine'
+      || tail === 'read'
+      || tail === 'listen'
+      || tail === 'notice'
+      || tail === 'investigate'
+    ) {
+      return 'inspected';
+    }
     return null;
   }
   if (kind === 'quest-route') {
@@ -504,6 +526,8 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
     return null;
   }
   if (kind === 'sign') return 'read';
+  if (kind === 'thread' || kind === 'stall') return 'spoke';
+  if (kind === 'wait') return 'waited';
   if (kind === 'INTENT_ATTACK' || kind === 'fight' || kind === 'first-fight') return 'attacked';
   if (kind === 'INTENT_FLEE') return 'fled';
   if (kind === 'INTENT_PARLEY') return 'parleyed';
@@ -752,12 +776,21 @@ function extractTargetIds(state: GameState, input: string, actionId?: string): s
   if (actionId?.startsWith('origin:')) push(actionId);
   if (actionId?.startsWith('person:')) {
     // person:npc:Name:talk → npc:Name
-    const body = actionId.replace(/^person:/, '').replace(/:(?:talk|agenda|insight|skill|system|standing|contact)$/i, '');
+    const body = actionId.replace(/^person:/, '').replace(/:(?:talk|agenda|insight|skill|system|standing|contact|closer)$/i, '');
     if (body.startsWith('npc:') || body.startsWith('foe:')) push(body);
   }
   if (actionId?.startsWith('exit:')) {
     const dest = actionId.replace(/^exit:/, '').replace(/:travel$/i, '');
     if (dest) push(`place:${dest}`);
+  }
+  if (actionId?.startsWith('fight:foe:')) {
+    const foe = actionId.replace(/^fight:foe:/, '').replace(/:(?:attack|flee|parley)$/i, '');
+    if (foe) push(`foe:${foe}`);
+  }
+  if (actionId?.startsWith('item:') || actionId?.startsWith('object:') || actionId?.startsWith('prop:')) {
+    const rest = actionId.replace(/:(?:use|open|force|inspect|search|loot|examine|read|listen|notice|investigate)$/i, '');
+    if (rest.startsWith('object:prop:')) push(`prop:${rest.slice('object:prop:'.length)}`);
+    else if (rest) push(rest);
   }
   if (actionId && /:sign$|-sign$/i.test(actionId.split(':').pop() ?? '')) {
     const qid = actionId.split(':')[1];
@@ -785,15 +818,24 @@ export function targetIdExistsInState(state: GameState, rawId: string): boolean 
   }
   if (id.startsWith('npc:')) {
     const name = id.slice(4).trim();
-    if ((state.npcMemories ?? []).some((m) => m.npcId === id || (m.npcName ?? '').trim() === name)) {
+    if ((state.npcMemories ?? []).some((m) => {
+      const npcId = (m.npcId ?? '').trim();
+      const npcName = (m.npcName ?? '').trim();
+      return npcId === id || npcId === name || npcName === name
+        || npcName.toLowerCase() === name.toLowerCase()
+        || (npcId && `npc:${npcId}` === id);
+    })) {
       return true;
     }
     return livingLedgerPeople(state).some((n) => n === name || n.toLowerCase() === name.toLowerCase());
   }
   if (id.startsWith('foe:')) {
     const name = id.slice(4).trim().toLowerCase();
-    const enc = (state.activeEncounter?.name ?? '').trim().toLowerCase();
-    return !!name && enc === name;
+    if (!name) return false;
+    const live = (state.activeEncounter?.name ?? '').trim().toLowerCase();
+    if (live === name) return true;
+    const pending = (state.sceneFacts?.pendingEncounter?.name ?? '').trim().toLowerCase();
+    return pending === name;
   }
   if (id.startsWith('place:')) {
     const place = id.slice(6).trim();
@@ -811,10 +853,13 @@ export function targetIdExistsInState(state: GameState, rawId: string): boolean 
     const exits = state.locationSheet?.exits ?? [];
     if (exits.some((ex) => {
       const dest = (ex.label ?? '').trim();
-      return dest === place || dest.toLowerCase() === place.toLowerCase();
+      const exitId = (ex.id ?? '').trim();
+      return dest === place || dest.toLowerCase() === place.toLowerCase()
+        || exitId === place || exitId.toLowerCase() === place.toLowerCase();
     })) {
       return true;
     }
+    if (questRouteHasEntity(state, id) || questRouteHasEntity(state, `place:${place}`)) return true;
     // Hub keys / names from the bible travel graph (exit chips use these as Dest).
     if (matchHub(hubsForBibleId(state.campaignBibleId), place)) return true;
     // D-137 — a door to a room on the active dungeon map is a real destination.
@@ -854,6 +899,13 @@ export function targetIdExistsInState(state: GameState, rawId: string): boolean 
     }
     const props = state.sceneFacts?.props ?? [];
     if (props.some((p) => p === rest || p.toLowerCase() === rest.toLowerCase())) return true;
+    if ((state.locationSheet?.interactables ?? []).some((it) => {
+      const iid = (it.id ?? '').trim();
+      const name = (it.name ?? '').trim();
+      return iid === rest || iid === id || name === rest || name.toLowerCase() === rest.toLowerCase();
+    })) {
+      return true;
+    }
     const here = (state.currentLocation ?? '').trim();
     if (rest.startsWith('place:')) {
       return targetIdExistsInState(state, rest);
@@ -864,7 +916,35 @@ export function targetIdExistsInState(state: GameState, rawId: string): boolean 
     }
     return targetIdExistsInState(state, rest.startsWith('place:') ? rest : `place:${rest}`);
   }
-  if (id.startsWith('quest:')) return false;
+  if (id.startsWith('quest:')) {
+    const qid = id.slice('quest:'.length).trim();
+    return !!qid && (state.quests ?? []).some((q) => q.id === qid || q.id === id);
+  }
+  if (id.startsWith('thread:')) {
+    const tid = id.slice('thread:'.length).trim();
+    return !!tid && (state.openThreads ?? []).some((t) => t.id === tid || t.id === id || t.entityId === id);
+  }
+  if (
+    id.startsWith('contact:')
+    || id.startsWith('standing:')
+    || id.startsWith('study:')
+    || id.startsWith('system:')
+  ) {
+    return questRouteHasEntity(state, id);
+  }
+  return false;
+}
+
+function questRouteHasEntity(state: GameState, entityId: string): boolean {
+  const want = (entityId ?? '').trim();
+  if (!want) return false;
+  for (const q of state.quests ?? []) {
+    for (const o of q.objectives ?? []) {
+      for (const r of o.routes ?? []) {
+        if ((r.entityId ?? '') === want) return true;
+      }
+    }
+  }
   return false;
 }
 
@@ -876,10 +956,23 @@ export function targetIdIsRealInState(state: GameState, rawId: string): boolean 
   const tid = (rawId ?? '').trim();
   if (!tid) return false;
   if (tid.includes(':')) return targetIdExistsInState(state, tid);
+  if ((state.npcMemories ?? []).some((m) => (m.npcId ?? '').trim() === tid || (m.npcName ?? '').trim() === tid)) {
+    return true;
+  }
+  if ((state.inventory ?? []).some((it) => it.id === tid || (it.name ?? '') === tid)) return true;
+  if ((state.locationSheet?.interactables ?? []).some((it) => (it.id ?? '').trim() === tid || (it.name ?? '').trim() === tid)) {
+    return true;
+  }
+  if ((state.locationSheet?.exits ?? []).some((ex) => (ex.id ?? '').trim() === tid || (ex.label ?? '').trim() === tid)) {
+    return true;
+  }
+  if ((state.openThreads ?? []).some((t) => t.id === tid || t.entityId === tid)) return true;
+  if ((state.quests ?? []).some((q) => q.id === tid)) return true;
   return (
     targetIdExistsInState(state, `place:${tid}`)
     || targetIdExistsInState(state, `npc:${tid}`)
     || targetIdExistsInState(state, `item:${tid}`)
+    || targetIdExistsInState(state, `object:${tid}`)
   );
 }
 
@@ -895,14 +988,14 @@ export function storyChipTargetsAreReal(
   if (entityId?.trim()) {
     const e = entityId.trim();
     if (!ids.includes(e)) ids.push(e);
-    // Exit / travel chips often carry a bare dest name; normalise to place:.
-    if (!e.includes(':')) {
-      const asPlace = `place:${e}`;
-      if (!ids.includes(asPlace)) ids.push(asPlace);
-    }
   }
   for (const tid of ids) {
-    if (!targetIdIsRealInState(state, tid)) return false;
+    if (targetIdIsRealInState(state, tid)) continue;
+    // Exit / travel chips often carry a bare dest name; accept the place: form when that dest is real.
+    if (!tid.includes(':') && (id.startsWith('exit:') || id.startsWith('travel:') || id.startsWith('journey:'))) {
+      if (targetIdIsRealInState(state, `place:${tid}`)) continue;
+    }
+    return false;
   }
   return true;
 }
@@ -1433,8 +1526,8 @@ export function resolveOutcome(
     if (settled.outcome === 'parleyResolved') return 'spoke';
     return 'defeated';
   }
-  // A foe is 'spawned' only on the turn it goes live; still honour the player's verb below.
-  if (enc && !justKilled && enc.startedTurn === state.turn && isCombatVerb(verb)) {
+  // A foe is 'spawned' only on the turn it goes live. Inspect / wait stay the player's own outcome.
+  if (enc && !justKilled && enc.startedTurn === state.turn && verb !== 'inspected' && verb !== 'waited') {
     return 'spawned';
   }
   switch (verb) {

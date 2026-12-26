@@ -286,6 +286,15 @@ export function isPyoaBranchLocked(state: GameState): boolean {
   return !!(state.pyoaBranchLedger?.branchLocked || state.pyoaBranchLedger?.branchClosed);
 }
 
+/** After a branch lock, the pad owes a crisis / fork future instead of another delay. */
+export function pyoaLockPadChips(state: GameState): { label: string; actionId: string; kind: 'pyoa' }[] {
+  if (state.engineMode !== 'pyoa' || !isPyoaBranchLocked(state)) return [];
+  return [
+    { label: 'Face the crisis now', actionId: 'pyoa:crisis', kind: 'pyoa' },
+    { label: 'Choose the risky fork', actionId: 'pyoa:fork', kind: 'pyoa' },
+  ];
+}
+
 /**
  * 31h — After branch lock, only eligible futures (no Wait-Wait / buy-time delay of the same crisis).
  */
