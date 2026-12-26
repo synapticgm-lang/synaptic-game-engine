@@ -14,6 +14,9 @@ import { hidesPart } from '../systemHousing';
 import { classIdOf, classOfferChips, quickStartClass } from './characterClass';
 import { rewardBoxChips } from './achievements';
 import { recruitChips } from './companions';
+import { stanceChips } from './combatStance';
+import { skillTreeChips } from './skillTree';
+import { titleChips } from './achievements';
 import { romanceChips, rpgEndingChips } from '../storyRpgProgress';
 import { pickupChips } from '../looseItems';
 
@@ -247,6 +250,9 @@ export function systemPromptChips(state: GameState): { label: string; actionId: 
   return [
     ...systemRowChips(state),
     ...recruitChips(state),
+    ...stanceChips(state),
+    ...skillTreeChips(state),
+    ...titleChips(state),
     ...romanceChips(state, true),
     ...rpgEndingChips(state),
     ...pickupChips(state),

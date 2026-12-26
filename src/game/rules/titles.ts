@@ -28,6 +28,8 @@ export const TITLES: readonly TitleDef[] = [
   { id: 'veteran', name: 'Veteran', skill: 'perception', deed: 'achv:fights-won-10' },
   { id: 'delver', name: 'Delver', skill: 'investigation', deed: 'achv:first-dungeon' },
   { id: 'bossbreaker', name: 'Bossbreaker', skill: 'persuasion', deed: 'achv:boss-felled' },
+  { id: 'sworn', name: 'Sworn', skill: 'insight', deed: 'achv:first-companion' },
+  { id: 'risen', name: 'Risen', skill: 'survival', deed: 'achv:level-5' },
 ];
 
 export function titleSkillLabel(skill: CheckSkillName): string {

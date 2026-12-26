@@ -25,6 +25,9 @@ import { keepSheet } from '@/game/tabletop/sheetLibrarySync';
 import { TabletopSheetLayout } from './TabletopSheetLayout';
 import { equipBlockReason } from '@/game/rules/equipLevel';
 import { ModalTabStrip } from './useModalShell';
+import { activeTitleOf, earnedTitles, titlePerkText } from '@/game/rules/titles';
+import { stanceLabel, stanceOf } from '@/game/rules/combatStance';
+import { ACHIEVEMENTS } from '@/game/rules/achievements';
 
 type BottomTab = 'character' | 'inventory' | 'titles' | 'dnd' | 'sheet' | 'progression';
 
@@ -272,6 +275,12 @@ function SidePanel({ state }: { state: GameState }) {
             <div className="flex justify-between"><span>XP</span><span className="font-mono">{shown.xp.xp}/{shown.xp.toNext}</span></div>
           )}
           {reveal === 'full' && c.armorClass != null && <div className="flex justify-between"><span>Armor Class</span><span className="font-mono font-bold">{c.armorClass}</span></div>}
+          {state.engineMode === 'litrpg' && activeTitleOf(state) && (
+            <div className="flex justify-between" data-testid="side-title"><span>Title</span><span className="font-bold text-amber-200">{activeTitleOf(state)!.name}</span></div>
+          )}
+          {(state.activeEncounter || state.roundCombat || (state.combatStance && state.combatStance !== 'balanced')) && (
+            <div className="flex justify-between" data-testid="side-stance"><span>Stance</span><span>{stanceLabel(stanceOf(state))}</span></div>
+          )}
           <div className="flex justify-between items-center gap-2">
             <span>{usesPurse(state) ? 'Coins' : 'Gold'}</span>
             <span className="sgm-coin-chip sgm-coin font-mono font-bold" data-testid="wealth-line">{usesPurse(state) ? wealthLine(state) : state.gold ?? 0}</span>
@@ -306,26 +315,65 @@ function EmptyTabContent({ message }: { message: string }) {
 
 function StoryPlatesTab({ state }: { state: GameState }) {
   const plates = state.memorableMoments?.storyPlates ?? [];
-  if (plates.length === 0) {
+  const titles = state.engineMode === 'litrpg' ? earnedTitles(state) : [];
+  const worn = state.engineMode === 'litrpg' ? activeTitleOf(state) : null;
+  const keys = state.sandboxAwardKeys ?? [];
+  const deeds = state.engineMode === 'litrpg' ? ACHIEVEMENTS.filter((a) => keys.includes(a.key)) : [];
+  if (plates.length === 0 && titles.length === 0 && deeds.length === 0) {
     return (
       <EmptyTabContent message="No moments unlocked in this story yet. Lifetime tallies live on your Profile." />
     );
   }
   return (
-    <div className="space-y-2">
-      <p className="text-[11px] uppercase tracking-wider text-slate-500">This story only</p>
-      <p className="text-[11px] text-slate-500">
-        Moments from this save. Counts across every campaign are on your Profile.
-      </p>
-      {plates.map((plate) => (
-        <div
-          key={plate.id}
-          className="sgm-sheet-inset rounded-lg border border-amber-900/40 bg-slate-900/60 px-3 py-2"
-        >
-          <p className="text-sm font-medium text-amber-200">{plate.title}</p>
-          <p className="text-[11px] text-slate-500">Turn {plate.turn}</p>
+    <div className="space-y-4">
+      {state.engineMode === 'litrpg' && (
+        <div className="space-y-2" data-testid="litrpg-titles">
+          <p className="text-[11px] uppercase tracking-wider text-slate-500">Titles</p>
+          {titles.length === 0 ? (
+            <p className="text-xs text-slate-500">No titles earned yet. Titles come from deeds the engine records.</p>
+          ) : (
+            titles.map((t) => (
+              <div key={t.id} className="sgm-sheet-inset rounded-lg border border-amber-900/40 bg-slate-900/60 px-3 py-2">
+                <p className="text-sm font-medium text-amber-200">
+                  {t.name}
+                  {worn?.name === t.name ? ' · worn' : ''}
+                </p>
+                <p className="text-[11px] text-slate-500">{titlePerkText(t)}</p>
+              </div>
+            ))
+          )}
+          {deeds.length > 0 && (
+            <>
+              <p className="text-[11px] uppercase tracking-wider text-slate-500">Achievements</p>
+              {deeds.map((a) => (
+                <div key={a.key} className="rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2">
+                  <p className="text-sm text-slate-200">{a.name}</p>
+                  <p className="text-[11px] text-slate-500">{a.tier}</p>
+                </div>
+              ))}
+            </>
+          )}
         </div>
-      ))}
+      )}
+      <div className="space-y-2">
+        <p className="text-[11px] uppercase tracking-wider text-slate-500">This story only</p>
+        <p className="text-[11px] text-slate-500">
+          Moments from this save. Counts across every campaign are on your Profile.
+        </p>
+        {plates.length === 0 ? (
+          <p className="text-xs italic text-slate-600">No story moments unlocked yet.</p>
+        ) : (
+          plates.map((plate) => (
+            <div
+              key={plate.id}
+              className="sgm-sheet-inset rounded-lg border border-amber-900/40 bg-slate-900/60 px-3 py-2"
+            >
+              <p className="text-sm font-medium text-amber-200">{plate.title}</p>
+              <p className="text-[11px] text-slate-500">Turn {plate.turn}</p>
+            </div>
+          ))
+        )}
+      </div>
     </div>
   );
 }
