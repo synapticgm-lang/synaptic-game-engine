@@ -1,0 +1,342 @@
+{
+ "treehouse": [
+  [
+   {
+    "id": "rope_ladder_base",
+    "label": "Rope Ladder Base",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "trunk_platform"
+    ],
+    "edgeKinds": {
+     "trunk_platform": "stairs"
+    }
+   },
+   {
+    "id": "trunk_platform",
+    "label": "Trunk Platform",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "rope_ladder_base",
+     "living_hut"
+    ],
+    "edgeKinds": {
+     "rope_ladder_base": "stairs"
+    }
+   },
+   {
+    "id": "living_hut",
+    "label": "Living Hut",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "trunk_platform",
+     "bridge_deck",
+     "canopy_stairs"
+    ]
+   },
+   {
+    "id": "bridge_deck",
+    "label": "Bridge Deck",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 5.0,
+    "links": [
+     "living_hut",
+     "sleeping_hut"
+    ]
+   },
+   {
+    "id": "sleeping_hut",
+    "label": "Sleeping Hut",
+    "x": 30.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "bridge_deck"
+    ]
+   },
+   {
+    "id": "canopy_stairs",
+    "label": "Canopy Stairs",
+    "x": 10.0,
+    "y": 10.0,
+    "z": 1,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "living_hut",
+     "canopy_lookout"
+    ],
+    "edgeKinds": {
+     "canopy_lookout": "stairs"
+    }
+   },
+   {
+    "id": "canopy_lookout",
+    "label": "Canopy Lookout",
+    "x": 10.0,
+    "y": 10.0,
+    "z": 2,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "canopy_stairs"
+    ],
+    "edgeKinds": {
+     "canopy_stairs": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "canopy_entry",
+    "label": "Canopy Entry",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 2,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "main_platform"
+    ]
+   },
+   {
+    "id": "main_platform",
+    "label": "Main Platform",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 2,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "canopy_entry",
+     "council_hut",
+     "spiral_stairs",
+     "high_bridge"
+    ]
+   },
+   {
+    "id": "council_hut",
+    "label": "Council Hut",
+    "x": 10.0,
+    "y": 20.0,
+    "z": 2,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "main_platform"
+    ]
+   },
+   {
+    "id": "spiral_stairs",
+    "label": "Spiral Stairs",
+    "x": 30.0,
+    "y": 0.0,
+    "z": 2,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "main_platform",
+     "lower_platform"
+    ],
+    "edgeKinds": {
+     "lower_platform": "stairs"
+    }
+   },
+   {
+    "id": "lower_platform",
+    "label": "Lower Platform",
+    "x": 30.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "spiral_stairs",
+     "archery_deck"
+    ],
+    "edgeKinds": {
+     "spiral_stairs": "stairs"
+    }
+   },
+   {
+    "id": "archery_deck",
+    "label": "Archery Deck",
+    "x": 45.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "lower_platform"
+    ]
+   },
+   {
+    "id": "high_bridge",
+    "label": "High Bridge",
+    "x": 30.0,
+    "y": 10.0,
+    "z": 2,
+    "w": 10.0,
+    "h": 5.0,
+    "links": [
+     "main_platform",
+     "elder_pod"
+    ]
+   },
+   {
+    "id": "elder_pod",
+    "label": "Elder Pod",
+    "x": 40.0,
+    "y": 10.0,
+    "z": 2,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "high_bridge"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "hidden_pulley",
+    "label": "Hidden Pulley",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "lower_roost"
+    ],
+    "edgeKinds": {
+     "lower_roost": "stairs"
+    }
+   },
+   {
+    "id": "lower_roost",
+    "label": "Lower Roost",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "hidden_pulley",
+     "mess_deck",
+     "armory_branch",
+     "climbing_pegs"
+    ],
+    "edgeKinds": {
+     "hidden_pulley": "stairs"
+    }
+   },
+   {
+    "id": "mess_deck",
+    "label": "Mess Deck",
+    "x": 15.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "lower_roost"
+    ]
+   },
+   {
+    "id": "armory_branch",
+    "label": "Armory Branch",
+    "x": -10.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "lower_roost"
+    ]
+   },
+   {
+    "id": "climbing_pegs",
+    "label": "Climbing Pegs",
+    "x": 0.0,
+    "y": 15.0,
+    "z": 1,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "lower_roost",
+     "captains_roost"
+    ],
+    "edgeKinds": {
+     "captains_roost": "stairs"
+    }
+   },
+   {
+    "id": "captains_roost",
+    "label": "Captain's Roost",
+    "x": 0.0,
+    "y": 15.0,
+    "z": 2,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "climbing_pegs",
+     "crow_nest_ladder"
+    ],
+    "edgeKinds": {
+     "climbing_pegs": "stairs"
+    }
+   },
+   {
+    "id": "crow_nest_ladder",
+    "label": "Crow Nest Ladder",
+    "x": 10.0,
+    "y": 15.0,
+    "z": 2,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "captains_roost",
+     "lookout_nest"
+    ],
+    "edgeKinds": {
+     "lookout_nest": "stairs"
+    }
+   },
+   {
+    "id": "lookout_nest",
+    "label": "Lookout Nest",
+    "x": 10.0,
+    "y": 15.0,
+    "z": 3,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "crow_nest_ladder"
+    ],
+    "edgeKinds": {
+     "crow_nest_ladder": "stairs"
+    }
+   }
+  ]
+ ]
+}

@@ -1,0 +1,307 @@
+{
+ "large-ship": [
+  [
+   {
+    "id": "main_deck",
+    "label": "Main Deck",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "captain_cabin",
+     "lower_stairs"
+    ]
+   },
+   {
+    "id": "captain_cabin",
+    "label": "Captain's Cabin",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "main_deck",
+     "secret_hold"
+    ],
+    "edgeKinds": {
+     "secret_hold": "secret"
+    }
+   },
+   {
+    "id": "secret_hold",
+    "label": "Secret Hold",
+    "x": 30.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 10.0,
+    "isSecret": true,
+    "links": [
+     "captain_cabin"
+    ],
+    "edgeKinds": {
+     "captain_cabin": "secret"
+    }
+   },
+   {
+    "id": "lower_stairs",
+    "label": "Lower Stairs",
+    "x": 20.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "main_deck",
+     "gun_deck"
+    ],
+    "edgeKinds": {
+     "gun_deck": "stairs"
+    }
+   },
+   {
+    "id": "gun_deck",
+    "label": "Gun Deck",
+    "x": 0.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 20.0,
+    "h": 10.0,
+    "links": [
+     "lower_stairs",
+     "cargo_stairs"
+    ],
+    "edgeKinds": {
+     "lower_stairs": "stairs"
+    }
+   },
+   {
+    "id": "cargo_stairs",
+    "label": "Cargo Stairs",
+    "x": 20.0,
+    "y": 10.0,
+    "z": -1,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "gun_deck",
+     "cargo_hold"
+    ],
+    "edgeKinds": {
+     "cargo_hold": "stairs"
+    }
+   },
+   {
+    "id": "cargo_hold",
+    "label": "Cargo Hold",
+    "x": 0.0,
+    "y": 0.0,
+    "z": -2,
+    "w": 20.0,
+    "h": 10.0,
+    "links": [
+     "cargo_stairs"
+    ],
+    "edgeKinds": {
+     "cargo_stairs": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "upper_deck",
+    "label": "Upper Deck",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 30.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "command_stairs",
+     "mess_hall",
+     "engine_stairs"
+    ],
+    "edgeKinds": {
+     "command_stairs": "stairs",
+     "engine_stairs": "stairs"
+    }
+   },
+   {
+    "id": "command_stairs",
+    "label": "Command Stairs",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "upper_deck",
+     "bridge"
+    ],
+    "edgeKinds": {
+     "upper_deck": "stairs"
+    }
+   },
+   {
+    "id": "bridge",
+    "label": "Bridge",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "command_stairs"
+    ]
+   },
+   {
+    "id": "mess_hall",
+    "label": "Mess Hall",
+    "x": 0.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "upper_deck",
+     "crew_quarters"
+    ]
+   },
+   {
+    "id": "crew_quarters",
+    "label": "Crew Quarters",
+    "x": 15.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "mess_hall"
+    ]
+   },
+   {
+    "id": "engine_stairs",
+    "label": "Engine Stairs",
+    "x": 25.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "upper_deck",
+     "engine_room"
+    ],
+    "edgeKinds": {
+     "upper_deck": "stairs"
+    }
+   },
+   {
+    "id": "engine_room",
+    "label": "Engine Room",
+    "x": 15.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "engine_stairs"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "boarding_ramp",
+    "label": "Boarding Ramp",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "deck"
+    ]
+   },
+   {
+    "id": "deck",
+    "label": "Deck",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "boarding_ramp",
+     "helm",
+     "hatch"
+    ]
+   },
+   {
+    "id": "helm",
+    "label": "Helm",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "deck"
+    ]
+   },
+   {
+    "id": "hatch",
+    "label": "Hatch",
+    "x": 15.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "deck",
+     "living_quarters"
+    ],
+    "edgeKinds": {
+     "living_quarters": "stairs"
+    }
+   },
+   {
+    "id": "living_quarters",
+    "label": "Living Quarters",
+    "x": 5.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "hatch",
+     "hidden_cargo"
+    ],
+    "edgeKinds": {
+     "hatch": "stairs",
+     "hidden_cargo": "secret"
+    }
+   },
+   {
+    "id": "hidden_cargo",
+    "label": "Hidden Cargo",
+    "x": 20.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "isSecret": true,
+    "links": [
+     "living_quarters"
+    ],
+    "edgeKinds": {
+     "living_quarters": "secret"
+    }
+   }
+  ]
+ ]
+}

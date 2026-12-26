@@ -1,0 +1,350 @@
+{
+ "colony-dome": [
+  [
+   {
+    "id": "airlock",
+    "label": "Airlock",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "dome_plaza"
+    ]
+   },
+   {
+    "id": "dome_plaza",
+    "label": "Dome Plaza",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "airlock",
+     "ag_sector",
+     "hab_sector",
+     "command_center",
+     "comm_stairs",
+     "reactor_stairs"
+    ]
+   },
+   {
+    "id": "ag_sector",
+    "label": "Ag-Sector",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "dome_plaza"
+    ]
+   },
+   {
+    "id": "hab_sector",
+    "label": "Hab-Sector",
+    "x": 5.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "dome_plaza"
+    ]
+   },
+   {
+    "id": "command_center",
+    "label": "Command Center",
+    "x": 5.0,
+    "y": -10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "dome_plaza"
+    ]
+   },
+   {
+    "id": "comm_stairs",
+    "label": "Comm Stairs",
+    "x": 20.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "dome_plaza",
+     "comm_tower"
+    ],
+    "edgeKinds": {
+     "comm_tower": "stairs"
+    }
+   },
+   {
+    "id": "comm_tower",
+    "label": "Comm Tower",
+    "x": 20.0,
+    "y": 10.0,
+    "z": 1,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "comm_stairs"
+    ],
+    "edgeKinds": {
+     "comm_stairs": "stairs"
+    }
+   },
+   {
+    "id": "reactor_stairs",
+    "label": "Reactor Stairs",
+    "x": 0.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "dome_plaza",
+     "reactor"
+    ],
+    "edgeKinds": {
+     "reactor": "stairs"
+    }
+   },
+   {
+    "id": "reactor",
+    "label": "Reactor",
+    "x": -10.0,
+    "y": 5.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "reactor_stairs"
+    ],
+    "edgeKinds": {
+     "reactor_stairs": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "tube_entrance",
+    "label": "Tube Entrance",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "prep_room"
+    ]
+   },
+   {
+    "id": "prep_room",
+    "label": "Prep Room",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "tube_entrance",
+     "main_lab"
+    ]
+   },
+   {
+    "id": "main_lab",
+    "label": "Main Lab",
+    "x": 10.0,
+    "y": -5.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "prep_room",
+     "bio_zone",
+     "geo_zone",
+     "data_center",
+     "obs_stairs"
+    ]
+   },
+   {
+    "id": "bio_zone",
+    "label": "Bio-Zone",
+    "x": 25.0,
+    "y": -5.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "main_lab"
+    ]
+   },
+   {
+    "id": "geo_zone",
+    "label": "Geo-Zone",
+    "x": 10.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "main_lab"
+    ]
+   },
+   {
+    "id": "data_center",
+    "label": "Data Center",
+    "x": 10.0,
+    "y": -15.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "main_lab"
+    ]
+   },
+   {
+    "id": "obs_stairs",
+    "label": "Obs Stairs",
+    "x": 25.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "main_lab",
+     "observation_deck"
+    ],
+    "edgeKinds": {
+     "observation_deck": "stairs"
+    }
+   },
+   {
+    "id": "observation_deck",
+    "label": "Observation Deck",
+    "x": 25.0,
+    "y": 5.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "obs_stairs"
+    ],
+    "edgeKinds": {
+     "obs_stairs": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "rover_garage",
+    "label": "Rover Garage",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "entry": true,
+    "links": [
+     "staging_area"
+    ]
+   },
+   {
+    "id": "staging_area",
+    "label": "Staging Area",
+    "x": 15.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "rover_garage",
+     "smelter",
+     "lift_top"
+    ]
+   },
+   {
+    "id": "smelter",
+    "label": "Smelter",
+    "x": 25.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "staging_area"
+    ]
+   },
+   {
+    "id": "lift_top",
+    "label": "Lift Top",
+    "x": 15.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "staging_area",
+     "lift_bot"
+    ],
+    "edgeKinds": {
+     "lift_bot": "stairs"
+    }
+   },
+   {
+    "id": "lift_bot",
+    "label": "Lift Bottom",
+    "x": 15.0,
+    "y": 10.0,
+    "z": -1,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "lift_top",
+     "mine_tunnel"
+    ],
+    "edgeKinds": {
+     "lift_top": "stairs"
+    }
+   },
+   {
+    "id": "mine_tunnel",
+    "label": "Mine Tunnel",
+    "x": 15.0,
+    "y": 15.0,
+    "z": -1,
+    "w": 20.0,
+    "h": 5.0,
+    "links": [
+     "lift_bot",
+     "hidden_vault"
+    ],
+    "edgeKinds": {
+     "hidden_vault": "secret"
+    }
+   },
+   {
+    "id": "hidden_vault",
+    "label": "Hidden Vault",
+    "x": 35.0,
+    "y": 15.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "isSecret": true,
+    "links": [
+     "mine_tunnel"
+    ],
+    "edgeKinds": {
+     "mine_tunnel": "secret"
+    }
+   }
+  ]
+ ]
+}

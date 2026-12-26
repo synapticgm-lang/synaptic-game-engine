@@ -1,0 +1,313 @@
+{
+ "wizard-tower": [
+  [
+   {
+    "id": "tower_entry",
+    "label": "Tower Entry",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "apprentice_quarters",
+     "spiral_stair_base"
+    ]
+   },
+   {
+    "id": "apprentice_quarters",
+    "label": "Apprentice Quarters",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "tower_entry"
+    ]
+   },
+   {
+    "id": "spiral_stair_base",
+    "label": "Spiral Stair Base",
+    "x": 25.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "tower_entry",
+     "spiral_stair_mid"
+    ],
+    "edgeKinds": {
+     "spiral_stair_mid": "stairs"
+    }
+   },
+   {
+    "id": "spiral_stair_mid",
+    "label": "Spiral Stair Mid",
+    "x": 25.0,
+    "y": 5.0,
+    "z": 1,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "spiral_stair_base",
+     "library",
+     "spiral_stair_top"
+    ],
+    "edgeKinds": {
+     "spiral_stair_base": "stairs",
+     "spiral_stair_top": "stairs"
+    }
+   },
+   {
+    "id": "library",
+    "label": "Library",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "spiral_stair_mid"
+    ]
+   },
+   {
+    "id": "spiral_stair_top",
+    "label": "Spiral Stair Top",
+    "x": 25.0,
+    "y": 5.0,
+    "z": 2,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "spiral_stair_mid",
+     "observatory"
+    ],
+    "edgeKinds": {
+     "spiral_stair_mid": "stairs"
+    }
+   },
+   {
+    "id": "observatory",
+    "label": "Observatory",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 2,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "spiral_stair_top"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "teleport_pad",
+    "label": "Teleport Pad",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 5,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "alchemy_lab"
+    ]
+   },
+   {
+    "id": "alchemy_lab",
+    "label": "Alchemy Lab",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 5,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "teleport_pad",
+     "storage_closet",
+     "floating_stairs"
+    ]
+   },
+   {
+    "id": "storage_closet",
+    "label": "Storage Closet",
+    "x": 30.0,
+    "y": 0.0,
+    "z": 5,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "alchemy_lab"
+    ]
+   },
+   {
+    "id": "floating_stairs",
+    "label": "Floating Stairs",
+    "x": 15.0,
+    "y": 20.0,
+    "z": 5,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "alchemy_lab",
+     "summoning_room"
+    ],
+    "edgeKinds": {
+     "summoning_room": "stairs"
+    }
+   },
+   {
+    "id": "summoning_room",
+    "label": "Summoning Room",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 6,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "floating_stairs",
+     "hidden_sanctum"
+    ],
+    "edgeKinds": {
+     "floating_stairs": "stairs",
+     "hidden_sanctum": "secret"
+    }
+   },
+   {
+    "id": "hidden_sanctum",
+    "label": "Hidden Sanctum",
+    "x": 30.0,
+    "y": 10.0,
+    "z": 6,
+    "w": 10.0,
+    "h": 10.0,
+    "isSecret": true,
+    "links": [
+     "summoning_room"
+    ],
+    "edgeKinds": {
+     "summoning_room": "secret"
+    }
+   }
+  ],
+  [
+   {
+    "id": "illusory_wall",
+    "label": "Illusory Wall",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "foyer"
+    ]
+   },
+   {
+    "id": "foyer",
+    "label": "Foyer",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "illusory_wall",
+     "golem_workshop",
+     "stairwell"
+    ]
+   },
+   {
+    "id": "golem_workshop",
+    "label": "Golem Workshop",
+    "x": 15.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "foyer"
+    ]
+   },
+   {
+    "id": "stairwell",
+    "label": "Stairwell",
+    "x": 5.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "foyer",
+     "dungeon_level"
+    ],
+    "edgeKinds": {
+     "dungeon_level": "stairs"
+    }
+   },
+   {
+    "id": "dungeon_level",
+    "label": "Dungeon Level",
+    "x": 5.0,
+    "y": 10.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "stairwell",
+     "prison_cells",
+     "vault_door"
+    ],
+    "edgeKinds": {
+     "stairwell": "stairs"
+    }
+   },
+   {
+    "id": "prison_cells",
+    "label": "Prison Cells",
+    "x": 20.0,
+    "y": 10.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "dungeon_level"
+    ]
+   },
+   {
+    "id": "vault_door",
+    "label": "Vault Door",
+    "x": 5.0,
+    "y": 25.0,
+    "z": -1,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "dungeon_level",
+     "artifact_vault"
+    ],
+    "edgeKinds": {
+     "artifact_vault": "locked"
+    }
+   },
+   {
+    "id": "artifact_vault",
+    "label": "Artifact Vault",
+    "x": 10.0,
+    "y": 25.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "vault_door"
+    ],
+    "edgeKinds": {
+     "vault_door": "locked"
+    }
+   }
+  ]
+ ]
+}

@@ -1,0 +1,312 @@
+{
+ "modern-flat": [
+  [
+   {
+    "id": "elevator_doors",
+    "label": "Elevator Doors",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 10,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "foyer"
+    ]
+   },
+   {
+    "id": "foyer",
+    "label": "Foyer",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 10,
+    "w": 5.0,
+    "h": 10.0,
+    "links": [
+     "elevator_doors",
+     "open_living_area",
+     "hallway"
+    ]
+   },
+   {
+    "id": "open_living_area",
+    "label": "Open Living Area",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 10,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "foyer",
+     "kitchen_island",
+     "balcony"
+    ]
+   },
+   {
+    "id": "kitchen_island",
+    "label": "Kitchen Island",
+    "x": 10.0,
+    "y": 15.0,
+    "z": 10,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "open_living_area"
+    ]
+   },
+   {
+    "id": "balcony",
+    "label": "Balcony",
+    "x": 25.0,
+    "y": 0.0,
+    "z": 10,
+    "w": 5.0,
+    "h": 15.0,
+    "links": [
+     "open_living_area"
+    ]
+   },
+   {
+    "id": "hallway",
+    "label": "Hallway",
+    "x": 5.0,
+    "y": -10.0,
+    "z": 10,
+    "w": 15.0,
+    "h": 5.0,
+    "links": [
+     "foyer",
+     "master_bedroom",
+     "guest_bathroom"
+    ]
+   },
+   {
+    "id": "master_bedroom",
+    "label": "Master Bedroom",
+    "x": 20.0,
+    "y": -15.0,
+    "z": 10,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "hallway",
+     "ensuite"
+    ]
+   },
+   {
+    "id": "ensuite",
+    "label": "Ensuite",
+    "x": 30.0,
+    "y": -15.0,
+    "z": 10,
+    "w": 5.0,
+    "h": 10.0,
+    "links": [
+     "master_bedroom"
+    ]
+   },
+   {
+    "id": "guest_bathroom",
+    "label": "Guest Bathroom",
+    "x": 5.0,
+    "y": -15.0,
+    "z": 10,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "hallway"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "front_door",
+    "label": "Front Door",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 2,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "studio_living_space"
+    ]
+   },
+   {
+    "id": "studio_living_space",
+    "label": "Studio Living Space",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 2,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "front_door",
+     "kitchenette",
+     "bathroom",
+     "closet",
+     "storage_cupboard"
+    ]
+   },
+   {
+    "id": "kitchenette",
+    "label": "Kitchenette",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 2,
+    "w": 5.0,
+    "h": 10.0,
+    "links": [
+     "studio_living_space"
+    ]
+   },
+   {
+    "id": "bathroom",
+    "label": "Bathroom",
+    "x": 5.0,
+    "y": 15.0,
+    "z": 2,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "studio_living_space"
+    ]
+   },
+   {
+    "id": "closet",
+    "label": "Closet",
+    "x": 10.0,
+    "y": 15.0,
+    "z": 2,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "studio_living_space"
+    ]
+   },
+   {
+    "id": "storage_cupboard",
+    "label": "Storage Cupboard",
+    "x": 25.0,
+    "y": 0.0,
+    "z": 2,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "studio_living_space"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "entryway",
+    "label": "Entryway",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 3,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "living_room"
+    ]
+   },
+   {
+    "id": "living_room",
+    "label": "Living Room",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 3,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "entryway",
+     "kitchen",
+     "stairs_up"
+    ]
+   },
+   {
+    "id": "kitchen",
+    "label": "Kitchen",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 3,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "living_room"
+    ]
+   },
+   {
+    "id": "stairs_up",
+    "label": "Stairs Up",
+    "x": 5.0,
+    "y": 10.0,
+    "z": 3,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "living_room",
+     "upstairs_hall"
+    ],
+    "edgeKinds": {
+     "upstairs_hall": "stairs"
+    }
+   },
+   {
+    "id": "upstairs_hall",
+    "label": "Upstairs Hall",
+    "x": 5.0,
+    "y": 10.0,
+    "z": 4,
+    "w": 10.0,
+    "h": 5.0,
+    "links": [
+     "stairs_up",
+     "bedroom_1",
+     "bedroom_2",
+     "upstairs_bathroom"
+    ],
+    "edgeKinds": {
+     "stairs_up": "stairs"
+    }
+   },
+   {
+    "id": "bedroom_1",
+    "label": "Bedroom 1",
+    "x": 15.0,
+    "y": 10.0,
+    "z": 4,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "upstairs_hall"
+    ]
+   },
+   {
+    "id": "bedroom_2",
+    "label": "Bedroom 2",
+    "x": 5.0,
+    "y": 15.0,
+    "z": 4,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "upstairs_hall"
+    ]
+   },
+   {
+    "id": "upstairs_bathroom",
+    "label": "Upstairs Bathroom",
+    "x": -5.0,
+    "y": 10.0,
+    "z": 4,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "upstairs_hall"
+    ]
+   }
+  ]
+ ]
+}

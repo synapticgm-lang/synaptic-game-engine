@@ -1,0 +1,306 @@
+{
+ "cave-dwelling": [
+  [
+   {
+    "id": "cave_mouth",
+    "label": "Cave Mouth",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "common_fire"
+    ]
+   },
+   {
+    "id": "common_fire",
+    "label": "Common Fire",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "cave_mouth",
+     "sleeping_nook",
+     "food_store",
+     "underground_stream"
+    ]
+   },
+   {
+    "id": "sleeping_nook",
+    "label": "Sleeping Nook",
+    "x": 10.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "common_fire"
+    ]
+   },
+   {
+    "id": "food_store",
+    "label": "Food Store",
+    "x": 25.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "common_fire",
+     "shaman_den"
+    ]
+   },
+   {
+    "id": "shaman_den",
+    "label": "Shaman Den",
+    "x": 25.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "food_store"
+    ]
+   },
+   {
+    "id": "underground_stream",
+    "label": "Underground Stream",
+    "x": 10.0,
+    "y": -10.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "common_fire"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "narrow_fissure",
+    "label": "Narrow Fissure",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "upper_ledge"
+    ]
+   },
+   {
+    "id": "upper_ledge",
+    "label": "Upper Ledge",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "narrow_fissure",
+     "climbing_rope"
+    ]
+   },
+   {
+    "id": "climbing_rope",
+    "label": "Climbing Rope",
+    "x": 15.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "upper_ledge",
+     "lower_cavern"
+    ],
+    "edgeKinds": {
+     "lower_cavern": "stairs"
+    }
+   },
+   {
+    "id": "lower_cavern",
+    "label": "Lower Cavern",
+    "x": 15.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "climbing_rope",
+     "mushroom_farm",
+     "deep_pool"
+    ],
+    "edgeKinds": {
+     "climbing_rope": "stairs"
+    }
+   },
+   {
+    "id": "mushroom_farm",
+    "label": "Mushroom Farm",
+    "x": 30.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "lower_cavern"
+    ]
+   },
+   {
+    "id": "deep_pool",
+    "label": "Deep Pool",
+    "x": 15.0,
+    "y": 15.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "lower_cavern",
+     "hidden_grotto"
+    ],
+    "edgeKinds": {
+     "hidden_grotto": "secret"
+    }
+   },
+   {
+    "id": "hidden_grotto",
+    "label": "Hidden Grotto",
+    "x": 30.0,
+    "y": 15.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "isSecret": true,
+    "links": [
+     "deep_pool"
+    ],
+    "edgeKinds": {
+     "deep_pool": "secret"
+    }
+   }
+  ],
+  [
+   {
+    "id": "hidden_entrance",
+    "label": "Hidden Entrance",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "guard_post"
+    ]
+   },
+   {
+    "id": "guard_post",
+    "label": "Guard Post",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "hidden_entrance",
+     "main_cavern"
+    ]
+   },
+   {
+    "id": "main_cavern",
+    "label": "Main Cavern",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "guard_post",
+     "holding_pen",
+     "boss_tent"
+    ]
+   },
+   {
+    "id": "holding_pen",
+    "label": "Holding Pen",
+    "x": 20.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "main_cavern"
+    ]
+   },
+   {
+    "id": "boss_tent",
+    "label": "Boss Tent",
+    "x": 40.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "main_cavern",
+     "treasure_crevice",
+     "escape_shaft_bottom"
+    ],
+    "edgeKinds": {
+     "treasure_crevice": "secret"
+    }
+   },
+   {
+    "id": "treasure_crevice",
+    "label": "Treasure Crevice",
+    "x": 55.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "isSecret": true,
+    "links": [
+     "boss_tent"
+    ],
+    "edgeKinds": {
+     "boss_tent": "secret"
+    }
+   },
+   {
+    "id": "escape_shaft_bottom",
+    "label": "Escape Shaft Bottom",
+    "x": 40.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "boss_tent",
+     "escape_shaft_top"
+    ],
+    "edgeKinds": {
+     "escape_shaft_top": "stairs"
+    }
+   },
+   {
+    "id": "escape_shaft_top",
+    "label": "Escape Shaft Top",
+    "x": 40.0,
+    "y": 15.0,
+    "z": 1,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "escape_shaft_bottom"
+    ],
+    "edgeKinds": {
+     "escape_shaft_bottom": "stairs"
+    }
+   }
+  ]
+ ]
+}

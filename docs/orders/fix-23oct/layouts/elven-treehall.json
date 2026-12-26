@@ -1,0 +1,458 @@
+{
+ "elven-treehall": [
+  [
+   {
+    "id": "canopy_entry",
+    "label": "Canopy Entry",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 5,
+    "h": 5,
+    "links": [
+     "great_hall",
+     "sun_terrace"
+    ],
+    "entry": true,
+    "edgeKinds": {
+     "great_hall": "door",
+     "sun_terrace": "door"
+    }
+   },
+   {
+    "id": "great_hall",
+    "label": "Great Canopy Hall",
+    "x": 5,
+    "y": 0,
+    "z": 0,
+    "w": 8,
+    "h": 7,
+    "links": [
+     "canopy_entry",
+     "dining_nook",
+     "library_lounge"
+    ],
+    "edgeKinds": {
+     "canopy_entry": "door",
+     "dining_nook": "door",
+     "library_lounge": "door"
+    }
+   },
+   {
+    "id": "sun_terrace",
+    "label": "Sun Terrace",
+    "x": 0,
+    "y": 5,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "canopy_entry",
+     "herb_garden"
+    ],
+    "edgeKinds": {
+     "canopy_entry": "door"
+    }
+   },
+   {
+    "id": "dining_nook",
+    "label": "Dining Nook",
+    "x": 13,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 5,
+    "links": [
+     "great_hall",
+     "kitchen"
+    ],
+    "edgeKinds": {
+     "great_hall": "door"
+    }
+   },
+   {
+    "id": "kitchen",
+    "label": "Kitchen",
+    "x": 17,
+    "y": 0,
+    "z": 0,
+    "w": 5,
+    "h": 5,
+    "links": [
+     "dining_nook",
+     "pantry"
+    ]
+   },
+   {
+    "id": "pantry",
+    "label": "Pantry",
+    "x": 17,
+    "y": 5,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "kitchen"
+    ]
+   },
+   {
+    "id": "library_lounge",
+    "label": "Library Lounge",
+    "x": 5,
+    "y": 7,
+    "z": 0,
+    "w": 6,
+    "h": 5,
+    "links": [
+     "great_hall",
+     "reading_alcove"
+    ],
+    "edgeKinds": {
+     "great_hall": "door"
+    }
+   },
+   {
+    "id": "reading_alcove",
+    "label": "Reading Alcove",
+    "x": 11,
+    "y": 7,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "library_lounge"
+    ]
+   },
+   {
+    "id": "herb_garden",
+    "label": "Herb Garden",
+    "x": 0,
+    "y": 8,
+    "z": 0,
+    "w": 3,
+    "h": 4,
+    "links": [
+     "sun_terrace"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "root_entry",
+    "label": "Root Entry",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "root_chamber",
+     "spiral_stairs_up"
+    ],
+    "entry": true,
+    "edgeKinds": {
+     "root_chamber": "door"
+    }
+   },
+   {
+    "id": "root_chamber",
+    "label": "Root Chamber",
+    "x": 4,
+    "y": 0,
+    "z": 0,
+    "w": 6,
+    "h": 5,
+    "links": [
+     "root_entry",
+     "storage_cavern"
+    ],
+    "edgeKinds": {
+     "root_entry": "door"
+    }
+   },
+   {
+    "id": "storage_cavern",
+    "label": "Storage Cavern",
+    "x": 10,
+    "y": 0,
+    "z": 0,
+    "w": 5,
+    "h": 4,
+    "links": [
+     "root_chamber"
+    ]
+   },
+   {
+    "id": "spiral_stairs_up",
+    "label": "Spiral Stairs",
+    "x": 2,
+    "y": 4,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "root_entry",
+     "mid_level_landing"
+    ],
+    "edgeKinds": {
+     "mid_level_landing": "stairs"
+    }
+   },
+   {
+    "id": "mid_level_landing",
+    "label": "Mid-Level Landing",
+    "x": 2,
+    "y": 4,
+    "z": 1,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "spiral_stairs_up",
+     "meditation_grove",
+     "upper_stairs_up"
+    ],
+    "edgeKinds": {
+     "spiral_stairs_up": "stairs",
+     "meditation_grove": "door"
+    }
+   },
+   {
+    "id": "meditation_grove",
+    "label": "Meditation Grove",
+    "x": 5,
+    "y": 4,
+    "z": 1,
+    "w": 7,
+    "h": 6,
+    "links": [
+     "mid_level_landing",
+     "whispering_balcony"
+    ],
+    "edgeKinds": {
+     "mid_level_landing": "door"
+    }
+   },
+   {
+    "id": "whispering_balcony",
+    "label": "Whispering Balcony",
+    "x": 12,
+    "y": 4,
+    "z": 1,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "meditation_grove"
+    ]
+   },
+   {
+    "id": "upper_stairs_up",
+    "label": "Upper Stairs",
+    "x": 0,
+    "y": 7,
+    "z": 1,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "mid_level_landing",
+     "canopy_observatory"
+    ],
+    "edgeKinds": {
+     "canopy_observatory": "stairs"
+    }
+   },
+   {
+    "id": "canopy_observatory",
+    "label": "Canopy Observatory",
+    "x": 0,
+    "y": 7,
+    "z": 2,
+    "w": 7,
+    "h": 5,
+    "links": [
+     "upper_stairs_up",
+     "star_gazer_nook"
+    ],
+    "edgeKinds": {
+     "upper_stairs_up": "stairs"
+    }
+   },
+   {
+    "id": "star_gazer_nook",
+    "label": "Star Gazer Nook",
+    "x": 7,
+    "y": 7,
+    "z": 2,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "canopy_observatory"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "overgrown_entrance",
+    "label": "Overgrown Entrance",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 5,
+    "h": 5,
+    "links": [
+     "fallen_great_hall",
+     "hidden_passage"
+    ],
+    "entry": true,
+    "edgeKinds": {
+     "fallen_great_hall": "damaged",
+     "hidden_passage": "secret"
+    }
+   },
+   {
+    "id": "fallen_great_hall",
+    "label": "Fallen Great Hall",
+    "x": 5,
+    "y": 0,
+    "z": 0,
+    "w": 8,
+    "h": 7,
+    "links": [
+     "overgrown_entrance",
+     "collapsed_library",
+     "broken_stairwell"
+    ],
+    "edgeKinds": {
+     "overgrown_entrance": "damaged",
+     "collapsed_library": "damaged"
+    }
+   },
+   {
+    "id": "hidden_passage",
+    "label": "Hidden Passage",
+    "x": 0,
+    "y": 5,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "overgrown_entrance",
+     "secret_armory"
+    ],
+    "isSecret": true,
+    "edgeKinds": {
+     "overgrown_entrance": "secret",
+     "secret_armory": "secret"
+    }
+   },
+   {
+    "id": "secret_armory",
+    "label": "Secret Armory",
+    "x": 13,
+    "y": 5,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "hidden_passage",
+     "treasury"
+    ],
+    "isSecret": true,
+    "edgeKinds": {
+     "hidden_passage": "secret",
+     "treasury": "locked"
+    }
+   },
+   {
+    "id": "treasury",
+    "label": "Treasury",
+    "x": 17,
+    "y": 5,
+    "z": 0,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "secret_armory"
+    ],
+    "edgeKinds": {
+     "secret_armory": "locked"
+    }
+   },
+   {
+    "id": "collapsed_library",
+    "label": "Collapsed Library",
+    "x": 13,
+    "y": 0,
+    "z": 0,
+    "w": 5,
+    "h": 5,
+    "links": [
+     "fallen_great_hall",
+     "forbidden_archives"
+    ],
+    "edgeKinds": {
+     "fallen_great_hall": "damaged",
+     "forbidden_archives": "locked"
+    }
+   },
+   {
+    "id": "forbidden_archives",
+    "label": "Forbidden Archives",
+    "x": 18,
+    "y": 0,
+    "z": 0,
+    "w": 6,
+    "h": 5,
+    "links": [
+     "collapsed_library"
+    ],
+    "edgeKinds": {
+     "collapsed_library": "locked"
+    }
+   },
+   {
+    "id": "broken_stairwell",
+    "label": "Broken Stairwell",
+    "x": 5,
+    "y": 7,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "fallen_great_hall",
+     "damaged_balcony"
+    ],
+    "edgeKinds": {
+     "damaged_balcony": "stairs"
+    }
+   },
+   {
+    "id": "damaged_balcony",
+    "label": "Damaged Balcony",
+    "x": 5,
+    "y": 7,
+    "z": 1,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "broken_stairwell",
+     "overlook"
+    ],
+    "edgeKinds": {
+     "broken_stairwell": "stairs"
+    }
+   },
+   {
+    "id": "overlook",
+    "label": "Overlook",
+    "x": 9,
+    "y": 7,
+    "z": 1,
+    "w": 4,
+    "h": 2,
+    "links": [
+     "damaged_balcony"
+    ]
+   }
+  ]
+ ]
+}
