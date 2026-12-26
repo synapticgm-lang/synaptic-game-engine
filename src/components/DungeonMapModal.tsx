@@ -357,13 +357,13 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
   return (
     <div
       ref={shellRef}
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-x-hidden bg-black/80 backdrop-blur-sm p-3 sm:p-4"
+      className="fixed inset-0 z-50 flex items-stretch justify-center overflow-x-hidden bg-black/80 backdrop-blur-sm sm:items-center sm:p-2"
       {...dialogProps}
     >
-      <div className="sgm-turn-frame sgm-info-panel sgm-adventure-map-shell relative flex w-full max-w-4xl max-h-[90vh] flex-col overflow-hidden rounded-xl border p-4 shadow-2xl sm:p-6">
+      <div className="sgm-turn-frame sgm-info-panel sgm-adventure-map-shell relative flex h-[100dvh] max-h-[100dvh] w-full max-w-4xl min-h-0 flex-col overflow-hidden rounded-none border p-3 shadow-2xl sm:h-[min(98dvh,100dvh)] sm:max-h-[98dvh] sm:rounded-xl sm:p-3">
         <div className="sgm-turn-frame-bar h-1 w-full -mx-6 -mt-6 mb-4 rounded-t-xl" />
 
-        <div className="sgm-adventure-map-header flex justify-between items-center pb-4 border-b border-slate-700/80">
+        <div className="sgm-adventure-map-header flex shrink-0 justify-between items-center pb-3 border-b border-slate-700/80">
           <div>
             <div className="sgm-adventure-map-scale flex items-center gap-2 text-[10px] font-semibold mb-1">
               <span>{isStreet ? mapScaleStreet : mapScaleInterior}</span>
@@ -412,7 +412,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
 
         {isHallPlan && floorLevels.length > 1 && (
           <div
-            className="mt-3 flex flex-wrap items-center gap-2"
+            className="mt-2 flex shrink-0 flex-wrap items-center gap-2"
             role="tablist"
             aria-label="Building floors"
           >
@@ -444,7 +444,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
           </div>
         )}
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="mt-1 flex shrink-0 flex-wrap items-center justify-between gap-2">
           <MapLegend street={isStreet} />
           <div className="flex items-center gap-1" role="group" aria-label="Map zoom">
             <button type="button" onClick={() => zoomBy(1 / 1.25)} aria-label="Zoom out" className="h-11 w-11 rounded border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 text-sm">−</button>
@@ -469,7 +469,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
               e.preventDefault();
             }
           }}
-          className={`relative flex-1 my-3 h-[min(64vh,520px)] min-h-[min(420px,62vh)] overflow-hidden touch-none cursor-grab active:cursor-grabbing rounded-lg sgm-adventure-map-canvas ${
+          className={`relative my-1 min-h-0 flex-1 overflow-hidden touch-none cursor-grab active:cursor-grabbing rounded-lg sgm-adventure-map-canvas ${
             isStreet ? 'sgm-adventure-map-canvas--zone' : 'sgm-adventure-map-canvas--interior'
           }`}
         >
@@ -521,7 +521,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
           </div>
         </div>
 
-        <div className="sgm-adventure-map-footer border rounded-lg p-3 text-sm" data-testid="local-map-place-card">
+        <div className="sgm-adventure-map-footer shrink-0 border rounded-lg p-2 text-sm" data-testid="local-map-place-card">
           <div className="flex justify-between items-start mb-1">
             <p className="font-semibold text-amber-200/95 sgm-map-poi">{(displayDungeon.nodes.find((n) => n.id === pickedNodeId) ?? currentNode)?.name}</p>
             {currentNode?.features?.primary && !isStreet && (
@@ -530,7 +530,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
               </span>
             )}
           </div>
-          <p className="text-slate-300 text-xs mb-3">{(displayDungeon.nodes.find((n) => n.id === pickedNodeId) ?? currentNode)?.description}</p>
+          <p className="text-slate-300 text-xs mb-1 line-clamp-2">{(displayDungeon.nodes.find((n) => n.id === pickedNodeId) ?? currentNode)?.description}</p>
           {(() => {
             const detail = displayDungeon.nodes.find((n) => n.id === pickedNodeId) ?? currentNode;
             if (!detail) return null;
@@ -636,7 +636,27 @@ function InteriorFloorPlan({
   const maxBottom = Math.max(...boxes.map((b) => b.box.y + b.box.h), pad + unit);
   const width = maxRight + pad;
   const height = maxBottom + pad;
-  const planFit = fitContentInCanvas({ x: 0, y: 0, w: width, h: height }, canvasW, canvasH);
+  const roomBounds = boxes.reduce(
+    (b, item) => ({
+      x: Math.min(b.x, item.box.x),
+      y: Math.min(b.y, item.box.y),
+      r: Math.max(b.r, item.box.x + item.box.w),
+      btm: Math.max(b.btm, item.box.y + item.box.h),
+    }),
+    { x: Infinity, y: Infinity, r: -Infinity, btm: -Infinity }
+  );
+  const planFit = fitContentInCanvas(
+    {
+      x: roomBounds.x - 12,
+      y: roomBounds.y - 12,
+      w: Math.max(48, roomBounds.r - roomBounds.x + 24),
+      h: Math.max(48, roomBounds.btm - roomBounds.y + 28),
+    },
+    canvasW,
+    canvasH,
+    0.85,
+    8
+  );
   const current = dungeon.nodes.find((n) => n.id === currentNodeId);
   const playerOnThisFloor = (current?.zLevel ?? 0) === viewZ;
 
@@ -973,8 +993,8 @@ function InteriorFloorPlan({
             {isVisited ? (
               <>
                 <span
-                  className={`sgm-map-poi text-[11px] font-medium leading-tight ${
-                    isCurrent ? 'text-amber-50' : 'text-stone-100'
+                  className={`sgm-map-poi text-[12px] font-semibold leading-tight ${
+                    isCurrent ? 'text-amber-50' : building ? 'text-[#140e08] font-bold' : 'text-stone-100'
                   }`}
                 >
                   {node.name}
@@ -1120,13 +1140,13 @@ function StreetMapCanvas({
                 aria-hidden
               />
             )}
-            <div
-              style={{ left: `${x - 11}px`, top: `${y - 28}px` }}
-              className="absolute z-[9] pointer-events-none"
-              aria-hidden
-            >
-              <StreetLandmarkIcon kind={streetLandmarkKind(node)} current={isCurrent} />
-            </div>
+              <div
+                style={{ left: `${x - 11}px`, top: `${y - 30}px` }}
+                className="absolute z-[9] pointer-events-none"
+                aria-hidden
+              >
+                <StreetLandmarkIcon kind={streetLandmarkKind(node)} current={isCurrent} />
+              </div>
             <button
               type="button"
               onClick={() => {
@@ -1139,7 +1159,7 @@ function StreetMapCanvas({
               }}
               disabled={!canMove && !isCurrent && !isMapped}
               title={isEntrance ? `${node.name} (enter site)` : node.name}
-              style={{ left: `${x - cardW / 2}px`, top: `${y - 8}px`, width: cardW }}
+              style={{ left: `${x - cardW / 2}px`, top: `${y + 16}px`, width: cardW }}
               className={`sgm-map-poi absolute z-10 rounded-xl border px-2 py-1.5 text-center shadow-md transition ${
                 isCurrent || isPicked
                   ? 'sgm-map-poi--here border-amber-400/90 bg-[#2a2118]/95 text-amber-50'

@@ -54,11 +54,14 @@ export interface WorldMapPlaceFacts {
 export const MAP_FIT_FILL = 0.8;
 export const MAP_FIT_FILL_MIN = 0.75;
 export const MAP_FIT_FILL_MAX = 0.85;
+/** Padding around framed content, as a fraction of the content size on each side. */
+export const MAP_FIT_PAD = 0.12;
 
 const REGION_FONT = 13;
 const PLACE_FONT = 12;
-const LABEL_GAP = 3;
-const PIN_R = 16;
+const LABEL_GAP = 4;
+const PIN_R = 20;
+const REGION_TRACKING = 2.1;
 
 const HOLO_THEMES = new Set([
   'cyborg-chassis',
@@ -90,7 +93,8 @@ export function aabbOverlap(a: MapAabb, b: MapAabb, gap = LABEL_GAP): boolean {
 
 export function estimateTextWidth(text: string, fontSize: number, tracking = 0): number {
   const n = Math.max(1, text.length);
-  return Math.max(fontSize, n * fontSize * 0.58 + tracking * Math.max(0, n - 1));
+  // Cinzel region headers and pill labels run wider than a plain 0.58em guess.
+  return Math.max(fontSize, n * fontSize * 0.74 + tracking * Math.max(0, n - 1));
 }
 
 function boxFromAnchor(
@@ -101,8 +105,8 @@ function boxFromAnchor(
   anchor: MapLabelPlacement['anchor'],
   tracking = 0
 ): MapAabb {
-  const w = estimateTextWidth(text, fontSize, tracking) + 10;
-  const h = fontSize + 8;
+  const w = estimateTextWidth(text, fontSize, tracking) + 14;
+  const h = fontSize + 10;
   const left = anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x;
   return { x: left, y: y - h + 2, w, h };
 }
@@ -122,37 +126,75 @@ function collisionScore(box: MapAabb, occupied: MapAabb[]): number {
 }
 
 function placeCandidates(px: number, py: number): Array<{ x: number; y: number; anchor: MapLabelPlacement['anchor'] }> {
-  const d = 22;
-  const far = 36;
-  return [
-    { x: px, y: py + d, anchor: 'middle' },
-    { x: px, y: py - d + 8, anchor: 'middle' },
-    { x: px + d, y: py + 4, anchor: 'start' },
-    { x: px - d, y: py + 4, anchor: 'end' },
-    { x: px + 16, y: py + d, anchor: 'start' },
-    { x: px - 16, y: py + d, anchor: 'end' },
-    { x: px + 16, y: py - 14, anchor: 'start' },
-    { x: px - 16, y: py - 14, anchor: 'end' },
-    { x: px, y: py + far, anchor: 'middle' },
-    { x: px, y: py - far + 8, anchor: 'middle' },
-    { x: px + far, y: py + 4, anchor: 'start' },
-    { x: px - far, y: py + 4, anchor: 'end' },
-    { x: px, y: py + far + 14, anchor: 'middle' },
-    { x: px + far, y: py + far, anchor: 'start' },
-    { x: px - far, y: py + far, anchor: 'end' },
-  ];
+  const out: Array<{ x: number; y: number; anchor: MapLabelPlacement['anchor'] }> = [];
+  for (const d of [28, 40, 54, 70, 88]) {
+    out.push({ x: px, y: py + d, anchor: 'middle' });
+    out.push({ x: px, y: py - d + 10, anchor: 'middle' });
+    out.push({ x: px + d, y: py + 4, anchor: 'start' });
+    out.push({ x: px - d, y: py + 4, anchor: 'end' });
+    out.push({ x: px + d * 0.7, y: py + d * 0.7, anchor: 'start' });
+    out.push({ x: px - d * 0.7, y: py + d * 0.7, anchor: 'end' });
+    out.push({ x: px + d * 0.7, y: py - d * 0.55, anchor: 'start' });
+    out.push({ x: px - d * 0.7, y: py - d * 0.55, anchor: 'end' });
+  }
+  return out;
 }
 
 function regionCandidates(rx: number, ry: number): Array<{ x: number; y: number }> {
   const out: Array<{ x: number; y: number }> = [];
-  for (const dy of [-78, -96, -114, -132, -150, 92, 112, 132]) {
-    out.push({ x: rx, y: ry + dy });
-    out.push({ x: rx - 64, y: ry + dy });
-    out.push({ x: rx + 64, y: ry + dy });
-    out.push({ x: rx - 108, y: ry + dy });
-    out.push({ x: rx + 108, y: ry + dy });
+  for (const dy of [-88, -108, -128, -150, -172, 96, 118, 140, 162]) {
+    for (const dx of [0, -48, 48, -96, 96, -140, 140]) {
+      out.push({ x: rx + dx, y: ry + dy });
+    }
   }
   return out;
+}
+
+function roadPoint(ax: number, ay: number, bx: number, by: number, t: number, bend = 0.16): { x: number; y: number } {
+  const mx = (ax + bx) / 2;
+  const my = (ay + by) / 2;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len = Math.hypot(dx, dy) || 1;
+  const ox = (-dy / len) * Math.min(42, len * bend);
+  const oy = (dx / len) * Math.min(42, len * bend);
+  const cx = mx + ox;
+  const cy = my + oy;
+  const u = 1 - t;
+  return {
+    x: u * u * ax + 2 * u * t * cx + t * t * bx,
+    y: u * u * ay + 2 * u * t * cy + t * t * by,
+  };
+}
+
+/** Thin boxes along known roads so region headers are not drawn across a route. */
+export function worldMapRoadBoxes(layout: WorldMapLayout): MapAabb[] {
+  const boxes: MapAabb[] = [];
+  const addCurve = (ax: number, ay: number, bx: number, by: number, bend: number) => {
+    for (let t = 0.18; t <= 0.82; t += 0.08) {
+      const p = roadPoint(ax, ay, bx, by, t, bend);
+      boxes.push({ x: p.x - 7, y: p.y - 7, w: 14, h: 14 });
+    }
+  };
+  for (const road of layout.roads) {
+    const a = layout.regions.find((r) => r.id === road.from);
+    const b = layout.regions.find((r) => r.id === road.to);
+    if (!a || !b) continue;
+    addCurve(a.x, a.y, b.x, b.y, 0.16);
+  }
+  for (const route of layout.routes ?? []) {
+    const a = layout.settlements.find((s) => s.id === route.from);
+    const b = layout.settlements.find((s) => s.id === route.to);
+    if (!a || !b) continue;
+    addCurve(a.x, a.y, b.x, b.y, 0.12);
+  }
+  return boxes;
+}
+
+export function worldMapIconBoxes(layout: WorldMapLayout): MapAabb[] {
+  const boxes = layout.settlements.map((s) => pinBox(s.x, s.y));
+  if (layout.marker) boxes.push(pinBox(layout.marker.x, layout.marker.y, 18));
+  return boxes;
 }
 
 function syncLabelBox(label: MapLabelPlacement): MapLabelPlacement {
@@ -160,10 +202,14 @@ function syncLabelBox(label: MapLabelPlacement): MapLabelPlacement {
   return { ...label, w: box.w, h: box.h };
 }
 
-/** Push overlapping labels apart until none share a box, or the pass budget ends. */
-function resolveLabelCollisions(labels: MapLabelPlacement[], pins: MapAabb[]): MapLabelPlacement[] {
+function hitsOccupied(box: MapAabb, occupied: MapAabb[], gap = LABEL_GAP): boolean {
+  return occupied.some((o) => aabbOverlap(box, o, gap));
+}
+
+/** Push overlapping labels apart until none share a box with labels, icons, or roads. */
+function resolveLabelCollisions(labels: MapLabelPlacement[], pins: MapAabb[], roads: MapAabb[]): MapLabelPlacement[] {
   const next = labels.map((l) => ({ ...l }));
-  for (let pass = 0; pass < 24; pass++) {
+  for (let pass = 0; pass < 48; pass++) {
     let moved = false;
     for (let i = 0; i < next.length; i++) {
       for (let j = i + 1; j < next.length; j++) {
@@ -183,10 +229,9 @@ function resolveLabelCollisions(labels: MapLabelPlacement[], pins: MapAabb[]): M
           dy = 1;
         }
         const len = Math.hypot(dx, dy) || 1;
-        const push = 8;
+        const push = 10;
         const ux = (dx / len) * push;
         const uy = (dy / len) * push;
-        // Keep region headers as cartography titles: nudge place labels farther when mixed.
         if (a.kind === 'region' && b.kind === 'place') {
           next[j] = syncLabelBox({ ...b, x: b.x + ux, y: b.y + uy });
         } else if (a.kind === 'place' && b.kind === 'region') {
@@ -201,16 +246,17 @@ function resolveLabelCollisions(labels: MapLabelPlacement[], pins: MapAabb[]): M
     for (let i = 0; i < next.length; i++) {
       const label = next[i]!;
       const box = labelPlacementBox(label);
-      for (const pin of pins) {
-        if (!aabbOverlap(box, pin, 1)) continue;
+      const blockers = label.kind === 'region' ? [...pins, ...roads] : pins;
+      for (const pin of blockers) {
+        if (!aabbOverlap(box, pin, 2)) continue;
         const lcx = box.x + box.w / 2;
         const lcy = box.y + box.h / 2;
         const pcx = pin.x + pin.w / 2;
         const pcy = pin.y + pin.h / 2;
         const dx = lcx - pcx || 0;
-        const dy = lcy - pcy || 1;
+        const dy = lcy - pcy || -1;
         const len = Math.hypot(dx, dy) || 1;
-        next[i] = syncLabelBox({ ...label, x: label.x + (dx / len) * 6, y: label.y + (dy / len) * 6 });
+        next[i] = syncLabelBox({ ...label, x: label.x + (dx / len) * 8, y: label.y + (dy / len) * 8 });
         moved = true;
       }
     }
@@ -231,9 +277,9 @@ function regionHeader(name: string): string {
 
 /** Collision-free region headers and place pills for a live world-map layout. */
 export function layoutWorldMapLabels(layout: WorldMapLayout): MapLabelPlacement[] {
-  const occupied: MapAabb[] = [];
-  for (const s of layout.settlements) occupied.push(pinBox(s.x, s.y));
-  if (layout.marker) occupied.push(pinBox(layout.marker.x, layout.marker.y, 14));
+  const icons = worldMapIconBoxes(layout);
+  const roads = worldMapRoadBoxes(layout);
+  const occupied: MapAabb[] = [...icons, ...roads];
 
   const labels: MapLabelPlacement[] = [];
   const currentId = layout.settlements.find((s) => layout.marker && s.x === layout.marker.x && s.y === layout.marker.y)?.id;
@@ -244,8 +290,8 @@ export function layoutWorldMapLabels(layout: WorldMapLayout): MapLabelPlacement[
     let best: MapLabelPlacement | null = null;
     let bestScore = Number.POSITIVE_INFINITY;
     for (const c of regionCandidates(r.x, r.y)) {
-      const box = boxFromAnchor(text, REGION_FONT, c.x, c.y, 'middle', 1.4);
-      const score = collisionScore(box, occupied);
+      const box = boxFromAnchor(text, REGION_FONT, c.x, c.y, 'middle', REGION_TRACKING);
+      const score = collisionScore(box, occupied) + (hitsOccupied(box, occupied) ? 1000 : 0);
       if (score === 0) {
         best = { id: `region:${r.id}`, kind: 'region', text, x: c.x, y: c.y, w: box.w, h: box.h, fontSize: REGION_FONT, anchor: 'middle' };
         bestScore = 0;
@@ -257,7 +303,7 @@ export function layoutWorldMapLabels(layout: WorldMapLayout): MapLabelPlacement[
       }
     }
     if (!best) continue;
-    const box = boxFromAnchor(best.text, best.fontSize, best.x, best.y, best.anchor, 1.4);
+    const box = boxFromAnchor(best.text, best.fontSize, best.x, best.y, best.anchor, REGION_TRACKING);
     labels.push(best);
     occupied.push(box);
   }
@@ -273,7 +319,7 @@ export function layoutWorldMapLabels(layout: WorldMapLayout): MapLabelPlacement[
     let chosenScore = Number.POSITIVE_INFINITY;
     for (const c of placeCandidates(s.x, s.y)) {
       const box = boxFromAnchor(text, PLACE_FONT, c.x, c.y, c.anchor);
-      const score = collisionScore(box, occupied);
+      const score = collisionScore(box, occupied) + (hitsOccupied(box, occupied) ? 1000 : 0);
       if (score === 0) {
         chosen = { id: `place:${s.id}`, kind: 'place', text, x: c.x, y: c.y, w: box.w, h: box.h, fontSize: PLACE_FONT, anchor: c.anchor };
         chosenScore = 0;
@@ -289,15 +335,11 @@ export function layoutWorldMapLabels(layout: WorldMapLayout): MapLabelPlacement[
     occupied.push(boxFromAnchor(chosen.text, chosen.fontSize, chosen.x, chosen.y, chosen.anchor));
   }
 
-  const pins = [
-    ...layout.settlements.map((s) => pinBox(s.x, s.y)),
-    ...(layout.marker ? [pinBox(layout.marker.x, layout.marker.y, 14)] : []),
-  ];
-  return resolveLabelCollisions(labels, pins);
+  return resolveLabelCollisions(labels, icons, roads);
 }
 
 export function labelPlacementBox(label: MapLabelPlacement): MapAabb {
-  return boxFromAnchor(label.text, label.fontSize, label.x, label.y, label.anchor, label.kind === 'region' ? 1.4 : 0);
+  return boxFromAnchor(label.text, label.fontSize, label.x, label.y, label.anchor, label.kind === 'region' ? REGION_TRACKING : 0);
 }
 
 export function worldMapLabelCollisions(labels: MapLabelPlacement[]): Array<[string, string]> {
@@ -307,6 +349,25 @@ export function worldMapLabelCollisions(labels: MapLabelPlacement[]): Array<[str
       const a = labels[i]!;
       const b = labels[j]!;
       if (aabbOverlap(labelPlacementBox(a), labelPlacementBox(b))) hits.push([a.id, b.id]);
+    }
+  }
+  return hits;
+}
+
+/** Label boxes against each other, place icons, and road corridors. */
+export function worldMapVisualCollisions(layout: WorldMapLayout, labels: MapLabelPlacement[]): string[] {
+  const hits = worldMapLabelCollisions(labels).map(([a, b]) => `${a}|${b}`);
+  const icons = worldMapIconBoxes(layout);
+  const roads = worldMapRoadBoxes(layout);
+  for (const label of labels) {
+    const box = labelPlacementBox(label);
+    icons.forEach((icon, i) => {
+      if (aabbOverlap(box, icon, 2)) hits.push(`${label.id}|icon:${i}`);
+    });
+    if (label.kind === 'region') {
+      roads.forEach((road, i) => {
+        if (aabbOverlap(box, road, 1)) hits.push(`${label.id}|road:${i}`);
+      });
     }
   }
   return hits;
@@ -335,7 +396,7 @@ function expandAabb(b: MapAabb | null, box: MapAabb): MapAabb {
 export function worldMapContentBounds(layout: WorldMapLayout, labels: MapLabelPlacement[] = []): MapAabb {
   let bounds: MapAabb | null = null;
   for (const r of layout.regions.filter((x) => x.revealed)) bounds = expandBounds(bounds, r.x, r.y, 56);
-  for (const s of layout.settlements) bounds = expandBounds(bounds, s.x, s.y, 20);
+  for (const s of layout.settlements) bounds = expandBounds(bounds, s.x, s.y, 24);
   if (layout.marker) bounds = expandBounds(bounds, layout.marker.x, layout.marker.y, 18);
   for (const label of labels) bounds = expandAabb(bounds, labelPlacementBox(label));
   if (!bounds) return { x: 0, y: 0, w: layout.width, h: layout.height };
@@ -356,8 +417,9 @@ export function fitWorldMapViewBox(
   const bounds = worldMapContentBounds(layout, labels);
   const contentW = Math.max(64, bounds.w);
   const contentH = Math.max(64, bounds.h);
-  let width = contentW / clamped;
-  let height = contentH / clamped;
+  const padScale = 1 + MAP_FIT_PAD * 2;
+  let width = Math.max(contentW / clamped, contentW * padScale);
+  let height = Math.max(contentH / clamped, contentH * padScale);
   if (viewport && viewport.width > 0 && viewport.height > 0) {
     const aspect = viewport.width / viewport.height;
     if (width / height < aspect) width = height * aspect;

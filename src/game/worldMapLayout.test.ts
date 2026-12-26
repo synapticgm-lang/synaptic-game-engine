@@ -10,6 +10,7 @@ import {
   viewBoxFillRatio,
   worldMapContentBounds,
   worldMapLabelCollisions,
+  worldMapVisualCollisions,
 } from './mapVisualLayout';
 import type { WorldAtlasState } from './types';
 
@@ -76,6 +77,7 @@ describe('WM-a: deterministic world map layout', () => {
     const layout = worldMapLayout(revealed)!;
     const labels = layoutWorldMapLabels(layout);
     expect(worldMapLabelCollisions(labels)).toEqual([]);
+    expect(worldMapVisualCollisions(layout, labels)).toEqual([]);
     const view = fitWorldMapViewBox(layout, labels, { width: 1280, height: 800 });
     const fill = viewBoxFillRatio(worldMapContentBounds(layout, labels), view);
     expect(fill).toBeGreaterThanOrEqual(MAP_FIT_FILL_MIN);

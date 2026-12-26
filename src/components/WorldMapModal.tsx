@@ -279,17 +279,17 @@ export const WorldMapModal: React.FC<Props> = ({ isOpen, onClose, layout, title,
   return (
     <div
       ref={shellRef}
-      className="fixed inset-0 z-50 flex items-stretch justify-center overflow-x-hidden bg-black/80 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-stretch justify-center overflow-x-hidden bg-black/80 backdrop-blur-sm sm:items-center sm:p-2"
       data-testid="world-map"
       {...dialogProps}
     >
-      <div className={`sgm-turn-frame sgm-info-panel sgm-world-map-shell sgm-world-map-shell--${mode} relative flex h-[100dvh] w-full max-w-full flex-col overflow-hidden shadow-2xl sm:h-[min(85vh,100dvh)] sm:max-w-4xl sm:rounded-xl`}>
-        <div className="sgm-world-map-header flex items-center justify-between gap-2 border-b px-4 py-3">
-          <div className="min-w-0">
+      <div className={`sgm-turn-frame sgm-info-panel sgm-world-map-shell sgm-world-map-shell--${mode} relative flex h-[100dvh] w-full max-w-full flex-col overflow-hidden shadow-2xl sm:h-[min(98dvh,100dvh)] sm:max-w-5xl sm:rounded-xl`}>
+        <div className="sgm-world-map-header flex shrink-0 items-center justify-between gap-2 border-b px-4 py-2">
+          <div className="min-w-0 flex-1">
             <p className="sgm-world-map-kicker text-[10px] uppercase tracking-[0.18em]">
               {mode === 'holo' ? 'Tactical chart' : 'Illustrated chart'}
             </p>
-            <h2 id={titleId} className="sgm-info-heading min-w-0 truncate text-lg font-bold uppercase tracking-wide">{title ?? 'World Map'}</h2>
+            <h2 id={titleId} className="sgm-info-heading text-[15px] font-bold uppercase leading-tight tracking-wide sm:text-lg">{title ?? 'World Map'}</h2>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <button type="button" onClick={() => zoom(1.25)} aria-label="Zoom in" className="sgm-world-map-zoom h-11 w-11 rounded border">+</button>
@@ -301,9 +301,10 @@ export const WorldMapModal: React.FC<Props> = ({ isOpen, onClose, layout, title,
           <p className="p-6 text-sm text-slate-400">This story has no world map.</p>
         ) : (
           <>
+            <div className="relative min-h-0 flex-1">
             <svg
               ref={svgRef}
-              className={`sgm-world-map-canvas sgm-world-map-canvas--${mode} min-h-0 flex-1 touch-none select-none`}
+              className={`sgm-world-map-canvas sgm-world-map-canvas--${mode} absolute inset-0 h-full w-full touch-none select-none`}
               viewBox={`${fitted.x} ${fitted.y} ${fitted.width} ${fitted.height}`}
               onPointerDown={onDown}
               onPointerMove={onMove}
@@ -418,7 +419,17 @@ export const WorldMapModal: React.FC<Props> = ({ isOpen, onClose, layout, title,
                       }}
                     >
                       <circle cx={s.x} cy={s.y} r={22} fill="transparent" />
-                      {selected && <circle cx={s.x} cy={s.y} r={18} fill="none" stroke="var(--sgm-map-here, #d97706)" strokeWidth={2.5} />}
+                      {selected && (
+                        <circle
+                          cx={s.x}
+                          cy={s.y}
+                          r={26}
+                          fill="none"
+                          stroke="#fde68a"
+                          strokeWidth={4.5}
+                          data-testid="world-map-selection-ring"
+                        />
+                      )}
                       <LandmarkIcon kind={icon} x={s.x} y={s.y} faded={s.fog !== 'visited'} selected={selected} mode={mode} />
                       {settlementHasQuestMarker(placeFacts, s.id) && (
                         <polygon
@@ -471,8 +482,38 @@ export const WorldMapModal: React.FC<Props> = ({ isOpen, onClose, layout, title,
                 pointerEvents="none"
               />
             </svg>
+            {(pickedFacts || pickedSettlement || pickedRegion || layout?.currentLabel) && (
+              <div className="sgm-world-map-card pointer-events-auto absolute inset-x-2 bottom-2 z-10 max-h-[38%] overflow-y-auto rounded-lg border px-3 py-2 text-sm shadow-lg sm:inset-x-auto sm:bottom-auto sm:right-3 sm:top-3 sm:max-h-[70%] sm:w-64" data-testid="world-map-caption">
+                {pickedFacts ? (
+                  <div>
+                    <p className="font-semibold">{pickedFacts.name}</p>
+                    <p className="text-xs opacity-80">
+                      {pickedFacts.kind}
+                      {pickedFacts.region ? ` · ${pickedFacts.region}` : ''}
+                      {` · ${pickedFacts.status}`}
+                    </p>
+                    {pickedFacts.npcs.length > 0 && (
+                      <p className="mt-1 text-xs">Known here: {pickedFacts.npcs.join(', ')}</p>
+                    )}
+                    {pickedFacts.quests.length > 0 && (
+                      <p className="mt-1 text-xs">Quest: {pickedFacts.quests.join(', ')}</p>
+                    )}
+                    {pickedFacts.routes.length > 0 && (
+                      <p className="mt-1 text-xs">Routes: {pickedFacts.routes.join(', ')}</p>
+                    )}
+                  </div>
+                ) : pickedSettlement ? (
+                  <p>{pickedSettlement.name} · {pickedSettlement.fog === 'visited' ? 'Visited' : 'Seen / Rumoured'}</p>
+                ) : pickedRegion ? (
+                  <p>{pickedRegion.name}</p>
+                ) : (
+                  <p>You are here: {layout?.currentLabel}</p>
+                )}
+              </div>
+            )}
+            </div>
             {listed.length > 0 && (
-              <div className="sgm-world-map-places sgm-modal-body border-t px-3 pt-2" data-testid="world-map-places">
+              <div className="sgm-world-map-places shrink-0 border-t px-3 pt-2" data-testid="world-map-places">
                 <p className="mb-1 text-[10px] uppercase tracking-wider opacity-70">Places</p>
                 <div className="flex flex-wrap gap-1.5">
                   {listed.map((s) => (
@@ -481,7 +522,7 @@ export const WorldMapModal: React.FC<Props> = ({ isOpen, onClose, layout, title,
                       type="button"
                       onClick={() => setPicked(s.id)}
                       aria-current={s.id === currentId ? 'true' : undefined}
-                      className={`min-h-[44px] rounded-lg border px-3 py-2 text-left text-xs ${
+                      className={`min-h-[44px] shrink-0 rounded-lg border px-3 py-2 text-left text-xs ${
                         s.id === picked || s.id === currentId
                           ? 'sgm-world-map-place--here'
                           : s.fog === 'visited'
@@ -497,35 +538,6 @@ export const WorldMapModal: React.FC<Props> = ({ isOpen, onClose, layout, title,
               </div>
             )}
           </>
-        )}
-        {(pickedFacts || pickedSettlement || pickedRegion || layout?.currentLabel) && (
-          <div className="sgm-world-map-card border-t px-4 py-3 text-sm" data-testid="world-map-caption">
-            {pickedFacts ? (
-              <div>
-                <p className="font-semibold">{pickedFacts.name}</p>
-                <p className="text-xs opacity-80">
-                  {pickedFacts.kind}
-                  {pickedFacts.region ? ` · ${pickedFacts.region}` : ''}
-                  {` · ${pickedFacts.status}`}
-                </p>
-                {pickedFacts.npcs.length > 0 && (
-                  <p className="mt-1 text-xs">Known here: {pickedFacts.npcs.join(', ')}</p>
-                )}
-                {pickedFacts.quests.length > 0 && (
-                  <p className="mt-1 text-xs">Quest: {pickedFacts.quests.join(', ')}</p>
-                )}
-                {pickedFacts.routes.length > 0 && (
-                  <p className="mt-1 text-xs">Routes: {pickedFacts.routes.join(', ')}</p>
-                )}
-              </div>
-            ) : pickedSettlement ? (
-              <p>{pickedSettlement.name} · {pickedSettlement.fog === 'visited' ? 'Visited' : 'Seen / Rumoured'}</p>
-            ) : pickedRegion ? (
-              <p>{pickedRegion.name}</p>
-            ) : (
-              <p>You are here: {layout?.currentLabel}</p>
-            )}
-          </div>
         )}
       </div>
     </div>

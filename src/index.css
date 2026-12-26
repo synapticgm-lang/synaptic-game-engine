@@ -1915,7 +1915,8 @@ html[data-sgm-material='1'] .sgm-sheet-box-strong {
   opacity: 0.85;
 }
 .sgm-world-map-places {
-  max-height: min(28vh, 11rem);
+  flex: 0 0 auto;
+  max-height: min(42vh, 16rem);
   overflow-y: auto;
   padding-bottom: max(0.85rem, env(safe-area-inset-bottom, 0px));
   border-top-color: color-mix(in srgb, var(--sgm-map-edge) 50%, transparent);
@@ -1934,9 +1935,14 @@ html[data-sgm-material='1'] .sgm-sheet-box-strong {
   opacity: 0.82;
 }
 .sgm-world-map-card {
-  border-top-color: color-mix(in srgb, var(--sgm-map-edge) 50%, transparent);
-  background: color-mix(in srgb, var(--sgm-map-parchment-deep) 70%, transparent);
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  border-color: color-mix(in srgb, var(--sgm-map-gold) 55%, var(--sgm-map-edge));
+  background: color-mix(in srgb, var(--sgm-map-parchment) 88%, #fff 12%);
+  color: var(--sgm-map-ink);
+  padding-bottom: max(0.6rem, env(safe-area-inset-bottom, 0px));
+}
+.sgm-world-map-shell--holo .sgm-world-map-card {
+  background: rgba(4, 18, 28, 0.92);
+  color: #d7fbff;
 }
 .sgm-world-map-zoom:focus:not(:focus-visible) {
   outline: none;

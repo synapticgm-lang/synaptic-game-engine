@@ -17,6 +17,7 @@ import {
   worldMapContentBounds,
   worldMapLabelCollisions,
   worldMapPlaceFacts,
+  worldMapVisualCollisions,
 } from './mapVisualLayout';
 import type { WorldAtlasState } from './types';
 
@@ -49,6 +50,7 @@ describe('world map visual layout', () => {
       expect(labels.some((l) => l.kind === 'region')).toBe(true);
       expect(labels.some((l) => l.kind === 'place')).toBe(true);
       expect(worldMapLabelCollisions(labels), id).toEqual([]);
+      expect(worldMapVisualCollisions(layout, labels), id).toEqual([]);
     }
   });
 
@@ -58,6 +60,13 @@ describe('world map visual layout', () => {
     expect(layout.regions).toHaveLength(8);
     expect(labels.filter((l) => l.kind === 'place')).toHaveLength(layout.settlements.length);
     expect(worldMapLabelCollisions(labels)).toEqual([]);
+    expect(worldMapVisualCollisions(layout, labels)).toEqual([]);
+    const wayfort = layout.settlements.find((s) => s.name === 'Wayfort')!;
+    const lowgate = labels.find((l) => l.id === 'region:lowgate')!;
+    const wayfortLabel = labels.find((l) => l.text === 'Wayfort')!;
+    expect(wayfort).toBeTruthy();
+    expect(lowgate.text).toBe('LOWGATE');
+    expect(wayfortLabel).toBeTruthy();
   });
 
   it('auto-fits the viewBox so active nodes fill 75–85% of the frame', () => {
