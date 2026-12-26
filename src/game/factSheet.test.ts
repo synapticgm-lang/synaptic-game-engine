@@ -63,7 +63,7 @@ function baseState(over: Partial<GameState> = {}): GameState {
     ],
     quests: [],
     ...over,
-  } as GameState;
+  } as unknown as GameState;
 }
 
 describe('M1 factSheet', () => {
@@ -133,9 +133,10 @@ describe('M1 factSheet', () => {
       id: `old-${i}`,
       name: `Nail ${i + 1}`,
       quantity: 1,
+      rarity: 'Common' as const,
     }));
     const state = baseState({
-      inventory: [...older, { id: 'key', name: 'Cellar Key', quantity: 1 }],
+      inventory: [...older, { id: 'key', name: 'Cellar Key', quantity: 1, rarity: 'Common' as const }],
     });
     const capped = buildFactSheet(state, buildCompletedEventPacket(state, 'Look around'), 'Look around');
     expect(capped.gear.carrying).toHaveLength(12);
@@ -166,10 +167,11 @@ describe('M1 factSheet', () => {
       id: `old-${i}`,
       name: `Nail ${i + 1}`,
       quantity: 1,
+      rarity: 'Common' as const,
     }));
     const before = baseState({ inventory: older });
     const after = baseState({
-      inventory: [...older, { id: 'key', name: 'Cellar Key', quantity: 1 }],
+      inventory: [...older, { id: 'key', name: 'Cellar Key', quantity: 1, rarity: 'Common' as const }],
     });
     const prepared = prepareWriterInputWithTownsfolk(after, 'Take the cellar key', {
       priorState: before,

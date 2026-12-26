@@ -9,7 +9,7 @@
  * P0: Strict Entity Isolation via CAST Block
  */
 
-import type { GameState, Encounter, TimelineFact } from './types';
+import type { ActiveEncounter, GameState, TimelineFact } from './types';
 import { isUiLabel } from './narrativeTranslator';
 import { isHubRoleCompoundToken, isNonPersonNameToken } from './chromeAuthority';
 import { canHarvestAsNamedPerson } from './entityRegistry';
@@ -97,7 +97,7 @@ function extractNamedCharacters(state: GameState): CastMember[] {
     if (memory && namedEligible) {
       named.push({
         name: token,
-        role: memory.role ?? 'character',
+        role: memory.role ?? memory.roleHint ?? 'character',
         disposition: memory.disposition ?? 'neutral',
         firstSeen: findFirstSeenTurn(token, timeline),
         pinned: pinned.includes(token),
@@ -114,13 +114,14 @@ function extractNamedCharacters(state: GameState): CastMember[] {
   }
   
   // Add companion if not already in list
-  if (state.companion && !named.some(n => n.name === state.companion)) {
-    const memory = memories.find(m => m.npcName === state.companion);
+  for (const companion of state.companions ?? []) {
+    if (!companion.name || named.some(n => n.name === companion.name)) continue;
+    const memory = memories.find(m => m.npcName === companion.name);
     named.push({
-      name: state.companion,
-      role: memory?.role ?? 'companion',
+      name: companion.name,
+      role: memory?.role ?? memory?.roleHint ?? companion.role ?? 'companion',
       disposition: memory?.disposition ?? 'friendly',
-      firstSeen: findFirstSeenTurn(state.companion, timeline),
+      firstSeen: findFirstSeenTurn(companion.name, timeline),
       pinned: false,
     });
   }
@@ -236,7 +237,7 @@ function extractActiveThreats(state: GameState): ThreatEntity[] {
 /**
  * Determine threat state from encounter
  */
-function determineThreatState(encounter: Encounter): string {
+function determineThreatState(encounter: ActiveEncounter): string {
   const hpPercent = (encounter.hp / encounter.maxHp) * 100;
   
   if (hpPercent >= 80) return 'fresh, aggressive';
@@ -262,7 +263,7 @@ function generateConstraints(state: GameState): string[] {
   }
   
   // High security
-  if (state.sceneFacts?.tension === 'high') {
+  if (state.sceneFacts?.tension === 'danger' || state.sceneFacts?.tension === 'combat') {
     constraints.push(
       'Guards are plural background - not individual named characters unless promoted by ledger'
     );

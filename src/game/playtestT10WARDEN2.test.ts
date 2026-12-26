@@ -27,7 +27,7 @@ function base(over: Partial<GameState> = {}): GameState {
     turn: 12,
     currentLocation: 'Greyhollow Inn',
     character: { ...s.character, name: 'Jax' },
-    openingEstablishment: { complete: true, sceneWritten: true },
+    openingEstablishment: { complete: true, sceneWritten: true, pending: [], answers: {} },
     log: [],
     sceneFacts: { present: ['Wenna Barrow', 'the innkeep'] },
     npcMemories: [

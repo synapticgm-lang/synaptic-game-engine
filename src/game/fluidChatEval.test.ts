@@ -131,7 +131,7 @@ describe('repairCopyBank', () => {
   it('has CSV rows and pickRepairCopy returns non-empty message', () => {
     expect(REPAIR_COPY_ROWS.length).toBeGreaterThan(100);
     const copy = pickRepairCopy({
-      situation: 'ambiguous_action',
+      situation: 'safety',
       engineMode: 'litrpg',
       voiceId: 'cold-system',
       kidMode: false,

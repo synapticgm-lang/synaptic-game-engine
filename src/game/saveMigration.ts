@@ -120,14 +120,14 @@ export function repairSaveSchema(state: GameState): SaveRepairResult {
   }
 
   const notes: string[] = [];
-  let severity: SaveRepairSeverity = 'cosmetic';
+  let sawSemantic = false;
   let dirty = false;
   let next = state;
 
   const note = (msg: string, kind: SaveRepairSeverity = 'cosmetic') => {
     notes.push(msg);
     dirty = true;
-    if (kind === 'semantic') severity = 'semantic';
+    if (kind === 'semantic') sawSemantic = true;
   };
 
   // One-time read-repair: missing playPhase on old saves → live via the sole writer.
@@ -189,6 +189,7 @@ export function repairSaveSchema(state: GameState): SaveRepairResult {
     };
   }
 
+  const severity: SaveRepairSeverity = sawSemantic ? 'semantic' : 'cosmetic';
   const shouldNotify =
     severity === 'semantic'
     && (next.lastSeenSaveRepairRevision ?? 0) < CURRENT_SAVE_REPAIR_REVISION;

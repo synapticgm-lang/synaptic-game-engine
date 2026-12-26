@@ -296,37 +296,42 @@ export function deliverEnhancedConsequence(
   
   // Apply based on pattern
   switch (type) {
-    case 'echo':
-      // Echo: subtle reminder with minor consequences
+    case 'reveal':
+    case 'world_state':
       narrative = `**Echo of your choice:** ${narrative}`;
       effects.push('Memory surfaces');
       break;
       
-    case 'return':
-      // Return: delayed consequence materializes
+    case 'reward':
+    case 'penalty':
+    case 'crisis_unlock':
+    case 'ending_unlock':
       narrative = `**The consequence returns:** ${narrative}`;
-      for (const delta of payload.resourceDeltas) {
-        effects.push(`${delta.resourceType}: ${delta.amount > 0 ? '+' : ''}${delta.amount}`);
+      for (const delta of payload.resourceDeltas ?? []) {
+        effects.push(`${delta.resourceId}: ${delta.delta > 0 ? '+' : ''}${delta.delta}`);
       }
       break;
       
-    case 'reckoning':
-      // Reckoning: major plot consequence
+    case 'betrayal':
+    case 'relationship_shift':
       narrative = `**Reckoning:** ${narrative}`;
-      for (const delta of payload.relationshipDeltas) {
-        effects.push(`Relationship with ${delta.entity}: ${delta.change > 0 ? '+' : ''}${delta.change}`);
+      for (const delta of payload.relationshipDeltas ?? []) {
+        effects.push(`Relationship with ${delta.npcId}: ${delta.delta > 0 ? '+' : ''}${delta.delta}`);
       }
       break;
+    default: {
+      const _exhaustive: never = type;
+      void _exhaustive;
+      break;
+    }
   }
   
-  // Apply resource deltas
   let nextState = state;
-  for (const delta of payload.resourceDeltas) {
+  for (const delta of payload.resourceDeltas ?? []) {
     nextState = applyResourceDelta(delta, nextState);
   }
   
-  // Apply relationship deltas
-  for (const delta of payload.relationshipDeltas) {
+  for (const delta of payload.relationshipDeltas ?? []) {
     nextState = applyRelationshipDelta(delta, nextState);
   }
   
@@ -442,10 +447,15 @@ export function buildFogOfWarEntry(
 
 function applyResourceDelta(delta: ResourceDelta, state: GameState): GameState {
   // Simplified - real implementation would handle all resource types
-  if (delta.resourceType === 'hp') {
+  if (delta.resourceId === 'hp') {
+    const hp = state.character?.hp ?? 0;
+    const maxHp = state.character?.maxHp ?? hp;
     return {
       ...state,
-      hp: Math.max(0, Math.min((state.hp ?? 100) + delta.amount, state.maxHp ?? 100))
+      character: {
+        ...state.character,
+        hp: Math.max(0, Math.min(hp + delta.delta, maxHp)),
+      },
     };
   }
   
@@ -498,7 +508,7 @@ function checkRequirement(req: EndingRequirement, state: GameState): boolean {
 
 function getCampaignEndings(state: GameState): string[] {
   // Placeholder - real implementation would load from campaign bible
-  const bibleId = state.bibleId;
+  const bibleId = state.campaignBibleId ?? state.bibleId;
   
   if (bibleId === 'thornferry-road') {
     return [

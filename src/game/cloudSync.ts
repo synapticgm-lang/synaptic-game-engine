@@ -105,7 +105,7 @@ function slotFromCloudRow(row: {
   game_state: unknown;
 }): SaveSlotInfo {
   const state = row.game_state && typeof row.game_state === 'object' ? (row.game_state as GameState) : null;
-  const character = state?.character ?? {};
+  const character = state?.character;
   const updatedAtMs = row.updated_at ? Date.parse(String(row.updated_at)) : (state?.lastUpdated ?? 0);
   const lastUpdated = Number.isFinite(updatedAtMs) ? updatedAtMs : 0;
   const story = slotStoryFields(state?.storyName ?? row.story_name ?? undefined, state?.storyStartedAt ?? lastUpdated);
@@ -113,10 +113,10 @@ function slotFromCloudRow(row: {
     saveId: state?.saveId || row.save_id,
     storyName: story.storyName,
     startedAt: state?.storyStartedAt ?? story.startedAt,
-    characterName: displayAdventurerName(character.name),
+    characterName: displayAdventurerName(character?.name),
     lastUpdated,
     turn: state?.turn ?? row.turn ?? 0,
-    level: Number(character.level ?? 1),
+    level: Number(character?.level ?? 1),
     source: 'cloud',
   };
 }
@@ -257,7 +257,7 @@ export async function syncGameToCloud(
       {
         user_id: userId,
         name: runRowName(saveId),
-        class_title: character.classTitle ?? character.class ?? null,
+        class_title: character.classId ?? character.srd?.classId ?? null,
         appearance: character.appearance ?? null,
         bio: character.bio ?? null,
         sheet: character,

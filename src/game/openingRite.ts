@@ -94,7 +94,7 @@ export function ensureOpeningRite(state: GameState): GameState {
         ...nextQuest,
         status: prev.status,
         revealed: false,
-        objectives: nextQuest.objectives.map((obj, i) => ({
+        objectives: (nextQuest.objectives ?? []).map((obj, i) => ({
           ...obj,
           completed: prev.objectives?.[i]?.completed ?? obj.completed,
         })),
@@ -306,6 +306,12 @@ function completeRite(
         completedAtTurn: (state.turn ?? 0) + 1,
       },
       sceneFacts: {
+        crowd: state.sceneFacts?.crowd ?? 'unknown',
+        noise: state.sceneFacts?.noise ?? 'unknown',
+        present: state.sceneFacts?.present ?? [],
+        props: state.sceneFacts?.props ?? [],
+        lastBeat: state.sceneFacts?.lastBeat ?? '',
+        updatedTurn: state.sceneFacts?.updatedTurn ?? state.turn ?? 0,
         ...state.sceneFacts,
         openingRiteOffer: undefined,
         openingRiteRefusePersist: opts.forced
@@ -338,6 +344,12 @@ export function applyOpeningRiteTurn(
     ...next,
     openingRite: { ...next.openingRite!, turn: turnCount },
     sceneFacts: {
+      crowd: next.sceneFacts?.crowd ?? 'unknown',
+      noise: next.sceneFacts?.noise ?? 'unknown',
+      present: next.sceneFacts?.present ?? [],
+      props: next.sceneFacts?.props ?? [],
+      lastBeat: next.sceneFacts?.lastBeat ?? '',
+      updatedTurn: next.sceneFacts?.updatedTurn ?? next.turn ?? 0,
       ...next.sceneFacts,
       openingRiteOffer: entry.offerSentence,
     },

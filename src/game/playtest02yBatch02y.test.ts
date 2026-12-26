@@ -36,7 +36,7 @@ import { newGameState, rosterRecord } from './newGameTestState';
 import type { GameState } from './types';
 
 function litrpgState(partial: Partial<GameState> = {}): GameState {
-  const state = createInitialState(undefined, 'litrpg') as GameState;
+  const state = createInitialState(undefined, 'litrpg') as unknown as GameState;
   return {
     ...state,
     bibleId: 'summoned-pact',
@@ -55,7 +55,7 @@ function litrpgState(partial: Partial<GameState> = {}): GameState {
 }
 
 function roadState(partial: Partial<GameState> = {}): GameState {
-  const state = createInitialState(undefined, 'pyoa') as GameState;
+  const state = createInitialState(undefined, 'pyoa') as unknown as GameState;
   return {
     ...state,
     engineMode: 'pyoa',
@@ -223,7 +223,7 @@ describe('Batch 02y — occupancy after leave-travel', () => {
   it('rejects opening handler / priest as HERE after leave', () => {
     const state = litrpgState({
       currentLocation: 'West Wall',
-      previousLocationSheet: { name: 'Sevenfold Circle' } as GameState['previousLocationSheet'],
+      previousLocationSheet: { name: 'Sevenfold Circle' } as unknown as GameState['previousLocationSheet'],
       turn: 8,
       sceneFacts: {
         ...emptySceneFacts(8),
@@ -268,7 +268,7 @@ describe('Batch 02y — occupancy after leave-travel', () => {
           notes: '',
         },
       ],
-      previousLocationSheet: { name: 'Sevenfold Circle' } as GameState['previousLocationSheet'],
+      previousLocationSheet: { name: 'Sevenfold Circle' } as unknown as GameState['previousLocationSheet'],
       sceneFacts: {
         ...emptySceneFacts(8),
         present: ['Handler', 'Wren Holt'],

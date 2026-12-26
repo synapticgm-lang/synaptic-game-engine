@@ -51,7 +51,7 @@ describe('Batch 02k — Lock C: dead foe living rez', () => {
   });
 
   it('rejects living-greeter commit after lastKill', () => {
-    let state = createInitialState(undefined, 'litrpg') as GameState;
+    let state = createInitialState(undefined, 'litrpg') as unknown as GameState;
     state = attachLastKill(state, KILL);
     expect(
       !!factClosedViolationReason(
@@ -65,7 +65,7 @@ describe('Batch 02k — Lock C: dead foe living rez', () => {
   });
 
   it('does not re-harvest lastKill into present[]', () => {
-    let state = createInitialState(undefined, 'litrpg') as GameState;
+    let state = createInitialState(undefined, 'litrpg') as unknown as GameState;
     state = {
       ...state,
       bibleId: 'summoned-pact',

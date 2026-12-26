@@ -29,7 +29,7 @@ import { initPyoaBranchLedger } from './pyoaBranchLedger';
 import type { GameState } from './types';
 
 function litrpgState(partial: Partial<GameState> = {}): GameState {
-  const state = createInitialState(undefined, 'litrpg') as GameState;
+  const state = createInitialState(undefined, 'litrpg') as unknown as GameState;
   return {
     ...state,
     bibleId: 'summoned-pact',
@@ -64,7 +64,7 @@ function litrpgState(partial: Partial<GameState> = {}): GameState {
 }
 
 function roadState(partial: Partial<GameState> = {}): GameState {
-  const state = createInitialState(undefined, 'pyoa') as GameState;
+  const state = createInitialState(undefined, 'pyoa') as unknown as GameState;
   return {
     ...state,
     engineMode: 'pyoa',

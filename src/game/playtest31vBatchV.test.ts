@@ -135,7 +135,7 @@ describe('playtest31vBatchV', () => {
           ...emptySceneFacts(12),
           present: ['Rasped'],
         },
-      } as GameState);
+      } as unknown as GameState);
       const report = validateEntityReferences('the mark burns. the panel hums. a figure waits.', ctx);
       const out = rewriteInvalidReferences(
         'the mark burns. the panel hums. a figure waits.',
@@ -165,7 +165,7 @@ describe('playtest31vBatchV', () => {
           failedParleyCount: 0,
           maxEngagedTurns: 8,
         },
-      } as GameState;
+      } as unknown as GameState;
       const tick = tickEncounterTerminal(state, 'Press the attack');
       expect(tick.state.activeEncounter?.hp).toBeLessThan(16);
       expect(tick.receipts.some((r) => /HP:/i.test(r))).toBe(true);
@@ -191,7 +191,7 @@ describe('playtest31vBatchV', () => {
           { id: '1', role: 'gm', content: beat, timestamp: 1 },
           { id: '2', role: 'player', content: 'Press the attack', timestamp: 2 },
         ],
-      } as GameState;
+      } as unknown as GameState;
       const gate = classifyBeatCommit(state, beat, 'Press the attack');
       expect(gate.accept).toBe(false);
       const repaired = repairRejectedBeat(state, beat, ['recycle-without-delta']);
@@ -220,7 +220,7 @@ describe('playtest31vBatchV', () => {
         campaignBibleId: 'summoned-pact',
         turn: 44,
         sceneFacts: { ...emptySceneFacts(44), present: [] },
-      } as GameState;
+      } as unknown as GameState;
       const move = codedSceneMove(state);
       expect(isStitchBankFingerprint(move)).toBe(false);
       expect(move).not.toMatch(/commit to a stake/i);

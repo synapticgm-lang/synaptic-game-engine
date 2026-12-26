@@ -29,7 +29,7 @@ function load7301(): GameState | null {
   for (const root of [process.cwd(), resolve(__dirname, '../..')]) {
     const p = resolve(root, REL);
     if (!existsSync(p)) continue;
-    return JSON.parse(readFileSync(p, 'utf8')).state as GameState;
+    return JSON.parse(readFileSync(p, 'utf8')).state as unknown as GameState;
   }
   return null;
 }
@@ -44,7 +44,7 @@ function outdoorBase(snap: GameState): GameState {
     journey: null,
     offeredPad: null,
     choices: ['Look around', 'Wait', 'Ask what they want', 'Travel toward Contract Hall', 'Say something…'],
-  } as GameState;
+  } as unknown as GameState;
 }
 
 describe('OPEN6 wilds seed + Hunt pad survival', () => {
@@ -88,8 +88,8 @@ describe('OPEN6 wilds seed + Hunt pad survival', () => {
     const state = {
       ...outdoorBase(snap!),
       currentLocation: 'On the road between places',
-      journey: { status: 'underway', from: 'Kitchen Saint Alley', to: 'Contract Hall', legsDone: 0, legsTotal: 1 } as GameState['journey'],
-    } as GameState;
+      journey: { status: 'underway', from: 'Kitchen Saint Alley', to: 'Contract Hall', legsDone: 0, legsTotal: 1 } as unknown as GameState['journey'],
+    } as unknown as GameState;
     const compiled = compileChoices(state, ['Walk on', 'Turn back toward Kitchen Saint Alley']);
     expect(compiled.choices.includes(HUNT_WILDS_CHIP) || compiled.choices.includes(SEEK_FIGHT_CHIP)).toBe(true);
     const padded = assembleEnginePads(compiled.choices, state, 'The road stretches on.', 'Walk on');
@@ -137,7 +137,7 @@ describe('OPEN6 gather pouch + hand-over', () => {
       seed: 'pouch-full',
       turn: 10,
       currentLocation: 'Kitchen Saint Alley',
-      openingEstablishment: { complete: true },
+      openingEstablishment: { complete: true, pending: [], answers: {} },
       character: { name: 'Jax', level: 3, xp: 0, xpToNext: 100, hp: 20, maxHp: 20 },
       materials: Array.from({ length: 40 }, (_, i) => ({
         id: `mat-${i}`,
@@ -166,7 +166,7 @@ describe('OPEN6 gather pouch + hand-over', () => {
       seed: 'hand-over',
       turn: 12,
       currentLocation: 'Kitchen Saint Alley',
-      openingEstablishment: { complete: true },
+      openingEstablishment: { complete: true, pending: [], answers: {} },
       character: { name: 'Jax', level: 3, xp: 0, xpToNext: 200, hp: 20, maxHp: 20, professions: [] },
       materials: [{ id: 'peacebloom', name: 'Peacebloom', rarity: 'Common', quantity: 5, stackType: 'material' }],
       quests: [

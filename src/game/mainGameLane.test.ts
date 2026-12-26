@@ -32,7 +32,7 @@ function travelState(mode: GameState['engineMode'] = 'dnd'): GameState {
       ],
       settlements: [],
     },
-  } as GameState;
+  } as unknown as GameState;
 }
 
 describe('main game lane', () => {
@@ -187,7 +187,7 @@ describe('main game lane', () => {
       inventory: [],
       log: [
         ...(state.log ?? []),
-        { id: 'b', turn: 9, role: 'gm', content: 'Later.', timestamp: 2 },
+        { id: 'b', turn: 9, role: 'gm' as const, content: 'Later.', timestamp: 2 },
       ],
     };
     const loaded = loadStorySavePoint(later, state.storySavePoints![0]!.id);
@@ -203,7 +203,7 @@ describe('main game lane', () => {
       ...state,
       log: Array.from({ length: 400 }, (_, i) => ({ id: `x${i}`, turn: 3, role: 'gm' as const, content: 'word '.repeat(80), timestamp: i })),
     }, 'long');
-    expect(huge.storySavePoints!.at(-1)!.snapshot.length).toBeLessThanOrEqual(48_000);
+    expect(huge.storySavePoints![huge.storySavePoints!.length - 1]!.snapshot.length).toBeLessThanOrEqual(48_000);
     expect(markStorySavePoint({ ...state, engineMode: 'pyoa' }, 'book')).toEqual({ ...state, engineMode: 'pyoa' });
     expect(storySnapshot({ ...state, engineMode: 'pyoa' }).length).toBeGreaterThan(0);
   });

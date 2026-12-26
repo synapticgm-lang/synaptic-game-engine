@@ -18,7 +18,7 @@ function visitedAll(mode: 'dnd' | 'rpg', bible: string, except: string[] = []): 
     campaignBibleId: bible,
     currentLocation: hubs[0]!.name,
     turn: 4,
-    openingEstablishment: { complete: true },
+    openingEstablishment: { complete: true, pending: [], answers: {} },
   } as unknown as GameState;
   hubs.forEach((h, i) => {
     s = recordCirclingTurn({ ...s, turn: 4 + i, currentLocation: h.name }, `Travel toward ${h.name}`, []);
@@ -66,7 +66,7 @@ describe('28x fresh way on', () => {
       turn: 10,
       campaignBibleId: 'summoned-pact',
       currentLocation: 'Lowmarket',
-      openingEstablishment: { complete: true },
+      openingEstablishment: { complete: true, pending: [], answers: {} },
       quests: [
         {
           id: 'q-nudge',

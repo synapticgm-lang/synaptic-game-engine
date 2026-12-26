@@ -174,7 +174,7 @@ describe('XP-D1 pace model', () => {
       expect(span, `L${L - 1}→L${L} span`).toBeGreaterThanOrEqual(5);
       expect(span, `L${L - 1}→L${L} span`).toBeLessThanOrEqual(upper);
     }
-    for (let L = 10; L <= Math.min(15, [...levelAt.keys()].sort((a, b) => a - b).at(-1) ?? 10); L++) {
+    for (let L = 10; L <= Math.min(15, ([...levelAt.keys()].sort((a, b) => a - b)[[...levelAt.keys()].length - 1]) ?? 10); L++) {
       const prev = levelAt.get(L - 1);
       const cur = levelAt.get(L);
       if (prev == null || cur == null) continue;
@@ -302,8 +302,8 @@ describe('XP-D1 pace model', () => {
   });
 
   it('questIdentity differs by giver; repeatShare ladder', () => {
-    const a = questIdentity({ id: 'q1', name: 'Gather wood', giver: 'Mira', type: 'side', objectives: [{ id: '1', description: 'gather wood', completed: false }] });
-    const b = questIdentity({ id: 'q2', name: 'Gather wood', giver: 'Tomas', type: 'side', objectives: [{ id: '1', description: 'gather wood', completed: false }] });
+    const a = questIdentity({ id: 'q1', name: 'Gather wood', description: 'Gather wood.', giver: 'Mira', type: 'side', objectives: [{ id: '1', description: 'gather wood', completed: false }] });
+    const b = questIdentity({ id: 'q2', name: 'Gather wood', description: 'Gather wood.', giver: 'Tomas', type: 'side', objectives: [{ id: '1', description: 'gather wood', completed: false }] });
     expect(a).not.toBe(b);
     expect(a).toContain('mira');
     expect(repeatShare(0)).toBe(1);

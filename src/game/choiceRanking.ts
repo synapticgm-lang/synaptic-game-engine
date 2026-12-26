@@ -775,7 +775,7 @@ export function gatherQuestTurnInChip(state: GameState): string | null {
   const mats = state.materials ?? [];
   if (!mats.length) return null;
   for (const q of state.quests ?? []) {
-    if (!q.revealed || (q.status !== 'active' && q.status !== 'available')) continue;
+    if (!q.revealed || q.status !== 'active') continue;
     for (const o of q.objectives ?? []) {
       if (o.completed) continue;
       const targetName = typeof o.target === 'object' && o.target ? o.target.name : '';

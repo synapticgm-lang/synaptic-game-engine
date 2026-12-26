@@ -10,7 +10,7 @@ import type { GameState, PlayerIntent } from './types';
 const PICK: PlayerIntent = { kind: 'search', label: 'Pick', targets: ['lock'] };
 
 function litrpg(over: Partial<GameState> = {}): GameState {
-  const s = createInitialState(undefined, 'litrpg') as GameState;
+  const s = createInitialState(undefined, 'litrpg') as unknown as GameState;
   return {
     ...s,
     seed: 'sk4',
@@ -18,13 +18,13 @@ function litrpg(over: Partial<GameState> = {}): GameState {
     turn: 3,
     character: { ...s.character, name: 'Rook', level: 1, skills: {}, skillsGrantedThrough: 1 },
     inventory: [...(s.inventory ?? [])],
-    openingEstablishment: { ...(s.openingEstablishment ?? {}), complete: true } as GameState['openingEstablishment'],
+    openingEstablishment: { ...(s.openingEstablishment ?? {}), complete: true } as unknown as GameState['openingEstablishment'],
     ...over,
   };
 }
 
 function tabletopLock(): GameState {
-  const s0 = createInitialState(undefined, 'dnd') as GameState;
+  const s0 = createInitialState(undefined, 'dnd') as unknown as GameState;
   const sheet = resolveSheet({
     classId: 'rogue',
     speciesId: 'human',
@@ -48,7 +48,7 @@ function tabletopLock(): GameState {
       ...s,
       inventory: [
         ...(s.inventory ?? []),
-        { id: 'tt-tools', name: "Thieves' Tools", rarity: 'Common', quantity: 1, itemType: 'misc', itemLevel: 1, description: 'picks', provenance: 'test' },
+        { id: 'tt-tools', name: "Thieves' Tools", rarity: 'Common', quantity: 1, itemType: 'material', itemLevel: 1, description: 'picks', provenance: 'test' },
       ],
     };
   }
@@ -81,7 +81,7 @@ describe('SK-4: check resolution per mode', () => {
   it('SK4-c LR: trained Journeyman 2 vs Journeyman — single d20 vs tier target, no long-shot', () => {
     const s = litrpg({
       character: { ...litrpg().character, skills: { thievery: 22 } },
-      locationSheet: { name: 'Shaft', threatTier: 3 } as GameState['locationSheet'],
+      locationSheet: { name: 'Shaft', threatTier: 3 } as unknown as GameState['locationSheet'],
     });
     const r = runPlayerCheck(s, PICK, 'pick the lock', 10);
     expect(r.dc).toBe(TIER_TARGET.Journeyman);
@@ -92,7 +92,7 @@ describe('SK-4: check resolution per mode', () => {
   it('SK4-d LR: untrained Journeyman — nat 20 then 1/1000; non-20 fails with no second roll', () => {
     const s = litrpg({
       character: { ...litrpg().character, skills: { thievery: 0 } },
-      locationSheet: { name: 'Vault', threatTier: 3 } as GameState['locationSheet'],
+      locationSheet: { name: 'Vault', threatTier: 3 } as unknown as GameState['locationSheet'],
     });
     expect(LONG_SHOT_ODDS.Expert).toBe(5000);
     const miss = runPlayerCheck(s, PICK, 'pick the lock', 19);

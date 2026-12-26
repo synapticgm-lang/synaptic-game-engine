@@ -239,6 +239,16 @@ export interface ArcDirectorState {
   contentDensityState?: import('./exhaustionCurve').ContentDensityState;
   /** WS-6 Wave B — Completed milestone IDs */
   completedMilestones?: string[];
+  /** WS-2 Wave B — topic id versions and cooldowns, keyed by npc slug. */
+  topicCooldownLedger?: import('./npcTopicFsm').TopicCooldownLedger;
+  /** WS-2 Wave D — npc id → faction id. */
+  npcFactionMemberships?: Record<string, string>;
+  /** WS-2 Wave D — npc id → trait tags. */
+  npcTraits?: Record<string, string[]>;
+  /** WS-2 Wave D — NPC-to-NPC conversation log. */
+  npcConversations?: import('./npcCrossIntegration').NpcConversation[];
+  /** WS-2 Wave D — directional NPC-to-NPC relationship rows. */
+  npcDirectionalRelationships?: import('./npcCrossIntegration').DirectionalRelationship[];
 }
 
 export interface ArcDirectorResult {
@@ -514,7 +524,7 @@ function completeQuestObjective(
     const objectives = [...(q.objectives ?? [])];
     if (objectiveIndex >= objectives.length) return q;
     objectives[objectiveIndex] = { ...objectives[objectiveIndex], completed: true };
-    return { ...q, objectives, status: q.status === 'available' ? 'active' : q.status };
+    return { ...q, objectives, status: q.status === 'hidden' ? 'active' : q.status };
   });
 }
 
@@ -628,13 +638,14 @@ function applyBeatEffects(
     && next.arcDirector?.lastEncounterClearedTurn !== next.turn
   ) {
     // WS-4 Wave D+: Check density before spawning
-    const locationId = next.currentLocation?.name ?? 'unknown';
-    const isDungeon = !!(next.currentLocation?.isDungeon);
+    const locationId = next.currentLocation ?? 'unknown';
+    const isDungeon = !!next.activeDungeon;
     const densityProfile = getDensityProfile(next.engineMode, locationId, isDungeon);
-    const densityState = getDensityState(next, locationId);
+    const densityState = getDensityState(next);
     
-    const droughtCheck = checkDrought(densityState, densityProfile);
-    const shouldSpawn = shouldSpawnEncounter(next, densityProfile, densityState);
+    const droughtCheck = checkDrought(densityProfile, densityState);
+    const spawnDecision = shouldSpawnEncounter(next, densityProfile, densityState);
+    const shouldSpawn = spawnDecision.shouldSpawn;
     
     const preview = hubSkirmishEncounter(next);
     const spawnKey = preview.forcedSpawnKey ?? preview.name;
@@ -651,7 +662,7 @@ function applyBeatEffects(
       telegraph = telegraphForPendingSpawn(preview, next) ?? undefined;
 
       // Update density state after spawn
-      const role = preview.threatTier === 'boss' ? 'boss' : preview.threatTier === 'elite' ? 'elite' : 'trash';
+      const role = preview.elite ? 'elite' : 'trash';
       const encounterId = `${contract.id}-${next.turn}`;
       const templateId = contract.id; // Using contract id as template id for beat-spawned encounters
       const updatedDensity = updateDensityState(densityState, encounterId, templateId, role, next.turn);
@@ -1103,7 +1114,7 @@ export function runArcDirectorBeforeGm(
           working.arcDirector.contentDensityState.terminalNodes
         ),
         materialDeltas,
-        working.currentLocation?.name ?? 'unknown',
+        working.currentLocation ?? 'unknown',
         {
           templateId: contract.id,
           hasDurableDelta: !!(contract.spawnEncounter || contract.questId || (contract.xpChunk && contract.xpChunk > 0)),
@@ -1227,7 +1238,7 @@ function applyExitAuthorityOnFlee(state: GameState, playerInput: string): GameSt
   return {
     ...state,
     sceneFacts: {
-      crowd: prev?.crowd ?? 'empty',
+      crowd: prev?.crowd ?? 'none',
       noise: prev?.noise ?? 'quiet',
       present: prev?.present ?? [],
       props: prev?.props ?? [],
@@ -1356,7 +1367,7 @@ export function preserveArcQuestProgress(
       ...q,
       objectives,
       status:
-        anyNew && q.status === 'available'
+        anyNew && q.status === 'hidden'
           ? 'active'
           : q.status,
     };

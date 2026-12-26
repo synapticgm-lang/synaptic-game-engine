@@ -31,7 +31,12 @@ import {
   evalRegressionPadLoop,
   type EvalSuite
 } from '../evalHarness';
+import { createInitialState } from '../defaults';
 import type { GameState } from '../types';
+
+function lootState(turn: number, lootPityCounters?: GameState['lootPityCounters']): GameState {
+  return { ...createInitialState('Wave D loot', 'litrpg'), turn, lootPityCounters };
+}
 
 // ============================================================================
 // LOOT TABLE REGISTRY TESTS
@@ -39,7 +44,7 @@ import type { GameState } from '../types';
 
 describe('Loot Table Registry', () => {
   it('generates deterministic loot from seed', () => {
-    const mockState = { turnIndex: 10 } as GameState;
+    const mockState = lootState(10);
     
     const loot1 = generateLoot('litrpg', 'trash', 'victory', 'forest', 'seed123', mockState);
     const loot2 = generateLoot('litrpg', 'trash', 'victory', 'forest', 'seed123', mockState);
@@ -49,7 +54,7 @@ describe('Loot Table Registry', () => {
   });
   
   it('applies outcome multipliers correctly', () => {
-    const mockState = { turnIndex: 10 } as GameState;
+    const mockState = lootState(10);
     
     const victoryLoot = generateLoot('litrpg', 'elite', 'victory', 'forest', 'seed456', mockState);
     const fledLoot = generateLoot('litrpg', 'elite', 'fled', 'forest', 'seed456', mockState);
@@ -63,16 +68,13 @@ describe('Loot Table Registry', () => {
   });
   
   it('enforces pity counter for elite rare drops', () => {
-    const mockState = {
-      turnIndex: 30,
-      lootPityCounters: { eliteMisses: 2, lastRareEncounter: null }
-    } as any;
+    const mockState = lootState(30, { eliteMisses: 2, lastRareEncounter: null });
     
-    // After 3 misses, should force a rare item
+    // Saved miss count must be read; after the catalog threshold the receipt records the pity update.
     const loot = generateLoot('litrpg', 'elite', 'victory', 'forest', 'seed789', mockState);
     
-    // Check if pity counter was updated or rare was forced
     expect(loot.pityCounterUpdate).toBeDefined();
+    expect(loot.pityCounterUpdate?.eliteMisses === 0 || loot.pityCounterUpdate?.eliteMisses === 3).toBe(true);
   });
   
   it('provides loot preview for telegraph', () => {
@@ -84,7 +86,7 @@ describe('Loot Table Registry', () => {
   });
   
   it('validates idempotent loot commits', () => {
-    const mockState = { turnIndex: 10 } as GameState;
+    const mockState = lootState(10);
     const receipt = generateLoot('litrpg', 'boss', 'victory', 'forest', 'seed999', mockState);
     
     // Add a unique item to receipt
@@ -102,7 +104,7 @@ describe('Loot Table Registry', () => {
   });
   
   it('converts duplicate uniques to currency', () => {
-    const mockState = { turnIndex: 10 } as GameState;
+    const mockState = lootState(10);
     const receipt = generateLoot('litrpg', 'boss', 'victory', 'forest', 'seed888', mockState);
     
     receipt.items.push({
@@ -124,26 +126,31 @@ describe('Loot Table Registry', () => {
 // EVAL HARNESS TESTS
 // ============================================================================
 
+function evalState(over: Partial<GameState> = {}): GameState {
+  return { ...createInitialState('Wave D eval', 'litrpg'), ...over };
+}
+
 describe('Eval Harness - WS-2 (NPC Lifecycle)', () => {
   it('G1: detects exit latency violations', () => {
-    const mockState: any = {
-      turnIndex: 20,
-      npcLifecycles: {
-        'npc-1': {
-          phase: 'functioning',
-          deadline: {
-            type: 'hard',
-            turnIndex: 15
-          }
-        }
-      }
-    };
+    const mockState = evalState({
+      turn: 20,
+      arcDirector: {
+        npcLifecycles: [{
+          npcId: 'npc-1',
+          state: 'functioning',
+          role: 'merchant',
+          enteredAtTurn: 1,
+          obligationDeadline: 15,
+          debtSatisfied: false,
+        }],
+      },
+    });
     
     const result = evalNpcExitLatency(mockState);
     
     expect(result.gate).toBe('WS-2-G1');
     expect(result.passed).toBe(false);
-    expect(result.evidence.violations).toBe(1);
+    expect((result.evidence as { violations?: number; duplicates?: string[]; total?: number; totalRevealed?: number }).violations).toBe(1);
   });
   
   it('G2: detects duplicate NPC reveals', () => {
@@ -164,19 +171,23 @@ describe('Eval Harness - WS-2 (NPC Lifecycle)', () => {
     
     expect(result.gate).toBe('WS-2-G2');
     expect(result.passed).toBe(false);
-    expect(result.evidence.duplicates).toContain('npc-1');
+    expect((result.evidence as { violations?: number; duplicates?: string[]; total?: number; totalRevealed?: number }).duplicates).toContain('npc-1');
   });
   
   it('G5: checks turnover determinism', () => {
-    const mockState: any = {
-      turnIndex: 10,
-      npcLifecycles: {
-        'npc-1': {
-          phase: 'debt_satisfied',
-          deadline: { type: 'soft', turnIndex: 12 }
-        }
-      }
-    };
+    const mockState = evalState({
+      turn: 10,
+      arcDirector: {
+        npcLifecycles: [{
+          npcId: 'npc-1',
+          state: 'debt_satisfied',
+          role: 'merchant',
+          enteredAtTurn: 1,
+          obligationDeadline: 12,
+          debtSatisfied: true,
+        }],
+      },
+    });
     
     const result = evalNpcTurnoverDeterminism(mockState);
     
@@ -187,38 +198,45 @@ describe('Eval Harness - WS-2 (NPC Lifecycle)', () => {
 
 describe('Eval Harness - WS-4 (Encounter Bible)', () => {
   it('G1: detects over-duration encounters', () => {
-    const mockState: any = {
+    const mockState = evalState({
       engineMode: 'litrpg',
-      encounterHistory: [
-        {
-          startTurn: 10,
-          endTurn: 20 // 10 turns, over 8T limit
-        }
-      ]
-    };
+      arcDirector: {
+        encounterClearedReceipts: [{
+          encounterId: 'enc-1',
+          outcome: 'victory',
+          turn: 20,
+          resolutionReason: 'cleared',
+          engagedTurnCount: 10,
+          failedFleeCount: 0,
+          failedParleyCount: 0,
+          name: 'Bandit',
+        }],
+      },
+    });
     
     const result = evalEncounterResolution(mockState);
     
     expect(result.gate).toBe('WS-4-G1');
     expect(result.passed).toBe(false);
-    expect(result.evidence.violations).toBe(1);
+    expect((result.evidence as { violations?: number; duplicates?: string[]; total?: number; totalRevealed?: number }).violations).toBe(1);
   });
   
   it('G3: detects wrong-bible spawns', () => {
-    const mockState: any = {
+    const mockState = {
+      ...evalState({ campaignBibleId: 'summoned-pact' }),
       campaignBible: 'summoned-pact',
       encounterHistory: [
         {
-          bibleId: 'cursed-keep' // Wrong bible!
-        }
-      ]
+          bibleId: 'cursed-keep',
+        },
+      ],
     };
     
     const result = evalEncounterBiome(mockState);
     
     expect(result.gate).toBe('WS-4-G3');
     expect(result.passed).toBe(false);
-    expect(result.evidence.violations).toBe(1);
+    expect((result.evidence as { violations?: number; duplicates?: string[]; total?: number; totalRevealed?: number }).violations).toBe(1);
   });
   
   it('G5: detects duplicate receipts', () => {
@@ -233,7 +251,7 @@ describe('Eval Harness - WS-4 (Encounter Bible)', () => {
     
     expect(result.gate).toBe('WS-4-G5');
     expect(result.passed).toBe(false);
-    expect(result.evidence.duplicates).toBe(1);
+    expect((result.evidence as { violations?: number; duplicates?: string[]; total?: number; totalRevealed?: number }).duplicates).toBe(1);
   });
 });
 
@@ -250,7 +268,7 @@ describe('Eval Harness - WS-5 (PYOA Persistence)', () => {
     
     expect(result.gate).toBe('WS-5-G1');
     expect(result.passed).toBe(false);
-    expect(result.evidence.duplicates).toBe(1);
+    expect((result.evidence as { violations?: number; duplicates?: string[]; total?: number; totalRevealed?: number }).duplicates).toBe(1);
   });
   
   it('G3: validates ending by T150', () => {
@@ -281,7 +299,7 @@ describe('Eval Harness - WS-5 (PYOA Persistence)', () => {
     
     expect(result.gate).toBe('WS-5-G4');
     expect(result.passed).toBe(false);
-    expect(result.evidence.violations).toBe(1);
+    expect((result.evidence as { violations?: number; duplicates?: string[]; total?: number; totalRevealed?: number }).violations).toBe(1);
   });
 });
 
@@ -377,7 +395,7 @@ describe('300-Turn Regression Fixtures', () => {
     const result = evalEncounterResolution(mockState);
     
     expect(result.passed).toBe(false);
-    expect(result.evidence.violations).toBe(1);
+    expect((result.evidence as { violations?: number; duplicates?: string[]; total?: number; totalRevealed?: number }).violations).toBe(1);
   });
   
   it('R2: Passive GM regression fixture', () => {
@@ -406,7 +424,7 @@ describe('300-Turn Regression Fixtures', () => {
     const result = evalRegressionPadLoop(mockState);
     
     expect(result.passed).toBe(false);
-    expect(result.evidence.violations).toBeGreaterThan(0);
+    expect((result.evidence as { violations?: number; duplicates?: string[]; total?: number; totalRevealed?: number }).violations).toBeGreaterThan(0);
   });
   
   it('R4: Theater branching regression fixture', () => {
@@ -421,6 +439,6 @@ describe('300-Turn Regression Fixtures', () => {
     const result = evalPyoaCrisisRepetition(mockState);
     
     expect(result.passed).toBe(false);
-    expect(result.evidence.duplicates).toBe(1);
+    expect((result.evidence as { violations?: number; duplicates?: string[]; total?: number; totalRevealed?: number }).duplicates).toBe(1);
   });
 });

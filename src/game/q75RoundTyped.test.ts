@@ -46,7 +46,7 @@ const pc = (over: Partial<PcProfile> = {}): PcProfile => ({
 });
 
 function fightState(over: Partial<GameState> = {}): GameState {
-  const s0 = createInitialState(undefined, 'dnd') as GameState;
+  const s0 = createInitialState(undefined, 'dnd') as unknown as GameState;
   const sheet = resolveSheet({
     classId: 'fighter',
     speciesId: 'human',
@@ -106,7 +106,7 @@ function fightState(over: Partial<GameState> = {}): GameState {
       answers: {},
     },
     ...over,
-  } as GameState;
+  } as unknown as GameState;
 }
 
 describe('q75-ROUNDTYPED', () => {
@@ -233,7 +233,7 @@ describe('q75-ROUNDTYPED', () => {
 
   it('a spell, a weapon, and talk about someone else still resolve on the people who are here', () => {
     const s = fightState({
-      inventory: [{ id: 'dagger', name: 'Dagger', qty: 1 }],
+      inventory: [{ id: 'dagger', name: 'Dagger', rarity: 'Common', quantity: 1 }],
       npcMemories: [{
         npcId: 'maud',
         npcName: 'Maud',
@@ -356,7 +356,7 @@ describe('q75 harness consecutive typed_action_not_sent', () => {
 describe('q75r-ROUNDTYPED replay + availability', () => {
   /** Seed 20632 T9: Travel toward … must not be offered or legal while the fight blocks travel. */
   it('20632-T9: applyOptionCooldown does not refill Travel toward while travelPadBlocked', () => {
-    const s0 = createInitialState(undefined, 'dnd') as GameState;
+    const s0 = createInitialState(undefined, 'dnd') as unknown as GameState;
     const enc = initEncounterTerminal(
       {
         name: 'the thugs',
@@ -384,7 +384,7 @@ describe('q75r-ROUNDTYPED replay + availability', () => {
         pending: [],
         answers: {},
       },
-    } as GameState;
+    } as unknown as GameState;
     expect(travelPadBlocked(s)).toBe(true);
     expect(chipProblem(s, 'Travel toward Greyhollow Inn')?.kind).toBe('impossible-chip');
     const cooled = applyOptionCooldown(s, [
@@ -415,7 +415,7 @@ describe('q75r-ROUNDTYPED replay + availability', () => {
    * a refused typed line (missing instrument) gets a visible engine GM answer (q75r3).
    */
   it('L6-T19: valid pick-up passes; refused typed line gets a visible engine answer', () => {
-    const s0 = createInitialState(undefined, 'litrpg') as GameState;
+    const s0 = createInitialState(undefined, 'litrpg') as unknown as GameState;
     const s = {
       ...s0,
       engineMode: 'litrpg' as const,
@@ -437,7 +437,7 @@ describe('q75r-ROUNDTYPED replay + availability', () => {
         lastBeat: '',
         updatedTurn: 19,
       },
-    } as GameState;
+    } as unknown as GameState;
     const line = 'I pick up the book with the palace seal and open it to see what\'s inside.';
     const story = 'A lone book with the palace seal rests on the crate.';
     expect(findUnsupportedItemClaims(line, s)).toEqual([]);

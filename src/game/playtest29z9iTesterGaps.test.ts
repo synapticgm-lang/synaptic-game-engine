@@ -16,7 +16,7 @@ const { checkActionFollowed, checkEmptyRoomTalk, checkPlayerTurn, checkRepeatChi
   await import('./turnCheck');
 
 function base(over: Partial<GameState> & { __cast?: string[] } = {}): GameState {
-  const s = createInitialState(undefined, 'litrpg') as GameState;
+  const s = createInitialState(undefined, 'litrpg') as unknown as GameState;
   return {
     ...s,
     seed: 'z9i',
@@ -30,7 +30,6 @@ function base(over: Partial<GameState> & { __cast?: string[] } = {}): GameState 
     quests: [],
     places: [],
     // Clear bible roster so peopleHere is only what the test sets (not "pulled you" fragments).
-    npcMemories: [],
     companions: [],
     log: [],
     turn: 3,
@@ -38,11 +37,11 @@ function base(over: Partial<GameState> & { __cast?: string[] } = {}): GameState 
       ...(s.openingEstablishment ?? {}),
       complete: true,
       castNpcIds: [],
-    } as GameState['openingEstablishment'],
+    } as unknown as GameState['openingEstablishment'],
     ...over,
     npcMemories: over.npcMemories ?? [],
     sceneFacts: { ...s.sceneFacts!, crowd: 'none', present: [], crowdCount: 0, ...(over.sceneFacts ?? {}) },
-  } as GameState;
+  } as unknown as GameState;
 }
 
 const kinds = (r: { p0: { kind: string }[]; down: { kind: string }[] }) => [...r.p0, ...r.down].map((f) => f.kind);
@@ -50,7 +49,7 @@ const EMPTY = 'Cracked tiles ran to a dry plunge pool. Nobody else was in the ba
 
 describe('29z9i — gap 1: talk chip on empty-room text', () => {
   // Empty present[] so peopleHere is not seeded by bible roster fragments; cast is __cast only.
-  const cast = base({ __cast: ['the handler'], sceneFacts: { present: [] } as Partial<GameState['sceneFacts']> as GameState['sceneFacts'] });
+  const cast = base({ __cast: ['the handler'], sceneFacts: { present: [] } as Partial<GameState['sceneFacts']> as unknown as GameState['sceneFacts'] });
 
   it('empty-room text is read from the beat, not from a spoken line', () => {
     expect(placeSaysEmpty(cast, EMPTY)).toBe(true);
@@ -70,7 +69,7 @@ describe('29z9i — gap 1: talk chip on empty-room text', () => {
     const withMira = base({
       __cast: ['the handler'],
       companions: [{ name: 'Mira' } as never],
-      sceneFacts: { present: [] } as Partial<GameState['sceneFacts']> as GameState['sceneFacts'],
+      sceneFacts: { present: [] } as Partial<GameState['sceneFacts']> as unknown as GameState['sceneFacts'],
     });
     expect(checkEmptyRoomTalk(withMira, ['Talk to Mira'], EMPTY)).toEqual([]);
     expect(checkEmptyRoomTalk(withMira, ['Talk to the handler'], EMPTY)).toHaveLength(1);
@@ -86,7 +85,7 @@ describe('29z9i — gap 4: "who are you" in the prose on empty-room text', () =>
     const full = base({
       __cast: ['the handler'],
       companions: [{ name: 'Mira' } as never],
-      sceneFacts: { present: ['the handler'], crowd: 'present', crowdCount: 4 } as Partial<GameState['sceneFacts']> as GameState['sceneFacts'],
+      sceneFacts: { present: ['the handler'], crowd: 'present', crowdCount: 4 } as Partial<GameState['sceneFacts']> as unknown as GameState['sceneFacts'],
     });
     const flags = checkEmptyRoomTalk(full, [], `${EMPTY} "Who are you?" echoed off the tiles.`);
     expect(flags.map((f) => f.kind)).toEqual(['ghost-talk']);
@@ -98,7 +97,7 @@ describe('29z9i — gap 4: "who are you" in the prose on empty-room text', () =>
 });
 
 describe('29z9i — gap 2: the System window is not a physical object', () => {
-  const s = base({ sceneFacts: { props: ['blue panel'] } as Partial<GameState['sceneFacts']> as GameState['sceneFacts'] });
+  const s = base({ sceneFacts: { props: ['blue panel'] } as Partial<GameState['sceneFacts']> as unknown as GameState['sceneFacts'] });
 
   it('a touch, surface or heat on the window is a P0', () => {
     const prose = 'You reached for the blue panel. Your finger touched it and the surface rippled, giving off no heat.';
@@ -132,7 +131,7 @@ describe('29z9i — gap 2: the System window is not a physical object', () => {
   });
 
   it('not LitRPG, no window', () => {
-    expect(checkSystemWindow({ ...s, engineMode: 'dnd' } as GameState, ['Touch the panel'], 'You touched the panel.')).toEqual([]);
+    expect(checkSystemWindow({ ...s, engineMode: 'dnd' } as unknown as GameState, ['Touch the panel'], 'You touched the panel.')).toEqual([]);
   });
 
   it('any chip that repeats the last action is a down', () => {
@@ -174,7 +173,7 @@ describe('29z9i — wired into the row check', () => {
   it('checkPlayerTurn carries the new flags', () => {
     const before = base({
       __cast: ['the handler'],
-      sceneFacts: { present: [], props: ['blue panel'] } as Partial<GameState['sceneFacts']> as GameState['sceneFacts'],
+      sceneFacts: { present: [], props: ['blue panel'] } as Partial<GameState['sceneFacts']> as unknown as GameState['sceneFacts'],
     });
     const r = checkPlayerTurn(before, before, {
       playerInput: 'Inspect the panel',
@@ -189,7 +188,7 @@ describe('29z9i — wired into the row check', () => {
   });
 
   const playerLine = (content: string, turn: number) =>
-    ({ id: `p${turn}`, turn, role: 'player', content, timestamp: turn }) as GameState['log'][number];
+    ({ id: `p${turn}`, turn, role: 'player', content, timestamp: turn }) as unknown as GameState['log'][number];
   const quiet = 'Cracked tiles ran to a dry plunge pool. You looked the pool over; the tiles were dry.';
 
   it('the chip picked from this menu is not a repeat of itself', () => {

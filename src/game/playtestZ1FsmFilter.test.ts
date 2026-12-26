@@ -18,12 +18,22 @@ describe('Z-1 FSM Pad Filtering', () => {
       sceneFacts: {
         pendingEncounter: {
           name: 'Pact-Hunter Skirmisher',
+          level: 1,
           hp: 16,
           maxHp: 16,
+          armorClass: 12,
+          strength: 10,
+          dexterity: 10,
+          constitution: 10,
           xpReward: 25,
+          goldReward: 0,
         },
         present: ['Lowmarket Fence'],
         crowd: 'present',
+        noise: 'voices',
+        props: [],
+        lastBeat: '',
+        updatedTurn: 19,
       },
       campaignBibleId: 'summoned-pact',
     };
@@ -53,9 +63,15 @@ describe('Z-1 FSM Pad Filtering', () => {
       currentLocation: 'Lowmarket',
       activeEncounter: {
         name: 'Pact-Hunter Skirmisher',
+        level: 1,
         hp: 8,
         maxHp: 16,
+        armorClass: 12,
+        strength: 10,
+        dexterity: 10,
+        constitution: 10,
         xpReward: 25,
+        goldReward: 0,
         phase: 'engaged',
         startedTurn: 9,
         engagedTurnCount: 3,
@@ -69,6 +85,10 @@ describe('Z-1 FSM Pad Filtering', () => {
       sceneFacts: {
         present: ['Lowmarket Fence'],
         crowd: 'present',
+        noise: 'voices',
+        props: [],
+        lastBeat: '',
+        updatedTurn: 19,
       },
       campaignBibleId: 'summoned-pact',
     };
@@ -106,6 +126,10 @@ describe('Z-1 FSM Pad Filtering', () => {
       sceneFacts: {
         present: ['Lowmarket Fence'],
         crowd: 'present',
+        noise: 'voices',
+        props: [],
+        lastBeat: '',
+        updatedTurn: 5,
       },
       campaignBibleId: 'summoned-pact',
     };

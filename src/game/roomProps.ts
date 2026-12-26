@@ -83,7 +83,8 @@ export function placedPropLabels(page: string): string[] {
 function catalogueHead(name: string): string {
   const beforeComma = name.toLowerCase().replace(/armour/g, 'armor').replace(/[’‘]/g, "'").split(',')[0]!.trim();
   const beforeOf = beforeComma.split(/\s+of\s+/)[0]!.trim();
-  return beforeOf.split(/[^a-z0-9']+/).filter((w) => w.length >= 3).at(-1) ?? '';
+  const words = beforeOf.split(/[^a-z0-9']+/).filter((w) => w.length >= 3);
+  return words[words.length - 1] ?? '';
 }
 
 function ofTail(name: string): string {
@@ -93,7 +94,7 @@ function ofTail(name: string): string {
 /** Mounts, vehicles, ships, meals, and hirelings are not room props. */
 const NOT_ROOM_GEAR = new Set(
   (['mounts', 'tack_and_vehicles', 'ships', 'food_drink_lodging', 'services'] as const).flatMap((key) => {
-    const rows = (srdShopGear as Record<string, Array<{ name?: string }>>)[key] ?? [];
+    const rows = (srdShopGear as unknown as Record<string, Array<{ name?: string }>>)[key] ?? [];
     return rows.map((row) => (row.name ?? '').toLowerCase()).filter(Boolean);
   }),
 );
@@ -113,7 +114,7 @@ function namedByGear(label: string, catalogueName: string): boolean {
   if (labelTail && labelTail !== nameTail) return false;
   const pre = catalogueName.toLowerCase().replace(/armour/g, 'armor').replace(/[’‘]/g, "'").split(',')[0]!.split(/\s+of\s+/)[0]!;
   const words = pre.split(/[^a-z0-9']+/).filter((w) => w.length >= 3);
-  if (words.length > 1 && words.at(-1) === head) {
+  if (words.length > 1 && words[words.length - 1] === head) {
     const labelWords = label.toLowerCase().split(/[^a-z0-9']+/);
     if (!words.slice(0, -1).every((w) => labelWords.includes(w))) return false;
   }
@@ -232,7 +233,7 @@ function foldToCap(props: PlaceProp[]): PlaceProp[] {
       takeable: false,
       level: 1,
       rarity: 'Common',
-      turn: folded.at(-1)?.turn ?? prior?.turn ?? 0,
+      turn: folded[folded.length - 1]?.turn ?? prior?.turn ?? 0,
       kind: 'other',
       summary: true,
       folded: names,
@@ -366,14 +367,15 @@ export function removeRoomProp(state: GameState, label: string): GameState {
   const props = currentRoomProps(state).filter((p) => p.label.toLowerCase() !== key);
   let next = writeProps(state, props);
   if (next.sceneFacts) {
+    const facts = next.sceneFacts;
     next = {
       ...next,
       sceneFacts: {
-        ...next.sceneFacts,
-        props: (next.sceneFacts.props ?? []).filter((p) => p.toLowerCase() !== key),
+        ...facts,
+        props: (facts.props ?? []).filter((p) => p.toLowerCase() !== key),
       },
     };
-    const placeId = next.sceneFacts.propsPlace || next.currentLocation;
+    const placeId = facts.propsPlace || next.currentLocation;
     if (placeId && next.places) {
       next = {
         ...next,

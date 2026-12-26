@@ -398,7 +398,8 @@ export function buildFactSheet(
       (state.sceneFacts?.stallWorldFact ?? state.sceneFacts?.placeWorldFact ?? '').trim() || undefined,
     granted: (state.stateTxLog ?? [])
       .filter((t) => t.turn === (state.turn ?? 0) && /^Heirloom /.test(t.summary) && t.entity)
-      .map((t) => t.entity),
+      .map((t) => t.entity)
+      .filter((name): name is string => typeof name === 'string' && name.length > 0),
     searchFound: searchFoundOf(state),
     rumours: rumours.lines.length ? rumours.lines : undefined,
     legendLabels: rumours.labels.length ? rumours.labels : undefined,

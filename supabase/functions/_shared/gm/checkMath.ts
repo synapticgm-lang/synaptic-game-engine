@@ -405,12 +405,14 @@ export function runPlayerCheck(
   ];
   const row = difficultyRow(state.gmStrictness);
   let adv: AdvState = 'normal';
-  const named = namedSkillCheckMod(state, actionText, intent.kind);
-  if (named) {
-    mods.push({ label: named.label, value: named.value });
-    if (named.advantage) adv = 'advantage';
+  const named: unknown = namedSkillCheckMod(state, actionText, intent.kind);
+  const namedLabel = named && typeof named === 'object' && 'label' in named && typeof named.label === 'string' ? named.label : null;
+  const namedValue = named && typeof named === 'object' && 'value' in named && typeof named.value === 'number' ? named.value : null;
+  if (namedLabel !== null && namedValue !== null) {
+    mods.push({ label: namedLabel, value: namedValue });
+    if (named && typeof named === 'object' && 'advantage' in named && named.advantage === true) adv = 'advantage';
   }
-  const title = titleCheckMod(state, ctx.skill, named ? named.value : 0, intent.kind);
+  const title = titleCheckMod(state, ctx.skill, namedValue ?? 0, intent.kind);
   if (title) mods.push(title);
   let auto: 'willing' | 'unwilling' | undefined;
   let cue: string | undefined;
@@ -457,7 +459,8 @@ export function runPlayerCheck(
   // Conditions change checks in every mode (SRD 5.2.1 condition table).
   adv = combineAdv(adv, conditionCheckAdv(state.character.conditions));
   // The task's rung, plus (tabletop sheet) what light, load and the travel pace did to the roll.
-  const notes: string[] = ctx.rung && modeProfile(state.engineMode).numbers === 'open' ? [ctx.rung] : [];
+  const profile: unknown = modeProfile(state.engineMode);
+  const notes: string[] = ctx.rung && !!profile && typeof profile === 'object' && 'numbers' in profile && profile.numbers === 'open' ? [ctx.rung] : [];
   if (personaDcNote) notes.push(personaDcNote);
   // Weather on the road (SRD 5.2.1 Heavy Precipitation / fog: Lightly Obscured, Disadvantage on Perception).
   const weather = state.journey && state.journey.legsDone < state.journey.legsTotal ? state.journey.weather : undefined;

@@ -17,6 +17,19 @@ import {
 import { withMatchedLitRpgSpine } from '@/data/quests/litrpgMainSpines';
 import { revealLocalStarterQuest } from './questPlay';
 
+function hookFields(card: unknown): { location: string; page1: string; text: string } {
+  if (!card || typeof card === 'string') {
+    const s = typeof card === 'string' ? card : '';
+    return { location: s, page1: s, text: s };
+  }
+  const c = card as { location?: string; where?: string; page1?: string; text?: string };
+  return {
+    location: c.location ?? c.where ?? '',
+    page1: c.page1 ?? '',
+    text: c.text ?? '',
+  };
+}
+
 const BIBLES = [
   'cursed-keep',
   'millstone-road',
@@ -56,10 +69,10 @@ describe('playtest17e — Tabletop quest spines', () => {
   });
 
   it('well-at-midnight hook reveals The Tainted Waters, not The Woodcutter\'s Plea', () => {
-    const card = OPENING_HOOK_DECKS['cursed-keep'].find((c) => /well at midnight/i.test(c.location ?? ''));
+    const card = OPENING_HOOK_DECKS['cursed-keep'].find((c) => /well at midnight/i.test(hookFields(c).location ?? ''));
     expect(card).toBeTruthy();
-    const hay = `${card?.location}\n${card?.page1}\n${card?.text}`;
-    const spine = matchTabletopMainSpine('cursed-keep', hay, card?.location);
+    const hay = `${hookFields(card).location}\n${hookFields(card).page1}\n${hookFields(card).text}`;
+    const spine = matchTabletopMainSpine('cursed-keep', hay, hookFields(card).location);
     expect(spine?.spineId).toBe('ck-spine-midnight-well');
     expect(spine?.title).toBe('The Tainted Waters');
     const quests = revealLocalStarterQuest(
@@ -68,7 +81,7 @@ describe('playtest17e — Tabletop quest spines', () => {
         bibleId: 'cursed-keep',
         hookBlob: hay,
         seed: '17e-ck',
-        location: card?.location,
+        location: hookFields(card).location,
       }),
       false
     );
@@ -80,9 +93,9 @@ describe('playtest17e — Tabletop quest spines', () => {
   });
 
   it('muddy-road hook reveals Discarded Steel, not Deliver to Millstone Ford', () => {
-    const card = OPENING_HOOK_DECKS['millstone-road'].find((c) => /muddy road/i.test(c.location ?? ''));
-    const hay = `${card?.location}\n${card?.text}`;
-    const spine = matchTabletopMainSpine('millstone-road', hay, card?.location);
+    const card = OPENING_HOOK_DECKS['millstone-road'].find((c) => /muddy road/i.test(hookFields(c).location ?? ''));
+    const hay = `${hookFields(card).location}\n${hookFields(card).text}`;
+    const spine = matchTabletopMainSpine('millstone-road', hay, hookFields(card).location);
     expect(spine?.spineId).toBe('mr-spine-muddy-loss');
     const quests = revealLocalStarterQuest(
       [],
@@ -90,7 +103,7 @@ describe('playtest17e — Tabletop quest spines', () => {
         bibleId: 'millstone-road',
         hookBlob: hay,
         seed: '17e-mr',
-        location: card?.location,
+        location: hookFields(card).location,
       }),
       false
     );
@@ -99,9 +112,9 @@ describe('playtest17e — Tabletop quest spines', () => {
   });
 
   it('blight farm-lane hook reveals The Boy in the Wood', () => {
-    const card = OPENING_HOOK_DECKS['verdant-blight'].find((c) => /farm lane/i.test(c.location ?? ''));
-    const hay = `${card?.location}\n${card?.text}`;
-    const spine = matchTabletopMainSpine('verdant-blight', hay, card?.location);
+    const card = OPENING_HOOK_DECKS['verdant-blight'].find((c) => /farm lane/i.test(hookFields(c).location ?? ''));
+    const hay = `${hookFields(card).location}\n${hookFields(card).text}`;
+    const spine = matchTabletopMainSpine('verdant-blight', hay, hookFields(card).location);
     expect(spine?.spineId).toBe('vb-spine-walking-oaks');
     const quests = revealLocalStarterQuest(
       [],
@@ -109,7 +122,7 @@ describe('playtest17e — Tabletop quest spines', () => {
         bibleId: 'verdant-blight',
         hookBlob: hay,
         seed: '17e-vb',
-        location: card?.location,
+        location: hookFields(card).location,
       }),
       false
     );
@@ -122,16 +135,16 @@ describe('playtest17e — Tabletop quest spines', () => {
   });
 
   it('washed-out Greyhollow road keeps the old starter', () => {
-    const card = OPENING_HOOK_DECKS['cursed-keep'].find((c) => /washed-out road/i.test(c.location ?? ''));
-    const hay = `${card?.location}\n${card?.page1}\n${card?.text}`;
-    expect(matchTabletopMainSpine('cursed-keep', hay, card?.location)).toBeNull();
+    const card = OPENING_HOOK_DECKS['cursed-keep'].find((c) => /washed-out road/i.test(hookFields(c).location ?? ''));
+    const hay = `${hookFields(card).location}\n${hookFields(card).page1}\n${hookFields(card).text}`;
+    expect(matchTabletopMainSpine('cursed-keep', hay, hookFields(card).location)).toBeNull();
     const quests = revealLocalStarterQuest(
       [],
       withMatchedLitRpgSpine(cursedKeep.starterQuests, {
         bibleId: 'cursed-keep',
         hookBlob: hay,
         seed: '17e-ck-miss',
-        location: card?.location,
+        location: hookFields(card).location,
       }),
       false
     );

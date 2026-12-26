@@ -36,7 +36,7 @@ describe('Batch 02l stamps', () => {
 
 describe('Batch 02l — Lock C: charter sale closes the topic', () => {
   function pyoaState(): GameState {
-    const state = createInitialState(undefined, 'pyoa') as GameState;
+    const state = createInitialState(undefined, 'pyoa') as unknown as GameState;
     return {
       ...state,
       engineMode: 'pyoa',
@@ -76,8 +76,10 @@ describe('Batch 02l — Lock C: charter sale closes the topic', () => {
 
 describe('Batch 02l — chrome: alone-opening dies after covers; panel is not an actor', () => {
   it('isAloneArrivalOpening is false once opening is complete', () => {
-    const state = createInitialState(undefined, 'litrpg') as GameState;
+    const state = createInitialState(undefined, 'litrpg') as unknown as GameState;
     state.openingEstablishment = {
+      pending: state.openingEstablishment?.pending ?? [],
+      answers: state.openingEstablishment?.answers ?? {},
       ...(state.openingEstablishment ?? {}),
       complete: true,
       aloneArrival: true,
@@ -104,7 +106,7 @@ describe('Batch 02l — Lock B: Thornferry Road is a place, not CAST', () => {
   });
 
   it('does not add Thornferry Road to present[]', () => {
-    let state = createInitialState(undefined, 'pyoa') as GameState;
+    let state = createInitialState(undefined, 'pyoa') as unknown as GameState;
     state = {
       ...state,
       engineMode: 'pyoa',
