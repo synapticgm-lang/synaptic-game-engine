@@ -1,0 +1,485 @@
+{
+ "mine": [
+  [
+   {
+    "id": "entry_shaft",
+    "label": "Mine Entrance Shaft",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "upper_ore_vein",
+     "stairs_down"
+    ],
+    "entry": true,
+    "edgeKinds": {
+     "stairs_down": "stairs"
+    }
+   },
+   {
+    "id": "upper_ore_vein",
+    "label": "Upper Ore Vein",
+    "x": 4,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "entry_shaft",
+     "storage_room",
+     "lower_shaft_access"
+    ]
+   },
+   {
+    "id": "storage_room",
+    "label": "Storage Room",
+    "x": 9,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "upper_ore_vein"
+    ]
+   },
+   {
+    "id": "lower_shaft_access",
+    "label": "Lower Shaft Access",
+    "x": 6,
+    "y": 4,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "upper_ore_vein",
+     "stairs_down"
+    ],
+    "edgeKinds": {
+     "stairs_down": "stairs"
+    }
+   },
+   {
+    "id": "stairs_down",
+    "label": "Stairs to Level 2",
+    "x": 0,
+    "y": 0,
+    "z": -1,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "entry_shaft",
+     "lower_excavation",
+     "lower_shaft_access"
+    ],
+    "edgeKinds": {
+     "entry_shaft": "stairs",
+     "lower_shaft_access": "stairs"
+    }
+   },
+   {
+    "id": "lower_excavation",
+    "label": "Lower Excavation",
+    "x": 4,
+    "y": 0,
+    "z": -1,
+    "w": 5,
+    "h": 4,
+    "links": [
+     "stairs_down",
+     "deep_vein_chamber"
+    ]
+   },
+   {
+    "id": "deep_vein_chamber",
+    "label": "Deep Vein Chamber",
+    "x": 10,
+    "y": 0,
+    "z": -1,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "lower_excavation",
+     "miners_rest_area"
+    ]
+   },
+   {
+    "id": "miners_rest_area",
+    "label": "Miners Rest Area",
+    "x": 10,
+    "y": 5,
+    "z": -1,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "deep_vein_chamber"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "upper_entry",
+    "label": "Upper Mine Entrance",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "main_passageway",
+     "upper_storage_room"
+    ],
+    "entry": true
+   },
+   {
+    "id": "main_passageway",
+    "label": "Main Passageway",
+    "x": 5,
+    "y": 0,
+    "z": 0,
+    "w": 6,
+    "h": 3,
+    "links": [
+     "upper_entry",
+     "shaft_descent",
+     "ventilation_room"
+    ]
+   },
+   {
+    "id": "upper_storage_room",
+    "label": "Upper Storage",
+    "x": 0,
+    "y": 5,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "upper_entry"
+    ]
+   },
+   {
+    "id": "ventilation_room",
+    "label": "Ventilation Room",
+    "x": 12,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "main_passageway"
+    ]
+   },
+   {
+    "id": "shaft_descent",
+    "label": "Shaft Descent",
+    "x": 7,
+    "y": 4,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "main_passageway",
+     "mid_level_crossing"
+    ],
+    "edgeKinds": {
+     "mid_level_crossing": "stairs"
+    }
+   },
+   {
+    "id": "mid_level_crossing",
+    "label": "Mid-Level Crossing",
+    "x": 7,
+    "y": 4,
+    "z": -1,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "shaft_descent",
+     "mid_ore_chamber",
+     "stairs_to_deep"
+    ],
+    "edgeKinds": {
+     "shaft_descent": "stairs"
+    }
+   },
+   {
+    "id": "mid_ore_chamber",
+    "label": "Mid-Level Ore Chamber",
+    "x": 2,
+    "y": 5,
+    "z": -1,
+    "w": 5,
+    "h": 4,
+    "links": [
+     "mid_level_crossing"
+    ]
+   },
+   {
+    "id": "stairs_to_deep",
+    "label": "Stairs to Deep Level",
+    "x": 11,
+    "y": 4,
+    "z": -1,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "mid_level_crossing",
+     "deep_mine_junction"
+    ],
+    "edgeKinds": {
+     "deep_mine_junction": "stairs"
+    }
+   },
+   {
+    "id": "deep_mine_junction",
+    "label": "Deep Mine Junction",
+    "x": 11,
+    "y": 4,
+    "z": -2,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "stairs_to_deep",
+     "crystal_cavern",
+     "abandoned_tunnel"
+    ],
+    "edgeKinds": {
+     "stairs_to_deep": "stairs"
+    }
+   },
+   {
+    "id": "crystal_cavern",
+    "label": "Crystal Cavern",
+    "x": 1,
+    "y": 5,
+    "z": -2,
+    "w": 7,
+    "h": 5,
+    "links": [
+     "deep_mine_junction"
+    ]
+   },
+   {
+    "id": "abandoned_tunnel",
+    "label": "Abandoned Tunnel",
+    "x": 15,
+    "y": 4,
+    "z": -2,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "deep_mine_junction",
+     "collapse_zone_locked"
+    ],
+    "edgeKinds": {
+     "collapse_zone_locked": "locked"
+    }
+   },
+   {
+    "id": "collapse_zone_locked",
+    "label": "Collapsed Zone",
+    "x": 20,
+    "y": 4,
+    "z": -2,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "abandoned_tunnel"
+    ],
+    "edgeKinds": {
+     "abandoned_tunnel": "locked"
+    }
+   }
+  ],
+  [
+   {
+    "id": "collapsed_entry",
+    "label": "Collapsed Mine Entry",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "unstable_passage",
+     "rumbling_chamber"
+    ],
+    "entry": true
+   },
+   {
+    "id": "unstable_passage",
+    "label": "Unstable Passage",
+    "x": 5,
+    "y": 0,
+    "z": 0,
+    "w": 5,
+    "h": 3,
+    "links": [
+     "collapsed_entry",
+     "eerie_junction",
+     "damaged_support_shaft"
+    ],
+    "edgeKinds": {
+     "damaged_support_shaft": "damaged"
+    }
+   },
+   {
+    "id": "rumbling_chamber",
+    "label": "Rumbling Chamber",
+    "x": 0,
+    "y": 5,
+    "z": 0,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "collapsed_entry",
+     "hidden_nook"
+    ],
+    "isSecret": false,
+    "edgeKinds": {
+     "hidden_nook": "secret"
+    }
+   },
+   {
+    "id": "eerie_junction",
+    "label": "Eerie Junction",
+    "x": 11,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "unstable_passage",
+     "phantom_grotto",
+     "secret_cache"
+    ],
+    "isSecret": false,
+    "edgeKinds": {
+     "secret_cache": "secret"
+    }
+   },
+   {
+    "id": "damaged_support_shaft",
+    "label": "Damaged Support Shaft",
+    "x": 7,
+    "y": 4,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "unstable_passage",
+     "dark_descent"
+    ],
+    "edgeKinds": {
+     "unstable_passage": "damaged",
+     "dark_descent": "stairs"
+    }
+   },
+   {
+    "id": "hidden_nook",
+    "label": "Hidden Nook",
+    "x": 2,
+    "y": 10,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "rumbling_chamber"
+    ],
+    "isSecret": true,
+    "edgeKinds": {
+     "rumbling_chamber": "secret"
+    }
+   },
+   {
+    "id": "phantom_grotto",
+    "label": "Phantom Grotto",
+    "x": 15,
+    "y": 0,
+    "z": 0,
+    "w": 5,
+    "h": 4,
+    "links": [
+     "eerie_junction",
+     "ghostly_passage"
+    ]
+   },
+   {
+    "id": "secret_cache",
+    "label": "Secret Cache",
+    "x": 11,
+    "y": 4,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "eerie_junction"
+    ],
+    "isSecret": true,
+    "edgeKinds": {
+     "eerie_junction": "secret"
+    }
+   },
+   {
+    "id": "dark_descent",
+    "label": "Dark Descent",
+    "x": 7,
+    "y": 4,
+    "z": -1,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "damaged_support_shaft",
+     "echoing_chasm"
+    ],
+    "edgeKinds": {
+     "damaged_support_shaft": "stairs"
+    }
+   },
+   {
+    "id": "ghostly_passage",
+    "label": "Ghostly Passage",
+    "x": 21,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "phantom_grotto",
+     "sealed_edge_door"
+    ],
+    "edgeKinds": {
+     "sealed_edge_door": "door"
+    }
+   },
+   {
+    "id": "echoing_chasm",
+    "label": "Echoing Chasm",
+    "x": 10,
+    "y": 5,
+    "z": -1,
+    "w": 8,
+    "h": 5,
+    "links": [
+     "dark_descent"
+    ]
+   },
+   {
+    "id": "sealed_edge_door",
+    "label": "Sealed Edge",
+    "x": 26,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "ghostly_passage"
+    ],
+    "edgeKinds": {
+     "ghostly_passage": "door"
+    }
+   }
+  ]
+ ]
+}

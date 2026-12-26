@@ -1,0 +1,370 @@
+{
+ "farmhouse": [
+  [
+   {
+    "id": "front_porch",
+    "label": "Front Porch",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "foyer"
+    ]
+   },
+   {
+    "id": "foyer",
+    "label": "Foyer",
+    "x": 0.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "front_porch",
+     "parlor",
+     "kitchen",
+     "staircase"
+    ]
+   },
+   {
+    "id": "parlor",
+    "label": "Parlor",
+    "x": -10.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "foyer"
+    ]
+   },
+   {
+    "id": "kitchen",
+    "label": "Kitchen",
+    "x": 10.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "foyer",
+     "dining_room"
+    ]
+   },
+   {
+    "id": "dining_room",
+    "label": "Dining Room",
+    "x": 10.0,
+    "y": -5.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "kitchen"
+    ]
+   },
+   {
+    "id": "staircase",
+    "label": "Staircase",
+    "x": 0.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "foyer",
+     "upper_hall"
+    ],
+    "edgeKinds": {
+     "upper_hall": "stairs"
+    }
+   },
+   {
+    "id": "upper_hall",
+    "label": "Upper Hall",
+    "x": 0.0,
+    "y": 15.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 5.0,
+    "links": [
+     "staircase",
+     "master_bedroom",
+     "kids_bedroom"
+    ],
+    "edgeKinds": {
+     "staircase": "stairs"
+    }
+   },
+   {
+    "id": "master_bedroom",
+    "label": "Master Bedroom",
+    "x": -10.0,
+    "y": 15.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 15.0,
+    "links": [
+     "upper_hall"
+    ]
+   },
+   {
+    "id": "kids_bedroom",
+    "label": "Kids Bedroom",
+    "x": 10.0,
+    "y": 15.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "upper_hall"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "veranda",
+    "label": "Veranda",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 15.0,
+    "entry": true,
+    "links": [
+     "family_room"
+    ]
+   },
+   {
+    "id": "family_room",
+    "label": "Family Room",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "veranda",
+     "kitchen",
+     "mud_room"
+    ]
+   },
+   {
+    "id": "kitchen",
+    "label": "Kitchen",
+    "x": 5.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "family_room",
+     "pantry"
+    ]
+   },
+   {
+    "id": "pantry",
+    "label": "Pantry",
+    "x": 15.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 10.0,
+    "links": [
+     "kitchen"
+    ]
+   },
+   {
+    "id": "mud_room",
+    "label": "Mud Room",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "family_room",
+     "barn_connector"
+    ]
+   },
+   {
+    "id": "barn_connector",
+    "label": "Barn Connector",
+    "x": 30.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 10.0,
+    "links": [
+     "mud_room",
+     "barn_ground"
+    ]
+   },
+   {
+    "id": "barn_ground",
+    "label": "Barn Ground",
+    "x": 35.0,
+    "y": -5.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "barn_connector",
+     "hay_loft_stairs"
+    ]
+   },
+   {
+    "id": "hay_loft_stairs",
+    "label": "Hay Loft Stairs",
+    "x": 55.0,
+    "y": -5.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "barn_ground",
+     "hay_loft"
+    ],
+    "edgeKinds": {
+     "hay_loft": "stairs"
+    }
+   },
+   {
+    "id": "hay_loft",
+    "label": "Hay Loft",
+    "x": 35.0,
+    "y": -5.0,
+    "z": 1,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "hay_loft_stairs"
+    ],
+    "edgeKinds": {
+     "hay_loft_stairs": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "front_door",
+    "label": "Front Door",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "hallway"
+    ]
+   },
+   {
+    "id": "hallway",
+    "label": "Hallway",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 5.0,
+    "links": [
+     "front_door",
+     "sitting_room",
+     "kitchen",
+     "cellar_door"
+    ]
+   },
+   {
+    "id": "sitting_room",
+    "label": "Sitting Room",
+    "x": 5.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "hallway"
+    ]
+   },
+   {
+    "id": "kitchen",
+    "label": "Kitchen",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "hallway"
+    ]
+   },
+   {
+    "id": "cellar_door",
+    "label": "Cellar Door",
+    "x": 5.0,
+    "y": -5.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "hallway",
+     "wine_cellar"
+    ],
+    "edgeKinds": {
+     "wine_cellar": "stairs"
+    }
+   },
+   {
+    "id": "wine_cellar",
+    "label": "Wine Cellar",
+    "x": 5.0,
+    "y": -5.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "cellar_door",
+     "root_cellar"
+    ],
+    "edgeKinds": {
+     "cellar_door": "stairs"
+    }
+   },
+   {
+    "id": "root_cellar",
+    "label": "Root Cellar",
+    "x": 15.0,
+    "y": -5.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "wine_cellar",
+     "hidden_safe"
+    ],
+    "edgeKinds": {
+     "hidden_safe": "secret"
+    }
+   },
+   {
+    "id": "hidden_safe",
+    "label": "Hidden Safe",
+    "x": 30.0,
+    "y": -5.0,
+    "z": -1,
+    "w": 5.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "root_cellar"
+    ],
+    "edgeKinds": {
+     "root_cellar": "secret"
+    }
+   }
+  ]
+ ]
+}

@@ -1,6 +1,7 @@
 import { shouldUseComicGrid } from '@/game/comicImagePrompt';
 import { promiseViews, questTargetViews } from '@/game/questView';
 import { worldMapLayoutFor } from '@/game/worldMapLayout';
+import { selectMapSkin } from '@/game/mapSkin';
 import { visibleJournalQuests } from '@/game/questPlay';
 import { isExplorableDungeon } from '@/game/placeAuthority';
 import { isAloneArrivalOpening } from '@/game/openingEstablishment';
@@ -38,6 +39,7 @@ const ApiSetupModal = safeLazy(() => import('@/components/ApiSetupModal').then(m
 const NewGameModal = safeLazy(() => import('@/components/NewGameModal').then(m => ({ default: m.NewGameModal })));
 const QuestLogModal = safeLazy(() => import('@/components/QuestLogModal').then(m => ({ default: m.QuestLogModal })));
 const WorldMapModal = safeLazy(() => import('@/components/WorldMapModal').then(m => ({ default: m.WorldMapModal })));
+const TownMapModal = safeLazy(() => import('@/components/TownMapModal').then(m => ({ default: m.TownMapModal })));
 const DungeonMapModal = safeLazy(() => import('@/components/DungeonMapModal').then(m => ({ default: m.DungeonMapModal })));
 const DebugModal = safeLazy(() => import('@/components/DebugModal').then(m => ({ default: m.DebugModal })));
 const GMLibrary = safeLazy(() => import('@/components/GMLibrary').then(m => ({ default: m.GMLibrary })));
@@ -55,6 +57,7 @@ export default function App() {
   const [userInGame, setUserInGame] = useState(false);
   const [showQuestLog, setShowQuestLog] = useState(false);
   const [showWorldMap, setShowWorldMap] = useState(false);
+  const [townMapId, setTownMapId] = useState<string | null>(null);
   const [showMapModal, setShowMapModal] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
   const [showGMLibrary, setShowGMLibrary] = useState(false);
@@ -623,7 +626,26 @@ export default function App() {
 
       {/* WM-b: world map (atlas) */}
       <Suspense fallback={null}>
-        <WorldMapModal isOpen={showWorldMap} onClose={() => setShowWorldMap(false)} layout={state && showWorldMap ? worldMapLayoutFor(state) : null} title={state?.worldAtlas?.outlineName} />
+        <WorldMapModal
+          isOpen={showWorldMap}
+          onClose={() => setShowWorldMap(false)}
+          layout={state && showWorldMap ? worldMapLayoutFor(state) : null}
+          title={state?.worldAtlas?.outlineName}
+          skin={selectMapSkin({ bibleId: state?.campaignBibleId, outlineId: state?.worldAtlas?.outlineId, engineMode: state?.engineMode })}
+          onOpenTown={(id) => {
+            game.ensureTownLayout(id);
+            setTownMapId(id);
+          }}
+        />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <TownMapModal
+          isOpen={!!townMapId}
+          onClose={() => setTownMapId(null)}
+          town={townMapId && state ? state.townLayouts?.[townMapId] ?? null : null}
+          skin={selectMapSkin({ bibleId: state?.campaignBibleId, outlineId: state?.worldAtlas?.outlineId, engineMode: state?.engineMode })}
+        />
       </Suspense>
 
       {/* Dungeon Fog of War Map Modal */}

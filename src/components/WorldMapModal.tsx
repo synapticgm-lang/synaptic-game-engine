@@ -1,36 +1,24 @@
 import React, { useRef, useState } from 'react';
 import type { WorldMapLayout } from '@/game/worldMapLayout';
-
-/** WM-b: biome tint for a settlement glyph (our own palette; no outside art). */
-const BIOME_TINT: Record<string, string> = {
-  forest: '#4ade80', farm: '#facc15', coast: '#38bdf8', shore: '#38bdf8', desert: '#fb923c', mountain: '#a8a29e',
-  swamp: '#84cc16', tundra: '#e0f2fe', city: '#e2e8f0', ruin: '#c084fc', plains: '#bef264', hills: '#d6d3d1',
-};
-const tint = (biome: string) => BIOME_TINT[biome?.toLowerCase()] ?? '#cbd5e1';
-
-/** Glyph shape by settlement kind: a city is a square, a town a diamond, the rest a circle. */
-function Glyph({ kind, x, y, fill, faded }: { kind: string; x: number; y: number; fill: string; faded: boolean }) {
-  const op = faded ? 0.45 : 1;
-  if (kind === 'city' || kind === 'fort' || kind === 'district') return <rect x={x - 9} y={y - 9} width={18} height={18} rx={3} fill={fill} opacity={op} stroke="#0f172a" strokeWidth={2} />;
-  if (kind === 'town') return <polygon points={`${x},${y - 11} ${x + 11},${y} ${x},${y + 11} ${x - 11},${y}`} fill={fill} opacity={op} stroke="#0f172a" strokeWidth={2} />;
-  return <circle cx={x} cy={y} r={8} fill={fill} opacity={op} stroke="#0f172a" strokeWidth={2} />;
-}
+import type { MapSkinId } from '@/game/mapSkin';
+import { WorldMapCanvas } from './maps/WorldMapCanvas';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   layout: WorldMapLayout | null;
   title?: string;
+  skin?: MapSkinId;
+  onOpenTown?: (settlementId: string) => void;
 }
 
-/** World map: our own SVG. Pan with a drag, zoom with the wheel or two fingers; full-screen sheet on phones. Read-only (no fast travel in v1). */
-export const WorldMapModal: React.FC<Props> = ({ isOpen, onClose, layout, title }) => {
+/** World map: genre-skinned SVG. Pan with a drag, zoom with the wheel or two fingers. */
+export const WorldMapModal: React.FC<Props> = ({ isOpen, onClose, layout, title, skin = 'fantasy', onOpenTown }) => {
   const [view, setView] = useState({ x: 0, y: 0, k: 1 });
   const [picked, setPicked] = useState<string | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<number | null>(null);
   if (!isOpen) return null;
-  const regionName = (id: string) => layout?.regions.find((r) => r.id === id);
   const zoom = (f: number) => setView((v) => ({ ...v, k: Math.min(4, Math.max(0.5, v.k * f)) }));
   const onDown = (e: React.PointerEvent) => {
     (e.target as Element).setPointerCapture?.(e.pointerId);
@@ -68,45 +56,25 @@ export const WorldMapModal: React.FC<Props> = ({ isOpen, onClose, layout, title 
         {!layout ? (
           <p className="p-6 text-sm text-slate-400">This story has no world map.</p>
         ) : (
-          <svg
-            className="flex-1 touch-none select-none bg-slate-950"
-            viewBox={`0 0 ${layout.width} ${layout.height}`}
+          <div
+            className="flex min-h-0 flex-1"
             onPointerDown={onDown}
             onPointerMove={onMove}
             onPointerUp={onUp}
             onPointerCancel={onUp}
             onWheel={(e) => zoom(e.deltaY < 0 ? 1.1 : 0.9)}
-            role="img"
-            aria-label="World map"
           >
-            <g transform={`translate(${layout.width / 2} ${layout.height / 2}) scale(${view.k}) translate(${-layout.width / 2 + view.x} ${-layout.height / 2 + view.y})`}>
-              {layout.roads.map((r) => {
-                const a = regionName(r.from)!;
-                const b = regionName(r.to)!;
-                return <line key={`${r.from}-${r.to}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#64748b" strokeWidth={3} strokeDasharray={r.known ? undefined : '10 8'} />;
-              })}
-              {layout.regions.filter((r) => r.revealed).map((r) => (
-                <g key={r.id} onClick={() => setPicked(r.id)}>
-                  <circle cx={r.x} cy={r.y} r={95} fill={r.current ? '#1e293b' : '#0f172a'} stroke={r.current ? '#38bdf8' : '#334155'} strokeWidth={2} opacity={0.8} />
-                  <text x={r.x} y={r.y - 100} textAnchor="middle" fill="#cbd5e1" fontSize={22}>{r.name}</text>
-                </g>
-              ))}
-              {layout.settlements.map((s) => (
-                <g key={s.id} onClick={() => setPicked(s.id)} data-fog={s.fog}>
-                  {/* 44px tap target */}
-                  <circle cx={s.x} cy={s.y} r={22} fill="transparent" />
-                  <Glyph kind={s.kind} x={s.x} y={s.y} fill={s.fog === 'visited' ? tint(s.biome) : '#64748b'} faded={s.fog !== 'visited'} />
-                  <text x={s.x} y={s.y + 26} textAnchor="middle" fill={s.fog === 'visited' ? '#e2e8f0' : '#94a3b8'} fontSize={16}>{s.name}</text>
-                </g>
-              ))}
-              {layout.marker && (
-                <g data-testid="world-map-marker">
-                  <circle cx={layout.marker.x} cy={layout.marker.y} r={13} fill="none" stroke="#f43f5e" strokeWidth={4} />
-                  <circle cx={layout.marker.x} cy={layout.marker.y} r={5} fill="#f43f5e" />
-                </g>
-              )}
-            </g>
-          </svg>
+            <WorldMapCanvas
+              layout={layout}
+              skin={skin}
+              view={view}
+              picked={picked}
+              onPick={(id) => {
+                setPicked(id);
+                if (layout.settlements.some((s) => s.id === id)) onOpenTown?.(id);
+              }}
+            />
+          </div>
         )}
         {pickedNode && (
           <div className="border-t border-slate-800 bg-black/30 px-4 py-2 text-sm text-slate-200">{pickedNode.name}</div>

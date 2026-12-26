@@ -28,7 +28,7 @@ import type { InteriorEdgeKind } from '../game/mapEngine';
 import { isGenericMapPlace } from '../game/questPlay';
 import { isInteriorMap, isInteriorPlace, isStreetMap, mapScaleLabel } from '../game/placeAuthority';
 import type { Location3D } from '../game/types';
-import { exteriorDoor, exteriorWalls, planRoomOf, windowMarks } from '../game/floorPlan';
+import { exteriorDoor, exteriorWalls, isShipPlan, planRoomOf, shipHullOutline, windowMarks } from '../game/floorPlan';
 
 interface DungeonMapModalProps {
   isOpen: boolean;
@@ -697,6 +697,14 @@ function InteriorFloorPlan({
         </defs>
         <rect width={width} height={height} fill="#0e1012" opacity="1" />
         <rect width={width} height={height} fill="url(#sgm-stone-hatch)" opacity="0.2" />
+        {building && isShipPlan(dungeon.dungeonName) && (
+          <polygon
+            points={shipHullOutline(floorRooms).map((pt) => `${pad + pt.x * unit},${pad + pt.y * unit}`).join(' ')}
+            fill="none"
+            stroke="#c4b08a"
+            strokeWidth={3}
+          />
+        )}
         {!building && connectionMarks}
         {nodes.map((node) => {
           const box = roomBox(node);
@@ -747,7 +755,7 @@ function InteriorFloorPlan({
                   width={Math.max(0, box.w - 4)}
                   height={Math.max(0, box.h - 4)}
                   rx={Math.max(0, cornerR - 2)}
-                  fill="rgba(8, 10, 12, 0.92)"
+                  fill="rgba(42, 36, 28, 0.38)"
                   pointerEvents="none"
                 />
               )}

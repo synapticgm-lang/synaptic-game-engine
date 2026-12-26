@@ -21,6 +21,7 @@ import { markTownsfolkSeeded } from './placeRegistry';
 import { hubsForBibleId, matchHub, withSourcePlaceKinds } from './outdoorHubs';
 import { withStatePlaceGround } from './placeGround';
 import { foldLegacyDiscoveredLocations, markPlaceKnown } from './places';
+import { seedWorldAtlas } from './worldAtlas';
 
 export type SaveRepairSeverity = 'cosmetic' | 'semantic';
 
@@ -293,6 +294,18 @@ export function applySaveRepair(state: GameState): SaveRepairResult {
       dirty: true,
       notes: [...result.notes, 'townsfolkPlaces moved onto place records'],
     };
+  }
+  if (!result.state.worldAtlas && result.state.engineMode !== 'pyoa') {
+    const bible = resolveActiveCampaignBible(result.state);
+    const seeded = seedWorldAtlas(result.state, bible ?? null);
+    if (seeded.worldAtlas) {
+      result = {
+        ...result,
+        state: seeded,
+        dirty: true,
+        notes: [...result.notes, 'world atlas seeded from pinned outline'],
+      };
+    }
   }
   const errors = applyErrorRepairs(result.state);
   if (errors.dirty) {

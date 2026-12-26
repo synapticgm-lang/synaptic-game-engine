@@ -368,7 +368,8 @@ function seedExitRows(state: GameState, raw: string, from?: string): PlaceExitRo
   const back = tidy(from);
   if (notHere(back)) pushExit(out, seen, state, back);
   // Atlas towns (Port Crescent) travel to their own region, not the bible hub list.
-  const atlas = atlasNeighborLabels(state, raw);
+  // Bible hubs keep the hub travel graph even when the pin also lists them on the atlas.
+  const atlas = hub ? [] : atlasNeighborLabels(state, raw);
   if (atlas.length) {
     for (let i = 0; i < atlas.length; i++) {
       const n = atlas[i] ?? '';

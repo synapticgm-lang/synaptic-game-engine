@@ -33,8 +33,22 @@ export interface WorldMapLayout {
   marker: { x: number; y: number } | null;
 }
 
-/** Region centres: rings by hops from the starting region, order inside a ring by id, turned by the outline's seed. */
+const GRID_PAD = 90;
+function authoredPositions(atlas: WorldAtlasState): Map<string, { x: number; y: number }> | null {
+  if (!atlas.regions.every((r) => typeof r.x === 'number' && typeof r.y === 'number')) return null;
+  const out = new Map<string, { x: number; y: number }>();
+  for (const r of atlas.regions) {
+    const x = GRID_PAD + ((r.x ?? 5) / 10) * (WORLD_MAP_SIZE.width - GRID_PAD * 2);
+    const y = GRID_PAD + ((r.y ?? 5) / 10) * (WORLD_MAP_SIZE.height - GRID_PAD * 2);
+    out.set(r.id, { x: Math.round(x), y: Math.round(y) });
+  }
+  return out;
+}
+
+/** Region centres: authored 0–10 layout when present; otherwise rings by hops from the starting region. */
 function regionPositions(atlas: WorldAtlasState, startId: string): Map<string, { x: number; y: number }> {
+  const authored = authoredPositions(atlas);
+  if (authored) return authored;
   const byId = new Map(atlas.regions.map((r) => [r.id, r]));
   const depth = new Map<string, number>();
   const queue = [byId.has(startId) ? startId : [...byId.keys()].sort()[0]!];

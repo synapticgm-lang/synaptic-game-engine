@@ -2,6 +2,7 @@ import type { CampaignArchetype } from './archetypes';
 import type { AccessibilitySettings } from './accessibility';
 import type { ActiveDungeonState } from './mapEngine';
 import type { ComicTextAnchor } from '../types/comicScript';
+import type { TownLayout } from './townLayoutGenerator';
 
 /** XP-D1 OPEN5 — creature kind on a wilds stock slot (same unions as creatureTables). */
 export type WildsCreatureKind = 'beast' | 'humanoid' | 'undead' | 'monster';
@@ -1413,6 +1414,10 @@ export interface GameState {
    * null = closed story (typical PYOA) — no continent atlas.
    */
   worldAtlas?: WorldAtlasState | null;
+  /** Lazy-built town layouts, keyed by settlement id. Absent on old saves. */
+  townLayouts?: Record<string, TownLayout>;
+  /** Player- or story-added world landmarks. Absent on old saves. */
+  worldLandmarks?: WorldLandmarkRecord[];
   /** Capped live legends. Speech never appends to this list. */
   legends?: LegendRecord[];
   /** Rumours that left the live list. Their places stay in the world. */
@@ -1586,6 +1591,8 @@ export interface WorldAtlasRegionState {
   connections: string[];
   tags?: string[];
   revealed: boolean;
+  x?: number;
+  y?: number;
 }
 export type JourneyTerrain = 'forest' | 'marsh' | 'mountain' | 'coast' | 'streets' | 'road';
 /** 29u — a trip across the map that takes more than one step. */
@@ -1732,6 +1739,8 @@ export interface WorldAtlasSettlement {
   aliases?: string[];
   allowsDungeon?: boolean;
   questTags?: string[];
+  hubId?: string;
+  placeKind?: PlaceKind;
 }
 export type LegendAccuracy = 'truth' | 'half' | 'false';
 export type LegendStatus = 'rumour' | 'lead' | 'found' | 'resolved' | 'debunked';
@@ -1771,6 +1780,17 @@ export interface WorldAtlasState {
   regions: WorldAtlasRegionState[];
   /** Fixed towns/cities/shores — AI must not invent new ones. */
   settlements?: WorldAtlasSettlement[];
+  transform?: string;
+}
+
+export interface WorldLandmarkRecord {
+  id: string;
+  name: string;
+  regionId: string;
+  biome?: string;
+  blurb?: string;
+  x?: number;
+  y?: number;
 }
 export interface SaveSlotInfo {
   saveId: string;

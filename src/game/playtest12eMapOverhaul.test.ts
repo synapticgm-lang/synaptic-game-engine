@@ -32,7 +32,7 @@ describe('playtest12e — map contrast chrome', () => {
     expect(modalSrc).toContain("strokeDasharray={isSecret ? '4 4' : undefined}");
     expect(modalSrc).toContain('{!isVisited && !isSecret && (');
     expect(modalSrc).toContain('x={box.x + 2}');
-    expect(modalSrc).toContain('fill="rgba(8, 10, 12, 0.92)"');
+    expect(modalSrc).toContain('fill="rgba(42, 36, 28, 0.38)"');
     expect(modalSrc).toContain('text-[18px] text-stone-400 font-bold tracking-wider');
     expect(modalSrc).toContain('fill="#0e1012"');
     expect(modalSrc).toContain('resolveInteriorEdgeKind');
