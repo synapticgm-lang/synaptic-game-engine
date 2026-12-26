@@ -7,7 +7,7 @@
  * Purchased packs: never expire. Balances only go down when spent.
  * Spend order: burn today's sub (+ ad) allowance first, then pack balance.
  *
- * Local until server TurnLedger ships.
+ * Daily spend stays local until a live migrate. Pack balances sync from the server.
  */
 
 import {
@@ -152,6 +152,21 @@ export function loadCapacityLedger(): CapacityLedger {
 
 export function saveCapacityLedger(ledger: CapacityLedger): void {
   localStorage.setItem(LEDGER_KEY, JSON.stringify(ledger));
+}
+
+/** Server pack balances are the source of truth once a pack_balances row exists. */
+export function applyServerPackBalances(
+  server: { text: number; illustrated: number; memorable?: number },
+  ledger = loadCapacityLedger()
+): CapacityLedger {
+  const next: CapacityLedger = {
+    ...ledger,
+    textPackBalance: Math.max(0, server.text),
+    illustratedPackBalance: Math.max(0, server.illustrated),
+    memorablePackBalance: Math.max(0, server.memorable ?? ledger.memorablePackBalance ?? 0),
+  };
+  saveCapacityLedger(next);
+  return next;
 }
 
 /**

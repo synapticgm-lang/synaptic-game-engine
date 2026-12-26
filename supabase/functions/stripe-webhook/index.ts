@@ -130,6 +130,18 @@ async function grantSku(
   const grant = packMap[sku];
   if (!grant) return;
 
+  const paymentId = session.id || session.payment_intent || sku;
+  const { error: rpcError } = await admin.rpc('credit_pack_capacity', {
+    p_user_id: userId,
+    p_text: grant.text ?? 0,
+    p_illustrated: grant.illustrated ?? 0,
+    p_memorable: 0,
+    p_reason: 'purchase',
+    p_source: 'stripe',
+    p_idempotency_key: `stripe:${String(paymentId)}`,
+  });
+  if (!rpcError) return;
+
   const { data: row } = await admin
     .from('pack_balances')
     .select('text_balance, illustrated_balance')

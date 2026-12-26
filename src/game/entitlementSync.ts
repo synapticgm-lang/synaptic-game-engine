@@ -8,7 +8,12 @@ import {
   setActiveSubscriptionTier,
   type SubscriptionTierId,
 } from '@/game/subscriptionTiers';
-import { applyStaffDailyReset, loadCapacityLedger, saveCapacityLedger } from '@/game/capacityLedger';
+import {
+  applyServerPackBalances,
+  applyStaffDailyReset,
+  loadCapacityLedger,
+  saveCapacityLedger,
+} from '@/game/capacityLedger';
 import { loadSettings, saveSettings } from '@/game/db';
 import { unlockCosmetic } from '@/game/cosmeticEntitlements';
 import { isTesterCohort, parsePlayAccess, setServerPlayAccess } from '@/game/testLab';
@@ -59,8 +64,7 @@ function emitSettings(settings: ReturnType<typeof loadSettings>): void {
 
 /**
  * Pull server entitlements for the signed-in user and apply locally.
- * Pack balances: take max(local, server) so mid-session spends are not wiped before
- * server-side spend ships.
+ * Pack balances: the server row is the source of truth (Brief 27).
  */
 export async function syncEntitlementsFromServer(): Promise<EntitlementSyncResult> {
   if (!isSupabaseConfigured || !supabase) {
@@ -98,7 +102,7 @@ export async function syncEntitlementsFromServer(): Promise<EntitlementSyncResul
       .maybeSingle(),
     supabase
       .from('pack_balances')
-      .select('text_balance, illustrated_balance, capacity_reset_at')
+      .select('text_balance, illustrated_balance, memorable_balance, capacity_reset_at')
       .eq('user_id', userId)
       .maybeSingle(),
     supabase
@@ -117,12 +121,19 @@ export async function syncEntitlementsFromServer(): Promise<EntitlementSyncResul
   }
 
   let packRes = packResRaw;
-  if (packRes.error && /capacity_reset_at|column/i.test(packRes.error.message)) {
+  if (packRes.error && /capacity_reset_at|memorable_balance|column/i.test(packRes.error.message)) {
     packRes = await supabase
       .from('pack_balances')
-      .select('text_balance, illustrated_balance')
+      .select('text_balance, illustrated_balance, capacity_reset_at')
       .eq('user_id', userId)
       .maybeSingle();
+    if (packRes.error && /capacity_reset_at|column/i.test(packRes.error.message)) {
+      packRes = await supabase
+        .from('pack_balances')
+        .select('text_balance, illustrated_balance')
+        .eq('user_id', userId)
+        .maybeSingle();
+    }
   }
 
   if (subRes.error && !subRes.data) {
@@ -170,14 +181,20 @@ export async function syncEntitlementsFromServer(): Promise<EntitlementSyncResul
   if (!packRes.error && packRes.data) {
     const serverText = Math.max(0, Number(packRes.data.text_balance ?? 0));
     const serverIllus = Math.max(0, Number(packRes.data.illustrated_balance ?? 0));
-    const ledger = loadCapacityLedger();
-    const next = {
-      ...ledger,
-      tier: planId,
-      textPackBalance: Math.max(ledger.textPackBalance, serverText),
-      illustratedPackBalance: Math.max(ledger.illustratedPackBalance, serverIllus),
+    const packRow = packRes.data as {
+      text_balance?: number;
+      illustrated_balance?: number;
+      memorable_balance?: number;
+      capacity_reset_at?: string | null;
     };
-    saveCapacityLedger(next);
+    const ledger = loadCapacityLedger();
+    saveCapacityLedger({ ...ledger, tier: planId });
+    const next = applyServerPackBalances({
+      text: serverText,
+      illustrated: serverIllus,
+      memorable:
+        typeof packRow.memorable_balance === 'number' ? Math.max(0, packRow.memorable_balance) : undefined,
+    });
     const resetAt = (packRes.data as { capacity_reset_at?: string | null }).capacity_reset_at;
     const afterReset = resetAt ? applyStaffDailyReset(String(resetAt), next) : next;
     textPackBalance = afterReset.textPackBalance;
