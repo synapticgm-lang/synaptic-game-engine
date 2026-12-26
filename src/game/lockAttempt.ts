@@ -219,8 +219,9 @@ export function resolveLockAttempt(
   }
 
   if (lock.alarm && spotAct) {
-    const intent: PlayerIntent = { kind: 'observe', label: 'Spot alarm', targets: ['alarm'] };
-    const check = runPlayerCheck(state, intent, action, rolls.spotD20);
+    // Brief 20: observe never rolls. Spotting an alarm is a contested notice check.
+    const intent: PlayerIntent = { kind: 'search', label: 'Spot alarm', targets: ['alarm'] };
+    const check = runPlayerCheck(state, intent, intent.label, rolls.spotD20);
     const ok = check.totalScore >= lock.alarm.spotDc;
     receipts.push(ok ? `Lock: you spot an alarm on the ${label}.` : `Lock: you find no alarm on the ${label}.`);
     if (check.record) receipts.push(formatResultLine(check.record), outcomeFactFromRecord(check.record));
