@@ -38,6 +38,22 @@ export function underwayHereLabel(state: Pick<GameState, 'journey'>): string {
   return `the ${ground}`;
 }
 
+/** Player-facing place words. The underway sentinel is never a named location. */
+export function prosePlaceName(state: GameState): string {
+  const facing = playerFacingLocation(state);
+  if (!facing || facing.toLowerCase() === UNDERWAY_HERE.toLowerCase()) {
+    const trip = underwayHereLabel(state);
+    if (trip) return trip;
+    const from = (state.journey?.origin ?? state.journey?.from ?? '').trim();
+    const to = (state.journey?.to ?? '').trim();
+    if (from && to && from.toLowerCase() !== to.toLowerCase() && from.toLowerCase() !== UNDERWAY_HERE.toLowerCase() && to.toLowerCase() !== UNDERWAY_HERE.toLowerCase()) {
+      return 'the road';
+    }
+    return 'the road';
+  }
+  return facing;
+}
+
 export function playerFacingLocation(state: GameState): string {
   const trip = underwayHereLabel(state);
   if (trip) return trip;
@@ -64,6 +80,7 @@ export function playerFacingLocation(state: GameState): string {
   if (loreHit && loreHit.type !== 'location' && loreHit.revealed !== true && (loreHit.lastSeenTurn ?? 0) <= 0) {
     return 'your surroundings';
   }
+  if (name.toLowerCase() === UNDERWAY_HERE.toLowerCase()) return 'the road';
   return name;
 }
 

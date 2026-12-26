@@ -135,9 +135,11 @@ export function forcedAttemptSentence(fight: TerminalFight, pov: FightPov = { wh
   if (!fight.forced || !fight.forcedBy) return '';
   const who = capFirst(pov.who);
   const at = fightWhere(where, onRoad);
+  const foe = (fight.foe ?? '').trim();
+  if (!foe) return '';
   return fight.forcedBy === 'parley'
-    ? `${who} tried to talk ${fight.foe} down${at}, but ${fight.foe} would not listen and forced the fight.`
-    : `${who} tried to break away${at}, but ${fight.foe} would not let ${pov.him} go and forced the fight.`;
+    ? `${who} tried to talk ${foe} down${at}, but ${foe} would not listen and forced the fight.`
+    : `${who} tried to break away${at}, but ${foe} would not let ${pov.him} go and forced the fight.`;
 }
 
 /** The foe hits on the PC the engine rolled this turn, as one plain sentence ('' when none). */
@@ -147,7 +149,7 @@ export function foeHitSentence(engineFact: string | undefined, pov: FightPov = {
   const foe = hits[0]![1]!.trim() || 'the foe';
   // "with a scimitar as you break away" → "with a scimitar".
   const by = hits[0]![2]!.match(/^\s+with\s+[^,]+?(?=\s+as\s+you\b|$)/)?.[0] ?? '';
-  return hits.length > 1 ? `${capFirst(foe)} hit ${pov.him} ${hits.length} times.` : `${capFirst(foe)} hit ${pov.him}${by}.`;
+  return hits.length > 1 ? `${capFirst(foe)} hit ${pov.him} again.` : `${capFirst(foe)} hit ${pov.him}${by}.`;
 }
 
 /** The settled fight as a plain past-tense beat, painted only when the writer returned nothing usable. */

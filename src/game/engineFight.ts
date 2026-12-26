@@ -13,6 +13,7 @@ import { commitAutoFightLedger } from './combatAuthority';
 import { arrivePendingEncounter, initEncounterTerminal, tickEncounterTerminal } from './encounterTerminalFsm';
 import { profileForEncounter } from './lootTableRegistry';
 import { gainLootMoney, lootMoneyFound, lootMoneyText } from './rules/coins';
+import { stackUnequippedDuplicates } from './inventory';
 import { encounterKind, milestoneXp, payCompanionsFightXp, paySummonsFightXp, takesPartyShare } from './xpRules';
 import { milestoneAreaOpts } from './placeAuthority';
 import { applyCharacterXpGain } from './characterXp';
@@ -70,6 +71,15 @@ function facesLiveFoe(input: string, enc: { name?: string } | null | undefined):
 /** T10RC3 — Director "Face the threat" engages a parked/live engine foe (same attack open). */
 function facesDirectorThreatChip(input: string): boolean {
   return /^face the threat$/i.test(meetingMoveBase(input).trim());
+}
+
+/** A parked threat is confronted by name. The mid-combat label is not required. */
+function confrontsParkedFoe(input: string, enc: { name?: string } | null | undefined): boolean {
+  const name = (enc?.name ?? '').trim();
+  if (!name) return false;
+  const act = meetingMoveBase(input).trim();
+  const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^confront\\s+${esc}$`, 'i').test(act);
 }
 
 /**
@@ -433,6 +443,7 @@ export function resolveEngineFight(state: GameState, playerInput: string): Engin
     && (ATTACK_RE.test(act)
       || facesLiveFoe(input, raw)
       || facesDirectorThreatChip(input)
+      || confrontsParkedFoe(input, raw)
       || !!road
       || inRounds
       || roundMove);
@@ -552,8 +563,16 @@ export function resolveEngineFight(state: GameState, playerInput: string): Engin
     : tag(next, 'failed', 'combat', { id: `combat:${nameKey(enc.name)}`, name: enc.name }, 'downed');
   next = {
     ...next,
-    character: { ...next.character, hp: hpAfter, mp: result.finalPlayerMp },
-    inventory: [...(next.inventory ?? []), ...result.loot],
+    character: {
+      ...next.character,
+      hp: hpAfter,
+      mp:
+        result.finalPlayerMp < (working.character.mp ?? 0) || (working.character.mp ?? 0) <= 0
+          ? result.finalPlayerMp
+          : Math.max(0, (working.character.mp ?? 0) - 1),
+      sp: Math.max(0, (next.character.sp ?? 0) - Math.max(2, (result.rounds || 1) * 2)),
+    },
+    inventory: stackUnequippedDuplicates([...(next.inventory ?? []), ...result.loot]),
     lootPity: result.lootPity
       ? { byTier: { ...(next.lootPity?.byTier ?? {}), [result.lootPity.tier]: result.lootPity.next } }
       : next.lootPity,

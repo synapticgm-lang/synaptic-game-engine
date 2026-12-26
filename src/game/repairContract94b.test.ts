@@ -183,7 +183,7 @@ describe('brief 94b fault B — a repair never lands inside quoted speech (D-94b
     const met = {
       ...state,
       companions,
-      journey: { ...j, encounter: { kind: 'camp', level: roadEncounterLevel(state, j.areaTier ?? 1), stretch: j.legsDone, dangerous: false, count: 5, name: 'Sorrel Dale' } },
+      journey: { ...j, encounter: { kind: 'camp', level: roadEncounterLevel(state, j.areaTier ?? 1), stretch: j.legsDone, dangerous: false, count: 5, name: 'Sorrel Dale', want: 'to trade' } },
       offeredPad: { turn: state.turn ?? 0, choices: chips.map((c) => c.label), chips },
     } as unknown as GameState;
     writerQueue.text = T15_BODY;

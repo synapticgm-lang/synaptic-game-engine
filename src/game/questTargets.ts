@@ -21,6 +21,9 @@ import { parsePlayerIntent, WAIT_INTENT_LABEL, type IntentKind } from './intentP
 import { generatedStepAction } from './questGenerator';
 import { questBlueprint } from '../data/quests/questLibrary';
 import { QUEST_STRATEGIES } from './writerContract';
+import { deedActionSatisfied, questStepNeedsDeed } from './questDeed';
+
+export { questStepNeedsDeed };
 
 /**
  * The action a step is taken by, when the step has one recorded.
@@ -49,6 +52,20 @@ const words = (s: string) => ` ${chipKey(s).replace(/[^a-z0-9' ]+/g, ' ')} `;
 
 /** Intent classes that find or inspect a placed thing (search / look / examine / investigate). */
 const FIND_KINDS: ReadonlySet<IntentKind> = new Set(['search', 'observe']);
+
+function deedActionMatches(description: string, action: string): boolean {
+  const text = `${description} ${action}`.toLowerCase();
+  if (/\b(?:defeat|kill|slay|warden|boss)\b/i.test(description)) {
+    return /\b(?:attack|fight|defeat|strike|kill|slay)\b/i.test(action);
+  }
+  if (/\b(?:exit|register)\b/i.test(description)) {
+    return /\b(?:exit|leave|register|travel|go to|walk to)\b/i.test(action);
+  }
+  if (/\b(?:switch|swap|goblet|distract)\b/i.test(description)) {
+    return /\b(?:switch|swap|distract|goblet)\b/i.test(action);
+  }
+  return /\b(?:defeat|exit|switch|swap)\b/i.test(text);
+}
 /** Intent classes that meet a person. */
 const MEET_KINDS: ReadonlySet<IntentKind> = new Set(['talk']);
 
@@ -153,7 +170,26 @@ export function actionMatchesObjective(step: QuestObjective, action: string): bo
   // Item / find: naming the object, or a find/inspect class action at the spot (spot is the caller's gate).
   // Talk/ask never completes a find step by itself (person routes use applyQuestRouteOutcome).
   if (MEET_KINDS.has(intent.kind)) return false;
+  const genericSearch = /^search(?: the area)?$/i.test((action ?? '').trim());
+  if (genericSearch) return false;
+  if (questStepNeedsDeed(step.description)) return deedActionSatisfied(step.description, action);
+  if (/^(?:look inward|read the system(?: trail)?)$/i.test((action ?? '').trim())) return false;
   return named || (FIND_KINDS.has(intent.kind) && intent.label !== WAIT_INTENT_LABEL);
+}
+
+function defeatStageOpen(description: string): boolean {
+  return /\b(?:defeat|kill|slay|warden|boss)\b/i.test(description ?? '');
+}
+
+/** A Defeat stage ticks only when the engine recorded that foe's live-combat victory. A miss with no enemy does not. */
+function defeatRecorded(state: GameState, step: QuestObjective): boolean {
+  const kill = state.sceneFacts?.lastKill;
+  if (!kill?.name || kill.outcome !== 'victory') return false;
+  const named = `${step.description ?? ''} ${step.target?.name ?? ''} ${step.object ?? ''}`.toLowerCase();
+  const foe = kill.name.trim().toLowerCase();
+  if (!foe) return false;
+  if (named.includes(foe)) return true;
+  return foe.split(/\s+/).some((word) => word.length >= 4 && named.includes(word));
 }
 
 /** The engine's find / meet this turn: every active quest's open step whose target the player takes at its spot. */
@@ -165,6 +201,10 @@ export function findQuestTargets(
   const receipts: string[] = [];
   const facts: string[] = [];
   if (!action) return { state, receipts, facts };
+  // A failed check cannot advance a quest stage.
+  if (state.lastCheckResult?.outcome === 'failure' || state.lastCheckResult?.outcome === 'fail') {
+    return { state, receipts, facts };
+  }
   const quests = (state.quests ?? []).map((q) => {
     if (q.status !== 'active') return q;
     let hit = false;
@@ -174,6 +214,7 @@ export function findQuestTargets(
     const talk = isTalkAction(action);
     const objectives = steps.map((o, idx) => {
       if (o.completed || targetSpot(state, o) !== true || !actionMatchesObjective(o, action)) return o;
+      if (defeatStageOpen(o.description) && !defeatRecorded(state, o)) return o;
       if (stepActionOf(q, o, idx) !== null && idx !== current && !o.optional) return o;
       if (talk && o.target?.kind === 'person' && stepActionOf(q, o, idx) === 'other') return o;
       hit = true;

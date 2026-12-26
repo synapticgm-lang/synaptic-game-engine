@@ -1,13 +1,33 @@
 import type { GameState, NpcMemory } from './types';
-import { isEmptyRoomPersonSlot } from './chromeAuthority';
+import { isBlockedPersonChipName, isEmptyRoomPersonSlot } from './chromeAuthority';
 import { isCommonRoleNpc } from './entityRegistry';
 import { isOutOfTalkingRange } from './hereSpot';
 import { UNDERWAY_HERE, underwayHereLabel } from './locationName';
 import { resolvePlace } from './places';
 import { companionTravelConsent } from './companionAgency';
 import { withMemoryPresentFlag } from './presentAuthority';
-const SHEET_BOOKKEEPING = /^(?:Bible roster|Introduced in play|Seen in play|Knows the player as|Authored line|Speech:)/i;
+const SHEET_BOOKKEEPING = /^(?:Bible roster|Introduced in play|Seen in play|Treated kindly|Talked\s*\/\s*asked|Knows the player as|Authored line|Speech:|Flavour seed)/i;
 const VOICE_NOTE = /^Speech:/i;
+const GENERATOR_TAG = /\b(?:Flavour seed\s*\([^)]*\)\s*:|Bible roster\s*:|\(\s*Datasworn\s*\)|\bDatasworn\s*:)/i;
+/** Strip generator / source tags so a trait can be spoken as in-world prose. */
+export function stripGeneratorTags(fact: string): string {
+  return (fact ?? '')
+    .replace(/\bFlavour seed\s*\([^)]*\)\s*:\s*/gi, '')
+    .replace(/\bBible roster\s*:\s*/gi, '')
+    .replace(/\(\s*Datasworn\s*\)/gi, '')
+    .replace(/\bDatasworn\s*:\s*/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+/** Internal telemetry is never a player-facing memory line. */
+export function isInternalMemoryNote(fact: string): boolean {
+  const text = fact ?? '';
+  return SHEET_BOOKKEEPING.test(text)
+    || GENERATOR_TAG.test(text)
+    || /Introduced in play|Seen in play|Treated kindly|Talked\s*\/\s*asked|Bible roster:|Flavour seed|\bDatasworn\b|\bT\d+\b/i.test(text)
+    || /^(?:manner:\s*)?addressed\.?$/i.test(text.trim())
+    || /^manner:/i.test(text.trim());
+}
 export function sheetMemoryLine(m: NpcMemory, pcName?: string | null): string {
   if (!isMetNpc(m)) return '';
   const pc = (m.knownPlayerName || pcName || '').trim() || 'the player';
@@ -18,7 +38,7 @@ export function sheetMemoryLine(m: NpcMemory, pcName?: string | null): string {
   if (times > 0) bits.push(`has met ${pc} before (${times === 1 ? 'once' : `${times} times`})`);
   if (m.knownPlayerName) bits.push(`knows them as ${m.knownPlayerName}`);
   if (m.disposition && m.disposition !== 'unknown') bits.push(`disposition ${m.disposition}`);
-  const history = m.facts.filter((f) => !SHEET_BOOKKEEPING.test(f)).slice(-2);
+  const history = m.facts.filter((f) => !SHEET_BOOKKEEPING.test(f) && !isInternalMemoryNote(f)).slice(-2);
   if (history.length) bits.push(`remembers: ${history.join('; ')}`);
   const head = bits.length ? `${m.npcName} ${bits.join(', ')}.` : `${m.npcName}.`;
   return `${head} They greet ${pc} as someone they know: no introducing themselves again, no asking the name again.`;
@@ -32,7 +52,7 @@ export function formatNpcMemoriesForPrompt(
   if (!list.length) return '(none)';
   return list
     .map((m) => {
-      const notes = m.facts.filter((f) => !VOICE_NOTE.test(f)).slice(-3);
+      const notes = m.facts.filter((f) => !VOICE_NOTE.test(f) && !isInternalMemoryNote(f)).slice(-3);
       const line = `${m.npcName} [${m.disposition}] — ${(notes.join('; ') || 'no notes')}${
         m.relationshipSummary ? ` | ${m.relationshipSummary}` : ''
       }`;
@@ -150,6 +170,15 @@ export function presentNpcRecords(state: GameState): NpcMemory[] {
   const seen = new Set<string>();
   const push = (m: NpcMemory) => {
     if (seen.has(m.npcId)) return;
+    if (/\bwitness who knows the lead\b/i.test(m.npcName ?? '')) return;
+    const defeated = [
+      ...(state.defeatedFoes ?? []),
+      state.sceneFacts?.lastKill?.outcome === 'victory' ? state.sceneFacts.lastKill.name : '',
+    ].map((n) => (n ?? '').trim().toLowerCase()).filter(Boolean);
+    const who = (m.npcName ?? '').trim().toLowerCase();
+    if (who && defeated.some((n) => n === who || n.includes(who) || who.includes(n))) return;
+    const pc = (state.character?.name ?? '').trim().toLowerCase();
+    if (pc && who === pc) return;
     seen.add(m.npcId);
     out.push(m);
   };
@@ -223,7 +252,8 @@ export function presentNpcRecords(state: GameState): NpcMemory[] {
       push(hit ? { ...hit, location: state.currentLocation } : { npcId: id, npcName: name, disposition: 'neutral', facts: [], lastSeenTurn: state.turn ?? 0, location: state.currentLocation });
     }
   }
-  return out.filter((m) => !m.shouldExit && !isOutOfTalkingRange(state, m.npcName));
+  const pc = (state.character?.name ?? '').trim().toLowerCase();
+  return out.filter((m) => !m.shouldExit && !isOutOfTalkingRange(state, m.npcName) && !isBlockedPersonChipName(m.npcName) && (!pc || (m.npcName ?? '').trim().toLowerCase() !== pc));
 }
 export function npcNamesAt(state: GameState, place: string): string[] {
   const at = (place ?? '').trim();

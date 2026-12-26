@@ -37,7 +37,10 @@ import {
 import { clauseNamesHeirloom, transferHeirloom } from './heirlooms';
 import { engageAddressedInHereSpot } from './hereSpot';
 import { isLedgerReadAction, resolveItemIdFromState } from './completedEventPacket';
+import { isTypedSystemRead, sealSettledTurn } from './turnPrimaryEvent';
+import { quoteCommerceBasket } from './commerceBasket';
 import { ledgerChangeFact, ledgerReadChanges, ledgerSheetLine } from './litrpgSystemWindow';
+import { statSpendFromInput } from './rules/abilityPoints';
 import { buildClauseWriterFact } from './writerCueLines';
 import { searchFoundOf } from './factSheet';
 import { proseSaysEmpty } from './chipRules';
@@ -68,8 +71,8 @@ function markInsightAttempt(state: GameState, whoRaw: string, success: boolean):
     if (!topics.includes('insight')) topics.push('insight');
     const facts = [...(m.facts ?? [])];
     const line = success
-      ? `Insight read: you caught a tell.`
-      : `Insight read: they gave nothing away.`;
+      ? `${m.npcName} showed a small tell.`
+      : `${m.npcName} gave nothing away.`;
     if (!facts.includes(line)) facts.push(line);
     return { ...m, completedTopics: topics, facts };
   });
@@ -107,6 +110,10 @@ const MECHANICAL_ACTIONS = new Set([
   'flee',
   'rest',
   'observe',
+  'system_read',
+  'stat_spend',
+  'stat_refuse',
+  'craft',
 ]);
 
 /**
@@ -286,6 +293,16 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
   const hostile = hostileParleyContext(state);
   const here = presentNames(state, clause);
 
+  if (step.action === 'move' && /\b(?:push|go|press)\s+deeper\b/i.test(clause)) {
+    return {
+      tried,
+      done: true,
+      reason: 'explored deeper',
+      engineResult: `${(state?.character?.name ?? 'Jax').trim() || 'Jax'} pushed deeper.`,
+      economySlot: slot,
+    };
+  }
+
   if (step.unplacedMove || ((step.action === 'move' || step.action === 'sneak') && !step.destination)) {
     return {
       tried,
@@ -357,6 +374,44 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
     return speechStep(step, here, state);
   }
 
+  if (step.action === 'craft') {
+    const attempt = state.craftAttempt?.source === 'craft' && state.craftAttempt.turn === (state.turn ?? 0)
+      ? state.craftAttempt
+      : undefined;
+    const product = (attempt?.itemName ?? step.target ?? 'the piece').trim() || 'the piece';
+    const succeeded = !!attempt?.succeeded;
+    const fact = succeeded
+      ? `${product} was forged.`
+      : `No ${product} was forged. There is no forge here.`;
+    return {
+      tried,
+      done: succeeded,
+      reason: succeeded ? 'craft succeeded' : 'craft failed',
+      engineResult: fact,
+      economySlot: slot,
+    };
+  }
+
+  if (step.action === 'stat_spend' || step.action === 'stat_refuse') {
+    return {
+      tried,
+      done: false,
+      reason: 'stat spend settles before the writer',
+      engineResult: 'The stat spend is settled from the sheet, not from this clause alone.',
+      economySlot: slot,
+    };
+  }
+
+  if (step.action === 'system_read') {
+    return {
+      tried,
+      done: true,
+      reason: 'system readout',
+      engineResult: 'The System sheet is the settled readout.',
+      economySlot: slot,
+    };
+  }
+
   if (step.action === 'deal' && step.deal) {
     const who = step.addressee?.trim() || 'someone here';
     const d = step.deal;
@@ -424,6 +479,25 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
       engineResult: `${clauseWriterFact(step, false, here, state)} Inventory take settled: ${item}.`,
       economySlot: slot,
     };
+  }
+
+  if (step.action === 'buy') {
+    const quote = quoteCommerceBasket(clause);
+    const cost = quote.known && quote.total != null ? quote.total : null;
+    if (quote.lines.length && (cost == null || (state.gold ?? 0) < cost)) {
+      const sealed = sealSettledTurn(state, clause);
+      const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
+      const fact = sealed.fact ?? (cost == null
+        ? `${actor} asked to buy ${quote.lines.map((row) => row.name).join(' and ')}. No price was settled.`
+        : `${actor} did not buy. The price is ${cost} coin, and ${actor} has ${state.gold ?? 0} gold.`);
+      return {
+        tried,
+        done: false,
+        reason: 'failure',
+        engineResult: fact,
+        economySlot: slot,
+      };
+    }
   }
 
   const intent = intentFromStep(step);
@@ -519,11 +593,12 @@ export function resolveTypedFreeText(state: GameState, input: string): TypedFree
   const journeyMoveId = journeyVerbForActionId(raw) === 'traveled' && raw.split(':')[1] !== 'meeting';
   const journeyStep =
     journeyMoveId
+    || isJourneyStepLine(raw)
     || (
       !!j
       && isJourneyUnderway(engaged)
       && j.legsDone < j.legsTotal
-      && (!!journeyChip || isJourneyStepLine(raw))
+      && !!journeyChip
     );
   if (journeyStep) {
     const intentRead = parsePlayerSteps(raw, sheetContextFromState(engaged));
@@ -552,7 +627,9 @@ export function resolveTypedFreeText(state: GameState, input: string): TypedFree
   // Free text is never rejected; the readout is code-owned (systemWindow) and reaches the writer only
   // on the packet's chrome line (ledgerChanges). ENGINE RESULT carries none of it: a repair handed the
   // readout as its engine fact pasted the receipt into prose.
-  if (isLedgerReadAction(raw) && ledgerSheetLine(live)) {
+  // Pass 16 — a compound panel line that spends a waiting point must settle before a read-only readout.
+  // Stat spends settle once in resolveTurn, before the writer packet.
+  if ((isTypedSystemRead(live, raw) || isLedgerReadAction(raw)) && ledgerSheetLine(live) && !statSpendFromInput(live, raw)) {
     const changes = ledgerReadChanges(live);
     const fact = ledgerChangeFact(changes);
     const one: StepResolution = {

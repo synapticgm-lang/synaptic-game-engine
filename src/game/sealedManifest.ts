@@ -8,6 +8,7 @@
 
 import type { GameState } from './types';
 import type { ArcDirectorResult } from './arcDirector';
+import { sealSettledTurn } from './turnPrimaryEvent';
 import { contractForState } from './beatContract';
 import { hookForbiddenReversal, hookManifestFact, resolveHookLock } from './hookLock';
 
@@ -97,9 +98,15 @@ export function buildSealedManifest(
     requiredFacts.push(hookManifestFact(hookLock));
   }
   
-  const gist =
-    arc?.mandate?.split('\n').find((l) => l.trim())?.trim() ??
-    `Player action: ${playerInput}`;
+  const settled = state.completedEvent?.settledTurn ?? sealSettledTurn(state, playerInput);
+  if (settled.fact) requiredFacts.unshift(`Settled: ${settled.fact}`);
+  if (settled.speech?.addressee) requiredFacts.unshift(`Addressee: ${settled.speech.addressee}`);
+  if (settled.outcome === 'refusal') requiredFacts.unshift('Outcome: refused');
+  if (settled.progression?.leveled) {
+    requiredFacts.push(`Level: ${settled.progression.level}`);
+    requiredFacts.push(`XP: ${settled.progression.xp}/${settled.progression.xpToNext}`);
+  }
+  const gist = settled.fact || `${settled.actor} ${settled.verb}`;
 
   // Build forbidden reversals list
   const forbiddenReversals: string[] = [

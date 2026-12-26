@@ -28,13 +28,6 @@
         "owner":  "writer prompt / clauseHold"
     },
     {
-        "id":  "src/game/clauseHoldAndTalkLeaf.test.ts \u003e client and edge writer leaf \u003e talk, look, and travel leaves match, and",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "writer prompt / clauseHold"
-    },
-    {
         "id":  "src/game/edgeSharedDrift.test.ts \u003e edgeSharedDrift \u003e gm-turn entry has no undefined identifiers (deno check of",
         "class":  "F",
         "reason":  "flaky deno check in full suite; alone-pass (85 F; brief 86)"
@@ -152,27 +145,6 @@
         "owner":  "opening / rite pads"
     },
     {
-        "id":  "src/game/openingRite.test.ts \u003e XP-D1 OPEN chips + writer fact + System window \u003e accept and refuse take scene",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "opening / rite pads"
-    },
-    {
-        "id":  "src/game/openingRite.test.ts \u003e XP-D1 OPEN chips + writer fact + System window \u003e compileChoices pins Opening",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "opening / rite pads"
-    },
-    {
-        "id":  "src/game/openingRite.test.ts \u003e XP-D1 OPEN chips + writer fact + System window \u003e pins accept chip first without",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "opening / rite pads"
-    },
-    {
         "id":  "src/game/openingRite.test.ts \u003e XP-D1 OPEN cover pin \u003e coverContinuePads keeps card Accept/Refuse when the offer",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",
@@ -187,46 +159,11 @@
         "owner":  "opening / rite pads"
     },
     {
-        "id":  "src/game/openingRite.test.ts \u003e XP-D1 OPEN quest profile pick \u003e takes the rite chip when offered, else falls back",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "opening / rite pads"
-    },
-    {
         "id":  "src/game/playtest02aResidualFixes.test.ts \u003e playtest02a — RPG T50 residual fixes \u003e Fix 3: Tighter loiter",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",
         "kind":  "a",
         "owner":  "pad/ranking / loiter"
-    },
-    {
-        "id":  "src/game/playtest02zBatch02z.test.ts \u003e Batch 02z — slim writer packet \u003e live formatter has no SNAPSHOT Location",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "writer prompt / packet formatter"
-    },
-    {
-        "id":  "src/game/playtest08aRetrospectiveNarrator.test.ts \u003e 08a — Fate/useGame: GM is called after packet exists \u003e",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "state/packet / useGame Fate"
-    },
-    {
-        "id":  "src/game/playtest08aRetrospectiveNarrator.test.ts \u003e 08a — packet includes kill + lastKill when HP hits 0 \u003e",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "state/packet / useGame Fate"
-    },
-    {
-        "id":  "src/game/playtest08bStitchGate.test.ts \u003e 08b — authored stitch slots \u003e inspect during a fight yields no canned",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "writer prompt / stitch gate"
     },
     {
         "id":  "src/game/playtest08dSilentEngine.test.ts \u003e 08d — Silent Engine \u003e composeFreeMudTurn never emits flavor under",
@@ -236,43 +173,12 @@
         "owner":  "writer prompt / silent engine"
     },
     {
-        "id":  "src/game/playtest10cLoiterStitch.test.ts \u003e playtest10c — loiter stitch + writer strip \u003e first look is tier 1;",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "openingStitch / loiter",
-        "kindNote":  "H5: stitch still on main; pin may later become (b) when stitch is deleted"
-    },
-    {
-        "id":  "src/game/playtest10cLoiterStitch.test.ts \u003e playtest10c — loiter stitch + writer strip \u003e same-room inspect ×2",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "openingStitch / loiter",
-        "kindNote":  "H5: stitch still on main; pin may later become (b) when stitch is deleted"
-    },
-    {
         "id":  "src/game/playtest10cLoiterStitch.test.ts \u003e playtest10c — loiter stitch + writer strip \u003e second look uses ledger",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",
         "kind":  "a",
         "owner":  "openingStitch / loiter",
         "kindNote":  "H5: stitch still on main; pin may later become (b) when stitch is deleted"
-    },
-    {
-        "id":  "src/game/playtest10cLoiterStitch.test.ts \u003e playtest10c — loiter stitch + writer strip \u003e travel / talk / HERE",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "openingStitch / loiter",
-        "kindNote":  "H5: stitch still on main; pin may later become (b) when stitch is deleted"
-    },
-    {
-        "id":  "src/game/playtest12fTalkEnvelope.test.ts \u003e playtest12f — talk envelope + path labels \u003e E talk facing leads with",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "writer prompt / talk envelope"
     },
     {
         "id":  "src/game/playtest12fTalkEnvelope.test.ts \u003e playtest12f — talk envelope + path labels \u003e Fate and live send use",
@@ -323,20 +229,6 @@
         "reason":  "also fails on main 6e5c70b9",
         "kind":  "a",
         "owner":  "state/packet / npc records"
-    },
-    {
-        "id":  "src/game/playtest28lWriterTurn.test.ts \u003e 28l model-agnostic writer replies \u003e plain prose and broken JSON both",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "writer prompt / one-pass writer"
-    },
-    {
-        "id":  "src/game/playtest28lWriterTurn.test.ts \u003e 28l writer turn (29z8: one pass) \u003e a thin draft is logged and",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "writer prompt / one-pass writer"
     },
     {
         "id":  "src/game/playtest28oCircling.test.ts \u003e 28o circling \u003e rests an exact action tried here with no progress,",
@@ -534,13 +426,6 @@
         "owner":  "writer prompt / Talk answer"
     },
     {
-        "id":  "src/game/playtestOpen9PaceProse.test.ts \u003e XP-D1 OPEN9 Opening Rite pace \u003e accept on first chip lands L2;",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "opening / rite pace XP"
-    },
-    {
         "id":  "src/game/playtestT10AA.test.ts \u003e T10AA salt-road s9401 Hale answers + Edda loop \u003e b. after Ask-about is picked",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",
@@ -574,13 +459,6 @@
         "reason":  "also fails on main 6e5c70b9",
         "kind":  "a",
         "owner":  "travel / stall Walk on"
-    },
-    {
-        "id":  "src/game/playtestT10AK.test.ts \u003e T10AK threat / demand reply beats \u003e sealPostWriterProse re-lands a spoken",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "writer prompt / sealPostWriterProse"
     },
     {
         "id":  "src/game/playtestT10AM.test.ts \u003e T10AM stall does not eject the addressed listener (s9852 T11) \u003e Ask Brannoc",
@@ -665,20 +543,6 @@
         "reason":  "load timeout flake; brief 90: 5/5 alone passes (~2s), assertion holds; 89 gate alone-FAIL was test-gate.mjs -t split by shell:true on Windows (79/80/82/83/89 reports)"
     },
     {
-        "id":  "src/game/roadFightOutcome.test.ts \u003e s72 G — a successful flee slips past the meeting \u003e flee from the thugs in",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "combat / road fight"
-    },
-    {
-        "id":  "src/game/roadFightOutcome.test.ts \u003e s72 G — facing a road meeting \u003e Face the thugs rolls the fight the same",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "combat / road fight"
-    },
-    {
         "id":  "src/game/roomProps.test.ts \u003e filing from checker tags \u003e files a tagged sword, lantern, and cloak as takeable,",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",
@@ -749,13 +613,6 @@
         "owner":  "combat / parked foe road chips"
     },
     {
-        "id":  "src/game/seed94RepairGaps.test.ts \u003e seed 94 — Inspect the panel is sent as a ledger read \u003e an ordinary inspect",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "state/packet / panel ledger read"
-    },
-    {
         "id":  "src/game/shopStock.test.ts \u003e shop stock \u003e drops a ware the writer names that is not on today's shelf",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",
@@ -768,55 +625,6 @@
         "reason":  "also fails on main 6e5c70b9",
         "kind":  "a",
         "owner":  "travel / opening way-out"
-    },
-    {
-        "id":  "src/game/travelCastPresence.test.ts \u003e travel cast presence \u003e drops the card cast after a move and keeps the",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "travel / cast presence"
-    },
-    {
-        "id":  "src/game/travelMoveAndTurnBack.test.ts \u003e fixW travel moves the party; Turn back goes back \u003e Pursue at the",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "travel / move Turn back"
-    },
-    {
-        "id":  "src/game/travelMoveAndTurnBack.test.ts \u003e fixW travel moves the party; Turn back goes back \u003e Travel toward the",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "travel / move Turn back"
-    },
-    {
-        "id":  "src/game/travelMoveAndTurnBack.test.ts \u003e fixW travel moves the party; Turn back goes back \u003e Turn back mid-trip",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "travel / move Turn back"
-    },
-    {
-        "id":  "src/game/travelOutcomeFromEngine.test.ts \u003e s71 C — Outcome comes from the travel engine \u003e a leg that does not",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "travel / engine outcome"
-    },
-    {
-        "id":  "src/game/travelOutcomeFromEngine.test.ts \u003e s71 C — Outcome comes from the travel engine \u003e Turn back mid-trip",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "travel / engine outcome"
-    },
-    {
-        "id":  "src/game/travelOutcomeFromEngine.test.ts \u003e s71 C — Outcome comes from the travel engine \u003e Walk on arrives and",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "travel / engine outcome"
     },
     {
         "id":  "src/game/ttBuildCamps.test.ts \u003e tt-build-camps: road camps are placed places \u003e the first camp is placed once",
@@ -911,13 +719,6 @@
         "owner":  "pad/ranking / LitRPG RPG affordances"
     },
     {
-        "id":  "src/game/ttOpt1m.test.ts \u003e q42-OPT1m LitRPG / RPG affordance adapters \u003e OPT1-1 shared: removing an NPC from the",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "pad/ranking / LitRPG RPG affordances"
-    },
-    {
         "id":  "src/game/ttOpt1m.test.ts \u003e q42-OPT1m LitRPG / RPG affordance adapters \u003e OPT1-6: no regex literals in",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",
@@ -962,13 +763,6 @@
     },
     {
         "id":  "src/game/turnFactLeaf.test.ts \u003e repair train facts stay on the packet snapshot \u003e a mutation after the packet",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "writer prompt / turn fact leaf"
-    },
-    {
-        "id":  "src/game/turnFactLeaf.test.ts \u003e writer leaf drops only a repeated fact \u003e client, edge, and the hosted formatter",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",
         "kind":  "a",

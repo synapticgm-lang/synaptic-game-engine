@@ -75,7 +75,7 @@ describe('s72 F — Garth speech saving', () => {
     state = applySocialLedgerTurn({ state: { ...state, turn: 19 }, playerAction: 'Walk in', turn: 19, talkTopics: [], gmText: T19 });
     const at21 = { ...state, turn: 21, log: [entry(20, 'player', 'Talk to Garth Barrow'), entry(20, 'gm', 'The room was warm.')] };
     const scene = formatSceneBlock(at21);
-    expect(scene).toMatch(/Garth Barrow.*already said \(other, T19\): "Back already"/);
+    expect(scene).toMatch(/Garth Barrow.*already said \(other, T19; q:[^)]+\): "Back already"/);
     expect(scene).not.toContain('a moment ago');
     const writer = formatWriterFacingEvent(buildCompletedEventPacket(at21, 'Talk to Garth Barrow'));
     expect(writer).toContain('Back already');

@@ -39,6 +39,8 @@ import { RPG_ENDING_CHIP } from './rpgEndings';
 import { isPlayInputLocked } from './playPhase';
 import type { BibleId } from './pyoaTypes';
 import { applyQuestRouteOutcome, openRouteView, placeIdForStep } from './questRoutes';
+import { questStepNeedsDeed } from './questDeed';
+import { resolveStoryCraftTurn } from './storyCraft';
 
 export type StoryRpgTurn = {
   state: GameState;
@@ -323,6 +325,9 @@ export function applyStoryRpgTurn(state: GameState, playerInput: string, opts: {
   const contact = contactFromInput(next, action);
   if (contact) {
     const open = openMainStep(next)!;
+    if (questStepNeedsDeed(open.step.description)) {
+      return { state: next, receipts };
+    }
     const ticked = tickNextStep(next.quests ?? [], open.quest.id)!;
     const r = shiftStoredRelationship(next.arcDirector?.npcRelationships, contact, { trust: CONTACT_FAVOUR_TRUST, familiarity: 1 }, next.turn ?? 0, 'favor');
     next = { ...next, quests: ticked.quests, arcDirector: { ...(next.arcDirector ?? {}), npcRelationships: r.list } } as GameState;
@@ -333,8 +338,17 @@ export function applyStoryRpgTurn(state: GameState, playerInput: string, opts: {
     };
   }
 
+  const craft = resolveStoryCraftTurn(next, action);
+  if (craft) {
+    next = craft.state;
+    receipts.push(...craft.receipts, craft.fact);
+    return { state: next, receipts };
+  }
+
   const stance = detectStanceTreatment(action);
-  const target = stance === 'kind' || stance === 'hard' ? stanceTarget(next, action) : null;
+  const completedHelp = stance === 'kind' && /\b(help|heal|spare|give|share|comfort|protect|gift)\b/i.test(action)
+    && !/\b(offer|trade|bargain|haggle|barter)\b/i.test(action);
+  const target = (completedHelp || stance === 'hard') ? stanceTarget(next, action) : null;
   if (target) {
     const key = target.toLowerCase();
     const before = (next.npcMemories ?? []).find((m) => m.npcName.toLowerCase() === key)?.disposition ?? 'unknown';

@@ -1,5 +1,5 @@
 /**
- * Live opening-call samples against OpenRouter deepseek/deepseek-v4.1-flash.
+ * Live opening-call samples against OpenRouter deepseek/deepseek-v4.1-flash-1214.
  * Does not deploy or merge. Writes /workspace/live-ai-opening-pr30-rereview-20261111.md
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -272,7 +272,7 @@ function md(samples: Sample[], before: { at: string; info: string }, after: { at
   const lines: string[] = [];
   lines.push('# Live AI opening samples — PR30 re-review — 11 Nov 2026');
   lines.push('');
-  lines.push('Model: `deepseek/deepseek-v4.1-flash` via OpenRouter (same id gm-turn uses).');
+  lines.push('Model: `deepseek/deepseek-v4.1-flash-1214` via OpenRouter (same id gm-turn uses).');
   lines.push('Key: box env `OPENROUTER_API_KEY_SYNAPTICGM` is a management/provisioning key (chat 401). Live calls used sibling `OPENROUTER_API_KEY_SYNAPTICGM_RUN` (the SynapticGM inference key). No Fireworks, no Gemini. Training capture not sent.');
   lines.push('Prompts: `buildMasterPrompt` plus the opening page-1 rail. The call uses `response_format` json_schema `opening_page` (`prose`, `options`, `journalTitle`). Validation, one retry, and deterministic fallback run through `writeLiveOpening`.');
   lines.push('');

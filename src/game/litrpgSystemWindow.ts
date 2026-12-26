@@ -3,6 +3,7 @@
  * Code-owned. Not a GM prompt. Not STATUS "Turn results".
  */
 import { isLedgerReadAction } from './completedEventPacket';
+import { isSystemReadClause, sheetContextFromState } from './intentParser';
 import { characterNameIsGeneric, hallTalkAsksPanel } from './openingEstablishment';
 import { UNNAMED_ADVENTURER, sanitizePcName } from './pcNameAuthority';
 import { isPartOn, writerFacts, type SystemPartId } from './systemHousing';
@@ -83,7 +84,8 @@ export function shouldAttachLitrpgSystemWindow(args: {
   if (priorGmCount(args.state) === 0) return true;
   if ((args.systemLog ?? []).some((l) => /^Companion: .+ (?:joined you|left your party)/.test(l))) return true;
   if (playerAskedAboutSystemPanel(args.playerInput ?? '')) return true;
-  if (isLedgerReadAction(args.playerInput ?? '')) return true;
+  if (args.state.completedEvent?.settledTurn?.kind === 'system-read' || args.state.completedEvent?.settledTurn?.kind === 'stat-spend' || args.state.completedEvent?.settledTurn?.kind === 'stat-refuse') return true;
+  if (isSystemReadClause(args.playerInput ?? '', sheetContextFromState(args.state)) || isLedgerReadAction(args.playerInput ?? '')) return true;
   if (playerLockedNameThisLine(args.playerInput ?? '')) return true;
   if ((args.systemLog ?? []).some((l) => /level\s*up|^Class: (?:Class taken|The System assigned)|^Stats:|^(?:Skill up|Skill rank up|Technique learned|Perk gained|Title earned|Title):/i.test(l))) return true;
   // XP-D1 OPEN — attach window when the Opening Rite completes this turn.
@@ -272,13 +274,37 @@ function lastPaintedWindow(state: GameState): LitrpgSystemWindow | null {
   return hit?.systemWindow ?? null;
 }
 
+/** Snapshot taken only when the player explicitly reads the System panel. */
+export function recordExplicitSystemRead(state: GameState): GameState {
+  const c = state.character;
+  return {
+    ...state,
+    lastExplicitSystemRead: {
+      turn: state.turn ?? 0,
+      level: c?.level ?? 1,
+      hp: c?.hp ?? 0,
+      maxHp: c?.maxHp ?? 0,
+      stats: { ...(c?.attributes ?? {}) },
+    },
+  };
+}
+
+function explicitReadWindow(state: GameState): LitrpgSystemWindow | null {
+  const snap = state.lastExplicitSystemRead;
+  if (!snap) return null;
+  return {
+    heading: 'SYSTEM',
+    lines: [`Level: ${snap.level}`, `HP: ${snap.hp} / ${snap.maxHp}`],
+  };
+}
+
 /**
- * What changed on the window since the last painted plate, field by field ("XP 0 → 75").
- * Null when there is no window or no earlier plate to compare with. The plate itself is the window.
+ * What changed since the previous explicit System read.
+ * A combat popup is not that previous read. Painted plates are the fallback only before the first explicit read.
  */
 export function ledgerReadChanges(state: GameState): string[] | null {
   const now = buildLitrpgSystemWindow(state);
-  const before = now ? lastPaintedWindow(state) : null;
+  const before = now ? (explicitReadWindow(state) ?? lastPaintedWindow(state)) : null;
   if (!now || !before) return null;
   const was = new Map(before.lines.map(windowField));
   const seen = new Set<string>();
@@ -298,10 +324,30 @@ export function ledgerReadChanges(state: GameState): string[] | null {
   return out;
 }
 
-/** The writer's fact for a ledger read: only the change, never the sheet. */
+/** Full structured sheet for an explicit System read: level, HP, MP, XP, stats, and skills. */
+export function ledgerReadSnapshot(state: GameState): string {
+  const sheet = buildLitrpgSystemWindow(state);
+  if (!sheet) return '';
+  const lines = [...sheet.lines];
+  if (!lines.some((line) => /^Skills:/i.test(line))) {
+    const named = (state.character?.namedSkills ?? [])
+      .map((row) => (row.level != null ? `${row.id} ${row.level}` : row.id))
+      .filter(Boolean);
+    lines.push(`Skills: ${named.length ? named.join(', ') : 'none recorded'}`);
+  }
+  return lines.join('; ');
+}
+
+/** The writer's change line for a ledger read. The full sheet is supplied beside it. */
 export function ledgerChangeFact(changes: string[] | null | undefined): string {
   if (!changes) return 'First read: the game shows the whole window; there is nothing earlier to compare.';
   return changes.length ? `Changed since the last read: ${changes.join('; ')}.` : 'Nothing changed since the last read.';
+}
+
+/** Current level and HP the writer must not contradict on a System readout. */
+export function ledgerCurrentFact(state: GameState): string {
+  const c = state.character;
+  return `CURRENT: Level ${c?.level ?? 1}; HP ${c?.hp ?? 0} / ${c?.maxHp ?? 0}.`;
 }
 
 /** A code-written ledger-read line for a stitch: what the player did, then only what changed. */

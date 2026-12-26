@@ -350,7 +350,7 @@ function generateSideQuest(state: GameState, seed: SideQuestSeed): {
 export function commitGeneratedQuest(state: GameState, quest: Quest): GameState {
   return {
     ...state,
-    quests: [...(state.quests ?? []), quest],
+    quests: (state.quests ?? []).some((q) => q.id === quest.id) ? (state.quests ?? []) : [...(state.quests ?? []), quest],
     questGen: { lastTurn: state.turn ?? 0, unboundLog: state.questGen?.unboundLog ?? [] },
   };
 }
@@ -530,6 +530,11 @@ function acceptSideProposal(
     return { ok: true, state: decision.state, note: `mid-visit accepted: ${decision.quest?.id ?? title}` };
   }
   return { ok: false, state, note: decision.detail };
+}
+
+/** Player STATUS never shows generator reject internals. */
+export function playerFacingQuestNotes(notes: string[]): string[] {
+  return notes.filter((n) => !/^techLevel\b/i.test(n) && !/^Voice:/i.test(n) && n !== 'XP. Nice.');
 }
 
 /**

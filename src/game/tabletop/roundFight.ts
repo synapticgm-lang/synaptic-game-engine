@@ -6,6 +6,7 @@
  */
 import type { ActiveEncounter, CombatCondition, GameState, HouseRules, RoundCombatState } from '../types';
 import { commitAutoFightLedger } from '../combatAuthority';
+import { stackUnequippedDuplicates } from '../inventory';
 import { rollVictoryLoot } from '../combat';
 import { profileForEncounter } from '../lootTableRegistry';
 import { formatCheckRecord, growWeaponFamiliarity, resolveCheckRecord, weaponCategory } from '../checkRules';
@@ -528,7 +529,7 @@ export function resolveRoundFight(
     if (carry.left.length) receipts.push(`Left behind (too heavy to carry): ${carry.left.map((l) => l.name).join(', ')}`);
     next = {
       ...next,
-      inventory: [...(next.inventory ?? []), ...won.loot],
+      inventory: stackUnequippedDuplicates([...(next.inventory ?? []), ...won.loot]),
       lootPity: won.lootPity ? { byTier: { ...(next.lootPity?.byTier ?? {}), [won.lootPity.tier]: won.lootPity.next } } : next.lootPity,
     };
     next = gainLootMoney(next, won.goldGained, won.coinsGained);

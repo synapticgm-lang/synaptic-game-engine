@@ -583,15 +583,15 @@ export function engineChips(state: GameState, storyProse = ''): EngineChip[] {
   if (firstFight.active && firstFight.options.length) {
     const ffChips: EngineChip[] = [];
     const seenFf = new Set<string>();
-    for (const raw of firstFight.options) {
-      const label = sanitizeChoiceLabel(raw);
+    for (const chip of firstFight.chips) {
+      const label = sanitizeChoiceLabel(chip.label);
       if (!label) continue;
       const low = label.toLowerCase();
       if (seenFf.has(low)) continue;
       seenFf.add(low);
       ffChips.push({
         label,
-        action: `first-fight:${low}`,
+        action: chip.actionId,
         kind: 'system',
         check: null,
         slotCategory: 'act',

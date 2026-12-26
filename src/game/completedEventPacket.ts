@@ -11,7 +11,10 @@ import { narratesPcInThirdPerson, pcPov, pcStorySubject, povExample } from './na
 import { cleanPlaceLabel, playerFacingLocation, proseRoomPlace, underwayHereLabel } from './locationName';
 import { isCrowdFillerToken, isSystemWindowLabel, realPresentPeople } from './chromeAuthority';
 import { selectRecentLogForContext } from './sceneContextTail';
-import { parsePlayerIntent, type IntentKind } from './intentParser';
+import { parsePlayerIntent, parsePlayerSteps, sheetContextFromState, type IntentKind } from './intentParser';
+import { choosePrimaryTurnEvent, primaryEventOwnsNarration, sealSettledTurn, settledTurnOwnsPacket, type PrimaryTurnEvent, type SettledTurnRecord } from './turnPrimaryEvent';
+import { proseClaimsUngroundedWork, resolveClaimedWork } from './claimedWork';
+import { firstFightChoiceSet } from './rules/firstFightGate';
 import { formatInfoSheet } from './infoSheet';
 import { buildFactSheet, formatFactSheetForWriter, inventoryGainedThisTurn, type FactSheet } from './factSheet';
 import { formatRefRecords, formatSceneBlock, matchesOpeningWords, mentionFromScene, recalledSaidLines } from './sceneBlock';
@@ -33,17 +36,18 @@ import { hasWriterCueChrome } from './writerCueLines';
 import { peopleHere } from './scenePresence';
 import { isBookForbiddenLedgerLine } from './ledgerToProse';
 import { emptySceneFacts } from './sceneFacts';
+import { formatPhysicalSceneFacts, travelAwayFromBarredGateFact } from './scenePhysical';
 import { isExplorableDungeon, isInteriorMap } from './placeAuthority';
 import {
   isDeadFoeReopenedAsLiving,
   matchesLastKillName,
   type LastKill,
 } from './combatAuthority';
-import { openingCastRecords, presentNpcRecords, recordsForEntries, sheetMemoryLine } from './npcRecords';
+import { isInternalMemoryNote, openingCastRecords, presentNpcRecords, recordsForEntries, sheetMemoryLine, stripGeneratorTags } from './npcRecords';
 import { hereSpotFact } from './hereSpot';
 import { gateFactLines } from './skillGates';
 import { sealedCastNames } from './beatContract';
-import { ledgerChangeFact, ledgerReadChanges, ledgerReadStitch, ledgerSheetLine } from './litrpgSystemWindow';
+import { ledgerChangeFact, ledgerReadChanges, ledgerReadSnapshot } from './litrpgSystemWindow';
 import {
   applyOpeningHousingLine,
   formatSystemBlock,
@@ -55,7 +59,6 @@ import {
   type SystemHousingId,
 } from './systemHousing';
 import { isNeverCastTitle } from './neverCast';
-import { terminalFightOutcome } from './engineResult';
 import { kitRefDisplay, turnUsesKit } from './inventory';
 import { isAtmosphereOnlyBeat } from './semanticLoopDetector';
 import {
@@ -195,6 +198,20 @@ export interface CompletedEventPacket {
   phase?: string;
   allowlist: string[];
   playerAction: string;
+  /** Typed craft/offer of an item or tool Jax does not carry and this room does not hold. */
+  groundingConstraint?: string;
+  /** Typed crowd or mediate act when fewer than two people are here and no crowd is on the record. */
+  crowdConstraint?: string;
+  /** Hard mechanical truth for this turn: craft, drink, and stat spend that did or did not happen. */
+  mechanicalConstraint?: string;
+  /** True only when the bag gained an item this turn. */
+  itemsAdded?: boolean;
+  /** True only when this turn's craft record says the player made the item. */
+  playerCrafted?: boolean;
+  /** True only when a stat allocation rose this turn. */
+  statPointSpent?: boolean;
+  /** Travel this turn, from the place left to the place reached. */
+  travelConstraint?: string;
   /** 29z8 — who/want/where… asked this turn, and how often the player has asked it (1 = first). */
   talkTopic?: string;
   talkAsked?: number;
@@ -219,6 +236,16 @@ export interface CompletedEventPacket {
    * The edge prints this string. It does not rebuild it (the edge talk module is a stub).
    */
   talkContext?: string;
+  /** Locked weather / ground / terrain / gate access for this beat. */
+  physicalScene?: string[];
+  /** Live HP/MP/SP the writer must not contradict. */
+  resources?: { hp: number; maxHp: number; mp?: number; maxMp?: number; sp?: number; maxSp?: number; level?: number };
+  /** This turn's check, when one resolved. */
+  lastCheck?: { label: string; outcome: string };
+  /** Lifeline recovery after a lost fight. The writer must narrate the defeat. */
+  lifelineFact?: string;
+  /** Item spent this turn. The writer names this item, not another carried thing. */
+  consumedItem?: string;
   /** q72 — one fixed SCENE block (PRESENT/CREATURES/ITEMS/EXITS/SAID/RECENT[/HERE SO FAR]). */
   sceneBlock?: string;
   /** q72 — REF <id> records only for ids referenced this turn (cap 3). */
@@ -252,6 +279,8 @@ export interface CompletedEventPacket {
   openingRiteRefusePersist?: string;
   /** 11b — mode-safe spoken identity (no Pactborn on tabletop). */
   engineMode?: string;
+  /** Locked clock slot so dawn/night/morning cannot drift in the prose. */
+  timeOfDay?: string;
   /** 14a — this-turn ledger ids for token prose. Single source with compileRefEnum. */
   refEnum?: LedgerRef[];
   /** 14a — bound uses after a successful JSON beat (harvest prefers these). */
@@ -267,6 +296,10 @@ export interface CompletedEventPacket {
   systemBlock?: string;
   /** The player read the System window (Inspect the panel / Check Status): a ledger read, not an act in the room. */
   ledgerRead?: boolean;
+  /** Full structured System sheet on an explicit read. */
+  ledgerSheet?: string;
+  /** Concrete observation grounded for a Read turn. */
+  readObservation?: string;
   /** 28g — the engine's resolved result for the player's action (fight / flee / parley / rest). Required fact. */
   engineResult?: string;
   /**
@@ -286,13 +319,26 @@ export interface CompletedEventPacket {
    * (info layer + info sheet dump). Settings slot reserved for 6b.
    */
   factSheet?: FactSheet;
+  /** The turn's primary event, chosen once before this packet was built. */
+  primaryEvent?: PrimaryTurnEvent;
+  /** Settled turn record. Packet, manifest, fact sheet, talk envelope, and page slots read this. */
+  settledTurn?: SettledTurnRecord;
+  /** Real place records the writer may name. Never invented from the player line. */
+  knownPlaces?: string[];
+  /** Exclusive first-fight gate labels, from the same choice set the pad commits. */
+  firstFightChoices?: string[];
 }
 // T10V — "Ping the System for bearings" is a ledger read (System answers with its plate), not an empty room act.
 const LEDGER_READ_ACTION =
-  /\bpanel\b|\bcheck status\b|\bping(?:\s+the)?\s+system\b|\bsystem\b[\s\S]{0,48}\bbearings\b|^(?:read the device|look inward|ask the world|check your level|reach into the pocket|ping the system(?:\s+for\s+bearings)?)$/i;
+  /\bpanel\b|\bcheck status\b|\bping(?:\s+the)?\s+system\b|\bsystem\b[\s\S]{0,48}\b(?:bearings|level|status|panel)\b|\bcheck my (?:system panel|level)\b|^(?:read the device|look inward|ask the world|check your level|reach into the pocket|ping the system(?:\s+for\s+bearings)?)$/i;
+/** A panel read that also spends a waiting point is a spend, not a read-only readout. */
+const LEDGER_SPEND_ACTION =
+  /\b(?:put|spend|assign|allocate|raise|add|invest|boost)\b[\s\S]{0,80}\b(?:constitution|strength|dexterity|intelligence|wisdom|charisma|con|str|dex|int|wis|cha)\b/i;
 /** The one test for "the player read the ledger": the packet and the System window both ask it. */
 export function isLedgerReadAction(action: string): boolean {
-  return LEDGER_READ_ACTION.test((action ?? '').trim());
+  const text = (action ?? '').trim();
+  if (LEDGER_SPEND_ACTION.test(text)) return false;
+  return LEDGER_READ_ACTION.test(text);
 }
 /** The floating panel is a ledger, not a prop, once the player is reading it. */
 function stateWithoutSystemWindowProp(state: GameState): GameState {
@@ -411,6 +457,26 @@ function isIntentKind(raw: string): raw is IntentKind {
   return Object.prototype.hasOwnProperty.call(INTENT_KINDS, raw);
 }
 
+const TYPED_STEP_VERBS: Record<string, EngineVerb> = {
+  system_read: 'read',
+  stat_spend: 'used',
+  stat_refuse: 'used',
+  craft: 'used',
+  inspect: 'inspected',
+  insight: 'inspected',
+  status_read: 'read',
+  mediate: 'spoke',
+  ask_about: 'spoke',
+  deal: 'spoke',
+  buy: 'used',
+  take: 'looted',
+  persuade: 'spoke',
+  intimidate: 'spoke',
+  deceive: 'spoke',
+  sneak: 'traveled',
+  recall: 'spoke',
+};
+
 /** D-100 — the verb for a typed-box line, from the engine's own intent kind (travel extras decide the move result). */
 function typedLineVerb(kind: IntentKind): EngineVerb {
   switch (kind) {
@@ -444,6 +510,10 @@ function typedLineVerb(kind: IntentKind): EngineVerb {
  * engine's own parsePlayerIntent. Clicks never come here, so a label-only button still fails missing-action-id.
  */
 export function typedLineActionId(state: GameState, line: string): string {
+  const step = parsePlayerSteps(line, sheetContextFromState(state)).steps[0];
+  if (step && step.action !== 'other') {
+    return `${TYPED_LINE_KIND}:${step.action}`;
+  }
   return `${TYPED_LINE_KIND}:${parsePlayerIntent(line, state).kind}`;
 }
 
@@ -472,9 +542,19 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
   if (kind === 'bounty' || kind === 'recruit' || kind === 'romance' || kind === 'quest-offer') return 'spoke';
   if (kind === 'ending') return 'chose';
   if (kind === 'pickup') return 'looted';
-  if (kind === TYPED_LINE_KIND) return isIntentKind(tail) ? typedLineVerb(tail) : null;
+  if (kind === TYPED_LINE_KIND) {
+    if (isIntentKind(tail)) return typedLineVerb(tail);
+    return TYPED_STEP_VERBS[tail] ?? null;
+  }
+  if (kind === 'first-fight') {
+    if (tail === 'talk') return 'spoke';
+    if (tail === 'fight') return 'attacked';
+    if (tail === 'back-off') return 'fled';
+    return null;
+  }
   if (kind === 'person' || kind === 'shop') {
-    if (tail === 'talk' || tail === 'agenda' || tail === 'insight' || tail === 'press' || tail === 'trade') {
+    if (tail === 'insight' || tail === 'read' || tail === 'skill') return 'inspected';
+    if (tail === 'talk' || tail === 'agenda' || tail === 'press' || tail === 'trade' || tail === 'ask') {
       return 'spoke';
     }
     return null;
@@ -498,7 +578,7 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
     return null;
   }
   if (kind === 'sign') return 'read';
-  if (kind === 'INTENT_ATTACK' || kind === 'fight' || kind === 'first-fight') return 'attacked';
+  if (kind === 'INTENT_ATTACK' || kind === 'fight') return 'attacked';
   if (kind === 'INTENT_FLEE') return 'fled';
   if (kind === 'INTENT_PARLEY') return 'parleyed';
   if (
@@ -577,6 +657,17 @@ export function resolveActionIdFromState(state: GameState, input: string): strin
   const low = t.toLowerCase();
   const byLabel = chips.find((c) => (c.label ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === low);
   if (byLabel?.actionId) return byLabel.actionId;
+  // Repair-hold recovery buttons are engine actions even when they are not on the offered pad.
+  if (low === 'look around' || low === 'look about') return 'INTENT_LOOK_AROUND';
+  if (low === 'check what you carry') return 'INTENT_INSPECT';
+  if (low === 'confirm push on') return 'journey:push-on:confirm';
+  if (low === 'cancel') return 'journey:push-on:cancel';
+  // A travel chip id or its label still resolves after the pad is cleared or restamped.
+  if (/^(?:exit|person|object|item|prop|quest-route|journey|typed|stat|class|origin|travel):/i.test(t) && verbFromActionId(t)) {
+    return t;
+  }
+  const travelToward = t.match(/^travel toward\s+(.+)$/i);
+  if (travelToward?.[1]?.trim()) return `exit:${travelToward[1].trim()}:travel`;
   // Brief 47 — origin / Quick start after the chip pad was cleared still maps to the committed origin id.
   const origin = (state.character?.origin ?? '').trim();
   if (origin && (low === 'quick start' || /^origin:/i.test(t))) {
@@ -628,6 +719,8 @@ export function resolveVerbFromState(state: GameState, input: string): EngineVer
   ) {
     return 'spoke';
   }
+  const intent = parsePlayerIntent(t, state);
+  if (intent.kind === 'talk' || intent.kind === 'refuse') return 'spoke';
   return null;
 }
 const INTENT_REMAINDER =
@@ -776,7 +869,13 @@ export function targetIdExistsInState(state: GameState, rawId: string): boolean 
   }
   if (id.startsWith('npc:')) {
     const name = id.slice(4).trim();
-    if ((state.npcMemories ?? []).some((m) => m.npcId === id || (m.npcName ?? '').trim() === name)) {
+    if ((state.npcMemories ?? []).some((m) => {
+      const npcId = (m.npcId ?? '').trim();
+      return npcId === id
+        || npcId === name
+        || npcId.replace(/^npc:/, '') === name
+        || (m.npcName ?? '').trim() === name;
+    })) {
       return true;
     }
     return livingLedgerPeople(state).some((n) => n === name || n.toLowerCase() === name.toLowerCase());
@@ -812,6 +911,10 @@ export function targetIdExistsInState(state: GameState, rawId: string): boolean 
     if ((state.activeDungeon?.nodes ?? []).some((n) => n.id === place || (n.name ?? '').toLowerCase() === place.toLowerCase())) {
       return true;
     }
+    const aimed = (state.journey?.to ?? state.journey?.aimedToward ?? '').trim();
+    if (aimed && (aimed === place || aimed.toLowerCase() === place.toLowerCase())) return true;
+    const prev = (state.previousLocationSheet?.name ?? state.circling?.prevPlace ?? '').trim();
+    if (prev && (prev === place || prev.toLowerCase() === place.toLowerCase())) return true;
     return false;
   }
   if (id.startsWith('sign:')) {
@@ -992,6 +1095,9 @@ export type PacketBuildExtras = {
   priorState?: GameState;
   /** D-100 — the line came from the free-typing box (never a click): a line on no chip gets `typed:<IntentKind>`. */
   typed?: boolean;
+  /** XP already settled onto the sheet before this packet was sealed. */
+  xpGained?: number;
+  progressionNotes?: string[];
 };
 function liveEncounterHp(state: GameState): { current: number; max: number } | undefined {
   const enc = state.activeEncounter;
@@ -1150,7 +1256,21 @@ export function compileNounAllowlist(
     }
   }
   const retired = state.openingEstablishment?.instance?.retiredNames;
-  const dropped = filterRetiredFromAllowlist(out, retired).filter((n) => !isCatalogCastBlockedHere(state, n));
+  const kill = state.sceneFacts?.lastKill;
+  // A corpse that still remains may be named. A beaten foe who is no longer the corpse stays off the list.
+  const corpseName = kill?.outcome === 'victory' && kill.remains
+    ? (kill.name ?? '').trim().toLowerCase()
+    : '';
+  const fallen = [
+    ...(state.defeatedFoes ?? []),
+    kill?.outcome === 'victory' && !kill.remains ? kill.name : '',
+  ].map((n) => (n ?? '').trim().toLowerCase()).filter(Boolean);
+  const dropped = filterRetiredFromAllowlist(out, retired).filter((n) => {
+    if (isCatalogCastBlockedHere(state, n)) return false;
+    const low = n.trim().toLowerCase();
+    if (corpseName && (low === corpseName || low.includes(corpseName) || corpseName.includes(low))) return true;
+    return !fallen.some((f) => f === low || f.includes(low) || low.includes(f));
+  });
   const keptHubs = out.filter(
     (n) => isCampaignHubToken(n, state.campaignBibleId) && !dropped.some((f) => f.toLowerCase() === n.toLowerCase())
   );
@@ -1197,7 +1317,7 @@ const TOKEN_USES_FOR_CLASS: Record<LedgerRefClass, readonly TokenUse[]> = {
   carried: ['prop_used'],
   window: ['prop_used'],
 };
-/** `use` must match the ledger class — Lene cannot be `prop_used`. */
+/** Writer `use` labels are hints. A registered packet id owns the canonical class. */
 export function tokenUseMatchesClass(use: TokenUse, klass: LedgerRefClass): boolean {
   return TOKEN_USES_FOR_CLASS[klass].includes(use);
 }
@@ -1251,6 +1371,14 @@ export function compileRefEnum(
     castRows.push(name);
     add(`cast:${slugRefId(name)}`, name, 'person', castNote);
   }
+  // Talk turns still need present speakers on the REF ENUM so speaker_tok can bind the addressee.
+  if (opts?.hallTalk) {
+    for (const p of peopleHere(state)) {
+      if (isNeverCastTitle(p, state)) continue;
+      if (isCrowdFillerToken(p)) continue;
+      add(`present:${slugRefId(p)}`, p, 'person');
+    }
+  }
   if (!opts?.hallTalk) {
     const road = roadMeetingRef(state);
     if (road) add(`road:${slugRefId(road.display)}`, road.display, 'meeting', road.note);
@@ -1295,11 +1423,12 @@ export function compileRefEnum(
   const engineResult = (opts?.engineResult ?? '').toLowerCase();
   for (const item of state.inventory ?? []) {
     if (item.equipped || !item.name) continue;
+    const qty = item.quantity ?? 1;
     const display = kitRefDisplay(item.name, state.engineMode === 'dnd');
     if (engineResult && engineResult.includes(item.name.toLowerCase())) {
       add(`kit:${slugRefId(item.name)}`, display, 'carried', 'the engine result hands it over this turn; carried, not worn');
     } else if (!opts?.hallTalk && (state.engineMode !== 'dnd' || turnUsesKit(item.name, kitTurn))) {
-      add(`kit:${slugRefId(item.name)}`, display, 'carried', 'carried, not worn');
+      add(`kit:${slugRefId(item.name)}`, display, 'carried', qty > 1 ? `carried, not worn; stack ${qty}` : 'carried, not worn');
     }
   }
   const addWindow = (label: string) => {
@@ -1375,7 +1504,11 @@ export function formatRefEnumForWriter(refs: LedgerRef[]): string {
   if (!refs.length) return 'REF ENUM: (none this turn)';
   return [
     'REF ENUM (id must be one of these; names in lines.text only as @tN — code paints the display):',
-    ...refs.map((r) => `${r.tok}  ${r.id}  ${r.klass}  "${r.display}"${r.note ? `  (${r.note})` : ''}`),
+    'ROLE: PERSON tokens may speak or act. PLACE tokens are locations only. ITEM tokens are objects only. Never put a PLACE or ITEM token in speaker_tok or as the actor subject.',
+    ...refs.map((r) => {
+      const role = r.klass === 'place' ? 'PLACE' : r.klass === 'kit' || r.klass === 'carried' || r.klass === 'prop' || r.klass === 'window' ? 'ITEM' : r.klass === 'person' || r.klass === 'companion' || r.klass === 'meeting' ? 'PERSON' : r.klass.toUpperCase();
+      return `${r.tok}  ${r.id}  ${r.klass}  "${r.display}"  ROLE ${role}${r.note ? `  (${r.note})` : ''}`;
+    }),
   ].join('\n');
 }
 function isCombatVerb(verb: EngineVerb): boolean {
@@ -1564,6 +1697,13 @@ export function collapseLoiterWriterBeats(packet: CompletedEventPacket): string[
   const focus = packet.focusNoun ? `; focus ${packet.focusNoun}` : '; no new props';
   return [`(HERE unchanged; ${kind} ×${n}${focus})`];
 }
+function consumedItemThisTurn(prior: GameState | undefined, state: GameState): string | undefined {
+  if (!prior) return undefined;
+  const after = new Map((state.inventory ?? []).map((it) => [it.id, it.quantity ?? 1]));
+  const spent = (prior.inventory ?? []).find((it) => (after.get(it.id) ?? 0) < (it.quantity ?? 1));
+  return spent?.name?.trim() || undefined;
+}
+
 export function buildCompletedEventPacket(
   state: GameState,
   playerInput?: string,
@@ -1574,8 +1714,12 @@ export function buildCompletedEventPacket(
   const action = lastPlayerAction(state, playerInput);
   const chipId = resolveActionIdFromState(state, action);
   const typedId = !chipId && extras?.typed && action.trim() ? typedLineActionId(state, action) : null;
-  const actionId = chipId ?? typedId ?? undefined;
-  const verb = typedId ? verbFromActionId(typedId) : resolveVerbFromState(state, action);
+  const settledTurn = sealSettledTurn(state, action, { ...extras, actionId: chipId ?? typedId ?? undefined });
+  const ownsPacket = settledTurnOwnsPacket(settledTurn.kind);
+  const actionId = (chipId ?? (ownsPacket ? settledTurn.actionId : null) ?? typedId ?? settledTurn.actionId) || undefined;
+  const verb = ownsPacket || primaryEventOwnsNarration(settledTurn.kind)
+    ? (verbFromActionId(actionId) ?? (settledTurn.verb as EngineVerb))
+    : (typedId ? verbFromActionId(typedId) : resolveVerbFromState(state, action));
   const target = extractTarget(action, state);
   // A fight this turn's own mechanics ended (fled, or the killing blow) has no live foe to bind.
   const encounterEndedThisTurn = !!extras?.priorState?.activeEncounter && !state.activeEncounter;
@@ -1590,12 +1734,36 @@ export function buildCompletedEventPacket(
     && kill.turn === state.turn
     && !state.activeEncounter;
   // Brief 55 — only resolve when the verb is in the union; invalid packets fail loudly before the writer.
-  const outcome = verb
+  const settledOutcome = settledTurn.eventOutcome;
+  const settledOwnsOutcome = primaryEventOwnsNarration(settledTurn.kind)
+    || settledTurn.kind === 'rest'
+    || settledTurn.kind === 'heal'
+    || settledTurn.kind === 'use-item'
+    || settledTurn.kind === 'observe'
+    || settledTurn.kind === 'status-read'
+    || settledTurn.kind === 'insight'
+    || settledTurn.kind === 'buy'
+    || settledTurn.kind === 'mediate'
+    || settledTurn.kind === 'talk'
+    || settledTurn.kind === 'ask'
+    || settledTurn.kind === 'offer'
+    || (settledTurn.kind === 'attack' && settledTurn.outcome !== 'success');
+  const resolvedOutcome: EventOutcome = verb
     ? resolveOutcome(state, verb, action, extras?.travel)
     : 'blocked';
+  // An unresolved `other` that owns the packet must not turn a no-op travel receipt into a successful use.
+  const noopOther = settledTurn.kind === 'other'
+    && extras?.travel?.outcome === 'unchanged'
+    && resolvedOutcome === 'used';
+  const outcome: EventOutcome = settledOwnsOutcome
+    && (settledOutcome === 'spoke' || settledOutcome === 'inspected' || settledOutcome === 'used' || settledOutcome === 'blocked' || settledOutcome === 'fled' || settledOutcome === 'resolved' || settledOutcome === 'missed' || settledOutcome === 'waited')
+    ? settledOutcome
+    : noopOther
+      ? 'blocked'
+      : resolvedOutcome;
   const witnesses = presentNpcRecords(state)
     .map((r) => r.npcName)
-    .filter((n) => !matchesLastKillName(n, kill));
+    .filter((n) => !matchesLastKillName(n, kill) && !/\bwitness who knows the lead\b/i.test(n));
   const allowExtras: string[] = [];
   if (target && !isIntentRemainderNoun(target)) allowExtras.push(target);
   const hallTalk = (verb === 'spoke' || isHallTalkPlayerLine(action)) && beforeFirstMove(state);
@@ -1603,7 +1771,8 @@ export function buildCompletedEventPacket(
     const cast = openingCastLabel(state);
     if (cast) allowExtras.push(cast);
   }
-  const ledgerRead = !!ledgerSheetLine(state) && isLedgerReadAction(action);
+  const primaryEvent = choosePrimaryTurnEvent(state, action, extras);
+  const ledgerRead = settledTurn.kind === 'system-read' || primaryEvent.kind === 'system-read';
   // A ledger read is not an act in the room: the System window is not a ref the writer can bind as
   // an actor, a prop or a thing that answers. Scene mentions were still copying the prop through.
   const refOpts = { hallTalk, engineResult: extras?.engineResult, action };
@@ -1638,10 +1807,14 @@ export function buildCompletedEventPacket(
     if (actLower.includes(m.npcName.toLowerCase()) && !referencedIds.includes(m.npcId)) referencedIds.push(m.npcId);
   }
   const refRecords = formatRefRecords(state, referencedIds) || undefined;
-  const movement = movementFact(state, action) || undefined;
+  const movementRaw = movementFact(state, action) || undefined;
+  const movement = primaryEventOwnsNarration(settledTurn.kind) && !settledTurn.secondary?.travel
+    ? undefined
+    : movementRaw;
   const leg = state.journey;
-  const destinationRef = leg && /^Moved this turn: on from /.test(movement ?? '')
-    ? refEnum.find((r) => r.klass === 'place' && r.display.toLowerCase() === leg.to.trim().toLowerCase())
+  const heading = (leg?.reversing ? (leg.origin ?? leg.to) : (leg?.aimedToward ?? leg?.to) ?? '').trim().toLowerCase();
+  const destinationRef = leg && (/^Moved this turn: on from /.test(movement ?? '') || /^Reversing this turn:/.test(movement ?? ''))
+    ? refEnum.find((r) => r.klass === 'place' && r.display.toLowerCase() === heading)
     : undefined;
   const enc = state.activeEncounter;
   const hp = liveEncounterHp(state);
@@ -1660,8 +1833,8 @@ export function buildCompletedEventPacket(
     pc: { name: state.character?.name ?? null, gender: state.character?.gender ?? null },
     actionId,
     ...(targetIds.length ? { targetIds } : {}),
-    verb: verb ?? '',
-    target,
+    verb: ownsPacket || primaryEventOwnsNarration(settledTurn.kind) ? (verb ?? 'used') : (verb ?? ''),
+    target: settledTurn.kind === 'attack' ? (settledTurn.targets[0] || undefined) : (settledTurn.targets[0] || target),
     outcome,
     ...(priorGm?.id
       ? {
@@ -1684,13 +1857,34 @@ export function buildCompletedEventPacket(
     justKilled,
     combatLive: !!enc && !justKilled,
     mood: state.sceneFacts?.tension && state.sceneFacts.tension !== 'unknown' ? state.sceneFacts.tension : undefined,
+    timeOfDay: state.sceneFacts?.timeOfDay && state.sceneFacts.timeOfDay !== 'unknown' ? state.sceneFacts.timeOfDay : undefined,
     phase: justKilled ? 'cleared' : enc?.phase ? enc.phase : state.sceneFacts?.pendingEncounter ? 'pending' : 'idle',
     allowlist,
     refEnum,
     sceneBlock,
     refRecords,
+    physicalScene: formatPhysicalSceneFacts(state),
+    resources: {
+      hp: state.character?.hp ?? 0,
+      maxHp: state.character?.maxHp ?? 0,
+      level: state.character?.level ?? 1,
+      ...(typeof state.character?.mp === 'number' ? { mp: state.character.mp, maxMp: state.character.maxMp ?? state.character.mp } : {}),
+      ...(typeof state.character?.sp === 'number' ? { sp: state.character.sp, maxSp: state.character.maxSp ?? state.character.sp } : {}),
+    },
+    ...(state.lastCheckResult
+      ? { lastCheck: { label: state.lastCheckResult.label ?? 'Check', outcome: state.lastCheckResult.outcome } }
+      : {}),
+    ...(state.lifelineFact ? { lifelineFact: state.lifelineFact } : {}),
+    ...(consumedItemThisTurn(extras?.priorState, state) ? { consumedItem: consumedItemThisTurn(extras?.priorState, state) } : {}),
     // A check chip's failure cost is menu text, not what the player did.
     playerAction: meetingMoveBase(action) || '(opening)',
+    ...(ungroundedCraftConstraint(state, action) ? { groundingConstraint: ungroundedCraftConstraint(state, action) } : {}),
+    ...(emptySceneCrowdConstraint(state, action) ? { crowdConstraint: emptySceneCrowdConstraint(state, action) } : {}),
+    mechanicalConstraint: mechanicalTruthConstraint(extras?.priorState, state, action),
+    itemsAdded: inventoryGained(extras?.priorState, state),
+    playerCrafted: !!(state.craftAttempt?.succeeded && state.craftAttempt.source === 'craft'),
+    statPointSpent: !!extras?.priorState && spentStatPoints(state) > spentStatPoints(extras.priorState),
+    ...(travelDirectionConstraint(state) ? { travelConstraint: travelDirectionConstraint(state) } : {}),
     talkTopic: hallTalkTopic(action) ?? undefined,
     talkAsked: hallTalkTopic(action) ? countSameHallTopicRepeats(state, playerInput) : undefined,
     recentBeats: rhythmBeats(state),
@@ -1728,7 +1922,18 @@ export function buildCompletedEventPacket(
     ledgerChanges: ledgerRead ? ledgerReadChanges(state) : undefined,
     systemBlock: state.systemHousing ? formatSystemBlock(state.systemHousing) : undefined,
     ledgerRead: ledgerRead || undefined,
-    engineResult: withRoadMeetingEvent(state, extras?.engineResult) || undefined,
+    ledgerSheet: ledgerRead ? ledgerReadSnapshot(state) || undefined : undefined,
+    readObservation: /^read\b/i.test(action) ? readObservationFact(state, action, target) || undefined : undefined,
+    engineResult: (/^Fight:/i.test((extras?.engineResult ?? '').trim()) ? (extras?.engineResult ?? '').trim() : undefined)
+      || (primaryEventOwnsNarration(settledTurn.kind) || settledTurn.kind === 'offer' || settledTurn.kind === 'attack' || settledTurn.kind === 'rest' || settledTurn.kind === 'heal' || settledTurn.kind === 'use-item' || settledTurn.kind === 'buy' || settledTurn.speech?.missingRecipients || settledTurn.outcome === 'refusal'
+        ? settledTurn.fact
+        : undefined)
+      || withRoadMeetingEvent(state, extras?.engineResult)
+      || undefined,
+    primaryEvent,
+    settledTurn,
+    knownPlaces: (state.places ?? []).map((place) => (place.name ?? '').trim()).filter(Boolean),
+    ...(firstFightChoiceSet(state).active ? { firstFightChoices: firstFightChoiceSet(state).options } : {}),
     readerStepResults: extras?.readerStepResults?.length ? extras.readerStepResults : undefined,
     questCues: extras?.questCues?.length ? extras.questCues : undefined,
     movement,
@@ -1785,7 +1990,10 @@ export function movementFact(state: GameState, playerAction?: string): string {
   const stay = playerAction && TALK_ACTION.test(playerAction) ? TALK_STAYS : '';
   const line = movementLine(state, stay);
   const beat = travelBeatFact(state);
-  return beat ? (line ? `${line} ${beat}` : beat) : line;
+  const moved = state.circling?.movedTurn != null && state.circling.movedTurn === state.turn;
+  const gateAway = moved ? travelAwayFromBarredGateFact(state) : '';
+  const body = beat ? (line ? `${line} ${beat}` : beat) : line;
+  return [body, gateAway].filter(Boolean).join(' ');
 }
 function movementLine(state: GameState, stay: string): string {
   const here = (state.currentLocation ?? '').replace(/\s+/g, ' ').trim();
@@ -1794,15 +2002,33 @@ function movementLine(state: GameState, stay: string): string {
   const movedNow = c?.movedTurn != null && c.movedTurn === state.turn;
   const j = state.journey;
   if (j && j.legsDone < j.legsTotal) {
-    const ground = `the ${j.ground.toLowerCase()}`;
+    const ground = (underwayHereLabel(state) || `the ${(j.ground || 'road').toLowerCase()}`).replace(/^the\s+the\s+/i, 'the ');
+    const originRaw = (j.origin ?? j.from).trim();
+    const aimedRaw = (j.aimedToward ?? j.to).trim();
+    const origin = isRoadLabel(originRaw) ? (j.from && !isRoadLabel(j.from) ? j.from : 'the last place') : originRaw;
+    const aimed = isRoadLabel(aimedRaw) ? (j.to && !isRoadLabel(j.to) ? j.to : 'the next place') : aimedRaw;
+    if (j.reversing) {
+      return movedNow
+        ? `Reversing this turn: on the road from the midpoint back toward ${origin}, now on ${ground}. ${aimed} was never reached and was not departed. Show ${ground} and what is on it; no arrival at ${aimed}, and never narrate leaving ${aimed}.`
+        : `No move this turn: still reversing on ${ground} back toward ${origin}. ${aimed} was never reached. Do not narrate leaving or arriving.${stay}`;
+    }
     return movedNow
-      ? `Moved this turn: on from ${j.from} toward ${j.to}, now on ${ground}. Show ${ground} and what is on it; no arrival, and never tell how long the trip has taken or how far is left.`
-      : `No move this turn: still on ${ground} between ${j.from} and ${j.to}. Do not narrate leaving or arriving.${stay}`;
+      ? `Moved this turn: on from ${origin} toward ${aimed}, now on ${ground}. ${aimed} is still ahead and has not been reached. Show ${ground} and what is on it; no arrival, and never tell how long the trip has taken or how far is left.`
+      : `No move this turn: still on ${ground} between ${origin} and ${aimed}. ${aimed} has not been reached. Do not narrate leaving or arriving.${stay}`;
   }
   const spot = hereSpotFact(state);
   if (spot && !movedNow) return spot;
-  const prev = c?.prevPlace?.replace(/\s+/g, ' ').trim() ?? '';
-  const from = prev && !isRoadLabel(prev) && prev.toLowerCase() !== here.toLowerCase() ? prev : '';
+  const prev = [
+    state.previousLocationSheet?.name,
+    c?.prevPlace,
+    state.journey?.origin,
+    state.journey?.from,
+  ].map((n) => (n ?? '').replace(/\s+/g, ' ').trim()).find((n) => n && !isRoadLabel(n) && n.toLowerCase() !== here.toLowerCase()) ?? '';
+  const from = prev;
+  const road = state.sceneFacts?.roadProvenance;
+  if (movedNow && road?.reversing && !road.reachedDestination) {
+    return `Turned back this turn: reversing from the midpoint back to ${road.origin}. ${road.aimedToward} was never reached and was not departed. Narrate the return toward ${road.origin}; never say they left ${road.aimedToward} or that the road ran past ${road.aimedToward} as a place they had entered.`;
+  }
   // Turn-back packet line: owned by shortReturnTurn (choiceRanking), not a second label phrase match.
   if (movedNow && c?.shortReturnTurn === state.turn) {
     // 29z9j — short turn-back is a return to the same scene, not a new arrival.
@@ -1977,9 +2203,11 @@ export function formatWriterFacingEvent(
   const talk = (packet.talkContext ?? '').trim();
   if (talk) lines.push(talk, '');
   lines.push(
+    'TURN RECORD',
+    'Past tense. Place names and person names stay separate nouns. Speech lines hold only the spoken words.',
     thirdPerson
-      ? `Narrate this completed event in past tense, close third person on ${who} (${pov.he}/${pov.him}/${pov.his}) — never "you" for ${who} in the story.`
-      : 'Narrate this completed event in past tense.',
+      ? `Viewpoint: close third person on ${who} (${pov.he}/${pov.him}/${pov.his}).`
+      : 'Viewpoint: the player character.',
     '',
   );
   // M1 — FactSheet is the single facts block (settings slot reserved for 6b).
@@ -1988,10 +2216,18 @@ export function formatWriterFacingEvent(
     lines.push(formatFactSheetForWriter(packet.factSheet, { writerLeaf: true }));
     lines.push('');
   }
+  if (packet.physicalScene?.length) {
+    lines.push(...packet.physicalScene);
+    lines.push('');
+  }
   lines.push(
     'COMPLETED EVENT:',
-    panelRead ? ledgerReadEventLine(who, pov.him, housingFromSystemBlock(packet.systemBlock)) : `${who} ${packet.verb}${target}.`,
-    `Outcome: ${panelRead ? 'read the change below' : packet.outcome}.`,
+    panelRead
+      ? ledgerReadEventLine(who, pov.him, housingFromSystemBlock(packet.systemBlock))
+      : packet.settledTurn?.kind === 'offer' && packet.settledTurn.fact
+        ? packet.settledTurn.fact
+        : `${who} ${packet.verb}${target}.`,
+    `Outcome: ${panelRead ? 'the current sheet is below' : packet.outcome}.`,
   );
   // Brief 47 — committed action + target ids (facts, not a restatement of the player label; T10ECHO stays).
   if (packet.actionId) lines.push(`ACTION ID: ${packet.actionId}`);
@@ -2007,17 +2243,10 @@ export function formatWriterFacingEvent(
   // Content slot only — settled fact. "Already shown / write consequence" lives on PLAYER/ACTION
   // below. Do not glue those instructions into this line (live salt-road T4 echoed them as story).
   if (packet.engineResult) {
-    const fightClose = terminalFightOutcome(packet.engineResult);
     // VR1-b: engineResult may include "Check success." / "Check failure." from outcomeFactFromRecord — one outcome fact.
     lines.push(
       `ENGINE RESULT: ${writerEngineResult(packet.engineResult, pcStorySubject(pcPov(packet.pc)))}`,
     );
-    // Own instruction line (not inside the ENGINE RESULT content slot).
-    if (fightClose && fightClose.outcome !== 'escaped') {
-      lines.push(
-        'Fight-close already on the combat log — narrate the moment and aftermath, do not restate it.',
-      );
-    }
   }
   // Brief 51 / h5 — Search commit: bind each found id (or narrate found-nothing), and say how or where.
   {
@@ -2025,17 +2254,27 @@ export function formatWriterFacingEvent(
     if (sf) {
       lines.push(
         sf.nothing || !sf.ids.length
-          ? 'FOUND: nothing — do not bind a kit or person id as a find this beat.'
-          : `FOUND IDS: ${sf.ids.join(', ')} — bind each of these as a find this beat, and say how or where it was found from the ENGINE RESULT.`,
+          ? 'FOUND: nothing.'
+          : `FOUND IDS: ${sf.ids.join(', ')}.`,
       );
     }
   }
   if (panelRead) {
     const readHousing = housingFromSystemBlock(packet.systemBlock);
     const readShows = readHousing === 'world_status'
-      ? 'Nothing shows these facts; they are simply known. Only the change is given, never the sheet, speech or story'
-      : 'The game paints it; only the change is given, never the sheet, speech or story';
+      ? 'Nothing shows these facts; they are simply known. The current values requested are required: level, HP, MP, XP, stats, and skills. Changes since the last read are extra context only'
+      : 'The game paints it. The current values requested are required: level, HP, MP, XP, stats, and skills. Changes since the last read are extra context only';
     lines.push(`${ledgerReadLabel(readHousing)} (game chrome: ${writerHousingClause(packet.systemBlock)} ${readShows}): ${ledgerChangeFact(packet.ledgerChanges)}`);
+    if (packet.ledgerSheet) lines.push(`SHEET: ${packet.ledgerSheet}`);
+    const level = packet.resources?.level ?? 1;
+    const hpNow = packet.hp?.current ?? packet.resources?.hp;
+    const hpMax = packet.hp?.max ?? packet.resources?.maxHp;
+    const mpNow = packet.resources?.mp;
+    const mpMax = packet.resources?.maxMp;
+    const currentBits = [`Level ${level}`];
+    if (hpNow != null && hpMax != null) currentBits.push(`HP ${hpNow} / ${hpMax}`);
+    if (mpNow != null) currentBits.push(`MP ${mpNow} / ${mpMax ?? mpNow}`);
+    lines.push(`CURRENT: ${currentBits.join('; ')}.`);
   }
   if (packet.reader) lines.push(formatReaderLine(packet.reader));
   // Housing scene physics only — never formatSystemBlock's "SYSTEM: … Known: health, …"
@@ -2056,9 +2295,7 @@ export function formatWriterFacingEvent(
   }
   if (packet.xp > 0) lines.push(`XP: ${packet.xp}.`);
   if (packet.loot.length) {
-    lines.push(
-      `Loot: ${packet.loot.join(', ')}. Bind each newly gained item on this page, and say how or where it was found when the ENGINE RESULT or FOUND IDS say.`,
-    );
+    lines.push(`Loot: ${packet.loot.join(', ')}.`);
   }
   if (packet.witnesses.length) lines.push(`Witnesses: ${packet.witnesses.join(', ')}.`);
   // q72: one SCENE block replaces overlapping PEOPLE / INFO SHEETS / HOW THEY ARE NOW / MENTION dumps.
@@ -2074,6 +2311,23 @@ export function formatWriterFacingEvent(
     if (packet.stances?.length) lines.push(`HOW THEY ARE NOW (set by what happened; play it, do not change it):\n${packet.stances.join('\n')}`);
   }
   if (packet.gates?.length) lines.push(`LOCKS:\n${packet.gates.join('\n')}`);
+  const body = packet.resources;
+  if (body) {
+    lines.push(`RESOURCES: HP ${body.hp}/${body.maxHp}${typeof body.mp === 'number' ? ` MP ${body.mp}/${body.maxMp ?? body.mp}` : ''}${typeof body.sp === 'number' ? ` SP ${body.sp}/${body.maxSp ?? body.sp}` : ''}.`);
+    if (body.hp >= body.maxHp) lines.push('The player is unhurt. Cuts, wounds, and lingering injuries are not on the record.');
+    if (typeof body.mp === 'number' && body.maxMp && body.mp >= body.maxMp && typeof body.sp === 'number' && body.maxSp && body.sp >= body.maxSp) {
+      lines.push('Mana and stamina are full. Low stamina or mana is not on the record.');
+    }
+  }
+  if (packet.lastCheck && packet.lastCheck.outcome === 'failure') {
+    lines.push(`CHECK FAILED: ${packet.lastCheck.label}.`);
+  }
+  if (packet.lifelineFact) {
+    lines.push(`LIFELINE: the fight was lost. ${packet.lifelineFact}`);
+  }
+  if (packet.consumedItem) {
+    lines.push(`CONSUMED: ${packet.consumedItem}.`);
+  }
   if (packet.cardWant) lines.push(`What they want (their own reason; the answer says it in their words): ${packet.cardWant}`);
   if (packet.cardOffer) lines.push(`What they offer (still open; the player has not taken it): ${packet.cardOffer}`);
   // Brief 103 — a problem raised or work offered; the "Offer to help" chip is the only way it becomes a quest.
@@ -2088,16 +2342,62 @@ export function formatWriterFacingEvent(
     lines.push(`OPENING RITE REFUSAL: ${packet.openingRiteRefusePersist}`);
   }
   if (packet.mood) lines.push(`Mood: ${packet.mood}.`);
+  if (packet.timeOfDay && packet.timeOfDay !== 'unknown') {
+    lines.push(`TIME: it is ${packet.timeOfDay}.`);
+  }
   if (opts?.stricter) {
     lines.push('STRICT: Use only the nouns listed. Outcome is immutable.');
   }
   lines.push('');
   // MENTION list derives from SCENE (packet.allowlist already rebuilt from it when sceneBlock is set).
   lines.push(`YOU MAY ONLY MENTION: ${packet.allowlist.length ? packet.allowlist.join(', ') : 'none'}.`);
+  lines.push(`ALLOWED CAST: ${packet.allowlist.filter((name) => /^[A-Z]/.test(name)).slice(0, 12).join(', ') || 'none'}. Use these names.`);
+  if (packet.playerCrafted) lines.push('WORK RECORD: the player made an item.');
+  else lines.push('WORK RECORD: the player did not forge an item.');
+  const claimed = resolveClaimedWork(
+    {
+      craftAttempt: packet.playerCrafted ? { succeeded: true, source: 'craft', itemName: 'crafted work' } : undefined,
+      completedEvent: packet,
+    } as GameState,
+    packet.playerAction ?? '',
+  );
+  if (claimed.claimed && !packet.playerCrafted) lines.push(`WORK RECORD: ${claimed.reason}`);
+  const settled = packet.settledTurn;
+  if (settled?.speech?.answers?.length) {
+    lines.push('SETTLED RESPONSES:');
+    for (const row of settled.speech.answers) {
+      if (row.kind === 'open') {
+        const context = (row.context ?? '').trim();
+        const boundary = (row.boundary ?? '').trim();
+        lines.push(`- ${row.respondent}: open in-character reply.${context ? ` Context: ${context}.` : ''}${boundary ? ` Do not invent: ${boundary}.` : ''}`);
+      } else {
+        lines.push(`- ${row.respondent}: ${row.kind}. ${row.fact}`);
+      }
+    }
+  }
+  const encounter = (settled?.secondary?.encounter ?? '').trim();
+  lines.push(encounter && settled?.kind === 'attack' ? `ENCOUNTER: ${encounter}.` : 'ENCOUNTER: none.');
+  if (packet.systemBlock && settled?.kind !== 'system-read' && settled?.kind !== 'stat-spend' && settled?.kind !== 'stat-refuse') {
+    lines.push('SYSTEM RECORD: numeric mechanics stay on the System record. Scene narration does not announce rewards or interface activity.');
+  }
+  if (/^read\b/i.test(packet.playerAction ?? '')) {
+    const readOk = packet.lastCheck?.outcome === 'success';
+    lines.push(readOk ? 'READ: the check succeeded.' : 'READ: the check did not succeed.');
+    if (packet.readObservation) lines.push(`READ OBSERVATION: ${packet.readObservation}`);
+  }
   lines.push('');
   lines.push('TOKEN PROSE — return JSON only (no markdown).');  // 28l — the count comes before the example and the example has four full lines: writers copy the
   // example's shape, and a one-line example came back as one place-name line.
-  const whereWas = povExample(pov, { second: 'where you were', third: 'where {N} was', first: 'where I was' });
+  const ownsNarration = primaryEventOwnsNarration(packet.settledTurn?.kind ?? packet.primaryEvent?.kind);
+  const movingNow = !ownsNarration && (
+    /^(?:Moved this turn|Reversing this turn)/.test(packet.movement ?? '')
+    || packet.verb === 'traveled'
+    || packet.outcome === 'set out'
+    || packet.outcome === 'arrived'
+  );
+  const whereWas = movingNow
+    ? povExample(pov, { second: 'where you walked this turn', third: 'where {N} walked this turn', first: 'where I walked this turn' })
+    : povExample(pov, { second: 'where you were', third: 'where {N} was', first: 'where I was' });
   const whatDid = povExample(pov, {
     second: 'what you did (only the act the player chose) and what came of it',
     third: 'what {N} did (only the act the player chose) and what came of it, told close on {him}',
@@ -2111,8 +2411,13 @@ export function formatWriterFacingEvent(
   // A talk turn with someone here carries the answer as their own quoted words, said now: a shape with
   // no speech line came back as "he answered", and a repeated question came back as a report.
   const enumRefs = packet.refEnum ?? [];
-  const personRef = enumRefs.find((r) => tokenUseMatchesClass('speaker', r.klass));
-  const talkedTo = (packet.verb === 'spoke' || !!packet.talkTopic) && !!personRef;
+  const addressedName = ((packet.talkContext ?? '').match(/^ADDRESSEE:\s*(.+)$/m)?.[1] ?? packet.target ?? '').trim();
+  const personRef =
+    (addressedName
+      ? enumRefs.find((r) => tokenUseMatchesClass('speaker', r.klass) && r.display.toLowerCase() === addressedName.toLowerCase())
+      : undefined)
+    ?? enumRefs.find((r) => tokenUseMatchesClass('speaker', r.klass));
+  const talkedTo = !ownsNarration && (packet.verb === 'spoke' || !!packet.talkTopic) && !!personRef;
   const askedBefore = talkedTo && (packet.talkAsked ?? 0) >= 2;
   // The shape names real REF ENUM rows by their own tokens: the writer binds by tok and code looks up the id.
   const dest = packet.destinationRef;
@@ -2125,7 +2430,7 @@ export function formatWriterFacingEvent(
   const answerLine = panelRead
     ? `{"fn":"react","text":"<sentence: what that change meant to ${who} now, as plain words — ${housingClause}>"}`
     : talkedTo && actorTok
-      ? `{"fn":"speech","speaker_tok":"${actorTok}","text":"<one full spoken sentence for @${actorTok} said now — include attribution yourself; code does not add quote marks or said-tags — not a report of what they said>"}`
+      ? `{"fn":"speech","speaker_tok":"${actorTok}","text":"<the spoken words only for @${actorTok} said now — no said-tag inside the line; speaker_tok is the attribution — not a report of what they said>"}`
       : `{"fn":"react","text":"<sentence: how ${actorTok ? `@${actorTok} or ` : ''}the room answered>"}`;
   const refsShape = [
     ...(placeTok ? [`{"tok":"${placeTok}","use":"place"}`] : []),
@@ -2133,26 +2438,31 @@ export function formatWriterFacingEvent(
     ...(dest && dest.tok !== placeTok ? [`{"tok":"${dest.tok}","use":"place"}`] : []),
   ].join(',');
   const didWhat = panelRead
-    ? `what changed since ${who} last looked — ${housingClause}`
-    : dest
+    ? `the current level, HP, MP, XP, stats, and skills — ${housingClause}`
+    : dest && !ownsNarration
       ? `${whatDid}, naming @${dest.tok} as where ${who} was headed`
       : whatDid;
   const hookLine = `{"fn":"hook","text":"<sentence: one thing ${who} can see or hear in front of them now — never a choice, a decision, a task still to do, or time passing>"}`;
   const bodyLines = placeGiven
     ? `{"fn":"action","text":"<sentence: ${didWhat} — the first thing that changed>"},${answerLine},${hookLine}`
     : `{"fn":"place","text":"<sentence: ${whereWas}${placeTok ? `, using @${placeTok}` : ''}>"},{"fn":"action","text":"<sentence: ${didWhat}>"},${answerLine},${hookLine}`;
-  if (packet.engineMode === 'dnd') lines.push(`The whole beat is at most ${TABLETOP_BEAT_WORDS} words.`);
-  if (placeGiven) {
-    lines.push('HERE is already on the page. Open on what changed this turn. Do not narrate an arrival the beat did not grant.');
+  if (talkedTo && personRef) {
+    lines.push(`SPEAKER TOKEN: @${personRef.tok} is ${personRef.display}.`);
   }
-  if (askedBefore) {
-    lines.push('The player has asked this before. The answer is a new quoted line said now, in new words — not "they told" or "they said" about an earlier answer.');
+  if (packet.firstFightChoices?.length) {
+    lines.push(`FIRST FIGHT: ${packet.firstFightChoices.join(' / ')}. These are the only choices this beat.`);
   }
+  if (packet.knownPlaces?.length) {
+    lines.push(`KNOWN PLACES: ${packet.knownPlaces.join(', ')}.`);
+  }
+  lines.push(`ACTOR: ${who} is the player character and is written by name, never as a PLACE or ITEM token.`);
+  if (personRef) {
+    lines.push(`The action line's subject is ${who}, never @${personRef.tok}.`);
+  }
+  if (askedBefore) lines.push('ASKED BEFORE: yes.');
   lines.push('Shape (replace every <...> with your own words):');
   lines.push(`{"refs":[${refsShape}],"lines":[${bodyLines}]}`);
-  lines.push('refs.use: speaker|actor|addressed|corpse|prop_used|worn|place. lines.fn: place|action|speech|react|hook.');
-  lines.push('Name entities as @tN tokens from the REF ENUM; use no other names. refs.tok is the REF ENUM token itself (t5 means the t5 row); code looks up the id.');
-  if (thirdPerson) lines.push(`The player character is ${who}: write that name plainly (no token) and ${pov.he}/${pov.him}/${pov.his} for them.`);
+  if (thirdPerson) lines.push(`The player character is ${who}: write that name plainly, never as a token, and ${pov.he}/${pov.him}/${pov.his} for them.`);
   lines.push(formatRefEnumForWriter(packet.refEnum ?? []));
   if (opts?.stricter) {
     lines.push('TOKEN REPAIR: fill only missing fn slots. Same REF ENUM. Do not invent ids.');
@@ -2174,15 +2484,510 @@ export function formatWriterFacingEvent(
   const opening = !act || act === '(opening)';
   lines.push(opening ? 'PLAYER: (opening)' : 'PLAYER: (already shown in UI — do not restate)');
   if (!opening) {
-    lines.push(
-      `ACTION: write the consequence and world/NPC response for this beat — do not restate the player's act. Do not retell an arrival already written, and do not answer a different action.`,
-    );
-    if (packet.combatLive && WRITER_ATTACK.test(act)) {
-      lines.push('The attack is on the page: show the blow landing, glancing or missing, and the foe answering it.');
-    }
-    lines.push('Plain speech: short concrete sentences a reader could say aloud. No abstract summary, no fragments.');
+    if (packet.groundingConstraint) lines.push(packet.groundingConstraint);
+    if (packet.crowdConstraint) lines.push(packet.crowdConstraint);
+    if (packet.mechanicalConstraint) lines.push(packet.mechanicalConstraint);
+    if (packet.travelConstraint) lines.push(packet.travelConstraint);
   }
   return lines.join('\n').trim();
+}
+
+const CRAFT_CLAIM = /\b(?:forged|forging|craft|crafted|crafting|horseshoe)\b|\bforge\s+(?:a|an|the|me|this|one)\b|\b(?:i|we)\s+forge\b/i;
+const CRAFT_OFFER = /\b(?:offer|sell|trade|holding|holds|held)\b/i;
+const CRAFT_ITEM = /\b(?:knife|blade|horseshoe|hammer|iron)\b/i;
+const ROOM_FORGE = /\b(?:forge|anvil|smithy)\b/i;
+
+function roomHasForgeTool(state: GameState): boolean {
+  const place = (state.places ?? []).find((p) => (p.name ?? '').toLowerCase() === (state.currentLocation ?? '').toLowerCase());
+  const bits = [
+    state.currentLocation,
+    place?.description,
+    place?.kind,
+    ...(state.sceneFacts?.props ?? []),
+    ...(state.locationSheet?.interactables ?? []).map((row) => row.name ?? ''),
+  ];
+  return ROOM_FORGE.test(bits.filter(Boolean).join(' '));
+}
+
+function inventoryNames(state: GameState): string {
+  return (state.inventory ?? []).map((item) => item.name ?? '').join(' ').toLowerCase();
+}
+
+/** Typed craft or offer of a forged item Jax does not carry, in a room with no forge or anvil. */
+export function ungroundedCraftConstraint(state: GameState, playerAction: string): string {
+  const act = (playerAction ?? '').trim();
+  if (!act || act === '(opening)') return '';
+  // An offer to repair someone else's blade is not a claim that Jax forged or holds that blade.
+  const repairOffer = /\b(?:repair|mend|fix|sharpen)\b/i.test(act) && !CRAFT_CLAIM.test(act);
+  const craft = CRAFT_CLAIM.test(act) || (!repairOffer && CRAFT_OFFER.test(act) && CRAFT_ITEM.test(act));
+  if (!craft) return '';
+  const held = inventoryNames(state);
+  const missingItem = [...act.toLowerCase().matchAll(/\b(knife|blade|horseshoe|hammer|iron)\b/g)]
+    .some((m) => !held.includes(m[1]!));
+  const missingTool = CRAFT_CLAIM.test(act) && !roomHasForgeTool(state);
+  if (!missingItem && !missingTool) return '';
+  const who = (state.character?.name ?? 'Jax').trim() || 'Jax';
+  return `DO NOT invent items or tools ${who} does not carry or that are not in this room — ${who} has no forged knife, hammer, or anvil here.`;
+}
+
+/** Prose that shows a forged item or forge tool the typed act claimed but the record does not hold. */
+export function proseInventsUngroundedCraft(state: GameState, playerAction: string, prose: string): boolean {
+  const claim = resolveClaimedWork(state, playerAction);
+  if (claim.claimed && !claim.available) return proseClaimsUngroundedWork(state, playerAction, prose);
+  if (!ungroundedCraftConstraint(state, playerAction)) return false;
+  const held = inventoryNames(state);
+  const narrated = (prose ?? '').replace(/["“][^"”]*["”]/g, ' ');
+  if (/\b(?:anvil|forge|smithy|horseshoe)\b/i.test(narrated) && !roomHasForgeTool(state) && !/\b(?:anvil|forge|smithy|horseshoe)\b/i.test(held)) {
+    return true;
+  }
+  return prosePraisesUngroundedCraft(state, prose);
+}
+
+/** Praise or inspection of claimed work follows the craft record, not a phrase catalogue. */
+export function prosePraisesUngroundedCraft(state: GameState, prose: string): boolean {
+  if (state.craftAttempt?.succeeded && state.craftAttempt.source === 'craft') return false;
+  if (state.completedEvent?.playerCrafted) return false;
+  const action = state.completedEvent?.playerAction ?? '';
+  return proseClaimsUngroundedWork(state, action, prose);
+}
+
+const CROWD_ACT = /\b(?:villagers|crowd|arguing|mediate)\b/i;
+
+/** Typed mediate/crowd act when fewer than two people are here and no crowd is on the record. */
+export function emptySceneCrowdConstraint(state: GameState, playerAction: string): string {
+  const act = (playerAction ?? '').trim();
+  if (!act || act === '(opening)' || !CROWD_ACT.test(act)) return '';
+  if (peopleHere(state).length >= 2) return '';
+  if (state.sceneFacts?.crowd === 'present') return '';
+  return 'FACT: There is no crowd or arguing villagers here — narrate the empty place instead of inventing villagers.';
+}
+
+function inventoryQty(state: GameState, name: string): number {
+  const want = name.toLowerCase();
+  return (state.inventory ?? []).reduce((n, item) => n + ((item.name ?? '').toLowerCase() === want ? (item.quantity ?? 1) : 0), 0);
+}
+
+function isBareInsightLabel(line: string): boolean {
+  const text = (line ?? '').replace(/\.$/, '').trim();
+  return !text
+    || /^manner:/i.test(text)
+    || /^(?:addressed|informant|neutral|hostile|friendly)$/i.test(text);
+}
+
+function readObservationFact(state: GameState, action: string, target?: string): string {
+  if (isLedgerReadAction(action)) return '';
+  const named = (target ?? '').trim() || action.replace(/^read\s+/i, '').trim();
+  const memory = (state.npcMemories ?? []).find((row) => row.npcName.toLowerCase() === named.toLowerCase()
+    || named.toLowerCase().includes(row.npcName.toLowerCase()));
+  const fact = (memory?.facts ?? [])
+    .map((line) => stripGeneratorTags(line).trim())
+    .find((line) => line && !isInternalMemoryNote(line) && !isBareInsightLabel(line));
+  if (fact) return fact;
+  return '';
+}
+
+function spentStatPoints(state: GameState): number {
+  return (state.character?.statAllocations ?? []).reduce(
+    (n, row) => n + Object.values(row.bonus ?? {}).reduce((m, v) => m + (v ?? 0), 0),
+    0,
+  );
+}
+// Packet math stays local so the edge graph does not import abilityPoints. The count matches LITRPG_STAT_POINTS_PER_LEVEL = 1.
+
+function inventoryGained(prior: GameState | undefined, state: GameState): boolean {
+  if (!prior) return false;
+  const before = new Map((prior.inventory ?? []).map((it) => [it.id, it.quantity ?? 1]));
+  return (state.inventory ?? []).some((it) => (it.quantity ?? 1) > (before.get(it.id) ?? 0));
+}
+
+/** Packet truth: craft, drink, and stat spend follow the engine delta, never the typed wish. */
+export function mechanicalTruthConstraint(prior: GameState | undefined, state: GameState, action: string): string {
+  const crafted = inventoryGained(prior, state);
+  const consumed = !!consumedItemThisTurn(prior, state);
+  const spent = !!prior && spentStatPoints(state) > spentStatPoints(prior);
+  const bits = [
+    crafted ? 'An item was added to the bag this turn.' : 'No item was made or added this turn.',
+    consumed ? `A consumable was spent this turn: ${consumedItemThisTurn(prior, state)}.` : 'No consumable was spent this turn.',
+    spent ? 'A stat point was spent this turn.' : 'No stat point was spent this turn.',
+  ];
+  const waiting = unspentPointsWaiting(state);
+  if (waiting > 0) bits.push(`${waiting} unspent stat point${waiting === 1 ? '' : 's'} remain.`);
+  void action;
+  return `MECHANICAL TRUTH: ${bits.join(' ')} Do not narrate a forged item, a drink, or a spent point that this turn did not record.`;
+}
+
+function unquotedNarration(prose: string): string {
+  return (prose ?? '').replace(/["“][^"”]*["”]/g, ' ');
+}
+
+function talkOrAskAction(state: GameState): boolean {
+  const action = (state.completedEvent?.playerAction ?? state.completedEvent?.settledTurn?.attempted ?? '').trim();
+  return /^(?:talk to|speak to|ask)\b/i.test(action) || /\b(?:talk to|speak to|ask|vouch|parley)\b/i.test(action);
+}
+
+export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: GameState, prose: string): boolean {
+  const text = prose ?? '';
+  const held = inventoryNames(state);
+  const gained = prior ? inventoryGained(prior, state) : !!state.completedEvent?.itemsAdded;
+  const claimText = talkOrAskAction(state) ? unquotedNarration(text) : text;
+  if (/\b(?:forged|worked it into|hammer it|vouch for that steel|got the touch|clean nail|piece of work|serviceable blade|fine work|horseshoe)\b/i.test(claimText) && !gained && !/\b(?:nail|horseshoe|blade|knife)\b/i.test(held)) {
+    return true;
+  }
+  const crafted = !!(state.craftAttempt?.succeeded && state.craftAttempt.source === 'craft') || !!state.completedEvent?.playerCrafted;
+  if (!crafted && /\b(?:laid out|set out|held out|showed)\b/i.test(unquotedNarration(text)) && /\b(?:finished|forge|forged|smith(?:ing)? work|knife|horseshoe|blade)\b/i.test(unquotedNarration(text))) {
+    return true;
+  }
+  const buyFailed = state.completedEvent?.settledTurn?.kind === 'buy' && state.completedEvent.settledTurn.outcome !== 'success';
+  if (buyFailed && /\b(?:set|laid|placed|handed|bought|paid)\b/i.test(unquotedNarration(text)) && /\b(?:iron|coal|crate|goods)\b/i.test(unquotedNarration(text))) {
+    return true;
+  }
+  if (buyFailed) {
+    const price = (state.completedEvent?.settledTurn?.fact ?? '').match(/\b(\d+)\s+coin\b/i)?.[1];
+    const quoted = [...text.matchAll(/["“]([^"”]+)["”]/g)].map((row) => row[1] ?? '').join(' ');
+    if (price && /\b(?:coin|price|cost)\b/i.test(quoted) && !new RegExp(`\\b${price}\\b`).test(quoted) && /\b\d+\b/.test(quoted)) {
+      return true;
+    }
+  }
+  if (!talkOrAskAction(state) && /\b(?:nail|horseshoe)\b/i.test(unquotedNarration(text)) && /\b(?:forged|made|worked|received|gained|took)\b/i.test(unquotedNarration(text)) && !gained && !/\b(?:nail|horseshoe|blade|knife)\b/i.test(held)) {
+    return true;
+  }
+  const draughtBefore = prior ? inventoryQty(prior, 'Minor Healing Draught') : inventoryQty(state, 'Minor Healing Draught');
+  const draughtNow = inventoryQty(state, 'Minor Healing Draught');
+  if (/\b(?:drank|drunk|drink)\b/i.test(text) && /\b(?:vial|draught|potion)\b/i.test(text) && draughtNow >= draughtBefore && draughtNow > 0) {
+    return true;
+  }
+  const spent = prior ? spentStatPoints(state) > spentStatPoints(prior) : !!state.completedEvent?.statPointSpent;
+  if (!spent && /\b(?:committed it to Constitution|pushed them into Constitution|spent a (?:stat )?point|point was waiting|HP total ticked up|points were allocated|settling of vitality|unseen points)\b/i.test(text)) {
+    return true;
+  }
+  const level = state.character?.level ?? 1;
+  if (level !== 1 && /\bLevel one\b/i.test(text)) return true;
+  const hpNow = state.character?.hp ?? 0;
+  const hpDropped = (prior && hpNow < (prior.character?.hp ?? hpNow))
+    || (() => {
+      const painted = [...(state.log ?? [])].reverse().find((e) => e?.role === 'gm' && e.systemWindow?.lines?.length);
+      const line = painted?.systemWindow?.lines?.find((row) => /^HP:/i.test(row));
+      const was = Number(line?.match(/HP:\s*(\d+)/i)?.[1]);
+      return Number.isFinite(was) && hpNow < was;
+    })();
+  if (hpDropped && /\b(?:nothing had changed|nothing changed|told them nothing)\b/i.test(text)) {
+    return true;
+  }
+  if (prior && (state.character?.hp ?? 0) <= (prior.character?.hp ?? 0) && /\bHP total ticked up\b/i.test(text)) {
+    return true;
+  }
+  if (!gained && /\bdecent job\b/i.test(text) && !/\b(?:nail|horseshoe|blade|knife)\b/i.test(held)) {
+    return true;
+  }
+  const waiting = unspentPointsWaiting(state);
+  if (waiting > 0 && /\b(?:no new points waited|no (?:stat )?points? (?:were |was )?waiting|nothing waited there|no unspent stat points?|no (?:unspent )?stat points? to assign|panel showed no unspent|free points dropped to zero|points dropped to zero|no free points(?: left)?)\b/i.test(text)) {
+    return true;
+  }
+  const holdsDraught = (state.inventory ?? []).some((item) => /draught|vial|potion/i.test(item.name ?? '') && (item.quantity ?? 1) > 0);
+  if ((draughtNow > 0 || holdsDraught) && /\b(?:was|is|sat) empty\b/i.test(text) && /\b(?:vial|draught|potion|it)\b/i.test(text)) {
+    return true;
+  }
+  if (draughtNow > 0 && /\b(?:no healing draught|found no healing draught|no draught there)\b/i.test(text)) {
+    return true;
+  }
+  for (const item of state.inventory ?? []) {
+    const name = (item.name ?? '').trim();
+    const qty = item.quantity ?? 1;
+    if (!name || qty < 2) continue;
+    const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp(`\\b(?:only(?:\\s+had)?\\s+one|a single|just one|only one)\\s+${esc}\\b`, 'i').test(text)) return true;
+    if (new RegExp(`\\b${esc}\\b[^.!?]{0,40}\\b(?:only(?:\\s+had)?\\s+one|a single|just one)\\b`, 'i').test(text)) return true;
+  }
+  return false;
+}
+
+function unspentPointsWaiting(state: GameState): number {
+  if (state.engineMode !== 'litrpg' || !state.character || state.character.srd) return 0;
+  const earned = Math.max(0, (state.character.level ?? 1) - 1);
+  return Math.max(0, earned - spentStatPoints(state));
+}
+
+export function travelEnds(state: GameState): { from: string; here: string; moved: boolean } {
+  const here = (state.currentLocation ?? '').trim();
+  const dest = (state.journey?.to ?? state.journey?.aimedToward ?? '').trim();
+  const candidates = [
+    state.previousLocationSheet?.name,
+    state.circling?.prevPlace,
+    state.journey?.origin,
+    state.journey?.from,
+  ].map((n) => (n ?? '').trim()).filter(Boolean);
+  const from = candidates.find((n) => n.toLowerCase() !== here.toLowerCase() && (!dest || n.toLowerCase() !== dest.toLowerCase())) ?? '';
+  const moved = state.circling?.movedTurn != null && state.circling.movedTurn === state.turn;
+  return { from, here, moved };
+}
+
+export function travelDirectionConstraint(state: GameState): string {
+  const { from, here, moved } = travelEnds(state);
+  if (!here) return '';
+  if (!moved) return `TRAVEL: still at ${here}. Do not narrate leaving, walking away, or walking out of ${here}${from ? `, and do not narrate leaving ${from}` : ''}.`;
+  if (!from) return `TRAVEL: arrived at ${here}. Do not narrate setting out from ${here} or aiming for ${here}.`;
+  return `TRAVEL: from ${from} to ${here}. Narrate arrival at ${here}. Never write that they left ${here}, walked out of ${here}, walked away from ${here}, set out from ${here}, or aimed for ${here}.`;
+}
+
+export function proseReversesTravel(state: GameState, prose: string): boolean {
+  const { from, here, moved } = travelEnds(state);
+  if (!here) return false;
+  const text = prose ?? '';
+  const esc = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const departs = (place: string) => !!place && new RegExp(`\\b(?:left|walked out of|stepped out of|walked away from|set out from|out of)\\s+(?:the\\s+)?(?:busy\\s+|lit-up\\s+)?${esc(place)}\\b`, 'i').test(text);
+  if (/\bset out from\s+(?:the\s+)?([^,.]{2,60}?),\s*aiming for\s+(?:the\s+)?\1\b/i.test(text)) return true;
+  if (new RegExp(`\\b(?:set out from|aiming for)\\s+(?:the\\s+)?${esc(here)}\\b`, 'i').test(text) && (!from || moved)) return true;
+  if (departs(here)) return true;
+  if (here && new RegExp(`\\bleft\\b[^.!?]{0,48}\\b${esc(here)}\\b[^.!?]{0,24}\\bbehind\\b`, 'i').test(text)) return true;
+  if (!moved && departs(from)) return true;
+  if (!moved && from) {
+    const tail = from.split(/\s+/).pop() ?? '';
+    if (tail.length > 3 && new RegExp(`\\bleft\\b[^.!?]{0,48}\\b${esc(tail)}\\b`, 'i').test(text)) return true;
+  }
+  if (moved && from && new RegExp(`\\b(?:arrived at|walked into|entered)\\s+${esc(from)}\\b`, 'i').test(text)) return true;
+  const dest = (state.journey?.to ?? state.journey?.aimedToward ?? (moved ? here : '')).trim();
+  if (dest && dest.toLowerCase() !== (from || '').toLowerCase() && departs(dest)) return true;
+  if (dest) {
+    const tail = dest.split(/\s+/).pop() ?? '';
+    if (
+      tail.length > 3
+      && new RegExp(`\\bset out from\\b[^.!?]{0,48}\\b${esc(tail)}\\b`, 'i').test(text)
+      && new RegExp(`\\btoward(?:\\s+the)?\\s+${esc(tail)}\\b`, 'i').test(text)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function proseErasesHostiles(state: GameState, prose: string): boolean {
+  if (!state.activeEncounter?.name) return false;
+  return /\b(?:road|lane|street)\s+(?:was|ran)\s+(?:quiet|empty)|\bran empty and quiet\b/i.test(prose ?? '');
+}
+
+const ITEM_OR_PLACE_WORD = /^(?:Worn|Iron|Shortsword|Longsword|Sword|Blade|Tunic|Leather|Draught|Axe|Bow|Shield|Staff|Chapel|Table|Gate|Plaza|Road|Hall|Inn|Farm|Camp|Streets?|Antechamber|Board|Church|Keep|Market|Yard|Bridge|Tower|Mill|Shop|Lane|Path|Side|High|Patched|Minor|Healing|Coin|Exchange)$/i;
+
+function knownPlaceOrItemNames(state: GameState): string[] {
+  return [
+    state.currentLocation,
+    state.previousLocationSheet?.name,
+    state.circling?.prevPlace,
+    state.activeEncounter?.name,
+    ...(state.places ?? []).map((p) => p.name),
+    ...(state.inventory ?? []).map((i) => i.name),
+  ].filter((n): n is string => !!n && n.trim().length > 1);
+}
+
+export function inventedPersonName(state: GameState, prose: string): string {
+  const allow = [
+    state.character?.name,
+    state.currentLocation,
+    state.activeEncounter?.name,
+    state.sceneFacts?.lastKill?.name,
+    ...(state.places ?? []).map((p) => p.name),
+    ...(state.inventory ?? []).map((i) => i.name),
+    ...(state.npcMemories ?? []).filter((m) => !m.shouldExit).map((m) => m.npcName),
+    ...(state.companions ?? []).map((c) => c.name),
+    ...compileNounAllowlist(state),
+    ...(state.defeatedFoes ?? []),
+  ].filter((n): n is string => !!n)
+    .map((n) => n.toLowerCase());
+  const known = knownPlaceOrItemNames(state).map((n) => n.toLowerCase());
+  const text = prose ?? '';
+  const re = /\b[A-Z][a-z]+\s+[A-Z][a-z]+\b/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text))) {
+    const name = match[0];
+    // "The Void" is the front of "The Void-Touched Scavenger", not a new person.
+    if (/^(?:The|A|An)\s/.test(name)) continue;
+    const at = match.index;
+    if (text.charAt(at + name.length) === '-' || (at > 0 && text.charAt(at - 1) === '-')) continue;
+    const words = name.split(/\s+/);
+    const pc = (state.character?.name ?? '').trim().toLowerCase();
+    // A sentence opener plus the PC name ("Between Jax") is not a new person.
+    if (/^(?:Between|Toward|Towards|After|Before|Under|Over|Across|Beside|Against|Through|Without|Within|During|While|Since|Until|Upon|Into|Onto|From|With|When|Where|Then|Once|Still|Just|Only|Even|Also|Later)$/i.test(words[0] ?? '')) continue;
+    if (pc && words.some((word) => word.toLowerCase() === pc || pc.startsWith(`${word.toLowerCase()} `))) continue;
+    const low = name.toLowerCase();
+    // A known full name may license its own tail ("Orel Vane" inside "High Chanter Orel Vane").
+    // A bare token such as "Frost" cannot license a new full name.
+    if (allow.some((a) => a === low || a.endsWith(` ${low}`) || a.startsWith(`${low} `) || a.includes(` ${low} `))) continue;
+    if (name.split(/\s+/).some((word) => ITEM_OR_PLACE_WORD.test(word))) continue;
+    if (/^(?:Floor|Spire|Greyhollow|Ranking|Climber|Ash|High|Shadow)\b/.test(name)) continue;
+    const tail = text.slice(at).toLowerCase();
+    if (known.some((full) => full === low || full.startsWith(`${low} `) || full.endsWith(` ${low}`) || full.includes(` ${low} `) || (full.startsWith(`${low} `) && tail.startsWith(full)))) continue;
+    return name;
+  }
+  return '';
+}
+
+export { isInternalMemoryNote, stripGeneratorTags };
+
+/** Replace an ungrounded full name with a role already implied by the name, never a new person. */
+export function groundedRoleForName(name: string): string {
+  if (/\belder\b/i.test(name)) return 'the elder';
+  if (/\b(?:frost|bandit|raider|thug|rider)\b/i.test(name)) return 'the bandit';
+  return 'the stranger';
+}
+
+function knownCastSurnames(state: GameState): Set<string> {
+  const names = [
+    ...(state.npcMemories ?? []).filter((m) => !m.shouldExit).map((m) => m.npcName),
+    ...(state.companions ?? []).map((c) => c.name),
+    ...(state.sceneFacts?.present ?? []),
+  ];
+  const surnames = new Set<string>();
+  for (const name of names) {
+    const parts = (name ?? '').trim().split(/\s+/);
+    const last = parts.length > 1 ? parts[parts.length - 1] ?? '' : '';
+    if (/^[A-Z][a-z]+$/.test(last)) surnames.add(last.toLowerCase());
+  }
+  for (const surname of ['fenwick', 'hart', 'oakley', 'marl', 'hollin', 'elder', 'moss', 'linden']) surnames.add(surname);
+  return surnames;
+}
+
+function knownNameForSurname(state: GameState, surname: string): string {
+  const want = surname.toLowerCase();
+  const hits = [
+    ...(state.npcMemories ?? []).filter((m) => !m.shouldExit).map((m) => m.npcName),
+    ...(state.sceneFacts?.present ?? []),
+  ].filter((name) => (name ?? '').trim().split(/\s+/).pop()?.toLowerCase() === want);
+  const unique = [...new Set(hits.map((name) => name.trim()).filter(Boolean))];
+  return unique.length === 1 ? unique[0]! : '';
+}
+
+/** Drop a combat-log hit count, a dangling surname after "the stranger", and broken speech joins. */
+export function polishStoryJoins(state: GameState, prose: string): string {
+  let next = prose ?? '';
+  next = next.replace(/\b(?:The stranger|(?:The\s+)?[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\s+hit them(?: \d+ times)?\.\s*/g, '');
+  next = next.replace(/\bThe stranger,\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b/g, '$1');
+  next = next.replace(/\bThe stranger's\s+[a-z]+,\s+/g, '');
+  next = next.replace(/\b([Tt]he stranger)\s+([A-Z][a-z]+)\b/g, (all, role: string, surname: string) => {
+    if (!knownCastSurnames(state).has(surname.toLowerCase())) return all;
+    const known = knownNameForSurname(state, surname);
+    if (!known) return role;
+    return role.startsWith('T') ? known : known.charAt(0).toLowerCase() + known.slice(1);
+  });
+  next = next.replace(/\bSomeone in need said,/g, 'A person nearby said,');
+  next = next.replace(/\.,\s+/g, '. ');
+  // T35 leaked `.'. ` — an extra stop after a closed quote. Never swap the quote and the stop.
+  next = next.replace(/([.!?])(['"”’])\.\s+/g, '$1$2 ');
+  next = next.replace(/\.",\s+/g, '." ');
+  next = next.replace(/\b(said|asked|answered|replied)\s*,\s*\./gi, '$1.');
+  next = next.replace(/\b(said|asked|answered|replied)\s*\.\s*,/gi, '$1.');
+  next = next.replace(/\b(said|asked)\s*,\s*,/gi, '$1,');
+  for (const item of state.inventory ?? []) {
+    const name = (item.name ?? '').trim();
+    if (name.length < 3) continue;
+    const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    next = next.replace(new RegExp(`\\b${esc}\\s*[x×ü]\\s*\\d+\\b`, 'gi'), name);
+    next = next.replace(new RegExp(`\\b${esc}[x×ü]\\d+\\b`, 'gi'), name);
+  }
+  // "the quiet, dark the back streets" — keep the article on a real noun ("the wagons, but the Void").
+  next = next.replace(
+    /\bthe\s+((?:(?!(?:but|and|or|the|a|an)\b)[a-z]+,\s*)+(?:(?!(?:but|and|or|the|a|an)\b)[a-z]+))\s+the\s+(?=[a-z])/gi,
+    (full, span: string) => {
+      const last = (span.trim().split(/\s+/).pop() ?? '').toLowerCase();
+      if (/ing$/.test(last) || /(?:ed|es)$/.test(last)) return full;
+      return `the ${span} `;
+    },
+  );
+  next = next.replace(/\bthe\s+the\b/gi, 'the');
+  next = next.replace(/\bof the to\b/gi, 'of the');
+  next = next.replace(/\bNo any\b/g, 'No');
+  next = next.replace(/\bput them down lie\b/gi, 'put down the');
+  next = next.replace(/\bempty-grouped\b/gi, 'empty');
+  next = next.replace(/\bThe travel step resolved as done\.\s*/gi, '');
+  next = next.replace(/\b(?:a|an)\s+suit\s+of\s+(?:the\s+)?((?:leather|chain|scale|plate|hide|studded leather|ring)\s+(?:armor|armour|mail))\b/gi, '$1');
+  next = next.replace(/\bThe moment stayed with what was settled\.\s*/gi, '');
+  next = next.replace(/\bThe turn stayed with the settled facts\.\s*/gi, '');
+  next = next.replace(/\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)? spoke with Jax\.\s*/gi, '');
+  next = next.replace(/[^.!?]*\balready pushed [A-Z][\w'’-]+ to\.\s*/gi, '');
+  next = next.replace(/\b([A-Za-z][\w'’-]*(?:\s+[A-Za-z][\w'’-]*){1,6})\s+\1\b/g, '$1');
+  next = next.replace(/(^|[.!?]\s+)addressed\.\s*/gi, '$1');
+  next = next.replace(/\s+\baddressed\b\.?/gi, '');
+  next = next.replace(/\baddressed\.\s*/gi, '');
+  next = next.replace(/\bInsight read:\s*/gi, '');
+  next = next.replace(/\s+\./g, '.');
+  next = next.replace(/On the road between places/gi, 'the road');
+  next = next.replace(/\bOn road between places\b/gi, 'the road');
+  next = next.replace(/\btoward the On road between places\b/gi, 'toward the next place');
+  next = next.replace(/\balone the road\b/gi, 'alone on the road');
+  next = next.replace(/\bthe\s+the\s+road\b/gi, 'the road');
+  next = next.replace(/\bset out toward the road\b/gi, 'set out');
+  next = next.replace(/\btraveled toward (?:the )?road\b/gi, 'traveled on');
+  next = next.replace(/\broad to the road\b/gi, 'road ahead');
+  const roadDest = ((state.journey?.to ?? '').trim() && !/^(?:the\s+)?road$/i.test((state.journey?.to ?? '').trim()) && (state.journey?.to ?? '').trim().toLowerCase() !== 'on the road between places')
+    ? (state.journey?.to ?? '').trim()
+    : ((state.currentLocation ?? '').trim() && !/road between places/i.test(state.currentLocation ?? '') && !/^(?:the\s+)?road$/i.test(state.currentLocation ?? '')
+      ? (state.currentLocation ?? '').trim()
+      : '');
+  if (roadDest) {
+    next = next.replace(/\bThe road toward the road\b/gi, `The road toward ${roadDest}`);
+    next = next.replace(/\bwalked away from the road toward the road\b/gi, `walked away from the road toward ${roadDest}`);
+    next = next.replace(/\bheaded for the road\b/gi, `headed for ${roadDest}`);
+    next = next.replace(/\btoward the road\b/gi, `toward ${roadDest}`);
+  }
+  next = next.replace(/\bbetween\s+([^.]{2,48}?)\s+and\s+\1\b/gi, 'on the road');
+  const foe = (state.sceneFacts?.lastKill?.name ?? '').trim();
+  const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
+  if (foe) {
+    const actorEsc = actor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const foeEsc = foe.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    next = next.replace(new RegExp(`\\b${actorEsc}'s body lay\\s+(?!in\\b)`, 'gi'), `${foe}'s body lay `);
+    next = next.replace(new RegExp(`\\b(?:On\\s+)?${actorEsc}'s body were\\b`, 'gi'), `On ${foe}'s body were`);
+    next = next.replace(new RegExp(`\\bOn ${foeEsc}'s body were\\b`, 'gi'), `On ${foe}'s body were`);
+  }
+  next = next.replace(/\b((?:On the )?body lay) in ((?:leather|hide|scale|chain|plate|padded|studded|ring)\b)/gi, '$1 $2');
+  next = next.replace(/\bTalked\s*\/\s*asked\s*\(T\d+\)\.?/gi, '');
+  const seenSentences = new Set<string>();
+  next = splitProseSentences(next).filter((sentence) => {
+    const key = sentence.replace(/\s+/g, ' ').trim().toLowerCase();
+    if (!key || seenSentences.has(key)) return false;
+    seenSentences.add(key);
+    return true;
+  }).join(' ');
+  next = next.replace(/([.!?])\1+/g, '$1');
+  if (((next.match(/["“”]/g) ?? []).length % 2) === 1) {
+    next = next.replace(/["“]([^"”]+)$/g, '"$1"');
+  }
+  next = next.replace(
+    /\b([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\s+said,\s+\1\s+said,/g,
+    '$1 said,',
+  );
+  next = next.replace(/\b([a-z]{2,})([A-Z][a-z]+)\b/g, '$1 $2');
+  return next.replace(/\s+,/g, ',').replace(/\s{2,}/g, ' ').trim();
+}
+
+/** Drop sentences that name a person who is not on the allowed cast. Do not rewrite the name into a role. */
+export function scrubInventedPersonNames(state: GameState, prose: string): string {
+  const sentences = (prose ?? '').split(/(?<=[.!?])\s+/).filter(Boolean);
+  const kept = sentences.map((sentence) => {
+    let next = sentence;
+    for (let i = 0; i < 4; i++) {
+      const invented = inventedPersonName(state, next);
+      if (!invented) break;
+      const esc = invented.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      next = next.replace(new RegExp(`\\b${esc}\\b,?\\s*`, 'g'), '').replace(/\s+/g, ' ').trim();
+    }
+    return next;
+  }).filter((sentence) => {
+    if (!sentence || inventedPersonName(state, sentence)) return false;
+    if (/\b(?:Hired said|Someone in need said)\b/i.test(sentence)) return false;
+    const encounter = state.journey?.encounter;
+    const leader = (encounter?.name ?? '').trim();
+    const first = leader.split(/\s+/)[0] ?? '';
+    if (encounter?.kind === 'thugs' && /^[A-Z][a-z]+$/.test(first) && new RegExp(`\\b${first}\\b`).test(sentence) && !sentence.includes(leader)) {
+      return false;
+    }
+    return true;
+  });
+  return polishStoryJoins(state, kept.join(' '));
+}
+
+/** Prose that invents a crowd, shouting, or two arguing voices on an empty scene. */
+export function proseInventsEmptyCrowd(state: GameState, playerAction: string, prose: string): boolean {
+  if (!emptySceneCrowdConstraint(state, playerAction)) return false;
+  return /\bthe crowd\b|\bshouting\b|\bshouted\b|\btwo voices\b/i.test(prose ?? '');
 }
 const WRITER_ATTACK = /^(?:press the attack|attack|strike|swing|stab|slash|hit|charge|fight)\b/i;
 export function mentionAllowlistHas(allowlist: string[], token: string): boolean {
@@ -2205,6 +3010,7 @@ function isInstructionVoice(text: string): boolean {
     || /\bYOU MAY ONLY MENTION\b/.test(text)
     || /\bCOMPLETED EVENT:\b/.test(text)
     || /\bSTRICT:\s*Use only the nouns\b/i.test(text)
+    || /\bNo token\b/i.test(text)
   );
 }
 function hasChoiceListLeak(text: string): boolean {
@@ -2215,7 +3021,7 @@ function hasChoiceListLeak(text: string): boolean {
   );
 }
 function prematureLoot(prose: string, packet: CompletedEventPacket): boolean {
-  if (packet.loot.length > 0 || packet.outcome === 'looted') return false;
+  if ((packet.loot ?? []).length > 0 || packet.outcome === 'looted') return false;
   if (packet.justKilled || packet.outcome === 'killed') return false;
   if (!packet.combatLive && packet.outcome !== 'hit' && packet.outcome !== 'bloodied' && packet.outcome !== 'spawned') {
     return false;

@@ -28,7 +28,7 @@ export function enrichQuestJournalFields(q: Quest): Quest {
         const r = routes[j]!;
         if (r.revealed) continue;
         const label = (r.label ?? '').trim();
-        if (label) openLeads.push(label);
+        if (label && !/witness who knows the lead/i.test(label)) openLeads.push(label);
       }
       break;
     }

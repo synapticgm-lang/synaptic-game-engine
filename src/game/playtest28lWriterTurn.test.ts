@@ -92,14 +92,12 @@ describe('28l model-agnostic writer replies', () => {
       .toEqual({ text: 'Done.', issue: null, finishReason: 'stop' });
   });
 
-  it('plain prose and broken JSON both become story', () => {
+  it('plain prose becomes story; truncated JSON never does', () => {
     const { state, packet } = setup();
     expect(renderWriterDraft(GOOD, state, packet).prose).toContain('cracked font');
     const broken = '{"refs":[],"lines":[{"fn":"place","text":"You stood in the undercroft while dust drifted down."},'
       + '{"fn":"action","text":"You ran a hand along the cold wall and felt old carving';
-    const prose = renderWriterDraft(broken, state, packet).prose;
-    expect(prose).toMatch(/dust drifted down/);
-    expect(prose).toMatch(/cold wall/);
+    expect(renderWriterDraft(broken, state, packet).prose).toBe('');
   });
 
   it('issues are logged, never a failure: recycle / unresolved notes map to training labels', () => {

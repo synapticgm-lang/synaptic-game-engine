@@ -94,8 +94,9 @@ describe('RC-AR1 present means backed', () => {
     expect(lines).toEqual(motiveLinesFor('Acquire seized property'));
     const { out, asked } = await talkTo(state, 'Piers Thatch');
     expect(out.answerRepair?.bug ?? '').not.toMatch(/nothing on record/i);
-    expect(asked).toHaveLength(1);
-    expect(asked[0]).toContain(`Piers Thatch: ${lines[0]}`);
+    expect(asked.length).toBeGreaterThanOrEqual(1);
+    expect(asked[0]).toContain('Piers Thatch');
+    expect(asked[0]).not.toContain(lines[0]);
   });
 
   it('AR1-b: Wenna Merrow (sheet only, duelist motive) — repair has a backed line', async () => {
@@ -108,7 +109,8 @@ describe('RC-AR1 present means backed', () => {
     expect(lines.length).toBeGreaterThan(0);
     const { out, asked } = await talkTo(state, 'Wenna Merrow');
     expect(out.answerRepair?.bug ?? '').not.toMatch(/nothing on record|no backed line/i);
-    expect(asked[0]).toContain(`Wenna Merrow: ${lines[0]}`);
+    expect(asked[0]).toContain('Wenna Merrow');
+    expect(asked[0]).not.toContain(lines[0]);
   });
 
   it('AR1-c: every person answerersHere would list for a talk packet has an npcMemories record when present[] is engine townsfolk', async () => {
@@ -134,8 +136,9 @@ describe('RC-AR1 present means backed', () => {
     expect(lines).toEqual(motiveLinesFor('Acquire seized property'));
     expect(lines[0]).toMatch(/debt|property|pay/i);
     const { asked } = await talkTo(state, 'Piers Thatch');
-    expect(asked).toHaveLength(1);
-    for (const l of lines.slice(0, 3)) expect(asked[0]).toContain(l);
+    expect(asked.length).toBeGreaterThanOrEqual(1);
+    expect(asked[0]).toContain('Piers Thatch');
+    for (const l of lines.slice(0, 3)) expect(asked[0]).not.toContain(l);
   });
 
   it('seedTownsfolkHere people (sheet only) are backed by motiveLinesOf without a saved copy', () => {

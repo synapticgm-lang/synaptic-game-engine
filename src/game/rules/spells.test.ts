@@ -89,7 +89,7 @@ describe('shared rules engine — level-up (SRD 5.2.1)', () => {
     const litNote = presentLevelUp('litrpg', up4.info);
     expect(litNote).toHaveLength(1);
     expect(litNote[0]).toMatch(/^Level Up! Now level 4 — HP \d+ → \d+/);
-    expect(litNote[0]).toMatch(/1 stat point to spend/);
+    expect(litNote[0]).toMatch(/3 stat points to spend/);
     const l3 = srdLevelUp(at(f, 2), 3);
     expect(l3.info.features).toEqual(['Champion subclass: Improved Critical (19–20)', 'Remarkable Athlete']);
   });

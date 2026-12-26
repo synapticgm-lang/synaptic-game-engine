@@ -541,7 +541,10 @@ export function ensurePlaceOnMap(state: GameState, name?: string | null, from?: 
   const hubs = hubsForBibleId(working.campaignBibleId);
   const hub = matchHub(hubs, raw);
   const hubName = hub?.name ?? raw;
-  const existing = resolvePlace(working.places, hubName) ?? resolvePlace(working.places, raw);
+  const cafeTwin = /\bcafe\b/i.test(raw)
+    ? (working.places ?? []).find((p) => /\bcafe\b/i.test(p.name ?? ''))
+    : undefined;
+  const existing = resolvePlace(working.places, hubName) ?? resolvePlace(working.places, raw) ?? cafeTwin;
   const closed = !!(existing?.closed || existing?.arcStatus === 'closed');
   const stranded = !!existing && playerAt(working, existing.name) && (atOpening(working) || !scriptedEscape(working, existing.name));
   if (closed && !stranded) return working;

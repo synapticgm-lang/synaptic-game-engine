@@ -263,11 +263,11 @@ describe('development scenarios: quote callback by id (brief 26)', () => {
     expect(recalledSaidLines(state, 'Stop now please').join('\n')).not.toContain('Stop now');
 
     const exact = recalledSaidLines(state, `About ${ilyraId}`);
-    expect(exact.join('\n')).toContain(`RECALLED: Ilyra Fen [${ilyraId}] already said (other, T3): "${quote}"`);
+    expect(exact.join('\n')).toContain(`RECALLED: Ilyra Fen already said (other, T3; ${ilyraId}): "${quote}"`);
     expect(exact.join('\n')).not.toContain('Sefa Crane');
 
     const commas = recalledSaidLines(state, sefaId);
-    expect(commas.join('\n')).toContain(`RECALLED: Sefa Crane [${sefaId}] already said (other, T4): "${punctuated}"`);
+    expect(commas.join('\n')).toContain(`RECALLED: Sefa Crane already said (other, T4; ${sefaId}): "${punctuated}"`);
   });
 
   it('age 7 stays out, age 8 returns, and a quote still inside the last three said lines is not repeated', () => {
@@ -396,7 +396,7 @@ describe('development scenarios: quote callback by id (brief 26)', () => {
     const quoteId = mintQuoteId('ilyra-fen', 3, 0);
     const lines = recalledSaidLines(state, quoteId);
     expect(lines).toEqual([
-      `RECALLED: Ilyra Fen [${quoteId}] already said (other, T3): "The March keeps what falls into it."`,
+      `RECALLED: Ilyra Fen already said (other, T3; ${quoteId}): "The March keeps what falls into it."`,
     ]);
   });
 });

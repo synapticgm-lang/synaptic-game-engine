@@ -17,6 +17,7 @@ import { mentionsName, peopleHere } from './scenePresence.ts';
 import { isSearchTargetEmpty, normalizeSearchTarget } from './searchContinuity.ts';
 import { storyChipTargetsAreReal } from './completedEventPacket.ts';
 import { systemStatusChip } from './systemHousing.ts';
+import { deedActionSatisfied, questStepNeedsDeed } from './questDeed.ts';
 
 const PERSON: ReadonlySet<QuestRouteKind> = new Set(['person', 'contact', 'standing']);
 const PLACE_OBJ: ReadonlySet<QuestRouteKind> = new Set(['place', 'object']);
@@ -235,7 +236,7 @@ export function withModeQuestRoutes<T extends QuestDataSeed>(
       continue;
     }
     const person =
-      (prev.people?.[0] ?? '').trim() || (seed.giver ?? '').trim() || 'a witness who knows the lead';
+      (prev.people?.[0] ?? '').trim() || (seed.giver ?? '').trim() || '';
     const place = (placeId ?? '').trim() || 'the scene';
     const object = (prev.object ?? '').trim() || 'the clues here';
     const pid = `${seed.id}-s${i + 1}`;
@@ -246,12 +247,19 @@ export function withModeQuestRoutes<T extends QuestDataSeed>(
       entityId: prev.object ? `object:${object}` : `place:${place}`,
       placeId: placeId ?? null,
     };
-    const personRoute: QuestRoute = {
-      id: `${pid}-person`,
-      kind: 'person',
-      label: `Ask ${person} about the lead`,
-      entityId: `npc:${person}`,
-    };
+    const personRoute: QuestRoute = person
+      ? {
+          id: `${pid}-person`,
+          kind: 'person',
+          label: `Ask ${person} about the lead`,
+          entityId: `npc:${person}`,
+        }
+      : {
+          id: `${pid}-standing`,
+          kind: 'standing',
+          label: 'Press your standing for the lead',
+          entityId: `standing:${pid}`,
+        };
     // LitRPG system third is ledger chrome (Analyze / Read), never an "Ask …" talk chip —
     // talk-shaped labels trip empty-room ghost-chip when the System is not a listener.
     const third: QuestRoute =
@@ -293,8 +301,13 @@ export function openRouteView(state: GameState, actionLabel?: string): OpenRoute
     const r = routes[i]!;
     // T10AA — a failed lead is spent; re-offering it loops Ask/Press/Call with no outcome.
     if (r.revealed || r.failed) continue;
-    const label = (r.label ?? '').trim();
+    let label = (r.label ?? '').trim();
     if (!label) continue;
+    if (r.kind === 'person') {
+      const bound = presentPersonForRoute(state, r);
+      if (bound && /witness who knows the lead/i.test(label)) label = `Ask ${bound.name} about the lead`;
+      else if (!bound && /witness who knows the lead/i.test(label)) continue;
+    }
     leads.push(label);
     const actionId = `quest-route:${quest.id}:${step.id}:${r.id}`;
     rows.push({ label, actionId, entityId: r.entityId || actionId });
@@ -539,7 +552,9 @@ export function applyQuestRouteOutcome(
   }
 
   routes[idx] = { ...route, revealed: true, failed: false };
-  objectives[open.idx] = { ...open.step, routes, completed: true };
+  // A lead can be learned without doing a combat, exit, or physical deed.
+  const deedOpen = questStepNeedsDeed(open.step.description);
+  objectives[open.idx] = { ...open.step, routes, completed: deedOpen ? open.step.completed : true };
   let done = true;
   for (let i = 0; i < objectives.length; i++) {
     if (!objectives[i]!.completed) {
@@ -555,7 +570,9 @@ export function applyQuestRouteOutcome(
   const next = { ...state, quests } as GameState;
   return {
     state: next,
-    receipts: [`Quest stage: ${open.quest.name} — ${open.step.description} (via ${route.label})`],
+    receipts: deedOpen
+      ? [`Lead: ${open.quest.name} — ${route.label}`]
+      : [`Quest stage: ${open.quest.name} — ${open.step.description} (via ${route.label})`],
     facts: openRouteView(next)?.facts ?? [],
   };
 }

@@ -126,3 +126,50 @@ Jax walked on down the open road toward the cookfire.
     assert.ok(!flags.some((f) => f.kind === 'chip-count'), `3 chips for dnd/tabletop should not flag, got ${JSON.stringify(flags)}`);
   });
 });
+
+describe('structural detectors for DeepSeek 1214 prose faults', () => {
+  it('flags nested speech-tag quotes, place+NPC splice, and present-tense drift', () => {
+    const nested = structuralFlagsForTurn({
+      gmProse: '"Sefa said, \'If you want to come at me with loose talk, save it.\'"',
+      pick: 'Talk to Sefa Elder',
+    });
+    assert.ok(nested.some((f) => f.kind === 'nested-speech-tag'));
+
+    const splice = structuralFlagsForTurn({
+      gmProse: 'Greyhollow Inn Sefa Sallow stopped where she stood and waited.',
+      pick: 'Look around',
+    });
+    assert.ok(splice.some((f) => f.kind === 'place-npc-splice'));
+
+    const tense = structuralFlagsForTurn({
+      gmProse: 'Jax keeps to the wall. She stands in the rain and waits.',
+      pick: 'Wait',
+    });
+    assert.ok(tense.some((f) => f.kind === 'present-tense-drift'));
+  });
+
+  it('does not flag clean past-tense prose with ordinary quotes', () => {
+    const flags = structuralFlagsForTurn({
+      gmProse: 'Sefa looked Jax over. "If you want to come at me with loose talk, save it," she said.',
+      pick: 'Talk to Sefa Elder',
+    });
+    assert.ok(!flags.some((f) => f.kind === 'nested-speech-tag' || f.kind === 'place-npc-splice' || f.kind === 'present-tense-drift'));
+  });
+
+  it('flags location-as-actor and item-as-anatomy', () => {
+    const place = structuralFlagsForTurn({
+      gmProse: 'Greyhollow Inn crouched low and ran their hands over the cobbles.',
+      pick: 'Search',
+      placeAfter: 'On the road between places',
+      destination: 'Greyhollow Inn',
+      places: ['Keep Gate', 'Greyhollow Inn'],
+    });
+    assert.ok(place.some((f) => f.kind === 'location-as-actor'));
+
+    const item = structuralFlagsForTurn({
+      gmProse: 'The foot of the Worn Iron Shortsword tapped at the stones.',
+      pick: 'Search',
+    });
+    assert.ok(item.some((f) => f.kind === 'item-as-anatomy'));
+  });
+});

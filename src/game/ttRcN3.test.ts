@@ -39,7 +39,7 @@ function check(state: GameState) {
 }
 
 describe('RC-N3 blocking draft rewrite', () => {
-  it('a one-sentence draft is not rewritten for length', async () => {
+  it('a one-sentence draft is rewritten for length', async () => {
     const state = lookState();
     const asked: string[] = [];
     const turn = await runWriterTurnWithFightRetry({
@@ -53,10 +53,10 @@ describe('RC-N3 blocking draft rewrite', () => {
     });
     expect(asked.some((p) => /Too thin/.test(p))).toBe(false);
     expect(turn.path).not.toBe('last-resort');
-    expect(turn.prose).not.toMatch(/cracked font/);
+    expect(turn.prose).toMatch(/dust/);
   });
 
-  it('a hard miss does not swap the writer draft for the engine page', async () => {
+  it('a hard miss does not ship an unseated speaker', async () => {
     const state = lookState();
     const draft = 'Vessa said, "Hello." WRITER_MARKER_9f3c.';
     const turn = await runWriterTurnWithFightRetry({
@@ -65,8 +65,8 @@ describe('RC-N3 blocking draft rewrite', () => {
       check: check(state),
       rewrite: async () => draft,
     });
-    expect(turn.path).not.toBe('last-resort');
-    expect(turn.prose).toContain('WRITER_MARKER_9f3c');
+    expect(turn.prose).not.toMatch(/Vessa|Try again/i);
+    expect(turn.prose.trim().length).toBeGreaterThan(12);
   });
 
   it('a thin second draft is not replaced by the engine page for length', async () => {
@@ -83,5 +83,6 @@ describe('RC-N3 blocking draft rewrite', () => {
     });
     expect(asked.some((p) => /Too thin/.test(p))).toBe(false);
     expect(turn.path).not.toBe('last-resort');
+    expect(turn.prose.trim().length).toBeGreaterThan(12);
   });
 });

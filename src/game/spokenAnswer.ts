@@ -612,7 +612,9 @@ function isSpeakerNonAnswerClause(clause: string, label: string): boolean {
     /\b(?:went|stayed|remained)\s+(?:stiff\s+and\s+)?(?:quiet|silent)\b/i.test(body) ||
     /\bdid not (?:speak|answer|say(?:\s+a(?:\s+single)?\s+word)?)\b/i.test(body) ||
     /\bdidn['’]t (?:speak|answer|say(?:\s+a(?:\s+single)?\s+word)?)\b/i.test(body) ||
-    /\bdid not move their (?:hands|feet|lips|mouth)\b/i.test(body)
+    /\bdid not move their (?:hands|feet|lips|mouth)\b/i.test(body) ||
+    /\bkept (?:his|her|their) mouth shut\b/i.test(body) ||
+    /\bsaid nothing at all\b/i.test(body)
   ) {
     return true;
   }

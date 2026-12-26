@@ -14,6 +14,9 @@ import {
   validateActionHard,
 } from './actionValidation';
 import {
+  isPhysicalPlayLine,
+} from './actionResolution';
+import {
   callGm,
   callGmCheck,
   callGmRepair,
@@ -117,11 +120,11 @@ import {
   buildComicSpeechQueue,
 } from './comicScriptAdapter';
 import {
-  bookBodyAfterWriterMiss,
   checkPacketInvariants,
   handedRefs,
   isDroughtStubProse,
   isLastGmReprint,
+  isLedgerReadAction,
   isUnaskedCombatClose,
   ledgerActionStitch,
   pageWhenClauseWithheld,
@@ -129,6 +132,7 @@ import {
   type LedgerRef,
   type TokenUseRef,
 } from './completedEventPacket';
+import { isTypedSystemRead } from './turnPrimaryEvent';
 import {
   postFilterGmOutput,
 } from './contentPostFilter';
@@ -259,6 +263,7 @@ import {
   formatTrapReceipt,
 } from './ledgerTrap';
 import {
+  recordExplicitSystemRead,
   withLitrpgSystemWindow,
 } from './litrpgSystemWindow';
 import {
@@ -477,6 +482,7 @@ import {
 } from './qualityGovernance';
 import {
   applyQuestAddProposals,
+  playerFacingQuestNotes,
   ensureQuestFloor,
 } from './questGenerator';
 import {
@@ -520,6 +526,12 @@ import {
   withHouseRules,
 } from './rules/houseRules';
 import {
+  looksLikeStatSpendLine,
+  settleStatPoints,
+  statSpendFromInput,
+  unspentStatPoints,
+} from './rules/abilityPoints';
+import {
   formatPreRollLine,
   formatResultLine,
   planBeginnerRollHint,
@@ -530,6 +542,9 @@ import {
 import {
   applySandboxXpAwards,
 } from './sandboxXp';
+import {
+  syncActiveTitle,
+} from './rules/titles';
 import {
   FREE_INPUT_SAY,
   isFreeInputChip,
@@ -615,7 +630,11 @@ import {
 } from './tagTrigger';
 import {
   formatTalkWriterFacing,
+  engineOwnedWriterPage,
 } from './talkEnvelope';
+import {
+  recordPublicationTrace,
+} from './publicationTrace';
 import {
   effectiveWriterTier,
   enableAutoplayTestLab,
@@ -713,6 +732,9 @@ import {
   dropInsultGear,
 } from './wornGear';
 import {
+  stackUnequippedDuplicates,
+} from './inventory';
+import {
   registerWriterIntroductions,
 } from './writerIntroductions';
 import {
@@ -722,8 +744,9 @@ import {
   engineFactWithSearchFound,
   factGateIdRejectionRepairs,
   factGateIdRepairPayload,
+  finalizeWriterPage,
   runWriterTurnWithFightRetry,
-  sealPostWriterProse,
+  renderWriterDraft,
   writerTurnIssues,
 } from './writerTurn';
 import {
@@ -1546,6 +1569,8 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
     void persist(optimisticState);
     hydratePlayFromLog({ persist: false });
       let liveCurrent = stateRef.current;
+      let statSpendSettled = false;
+      let statSpendFact = '';
       const priorStateForGear: GameState = {
         ...liveCurrent,
         inventory: (liveCurrent.inventory ?? []).map((item) => ({ ...item })),
@@ -1555,6 +1580,10 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
       const questsAtTurnStart = liveCurrent.quests ?? [];
       const hereAtTurnStart = liveCurrent.currentLocation ?? '';
       const stateAtTurnStart = liveCurrent;
+      // A craft or found-item receipt belongs to the turn that wrote it. The next turn starts clean.
+      if (liveCurrent.craftAttempt) {
+        liveCurrent = { ...liveCurrent, craftAttempt: undefined };
+      }
       let circlingRecorded: GameState | null = null;
       liveCurrent = applySystemRename(
         {
@@ -1670,9 +1699,9 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         lastScene: storyProseForGround,
         settings: settingsRef.current,
         // Local parse already has the act — skip the extra small-model round trip.
-        skipModel: grounded.intent.kind !== 'other' || grounded.rewritten,
+        skipModel: grounded.intent.kind !== 'other' || grounded.rewritten || isPhysicalPlayLine(typedAction) || looksLikeStatSpendLine(typedAction),
       });
-      if (!grounded.rewritten && interpreted.messy && interpreted.meaning) {
+      if (!grounded.rewritten && interpreted.messy && interpreted.meaning && !isPhysicalPlayLine(typedAction) && !looksLikeStatSpendLine(typedAction)) {
         const meaning = interpreted.meaning;
         if (
           !isSaferSceneLeak(meaning)
@@ -1895,11 +1924,20 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
       let pendingArcStatusReceipts: string[] = [];
       let systemsArc: ArcDirectorResult | undefined;
       if (!freeOpeningTurn && liveCurrent.openingEstablishment?.complete) {
-        const arc = runArcDirectorBeforeGm(liveCurrent, sanitizedInput, {
-          d20: check.d20,
+        const arc = runArcDirectorBeforeGm(
+          liveCurrent,
+          statSpendFromInput(liveCurrent, typedAction)
+            ? typedAction
+            : statSpendFromInput(liveCurrent, sanitizedInput)
+              ? sanitizedInput
+              : /\b(?:spend|raise|put|add|assign|allocate|increase|boost|invest|pump)\b/i.test(typedAction) ? typedAction : sanitizedInput,
+          {
+          // Auto-success checks stamp d20 20 with no roll. Social skills roll their own die.
+          d20: check.skippedRoll ? undefined : check.d20,
           success: check.isSuccess,
-          longShot: (check.codeResolutionText ?? '').includes('long-shot') && (check.codeResolutionText ?? '').includes('success'),
-        });
+            longShot: (check.codeResolutionText ?? '').includes('long-shot') && (check.codeResolutionText ?? '').includes('success'),
+          },
+        );
         systemsArc = arc;
         liveCurrent = arc.state;
         const manifest = buildSealedManifest(liveCurrent, sanitizedInput, arc);
@@ -2017,13 +2055,31 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
       // M3 — same turn spine as Fate (read → resolve with economy → commit → FactSheet/TurnLog via packet).
       const spine = runTurnSpine(liveCurrent, sanitizedInput);
       liveCurrent = spine.state;
+      {
+        const spendLine = statSpendFromInput(liveCurrent, typedAction)
+          ? typedAction
+          : statSpendFromInput(liveCurrent, sanitizedInput)
+            ? sanitizedInput
+            : statSpendFromInput(liveCurrent, contentSanitized)
+              ? contentSanitized
+              : '';
+        if (spendLine) {
+          const spent = settleStatPoints(liveCurrent, spendLine);
+          if (spent.settled) {
+            liveCurrent = spent.state;
+            statSpendSettled = true;
+            statSpendFact = spent.fact ?? '';
+            pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...spent.receipts];
+          }
+        }
+      }
       stateRef.current = liveCurrent;
       for (let i = 0; i < spine.receipts.length; i++) {
         const line = spine.receipts[i]!;
         if (line && !pendingArcStatusReceipts.includes(line)) pendingArcStatusReceipts.push(line);
       }
       // 28g — the engine's resolved result for this action is a required fact for the writer and the warden.
-      const engineFact = engineResultFact([
+      const engineFact = statSpendFact || engineResultFact([
         ...(systemsArc?.systemReceipts ?? []),
         ...(systemsArc?.fightFacts ? [systemsArc.fightFacts] : []),
         ...offerTurn.receipts,
@@ -2042,8 +2098,40 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         done: s.done,
         reason: s.reason,
       }));
+      const pendingSandboxXp = applySandboxXpAwards(
+        liveCurrent,
+        {
+          playerAction: sanitizedInput,
+          locationName: liveCurrent.currentLocation,
+          previousLocationName: stateAtTurnStart.currentLocation,
+          questsBefore: stateAtTurnStart.quests ?? [],
+          questsAfter: liveCurrent.quests ?? [],
+          events: [],
+          encounterCleared: !!(stateAtTurnStart.activeEncounter && !liveCurrent.activeEncounter),
+          enemyKilled: false,
+          endedEncounter: stateAtTurnStart.activeEncounter ?? null,
+          turn: (liveCurrent.turn ?? 0) + 1,
+          checkSucceeded: check.isSuccess,
+          socialCheckSucceeded: check.isSuccess && !check.skippedRoll && check.attr === 'CHA',
+          discoveryCheckSucceeded:
+            check.isSuccess && !check.skippedRoll && (check.attr === 'INT' || check.attr === 'WIS'),
+        },
+      ).xp;
+      const pendingXp = arcXp + pendingSandboxXp;
+      let progressionNotes: string[] = [];
+      if (pendingXp > 0 && liveCurrent.character) {
+        const levelBefore = liveCurrent.character.level ?? 1;
+        const leveled = applyCharacterXpGain(liveCurrent.character, pendingXp, liveCurrent.engineMode, liveCurrent.systemHousing);
+        liveCurrent = { ...liveCurrent, character: leveled.character };
+        const granted = grantLevelSkills(liveCurrent, levelBefore);
+        liveCurrent = granted.state;
+        progressionNotes = [...leveled.notes, ...granted.receipts];
+        pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...progressionNotes];
+      }
       const preparedEvent = prepareWriterInputWithTownsfolk(liveCurrent, sanitizedInput, {
-        xp: arcXp,
+        xp: pendingXp,
+        progressionNotes,
+        xpGained: pendingXp,
         engineResult: engineFact,
         readerStepResults: readerStepResults.length ? readerStepResults : undefined,
         questCues: questOfferTurn?.cues,
@@ -2053,6 +2141,11 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         typed,
       });
       liveCurrent = preparedEvent.state;
+      if (!freeOpeningTurn && liveCurrent.openingEstablishment?.complete) {
+        const manifest = buildSealedManifest(liveCurrent, sanitizedInput, systemsArc);
+        liveCurrent = attachSealedManifest(liveCurrent, manifest);
+        sealedManifestBlock = formatSealedManifestBlock(manifest);
+      }
       stateRef.current = liveCurrent;
       const frozenEngineFacts = captureTurnEngineFacts(liveCurrent);
       const useMud = shouldUseSilentMudTurn({
@@ -2316,6 +2409,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
             intent: intentForMandate,
             engineFact,
             previousGm,
+            priorState: priorStateForGear,
           },
           rewrite: async (problem) =>
             withTrainLogJob(
@@ -2428,13 +2522,18 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
               stateRef.current = liveCurrent;
             }
             if (gate.withheld) {
-              const page = pageWhenClauseWithheld(liveCurrent, writerPacket, sanitizedInput);
+              const kept = (draft ?? '').replace(/\s+/g, ' ').trim();
+              const sealedKept = kept.length >= 24 ? finalizeWriterPage(liveCurrent, kept, sanitizedInput) : '';
+              // A usable HTTP 200 draft stays the page when seal or the withheld-clause path would empty it.
+              const page = sealedKept
+                || pageWhenClauseWithheld(liveCurrent, writerPacket, sanitizedInput);
               result = { ...result, text: page };
               debugLogger.record('WARN', 'Fact gate left no prose', { turn: liveCurrent.turn });
             } else {
+              const sealed = finalizeWriterPage(liveCurrent, gate.prose, sanitizedInput);
               result = {
                 ...result,
-                text: sealPostWriterProse(liveCurrent, gate.prose, sanitizedInput).prose,
+                text: sealed,
               };
             }
           }
@@ -2567,7 +2666,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       const questAddGate = applyQuestAddProposals(warden.events, liveCurrent, writerProposals);
       liveCurrent = questAddGate.state;
       if (questAddGate.notes.length) {
-        pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...questAddGate.notes];
+        pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...playerFacingQuestNotes(questAddGate.notes)];
       }
       const events = questAddGate.events;
       const words = writerWordsGuard(
@@ -2576,11 +2675,11 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       );
       // Prefer claim-ground scrubbed prose for player-facing story (tags still from raw).
       // T10AK — engine seal outside writerWordsGuard after warden can drop dest / spoken reply.
-      const narrativeSource = sealPostWriterProse(
-        liveCurrent,
-        words.step('runWarden', result.text, warden.scrubbedNarrative ?? result.text),
-        sanitizedInput,
-      ).prose;
+      const afterWarden = words.step('runWarden', result.text, warden.scrubbedNarrative ?? result.text);
+      const sealedAlready = (result.text ?? '').replace(/\s+/g, ' ').trim();
+      const narrativeSource = afterWarden.replace(/\s+/g, ' ').trim() === sealedAlready
+        ? result.text
+        : finalizeWriterPage(liveCurrent, afterWarden, sanitizedInput);
       const appliedWorld = applyWorldEvents(worldLedger, events, worldLedger.clock.week);
       worldLedger = appliedWorld.ledger;
       worldNotes.push(...appliedWorld.notes);
@@ -2622,6 +2721,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         { id: uid(), turn: liveCurrent.turn + 1, raw: `[Code RNG] ${codeResolutionText}` },
         ...result.rolls.map((r) => ({ id: uid(), turn: liveCurrent.turn + 1, raw: r }))
       ];
+      gmEntry.systemLog = filterSystemLogForEngine(gmEntry.systemLog ?? [], liveCurrent.engineMode);
       const updates = extractUpdates(liveCurrent, result.text);
       if (updates.character) {
         updates.character = {
@@ -3018,6 +3118,14 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       }
       {
         const lastGmRow = [...(liveCurrent.log ?? [])].reverse().find((e) => e.role === 'gm')?.content ?? '';
+        recordPublicationTrace({
+          stage: 'resolve-publish-enter',
+          mode: liveCurrent.engineMode,
+          turn: liveCurrent.turn,
+          playerInput: sanitizedInput,
+          proseBefore: cleanText,
+          settled: preparedEvent.packet?.settledTurn,
+        });
         // 28l — writer turns reach this only on a total outage (the writer turn already revised any
         // reprint / stub / unasked fight close); MUD receipt turns keep the old stub guard.
         // Brief 06 — no outageSpokenLine / fight last-resort fill; empty reaches Try again.
@@ -3029,15 +3137,18 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
             || isUnaskedCombatClose(cleanText, sanitizedInput)
           ))
         ) {
-          const painted = bookBodyAfterWriterMiss(
-            liveCurrent,
-            preparedEvent.packet,
-            sanitizedInput,
-            cleanText
-          );
-          if (painted.prose && !isDroughtStubProse(painted.prose) && !isLastGmReprint(painted.prose, lastGmRow)) {
-            cleanText = painted.prose;
-            if (painted.status) mergedSystemLog = [...mergedSystemLog, painted.status];
+          if (!useMud && !authoredBook && preparedEvent.packet?.settledTurn) {
+            cleanText = finalizeWriterPage(liveCurrent, engineOwnedWriterPage(liveCurrent, preparedEvent.packet), sanitizedInput);
+            recordPublicationTrace({
+              stage: 'resolve-engine-owned',
+              mode: liveCurrent.engineMode,
+              turn: liveCurrent.turn,
+              playerInput: sanitizedInput,
+              replacementStage: 'resolveTurn',
+              replacementReason: 'empty-or-outage',
+              publicationSource: 'engine-owned',
+              proseAfter: cleanText,
+            });
           } else if (!useMud && !authoredBook) {
             cleanText = '';
           }
@@ -3046,9 +3157,25 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         const deathPage = roadDeathBookProse(liveCurrent);
         if (deathPage && !/\bYou are dead\./i.test(cleanText)) {
           cleanText = deathPage;
+          recordPublicationTrace({
+            stage: 'resolve-death',
+            publicationSource: 'death-page',
+            publishedProse: cleanText,
+          });
         }
+        recordPublicationTrace({
+          stage: 'resolve-publish-leave',
+          mode: liveCurrent.engineMode,
+          turn: liveCurrent.turn,
+          playerInput: sanitizedInput,
+          proseAfter: cleanText,
+          publishedProse: cleanText,
+          publicationSource: deathPage ? 'death-page' : useMud ? 'mud-receipt' : authoredBook ? 'authored-book' : undefined,
+        });
       }
-      if (!storyHasBody(cleanText) && !useMud && !authoredBook) {
+      const settledFact = (preparedEvent.packet?.settledTurn?.fact ?? '').replace(/\.$/, '').trim();
+      const settledPage = !!settledFact && cleanText.includes(settledFact) && /[a-z]/i.test(cleanText);
+      if (!storyHasBody(cleanText) && !settledPage && !useMud && !authoredBook) {
         // Brief 06 — writer miss shows honest Try again; no canned last-resort / sealed stitch.
         debugLogger.record('WARN', 'Writer miss — honest Try again (no state advance)', {
           turn: stateAtTurnStart.turn,
@@ -3061,7 +3188,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         setRestoreDraft(null);
         return;
       }
-      if (!storyHasBody(cleanText)) {
+      if (!storyHasBody(cleanText) && !settledPage) {
         debugLogger.record('WARN', 'Refusing System-only turn — no story body', {
           turn: liveCurrent.turn,
           recoveryStreak: liveCurrent.sceneFacts?.engineRecoveryStreak ?? 0,
@@ -3090,6 +3217,12 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         ...newLoreCards.filter((c) => !existingLoreIds.has(c.id)),
       ];
       const baseChar = { ...workingState.character, ...(updates.character ?? {}) };
+      // A LitRPG spend settled this turn owns the sheet. Extracted HP lines must not restore the old scores.
+      if (statSpendSettled && liveCurrent.character) {
+        baseChar.attributes = liveCurrent.character.attributes;
+        baseChar.statAllocations = liveCurrent.character.statAllocations;
+        baseChar.maxHp = liveCurrent.character.maxHp;
+      }
       if (ledgerRound) {
         baseChar.hp = ledgerRound.playerHpAfter;
       } else if (ledgerFlee && !ledgerFlee.fled) {
@@ -3437,7 +3570,10 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       const questChangeNotes: string[] = [];
       for (const e of events) {
         if (e.type === 'quest-add' && e.name) questChangeNotes.push(`Quest add: ${e.name}`);
-        if (e.type === 'quest-complete') questChangeNotes.push(`Quest complete: ${e.id}`);
+        if (e.type === 'quest-complete') {
+          const already = (liveCurrent.quests ?? []).some((q) => q.id === e.id && q.status === 'completed');
+          if (!already) questChangeNotes.push(`Quest complete: ${e.id}`);
+        }
       }
       const harvested = extractNamedPlaces(
         `${cleanText}\n${mergedSystemLog.join('\n')}\n${resolvedLocation ?? ''}`
@@ -3827,25 +3963,37 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         const sandboxNotes = [...sandboxXp.notes];
         systemNoticeFeed.push(...(sandboxXp.noticeNotes ?? sandboxXp.notes), ...sandboxXp.lootNotes);
         const sandboxKeys = sandboxXp.awardKeys;
-        if (sandboxXp.xp > 0) {
-          baseChar.xp = (baseChar.xp ?? 0) + sandboxXp.xp;
+        if (sandboxXp.xp > 0 && (liveCurrent.character?.level ?? 1) === (stateAtTurnStart.character?.level ?? 1)) {
+          const startXp = stateAtTurnStart.character?.xp ?? 0;
+          const already = Math.max(0, (baseChar.xp ?? 0) - startXp);
+          if (sandboxXp.xp > already) baseChar.xp = (baseChar.xp ?? 0) + (sandboxXp.xp - already);
         }
         // STATUS XP: only code-awarded lines with reasons (strip bare GM invent).
         mergedSystemLog = reconcileXpStatusLines(mergedSystemLog, sandboxNotes);
         if (sandboxXp.lootNotes.length) mergedSystemLog = [...mergedSystemLog, ...sandboxXp.lootNotes];
         newInventoryItems.push(...sandboxXp.items);
         places = sandboxXp.places ?? places;
-        workingState = {
+        workingState = syncActiveTitle({
           ...workingState,
           sandboxAwardKeys: sandboxKeys,
           places,
           ...(sandboxXp.gold > 0 ? { gold: (workingState.gold ?? liveCurrent.gold ?? 0) + sandboxXp.gold } : {}),
-        };
+        });
       }
       // Cascade level-ups for ledger + sandbox XP this turn (code-owned progression).
       {
-        const xpBefore = liveCurrent.character?.xp ?? 0;
-        const gained = Math.max(0, (baseChar.xp ?? 0) - xpBefore);
+        const xpBefore = stateAtTurnStart.character?.xp ?? 0;
+        const alreadyLeveled = (liveCurrent.character?.level ?? 1) > (stateAtTurnStart.character?.level ?? 1);
+        const gained = alreadyLeveled ? 0 : Math.max(0, (baseChar.xp ?? 0) - xpBefore);
+        if (alreadyLeveled && liveCurrent.character) {
+          baseChar.level = liveCurrent.character.level;
+          baseChar.xp = liveCurrent.character.xp;
+          baseChar.xpToNext = liveCurrent.character.xpToNext;
+          baseChar.maxHp = liveCurrent.character.maxHp;
+          baseChar.hp = liveCurrent.character.hp;
+          baseChar.skills = liveCurrent.character.skills;
+          baseChar.skillsGrantedThrough = liveCurrent.character.skillsGrantedThrough;
+        }
         if (gained > 0) {
           const leveled = applyCharacterXpGain({ ...baseChar, xp: xpBefore }, gained, liveCurrent.engineMode, liveCurrent.systemHousing);
           Object.assign(baseChar, leveled.character);
@@ -3856,8 +4004,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         }
         const xpVoice = xpGainVoiceAside(workingState, gained);
         workingState = xpVoice.state;
-        if (xpVoice.line) mergedSystemLog = [...mergedSystemLog, xpVoice.line];
-        const granted = grantLevelSkills({ ...workingState, character: baseChar }, liveCurrent.character?.level ?? 1);
+        const granted = grantLevelSkills({ ...workingState, character: baseChar }, stateAtTurnStart.character?.level ?? 1);
         Object.assign(baseChar, granted.state.character);
         if (granted.receipts.length) mergedSystemLog = [...mergedSystemLog, ...granted.receipts];
       }
@@ -3928,6 +4075,14 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         lastLongRestAt: liveCurrent.lastLongRestAt,
         daysWithoutFood: liveCurrent.daysWithoutFood,
         character: baseChar,
+        lastExplicitSystemRead: (
+          isTypedSystemRead({ ...liveCurrent, character: baseChar }, sanitizedInput)
+          || isTypedSystemRead({ ...liveCurrent, character: baseChar }, typedAction)
+          || isLedgerReadAction(sanitizedInput)
+          || isLedgerReadAction(typedAction)
+        )
+          ? recordExplicitSystemRead({ ...liveCurrent, character: baseChar, turn: nextTurn }).lastExplicitSystemRead
+          : liveCurrent.lastExplicitSystemRead,
         quests: enrichQuests(preserveArcQuestProgress(liveCurrent.quests, updatedQuests)),
         activeEncounter: updatedEncounter ?? liveCurrent.activeEncounter ?? null,
         currentLocation: finalLocationName,
@@ -3955,7 +4110,12 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
           ...(lootVideoEntry ? [lootVideoEntry] : []),
         ],
         rolls: [...liveCurrent.rolls, ...newRolls],
-        inventory: [...inventoryAfterFormChange, ...newInventoryItems],
+        inventory: stackUnequippedDuplicates([...inventoryAfterFormChange, ...newInventoryItems]),
+        craftAttempt: liveCurrent.craftAttempt?.turn === liveCurrent.turn
+          ? liveCurrent.craftAttempt
+          : (newInventoryItems.length
+            ? { turn: liveCurrent.turn, succeeded: false, source: 'found' as const, itemName: newInventoryItems[0]?.name }
+            : undefined),
         lorebook: mergedLorebook,
         turn: nextTurn,
         pendingImagePrompt: result.imagePrompt,
@@ -3996,7 +4156,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       const combatSummary = ledgerRound
         ? formatCombatReceipt({ combat: ledgerRound }) ?? undefined
         : undefined;
-      const arcReceipts = pendingArcStatusReceipts ?? [];
+      const arcReceipts = pendingArcStatusReceipts;
       const record = commitTurnRecord(liveCurrent, mergedStateDraft, [...mergedSystemLog, ...arcReceipts], {
         combatSummary,
         why: `Player: ${sanitizedInput.slice(0, 120)}`,

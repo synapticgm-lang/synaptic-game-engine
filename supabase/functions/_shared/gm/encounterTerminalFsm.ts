@@ -337,6 +337,14 @@ function settleFoePresence(
       lastKill: { name, outcome: 'victory' as const, turn: state.turn, remains: true },
       tension: 'tense',
     });
+    const beaten = [...(next.defeatedFoes ?? [])];
+    if (!beaten.some((n) => n.toLowerCase() === name.toLowerCase())) beaten.push(name);
+    const leader = (next.journey?.encounter?.name ?? '').trim();
+    if (leader && !beaten.some((n) => n.toLowerCase() === leader.toLowerCase())) {
+      beaten.push(leader);
+      next = exitNpc(next, leader, 'defeated');
+    }
+    next = { ...next, defeatedFoes: beaten };
   }
   return next;
 }

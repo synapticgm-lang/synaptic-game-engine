@@ -68,25 +68,25 @@ describe('s77 Root G — Check Status: the painted plate is the window', () => {
     });
   };
 
-  it('the writer packet carries only the change, never the whole sheet', () => {
+  it('the writer packet carries the change and the full structured sheet', () => {
     const s = t9();
     const packet = buildCompletedEventPacket(s, 'Check Status');
     expect(packet.ledgerRead).toBe(true);
     const writer = formatWriterFacingEvent(packet);
     expect(writer).toContain('Jax looked inward; the game shows the window.');
     expect(writer).toContain('XP 0 → 75');
-    expect(writer).not.toMatch(SHEET_RUN);
+    expect(writer).toMatch(/SHEET:.*Level:/);
+    expect(writer).toMatch(/XP:/);
     expect(writer).not.toContain('The window reads:');
-    expect(writer).not.toMatch(/Registration: designation locked/);
   });
 
-  it('nothing changed since the last read says so, and a first read hands over no sheet', () => {
+  it('nothing changed since the last read says so, and a first read still hands over the sheet', () => {
     const s = t9();
     const same = { ...s, log: [...s.log, gmEntry(8, 'x', { systemWindow: buildLitrpgSystemWindow(s)! })] };
     expect(formatWriterFacingEvent(buildCompletedEventPacket(same, 'Check Status'))).toContain('Nothing changed since the last read.');
     const first = formatWriterFacingEvent(buildCompletedEventPacket({ ...s, log: [] }, 'Check Status'));
     expect(first).toMatch(/First read/);
-    expect(first).not.toMatch(SHEET_RUN);
+    expect(first).toMatch(/SHEET:.*Level:/);
   });
 
   it('the log entry still carries the systemWindow plate', () => {

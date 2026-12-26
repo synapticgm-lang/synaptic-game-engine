@@ -158,6 +158,33 @@ describe('every reachable place has a way out', () => {
   }, 180000);
 
   it('a built card with no exits and no closed flag reads the same exits it would be given', () => {
+    const base = createInitialState('Nook', 'dnd') as GameState;
+    const state: GameState = {
+      ...base,
+      turn: 4,
+      campaignBibleId: 'millstone-road',
+      currentLocation: 'Story Nook',
+      openingEstablishment: { pending: [], answers: {}, complete: true },
+      places: [
+        { id: 'nook', name: 'Story Nook', cardBuiltTurn: 4, exits: [], parentHub: 'Story House', arcStatus: 'open' },
+        { id: 'hall', name: 'Hall', exits: ['Story Nook'], parentHub: 'Story House', arcStatus: 'open' },
+        { id: 'far', name: 'Far Spire', exits: [], regionId: 'other', arcStatus: 'open' },
+      ],
+    };
+    expect(placeScale('Story Nook')).toBeNull();
+    const read = placeExitRows(state, 'Story Nook').map((row) => row.label);
+    const written = ensurePlaceOnMap(state, 'Story Nook');
+    const stored = resolvePlace(written.places, 'Story Nook')?.exits ?? [];
+    expect(read).toContain('Hall');
+    expect(read).not.toContain('Far Spire');
+    expect(stored).toEqual(read);
+    expect(placeExits(written, 'Story Nook')).toEqual(read);
+    const shown = exitPlaceNames({ ...written, currentLocation: 'Story Nook' });
+    const buttons = movingButtons({ ...written, currentLocation: 'Story Nook' });
+    expect(shown.map((n) => n.toLowerCase()).sort()).toEqual(buttons.map((n) => n.toLowerCase()).sort());
+  });
+
+  it('an indoor alcove with no exits reads the parent door it would be given', () => {
     const base = createInitialState('Alcove', 'dnd') as GameState;
     const state: GameState = {
       ...base,
@@ -171,16 +198,14 @@ describe('every reachable place has a way out', () => {
         { id: 'far', name: 'Far Spire', exits: [], regionId: 'other', arcStatus: 'open' },
       ],
     };
+    expect(placeScale('Story Alcove')).toBe('indoor');
     const read = placeExitRows(state, 'Story Alcove').map((row) => row.label);
     const written = ensurePlaceOnMap(state, 'Story Alcove');
     const stored = resolvePlace(written.places, 'Story Alcove')?.exits ?? [];
-    expect(read).toContain('Hall');
+    expect(read).toEqual(['Story House']);
     expect(read).not.toContain('Far Spire');
     expect(stored).toEqual(read);
     expect(placeExits(written, 'Story Alcove')).toEqual(read);
-    const shown = exitPlaceNames({ ...written, currentLocation: 'Story Alcove' });
-    const buttons = movingButtons({ ...written, currentLocation: 'Story Alcove' });
-    expect(shown.map((n) => n.toLowerCase()).sort()).toEqual(buttons.map((n) => n.toLowerCase()).sort());
   });
 
   it('a closed place strands nobody who is standing in it without a scripted way out', () => {

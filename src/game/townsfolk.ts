@@ -7,7 +7,7 @@
 import type { GameState, NpcMemory } from './types';
 import type { CompletedEventPacket, LedgerRef, PacketBuildExtras } from './completedEventPacket';
 import { formatWriterFacingEvent, prepareRetrospectiveWriterInput } from './completedEventPacket';
-import { buildTalkEnvelope } from './talkEnvelope';
+import { addressedCastName, buildTalkEnvelope } from './talkEnvelope';
 import { presentNpcRecords } from './npcRecords';
 import { ensureNpcSheet, npcSheetWriterLine, pickNpcSheet, type SheetPlace } from './npcSheet';
 import { createHashRng } from './seededRng';
@@ -162,13 +162,14 @@ export function prepareWriterInputWithTownsfolk(
   const peopled = recordPersonaFromAction(withStance, playerInput, { engineResult: extras?.engineResult });
   // M7: companions decide own acts (refuse / disagree / act-alone) from persona + wants.
   const withCompanionActs = applyCompanionOwnActions(peopled, playerInput);
-  const actEngine = (withCompanionActs.companionOwnActs ?? []).map((a) => a.detail).join(' ');
-  const prepared = prepareRetrospectiveWriterInput(withCompanionActs, playerInput, {
+  const awarded = withCompanionActs;
+  const actEngine = (awarded.companionOwnActs ?? []).map((a) => a.detail).join(' ');
+  const prepared = prepareRetrospectiveWriterInput(awarded, playerInput, {
     ...extras,
     engineResult: [extras?.engineResult, actEngine].filter(Boolean).join(' ') || extras?.engineResult,
     readerStepResults: [
       ...(extras?.readerStepResults ?? []),
-      ...(withCompanionActs.companionOwnActs ?? []).map((a) => ({
+      ...(awarded.companionOwnActs ?? []).map((a) => ({
         tried: playerInput,
         done: false,
         reason: a.detail,
@@ -183,9 +184,16 @@ export function prepareWriterInputWithTownsfolk(
     ...(townsfolk.length ? { townsfolk } : {}),
     ...(stances.length ? { stances } : {}),
   };
-  const spoke = packet.outcome === 'spoke' || packet.verb === 'spoke';
+  const speech = packet.settledTurn?.kind === 'talk' || packet.settledTurn?.kind === 'ask' || packet.settledTurn?.kind === 'offer'
+    || (packet.settledTurn?.kind === 'status-read' && !!packet.settledTurn.speech?.addressee);
+  const spoke = speech && !packet.settledTurn?.speech?.missingRecipients;
   if (spoke && !packet.talkContext) {
     packet = { ...packet, talkContext: buildTalkEnvelope(prepared.state, packet.playerAction, packet) };
   }
-  return { state: { ...prepared.state, completedEvent: packet }, packet, writerFacing: formatWriterFacingEvent(packet) };
+  const addressed = spoke ? addressedCastName(prepared.state, packet.playerAction) : '';
+  let nextState = prepared.state;
+  if (addressed && nextState.sceneFacts) {
+    nextState = { ...nextState, sceneFacts: { ...nextState.sceneFacts, lastAddressee: addressed } };
+  }
+  return { state: { ...nextState, completedEvent: packet }, packet, writerFacing: formatWriterFacingEvent(packet) };
 }

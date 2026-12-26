@@ -13,6 +13,7 @@
  * Only the researched writer model family is rated; any other served model is `unknown`.
  */
 
+import { OPENROUTER_DEEPSEEK_V41_FLASH } from './modelIds.ts';
 import type { TrainingRights } from './trainingCaptureVocab.ts';
 
 export type { TrainingRights };
@@ -27,7 +28,9 @@ export const HOST_TRAINING_RIGHTS: Readonly<Record<string, TrainingRights>> = {
 };
 
 /** Served model ids the host assessment above was made for (OpenRouter may append a dated suffix). */
-export const RATED_TRAINING_MODEL = 'deepseek/deepseek-v4.1-flash';
+export const RATED_TRAINING_MODEL = OPENROUTER_DEEPSEEK_V41_FLASH;
+/** V4.1 Flash family, including the undated alias and OpenRouter checkpoint stamps. */
+const RATED_TRAINING_FAMILY = /^deepseek\/deepseek-v4\.1-flash(?:-[a-z0-9._-]+)?$/i;
 
 export function hostKey(servedProvider: string | null | undefined): string {
   return String(servedProvider ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -35,7 +38,7 @@ export function hostKey(servedProvider: string | null | undefined): string {
 
 function isRatedModel(servedModel: string | null | undefined): boolean {
   const m = String(servedModel ?? '').trim().toLowerCase();
-  return m === RATED_TRAINING_MODEL || m.startsWith(`${RATED_TRAINING_MODEL}-`);
+  return m === RATED_TRAINING_MODEL || RATED_TRAINING_FAMILY.test(m);
 }
 
 /** Rights for one served call: from the host that actually served it, never from the request. */

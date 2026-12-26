@@ -396,7 +396,7 @@ function hubToPlace(
     ).slice(0, 12),
     threatTier: hub.threatTier,
     dangerTier: dangerTier as 1 | 2 | 3 | 4,
-    mapScale: hub.threatTier >= 3 ? 'region' : 'street',
+    mapScale: hub.threatTier >= 3 ? 'district' : 'street',
     arcStatus: 'open',
     mapCanonical: true,
     biome: settle?.biome,
@@ -474,7 +474,7 @@ export function hubLandmarkNames(state: {
   const fromBible = hubsForBibleId(state.campaignBibleId).map((h) => h.name);
   if (fromBible.length) return fromBible;
   return (state.places ?? [])
-    .filter((p) => p.mapScale === 'street' || p.mapScale === 'region' || typeof p.threatTier === 'number')
+    .filter((p) => p.mapScale === 'street' || p.mapScale === 'district' || typeof p.threatTier === 'number')
     .map((p) => p.name)
     .filter(Boolean);
 }

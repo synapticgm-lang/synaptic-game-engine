@@ -146,6 +146,7 @@ const SRD_CHECK_SKILL: Record<string, string> = {
  */
 function isPersonInsightRead(state: GameState, actionText: string): boolean {
   const raw = (actionText ?? '').replace(/\s+/g, ' ').trim();
+  if (/^person:.+:(?:insight|read|skill)$/i.test(raw)) return true;
   const m = /^(?:read)\s+(.+)$/i.exec(raw);
   if (!m) return false;
   const want = (m[1] ?? '').replace(/^(?:the|a|an)\s+/i, '').trim().toLowerCase();

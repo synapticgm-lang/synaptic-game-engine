@@ -22,7 +22,7 @@ import { writerFacts } from './systemHousing';
 import { aimsAtSelf, extractPlayerQuotedSay, npcHoldsPcQuote } from './intentParser';
 import { buildGroundTruthLedger } from './writerInfoLayer';
 import { BAG_WORD, escRe, narrationOf as narratorWords, WORN_OR_BODY } from './engineFactPatterns';
-import { readWireBeat, refEnumOf, TOKEN_USES, type WireLineFn } from './tokenBeatSchema';
+import { decodeCompleteWireBeat, readWireBeat, refEnumOf, settledPageSlots, TOKEN_USES, type WireLineFn } from './tokenBeatSchema';
 import { offSettingWords, isOffSetting } from './settingVocabulary';
 export type LineFn = WireLineFn;
 export interface TokenLine {
@@ -56,15 +56,46 @@ const UNBOUND_ANIMATE = new RegExp(
   `\\b(?:(?:a|an|the)\\s+${ROLE_DESC}(?:${ROLE_NOUNS.join('|')})|(?:two|three|four|five|six|both|several)\\s+${ROLE_DESC}(?:${ROLE_NOUNS.join('|')})(?:e?s)?)\\b`,
   'i'
 );
-/** Ledger tokens: `@tN` (preferred), bare `tN`, or `|N|` if the writer used ordinal slots. */
+/** Ledger tokens: one format, `@tN`. */
 const TOK_RE = /@t(\d+)\b/g;
 /** Fresh each call — global regexes keep lastIndex across matchAll/replace. */
-const tokPaintRe = () => /(?:@t(\d+)\b|\bt(\d+)\b|\|(\d+)\|)/gi;
-function tokNum(m: RegExpMatchArray): string {
-  return (m[1] ?? m[2] ?? m[3] ?? '').toLowerCase();
+const tokPaintRe = () => /(?:@t(\d+)\b|\|(\d+)\|)/gi;
+/** `@{tN}` and bare `tN` are not the ledger format. Valid refs are `@tN` only. */
+export function hasInvalidLedgerRef(text: string): boolean {
+  return /@\{t\d+\}|\{@?t\d+\}|(?<!@)(?<!\|)\bt\d+\b/i.test(text ?? '') || /@\?/.test(text ?? '');
 }
-function isPipeTok(m: RegExpMatchArray): boolean {
-  return (m[0] ?? '').startsWith('|');
+
+export function looksLikeProtocolResidue(raw: string): boolean {
+  const text = (raw ?? '').trim();
+  if (!text) return false;
+  // Quoted English speech also opens on `"`. Protocol residue is a JSON object/array,
+  // a fence, or a structured wire key — never a said-line that happens to start quoted.
+  if (text.startsWith('{') || text.startsWith('[') || /^```(?:json)?/i.test(text)) return true;
+  return /"speaker_tok"\s*:|"proposals"\s*:|"newPlaces"\s*:|"refs"\s*:|"lines"\s*:/.test(text);
+}
+
+export function unauthorizedForeignScript(text: string, allowed: readonly string[] = []): boolean {
+  let hay = text ?? '';
+  for (const name of allowed) {
+    const bit = (name ?? '').trim();
+    if (bit) hay = hay.split(bit).join(' ');
+  }
+  return /[^\u0000-\u024F\u1E00-\u1EFF\s\p{P}\p{S}\p{N}]/u.test(hay);
+}
+
+export function realizeEnglishItemNouns(text: string): string {
+  return (text ?? '')
+    .replace(
+      /\b(?:a|an)\s+suit\s+of\s+(?:the\s+)?((?:leather|chain|scale|plate|hide|studded leather|ring)\s+(?:armor|armour|mail))\b/gi,
+      (_m, noun: string) => noun.toLowerCase(),
+    )
+    .replace(
+      /\b([Aa])\s+((?:leather|chain|scale|plate|hide|studded leather|ring)\s+(?:armor|armour|mail))\b/g,
+      (_m, _art: string, noun: string) => noun.toLowerCase(),
+    );
+}
+function tokNum(m: RegExpMatchArray): string {
+  return (m[1] ?? m[2] ?? '').toLowerCase();
 }
 function tidy(text: string): string {
   return (text ?? '')
@@ -83,7 +114,7 @@ function isEmptyBracketLabel(display: string | undefined): boolean {
 }
 export function looksLikeTokenJson(raw: string): boolean {
   const t = (raw ?? '').trim();
-  return t.startsWith('{') || /```json/i.test(t) || /"refs"\s*:/.test(t);
+  return t.startsWith('{') || /```json/i.test(t) || /"refs"\s*:/.test(t) || looksLikeProtocolResidue(t);
 }
 function jsonReplyBody(raw: string): string {
   const t = (raw ?? '').trim();
@@ -110,62 +141,11 @@ export function extractJsonObjects(raw: string): string[] {
   }
   return out;
 }
-function extractJsonObject(raw: string): string | null {
-  if (!(raw ?? '').trim()) return null;
-  const body = jsonReplyBody(raw);
-  const start = body.indexOf('{');
-  const end = body.lastIndexOf('}');
-  if (start < 0) return null;
-  const cut = end > start ? body.slice(start, end + 1) : '';
-  if (cut) {
-    try {
-      JSON.parse(cut);
-      return cut;
-    } catch {
-      /* 28g — the writer often drops the final bracket(s); close them below */
-    }
-  }
-  // Cut mid-string is not a complete reply — do not invent a closing quote (mid-word pages).
-  const balanced = balanceJson(body.slice(start));
-  if (!balanced) return null;
-  try {
-    JSON.parse(balanced);
-    return balanced;
-  } catch {
-    return cut || null;
-  }
-}
-/**
- * 28g — close dropped final brackets/braces on an otherwise complete JSON reply.
- * Returns null when the cut landed inside a string (mid-word / mid-sentence) — that is a writer miss.
- */
-function balanceJson(s: string): string | null {
-  const stack: string[] = [];
-  let inStr = false;
-  let esc = false;
-  for (const ch of s) {
-    if (inStr) {
-      if (esc) esc = false;
-      else if (ch === '\\') esc = true;
-      else if (ch === '"') inStr = false;
-      continue;
-    }
-    if (ch === '"') inStr = true;
-    else if (ch === '{') stack.push('}');
-    else if (ch === '[') stack.push(']');
-    else if (ch === '}' || ch === ']') stack.pop();
-  }
-  if (inStr) return null;
-  let out = s.trimEnd();
-  out = out.replace(/,\s*$/, '');
-  return out + stack.reverse().join('');
-}
 /** `action` is what the player did: the person it names is who a line answers when the writer declared more than one speaker. */
 export function parseTokenBeat(raw: string, action = ''): TokenBeat | null {
-  const json = extractJsonObject(raw);
-  if (!json) return null;
+  const wire = decodeCompleteWireBeat(raw);
+  if (!wire) return null;
   try {
-    const wire = readWireBeat(JSON.parse(json));
     if (!wire) return null;
     const { refs } = wire;
     // A speech line with no speaker_tok belongs to the beat's one declared speaker (of several, the one the player
@@ -283,18 +263,18 @@ export function tellsSpeechFromOutside(beat: TokenBeat, enumRefs: LedgerRef[], s
   return changed ? { ...beat, lines } : beat;
 }
 export function extractTokenCandidates(raw: string): string[] {
-  const json = extractJsonObject(raw);
-  if (json) {
-    try {
-      const parsed = JSON.parse(json) as { candidates?: unknown };
-      if (Array.isArray(parsed.candidates)) {
-        return parsed.candidates.map((c) => String(c ?? '')).filter((s) => s.trim());
-      }
-    } catch {
-      /* single object */
+  const wire = decodeCompleteWireBeat(raw);
+  if (!wire) return [];
+  const body = (raw ?? '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/i, '').trim();
+  try {
+    const parsed = JSON.parse(body) as { candidates?: unknown };
+    if (Array.isArray(parsed.candidates)) {
+      return parsed.candidates.map((c) => String(c ?? '')).filter((s) => s.trim());
     }
+  } catch {
+    return [];
   }
-  return raw?.trim() ? [raw] : [];
+  return [body];
 }
 export function lineHasMidSentenceCapital(text: string): boolean {
   const stripped = (text ?? '').replace(TOK_RE, '·');
@@ -349,6 +329,9 @@ export function handedCountText(state: GameState, packet?: CompletedEventPacket)
   return [
     hasSheet ? buildGroundTruthLedger(state, { compact: true }) : '',
     packet ? handedWriterText(state, packet) : '',
+    packet?.lastCheck?.outcome === 'failure' ? `check failed: ${packet.lastCheck.label}` : '',
+    packet?.resources && packet.resources.hp >= packet.resources.maxHp ? 'unhurt' : '',
+    ...(packet?.physicalScene ?? []),
     ...refEnumOf(state, packet).map((r) => r.display),
     clockMark(state),
     PAGE_MARK,
@@ -594,10 +577,10 @@ function toksInText(text: string): string[] {
   // Prefer `@tN`; also count bare `tN` so unresolved digits never reach the book as holes.
   // `|N|` is painted or dropped as a slot; it must not drop the whole sentence (name already on the page).
   // The `@t` sigil with no number is still a token: it names no REF ENUM row, so it never binds or paints.
-  const re = /@t(\d+)\b|@t(?!\d)|\b(?<!@)t(\d+)\b/g;
+  const re = /@t(\d+)\b|@t(?!\d)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text ?? ''))) {
-    const n = m[1] ?? m[2];
+    const n = m[1];
     const id = n ? `t${n}` : 't';
     if (seen.has(id)) continue;
     seen.add(id);
@@ -606,9 +589,13 @@ function toksInText(text: string): string[] {
   return found;
 }
 const PERSON_USES = new Set<TokenUse>(['speaker', 'actor', 'addressed']);
+/** A registered person id stays a person even when the writer labelled `use` as a place or thing. */
+function personishRef(ref: TokenUseRef): boolean {
+  return PERSON_USES.has(ref.use) || /^(?:present|companion|cast|encounter):/i.test(ref.id ?? '');
+}
 /** The line names a declared person by token: indirect speech ("@t2 told Jax…") carries its own speaker. */
 function namesDeclaredPerson(text: string, refs: TokenUseRef[]): boolean {
-  return toksInText(text).some((t) => refs.some((r) => r.tok === t && PERSON_USES.has(r.use)));
+  return toksInText(text).some((t) => refs.some((r) => r.tok === t && personishRef(r)));
 }
 function onlyAddressesOthers(text: string, speakerTok: string): boolean {
   const spk = speakerTok.replace(/^@/, '').toLowerCase();
@@ -627,18 +614,20 @@ export { refEnumOf };
 function refSlug(s: string): string {
   return (s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
-function idAgreesWithRow(row: LedgerRef, id: string): boolean {
+function lookupRegisteredId(enumRefs: LedgerRef[], id: string): LedgerRef | undefined {
   const want = id.trim().replace(/^@/, '').toLowerCase();
-  const rid = row.id.toLowerCase();
-  const ridName = rid.slice(rid.indexOf(':') + 1);
-  const slugs = [refSlug(want), refSlug(want.slice(want.indexOf(':') + 1))].filter(Boolean);
-  return (
-    want === rid ||
-    want === row.tok.toLowerCase() ||
-    want === row.klass ||
-    want === ridName ||
-    slugs.some((slug) => slug === refSlug(row.display) || slug === ridName)
-  );
+  if (!want) return undefined;
+  const byId = enumRefs.find((r) => r.id.toLowerCase() === want);
+  if (byId) return byId;
+  if (/^t\d+$/.test(want)) return enumRefs.find((r) => r.tok.toLowerCase() === want);
+  const slug = refSlug(want.slice(want.indexOf(':') + 1) || want);
+  const byName = slug
+    ? enumRefs.filter((r) => {
+        const rid = r.id.toLowerCase();
+        return slug === rid.slice(rid.indexOf(':') + 1) || slug === refSlug(r.display);
+      })
+    : [];
+  return byName.length === 1 ? byName[0] : undefined;
 }
 function findEnum(enumRefs: LedgerRef[], tok: string, id?: string): LedgerRef | undefined {
   const byTokOf = (s: string) => {
@@ -646,22 +635,15 @@ function findEnum(enumRefs: LedgerRef[], tok: string, id?: string): LedgerRef | 
     return enumRefs.find((r) => r.tok.toLowerCase() === t);
   };
   const byTok = byTokOf(tok);
-  if (byTok) return !id?.trim() || idAgreesWithRow(byTok, id) ? byTok : undefined;
+  // A registered id is the binding when the tok drifted or was omitted. A tok and id that
+  // name two different registered rows contradict each other and paint neither label.
   if (id?.trim()) {
-    const want = id.trim().toLowerCase();
-    const byId = enumRefs.find((r) => r.id.toLowerCase() === want);
-    if (byId) return byId;
-    if (/^@?t\d+$/.test(want)) return byTokOf(want);
-    const slug = refSlug(want.slice(want.indexOf(':') + 1));
-    const byName = slug
-      ? enumRefs.filter((r) => {
-          const rid = r.id.toLowerCase();
-          return slug === rid.slice(rid.indexOf(':') + 1) || slug === refSlug(r.display);
-        })
-      : [];
-    if (byName.length === 1) return byName[0];
+    const byId = lookupRegisteredId(enumRefs, id);
+    if (!byId) return undefined;
+    if (byTok && byTok.id !== byId.id) return undefined;
+    return byId;
   }
-  return undefined;
+  return byTok;
 }
 /** Toks the reply declared with an id the ledger does not hold: their lines cannot be painted honestly. */
 function unboundDeclaredToks(beat: TokenBeat, enumRefs: LedgerRef[]): Set<string> {
@@ -728,12 +710,12 @@ export function tokenLineVerdicts(raw: string, state: GameState, packet?: Comple
   const enumRefs = refEnumOf(state, packet);
   const parsed = extractTokenCandidates(raw ?? '').map((c) => parseTokenBeat(c, packet?.playerAction)).find((b): b is TokenBeat => !!b);
   if (!parsed) return [looksLikeTokenJson(raw ?? '') ? 'json-unparsed' : 'not-json'];
-  const beat = tellsSpeechFromOutside(parsed, enumRefs, state);
+  const beat = tellsSpeechFromOutside(reseatSpeechSpeakers(normalizeBeatRefs(parsed, enumRefs), enumRefs), enumRefs, state);
   const out = bindCheckFails(beat, enumRefs).map((n) => `ref ${n}`);
   const counts = handedCountText(state, packet);
   const said = alreadySaidLines(state, packet);
   for (const line of beat.lines) {
-    const v = classifyTokenLine(line, beat, enumRefs, handedProperNames(state, packet), counts, said, state.character?.name, packet?.playerAction, offSettingWords(state));
+    const v = classifyTokenLine(line, beat, enumRefs, handedProperNames(state, packet), counts, said, state.character?.name, packet?.playerAction, offSettingWords(state), addressedSpeakerOf(packet));
     out.push(`${line.fn}:${v.ok ? 'ok' : v.reason ?? 'bad'}`);
   }
   return out;
@@ -877,6 +859,12 @@ export function plainLineFactProblem(text: string, state: GameState, packet?: Co
   if (packet?.playerAction && npcHoldsPcQuote(text, packet.playerAction, state.character?.name)) {
     return 'the player\'s quoted words in an NPC\'s mouth';
   }
+  if (placeUsedAsPerson(text, placeNamesOf(state, packet))) return 'a place name used as a person or recipient';
+  if (commonNounUsedAsPerson(text, handedProperNames(state, packet))) return 'a common noun used as a person';
+  if (strayAtWordLeak(text)) return 'a stray @word leaked from the prompt';
+  if (doubledSurnameLeak(text)) return 'a doubled surname';
+  if (metaGameLeak(text)) return 'an out-of-world meta phrase';
+  if (aliasTagLeak(text)) return 'a bracketed alias tag leaked from the prompt';
   if (lineHasUnhandedCount(text, handed)) return 'a count the scene never handed';
   if (lineHasOutOfWorldThing(text, handed, offSettingWords(state))) return 'a thing this world has no word for';
   if (lineHasUnhandedOwnThing(text, handed, state.character?.name)) return 'a thing carried that the scene never handed';
@@ -897,6 +885,311 @@ function isBareTokenStub(text: string): boolean {
   // Lone `@` or `@t` / `@t12` with nothing else — never a book sentence.
   if (/^@+$/i.test(t)) return true;
   if (/^@t\d*$/i.test(t)) return true;
+  return false;
+}
+
+/** Same NPC name as both the one who stepped up and the one stepped up to, while the player is someone else. */
+const NPC_SELF_TARGET = /\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s+(?:stepped\s+up\s+to|walked\s+up\s+to|turned\s+to|looked\s+at|spoke\s+to|asked|told|faced|approached)\s+\1\b/;
+
+export function npcReplacedPlayerActor(text: string, pcName: string): boolean {
+  const pc = (pcName ?? '').trim();
+  if (!pc) return false;
+  // Keep the stop that sits inside a closing quote, or the said-tag sentence merges with the next one.
+  const body = (text ?? '').replace(/["“][^"”]*["”]/g, (quoted) => (/[.!?]["”]$/.test(quoted) ? `${quoted.slice(-2, -1)} ` : ' '));
+  const selfTarget = body.match(NPC_SELF_TARGET);
+  if (selfTarget && selfTarget[1]!.toLowerCase() !== pc.toLowerCase()) return true;
+  const stepped = body.match(/\b([A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+)+)\s+stepped up to\s+\1\b/);
+  if (stepped && stepped[1]!.toLowerCase() !== pc.toLowerCase()) return true;
+  const pcLow = pc.toLowerCase();
+  const sentences = body.split(/(?<=[.!?])\s+/);
+  for (const sentence of sentences) {
+    const names = sentence.match(/\b[A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+)+\b/g) ?? [];
+    const seen = new Set<string>();
+    for (const name of names) {
+      const low = name.toLowerCase();
+      if (low === pcLow || seen.has(low)) continue;
+      seen.add(low);
+      const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const subject = new RegExp(`^\\W*${esc}\\b`).test(sentence.trim());
+      if (!subject) continue;
+      const again = new RegExp(`\\b${esc}(?:'s|’s)?\\b`, 'g');
+      const hits = sentence.match(again) ?? [];
+      if (hits.length < 2) continue;
+      const reflexive = new RegExp(`\\b${esc}\\s+(?:himself|herself|themselves)\\b`, 'i').test(sentence);
+      if (!reflexive) return true;
+    }
+  }
+  return false;
+}
+
+/** Inventory display used as a person: "friend <item>" or "<item>'s neighbor". */
+/** A place name in a person slot: `<Place>'s palm`, `asked the <Place> to`, or the place acting. */
+export function placeUsedAsPerson(text: string, places: string[]): boolean {
+  const body = text ?? '';
+  for (const raw of places) {
+    const place = (raw ?? '').replace(/^(?:the|a|an)\s+/i, '').trim();
+    if (place.length < 3) continue;
+    const esc = place.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp(`\\b${esc}(?:'s|’s)\\s+(?:empty\\s+)?(?:palm|hand|hands|face|eyes|fingers|mouth)\\b`, 'i').test(body)) return true;
+    if (new RegExp(`\\basked\\s+(?:the\\s+)?${esc}\\s+to\\b`, 'i').test(body)) return true;
+    if (new RegExp(`\\b(?:the\\s+)?${esc}\\s+(?:said|asked|nodded|watched|held out|took|answered|replied)\\b`, 'i').test(body)) return true;
+  }
+  return false;
+}
+
+/** Prompt roster tags copied into story prose: `Kellan Hart [Kellan]`, `[Lisle]`, `Mira [q:mira:t3:0]`. */
+const EXACT_BRACKET_ECHO = /\b([A-Za-z0-9'’-]+(?:\s+[A-Za-z0-9'’-]+){0,5})\s*\[\1\]/gi;
+const DOUBLED_ARTICLE = /\bthe\s+([a-z]+)\s+the\b/gi;
+const PLACE_OF_ECHO = /\b(the\s+back\s+streets|the\s+open\s+road)\s+of\s+\1\b/gi;
+const SPACE_HYPHEN = /\s+-shaped\b/gi;
+const ADJ_AT_PLACE = /\bon\s+the\s+(foggy|wet|dark|cold|empty)\s+at\s+/gi;
+
+export function exactBracketEcho(text: string): boolean {
+  EXACT_BRACKET_ECHO.lastIndex = 0;
+  return EXACT_BRACKET_ECHO.test(text ?? '');
+}
+
+export function placeEchoLeak(text: string): boolean {
+  const body = text ?? '';
+  DOUBLED_ARTICLE.lastIndex = 0;
+  PLACE_OF_ECHO.lastIndex = 0;
+  SPACE_HYPHEN.lastIndex = 0;
+  ADJ_AT_PLACE.lastIndex = 0;
+  return /\bthe\s+the\b/i.test(body) || DOUBLED_ARTICLE.test(body) || PLACE_OF_ECHO.test(body) || SPACE_HYPHEN.test(body) || ADJ_AT_PLACE.test(body);
+}
+
+/** Collapse a doubled article, an X-of-X place echo, a spaced hyphen, and "on the foggy at". */
+export function cleanPlaceEchoes(text: string): string {
+  return (text ?? '')
+    .replace(/\bthe\s+the\b/gi, 'the')
+    .replace(DOUBLED_ARTICLE, 'the $1')
+    .replace(PLACE_OF_ECHO, '$1')
+    .replace(SPACE_HYPHEN, '-shaped')
+    .replace(ADJ_AT_PLACE, 'at ')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
+export function aliasTagLeak(text: string): boolean {
+  const body = text ?? '';
+  return exactBracketEcho(body)
+    || /\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){0,4}\s+\[[A-Za-z][\w:'’-]*\]/.test(body)
+    || /\[[A-Z][a-z'’-]+\]/.test(body)
+    || /\[q:[^\]]+\]/i.test(body);
+}
+
+export function stripAliasTags(text: string): string {
+  return cleanPlaceEchoes((text ?? '')
+    .replace(EXACT_BRACKET_ECHO, '$1')
+    .replace(/\b([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){0,4})\s+\[[A-Za-z][\w:'’-]*\]/g, '$1')
+    .replace(/\s*\[q:[^\]]+\]/gi, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim());
+}
+
+const STRAY_AT_WORD = /(?<!\w)@(?!t\d+\b)(?:[A-Za-z][A-Za-z0-9_-]*\b|\?)/g;
+const DOUBLED_SURNAME = /\b([A-Z][a-z]+)\s+\1(['’]s)?\b/g;
+const PERSON_SUBJECT_VERB = '(?:tilted|stood|said|asked|watched|nodded|turned|looked|stepped|waited|smiled|answered|replied|spoke|walked|sat|leaned|their|his|her)';
+const ECHO_STOP = new Set(['the', 'a', 'an', 'and', 'or', 'but', 'to', 'of', 'in', 'on', 'at', 'for', 'with', 'her', 'his', 'their', 'past', 'toward', 'that', 'this']);
+
+/** Drop a leading @ on a non-token @word. `@tN` ledger tokens stay. Unresolved `@?` stays so the page can fail closed. */
+export function stripStrayAtWords(text: string): string {
+  return (text ?? '').replace(STRAY_AT_WORD, (tok) => (tok === '@?' ? '@?' : tok.slice(1))).replace(/\s{2,}/g, ' ');
+}
+
+export function strayAtWordLeak(text: string): boolean {
+  STRAY_AT_WORD.lastIndex = 0;
+  return STRAY_AT_WORD.test(text ?? '');
+}
+
+/** `Oakley Oakley's` → `Oakley's`. */
+export function collapseDoubledSurname(text: string): string {
+  return (text ?? '').replace(DOUBLED_SURNAME, '$1$2');
+}
+
+export function doubledSurnameLeak(text: string): boolean {
+  DOUBLED_SURNAME.lastIndex = 0;
+  return DOUBLED_SURNAME.test(text ?? '');
+}
+
+/** A stall good or plural object used as a person subject: "Purses tilted their head". */
+export function commonNounUsedAsPerson(text: string, knownNames: readonly string[] = []): boolean {
+  const body = text ?? '';
+  const re = new RegExp(`\\b([A-Z][a-z]+)\\b(?=\\s+(?:${PERSON_SUBJECT_VERB})\\b)`, 'g');
+  for (const m of body.matchAll(re)) {
+    const word = m[1]!;
+    if (/^(?:purses|coins|stalls|goods|wares|boots|cloaks|lanterns|barrels|crates|sacks|bags|pouches|swords|knives|shields|tools|nails|hinges)$/i.test(word)) return true;
+    if (knownNames.some((n) => n.toLowerCase() === word.toLowerCase() || n.toLowerCase().split(/\s+/).includes(word.toLowerCase()))) continue;
+    if (/s$/i.test(word) && !/ss$/i.test(word) && !/^(?:This|Thus|Plus|Yes)$/i.test(word)) return true;
+  }
+  return false;
+}
+
+function echoWords(sentence: string): string[] {
+  return (sentence.toLowerCase().match(/[a-z0-9']+/g) ?? []).filter((w) => w.length > 2 && !ECHO_STOP.has(w));
+}
+
+function endingClause(sentence: string): string {
+  return (sentence.toLowerCase().replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(Boolean).slice(-4).join(' '));
+}
+
+function clauseGrams(sentence: string): string[] {
+  const words = (sentence.toLowerCase().match(/[a-z0-9']+/g) ?? []);
+  const grams: string[] = [];
+  for (let i = 0; i + 4 <= words.length; i++) grams.push(words.slice(i, i + 4).join(' '));
+  return grams;
+}
+
+function contentTrigrams(words: string[]): string[] {
+  const grams: string[] = [];
+  for (let i = 0; i + 3 <= words.length; i++) grams.push(words.slice(i, i + 3).join(' '));
+  return grams;
+}
+
+function namedPhraseWords(sentence: string): Set<string> {
+  return new Set((sentence.match(/\b[A-Z][a-z0-9']+\b/g) ?? []).map((word) => word.toLowerCase()));
+}
+
+function sentencesEcho(a: string, b: string): boolean {
+  const left = echoWords(a);
+  const right = echoWords(b);
+  if (left.length >= 4 && right.length >= 4) {
+    const bag = new Set(left);
+    const shared = right.filter((w) => bag.has(w)).length;
+    const named = namedPhraseWords(a);
+    for (const word of namedPhraseWords(b)) named.add(word);
+    const grams = new Set(contentTrigrams(left));
+    // Shared names and a place are not a reprinted beat. A repeated content trigram is.
+    const reprinted = contentTrigrams(right).some((gram) => grams.has(gram) && gram.split(' ').some((word) => !named.has(word)));
+    if (shared / Math.max(left.length, right.length) > 0.6 && reprinted) return true;
+  }
+  const grams = new Set(clauseGrams(a));
+  if (clauseGrams(b).some((gram) => grams.has(gram) && gram.split(' ').filter((w) => w.length > 2 && !ECHO_STOP.has(w)).length >= 2)) {
+    return true;
+  }
+  const endA = endingClause(a);
+  const endB = endingClause(b);
+  if (endA.split(' ').filter(Boolean).length >= 4 && endA === endB) return true;
+  // A quote's closing clause reprinted as the next sentence: "That's the whole list."
+  const tail = endingClause(a.replace(/["“”]/g, ' '));
+  const next = endingClause(b);
+  return tail.split(' ').filter(Boolean).length >= 4 && (next === tail || b.toLowerCase().includes(tail));
+}
+
+/** Any two sentences on the page that reprint the same beat or a 4-word clause. */
+export function adjacentSentenceEcho(prose: string): boolean {
+  const sentences = splitProseSentences(prose);
+  for (let i = 0; i < sentences.length; i++) {
+    for (let j = i + 1; j < sentences.length; j++) {
+      if (sentencesEcho(sentences[i]!, sentences[j]!)) return true;
+    }
+  }
+  return false;
+}
+
+/** Drop the later sentence of a repeated beat. Keeps the first telling. */
+export function dedupeAdjacentSentenceEcho(prose: string): string {
+  const sentences = splitProseSentences(prose);
+  if (sentences.length < 2) return prose;
+  const kept: string[] = [];
+  for (const sentence of sentences) {
+    if (kept.some((prev) => sentencesEcho(prev, sentence))) continue;
+    kept.push(sentence);
+  }
+  return kept.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+const DANGLING_CONNECTOR = /\.\s+(?:and|but|or)\s+[a-z]/;
+
+/** True when a finished sentence is followed by a lowercase and/but/or fragment. */
+export function danglingConnectorFragment(prose: string): boolean {
+  return DANGLING_CONNECTOR.test(prose ?? '');
+}
+
+const STOP_ABBREV = /\b(?:mr|mrs|ms|dr|st|vs|etc|jr|sr|prof)\.$/i;
+
+/** A lowercase word starting a new sentence after a full stop, outside quotes and abbreviations. */
+export function lowercaseAfterStop(prose: string): boolean {
+  // Keep a capital marker for the quote so a said-tag (`"…," he said`) is not read as a new sentence.
+  const body = (prose ?? '').replace(/["“][^"”]*["”]/g, ' Said ');
+  const re = /\.\s+([a-z][a-z]+)\b/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(body))) {
+    const before = body.slice(Math.max(0, match.index - 8), match.index + 1);
+    if (STOP_ABBREV.test(before) || /\b[a-z]\.$/i.test(before)) continue;
+    return true;
+  }
+  return false;
+}
+
+/** A capital word glued to the previous word with no space after the stop: `hand.Climber`. */
+export function missingSpaceAfterStop(prose: string): boolean {
+  return /(?<=[a-z])\.(?=[A-Z][a-z])/.test(prose ?? '');
+}
+
+/** Put the missing space back after a stop that runs into a capital word. */
+export function repairMissingSpaceAfterStop(prose: string): string {
+  return (prose ?? '').replace(/(?<=[a-z])\.(?=[A-Z][a-z])/g, '. ');
+}
+
+/** Rejoin a lowercase continuation after a false stop. Do not delete the clause. */
+export function dropLowercaseFragments(prose: string): string {
+  const text = repairMissingSpaceAfterStop(prose ?? '');
+  return text.replace(/\.\s+([a-z][^.!?]*)([.!?]?)/g, (full, clause: string, stop: string, offset: number) => {
+    const before = text.slice(Math.max(0, offset - 8), offset + 1);
+    if (STOP_ABBREV.test(before) || /\b[a-z]\.$/i.test(before)) return full;
+    return ` ${clause}${stop || '.'}`;
+  }).replace(/\s+/g, ' ').trim();
+}
+
+/** Drop a lowercase and/but/or fragment left after a finished sentence. */
+export function cleanDanglingConnectorFragment(prose: string): string {
+  const sentences = splitProseSentences(prose ?? '');
+  if (sentences.length < 2) {
+    return (prose ?? '').replace(/\.\s+(?:and|but|or)\s+[a-z][^.!?]*[.!?]?/g, '.').replace(/\s+/g, ' ').trim();
+  }
+  const kept = sentences.filter((sentence, i) => i === 0 || !/^(?:and|but|or)\s+[a-z]/.test(sentence.trim()));
+  return kept.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+export const META_GAME_LEAK =
+  /\bthe\s+(?:game\s+(?:window|screen|ui|interface|menu|log|showed|displayed|prompt)|player)\b|\b(?:a|the|new)\s+player\b/i;
+
+/** Meta leak, except a literal musical or sport "player". */
+export function metaGameLeak(text: string): boolean {
+  const body = text ?? '';
+  if (!META_GAME_LEAK.test(body)) return false;
+  if (
+    /\b(?:a|the|new)\s+player\b/i.test(body)
+    && /\b(?:piano|violin|lute|harp|song|music|sport|team|match|ball)\b/i.test(body)
+    && !/\bthe\s+(?:game\s+(?:window|screen|ui|interface|menu|log|showed|displayed|prompt)|player)\b/i.test(body)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function placeNamesOf(state: GameState, packet?: CompletedEventPacket): string[] {
+  const refs = (packet?.refEnum ?? []).filter((r) => r.klass === 'place').map((r) => r.display);
+  return [...new Set([
+    state.currentLocation,
+    ...(state.places ?? []).map((p) => p.name),
+    ...refs,
+  ].filter((n): n is string => !!n && n.trim().length > 2).map((n) => n.trim()))];
+}
+
+export function itemUsedAsPerson(text: string, handed: string): boolean {
+  const body = text ?? '';
+  if (/\bfriend\s+[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){1,4}\b/.test(body) && /\b(?:sword|blade|tunic|draught|axe|bow|shield|staff)\b/i.test(body)) {
+    return true;
+  }
+  if (/\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){1,4}'s\s+neighbor\b/.test(body) && /\b(?:sword|blade|tunic|draught|axe|bow|shield|staff)\b/i.test(body)) {
+    return true;
+  }
+  if (/\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){1,4}(?:'s|’s)\s+(?:palm|hand|hands|face|eyes|fingers|mouth)\b/.test(body) && /\b(?:sword|blade|tunic|draught|axe|bow|shield|staff|iron)\b/i.test(body)) {
+    return true;
+  }
+  void handed;
   return false;
 }
 
@@ -941,11 +1234,14 @@ export function classifyTokenLine(
   /** The player's own words this turn (packet.playerAction); a narration line may quote them. */
   playerWords?: string,
   /** P-5a/c: the setting's vocabulary (`offSettingWords`); a carried or found thing named only by other settings fails. */
-  world?: ReadonlySet<string>
+  world?: ReadonlySet<string>,
+  /** Talk turns: the addressed NPC who must own the primary speech line. */
+  addressedSpeaker?: string
 ): LineVerdict {
   if (line.fn === 'speech' && line.text.includes('\\')) return { ok: false, reason: 'speech-shape' };
   // T10R — writer hook that is only `@` / `@tN` is never a book sentence.
   if (isBareTokenStub(line.text)) return { ok: false, reason: 'unbound-tok' };
+  if (hasInvalidLedgerRef(line.text) || hasInvalidLedgerRef(line.written ?? '')) return { ok: false, reason: 'unbound-tok' };
   // T10O — mid-word truncate from a partial JSON draft ("…distance, q...") is not a finished line.
   // Structural: ends with ellipsis after a short alphabetic stub (1–3 letters), not a deliberate "…".
   if (/\b[a-z]{1,3}\.\.\.\s*$/i.test((line.text ?? '').trim())) {
@@ -967,9 +1263,77 @@ export function classifyTokenLine(
   if (handedCounts != null && line.fn !== 'speech' && lineHasWrongTimeOfDay(line.text, handedCounts)) {
     return { ok: false, reason: 'time' };
   }
+  if (line.fn === 'speech' && /check failed/.test((handedCounts ?? '').toLowerCase()) && /\b(?:i'll take|i will take|fine,? i|agreed|deal|accept|put in a word|i'll vouch|i will vouch)\b/i.test(String(line.spoken || line.text || ''))) {
+    return { ok: false, reason: 'check-fail' };
+  }
+  if (line.fn !== 'speech') {
+    const narr = (line.text ?? '').replace(/["“][^"”]*["”]/g, ' ');
+    if (/\b(?:walks|looks|stands|waits|turns|keeps|squints)\b/.test(narr)) return { ok: false, reason: 'tense' };
+    const facts = (handedCounts ?? '').toLowerCase();
+    if (/check failed/.test(facts) && /\b(?:caught|noticed|read|saw)\b/.test(narr) && /\b(?:squint|pocket|hand)\b/.test(narr)) {
+      return { ok: false, reason: 'check-fail' };
+    }
+    if (/\b(?:is|are|stays|stay)\b/.test(narr)) return { ok: false, reason: 'tense' };
+    if (/consumed:/.test(facts)) {
+      const consumed = facts.match(/consumed:\s*([^\n.]+)/)?.[1]?.trim() ?? '';
+      if (consumed && !narr.includes(consumed) && /\b(?:drank|ate|used|pulled)\b/.test(narr)) {
+        return { ok: false, reason: 'consumed-item' };
+      }
+    }
+    if (/unhurt|hp \d+\/\d+/.test(facts) && /\b(?:cuts?|wounds?)\b/.test(narr) && /\bstill\b/.test(narr)) {
+      return { ok: false, reason: 'wound-lock' };
+    }
+    if ((/weather:\s*(?!rain\b|storm\b|unknown\b)\w+/.test(facts) || /\bplace:\s*indoor\b|\bindoors\b/.test(facts)) && /\brain(?:ing|ed)?\b|\bdrizzle\b|\bdownpour\b/i.test(narr)) return { ok: false, reason: 'weather-lock' };
+    if (/\b([\w'’-]+(?:\s+[\w'’-]+){0,4})\s+\[\1\]/i.test(line.text ?? '') || aliasTagLeak(line.text ?? '')) return { ok: false, reason: 'echo-name' };
+    if (placeUsedAsPerson(line.text ?? '', enumRefs.filter((r) => r.klass === 'place').map((r) => r.display))) {
+      return { ok: false, reason: 'place-person' };
+    }
+    if (/\b([A-Z][a-z'’-]+)\s+said,\s*["“]\1\b/.test(line.text ?? '')) return { ok: false, reason: 'self-address' };
+    if (/\b([A-Z][a-z'’-]+)(?:\s+[A-Z][a-z'’-]+)?\s+said,\s*["“][^"”]*(?:^|[,!]\s*|,)\1\b/.test(line.text ?? '')) return { ok: false, reason: 'self-address' };
+    if (pcName && npcReplacedPlayerActor(line.text ?? '', pcName)) return { ok: false, reason: 'self-address' };
+    if (itemUsedAsPerson(line.text ?? '', handedCounts ?? '')) return { ok: false, reason: 'item-person' };
+    if (/\b(back streets|open road)\s+between\s+the\s+\1\b/i.test(line.text ?? '')) return { ok: false, reason: 'place-echo' };
+    if (/\ba\s+[aeiou]/i.test(narr) && !/\ba\s+(?:one|unique|user|uniform|useful)\b/i.test(narr)) return { ok: false, reason: 'article' };
+  }
+  if (
+    line.fn === 'action'
+    && pcName
+    && /\b(?:slap|slams?|hit|strike)\b/i.test(playerWords ?? '')
+    && (/(?:'s|’s)\s+palm\b/.test(line.text ?? '') && !new RegExp(`\\b${pcName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:'s|’s)\\s+palm\\b`).test(line.text ?? ''))
+  ) {
+    return { ok: false, reason: 'pc-act' };
+  }
   // Spoken words with no speaker would paint as narration.
   if (line.fn === 'speech' && !line.spoken && !namesDeclaredPerson(line.text, beat.refs)) {
     return { ok: false, reason: 'speech-no-speaker' };
+  }
+  const leadTok = (line.text ?? '').match(/^@t(\d+)\b/i)?.[1];
+  if (leadTok && (line.fn === 'action' || line.fn === 'react' || line.fn === 'hook')) {
+    const row = findEnum(enumRefs, `t${leadTok}`);
+    if (row && (row.klass === 'place' || row.klass === 'kit' || row.klass === 'carried' || row.klass === 'prop' || row.klass === 'window')) {
+      return { ok: false, reason: 'token-role' };
+    }
+    // Talk/read action: the player is the actor. The addressed person token is not the subject.
+    if (
+      line.fn === 'action'
+      && row
+      && (row.klass === 'person' || row.klass === 'companion')
+      && addressedSpeaker
+      && row.display.toLowerCase() === addressedSpeaker.toLowerCase()
+      && !(pcName && new RegExp(`\\b${pcName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(line.text ?? ''))
+    ) {
+      return { ok: false, reason: 'self-address' };
+    }
+  }
+  for (const m of (line.text ?? '').matchAll(/\b(?:foot|feet|hand|hands|eyes|fingers|arm|arms)\s+of\s+(?:the\s+)?@t(\d+)\b/gi)) {
+    const row = findEnum(enumRefs, `t${m[1]}`);
+    if (row && (row.klass === 'kit' || row.klass === 'carried' || row.klass === 'prop' || row.klass === 'place')) {
+      return { ok: false, reason: 'token-role' };
+    }
+  }
+  if (line.fn !== 'speech' && /\b(?:a|an)\s+(?:man|woman|figure|stranger)\s+in\s+(?:a|an)\s+[a-z]+\s+coat\b/i.test(line.text ?? '')) {
+    const known = enumRefs.some((r) => /coat/i.test(r.display) && (r.klass === 'person' || r.klass === 'companion'));
+    if (!known) return { ok: false, reason: 'invented-cast' };
   }
   const named = lineNameReason(line.text, enumRefs, knownNames);
   if (named) return { ok: false, reason: named };
@@ -980,9 +1344,7 @@ export function classifyTokenLine(
     if (!declared) return { ok: false, reason: 'unbound-tok' };
     const row = findEnum(enumRefs, declared.tok, declared.id);
     if (!row) return { ok: false, reason: 'unknown-id' };
-    if (!tokenUseMatchesClass(declared.use, row.klass)) {
-      return { ok: false, reason: 'use-class' };
-    }
+    // Canonical kind comes from the registered packet row. A synonym or mismatched `use` is a label slip.
     // "a @t11-old mace" pastes "crates" into a word; only a proper name may lead a hyphen word ("Lowmarket-bound").
     if (!/^[A-Z]/.test(row.display ?? '') && new RegExp(`@${tok.replace(/^@/, '')}-[a-z]`, 'i').test(line.text)) {
       return { ok: false, reason: 'glued-tok' };
@@ -1043,10 +1405,6 @@ export function bindCheckFails(beat: TokenBeat, enumRefs: LedgerRef[]): string[]
     const row = findEnum(enumRefs, ref.tok, ref.id);
     if (!row) {
       notes.push(`unknown:${ref.id || ref.tok}`);
-      continue;
-    }
-    if (!tokenUseMatchesClass(ref.use, row.klass)) {
-      notes.push(`use-class:${row.id}:${ref.use}`);
     }
   }
   return notes;
@@ -1140,6 +1498,8 @@ export function renderTokenBeat(beat: TokenBeat, enumRefs: LedgerRef[], opts?: {
     return !used.some((t) => unbound.has(t) || !nounPaintLabel(byTok.get(t)?.display));
   });
   const sentences = lines.map((line) => {
+    if (hasInvalidLedgerRef(line.text) || hasInvalidLedgerRef(line.written ?? '')) return '';
+    if (unauthorizedForeignScript(line.text) || unauthorizedForeignScript(line.written ?? '')) return '';
     if (isBareTokenStub(line.text)) return '';
     // Literal empty `[]` is an unbound item/name slot — drop the whole line (never strip to "haft of a.").
     if (hasEmptyBracketSlot(line.text) || hasEmptyBracketSlot(line.written ?? '')) return '';
@@ -1159,9 +1519,9 @@ export function renderTokenBeat(beat: TokenBeat, enumRefs: LedgerRef[], opts?: {
     // Bracketed token slots (`[@t1]`): fill from the bound id and drop the brackets — never `[]`.
     let bracketMiss = false;
     let next = once.replace(
-      /\[(?:@t(\d+)\b|t(\d+)\b|\|(\d+)\|)\]/gi,
-      (_m, atN: string | undefined, bareN: string | undefined, pipeN: string | undefined) => {
-        const row = byTok.get(`t${atN ?? bareN ?? pipeN ?? ''}`);
+      /\[(?:@t(\d+)\b|\|(\d+)\|)\]/gi,
+      (_m, atN: string | undefined, pipeN: string | undefined) => {
+        const row = byTok.get(`t${atN ?? pipeN ?? ''}`);
         const paint = nounPaintLabel(row?.display);
         if (!paint) {
           bracketMiss = true;
@@ -1173,18 +1533,17 @@ export function renderTokenBeat(beat: TokenBeat, enumRefs: LedgerRef[], opts?: {
     );
     if (bracketMiss || hasEmptyBracketSlot(next)) return '';
     next = next.replace(
-      /(\b(?:the|a|an)\s+)?(?:@t(\d+)\b|\bt(\d+)\b|\|(\d+)\|)(['’]s\b)?/gi,
+      /(\b(?:the|a|an)\s+)?(?:@t(\d+)\b|\|(\d+)\|)(['’]s\b)?/gi,
       (
         _m,
         art: string | undefined,
         atN: string | undefined,
-        bareN: string | undefined,
         pipeN: string | undefined,
         poss: string | undefined,
         offset: number,
         src: string,
       ) => {
-        const n = atN ?? bareN ?? pipeN ?? '';
+        const n = atN ?? pipeN ?? '';
         const row = byTok.get(`t${n}`);
         // Missing / blank / article-only paint: never blank the slot (holes like "The in Place" / "the sat").
         // Line filter already drops unresolved toks; keep the raw token only as a last resort.
@@ -1203,12 +1562,12 @@ export function renderTokenBeat(beat: TokenBeat, enumRefs: LedgerRef[], opts?: {
     for (const display of painted) next = collapseEchoedLabel(next, display);
     // T10R — stray bare `@` left after a dropped hook line.
     next = next.replace(/(?:^|\s)@+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
-    next = capitalizeSentenceStarts(tidy(restoreNameCase(next, enumRefs)));
+    next = realizeEnglishItemNouns(capitalizeSentenceStarts(tidy(restoreNameCase(next, enumRefs))));
     // After paint, an empty `[]` means the slot was never filled — drop the line (do not strip in tidy).
-    if (hasEmptyBracketSlot(next)) return '';
+    if (hasEmptyBracketSlot(next) || hasInvalidLedgerRef(next) || unauthorizedForeignScript(next)) return '';
     return next;
   }).filter((s) => s.length > 0);
-  return tidy(sentences.join(' '));
+  return realizeEnglishItemNouns(tidy(sentences.join(' ')));
 }
 export function restoreNameCase(text: string, enumRefs: { display: string }[]): string {
   const runs = new Set<string>();
@@ -1299,8 +1658,27 @@ function typedNameHead(after: string, core: string): RegExpMatchArray | null {
 function capitalizeSentenceStarts(text: string): string {
   return text.replace(/(^|(?:[.!?]\)?|\.["”’])\s+|[,:]\s+["“])([a-z])/g, (_m, lead: string, ch: string) => `${lead}${ch.toUpperCase()}`);
 }
-function isFullyClean(beat: TokenBeat, enumRefs: LedgerRef[], knownNames: string[] = [], handedCounts?: string, said?: AlreadySaid, pcName?: string, playerWords?: string, world?: ReadonlySet<string>): boolean {
+function addressedSpeakerOf(packet?: CompletedEventPacket): string {
+  if (!packet?.talkContext?.includes('addressedNpcMustRespond: true')) return '';
+  const named = (packet.talkContext.match(/^ADDRESSEE:\s*(.+)$/m)?.[1] ?? '').trim();
+  return /^no named speaker/i.test(named) ? '' : named;
+}
+function primarySpeechMatchesAddressee(beat: TokenBeat, enumRefs: LedgerRef[], addressed: string): boolean {
+  if (!addressed) return true;
+  const speeches = beat.lines.filter((line) => line.fn === 'speech');
+  // A repair may rewrite one narration line. Speaker binding applies only when a speech line is present.
+  if (!speeches.length) return true;
+  return speeches.some((speech) => {
+    if (!speech.speaker_tok) return false;
+    const tok = speech.speaker_tok.replace(/^@/, '');
+    const declared = beat.refs.find((r) => r.tok.replace(/^@/, '').toLowerCase() === tok.toLowerCase());
+    const row = declared ? findEnum(enumRefs, declared.tok, declared.id) : findEnum(enumRefs, tok);
+    return !!row && tokenUseMatchesClass('speaker', row.klass) && row.display.trim().toLowerCase() === addressed.toLowerCase();
+  });
+}
+function isFullyClean(beat: TokenBeat, enumRefs: LedgerRef[], knownNames: string[] = [], handedCounts?: string, said?: AlreadySaid, pcName?: string, playerWords?: string, world?: ReadonlySet<string>, addressedSpeaker?: string): boolean {
   if (bindCheckFails(beat, enumRefs).length) return false;
+  if (!primarySpeechMatchesAddressee(beat, enumRefs, addressedSpeaker ?? '')) return false;
   return beat.lines.every((line) => classifyTokenLine(line, beat, enumRefs, knownNames, handedCounts, said, pcName, playerWords, world).ok);
 }
 /** Line-gate reasons about how a token was declared, not about what the line says. */
@@ -1373,25 +1751,46 @@ export function normalizeBeatRefs(
 ): TokenBeat {
   const firstUse = (row: LedgerRef): TokenUse =>
     TOKEN_USES.find((u) => tokenUseMatchesClass(u, row.klass)) ?? 'actor';
-  // 29z3 — a place or thing declared with the wrong use is a label slip; a person used as a thing stays a bind fail.
-  const retype = (row: LedgerRef) => !opts?.thingsOnly || row.klass === 'place' || row.klass === 'prop' || row.klass === 'kit' || row.klass === 'carried' || row.klass === 'window';
+  // A registered id always takes the packet's canonical use. `thingsOnly` only limits undeclared-tok fill.
+  const retypeUndeclared = (row: LedgerRef) => !opts?.thingsOnly || row.klass === 'place' || row.klass === 'prop' || row.klass === 'kit' || row.klass === 'carried' || row.klass === 'window';
   const refs: TokenUseRef[] = beat.refs.map((ref) => {
     const row = findEnum(enumRefs, ref.tok, ref.id);
     if (!row) return ref;
     const bound = { ...ref, id: row.id };
-    return tokenUseMatchesClass(ref.use, row.klass) || !retype(row) ? bound : { ...bound, use: firstUse(row) };
+    return tokenUseMatchesClass(ref.use, row.klass) ? bound : { ...bound, use: firstUse(row) };
   });
   const declared = new Set(refs.map((r) => r.tok.replace(/^@/, '').toLowerCase()));
   for (const line of beat.lines) {
     for (const tok of [...toksInText(line.text), ...(line.speaker_tok ? [line.speaker_tok] : [])]) {
       if (declared.has(tok.toLowerCase())) continue;
       const row = findEnum(enumRefs, tok);
-      if (!row || !retype(row) || !undeclaredTokFits(row, beat.lines, tok)) continue;
+      if (!row || !retypeUndeclared(row) || !undeclaredTokFits(row, beat.lines, tok)) continue;
       refs.push({ tok, id: row.id, use: firstUse(row) });
       declared.add(tok.toLowerCase());
     }
   }
   return { ...beat, refs };
+}
+/** After canonical uses, speech lines that lost a speaker because `use` was a synonym get the bound person back. */
+function reseatSpeechSpeakers(beat: TokenBeat, enumRefs: LedgerRef[]): TokenBeat {
+  const speakers = beat.refs.filter((ref) => {
+    const row = findEnum(enumRefs, ref.tok, ref.id);
+    return !!row && (row.klass === 'person' || row.klass === 'companion' || row.klass === 'meeting');
+  });
+  const sole = speakers.length === 1 ? speakers[0]!.tok.replace(/^@/, '') : '';
+  const lines = beat.lines.map((line) => {
+    if (line.fn !== 'speech') return line;
+    // parseTokenBeat already read spoken/written lines. Re-reading them strips the writer's marks and tag.
+    if (line.spoken || line.written) {
+      if (line.speaker_tok || !sole) return line;
+      return { ...line, speaker_tok: sole };
+    }
+    const named = toksInText(line.text).find((tok) => speakers.some((ref) => ref.tok.replace(/^@/, '').toLowerCase() === tok.toLowerCase()));
+    const speaker = (line.speaker_tok || named || sole || '').replace(/^@/, '');
+    if (!speaker) return line;
+    return readSpeechLine({ ...line, speaker_tok: speaker }, beat.refs);
+  });
+  return { ...beat, lines };
 }
 export function salvageTokenJsonProse(raw: string, enumRefs: LedgerRef[]): string {
   const src = raw ?? '';
@@ -1430,25 +1829,26 @@ export function paintTokensOrDrop(text: string, display: (tok: string) => string
     if (typeof painted !== 'string' || !painted.trim() || isEmptyBracketLabel(painted)) return undefined;
     return painted;
   };
-  const bracketTokRe = () => /\[(?:@t(\d+)\b|t(\d+)\b|\|(\d+)\|)\]/gi;
+  const bracketTokRe = () => /\[(?:@t(\d+)\b|\|(\d+)\|)\]/gi;
   const kept = sentences.filter((s) => {
+    if (hasInvalidLedgerRef(s)) return false;
     // Empty `[]` with no token inside: unbound item/name slot — drop the sentence.
     if (hasEmptyBracketSlot(s)) return false;
     const bracketToks = [...s.matchAll(bracketTokRe())];
     if (bracketToks.some((t) => !resolved(tokId(t)))) return false;
-    return [...s.matchAll(tokPaintRe())].every((t) => isPipeTok(t) || resolved(tokId(t)));
+    return [...s.matchAll(tokPaintRe())].every((t) => resolved(tokId(t)));
   });
   const paintedLabels = new Set<string>();
   const joined = kept
     .map((s) => {
       // Bracketed token slots (`[@t1]` / `[t1]`): fill from the bound id, drop the brackets.
-      let line = s.replace(bracketTokRe(), (_m, atN: string | undefined, bareN: string | undefined, pipeN: string | undefined) => {
-        const label = resolved(`t${(atN ?? bareN ?? pipeN ?? '').toLowerCase()}`);
+      let line = s.replace(bracketTokRe(), (_m, atN: string | undefined, pipeN: string | undefined) => {
+        const label = resolved(`t${(atN ?? pipeN ?? '').toLowerCase()}`);
         if (label) paintedLabels.add(label);
         return label ?? '';
       });
-      line = line.replace(tokPaintRe(), (m, atN: string | undefined, bareN: string | undefined, pipeN: string | undefined) => {
-        const label = resolved(`t${(atN ?? bareN ?? pipeN ?? '').toLowerCase()}`);
+      line = line.replace(tokPaintRe(), (m, atN: string | undefined, pipeN: string | undefined) => {
+        const label = resolved(`t${(atN ?? pipeN ?? '').toLowerCase()}`);
         if (label) paintedLabels.add(label);
         if (label) return label;
         return pipeN ? '' : m;
@@ -1507,7 +1907,10 @@ export function spokenLinesOf(beat: TokenBeat, enumRefs: LedgerRef[]): SpokenLin
 /** A writer line the line gate dropped: painted, why, and the kept sentence it followed ('' at the start). */
 export type DroppedLine = { sentence: string; reason: string; after: string };
 export function storySentences(prose: string): number {
-  return (prose.match(/[^.!?]+[.!?]+["')\]]*/g) ?? []).filter((s) => s.trim().split(/\s+/).length >= 3).length;
+  const collapsed = (prose ?? '').replace(/["“]([^"”]*)["”]/g, (_m, inner: string) => (
+    /[.!?]["')\]]*\s*$/.test(inner.trim()) ? 'quoted words here.' : 'quoted words here'
+  ));
+  return (collapsed.match(/[^.!?]+[.!?]+["')\]]*/g) ?? []).filter((s) => s.trim().split(/\s+/).length >= 3).length;
 }
 /**
  * Structural: a page the book can show. Rejects mid-cut scraps (lowercase start / name-only)
@@ -1555,6 +1958,9 @@ export function acceptTokenOrLedgerStory(
   const said = alreadySaidLines(state, packet);
   const pcName = state.character?.name;
   const world = offSettingWords(state);
+  if (looksLikeProtocolResidue(raw) && !decodeCompleteWireBeat(raw)) {
+    return { prose: '', path: 'last-resort', notes: ['incomplete-wire'], usedLastResort: true };
+  }
   const candidates = [
     ...extractTokenCandidates(raw),
     ...(opts?.alt ? extractTokenCandidates(opts.alt) : []),
@@ -1563,11 +1969,15 @@ export function acceptTokenOrLedgerStory(
   for (const cand of candidates) {
     const parsed = parseTokenBeat(cand, packet?.playerAction);
     if (!parsed) continue;
-    const beat = tellsSpeechFromOutside(normalizeBeatRefs(parsed, enumRefs, { thingsOnly: !opts?.lenient }), enumRefs, state);
-    beat.lines = beat.lines.map((l) => (l.written && !classifyTokenLine({ ...l, text: l.written }, beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world).ok ? { ...l, written: undefined } : l));
-    if (isFullyClean(beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world)) {
-      const prose = renderTokenBeat(beat, enumRefs, { possessive: beatPcPossessive(beat.lines, state) });
-      if (prose && isCompleteStoryPage(prose) && !isDroughtStubProse(prose) && !/@t\d+\b/.test(prose) && !/\|\d+\|/.test(prose)) {
+    const beat = tellsSpeechFromOutside(reseatSpeechSpeakers(normalizeBeatRefs(parsed, enumRefs, { thingsOnly: !opts?.lenient }), enumRefs), enumRefs, state);
+    const addressed = addressedSpeakerOf(packet);
+    if (addressed && !primarySpeechMatchesAddressee(beat, enumRefs, addressed)) {
+      beat.lines = beat.lines.filter((line) => line.fn !== 'speech');
+    }
+    beat.lines = beat.lines.map((l) => (l.written && !classifyTokenLine({ ...l, text: l.written }, beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressed).ok ? { ...l, written: undefined } : l));
+    if (isFullyClean(beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressedSpeakerOf(packet))) {
+      const prose = realizeEnglishItemNouns(renderTokenBeat(beat, enumRefs, { possessive: beatPcPossessive(beat.lines, state) }));
+      if (prose && isCompleteStoryPage(prose) && !isDroughtStubProse(prose) && !/@t\d+\b/.test(prose) && !/\|\d+\|/.test(prose) && !hasInvalidLedgerRef(prose) && !unauthorizedForeignScript(prose, known)) {
         return {
           prose,
           path: 'json',
@@ -1579,7 +1989,7 @@ export function acceptTokenOrLedgerStory(
         };
       }
     }
-    const clean = beat.lines.filter((line) => classifyTokenLine(line, beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world).ok);
+    const clean = beat.lines.filter((line) => classifyTokenLine(line, beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressedSpeakerOf(packet)).ok);
     const fns = new Set(clean.map((l) => l.fn));
     const partialOk = opts?.lenient
       ? clean.length >= 1
@@ -1600,7 +2010,7 @@ export function acceptTokenOrLedgerStory(
     if (opts?.lenient && prose && storySentences(prose) < 2) {
       const full = bestPartial.full;
       const readable = full.lines.filter((line) => {
-        const v = classifyTokenLine(line, full, enumRefs, known, counts, said, pcName, packet?.playerAction, world);
+        const v = classifyTokenLine(line, full, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressedSpeakerOf(packet));
         return v.ok || BINDING_ONLY_REASONS.has(v.reason ?? '');
       });
       const wholeBody = renderTokenBeat({ ...full, lines: readable }, enumRefs, {
@@ -1623,7 +2033,7 @@ export function acceptTokenOrLedgerStory(
       const dropped = full.lines.flatMap((line, i): DroppedLine[] => {
         const sentence = kept.includes(line) ? '' : paint(line);
         if (!sentence) return [];
-        const reason = classifyTokenLine(line, full, enumRefs, known, counts, said, pcName, packet?.playerAction, world).reason ?? 'bad';
+        const reason = classifyTokenLine(line, full, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressedSpeakerOf(packet)).reason ?? 'bad';
         return [{ sentence, reason, after: paint(full.lines.slice(0, i).reverse().find((l) => kept.includes(l))) }];
       });
       return {
@@ -1638,9 +2048,9 @@ export function acceptTokenOrLedgerStory(
       };
     }
   }
-  const freeform =
-    candidates.find((c) => !parseTokenBeat(c) && !looksLikeTokenJson(c))
-    ?? (looksLikeTokenJson(raw) ? (opts?.lenient ? salvageTokenJsonProse(raw, enumRefs) : '') : raw);
+  const freeform = looksLikeProtocolResidue(raw) || looksLikeTokenJson(raw)
+    ? ''
+    : (candidates.find((c) => !parseTokenBeat(c) && !looksLikeTokenJson(c)) ?? raw);
   // 29z8 — plain prose that still uses @tN / |N| slots: paint them from the REF ENUM, never leave a hole.
   const obeyed = acceptObeyedStoryBody(
     /(?:@t\d+\b|\|\d+\|)/i.test(freeform)
@@ -1656,6 +2066,13 @@ export function acceptTokenOrLedgerStory(
     return { prose: '', path: 'last-resort', notes: ['no-usable-prose'], usedLastResort: false };
   }
   if (obeyed.prose && isCompleteStoryPage(obeyed.prose) && !isDroughtStubProse(obeyed.prose)) {
+    const weather = state.sceneFacts?.weather;
+    const indoor = !!state.sceneFacts?.indoor;
+    const raining = weather === 'rain' || weather === 'storm';
+    const narrated = obeyed.prose.replace(/["“][^"”]*["”]/g, ' ');
+    if (weather && weather !== 'unknown' && (!raining || indoor) && /\brain(?:ing|ed)?\b|\bdrizzle\b|\bdownpour\b/i.test(narrated)) {
+      return { prose: '', path: 'last-resort', notes: ['weather-lock'], usedLastResort: false };
+    }
     return {
       prose: obeyed.prose,
       path: obeyed.usedLastResort ? 'last-resort' : '13c',

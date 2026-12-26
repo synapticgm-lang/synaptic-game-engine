@@ -81,7 +81,7 @@ describe('an ungendered player name gets they/them or the name, never a guessed 
   it('a given gender keeps its pronouns and gets no such line', () => {
     const text = pageOnePrompt(siPageOne('Sam', 'man'));
     expect(text).not.toMatch(/gender is not given/);
-    expect(text).toMatch(/Call them Sam and he\/him\/his/);
+    expect(text).toMatch(/Sam \(he\/him\/his\)/);
   });
 });
 

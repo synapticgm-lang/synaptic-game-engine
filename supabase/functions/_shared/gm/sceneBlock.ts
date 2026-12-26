@@ -21,7 +21,19 @@ function people(state: GameState): Array<{ id: string; name: string }> {
   const out: Array<{ id: string; name: string }> = [];
   const seen = new Set<string>();
   const here = (state.currentLocation ?? '').trim().toLowerCase();
-  const push = (id: string, name: string) => { const k = name.toLowerCase(); if (!name || seen.has(k)) return; seen.add(k); out.push({ id, name }); };
+  const fallen = [
+    ...(state.defeatedFoes ?? []),
+    state.sceneFacts?.lastKill?.outcome === 'victory' ? state.sceneFacts.lastKill.name : '',
+  ].map((n) => (n ?? '').trim().toLowerCase()).filter(Boolean);
+  const push = (id: string, name: string) => {
+    const k = name.toLowerCase();
+    if (!name || seen.has(k)) return;
+    if (fallen.some((n) => n === k || n.includes(k) || k.includes(n))) return;
+    const pc = (state.character?.name ?? '').trim().toLowerCase();
+    if (pc && k === pc) return;
+    seen.add(k);
+    out.push({ id, name });
+  };
   const left = new Set((state.npcMemories ?? []).filter((m) => m.shouldExit).map((m) => m.npcName.toLowerCase()));
   for (const m of state.npcMemories ?? []) {
     if (m.shouldExit) continue;
@@ -232,7 +244,7 @@ export function recalledSaidLines(state: GameState, playerInput: string): string
       if (shown.has(s.line) || turn - s.turn < 8) continue;
       if (!wantSet.has(s.quoteId.toLowerCase())) continue;
       const quote = s.line.replace(WS, ' ').trim();
-      byId.set(s.quoteId.toLowerCase(), `RECALLED: ${m.npcName} [${s.quoteId}] already said (${s.topic}, T${s.turn}): "${quote}"`);
+      byId.set(s.quoteId.toLowerCase(), `RECALLED: ${m.npcName} already said (${s.topic}, T${s.turn}; ${s.quoteId}): "${quote}"`);
     }
   }
   return want.map((id) => byId.get(id.toLowerCase())).filter((line): line is string => !!line).slice(0, 2);
@@ -286,7 +298,7 @@ export function formatSceneBlock(state: GameState): string {
       .filter((s, i, all) => all.findIndex((o) => o.line === s.line) === i)
       .slice(-3);
     for (const s of told) {
-      said.push(`${p.name} [${s.quoteId}] already said (${s.topic}, T${s.turn}): "${s.line}"`);
+      said.push(`${p.name} already said (${s.topic}, T${s.turn}; ${s.quoteId}): "${s.line}"`);
     }
   }
   for (const f of [...(state.placeVisitLog?.events ?? []), ...(state.timeline ?? [])].slice(-20)) {

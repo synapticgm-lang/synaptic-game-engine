@@ -5,6 +5,7 @@ import type {
   GameState,
   HouseRules,
   JourneyTerrain,
+  Weather,
   RoadCampOutcome,
   RoadEncounter,
   RoadEncounterKind,
@@ -92,7 +93,7 @@ import { engineAllowsCombat } from './beatContract';
 import { initEncounterTerminal } from './encounterTerminalFsm';
 import { buildHereSpot, isOutOfTalkingRange, TALKING_RANGE_FT, withinPlaceSpot } from './hereSpot';
 import { presentNpcRecords } from './npcRecords';
-import { applyPresenceFacts, emptyPresenceFacts, seat, withMemoryPresentFlag } from './presentAuthority';
+import { applyPresenceFacts, emptyPresenceFacts, exitNpc, seat, withMemoryPresentFlag } from './presentAuthority';
 import { UNDERWAY_HERE, underwayHereLabel } from './locationName';
 import { createHashRng, hashUnit, keyedRng } from './seededRng';
 import { nameWords, pickPersonName } from './personNames';
@@ -103,6 +104,7 @@ import { resolveCampRob } from './lockAttempt';
 import { recordPersonSeen, tag } from './timeline';
 import { isLockablePcName } from './pcNameAuthority';
 import { isSpeechOrProtest, parsePlayerIntent } from './intentParser';
+import { barredExitBlocksTravel } from './scenePhysical';
 import { inferIntent, PlayerIntent } from './intentEnums';
 import { convertWriterCueFact, hasWriterCueChrome, plainFromWriterCueSentence } from './writerCueLines';
 import { isBookForbiddenLedgerLine, ledgerLineToBookProse } from './ledgerToProse';
@@ -170,6 +172,8 @@ export function isTripHere(state: Pick<GameState, 'journey'>, name: string | und
 }
 /** The last real place on the trip: its origin, else the last visited place card that is not a road. */
 function journeyOrigin(state: Pick<GameState, 'journey' | 'places' | 'currentLocation'>): string {
+  const locked = tidy(state.journey?.origin);
+  if (locked && !isRoadLabel(locked)) return locked;
   const from = tidy(state.journey?.from);
   if (from && !isRoadLabel(from)) return from;
   const visited = (state.places ?? [])
@@ -262,13 +266,61 @@ function parseTravelActionId(raw: string): TravelActionId | null {
 }
 
 function turnBackAlong(state: GameState, j: TravelJourney): TravelCommit {
+  const origin = tidy(j.origin) || tidy(j.from);
+  const aimedToward = tidy(j.aimedToward) || tidy(j.to);
   const back: TravelJourney = {
     ...j,
     from: j.to,
     to: j.from,
     legsDone: j.legsTotal - j.legsDone,
+    origin,
+    aimedToward,
+    reachedDestination: false,
+    reversing: true,
   };
-  return stepAlong({ ...state, journey: back }, back);
+  const stamped = stampRoadProvenance({ ...state, journey: back }, {
+    origin,
+    aimedToward,
+    reachedDestination: false,
+    reversing: true,
+  });
+  const out = stepAlong(stamped, back);
+  const ground = (out.state.journey?.ground ?? back.ground).toLowerCase();
+  const withProv = stampRoadProvenance(out.state, {
+    origin,
+    aimedToward,
+    reachedDestination: false,
+    reversing: true,
+  });
+  if (out.arrived) {
+    return {
+      ...out,
+      state: withProv,
+      receipt: `${out.receipt ?? `Travel: reversing back to ${origin}`}; ${aimedToward} was never reached and was not departed`,
+      facts: [
+        ...(out.facts ?? []),
+        `You turned back toward ${origin}. You never reached ${aimedToward} and did not leave it.`,
+      ],
+    };
+  }
+  return {
+    ...out,
+    state: withProv,
+    receipt: `${out.receipt ?? `Travel: reversing on the ${ground} back toward ${origin}`}; ${aimedToward} was never reached`,
+    facts: [
+      ...(out.facts ?? []),
+      `You are reversing on the road from the midpoint back toward ${origin}. You have not reached or departed ${aimedToward}.`,
+    ],
+  };
+}
+
+function stampRoadProvenance(
+  state: GameState,
+  road: NonNullable<GameState['sceneFacts']>['roadProvenance'],
+): GameState {
+  if (!road) return state;
+  const facts = state.sceneFacts ?? emptyPresenceFacts(state.turn ?? 0);
+  return { ...state, sceneFacts: { ...facts, roadProvenance: road } };
 }
 /** Hours per leg on each kind of ground. A short step inside a place is STEP_HOURS. */
 const LEG_HOURS: Record<JourneyTerrain, number> = {
@@ -1420,16 +1472,21 @@ export function roadMeetingOnBeat(state: Pick<GameState, 'journey' | 'turn'>): {
   return { label: `${ENCOUNTER_LABEL[e.kind]}${meetingCount(e)}`, count: Math.max(1, e.count ?? 1) };
 }
 /** Road-meeting event row (name else label). The row is the meeting class, never a person present. */
-export function roadMeetingRef(state: Pick<GameState, 'journey' | 'turn' | 'sceneFacts' | 'currentLocation'>): { display: string; note: string } | null {
+export function roadMeetingRef(state: Pick<GameState, 'journey' | 'turn' | 'sceneFacts' | 'currentLocation' | 'npcMemories' | 'log'>): { display: string; note: string } | null {
   const e = meetingOnBeat(state);
   if (!e || !SPEAKING_KINDS.has(e.kind)) return null;
   // T10RC1 — out-of-range road names are not speaker/actor refs (same isOutOfTalkingRange gate).
-  const display = e.name ?? ENCOUNTER_LABEL[e.kind];
+  const introduced = !!e.name && roadLeaderIntroduced(state, e.name);
+  const closed = roadMeetingOver(e);
+  // A victory beat must not hand the writer an unintroduced generated leader name.
+  const hideName = closed && !!e.name && !introduced;
+  const display = hideName ? ENCOUNTER_LABEL[e.kind] : (e.name ?? ENCOUNTER_LABEL[e.kind]);
   if (isOutOfTalkingRange(state as GameState, display)) return null;
   const idea = encounterOpenerIdea(e);
   // OP-1: the picked idea is the backing for what this person says (its gist), never a line to quote.
   const gist = idea ? `; opens with: ${idea.situation}, ${idea.intent}` : '';
-  return { display, note: `${meetingWho(e)}; met on the road, not someone already here${gist}` };
+  const who = hideName ? `${ENCOUNTER_LABEL[e.kind]}${meetingCount(e)}` : meetingWho(e);
+  return { display, note: `${who}; met on the road, not someone already here${gist}` };
 }
 /** Receipt fragment for this stretch (chrome + ENGINE RESULT; the writer names who or what). */
 function encounterNote(j: TravelJourney): string {
@@ -1543,6 +1600,29 @@ export function roadFoeForEngine(state: GameState, raw: string): ActiveEncounter
 export function isRoadFoe(state: Pick<GameState, 'journey'>, foe: ActiveEncounter | null | undefined): boolean {
   return !!foe && !!state.journey?.encounter && ROAD_FOE_SOURCES.has(foe.source ?? '');
 }
+/** True when the player already heard this road leader's generated name. */
+export function roadLeaderIntroduced(state: Pick<GameState, 'npcMemories' | 'log'>, name: string): boolean {
+  const want = (name ?? '').trim();
+  if (!want) return false;
+  const mem = (state.npcMemories ?? []).find((m) => (m.npcName ?? '').trim().toLowerCase() === want.toLowerCase());
+  if (mem?.introSpoken || (mem?.said ?? []).length) return true;
+  const esc = want.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return (state.log ?? []).some((row) => row.role === 'gm' && new RegExp(`\\b${esc}\\b`, 'i').test(row.content ?? ''));
+}
+
+/** After a road victory the generated leader is gone, even when the fight was logged as the thugs. */
+export function markRoadLeaderDefeated(state: GameState, enc: RoadEncounter | null | undefined): GameState {
+  const leader = (enc?.name ?? '').trim();
+  if (!leader) return state;
+  const beaten = [...(state.defeatedFoes ?? [])];
+  if (!beaten.some((n) => n.toLowerCase() === leader.toLowerCase())) beaten.push(leader);
+  const label = enc ? ENCOUNTER_LABEL[enc.kind] : '';
+  if (label && !beaten.some((n) => n.toLowerCase() === label.toLowerCase())) beaten.push(label);
+  let next = exitNpc({ ...state, defeatedFoes: beaten }, leader, 'defeated');
+  if (label) next = exitNpc(next, label, 'defeated');
+  return { ...next, defeatedFoes: beaten };
+}
+
 export function settleRoadMeeting(
   state: GameState,
   outcome: 'victory' | 'escape' | 'parleyResolved' | 'defeat' | 'capture'
@@ -1558,7 +1638,8 @@ export function settleRoadMeeting(
         : { ...enc, lost: true, closedTurn: state.turn };
   const memory = CAMP_MEMORY[outcome];
   const kept = enc.camp && memory ? recordCampOutcome(state, enc.camp.placeId, memory) : state;
-  return { ...kept, journey: { ...j, encounter: next } };
+  const closed = { ...kept, journey: { ...j, encounter: next } };
+  return outcome === 'victory' ? markRoadLeaderDefeated(closed, enc) : closed;
 }
 /** D-93a — the meeting's Talk failed outside round combat: the meeting stays open with Talk spent. */
 export function refuseRoadTalk(state: GameState): GameState {
@@ -1702,6 +1783,10 @@ function startJourney(state: GameState, from: string, to: string, gap: MapGap, v
     quietStretches: 0,
     day: 1,
     hoursSinceCheck: 0,
+    origin: from,
+    aimedToward: to,
+    reachedDestination: false,
+    reversing: false,
   };
   const march = marchHours(state, gap.terrain, tripKey(state, set), gap.hoursPerLeg);
   if (march.dead) return diedOnRoad(march, stillOn(march.state, set, 'you died on the road'), set);
@@ -1710,7 +1795,16 @@ function startJourney(state: GameState, from: string, to: string, gap: MapGap, v
   const camp = withRoadCamp(stretch.state, stretch.journey);
   const journey = camp.journey;
   const stop = passStop(withRouteStops(camp.state, journey), journey);
-  const clock = advanceClock({ ...stop.state, currentLocation: UNDERWAY_HERE, journey }, gap.hoursPerLeg);
+  const clock = advanceClock({
+    ...stampRoadProvenance(stop.state, {
+      origin: from,
+      aimedToward: to,
+      reachedDestination: false,
+      reversing: false,
+    }),
+    currentLocation: UNDERWAY_HERE,
+    journey,
+  }, gap.hoursPerLeg);
   const extra = [...march.status, ...day.status, ...stop.status, ...daySpentLines(day.state, journey)];
   const facts = [...march.facts, ...day.facts, ...stop.facts, ...camp.facts, ...(dayIsSpent(day.state, journey) ? ["The day's travel is nearly spent."] : [])];
   return {
@@ -1759,7 +1853,9 @@ function stepAlong(state: GameState, j: TravelJourney): TravelCommit {
   if (legsDone >= day.journey.legsTotal) {
     // T10AC — arrival receipt names the recorded journey.from place, not the ground label
     // ("back streets"), so STATUS matches the place actually left / reached.
-    const a = arrive(day.state, j.to, j.hoursPerLeg, j.from, j.terrain, true);
+    const dest = j.reversing ? (j.origin ?? j.to) : j.to;
+    const left = j.reversing ? (j.origin ? `the road back toward ${j.origin}` : j.from) : j.from;
+    const a = arrive(day.state, dest, j.hoursPerLeg, left, j.terrain, true);
     const all = [...facts, ...(a.facts ?? [])];
     return { ...a, ...(extra.length ? { extra } : {}), ...(all.length ? { facts: all } : {}) };
   }
@@ -1900,6 +1996,17 @@ interface DayRoll {
   lost: boolean;
 }
 
+/** Travel-day weather words mapped onto the scene-fact weather the writer is locked to. */
+function sceneWeatherFromTravel(weather: string): Weather {
+  const w = weather.toLowerCase();
+  if (w === 'light rain' || w === 'heavy rain' || w === 'rain') return 'rain';
+  if (w === 'overcast' || w === 'cloudy') return 'cloudy';
+  if (w === 'fog') return 'fog';
+  if (w === 'snow') return 'snow';
+  if (w === 'storm') return 'storm';
+  return 'clear';
+}
+
 /** The start of a travel day: the weather roll (a d20), then each job's roll. Once a day. */
 function rollDay(state: GameState, j: TravelJourney): DayRoll {
   const day = j.day ?? 1;
@@ -1911,9 +2018,13 @@ function rollDay(state: GameState, j: TravelJourney): DayRoll {
   const numbers = modeProfile(state.engineMode).numbers;
   const rule = weatherRuleOf(weather);
   const status: string[] = numbers === 'hidden' ? [] : [`Weather: ${weather}${numbers === 'open' && rule.rule ? ` (${rule.rule})` : ''}`];
-  const facts: string[] = weather === 'clear' ? [] : [`The weather on the road today: ${weather}.`];
+  const facts: string[] = [`The weather on the road today: ${weather}.`];
   let lost = false;
-  let s = state;
+  const prior = state.sceneFacts ?? emptyPresenceFacts(state.turn ?? 0);
+  let s: GameState = {
+    ...state,
+    sceneFacts: { ...prior, weather: sceneWeatherFromTravel(weather), physicalLocked: true },
+  };
   for (const job of TRAVEL_JOBS) {
     const who = journey.jobs?.[job];
     if (!who) continue;
@@ -2270,7 +2381,8 @@ function withQuietRoadCast(commit: TravelCommit): TravelCommit {
     && enc.kind !== 'lair'
     && enc.kind !== 'wildlife'
     && enc.kind !== 'monster'
-    && (enc.engaged || (!enc.escaped && !enc.lost && enc.closedTurn == null));
+    && !roadMeetingOver(enc)
+    && enc.closedTurn == null;
   const meetingName =
     speakableLive
     && !(typeof enc!.distanceFt === 'number' && enc!.distanceFt > TALKING_RANGE_FT)
@@ -2790,8 +2902,8 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
         helpState: help?.state,
       });
     }
-    // Look/Wait/inspect: still ahead (bounce rest + drought park must not count as travel).
-    if (isRoadLoiterPick(state, raw, input)) {
+    // Look/Wait on a quiet stretch still spends the leg. A loiter must not park the trip forever.
+    if (isRoadLoiterPick(state, raw, input) && (j.encounter || laneBlocked(j.encounter))) {
       return stillAheadOnRoad(state, j, where);
     }
     // T10AG — typed free text on a quiet stretch spends exploration time (SRD 5.2.1 Travel Pace).
@@ -2859,6 +2971,17 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
   }
   if (!dest || !isPlaceOpenForExit(nestFixed, dest)) {
     return unchanged(nestFixed.journey ? { ...nestFixed, journey: null } : nestFixed);
+  }
+  const barred = barredExitBlocksTravel(nestFixed, dest);
+  if (barred) {
+    return {
+      state: nestFixed,
+      handled: true,
+      arrived: false,
+      outcome: 'blocked',
+      receipt: `Travel: ${barred} is barred. You cannot pass through it.`,
+      facts: [`${barred} is barred. The way through it is closed.`],
+    };
   }
   const moved = goTo({ ...nestFixed, journey: null }, here, dest);
   const facts = moved.state.sceneFacts;

@@ -72,7 +72,7 @@ describe('08b stamps + Free writer + Mid OFF', () => {
     expect(HUD_BUILD_STAMP >= '2026-09-08b').toBe(true);
     expect(BUILD_STAMP >= '2026-09-08b').toBe(true);
     expect(STAGNATION_MID_WRITER_ENABLED).toBe(false);
-    expect(SUBSCRIPTION_TIERS.free.writerOpenRouterId).toBe('deepseek/deepseek-v4.1-flash');
+    expect(SUBSCRIPTION_TIERS.free.writerOpenRouterId).toBe('deepseek/deepseek-v4.1-flash-1214');
   });
 });
 

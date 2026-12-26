@@ -135,7 +135,7 @@ async function playCamp(pick: { label: string; actionId: string }, body: string,
   const met = {
     ...state,
     companions,
-    journey: { ...j, encounter: { kind: 'camp', level: roadEncounterLevel(state, j.areaTier ?? 1), stretch: j.legsDone, dangerous: false, count: 5, name: 'Sorrel Dale' } },
+    journey: { ...j, encounter: { kind: 'camp', level: roadEncounterLevel(state, j.areaTier ?? 1), stretch: j.legsDone, dangerous: false, count: 5, name: 'Sorrel Dale', want: 'to trade' } },
     offeredPad: { turn: state.turn ?? 0, choices: chips.map((c) => c.label), chips },
   } as unknown as GameState;
   const before = writerQueue.payloads.length;

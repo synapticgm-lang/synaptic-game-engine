@@ -7,6 +7,27 @@
 const COVER_SLOT_EXACT =
   /^(place|name|look|kit|wear|where|origin|appearance|designation|folk|species)$/i;
 
+/** Stall goods and plural objects that prose sometimes capitalizes as if they were people. */
+const STALL_GOODS = new Set([
+  'purses', 'coins', 'stalls', 'goods', 'wares', 'boots', 'cloaks', 'lanterns', 'barrels',
+  'crates', 'sacks', 'bags', 'pouches', 'swords', 'knives', 'shields', 'tools', 'nails', 'hinges',
+]);
+const NOT_A_PLURAL_NOUN = /^(?:this|thus|plus|yes|his|its|always|perhaps)$/i;
+
+/**
+ * A common noun, stall good, or plural object is not a person name.
+ * Authored cast names stay names even when they end in -s.
+ */
+export function isCommonNounPersonName(name: string, authoredNames: readonly string[] = []): boolean {
+  const t = (name ?? '').replace(/^(?:the|a|an)\s+/i, '').replace(/\s+/g, ' ').trim();
+  if (!t || /\s/.test(t)) return false;
+  const low = t.toLowerCase();
+  const authored = authoredNames.some((n) => (n ?? '').trim().toLowerCase() === low || (n ?? '').toLowerCase().split(/\s+/).includes(low));
+  if (STALL_GOODS.has(low)) return !authored;
+  if (authored) return false;
+  return /^[A-Z][a-z]+s$/.test(t) && !/ss$/i.test(t) && !NOT_A_PLURAL_NOUN.test(t);
+}
+
 const UI_CHROME_EXACT =
   /^(blue panel|system panel|blue screen|panel|system|status|quest|bag|registration|registration incomplete|status window|system ping|system wallpaper|eye level|your palm|official|speaker)$/i;
 
@@ -253,10 +274,47 @@ export function isPlannerUiPersonToken(token: string): boolean {
   return false;
 }
 
+/**
+ * Closed class of English function words. A sentence-start capital ("Neither side gave ground")
+ * is never a person, a seat, or a Read / Talk / Ask chip.
+ */
+const FUNCTION_WORD_PERSON = new Set([
+  'neither', 'either', 'both', 'none', 'nothing', 'nobody', 'someone', 'somebody', 'everyone', 'everybody',
+  'anyone', 'anybody', 'something', 'everything', 'anything', 'here', 'there', 'then', 'still', 'even',
+  'only', 'just', 'first', 'second', 'third', 'last', 'next', 'other', 'another', 'others', 'several',
+  'many', 'few', 'most', 'some', 'such', 'what', 'which', 'who', 'whom', 'whose', 'whoever', 'whatever',
+  'however', 'never', 'always', 'often', 'sometimes', 'perhaps', 'maybe', 'almost', 'already', 'yet',
+  'again', 'once', 'twice', 'later', 'soon', 'before', 'after', 'while', 'until', 'since', 'though',
+  'although', 'unless', 'whether', 'instead', 'meanwhile', 'otherwise', 'therefore', 'inside', 'outside',
+  'behind', 'beyond', 'above', 'below', 'between', 'beside', 'around', 'across', 'through', 'toward',
+  'towards', 'without', 'within', 'against', 'along', 'among', 'under', 'over',
+  'i', 'me', 'my', 'mine', 'you', 'your', 'yours', 'he', 'him', 'his', 'she', 'her', 'hers',
+  'we', 'us', 'our', 'ours', 'they', 'them', 'their', 'theirs', 'it', 'its',
+  'this', 'that', 'these', 'those', 'a', 'an', 'the', 'and', 'or', 'but', 'nor', 'so', 'if',
+  'because', 'as', 'of', 'to', 'for', 'from', 'by', 'with', 'at', 'in', 'on', 'into', 'onto',
+  'about', 'than', 'too', 'very', 'not', 'no', 'yes',
+]);
+
+/** True when the bare token is a function word, pronoun, determiner, quantifier, or closed-class adverb. */
+export function isFunctionWordPersonToken(token: string): boolean {
+  const bare = normalizeChromeToken(token);
+  if (!bare || /\s/.test(bare)) return false;
+  return FUNCTION_WORD_PERSON.has(bare.toLowerCase());
+}
+
+/**
+ * A function word or common noun must never seat or mint a Read / Talk / Ask chip.
+ * Role nouns such as "the clerk" still seat; the closed function-word class does not.
+ */
+export function isBlockedPersonChipName(name: string, authoredNames: readonly string[] = []): boolean {
+  return isFunctionWordPersonToken(name) || isCommonNounPersonName(name, authoredNames);
+}
+
 /** Any token that must never occupy a person slot (chrome / pad / deixis / dialogue verb). */
 export function isNonPersonNameToken(token: string): boolean {
   return (
-    isChromePersonToken(token)
+    isFunctionWordPersonToken(token)
+    || isChromePersonToken(token)
     || isChoicePadPersonToken(token)
     || isUnresolvedDeixisToken(token)
     || isDialogueVerbPersonToken(token)

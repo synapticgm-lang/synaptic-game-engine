@@ -90,7 +90,7 @@ import { placeScale } from './placeAuthority';
 import { peopleHere } from './chipLegality';
 import { applyRestHeal } from './recoveryRules';
 import { settleClassChoice } from './rules/characterClass';
-import { settleStatPoints } from './rules/abilityPoints';
+import { statSpendFromInput } from './rules/abilityPoints';
 import { settleSkillUse } from './rules/skillGrowth';
 import { settleRewardBox, settleTitleChoice } from './rules/achievements';
 import { settleCompanions } from './rules/companions';
@@ -109,6 +109,7 @@ import { resolveHookLock, talkContradictsLockedWhy } from './hookLock';
 import { giverIsHere, giverSpoke, playerAsksForTalkStage, talkStageGiver, talkStepPerson } from './questGiver';
 import type { SpokenLine } from './tokenProse';
 import { selectEligibleCrisis } from './socialCrisis';
+import { parsePlayerSteps, sheetContextFromState } from './intentParser';
 import type { SocialCrisis } from './socialCrisisTypes';
 // WS-4 Wave D+: Encounter Density Governance
 import {
@@ -408,9 +409,13 @@ export function shouldSpawnCombat(state: GameState, playerInput = ''): boolean {
   if (isEncounterOnCooldown(state, state.sceneFacts?.lastKill?.name ?? '')) return false;
   const lastKillTurn = state.sceneFacts?.lastKill?.turn;
   if (typeof lastKillTurn === 'number' && state.turn - lastKillTurn <= 1) return false;
-  if (!isSeekFightChip(playerInput)) return false;
   if (talkingWithSomeoneHere(state, playerInput)) return false;
-  return true;
+  if (isSeekFightChip(playerInput)) return true;
+  // Hostile ground can open a fight after the opening drought. Turn 1 and Talk never do.
+  const drought = state.arcDirector?.turnsSinceCombatReceipt ?? 0;
+  const hostile = !!state.activeDungeon || /\b(?:dungeon|passage|chamber|bandit|quarry|tunnel)\b/i.test(state.currentLocation ?? '');
+  const surveys = /\b(?:search|look around|look about|wait)\b/i.test(playerInput ?? '');
+  return (state.turn ?? 0) >= 16 && drought >= 12 && hostile && surveys;
 }
 
 export function selectCombatBeat(state: GameState): string | null {
@@ -821,19 +826,14 @@ export function runArcDirectorBeforeGm(
 
   // LitRPG class: the System's offer at the end of the tutorial, and the pick. A pick is not talk to anyone.
   let downtimeSettled = false;
-  if (!engineFight) {
+  const spendLine = !!statSpendFromInput(working, playerInput);
+  if (!engineFight || spendLine) {
     const cls = settleClassChoice(working, playerInput);
     working = cls.state;
     systemReceipts.push(...cls.receipts);
     if (cls.fact) mandates.push(`ENGINE RESULT (required fact — state it plainly): ${cls.fact}`);
     downtimeSettled = cls.settled;
-    if (!downtimeSettled) {
-      const stats = settleStatPoints(working, playerInput);
-      working = stats.state;
-      systemReceipts.push(...stats.receipts);
-      if (stats.fact) mandates.push(`ENGINE RESULT (required fact — state it plainly): ${stats.fact}`);
-      downtimeSettled = stats.settled;
-    }
+    // Stat spends settle once in resolveTurn, before the writer packet.
     // LitRPG titles and reward boxes: switching the worn title, opening a box. Neither is talk to anyone.
     for (const settle of [settleTitleChoice, settleRewardBox]) {
       if (downtimeSettled) break;
@@ -994,7 +994,11 @@ export function runArcDirectorBeforeGm(
 
   // WS-7 Wave 1: Social crisis — mandate only when we can materialize pads (suppress false STATUS)
   let socialCrisisSelected: SocialCrisis | null = null;
-  if (!working.activeEncounter) {
+  const crisisSteps = parsePlayerSteps(playerInput, sheetContextFromState(working)).steps;
+  const crisisSocial = crisisSteps.some((step) =>
+    step.action === 'talk' || step.action === 'ask_about' || step.action === 'deal' || step.action === 'persuade',
+  );
+  if (!working.activeEncounter && crisisSocial) {
     socialCrisisSelected = selectEligibleCrisis(working);
     // Prefer suppress: chrome without mediation pads trains dead System. Wire pads later.
     if (socialCrisisSelected && working.engineMode === 'rpg') {
@@ -1159,7 +1163,6 @@ export function runArcDirectorBeforeGm(
     if (applied.xp <= 0 && (contract.kind === 'quest_stage' || contract.kind === 'leverage')) {
       const voice = pickStatusVoiceLine(working, 'hub_change');
       if (voice) {
-        systemReceipts.push(`Voice: ${voice.line}`);
         working = markVoiceUsed(working, voice.trigger);
       }
     }

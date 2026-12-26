@@ -8,7 +8,7 @@
  * Labels stay the plain action (feature-groups-plan §4). No word lists or label regexes.
  */
 import type { GameState, PlaceExitRow } from './types';
-import { isEmptyRoomPersonSlot } from './chromeAuthority';
+import { isBlockedPersonChipName, isEmptyRoomPersonSlot } from './chromeAuthority';
 import { checkForAction, type CheckSpec } from './checkMath';
 import { parsePlayerIntent } from './intentParser';
 import { presentNpcRecords, resolveNpcRecord } from './npcRecords';
@@ -332,7 +332,13 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
       location: state.currentLocation,
     });
   }
-  const people = [...castRecords, ...presentRecords.filter((m) => !castRecords.includes(m) && !isDoorCast(m.npcName))];
+  const openingNames = openingEstablishment.openingCastNames(state);
+  const openingRank = (name: string) => {
+    const i = openingNames.findIndex((c) => c.toLowerCase() === name.toLowerCase());
+    return i < 0 ? openingNames.length + 1 : i;
+  };
+  const people = [...castRecords, ...presentRecords.filter((m) => !castRecords.includes(m) && !isDoorCast(m.npcName))]
+    .sort((a, b) => openingRank(a.npcName) - openingRank(b.npcName));
   let contactNames: Set<string> | null = null;
   if (rpg) {
     contactNames = new Set();
@@ -370,7 +376,9 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     // Plain startsWith/slice only (C1-7 / OPT1-6: no regex literals in this file).
     const name = plainSecondPersonRoleName(rawName);
     // T10Q5R — never chip a missing / empty-room / placeholder seat (Nobody, blank name).
-    if (!name || isEmptyRoomPersonSlot(name)) continue;
+    if (!name || isEmptyRoomPersonSlot(name) || isBlockedPersonChipName(name)) continue;
+    const pc = (state.character?.name ?? '').trim();
+    if (pc && name.toLowerCase() === pc.toLowerCase()) continue;
     const personKey = canonical.npcId || `npc:${name}`;
     // A bare record id (`town-hobb-barrow`) reads as `place:` in storyChipTargetsAreReal; the target is typed npc:.
     const entityId = personKey.startsWith('npc:') ? personKey : `npc:${name}`;

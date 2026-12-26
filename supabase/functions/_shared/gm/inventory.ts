@@ -260,6 +260,10 @@ export function addItem(state: GameState, item: Item): { state: GameState; ok: b
   ) {
     safe = { ...safe, equipped: false };
   }
+  const stacked = stackDuplicateItem(state.inventory ?? [], safe);
+  if (stacked) {
+    return { state: syncContainerOccupancy({ ...state, inventory: stacked }), ok: true };
+  }
   if (pocketOnlyKit(state.systemHousing)) {
     return { state: syncContainerOccupancy({ ...state, inventory: [...state.inventory, storeInPocket(safe)] }), ok: true };
   }
@@ -271,6 +275,44 @@ export function addItem(state: GameState, item: Item): { state: GameState; ok: b
     state: syncContainerOccupancy({ ...state, inventory: [...state.inventory, nextItem] }),
     ok: true,
   };
+}
+
+/** Collapse duplicate unequipped names into one stacked row. */
+export function stackUnequippedDuplicates(inventory: Item[]): Item[] {
+  const out: Item[] = [];
+  for (const item of inventory ?? []) {
+    const stacked = stackDuplicateItem(out, item);
+    if (stacked) {
+      out.length = 0;
+      out.push(...stacked);
+    } else {
+      out.push(item);
+    }
+  }
+  return out;
+}
+
+/** Same unequipped name stacks as one row (`Longsword x2`) instead of a second bare copy. */
+function stackDuplicateItem(inventory: Item[], item: Item): Item[] | null {
+  if (item.equipped) return null;
+  const name = (item.name ?? '').trim().toLowerCase();
+  if (!name) return null;
+  const index = inventory.findIndex((row) => {
+    if (row.equipped || (row.name ?? '').trim().toLowerCase() !== name) return false;
+    const rarityA = (row.rarity ?? '').trim();
+    const rarityB = (item.rarity ?? '').trim();
+    if (rarityA && rarityB && rarityA !== rarityB) return false;
+    const levelA = row.itemLevel ?? 0;
+    const levelB = item.itemLevel ?? 0;
+    if (levelA && levelB && levelA !== levelB) return false;
+    const typeA = (row.itemType ?? '').trim();
+    const typeB = (item.itemType ?? '').trim();
+    if (typeA && typeB && typeA !== typeB) return false;
+    return true;
+  });
+  if (index < 0) return null;
+  const add = Math.max(1, item.quantity ?? 1);
+  return inventory.map((row, i) => (i === index ? { ...row, quantity: (row.quantity ?? 1) + add } : row));
 }
 
 export function getItemValue(item: Item): number {

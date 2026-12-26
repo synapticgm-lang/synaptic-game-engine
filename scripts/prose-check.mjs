@@ -126,6 +126,45 @@ export function structuralFlagsForTurn(turn, modeHint = '') {
     }
   }
 
+  // Nested speech-tag quotes: "Sefa said, 'If you want..."
+  if (/["“][^"”]{0,40}\b(?:said|says|asked|asks|replied|replies)\s*,\s*['‘]/i.test(prose)) {
+    flags.push({ kind: 'nested-speech-tag', quote: prose.slice(0, 80), missing: 'speech attribution inside quotation marks' });
+  }
+
+  // Place name glued onto an NPC name: "Greyhollow Inn Sefa Sallow stopped"
+  if (/\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,3}\s+(?:Inn|Gate|Close|Hall|Wall|Road|Camp|Market))\s+([A-Z][a-z]+\s+[A-Z][a-z]+)\b/.test(prose)) {
+    flags.push({ kind: 'place-npc-splice', quote: prose.slice(0, 80), missing: 'place name concatenated with a person name' });
+  }
+
+  // Location used as an actor: "Greyhollow Inn crouched..."
+  const placeNames = [
+    turn.placeAfter,
+    turn.placeBefore,
+    turn.place,
+    turn.location,
+    turn.origin,
+    turn.destination,
+    ...(Array.isArray(turn.places) ? turn.places : []),
+    ...(Array.isArray(turn.nearbyPlaces) ? turn.nearbyPlaces : []),
+  ].map((p) => String(p ?? '').trim()).filter((p, i, arr) => p.length >= 3 && arr.indexOf(p) === i);
+  for (const placeName of placeNames) {
+    if (new RegExp(`\\b${placeName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+(?:crouched|walked|ran|stood|looked|said|says)\\b`).test(prose)) {
+      flags.push({ kind: 'location-as-actor', quote: prose.slice(0, 80), missing: 'place name used as the actor' });
+      break;
+    }
+  }
+
+  // Item used as a body: "foot of the Worn Iron Shortsword"
+  if (/\b(?:foot|feet|hand|hands|eyes|fingers)\s+of\s+the\s+[A-Z][\w'’-]*(?:\s+[A-Z][\w'’-]*){0,4}\b/.test(prose)) {
+    flags.push({ kind: 'item-as-anatomy', quote: prose.slice(0, 80), missing: 'item token used as a body part' });
+  }
+
+  // Present-tense third-person drift outside quotes
+  const unquoted = prose.replace(/["“][^"”]*["”]/g, ' ');
+  if (/\b(?:Jax|He|She|They)\s+(?:keeps|stands|walks|looks|waits|turns)\b/.test(unquoted)) {
+    flags.push({ kind: 'present-tense-drift', quote: unquoted.slice(0, 80), missing: 'present-tense narration' });
+  }
+
   // Mid-quote stranded
   const quotes = prose.match(/["“]/g) || [];
   if (quotes.length % 2 === 1) {
