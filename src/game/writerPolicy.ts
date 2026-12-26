@@ -1,7 +1,7 @@
 /**
  * Writer escalation policy — Manus Option 10 explicitly disabled (Wave 5 only).
  *
- * Free stays on OpenRouter DeepSeek V4.1 Flash. Mid/High tiers use their OpenRouter
+ * Free stays on OpenRouter DeepSeek V4.1 Flash 1214. Mid/High tiers use their OpenRouter
  * subscription writer only — never auto-escalate on stagnation until John
  * authorizes Wave 5 gates.
  *

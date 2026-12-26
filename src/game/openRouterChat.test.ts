@@ -49,9 +49,9 @@ describe('extractChatCompletionText', () => {
 });
 
 describe('OpenRouter Free writer routing (no network)', () => {
-  it('default Free id is OpenRouter DeepSeek V4.1 Flash', () => {
+  it('default Free id is OpenRouter DeepSeek V4.1 Flash 1214', () => {
     expect(FREE_WRITER_OPENROUTER_MODEL).toBe(OPENROUTER_DEEPSEEK_V41_FLASH);
-    expect(FREE_WRITER_OPENROUTER_MODEL).toBe('deepseek/deepseek-v4.1-flash');
+    expect(FREE_WRITER_OPENROUTER_MODEL).toBe('deepseek/deepseek-v4.1-flash-1214');
   });
 
   it('every OpenRouter writer body ignores Fireworks', () => {

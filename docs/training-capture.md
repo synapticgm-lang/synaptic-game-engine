@@ -62,7 +62,7 @@ Table: `public.gm_turn_captures` (migration `025_gm_turn_captures.sql`). Schema 
 Never stored: API keys, auth headers, emails, `clientApiKey`, provider reasoning (stripped before the text is
 read), the full client `state` (only the packet).
 
-Rights table (`HOST_TRAINING_RIGHTS`), for `deepseek/deepseek-v4.1-flash` only (any other served model → `unknown`):
+Rights table (`HOST_TRAINING_RIGHTS`), for `deepseek/deepseek-v4.1-flash-1214` (and the previous unpinned slug `deepseek/deepseek-v4.1-flash`) only (any other served model → `unknown`):
 
 | served host | rights | basis |
 |---|---|---|
@@ -80,7 +80,7 @@ Output: **JSONL**, one training example per line, chat format, **ending in the a
 ```json
 {"messages":[{"role":"system","content":"…"},{"role":"user","content":"…"},{"role":"assistant","content":"<accepted target>"}],
  "meta":{"root_turn_id":"…","call_id":"…","family":["call ids…"],"call_kind":"writer","rights":"allowed",
-         "served_provider":"DeepSeek","served_model":"deepseek/deepseek-v4.1-flash","build_stamp":"…","git_sha":"…",
+         "served_provider":"DeepSeek","served_model":"deepseek/deepseek-v4.1-flash-1214","build_stamp":"…","git_sha":"…",
          "schema_version":1,"split":"train"}}
 ```
 

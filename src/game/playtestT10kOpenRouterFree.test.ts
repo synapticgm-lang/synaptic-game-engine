@@ -13,6 +13,8 @@ const root = resolve(__dirname, '../..');
 const playPrivileges = readFileSync(resolve(root, 'supabase/functions/_shared/playPrivileges.ts'), 'utf8');
 const gmTurn = readFileSync(resolve(root, 'supabase/functions/gm-turn/index.ts'), 'utf8');
 const edgeOpenRouter = readFileSync(resolve(root, 'supabase/functions/_shared/gm/openRouterChat.ts'), 'utf8');
+const clientModelIds = readFileSync(resolve(root, 'src/game/modelIds.ts'), 'utf8');
+const edgeModelIds = readFileSync(resolve(root, 'supabase/functions/_shared/gm/modelIds.ts'), 'utf8');
 
 const BANNED = /api\.fireworks\.ai|FIREWORKS_API_KEY|FIREWORKS_INFERENCE/;
 /** Skip test fixtures, build junk, and scripts — production call-path sources only. */
@@ -83,6 +85,9 @@ describe('T10K — Free OpenRouter DeepSeek + no Fireworks call path', () => {
   it('(a) Free resolves to DeepSeek OpenRouter slug on client and edge', () => {
     expect(SUBSCRIPTION_TIERS.free.writerOpenRouterId).toBe(OPENROUTER_DEEPSEEK_V41_FLASH);
     expect(FREE_WRITER_OPENROUTER_MODEL).toBe(OPENROUTER_DEEPSEEK_V41_FLASH);
+    expect(OPENROUTER_DEEPSEEK_V41_FLASH).toBe('deepseek/deepseek-v4.1-flash-1214');
+    expect(clientModelIds).toContain("export const OPENROUTER_DEEPSEEK_V41_FLASH = 'deepseek/deepseek-v4.1-flash-1214'");
+    expect(edgeModelIds).toContain("export const OPENROUTER_DEEPSEEK_V41_FLASH = 'deepseek/deepseek-v4.1-flash-1214'");
     expect(playPrivileges).toContain('FREE_WRITER_OPENROUTER_MODEL');
     expect(playPrivileges).not.toContain('FREE_WRITER_FIREWORKS_MODEL');
     expect(edgeOpenRouter).toContain('FREE_WRITER_OPENROUTER_MODEL');

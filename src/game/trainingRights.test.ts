@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { HOST_TRAINING_RIGHTS, isFallbackHost, trainingRightsFor } from './trainingRights';
 import { PREFERRED_TRAINING_PROVIDER_ORDER, openRouterProviderRouting } from './openRouterChat';
 import { buildCaptureRow, readClientCapture, type CaptureAttempt } from './trainingCaptureRow';
+import { OPENROUTER_DEEPSEEK_V41_FLASH, OPENROUTER_DEEPSEEK_V41_FLASH_PREVIOUS } from './modelIds';
 
-const M = 'deepseek/deepseek-v4.1-flash';
+const M = OPENROUTER_DEEPSEEK_V41_FLASH;
 
 describe('training rights by served host', () => {
   it('rates the researched hosts from one table', () => {
@@ -22,6 +23,7 @@ describe('training rights by served host', () => {
     expect(trainingRightsFor('DeepSeek', undefined)).toBe('unknown');
     expect(trainingRightsFor('DeepSeek', 'deepseek/deepseek-v3.2')).toBe('unknown');
     expect(trainingRightsFor('DeepSeek', `${M}-20261101`)).toBe('allowed');
+    expect(trainingRightsFor('DeepSeek', OPENROUTER_DEEPSEEK_V41_FLASH_PREVIOUS)).toBe('allowed');
   });
 
   it('flags hosts outside the preferred order as fallback', () => {

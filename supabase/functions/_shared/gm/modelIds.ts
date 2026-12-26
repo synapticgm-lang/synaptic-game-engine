@@ -6,10 +6,13 @@
  *
  * Live Free writer = OPENROUTER_DEEPSEEK_V41_FLASH only. Old `accounts/fireworks/...` ids may appear on stored
  * training rows; modelProvider recognises them for provenance and must never be used to make a call.
+ * The previous unpinned slug OPENROUTER_DEEPSEEK_V41_FLASH_PREVIOUS stays valid as an explicit override.
  */
 
-/** DeepSeek V4.1 Flash on OpenRouter (MIT, hf deepseek-ai/DeepSeek-V4.1-Flash). Live Free hosted writer. */
-export const OPENROUTER_DEEPSEEK_V41_FLASH = 'deepseek/deepseek-v4.1-flash';
+/** DeepSeek V4.1 Flash 1214 on OpenRouter (MIT). Live Free hosted writer. */
+export const OPENROUTER_DEEPSEEK_V41_FLASH = 'deepseek/deepseek-v4.1-flash-1214';
+/** Previous unpinned OpenRouter slug. Explicit overrides and stored rows may still name it. */
+export const OPENROUTER_DEEPSEEK_V41_FLASH_PREVIOUS = 'deepseek/deepseek-v4.1-flash';
 /** Qwen3-235B-A22B-Instruct-2507 on OpenRouter (Apache-2.0). */
 export const OPENROUTER_QWEN3_235B = 'qwen/qwen3-235b-a22b-2507';
 /** GLM-5.3-Flash on OpenRouter (MIT, hf zai-org/GLM-5.3-Flash). */
