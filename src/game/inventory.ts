@@ -297,13 +297,19 @@ function stackDuplicateItem(inventory: Item[], item: Item): Item[] | null {
   if (item.equipped) return null;
   const name = (item.name ?? '').trim().toLowerCase();
   if (!name) return null;
-  const index = inventory.findIndex((row) =>
-    !row.equipped
-    && (row.name ?? '').trim().toLowerCase() === name
-    && (row.rarity ?? '') === (item.rarity ?? '')
-    && (row.itemLevel ?? 0) === (item.itemLevel ?? 0)
-    && (row.itemType ?? '') === (item.itemType ?? ''),
-  );
+  const index = inventory.findIndex((row) => {
+    if (row.equipped || (row.name ?? '').trim().toLowerCase() !== name) return false;
+    const rarityA = (row.rarity ?? '').trim();
+    const rarityB = (item.rarity ?? '').trim();
+    if (rarityA && rarityB && rarityA !== rarityB) return false;
+    const levelA = row.itemLevel ?? 0;
+    const levelB = item.itemLevel ?? 0;
+    if (levelA && levelB && levelA !== levelB) return false;
+    const typeA = (row.itemType ?? '').trim();
+    const typeB = (item.itemType ?? '').trim();
+    if (typeA && typeB && typeA !== typeB) return false;
+    return true;
+  });
   if (index < 0) return null;
   const add = Math.max(1, item.quantity ?? 1);
   return inventory.map((row, i) => (i === index ? { ...row, quantity: (row.quantity ?? 1) + add } : row));

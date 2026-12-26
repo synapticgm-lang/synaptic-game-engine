@@ -307,7 +307,7 @@ describe('Pass 32 Suite D — push deeper, loot grammar, System meta, and look-b
       look,
     );
     expect(sealed.fact ?? '').not.toMatch(PLACEHOLDER);
-    expect(page).toMatch(/regards Jax as neutral/);
+    expect(page).not.toMatch(/regards Jax as/i);
     expect(page).not.toMatch(PLACEHOLDER);
 
     const hall = rpgHall('p32-story-look', 94);
@@ -319,7 +319,7 @@ describe('Pass 32 Suite D — push deeper, loot grammar, System meta, and look-b
       storyLook,
     );
     expect(storySeal.fact ?? '').not.toMatch(PLACEHOLDER);
-    expect(storyPage).toMatch(/regards Jax as neutral/);
+    expect(storyPage).not.toMatch(/regards Jax as/i);
     expect(storyPage).not.toMatch(PLACEHOLDER);
   });
 });

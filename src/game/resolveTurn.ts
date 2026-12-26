@@ -2523,7 +2523,6 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
               const sealedKept = kept.length >= 24 ? finalizeWriterPage(liveCurrent, kept, sanitizedInput) : '';
               // A usable HTTP 200 draft stays the page when seal or the withheld-clause path would empty it.
               const page = sealedKept
-                || (kept.length >= 24 ? finalizeWriterPage(liveCurrent, kept, sanitizedInput) : '')
                 || pageWhenClauseWithheld(liveCurrent, writerPacket, sanitizedInput);
               result = { ...result, text: page };
               debugLogger.record('WARN', 'Fact gate left no prose', { turn: liveCurrent.turn });
@@ -2673,11 +2672,11 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       );
       // Prefer claim-ground scrubbed prose for player-facing story (tags still from raw).
       // T10AK — engine seal outside writerWordsGuard after warden can drop dest / spoken reply.
-      const narrativeSource = finalizeWriterPage(
-        liveCurrent,
-        words.step('runWarden', result.text, warden.scrubbedNarrative ?? result.text),
-        sanitizedInput,
-      );
+      const afterWarden = words.step('runWarden', result.text, warden.scrubbedNarrative ?? result.text);
+      const sealedAlready = (result.text ?? '').replace(/\s+/g, ' ').trim();
+      const narrativeSource = afterWarden.replace(/\s+/g, ' ').trim() === sealedAlready
+        ? result.text
+        : finalizeWriterPage(liveCurrent, afterWarden, sanitizedInput);
       const appliedWorld = applyWorldEvents(worldLedger, events, worldLedger.clock.week);
       worldLedger = appliedWorld.ledger;
       worldNotes.push(...appliedWorld.notes);

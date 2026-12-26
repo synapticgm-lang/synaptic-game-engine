@@ -112,7 +112,7 @@ describe('playtest14a — token prose', () => {
     expect(callGm).toHaveBeenCalledTimes(4);
   });
 
-  it('bind reject Lene-as-prop', () => {
+  it('registered Lene id binds even when use is prop_used', () => {
     const state = crown();
     const packet = buildCompletedEventPacket(state, 'what is this readers ribbon?');
     const lene = packet.refEnum.find((r) => /Lene/i.test(r.display));
@@ -121,13 +121,19 @@ describe('playtest14a — token prose', () => {
     const beat = parseTokenBeat(
       JSON.stringify({
         refs: [{ tok: lene!.tok, id: lene!.id, use: 'prop_used' }],
-        lines: [{ fn: 'action', text: `@${lene!.tok} lay on the folio.` }],
+        lines: [{ fn: 'action', text: `@${lene!.tok} kept the page face down.` }],
       })
     );
     expect(beat).toBeTruthy();
     const verdict = classifyTokenLine(beat!.lines[0], beat!, packet.refEnum);
-    expect(verdict.ok).toBe(false);
-    expect(verdict.reason).toBe('use-class');
+    expect(verdict.ok).toBe(true);
+    const unknown = parseTokenBeat(
+      JSON.stringify({
+        refs: [{ tok: lene!.tok, id: 'present:nobody-here', use: 'speaker' }],
+        lines: [{ fn: 'action', text: `@${lene!.tok} kept the page face down.` }],
+      })
+    );
+    expect(classifyTokenLine(unknown!.lines[0], unknown!, packet.refEnum).reason).toBe('unknown-id');
   });
 
   it('@t render uses ledger display — player never sees the token', () => {

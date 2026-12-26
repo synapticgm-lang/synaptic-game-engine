@@ -461,13 +461,6 @@
         "owner":  "travel / stall Walk on"
     },
     {
-        "id":  "src/game/playtestT10AK.test.ts \u003e T10AK threat / demand reply beats \u003e sealPostWriterProse re-lands a spoken",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "writer prompt / sealPostWriterProse"
-    },
-    {
         "id":  "src/game/playtestT10AM.test.ts \u003e T10AM stall does not eject the addressed listener (s9852 T11) \u003e Ask Brannoc",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",

@@ -341,7 +341,7 @@ export function validateWriterDraft(prose: string, check: DraftCheck): WriterDra
     });
   }
   const who = (packet?.settledTurn?.speech?.addressee ?? '').trim();
-  if (who && spokenLinesCoverObligations(undefined, packet!, prose) && narratorDeniesSpokenReply(prose, who)) {
+  if (who && spokenLinesCoverObligations(undefined, packet!, prose) && narratorDeniesSpokenReply(prose, who, addresseeAliases(check.state, who))) {
     mapped.push({
       code: 'response',
       slot: who,
@@ -364,39 +364,52 @@ function proseCreditsUngroundedFeat(state: GameState, prose: string): boolean {
 }
 
 /** Narrator denial of speech after the same respondent has already spoken. */
-function namesRespondent(text: string, who: string): boolean {
-  const full = who.trim();
-  if (!full) return false;
-  if (new RegExp(`\\b${full.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text)) return true;
-  return full.split(/\s+/).filter((part) => part.length >= 3).some((part) => new RegExp(`\\b${part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text));
+const SILENCE_DENIAL = /\b(?:said nothing(?:\s+at all)?|did not answer(?:\s+at all)?|stayed silent|kept (?:silent|quiet)|gave nothing back|gave no answer|offered no reply|no answer came|mouth stayed closed|kept (?:his|her|their) mouth shut|answer did not come)\b/i;
+
+function respondentLabels(who: string, aliases: readonly string[] = []): string[] {
+  const labels = [who, ...aliases, ...who.split(/\s+/)]
+    .map((part) => part.trim())
+    .filter((part) => part.length >= 3);
+  return [...new Set(labels)];
 }
 
-function narratorDeniesSpokenReply(prose: string, who: string): boolean {
-  const named = { test: (text: string) => namesRespondent(text, who) };
-  const denial = /\b(?:said nothing(?:\s+at all)?|stayed silent|kept (?:silent|quiet)|gave nothing back|gave no answer|offered no reply|no answer came|mouth stayed closed|kept (?:his|her|their) mouth shut|answer did not come)\b/i;
+function namesRespondent(text: string, who: string, aliases: readonly string[] = []): boolean {
+  return respondentLabels(who, aliases).some((part) => new RegExp(`\\b${part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text));
+}
+
+function silenceSubject(text: string, who: string, aliases: readonly string[] = []): boolean {
+  return namesRespondent(text, who, aliases) || /\b(?:he|she|they)\b/i.test(text);
+}
+
+function narratorDeniesSpokenReply(prose: string, who: string, aliases: readonly string[] = []): boolean {
   const sentences = (prose ?? '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+/);
   let spoke = false;
   for (const sentence of sentences) {
     const quoted = /["“][^"”]{2,}["”]/.test(sentence) && /\b(?:said|answered|replied)\b/i.test(sentence.replace(/["“][^"”]*["”]/g, ' '));
-    if (quoted && (named.test(sentence) || spoke)) spoke = true;
+    if (quoted && (namesRespondent(sentence, who, aliases) || spoke)) spoke = true;
     const narrated = sentence.replace(/["“][^"”]*["”]/g, ' ');
-    if (spoke && denial.test(narrated) && (named.test(narrated) || /\b(?:he|she|they)\b/i.test(narrated))) return true;
-    if (!spoke && denial.test(narrated) && named.test(narrated)) {
+    if (spoke && SILENCE_DENIAL.test(narrated) && (silenceSubject(narrated, who, aliases) || !/\b[A-Z][a-z'’-]+\b/.test(narrated))) return true;
+    if (!spoke && SILENCE_DENIAL.test(narrated) && silenceSubject(narrated, who, aliases)) {
       const later = sentences.slice(sentences.indexOf(sentence) + 1).join(' ');
-      if (/["“][^"”]{2,}["”]/.test(later) && named.test(later)) return true;
+      if (/["“][^"”]{2,}["”]/.test(later) && (namesRespondent(later, who, aliases) || /\b(?:said|answered|replied)\b/i.test(later))) return true;
     }
   }
   return false;
 }
 
-function dropSilenceBesideSpeech(prose: string, who: string): string {
-  if (!who || !narratorDeniesSpokenReply(prose, who)) return prose;
-  const denial = /\b(?:said nothing(?:\s+at all)?|stayed silent|kept (?:silent|quiet)|gave nothing back|gave no answer|offered no reply|no answer came|mouth stayed closed|kept (?:his|her|their) mouth shut|answer did not come)\b/i;
+function dropSilenceBesideSpeech(prose: string, who: string, aliases: readonly string[] = []): string {
+  if (!who || !narratorDeniesSpokenReply(prose, who, aliases)) return prose;
   return splitProseSentences(prose).filter((sentence) => {
     const narrated = sentence.replace(/["“][^"”]*["”]/g, ' ');
-    if (!denial.test(narrated)) return true;
-    return !(namesRespondent(narrated, who) || /\b(?:he|she|they)\b/i.test(narrated));
+    if (!SILENCE_DENIAL.test(narrated)) return true;
+    return !(silenceSubject(narrated, who, aliases) || !/\b[A-Z][a-z'’-]+\b/.test(narrated));
   }).join(' ');
+}
+
+function addresseeAliases(state: GameState, who: string): string[] {
+  const want = who.trim().toLowerCase();
+  const mem = (state.npcMemories ?? []).find((row) => (row.npcName ?? '').trim().toLowerCase() === want);
+  return (mem?.aliases ?? []).map((row) => row.trim()).filter(Boolean);
 }
 
 const SPEECH_ACT = '(?:said|says|told|tells|asked|asks|answered|answers|replied|replies|spoke|speaks|whispered|muttered|called|calls)';
@@ -1006,7 +1019,10 @@ export async function runWriterTurnWithFightRetry(opts: {
   };
   recordPublicationTrace({ ...traceBase, stage: 'writer-raw', attempt: 1, rawDraft: opts.firstRaw });
   const settleDraft = async (turn: WriterTurnRetryResult, attempt: number): Promise<WriterTurnRetryResult> => {
-    if (!turn.prose?.trim()) return turn;
+    if (!turn.prose?.trim()) {
+      recordPublicationTrace({ ...traceBase, stage: 'writer-rendered', attempt, renderedDraft: '' });
+      return turn;
+    }
     const repaired = await repairMissingAnswer(await repairRejectedSentences(turn, repairOpts), repairOpts);
     const draft = (repaired.prose ?? '').replace(/\s+/g, ' ').trim();
     recordPublicationTrace({ ...traceBase, stage: 'writer-rendered', attempt, renderedDraft: draft });
@@ -1116,6 +1132,8 @@ export function sealPostWriterProse(
   return { prose: finalizeWriterPage(state, prose, playerInput) };
 }
 
+let lastFinalize: { turn: number; input: string; incoming: string; outgoing: string } | null = null;
+
 /** One final page gate. Running it twice returns the same page. */
 function stateWithSettledTurn(state: GameState, playerInput: string): GameState {
   if (state.completedEvent?.settledTurn) return state;
@@ -1129,6 +1147,30 @@ function stateWithSettledTurn(state: GameState, playerInput: string): GameState 
 }
 
 export function finalizeWriterPage(state: GameState, prose: string, playerInput: string): string {
+  const incomingProse = (prose ?? '').replace(/\s+/g, ' ').trim();
+  const finalizeKey = [
+    state.seed ?? '',
+    state.turn ?? 0,
+    playerInput,
+    incomingProse,
+    state.engineMode ?? '',
+    state.currentLocation ?? '',
+    (state.inventory ?? []).map((row) => `${row.name}:${row.quantity ?? 1}`).join(','),
+    state.completedEvent?.settledTurn?.kind ?? '',
+    state.completedEvent?.settledTurn?.fact ?? '',
+  ].join('|');
+  if (lastFinalize && lastFinalize.incoming === finalizeKey) {
+    return lastFinalize.outgoing;
+  }
+  if (
+    lastFinalize
+    && lastFinalize.outgoing === incomingProse
+    && lastFinalize.turn === (state.turn ?? 0)
+    && lastFinalize.input === playerInput
+    && lastFinalize.incoming.startsWith(`${state.seed ?? ''}|${state.turn ?? 0}|${playerInput}|`)
+  ) {
+    return lastFinalize.outgoing;
+  }
   const sealed = stateWithSettledTurn(state, playerInput);
   const check: DraftCheck = {
     state: sealed,
@@ -1151,7 +1193,8 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
   let next = tidyWriterPage(sealed, source);
   next = splitProseSentences(next).filter((sentence) => !hasInvalidLedgerRef(sentence) && !unauthorizedForeignScript(sentence) && !hardTruthSentence(check, sentence) && !npcRepeatsPlayerQuestion(check, sentence)).join(' ');
   next = splitProseSentences(next).filter((sentence) => !cannedEngineLine(sentence) && !quotedStageDirection(sentence) && !playerQuestionOutsideQuotes(playerInput, sentence) && !bareReadSpeech(playerInput, sentence)).join(' ');
-  next = dropSilenceBesideSpeech(next, (sealed.completedEvent?.settledTurn?.speech?.addressee ?? '').trim());
+  const addressee = (sealed.completedEvent?.settledTurn?.speech?.addressee ?? '').trim();
+  next = dropSilenceBesideSpeech(next, addressee, addresseeAliases(sealed, addressee));
   next = scrubInventedPersonNames(sealed, next);
   const incoming = validateWriterDraft(next, check).filter((issue) => issue.mandatory);
   if (incoming.length && sealed.completedEvent) {
@@ -1174,6 +1217,7 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
       playerInput,
       proseAfter: owned,
     });
+    lastFinalize = { turn: sealed.turn ?? 0, input: playerInput, incoming: finalizeKey, outgoing: owned };
     return owned;
   }
   next = composeSettledPage(sealed, next);
@@ -1208,6 +1252,7 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
     playerInput,
     proseAfter: next,
   });
+  lastFinalize = { turn: sealed.turn ?? 0, input: playerInput, incoming: finalizeKey, outgoing: next };
   return next;
 }
 
@@ -1269,6 +1314,9 @@ function tidyWriterPage(state: GameState, prose: string): string {
   next = next.replace(/["“]\s*Insight read:[^"”]*["”]/gi, '');
   next = next.replace(/\b([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\s+said,\s*["“]\1 gave nothing away\.?["”]/gi, '$1 gave nothing away.');
   next = next.replace(/["“]([^"”]*gave nothing away[^"”]*)["”]/gi, '$1');
+  next = next.replace(/\b([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\s+said,\s*["“]([^"”]*(?:;\s*together\s+\d+\s+coin|\b(?:iron|coal)\s+\d+)[^"”]*)["”]/gi, '$1 named the price.');
+  next = splitProseSentences(next).filter((sentence) => !/\bregards\s+\w+\s+as\s+(?:unknown|neutral|friendly|hostile|wary|unfriendly)\b/i.test(sentence)).join(' ');
+  next = next.replace(/\banswered in their own voice\b/gi, 'said, "I am listening."');
   next = next.replace(/([.!?])(['"”’])\.\s+/g, '$1$2 ');
   next = next.replace(/([”"])\s*,\s*([“"])/g, '$1 $2');
   return next.replace(/\s+/g, ' ').trim();
@@ -1296,7 +1344,9 @@ function quotedStageDirection(sentence: string): boolean {
 }
 
 function cannedEngineLine(sentence: string): boolean {
-  return isInternalMemoryNote(sentence) || /\bTalked\s*\/\s*asked\s*\(T\d+\)/i.test(sentence);
+  return isInternalMemoryNote(sentence)
+    || /\bTalked\s*\/\s*asked\s*\(T\d+\)/i.test(sentence)
+    || /\banswered in their own voice\b/i.test(sentence);
 }
 
 function withGroundedActionOutcome(check: DraftCheck, prose: string): string {
@@ -1355,12 +1405,13 @@ function groundedActionOutcome(check: DraftCheck): string {
   if (/^(?:take|loot|pick up)\b/i.test(act) && !/^take stock\b/i.test(act)) {
     const item = act.replace(/^(?:take|loot|pick up)\s+(?:the\s+)?/i, '').trim() || 'item';
     const held = (check.state.inventory ?? []).some((row) => (row.name ?? '').toLowerCase().includes(item.toLowerCase()));
-    return held ? `The ${item} was already in hand.` : `No ${item} was there to take.`;
+    const pluralLoot = /,|\bor\b|\band\b|\b(?:cores|coins|gear|items)\b/i.test(item);
+    return held ? `The ${item} was already in hand.` : `No ${item} ${pluralLoot ? 'were' : 'was'} there to take.`;
   }
   if (/^take stock\b/i.test(act) && check.state.completedEvent?.primaryEvent?.kind !== 'system-read') {
     const hp = check.state.character?.hp ?? 0;
     const maxHp = check.state.character?.maxHp ?? hp;
-    const bag = (check.state.inventory ?? []).map((row) => row.name).filter(Boolean).slice(0, 3).join(', ') || 'nothing carried';
+    const bag = (check.state.inventory ?? []).map((row) => row.name).filter(Boolean).join(', ') || 'nothing carried';
     return `HP ${hp} / ${maxHp}; carried ${bag}.`;
   }
   return '';
@@ -1658,7 +1709,8 @@ function groundInteractiveOutcome(check: DraftCheck, prose: string): string {
   if (/^(?:take|loot|pick up)\b/i.test(act) && !/^take stock\b/i.test(act) && !/\b(?:took|picked up|nothing|did not find|was not there|no )\b/i.test(text)) {
     const item = act.replace(/^(?:take|loot|pick up)\s+(?:the\s+)?/i, '').trim() || 'item';
     const held = (check.state.inventory ?? []).some((row) => (row.name ?? '').toLowerCase().includes(item.toLowerCase()));
-    return `${text} ${held ? `The ${item} was already in hand.` : `No ${item} was there to take.`}`.replace(/\s+/g, ' ').trim();
+    const pluralLoot = /,|\bor\b|\band\b|\b(?:cores|coins|gear|items)\b/i.test(item);
+    return `${text} ${held ? `The ${item} was already in hand.` : `No ${item} ${pluralLoot ? 'were' : 'was'} there to take.`}`.replace(/\s+/g, ' ').trim();
   }
   if (
     /^take stock\b/i.test(act)
@@ -1667,7 +1719,7 @@ function groundInteractiveOutcome(check: DraftCheck, prose: string): string {
   ) {
     const hp = check.state.character?.hp ?? 0;
     const maxHp = check.state.character?.maxHp ?? hp;
-    const bag = (check.state.inventory ?? []).map((row) => row.name).filter(Boolean).slice(0, 3).join(', ') || 'nothing carried';
+    const bag = (check.state.inventory ?? []).map((row) => row.name).filter(Boolean).join(', ') || 'nothing carried';
     return `${text} HP ${hp} / ${maxHp}; carried ${bag}.`.replace(/\s+/g, ' ').trim();
   }
   return text;

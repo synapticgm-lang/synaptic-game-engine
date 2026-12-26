@@ -324,13 +324,22 @@ export function spokenLinesCoverObligations(
   });
 }
 
+function recordLikeFact(line: string): boolean {
+  return /gave nothing away|regards\s+\w+\s+as\s+|;\s*together\s+\d+\s+coin|\b(?:iron|coal)\s+\d+\b/i.test(line);
+}
+
 function openEngineLine(state: GameState, row: { respondent: string; context?: string }): string {
   const fact = (state.npcMemories ?? [])
     .find((mem) => mem.npcName.toLowerCase() === row.respondent.trim().toLowerCase())
     ?.facts?.map((line) => (line ?? '').replace(/\s+/g, ' ').trim())
-    .find((line) => line && !isInternalMemoryNote(line) && !/^Insight read:/i.test(line) && !/^manner:/i.test(line) && !/^met on the road\.?$/i.test(line));
+    .find((line) => line && !isInternalMemoryNote(line) && !/^Insight read:/i.test(line) && !/^manner:/i.test(line) && !/^met on the road\.?$/i.test(line) && !recordLikeFact(line));
   if (fact) return `${row.respondent} said, "${fact.replace(/\.$/, '')}."`;
-  return `${row.respondent} answered in their own voice.`;
+  const contextFact = (row.context ?? '')
+    .split(';')
+    .map((part) => part.replace(/\s+/g, ' ').trim())
+    .find((part) => part.length >= 8 && !/^(?:neutral|friendly|unknown|hostile|wary|unfriendly)$/i.test(part) && !recordLikeFact(part) && part.toLowerCase() !== (state.currentLocation ?? '').trim().toLowerCase());
+  if (contextFact) return `${row.respondent} said, "${contextFact.replace(/\.$/, '')}."`;
+  return `${row.respondent} said, "I am listening."`;
 }
 
 /** Engine-owned page used only after writer retries fail closed. */

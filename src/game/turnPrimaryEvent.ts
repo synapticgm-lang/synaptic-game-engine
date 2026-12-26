@@ -725,6 +725,10 @@ function settleConversationAnswers(
   }
   const known = knownFactFor(state, addressee, action);
   if (known && !isInternalMemoryNote(known)) {
+    if (/\b(?:cost|price|buy|worth|how much)\b/i.test(action) && quoteCommerceBasket(action, addressee).lines.length) {
+      const open = openResponse(state, addressee, subject);
+      return [{ ...open, context: [open.context, known].filter(Boolean).join('; ') }];
+    }
     return [{
       id: 'a1',
       respondent: addressee,
@@ -804,8 +808,20 @@ function formatLevelSlots(progression: SettledProgression, sheet: SettledSheet):
   ].filter(Boolean);
 }
 
+function liveInventoryReadout(state: GameState): string {
+  const bag = (state.inventory ?? [])
+    .map((row) => {
+      const name = (row.name ?? '').trim();
+      if (!name) return '';
+      const qty = row.quantity ?? 1;
+      return qty > 1 ? `${name} x${qty}` : name;
+    })
+    .filter(Boolean);
+  return bag.join(', ') || 'nothing carried';
+}
+
 function retrospectiveRecord(state: GameState, actor: string, action: string): string {
-  const bag = (state.inventory ?? []).map((row) => row.name).filter(Boolean).slice(0, 4).join(', ') || 'nothing carried';
+  const bag = liveInventoryReadout(state);
   const made = (state.inventory ?? [])
     .filter((row) => /\b(?:nail|horseshoe|blade|knife|forged|smith)/i.test(row.name))
     .map((row) => row.name);
@@ -815,10 +831,6 @@ function retrospectiveRecord(state: GameState, actor: string, action: string): s
     ?? ((state.places ?? []).find((row) => /forge|smithy/i.test(`${row.name} ${row.description}`))?.name ?? '');
   const met = (state.npcMemories ?? []).filter((row) => row.met).map((row) => row.npcName).filter(Boolean).slice(0, 4);
   const allies = (state.companions ?? []).map((row) => row.name).filter(Boolean);
-  const regardName = action.match(/\bhow\s+([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\s+regards?\s+me\b/)?.[1] ?? '';
-  const regard = regardName
-    ? `${regardName} regards ${actor} as ${dispositionOf(state, regardName)}.`
-    : '';
   const smith = skillLines(state).find((line) => /smith/i.test(line)) ?? 'Blacksmithing rank 0';
   const bits = [
     `${actor} checked the record.`,
@@ -828,7 +840,6 @@ function retrospectiveRecord(state: GameState, actor: string, action: string): s
     made.length || forged.length ? `Made: ${[...forged, ...made].join(', ')}.` : 'Made: nothing recorded.',
     met.length ? `Met: ${met.join(', ')}.` : '',
     allies.length ? `Allies: ${allies.join(', ')}.` : '',
-    regard,
     `Gold: ${state.gold ?? 0}.`,
     `Carried ${bag}.`,
   ].filter(Boolean);
@@ -868,7 +879,7 @@ function persuasionFailed(state: GameState, action: string): boolean {
   return /persuasion|social|influence/i.test(label) || /\b(?:persuade|convince)\b/i.test(action);
 }
 
-function craftReceipt(state: GameState): SettledCraft | undefined {
+function craftReceipt(state: GameState, repair = false): SettledCraft | undefined {
   const attempt = state.craftAttempt;
   if (!attempt) return undefined;
   const product = (attempt.itemName ?? 'the piece').trim() || 'the piece';
@@ -879,7 +890,7 @@ function craftReceipt(state: GameState): SettledCraft | undefined {
     return {
       product,
       succeeded: false,
-      reason: `No ${product} was forged. There is no forge here.`,
+      reason: `No ${product} was ${repair ? 'repaired' : 'forged'}. There is no forge here.`,
       facility: 'missing-forge',
     };
   }
@@ -1084,11 +1095,11 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
   }
 
   if (craftSteps) {
-    const receipt = state.craftAttempt?.source === 'craft' && state.craftAttempt.turn === (state.turn ?? 0)
-      ? craftReceipt(state)
-      : undefined;
     const product = (steps.find((step) => step.action === 'craft')?.target ?? 'the piece').trim() || 'the piece';
     const repair = /\b(?:repair|mend|sharpen)\b/i.test(action);
+    const receipt = state.craftAttempt?.source === 'craft' && state.craftAttempt.turn === (state.turn ?? 0)
+      ? craftReceipt(state, repair)
+      : undefined;
     const craft = receipt ?? {
       product,
       succeeded: false,
@@ -1099,13 +1110,9 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
           : `No ${product} was forged.`,
       facility: !roomHasForge(state) ? 'missing-forge' as const : repair ? 'missing-item' as const : 'missing-forge' as const,
     };
-    const refusal = `No ${craft.product} was ${repair ? 'repaired' : 'forged'}.`;
     const slots = craft.succeeded
       ? [`${craft.product} was forged.`]
-      : [...new Set([
-          ...(craft.reason.toLowerCase().includes(refusal.toLowerCase()) ? [] : [refusal]),
-          craft.reason,
-        ])];
+      : [craft.reason];
     return {
       ...base,
       kind: 'craft',
@@ -1373,7 +1380,15 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
   }
 
   if (mediateStep) {
-    const parties = presentNames(state).slice(0, 2);
+    const present = presentNames(state);
+    const named = knownCastNames(state).filter((name) =>
+      action.toLowerCase().includes(name.toLowerCase()) && present.some((row) => samePerson(row, name)),
+    );
+    const parties = [...named];
+    for (const name of present) {
+      if (parties.length >= 2) break;
+      if (!parties.some((row) => samePerson(row, name))) parties.push(name);
+    }
     const fact = parties.length >= 2
       ? `${actor} mediated between ${parties[0]} and ${parties[1]}.`
       : `${actor} tried to mediate. Two living parties were not both here.`;
@@ -1519,7 +1534,8 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
   if (takeStep) {
     const raw = (takeStep.target ?? takeStep.clause ?? action).replace(/^(?:i\s+)?(?:take|loot|pick up)\s+(?:the\s+)?/i, '').trim() || 'item';
     const held = (state.inventory ?? []).some((row) => (row.name ?? '').toLowerCase().includes(raw.toLowerCase()));
-    const fact = held ? `${actor} already held the ${raw}.` : `No ${raw} was there to take.`;
+    const pluralLoot = /,|\bor\b|\band\b|\b(?:cores|coins|gear|items)\b/i.test(raw);
+    const fact = held ? `${actor} already held the ${raw}.` : `No ${raw} ${pluralLoot ? 'were' : 'was'} there to take.`;
     return {
       ...base,
       kind: 'other',

@@ -1317,7 +1317,7 @@ const TOKEN_USES_FOR_CLASS: Record<LedgerRefClass, readonly TokenUse[]> = {
   carried: ['prop_used'],
   window: ['prop_used'],
 };
-/** `use` must match the ledger class — Lene cannot be `prop_used`. */
+/** Writer `use` labels are hints. A registered packet id owns the canonical class. */
 export function tokenUseMatchesClass(use: TokenUse, klass: LedgerRefClass): boolean {
   return TOKEN_USES_FOR_CLASS[klass].includes(use);
 }
@@ -1424,7 +1424,7 @@ export function compileRefEnum(
   for (const item of state.inventory ?? []) {
     if (item.equipped || !item.name) continue;
     const qty = item.quantity ?? 1;
-    const display = qty > 1 ? `${kitRefDisplay(item.name, state.engineMode === 'dnd')} x${qty}` : kitRefDisplay(item.name, state.engineMode === 'dnd');
+    const display = kitRefDisplay(item.name, state.engineMode === 'dnd');
     if (engineResult && engineResult.includes(item.name.toLowerCase())) {
       add(`kit:${slugRefId(item.name)}`, display, 'carried', 'the engine result hands it over this turn; carried, not worn');
     } else if (!opts?.hallTalk && (state.engineMode !== 'dnd' || turnUsesKit(item.name, kitTurn))) {
@@ -2879,7 +2879,8 @@ export function polishStoryJoins(state: GameState, prose: string): string {
     const name = (item.name ?? '').trim();
     if (name.length < 3) continue;
     const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    next = next.replace(new RegExp(`\\b${esc}\\s+x\\d+\\b`, 'gi'), name);
+    next = next.replace(new RegExp(`\\b${esc}\\s*[x×ü]\\s*\\d+\\b`, 'gi'), name);
+    next = next.replace(new RegExp(`\\b${esc}[x×ü]\\d+\\b`, 'gi'), name);
   }
   // "the quiet, dark the back streets" — keep the article on a real noun ("the wagons, but the Void").
   next = next.replace(

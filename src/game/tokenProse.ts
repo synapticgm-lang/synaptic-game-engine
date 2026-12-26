@@ -589,9 +589,13 @@ function toksInText(text: string): string[] {
   return found;
 }
 const PERSON_USES = new Set<TokenUse>(['speaker', 'actor', 'addressed']);
+/** A registered person id stays a person even when the writer labelled `use` as a place or thing. */
+function personishRef(ref: TokenUseRef): boolean {
+  return PERSON_USES.has(ref.use) || /^(?:present|companion|cast|encounter):/i.test(ref.id ?? '');
+}
 /** The line names a declared person by token: indirect speech ("@t2 told Jax…") carries its own speaker. */
 function namesDeclaredPerson(text: string, refs: TokenUseRef[]): boolean {
-  return toksInText(text).some((t) => refs.some((r) => r.tok === t && PERSON_USES.has(r.use)));
+  return toksInText(text).some((t) => refs.some((r) => r.tok === t && personishRef(r)));
 }
 function onlyAddressesOthers(text: string, speakerTok: string): boolean {
   const spk = speakerTok.replace(/^@/, '').toLowerCase();
@@ -610,18 +614,20 @@ export { refEnumOf };
 function refSlug(s: string): string {
   return (s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
-function idAgreesWithRow(row: LedgerRef, id: string): boolean {
+function lookupRegisteredId(enumRefs: LedgerRef[], id: string): LedgerRef | undefined {
   const want = id.trim().replace(/^@/, '').toLowerCase();
-  const rid = row.id.toLowerCase();
-  const ridName = rid.slice(rid.indexOf(':') + 1);
-  const slugs = [refSlug(want), refSlug(want.slice(want.indexOf(':') + 1))].filter(Boolean);
-  return (
-    want === rid ||
-    want === row.tok.toLowerCase() ||
-    want === row.klass ||
-    want === ridName ||
-    slugs.some((slug) => slug === refSlug(row.display) || slug === ridName)
-  );
+  if (!want) return undefined;
+  const byId = enumRefs.find((r) => r.id.toLowerCase() === want);
+  if (byId) return byId;
+  if (/^t\d+$/.test(want)) return enumRefs.find((r) => r.tok.toLowerCase() === want);
+  const slug = refSlug(want.slice(want.indexOf(':') + 1) || want);
+  const byName = slug
+    ? enumRefs.filter((r) => {
+        const rid = r.id.toLowerCase();
+        return slug === rid.slice(rid.indexOf(':') + 1) || slug === refSlug(r.display);
+      })
+    : [];
+  return byName.length === 1 ? byName[0] : undefined;
 }
 function findEnum(enumRefs: LedgerRef[], tok: string, id?: string): LedgerRef | undefined {
   const byTokOf = (s: string) => {
@@ -629,22 +635,15 @@ function findEnum(enumRefs: LedgerRef[], tok: string, id?: string): LedgerRef | 
     return enumRefs.find((r) => r.tok.toLowerCase() === t);
   };
   const byTok = byTokOf(tok);
-  if (byTok) return !id?.trim() || idAgreesWithRow(byTok, id) ? byTok : undefined;
+  // A registered id is the binding when the tok drifted or was omitted. A tok and id that
+  // name two different registered rows contradict each other and paint neither label.
   if (id?.trim()) {
-    const want = id.trim().toLowerCase();
-    const byId = enumRefs.find((r) => r.id.toLowerCase() === want);
-    if (byId) return byId;
-    if (/^@?t\d+$/.test(want)) return byTokOf(want);
-    const slug = refSlug(want.slice(want.indexOf(':') + 1));
-    const byName = slug
-      ? enumRefs.filter((r) => {
-          const rid = r.id.toLowerCase();
-          return slug === rid.slice(rid.indexOf(':') + 1) || slug === refSlug(r.display);
-        })
-      : [];
-    if (byName.length === 1) return byName[0];
+    const byId = lookupRegisteredId(enumRefs, id);
+    if (!byId) return undefined;
+    if (byTok && byTok.id !== byId.id) return undefined;
+    return byId;
   }
-  return undefined;
+  return byTok;
 }
 /** Toks the reply declared with an id the ledger does not hold: their lines cannot be painted honestly. */
 function unboundDeclaredToks(beat: TokenBeat, enumRefs: LedgerRef[]): Set<string> {
@@ -711,7 +710,7 @@ export function tokenLineVerdicts(raw: string, state: GameState, packet?: Comple
   const enumRefs = refEnumOf(state, packet);
   const parsed = extractTokenCandidates(raw ?? '').map((c) => parseTokenBeat(c, packet?.playerAction)).find((b): b is TokenBeat => !!b);
   if (!parsed) return [looksLikeTokenJson(raw ?? '') ? 'json-unparsed' : 'not-json'];
-  const beat = tellsSpeechFromOutside(parsed, enumRefs, state);
+  const beat = tellsSpeechFromOutside(reseatSpeechSpeakers(normalizeBeatRefs(parsed, enumRefs), enumRefs), enumRefs, state);
   const out = bindCheckFails(beat, enumRefs).map((n) => `ref ${n}`);
   const counts = handedCountText(state, packet);
   const said = alreadySaidLines(state, packet);
@@ -1345,9 +1344,7 @@ export function classifyTokenLine(
     if (!declared) return { ok: false, reason: 'unbound-tok' };
     const row = findEnum(enumRefs, declared.tok, declared.id);
     if (!row) return { ok: false, reason: 'unknown-id' };
-    if (!tokenUseMatchesClass(declared.use, row.klass)) {
-      return { ok: false, reason: 'use-class' };
-    }
+    // Canonical kind comes from the registered packet row. A synonym or mismatched `use` is a label slip.
     // "a @t11-old mace" pastes "crates" into a word; only a proper name may lead a hyphen word ("Lowmarket-bound").
     if (!/^[A-Z]/.test(row.display ?? '') && new RegExp(`@${tok.replace(/^@/, '')}-[a-z]`, 'i').test(line.text)) {
       return { ok: false, reason: 'glued-tok' };
@@ -1408,10 +1405,6 @@ export function bindCheckFails(beat: TokenBeat, enumRefs: LedgerRef[]): string[]
     const row = findEnum(enumRefs, ref.tok, ref.id);
     if (!row) {
       notes.push(`unknown:${ref.id || ref.tok}`);
-      continue;
-    }
-    if (!tokenUseMatchesClass(ref.use, row.klass)) {
-      notes.push(`use-class:${row.id}:${ref.use}`);
     }
   }
   return notes;
@@ -1758,25 +1751,46 @@ export function normalizeBeatRefs(
 ): TokenBeat {
   const firstUse = (row: LedgerRef): TokenUse =>
     TOKEN_USES.find((u) => tokenUseMatchesClass(u, row.klass)) ?? 'actor';
-  // 29z3 — a place or thing declared with the wrong use is a label slip; a person used as a thing stays a bind fail.
-  const retype = (row: LedgerRef) => !opts?.thingsOnly || row.klass === 'place' || row.klass === 'prop' || row.klass === 'kit' || row.klass === 'carried' || row.klass === 'window';
+  // A registered id always takes the packet's canonical use. `thingsOnly` only limits undeclared-tok fill.
+  const retypeUndeclared = (row: LedgerRef) => !opts?.thingsOnly || row.klass === 'place' || row.klass === 'prop' || row.klass === 'kit' || row.klass === 'carried' || row.klass === 'window';
   const refs: TokenUseRef[] = beat.refs.map((ref) => {
     const row = findEnum(enumRefs, ref.tok, ref.id);
     if (!row) return ref;
     const bound = { ...ref, id: row.id };
-    return tokenUseMatchesClass(ref.use, row.klass) || !retype(row) ? bound : { ...bound, use: firstUse(row) };
+    return tokenUseMatchesClass(ref.use, row.klass) ? bound : { ...bound, use: firstUse(row) };
   });
   const declared = new Set(refs.map((r) => r.tok.replace(/^@/, '').toLowerCase()));
   for (const line of beat.lines) {
     for (const tok of [...toksInText(line.text), ...(line.speaker_tok ? [line.speaker_tok] : [])]) {
       if (declared.has(tok.toLowerCase())) continue;
       const row = findEnum(enumRefs, tok);
-      if (!row || !retype(row) || !undeclaredTokFits(row, beat.lines, tok)) continue;
+      if (!row || !retypeUndeclared(row) || !undeclaredTokFits(row, beat.lines, tok)) continue;
       refs.push({ tok, id: row.id, use: firstUse(row) });
       declared.add(tok.toLowerCase());
     }
   }
   return { ...beat, refs };
+}
+/** After canonical uses, speech lines that lost a speaker because `use` was a synonym get the bound person back. */
+function reseatSpeechSpeakers(beat: TokenBeat, enumRefs: LedgerRef[]): TokenBeat {
+  const speakers = beat.refs.filter((ref) => {
+    const row = findEnum(enumRefs, ref.tok, ref.id);
+    return !!row && (row.klass === 'person' || row.klass === 'companion' || row.klass === 'meeting');
+  });
+  const sole = speakers.length === 1 ? speakers[0]!.tok.replace(/^@/, '') : '';
+  const lines = beat.lines.map((line) => {
+    if (line.fn !== 'speech') return line;
+    // parseTokenBeat already read spoken/written lines. Re-reading them strips the writer's marks and tag.
+    if (line.spoken || line.written) {
+      if (line.speaker_tok || !sole) return line;
+      return { ...line, speaker_tok: sole };
+    }
+    const named = toksInText(line.text).find((tok) => speakers.some((ref) => ref.tok.replace(/^@/, '').toLowerCase() === tok.toLowerCase()));
+    const speaker = (line.speaker_tok || named || sole || '').replace(/^@/, '');
+    if (!speaker) return line;
+    return readSpeechLine({ ...line, speaker_tok: speaker }, beat.refs);
+  });
+  return { ...beat, lines };
 }
 export function salvageTokenJsonProse(raw: string, enumRefs: LedgerRef[]): string {
   const src = raw ?? '';
@@ -1955,7 +1969,7 @@ export function acceptTokenOrLedgerStory(
   for (const cand of candidates) {
     const parsed = parseTokenBeat(cand, packet?.playerAction);
     if (!parsed) continue;
-    const beat = tellsSpeechFromOutside(normalizeBeatRefs(parsed, enumRefs, { thingsOnly: !opts?.lenient }), enumRefs, state);
+    const beat = tellsSpeechFromOutside(reseatSpeechSpeakers(normalizeBeatRefs(parsed, enumRefs, { thingsOnly: !opts?.lenient }), enumRefs), enumRefs, state);
     const addressed = addressedSpeakerOf(packet);
     if (addressed && !primarySpeechMatchesAddressee(beat, enumRefs, addressed)) {
       beat.lines = beat.lines.filter((line) => line.fn !== 'speech');

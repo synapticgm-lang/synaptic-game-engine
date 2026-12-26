@@ -344,10 +344,13 @@ describe('Pass 34 settlement — claims, commerce, encounter, insight', () => {
     const hall = rpgHall('p34-price', 19);
     const both = sealSettledTurn(hall, 'Ask Rhea Fenwick what iron and coal cost.');
     const flipped = sealSettledTurn(hall, 'Ask Rhea Fenwick what coal and iron cost.');
-    expect(both.speech?.answers?.[0]?.fact ?? '').toMatch(/6/);
-    expect(flipped.speech?.answers?.[0]?.fact ?? '').toMatch(/6/);
-    expect(both.speech?.answers?.[0]?.fact ?? '').toMatch(/iron/i);
-    expect(both.speech?.answers?.[0]?.fact ?? '').toMatch(/coal/i);
+    expect(both.speech?.answers?.[0]?.kind).toBe('open');
+    expect(flipped.speech?.answers?.[0]?.kind).toBe('open');
+    expect(both.speech?.answers?.[0]?.context ?? '').toMatch(/6/);
+    expect(flipped.speech?.answers?.[0]?.context ?? '').toMatch(/6/);
+    expect(both.speech?.answers?.[0]?.context ?? '').toMatch(/iron/i);
+    expect(both.speech?.answers?.[0]?.context ?? '').toMatch(/coal/i);
+    expect(both.speech?.answers?.[0]?.fact ?? '').not.toMatch(/iron 4, coal 2; together 6 coin/);
   });
 
   it('zero funds and a partial basket do not settle a completed purchase', () => {

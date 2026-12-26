@@ -307,7 +307,7 @@ describe('Pass 33 Suite D — insight tense, silence beside speech, and look-bac
       `${sealed.fact ?? ''} Hale Jessop said, "I regard Jax as neutral."`,
       look,
     );
-    expect(page).toMatch(/regards Jax as neutral/);
+    expect(page).not.toMatch(/regards Jax as/i);
     expect(page).toMatch(/checked the record/);
   });
 });

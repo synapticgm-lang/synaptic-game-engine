@@ -61,8 +61,8 @@ export function commerceQuoteSpeech(quote: CommerceQuote): string {
     const row = quote.lines[0]!;
     return `${row.name[0]!.toUpperCase()}${row.name.slice(1)} costs ${row.unitPrice} coin`;
   }
-  const parts = quote.lines.map((row) => `${row.name} ${row.unitPrice}`);
-  return `${parts.join(', ')}; together ${quote.total} coin`;
+  const parts = quote.lines.map((row) => `${row.name} costs ${row.unitPrice} coin`);
+  return `${parts.join(' and ')}, ${quote.total} coin together`;
 }
 
 export function commerceBasketLabel(quote: CommerceQuote): string {
