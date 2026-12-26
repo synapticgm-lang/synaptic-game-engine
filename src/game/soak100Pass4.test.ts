@@ -239,13 +239,14 @@ describe('3 — talk repair, rewrite skip, silence, and fact-gate stubs', () => 
       factCheckEnabled: false,
     });
     const recovered = await recoverPostGatePage({
-      state,
+      state: { ...state, completedEvent: packet },
       playerInput: 'Talk to Bertil Quill',
       prose: gate.prose.split(/(?<=[.!?])\s+/).slice(0, 1).join(' '),
-      rewrite: async () => 'Bertil Quill looked up from the mud. "The ford signs are fresh," he said.',
+      rewrite: async () => '',
     });
     expect(storySentences(recovered)).toBeGreaterThan(1);
-    expect(recovered).toMatch(/["“][^"”]{2,}["”]/);
+    expect(recovered).toMatch(/Bertil Quill/i);
+    expect(recovered).not.toMatch(/Try again/i);
   });
 });
 

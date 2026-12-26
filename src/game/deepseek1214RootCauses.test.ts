@@ -215,10 +215,10 @@ describe('3 — addressed NPC response binding', () => {
     const prepared = prepareWriterInputWithTownsfolk(state, threat, { typed: true });
     expect(prepared.packet.verb).toBe('spoke');
     expect(prepared.writerFacing).toMatch(/ADDRESSEE: Sefa Elder/);
-    expect(prepared.writerFacing).toMatch(/addressedNpcMustRespond: true/);
-    expect(prepared.writerFacing).toMatch(/playerActionOrUtterance: .*What are they hiding/);
+    expect(prepared.writerFacing).toMatch(/SPEAKER:/);
+    expect(prepared.writerFacing).toMatch(/PLAYER ATTEMPT: .*What are they hiding/);
     expect(prepared.writerFacing).toMatch(/BYSTANDERS: .*Vessa/);
-    expect(prepared.writerFacing).toMatch(/looks at Jax/);
+    expect(prepared.writerFacing).toMatch(/only Sefa Elder may answer/);
     expect(prepared.state.sceneFacts?.lastAddressee).toBe('Sefa Elder');
   });
 });
@@ -231,8 +231,8 @@ describe('4 — entity labels and speech schema', () => {
     expect(contract).toMatch(/speaker_tok owns attribution/);
     expect(contract).toMatch(/Never glue a place name onto a person name/);
     const packet = formatWriterFacingEvent(buildCompletedEventPacket(ruinState(), 'Look around'));
-    expect(packet).toMatch(/place names and person names as separate nouns/);
-    expect(packet).toMatch(/speech lines holding only the spoken words/);
+    expect(packet).toMatch(/Place names and person names stay separate nouns/);
+    expect(packet).toMatch(/Speech lines hold only the spoken words/);
     expect(packet).not.toMatch(/include attribution yourself/);
   });
 });
@@ -275,7 +275,7 @@ describe('6 — past-tense lock on the live writer packet', () => {
   it('locks past tense on the sealed packet and the assembled writer prompt', () => {
     const facing = formatWriterFacingEvent(buildCompletedEventPacket(ruinState(), 'Look around'));
     expect(facing).toMatch(/past tense/i);
-    expect(facing).toMatch(/whole beat stays in past tense/);
+    expect(facing).toMatch(/Past tense/);
     expect(assembleWriterSystemPrompt(ruinState(), settings)).toMatch(/past tense/i);
   });
 });
@@ -413,7 +413,7 @@ describe('8 — generic Talk grounding', () => {
       ],
     } as GameState;
     const prepared = prepareWriterInputWithTownsfolk(state, 'Talk to Sefa Elder', { typed: true });
-    expect(prepared.writerFacing).toMatch(/Do not quote a stock motive or biography line/);
+    expect(prepared.writerFacing).toMatch(/only Sefa Elder may answer/);
     expect(prepared.writerFacing).not.toMatch(/I heard what you asked/);
   });
 

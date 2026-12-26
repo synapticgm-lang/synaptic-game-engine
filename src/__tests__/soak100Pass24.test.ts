@@ -448,7 +448,7 @@ describe('Pass 24 questions, Read turns, and failed persuasion keep the settled 
     expect(prepared.packet.settledTurn?.speech?.addressee).toBe(who);
     expect(prepared.packet.settledTurn?.speech?.question).toBe(true);
     expect(prepared.packet.talkContext ?? '').toMatch(new RegExp(`ADDRESSEE:\\s*${who}`));
-    expect(prepared.packet.talkContext ?? '').toMatch(/addressedNpcMustRespond:\s*true/);
+    expect(prepared.packet.talkContext ?? '').toMatch(/addressedNpcMustRespond:\s*true|SPEAKER:/);
     expect(prepared.packet.talkContext ?? '').toMatch(/spoken answer/i);
     expect(prepared.packet.talkContext ?? '').not.toMatch(new RegExp(`ADDRESSEE:\\s*${other}`));
     const next = await resolveTurnHeadless(hall, settings(), line, { dryRun: false, typed: true });

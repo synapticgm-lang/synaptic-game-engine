@@ -433,7 +433,8 @@ export type IntentStepAction =
   | 'inspect'
   | 'insight'
   | 'status_read'
-  | 'mediate';
+  | 'mediate'
+  | 'heal';
 
 export interface IntentDeal {
   kind: DealKind;
@@ -1043,6 +1044,8 @@ export function stripUnauthorizedNpcSpeech(
     if (isPcSpeaker(speaker, pcFirst)) return false;
     // Seated speaker id: keep (no content echo filter).
     if (isPresent(speaker)) return false;
+    // A said-tag pronoun is the open slot speaker when that person is here. It is not a second person.
+    if (/^(?:he|she|they|one of them)$/i.test(speaker.trim()) && slotWho && isPresent(slotWho)) return false;
     if (emptySceneAbsence) return true;
     if (noSlot && !slotIsCrowd) {
       const sp = foldSpeech(speaker);
@@ -1651,7 +1654,8 @@ function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStep
   if (/\bdeceive\b|\blie\s+to\b|\bbluff\b/i.test(clause)) return 'deceive';
   if (isFalseAuthorityClaim(clause)) return 'deceive';
   if (/\bsneak\b|\bstealth\b/i.test(clause)) return 'sneak';
-  if (/\bbuy\b|\bpurchase\b/i.test(clause)) return 'buy';
+  if (/\bbuy\b|\bpurchase\b|\bbarter\b/i.test(clause)) return 'buy';
+  if (/\bheal\b/i.test(clause)) return 'heal';
   // M6 — steal verbs classify as take (engine resolves Sleight of Hand on the spine).
   // Body-part "my palm" / "his palm" is not the pickpocket verb.
   if (/\b(steal|pickpocket|filch|swipe)\b/i.test(clause)) return 'take';
@@ -1950,14 +1954,14 @@ export function intentFromStep(step: IntentStep): PlayerIntent {
         ? 'observe'
         : step.action === 'craft'
           ? 'other'
-          : step.action === 'sneak' || step.action === 'take' || step.action === 'buy'
+          : step.action === 'sneak' || step.action === 'take' || step.action === 'buy' || step.action === 'heal'
             ? step.action === 'sneak'
               ? 'move'
-              : step.action === 'buy'
+              : step.action === 'buy' || step.action === 'heal'
                 ? 'use_item'
                 : 'search'
             : (step.action as IntentKind);
-  const specialised = step.action === 'system_read' || step.action === 'stat_spend' || step.action === 'stat_refuse' || step.action === 'craft' || step.action === 'ask_about' || step.action === 'deal' || step.action === 'insight' || step.action === 'status_read' || step.action === 'buy' || step.action === 'mediate';
+  const specialised = step.action === 'system_read' || step.action === 'stat_spend' || step.action === 'stat_refuse' || step.action === 'craft' || step.action === 'ask_about' || step.action === 'deal' || step.action === 'insight' || step.action === 'status_read' || step.action === 'buy' || step.action === 'mediate' || step.action === 'heal';
   const targets = [step.addressee, step.target, step.destination].filter(Boolean) as string[];
   return {
     kind: kind in { observe: 1, move: 1, talk: 1, attack: 1, use_item: 1, cast: 1, rest: 1, search: 1, flee: 1, refuse: 1, other: 1 }

@@ -211,7 +211,7 @@ describe('playtest18a — Gemini tester verdict + simple prose floor', () => {
     const turn = readFileSync(resolve(__dirname, 'resolveTurn.ts'), 'utf8');
     const useGame = readFileSync(resolve(__dirname, 'useGame.ts'), 'utf8');
     expect(useGame).toContain('buildFailedStorytellerPage');
-    expect(turn).toContain('bookBodyAfterWriterMiss');
+    expect(turn).toContain('engineOwnedWriterPage');
     expect(useGame).not.toContain('stitchOpeningContinue');
   });
 

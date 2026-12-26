@@ -172,9 +172,9 @@ describe('writer leaf drops only a repeated fact', () => {
     expect(hosted).toBe(client);
     expect(edge).toBe(client);
     expect(client).not.toContain(SECRET);
-    expect(client).toContain('PLAYER SAID: Tell Mira the lamp is out');
+    expect(client).toContain('PLAYER ATTEMPT: Tell Mira the lamp is out');
     expect(client).toContain('ADDRESSEE: Mira');
-    expect(client.match(/PLAYER SAID:/g)?.length).toBe(1);
+    expect(client.match(/PLAYER ATTEMPT:/g)?.length).toBe(1);
     expect(client).toContain('ENGINE RESULT');
     expect(client).toContain('Mira heard you. The lamp stayed lit.');
     expect(client).toContain('Place: Harbor hold · outdoor.');

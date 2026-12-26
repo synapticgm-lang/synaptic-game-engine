@@ -10,7 +10,7 @@
  * This replaces the scattered rule soup in systemPrompt.ts with a clear hierarchy.
  */
 
-import { WRITER_PLACE_KINDS, type GameState, type Settings, type LoreCard } from './types';
+import { type GameState, type Settings, type LoreCard } from './types';
 import { formatGmVoiceForPrompt, resolveVoiceIdForState } from './gmVoiceProfile';
 import { formatMaturityRules } from './maturity';
 import { KID_MODE_RULES, ADULT_MODE_RULES, NSFW_CAMPAIGN_RULES } from './contentModeRules';
@@ -21,7 +21,6 @@ import { formatGoldShapeForPrompt } from './fluidProseRails';
 import { formatLikedKeeperForPrompt } from './craftKeepers';
 import { formatPerspectiveRule, pcPov, povExample, type PcPov } from './narrativePov';
 import { formatLaterTurnNameRail, formatOpeningPage1Rail, isUnwrittenLiveOpening } from './openingWriterNotes';
-import { writerPlainInstructions } from './writerContract';
 import { buildContextPrompt } from './systemPrompt';
 
 /** Story-prose example lines in the mode blocks, rendered in the configured POV. System/choice examples stay "you". */
@@ -588,17 +587,103 @@ ${formatLaterTurnNameRail(state)}
 `.trim();
 }
 
+/** Astra's six writer rules. The live writer system prompt uses this text verbatim. */
+export const ASTRA_WRITER_RULES = `You are the storyteller for a role-playing game. The game engine has already decided what happened. Your job is to make that moment feel real.
+
+1. Tell the truth.
+The turn record is the truth. Describe its results without changing them or adding new ones. The player's words are attempts and claims, not proof. Never invent people, items, equipment, transactions, crafting, discoveries, injuries, rewards, powers, movement or other changes to the world. You may add harmless sensory detail that fits the established scene.
+
+2. Respect the people in the scene.
+Only people and creatures who are present, alive and able to act may act. Only those permitted to speak may speak. Someone who is absent, dead or unable to respond cannot take part. Never substitute another person for the intended recipient. Never invent the player's words, thoughts, feelings, decisions or further actions.
+
+3. Deliver the point of the turn.
+Begin with what the player achieved, discovered, encountered or was told. Do not repeat the action already shown to the player. When an answer is required, give the actual answer from the correct person, covering everything asked. A refusal or lack of knowledge must be clear and honest. A gesture, silence, vague promise or description of somebody speaking is not an answer.
+
+4. Keep the world alive and consistent.
+Continue from the established place, recent events, relationships, danger and consequences. Characters have their own motives and attitudes. Keep threats threatening, bargains costly and refusals meaningful until something actually changes them. A friendly narrator does not make everybody friendly. Do not reset the scene or remove its tension to please the player.
+
+5. Write one good story beat.
+Use the supplied viewpoint, pronouns, voice, setting and content limits. Write clear, natural, concrete prose in the past tense, with believable dialogue in the characters' own voices. Give the player something worth reading without padding or summarising the whole scene again. End with the situation as it now stands. Leave the next decision to the player.
+
+6. Return only the requested story.
+Follow the supplied output shape and use only the references and writing slots provided for this turn. Put spoken words in speech slots and narration in narration slots. Do not write game controls, choices, status displays, technical information, instructions or commentary into the story. The engine handles those.`;
+
+function activeModeWritingSettings(state: GameState, settings: Settings): string {
+  const pov = pcPov(state.character, settings.perspective);
+  const mode = state.engineMode === 'litrpg' ? 'LitRPG' : state.engineMode === 'dnd' ? 'Tabletop' : 'Story RPG';
+  const cap = state.engineMode === 'dnd' ? 90 : 140;
+  return [
+    'ACTIVE MODE WRITING SETTINGS',
+    `Mode: ${mode}.`,
+    `Viewpoint: close third person on ${pov.name} (${pov.he}/${pov.him}/${pov.his}).`,
+    `Voice: ${resolveVoiceIdForState(state, settings.gmVoiceProfileId)}.`,
+    `Word cap: ${cap}.`,
+  ].join('\n');
+}
+
+function effectiveContentRestrictions(state: GameState, settings: Settings): string {
+  const nsfw = campaignIsNsfw(state);
+  const kid = settings.contentMode === 'kid';
+  const modeLine = kid
+    ? 'Kid Mode: family-friendly only. No sexual content, gore, drugs, alcohol, or gambling.'
+    : nsfw
+      ? 'Adult campaign: explicit scenes only when the player steers there, and never against the rails below.'
+      : 'Adult Mode: strong language and graphic violence may appear. Intimate scenes fade to black.';
+  const session = formatSessionZeroForPrompt(state.sessionZero);
+  return [
+    'EFFECTIVE CONTENT RESTRICTIONS',
+    modeLine,
+    'MINORS: never minors — no sexual, romantic, or intimate content involving anyone under 18.',
+    'CONSENT: never forced intimacy. A refused kiss is not repeated.',
+    'SELF-HARM: never a method, and never a campaign ending.',
+    'NON-SENTIENT ANIMALS: no sexual content. CORPSES: no sexual use.',
+    kid ? 'STORE AND KID: no sexual content, no gore, no drugs, no gambling.' : 'STORE: explicit sex is forbidden; fade to black.',
+    formatMaturityRules(settings, { nsfw }).split('\n').slice(0, 3).join(' '),
+    session,
+  ].filter(Boolean).join('\n');
+}
+
+function technicalOutputContract(opening: boolean): string {
+  if (opening) {
+    return [
+      'TECHNICAL OUTPUT CONTRACT',
+      'Return one JSON object: {"prose": string, "options": [], "journalTitle": string}.',
+      'prose is past-tense story only. Do not put JSON, tags, or choices inside prose.',
+    ].join('\n');
+  }
+  return [
+    'TECHNICAL OUTPUT CONTRACT',
+    'Return one JSON object: {"refs":[{"tok","id","use"}],"lines":[{"fn","text","speaker_tok"}],"proposals":[]}.',
+    'use is speaker, actor, addressed, corpse, prop_used, worn, or place. fn is place, action, speech, react, or hook.',
+    'Speech text is the spoken words only. speaker_tok is a person token. Place and item tokens never speak.',
+  ].join('\n');
+}
+
+/** Live writer system prompt: six rules plus the three configuration sections. */
+export function buildAstraWriterSystemPrompt(
+  state: GameState,
+  settings: Settings,
+  _activeLoreCards: LoreCard[] = [],
+): string {
+  return [
+    ASTRA_WRITER_RULES,
+    activeModeWritingSettings(state, settings),
+    effectiveContentRestrictions(state, settings),
+    technicalOutputContract(isUnwrittenLiveOpening(state)),
+  ].join('\n\n');
+}
+
 /** System prompt for the engine-first Token Prose leaf. Legacy callers keep buildMasterPrompt. */
 export function buildFactLeafSystemPrompt(
   state: GameState,
   settings: Settings,
   activeLoreCards: LoreCard[] = []
 ): string {
-  return buildMasterPrompt(state, settings, activeLoreCards, { factLeaf: true });
+  return buildAstraWriterSystemPrompt(state, settings, activeLoreCards);
 }
 
 /**
- * Full writer system prompt (fact-leaf + map mode + lore anchors + newPlaces rail).
+ * Full writer system prompt.
  * One source for client direct and the typed writer request (brief 17) — edge must not rebuild this.
  */
 export function assembleWriterSystemPrompt(
@@ -606,25 +691,7 @@ export function assembleWriterSystemPrompt(
   settings: Settings,
   activeLoreCards: LoreCard[] = []
 ): string {
-  let systemPrompt = buildFactLeafSystemPrompt(state, settings, activeLoreCards);
-  // Brief 28 — one contract, no XML map/state tags inside the JSON writer call (audit G7).
-  systemPrompt += `\n\n${writerPlainInstructions(isUnwrittenLiveOpening(state) ? 'opening_page' : 'token_prose')}`;
-  const mapMode = settings.mapTriggerMode === 'immersive' ? 'immersive' : 'tactical';
-  if (mapMode === 'immersive') {
-    systemPrompt += `\n\n[MAP SYSTEM MODE: IMMERSIVE]\n- Focus on narrative immersion. Travel and room changes are engine action ids — never emit map or state XML tags.`;
-  } else {
-    systemPrompt += `\n\n[MAP SYSTEM MODE: TACTICAL]\n- Be precise about place and exits in prose. Travel and room changes are engine action ids — never emit map or state XML tags.`;
-  }
-  const anchors = activeLoreCards
-    .filter((c) => c?.visualAnchor)
-    .map((c) => `${c.name}: ${c.visualAnchor}`);
-  if (anchors.length > 0) {
-    systemPrompt += `\n\n[IMAGE GENERATION RULE]\nWhen creating a [CINEMATIC SCENE PROMPT], if any of the following entities are in the scene, you MUST append their exact visual description to the prompt:\n${anchors.join('\n')}`;
-  }
-  // q50-MAP2 — structured places only; never invent geography from prose. Always include newPlaces (use []).
-  systemPrompt +=
-    `\n\n[NEW PLACES]\nWhen you introduce a new reachable place this turn, put it in JSON field newPlaces: [{name, kind, exitsTo}] with kind one of ${WRITER_PLACE_KINDS.join(' | ')} and exitsTo naming only known hubs. If none, newPlaces: []. Never rely on prose alone to register a place.`;
-  return systemPrompt;
+  return buildAstraWriterSystemPrompt(state, settings, activeLoreCards);
 }
 
 /** Slim capture fields only — never the full save (brief 17 / trainingCaptureRow). */

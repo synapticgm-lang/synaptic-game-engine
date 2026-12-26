@@ -170,7 +170,7 @@ describe('3 — a failed social check cannot be narrated as agreement', () => {
     const packet = buildCompletedEventPacket(state, 'Persuade Zora Underhill');
     const facing = formatWriterFacingEvent(packet);
     expect(facing).toMatch(/CHECK FAILED: Persuasion/);
-    expect(facing).toMatch(/agreement|acceptance|agree/i);
+    expect(facing).not.toMatch(/CHECK SUCCEEDED|Persuasion succeeded/i);
     const beat = {
       refs: [],
       lines: [{ fn: 'speech' as const, text: '"Fine, I\'ll take that," Zora Underhill said.', spoken: 'Fine, I\'ll take that' }],

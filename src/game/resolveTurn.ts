@@ -120,7 +120,6 @@ import {
   buildComicSpeechQueue,
 } from './comicScriptAdapter';
 import {
-  bookBodyAfterWriterMiss,
   checkPacketInvariants,
   handedRefs,
   isDroughtStubProse,
@@ -628,6 +627,7 @@ import {
 } from './tagTrigger';
 import {
   formatTalkWriterFacing,
+  engineOwnedWriterPage,
 } from './talkEnvelope';
 import {
   effectiveWriterTier,
@@ -738,10 +738,9 @@ import {
   engineFactWithSearchFound,
   factGateIdRejectionRepairs,
   factGateIdRepairPayload,
+  finalizeWriterPage,
   runWriterTurnWithFightRetry,
-  recoverPostGatePage,
   renderWriterDraft,
-  sealPostWriterProse,
   writerTurnIssues,
 } from './writerTurn';
 import {
@@ -2518,29 +2517,18 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
             }
             if (gate.withheld) {
               const kept = (draft ?? '').replace(/\s+/g, ' ').trim();
-              const sealedKept = kept.length >= 24 ? sealPostWriterProse(liveCurrent, kept, sanitizedInput).prose : '';
+              const sealedKept = kept.length >= 24 ? finalizeWriterPage(liveCurrent, kept, sanitizedInput) : '';
               // A usable HTTP 200 draft stays the page when seal or the withheld-clause path would empty it.
               const page = sealedKept
-                || (kept.length >= 24 ? sealPostWriterProse(liveCurrent, kept, sanitizedInput).prose : '')
+                || (kept.length >= 24 ? finalizeWriterPage(liveCurrent, kept, sanitizedInput) : '')
                 || pageWhenClauseWithheld(liveCurrent, writerPacket, sanitizedInput);
               result = { ...result, text: page };
               debugLogger.record('WARN', 'Fact gate left no prose', { turn: liveCurrent.turn });
             } else {
-              const sealed = sealPostWriterProse(liveCurrent, gate.prose, sanitizedInput).prose;
-              const recovered = await recoverPostGatePage({
-                state: liveCurrent,
-                playerInput: sanitizedInput,
-                prose: sealed,
-                rewrite: async (problem) =>
-                  withTrainLogJob(
-                    'rewrite',
-                    async () => renderWriterDraft((await callGmDurable(`${gmPlayerPayload}\n\n${problem}`)).text, liveCurrent, writerPacket).prose,
-                    { engine_facts: frozenEngineFacts, engine_facts_provenance: 'packet' }
-                  ),
-              });
+              const sealed = finalizeWriterPage(liveCurrent, gate.prose, sanitizedInput);
               result = {
                 ...result,
-                text: recovered,
+                text: sealed,
               };
             }
           }
@@ -2682,21 +2670,11 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       );
       // Prefer claim-ground scrubbed prose for player-facing story (tags still from raw).
       // T10AK — engine seal outside writerWordsGuard after warden can drop dest / spoken reply.
-      const narrativeSource = await recoverPostGatePage({
-        state: liveCurrent,
-        playerInput: sanitizedInput,
-        prose: sealPostWriterProse(
-          liveCurrent,
-          words.step('runWarden', result.text, warden.scrubbedNarrative ?? result.text),
-          sanitizedInput,
-        ).prose,
-        rewrite: async (problem) =>
-          withTrainLogJob(
-            'rewrite',
-            async () => renderWriterDraft((await callGmDurable(`${gmPlayerPayload}\n\n${problem}`)).text, liveCurrent, writerPacket).prose,
-            { engine_facts: frozenEngineFacts, engine_facts_provenance: 'packet' }
-          ),
-      });
+      const narrativeSource = finalizeWriterPage(
+        liveCurrent,
+        words.step('runWarden', result.text, warden.scrubbedNarrative ?? result.text),
+        sanitizedInput,
+      );
       const appliedWorld = applyWorldEvents(worldLedger, events, worldLedger.clock.week);
       worldLedger = appliedWorld.ledger;
       worldNotes.push(...appliedWorld.notes);
@@ -3146,15 +3124,8 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
             || isUnaskedCombatClose(cleanText, sanitizedInput)
           ))
         ) {
-          const painted = bookBodyAfterWriterMiss(
-            liveCurrent,
-            preparedEvent.packet,
-            sanitizedInput,
-            cleanText
-          );
-          if (painted.prose && !isDroughtStubProse(painted.prose) && !isLastGmReprint(painted.prose, lastGmRow)) {
-            cleanText = painted.prose;
-            if (painted.status) mergedSystemLog = [...mergedSystemLog, painted.status];
+          if (!useMud && !authoredBook && preparedEvent.packet?.settledTurn) {
+            cleanText = engineOwnedWriterPage(liveCurrent, preparedEvent.packet);
           } else if (!useMud && !authoredBook) {
             cleanText = '';
           }
@@ -3166,12 +3137,15 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         }
       }
       if (!storyHasBody(cleanText) && storyHasBody(result.text)) {
-        const kept = sealPostWriterProse(liveCurrent, result.text, sanitizedInput).prose;
+        const kept = finalizeWriterPage(liveCurrent, result.text, sanitizedInput);
         if (storyHasBody(kept)) cleanText = kept;
         else {
-          const resealed = sealPostWriterProse(liveCurrent, result.text, sanitizedInput).prose;
+          const resealed = finalizeWriterPage(liveCurrent, result.text, sanitizedInput);
           if (storyHasBody(resealed)) cleanText = resealed;
         }
+      }
+      if (!storyHasBody(cleanText) && !useMud && !authoredBook && preparedEvent.packet?.settledTurn) {
+        cleanText = engineOwnedWriterPage(liveCurrent, preparedEvent.packet);
       }
       if (!storyHasBody(cleanText) && !useMud && !authoredBook) {
         // Brief 06 — writer miss shows honest Try again; no canned last-resort / sealed stitch.

@@ -19,7 +19,7 @@ import { STORYTELLER_RETRY_MESSAGE } from '../game/openingWriterNotes';
 import { buildCompletedEventPacket } from '../game/completedEventPacket';
 import { parsePlayerIntent } from '../game/intentParser';
 import {
-  recoverPostGatePage,
+  finalizeWriterPage,
   runWriterTurnWithFightRetry,
   sealPostWriterProse,
   writerDraftProblems,
@@ -134,12 +134,7 @@ describe('2 — a usable HTTP 200 draft never becomes Try again', () => {
     expect(kept.prose).not.toBe(STORYTELLER_RETRY_MESSAGE);
     expect(kept.prose.trim().length).toBeGreaterThan(24);
 
-    const recovered = await recoverPostGatePage({
-      state: road,
-      playerInput: 'Look around',
-      prose: draft,
-      rewrite: async () => '',
-    });
+    const recovered = finalizeWriterPage(road, draft, 'Look around');
     expect(recovered).not.toBe(STORYTELLER_RETRY_MESSAGE);
     expect(recovered.trim().length).toBeGreaterThan(24);
     expect(sealPostWriterProse(road, draft, 'Look around').prose.trim().length).toBeGreaterThan(24);

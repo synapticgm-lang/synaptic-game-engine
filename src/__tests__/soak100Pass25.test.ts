@@ -448,7 +448,7 @@ describe('Pass 25 Suite B — conversational obligations', () => {
       expect(obligations.map((row) => row.subject).join(' ')).toMatch(subject);
     }
     expect(prepared.packet.talkContext ?? '').toMatch(new RegExp(`ADDRESSEE:\\s*${who}`));
-    expect(prepared.packet.talkContext ?? '').toMatch(/OBLIGATION|spoken answer/i);
+    expect(prepared.packet.talkContext ?? '').toMatch(/OBLIGATION|spoken answer|SETTLED ANSWER/i);
   });
 
   it('T64 offer and appraisal both survive, and a missing knife is not swapped for the Hand Axe', { timeout: 90_000 }, async () => {

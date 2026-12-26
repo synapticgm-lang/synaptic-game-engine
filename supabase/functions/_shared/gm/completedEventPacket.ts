@@ -58,7 +58,6 @@ import {
   type SystemHousingId,
 } from './systemHousing.ts';
 import { isNeverCastTitle } from './neverCast.ts';
-import { terminalFightOutcome } from './engineResult.ts';
 import { kitRefDisplay, turnUsesKit } from './inventory.ts';
 import { isAtmosphereOnlyBeat } from './semanticLoopDetector.ts';
 import {
@@ -2200,10 +2199,11 @@ export function formatWriterFacingEvent(
   const talk = (packet.talkContext ?? '').trim();
   if (talk) lines.push(talk, '');
   lines.push(
+    'TURN RECORD',
+    'Past tense. Place names and person names stay separate nouns. Speech lines hold only the spoken words.',
     thirdPerson
-      ? `Narrate this completed event in past tense, close third person on ${who} (${pov.he}/${pov.him}/${pov.his}) — never "you" for ${who} in the story.`
-      : 'Narrate this completed event in past tense.',
-    'The whole beat stays in past tense, with place names and person names as separate nouns, and speech lines holding only the spoken words.',
+      ? `Viewpoint: close third person on ${who} (${pov.he}/${pov.him}/${pov.his}).`
+      : 'Viewpoint: the player character.',
     '',
   );
   // M1 — FactSheet is the single facts block (settings slot reserved for 6b).
@@ -2239,17 +2239,10 @@ export function formatWriterFacingEvent(
   // Content slot only — settled fact. "Already shown / write consequence" lives on PLAYER/ACTION
   // below. Do not glue those instructions into this line (live salt-road T4 echoed them as story).
   if (packet.engineResult) {
-    const fightClose = terminalFightOutcome(packet.engineResult);
     // VR1-b: engineResult may include "Check success." / "Check failure." from outcomeFactFromRecord — one outcome fact.
     lines.push(
       `ENGINE RESULT: ${writerEngineResult(packet.engineResult, pcStorySubject(pcPov(packet.pc)))}`,
     );
-    // Own instruction line (not inside the ENGINE RESULT content slot).
-    if (fightClose && fightClose.outcome !== 'escaped') {
-      lines.push(
-        'Fight-close already on the combat log — narrate the moment and aftermath, do not restate it.',
-      );
-    }
   }
   // Brief 51 / h5 — Search commit: bind each found id (or narrate found-nothing), and say how or where.
   {
@@ -2257,8 +2250,8 @@ export function formatWriterFacingEvent(
     if (sf) {
       lines.push(
         sf.nothing || !sf.ids.length
-          ? 'FOUND: nothing — do not bind a kit or person id as a find this beat.'
-          : `FOUND IDS: ${sf.ids.join(', ')} — bind each of these as a find this beat, and say how or where it was found from the ENGINE RESULT.`,
+          ? 'FOUND: nothing.'
+          : `FOUND IDS: ${sf.ids.join(', ')}.`,
       );
     }
   }
@@ -2298,9 +2291,7 @@ export function formatWriterFacingEvent(
   }
   if (packet.xp > 0) lines.push(`XP: ${packet.xp}.`);
   if (packet.loot.length) {
-    lines.push(
-      `Loot: ${packet.loot.join(', ')}. Bind each newly gained item on this page, and say how or where it was found when the ENGINE RESULT or FOUND IDS say.`,
-    );
+    lines.push(`Loot: ${packet.loot.join(', ')}.`);
   }
   if (packet.witnesses.length) lines.push(`Witnesses: ${packet.witnesses.join(', ')}.`);
   // q72: one SCENE block replaces overlapping PEOPLE / INFO SHEETS / HOW THEY ARE NOW / MENTION dumps.
@@ -2325,13 +2316,13 @@ export function formatWriterFacingEvent(
     }
   }
   if (packet.lastCheck && packet.lastCheck.outcome === 'failure') {
-    lines.push(`CHECK FAILED: ${packet.lastCheck.label}. Narrate the failed read, search, or social check. A successful Insight, find, agreement, or acceptance is not on the record.`);
+    lines.push(`CHECK FAILED: ${packet.lastCheck.label}.`);
   }
   if (packet.lifelineFact) {
-    lines.push(`LIFELINE: the fight was lost. ${packet.lifelineFact} Narrate the defeat and the wake. A quiet walk with no fight is not on the record.`);
+    lines.push(`LIFELINE: the fight was lost. ${packet.lifelineFact}`);
   }
   if (packet.consumedItem) {
-    lines.push(`CONSUMED: ${packet.consumedItem}. Name that item as the thing used. A different carried item is not on the record.`);
+    lines.push(`CONSUMED: ${packet.consumedItem}.`);
   }
   if (packet.cardWant) lines.push(`What they want (their own reason; the answer says it in their words): ${packet.cardWant}`);
   if (packet.cardOffer) lines.push(`What they offer (still open; the player has not taken it): ${packet.cardOffer}`);
@@ -2348,7 +2339,7 @@ export function formatWriterFacingEvent(
   }
   if (packet.mood) lines.push(`Mood: ${packet.mood}.`);
   if (packet.timeOfDay && packet.timeOfDay !== 'unknown') {
-    lines.push(`TIME: it is ${packet.timeOfDay}. Do not write dawn as fading day, night as low sun, or morning as late day.`);
+    lines.push(`TIME: it is ${packet.timeOfDay}.`);
   }
   if (opts?.stricter) {
     lines.push('STRICT: Use only the nouns listed. Outcome is immutable.');
@@ -2357,13 +2348,11 @@ export function formatWriterFacingEvent(
   // MENTION list derives from SCENE (packet.allowlist already rebuilt from it when sceneBlock is set).
   lines.push(`YOU MAY ONLY MENTION: ${packet.allowlist.length ? packet.allowlist.join(', ') : 'none'}.`);
   lines.push(`ALLOWED CAST: ${packet.allowlist.filter((name) => /^[A-Z]/.test(name)).slice(0, 12).join(', ') || 'none'}. Use these names.`);
-  if (packet.playerCrafted) lines.push('WORK RECORD: the player made an item. Praise of that work may stand.');
-  else lines.push('WORK RECORD: the player did not forge an item. Found loot is not player-made work.');
+  if (packet.playerCrafted) lines.push('WORK RECORD: the player made an item.');
+  else lines.push('WORK RECORD: the player did not forge an item.');
   if (/^read\b/i.test(packet.playerAction ?? '')) {
     const readOk = packet.lastCheck?.outcome === 'success';
-    lines.push(readOk
-      ? 'READ: the check succeeded. Narrate one concrete observation. A neutral read is not a threat.'
-      : 'READ: the check did not succeed. Do not invent a tell or treat the person as a threat.');
+    lines.push(readOk ? 'READ: the check succeeded.' : 'READ: the check did not succeed.');
     if (packet.readObservation) lines.push(`READ OBSERVATION: ${packet.readObservation}`);
   }
   lines.push('');
@@ -2428,8 +2417,7 @@ export function formatWriterFacingEvent(
     ? `{"fn":"action","text":"<sentence: ${didWhat} — the first thing that changed>"},${answerLine},${hookLine}`
     : `{"fn":"place","text":"<sentence: ${whereWas}${placeTok ? `, using @${placeTok}` : ''}>"},{"fn":"action","text":"<sentence: ${didWhat}>"},${answerLine},${hookLine}`;
   if (talkedTo && personRef) {
-    lines.push(`SPEAKER TOKEN: @${personRef.tok} is ${personRef.display}. The primary speech line speaker_tok must be ${personRef.tok}. A bystander token is not the addressed reply.`);
-    lines.push(`${personRef.display} is present and able to speak. The speech line is their quoted answer. Do not write that they kept his mouth shut, said nothing, or did not answer.`);
+    lines.push(`SPEAKER TOKEN: @${personRef.tok} is ${personRef.display}.`);
   }
   if (packet.firstFightChoices?.length) {
     lines.push(`FIRST FIGHT: ${packet.firstFightChoices.join(' / ')}. These are the only choices this beat.`);
@@ -2441,18 +2429,9 @@ export function formatWriterFacingEvent(
   if (personRef) {
     lines.push(`The action line's subject is ${who}, never @${personRef.tok}.`);
   }
-  if (movingNow) lines.push('This turn is active travel. Narrate walking or moving. Do not open as if the player stood still.');
-  if (packet.engineMode === 'dnd') lines.push(`The whole beat is at most ${TABLETOP_BEAT_WORDS} words.`);
-  if (placeGiven) {
-    lines.push('HERE is already on the page. Open on what changed this turn. Do not narrate an arrival the beat did not grant.');
-  }
-  if (askedBefore) {
-    lines.push('The player has asked this before. The answer is a new quoted line said now, in new words — not "they told" or "they said" about an earlier answer.');
-  }
+  if (askedBefore) lines.push('ASKED BEFORE: yes.');
   lines.push('Shape (replace every <...> with your own words):');
   lines.push(`{"refs":[${refsShape}],"lines":[${bodyLines}]}`);
-  lines.push('refs.use: speaker|actor|addressed|corpse|prop_used|worn|place. lines.fn: place|action|speech|react|hook.');
-  lines.push('Name entities as @tN tokens from the REF ENUM; use no other names. refs.tok is the REF ENUM token itself (t5 means the t5 row); code looks up the id.');
   if (thirdPerson) lines.push(`The player character is ${who}: write that name plainly (no token) and ${pov.he}/${pov.him}/${pov.his} for them.`);
   lines.push(formatRefEnumForWriter(packet.refEnum ?? []));
   if (opts?.stricter) {
@@ -2475,14 +2454,6 @@ export function formatWriterFacingEvent(
   const opening = !act || act === '(opening)';
   lines.push(opening ? 'PLAYER: (opening)' : 'PLAYER: (already shown in UI — do not restate)');
   if (!opening) {
-    lines.push(
-      `ACTION: write the consequence and world/NPC response for this beat — do not restate the player's act. Do not retell an arrival already written, and do not answer a different action.`,
-    );
-    if (packet.combatLive && WRITER_ATTACK.test(act)) {
-      lines.push('The attack is on the page: show the blow landing, glancing or missing, and the foe answering it.');
-    }
-    lines.push('Plain speech: short concrete sentences a reader could say aloud. No abstract summary, no fragments.');
-    lines.push('Never write "the player" or "the game window" in the story. Name the player character, and keep the page inside the world.');
     if (packet.groundingConstraint) lines.push(packet.groundingConstraint);
     if (packet.crowdConstraint) lines.push(packet.crowdConstraint);
     if (packet.mechanicalConstraint) lines.push(packet.mechanicalConstraint);

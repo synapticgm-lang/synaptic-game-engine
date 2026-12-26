@@ -190,11 +190,20 @@ describe('3 — Talk to a present NPC gets quoted speech, never a spliced silenc
     }
   });
 
-  it('the talk packet requires quoted speech and forbids silent refusal', () => {
+  it('the talk packet names the addressee, and silent refusal still fails the draft', () => {
     const state = talkState('rpg', 'Lisle Moss');
     const facing = formatWriterFacingEvent(buildCompletedEventPacket(state, 'Talk to Lisle Moss'));
-    expect(facing).toMatch(/quoted/i);
-    expect(facing).toMatch(/kept his mouth shut|said nothing|did not answer/i);
+    expect(facing).toMatch(/TURN RECORD/);
+    expect(facing).toMatch(/Lisle Moss/);
+    expect(facing).not.toMatch(/kept his mouth shut|said nothing/i);
+    const silent = writerDraftProblems('Lisle Moss kept his mouth shut. The hall stayed quiet.', {
+      state,
+      playerInput: 'Talk to Lisle Moss',
+      intent: parsePlayerIntent('Talk to Lisle Moss', state),
+      engineFact: 'Lisle Moss is here.',
+      previousGm: '',
+    });
+    expect(silent.join(' ')).toMatch(/answer|speech|quote|silent|mouth shut/i);
   });
 });
 

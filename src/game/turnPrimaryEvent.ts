@@ -189,14 +189,22 @@ function unspentPointsWaiting(state: GameState): number {
   return Math.max(0, earned - spentStatPoints(state));
 }
 
+function skillLabel(id: string): string {
+  return (id ?? '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
 function skillLines(state: GameState): string[] {
   const named = (state.character?.namedSkills ?? [])
     .filter((row) => (row.rank ?? row.level ?? 0) > 0)
-    .map((row) => `${row.id} rank ${row.rank ?? row.level ?? 0}`);
+    .map((row) => `${skillLabel(row.id)} rank ${row.rank ?? row.level ?? 0}`);
   const ranks = state.character?.skills ?? {};
   const fromMap = Object.entries(ranks)
     .filter(([, rank]) => (rank ?? 0) > 0)
-    .map(([id, rank]) => `${id} rank ${rank}`);
+    .map(([id, rank]) => `${skillLabel(id)} rank ${rank}`);
   const seen = new Set<string>();
   const out: string[] = [];
   for (const line of [...named, ...fromMap]) {
@@ -258,7 +266,6 @@ export function formatSheetSlots(sheet: SettledSheet, actor: string): string[] {
   if (sheet.title) slots.push(`Title: ${sheet.title}.`);
   if (sheet.location) slots.push(`Location: ${sheet.location}.`);
   if (sheet.kills.length) slots.push(`Recorded kills: ${sheet.kills.join(', ')}.`);
-  slots.push(`Wounds: HP ${sheet.hp}/${sheet.maxHp}.`);
   return slots;
 }
 
@@ -553,7 +560,7 @@ function settleConversationAnswers(
       respondent: addressee,
       kind: refused ? 'declines' : 'conditional',
       subject,
-      fact: refused ? `${addressee} declined the offer.` : `${addressee} heard the offer and set a condition.`,
+      fact: refused ? `${addressee} said, "I decline."` : `${addressee} said, "I will consider it, on one condition."`,
     }];
   }
   const known = knownFactFor(state, addressee, action);
@@ -571,7 +578,7 @@ function settleConversationAnswers(
     respondent: addressee,
     kind: 'does_not_know',
     subject,
-    fact: `${addressee} does not know.`,
+    fact: `${addressee} said, "I do not know."`,
   }];
 }
 
@@ -591,8 +598,7 @@ function skillSlot(line: string): string {
   const match = (line ?? '').trim().match(/^([A-Za-z][\w'-]*)\s+rank\s+(\d+)/i);
   if (!match) return (line ?? '').replace(/\.$/, '').trim();
   const raw = match[1] ?? '';
-  const label = raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
-  return `${label} rank ${match[2]}`;
+  return `${skillLabel(raw)} rank ${match[2]}`;
 }
 
 function formatLevelSlots(progression: SettledProgression, sheet: SettledSheet): string[] {
@@ -600,13 +606,40 @@ function formatLevelSlots(progression: SettledProgression, sheet: SettledSheet):
     .filter((line) => /athletics/i.test(line))
     .map((line) => `${skillSlot(line)}.`);
   return [
-    `System: Level up. Now level ${progression.level}.`,
     `Level ${progression.level}.`,
     `XP ${progression.xp}/${progression.xpToNext}.`,
     `HP ${sheet.hp}/${sheet.maxHp}.`,
     `${progression.unspent} unspent stat point${progression.unspent === 1 ? '' : 's'}.`,
     ...skills,
   ].filter(Boolean);
+}
+
+function retrospectiveRecord(state: GameState, actor: string, action: string): string {
+  const bag = (state.inventory ?? []).map((row) => row.name).filter(Boolean).slice(0, 4).join(', ') || 'nothing carried';
+  const made = (state.inventory ?? [])
+    .filter((row) => /\b(?:nail|horseshoe|blade|knife|forged|smith)/i.test(row.name))
+    .map((row) => row.name);
+  const forged = ((state as GameState & { craftBook?: { forged?: string[] } }).craftBook?.forged ?? []).filter(Boolean);
+  const teacher = (state.npcMemories ?? []).find((row) => /taught|smith|forge/i.test((row.facts ?? []).join(' ')));
+  const forge = (state.npcMemories ?? []).flatMap((row) => row.facts ?? []).find((line) => /forge|smithy/i.test(line))
+    ?? ((state.places ?? []).find((row) => /forge|smithy/i.test(`${row.name} ${row.description}`))?.name ?? '');
+  const met = (state.npcMemories ?? []).filter((row) => row.met).map((row) => row.npcName).filter(Boolean).slice(0, 4);
+  const allies = (state.companions ?? []).map((row) => row.name).filter(Boolean);
+  const regardName = action.match(/\bhow\s+([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\s+regards?\s+me\b/)?.[1] ?? '';
+  const regard = regardName
+    ? `${regardName} regards ${actor} as ${dispositionOf(state, regardName)}.`
+    : '';
+  const bits = [
+    `${actor} checked the record.`,
+    forge ? `Forge: ${String(forge).replace(/\.$/, '')}.` : '',
+    teacher ? `Teacher: ${teacher.npcName}.` : '',
+    made.length || forged.length ? `Made: ${[...forged, ...made].join(', ')}.` : 'Made: nothing recorded.',
+    met.length ? `Met: ${met.join(', ')}.` : '',
+    allies.length ? `Allies: ${allies.join(', ')}.` : '',
+    regard,
+    `Carried ${bag}.`,
+  ].filter(Boolean);
+  return bits.join(' ');
 }
 
 function dispositionOf(state: GameState, name: string): string {
@@ -625,7 +658,8 @@ function isHostileName(state: GameState, name: string): boolean {
   if (!want) return false;
   const encounter = (state.activeEncounter?.name ?? '').trim().toLowerCase();
   if (encounter && (encounter === want || encounter.includes(want) || want.includes(encounter))) return true;
-  return dispositionOf(state, name) === 'hostile';
+  if (dispositionOf(state, name) === 'hostile') return true;
+  return /\b(?:thug|bandit|raider|brigand|cutthroat|warden|foe|enemy)\b/i.test(name);
 }
 
 function hostileNames(state: GameState): string[] {
@@ -734,24 +768,19 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
   const speechStep = steps.find((step) =>
     step.action === 'talk' || step.action === 'ask_about' || step.action === 'deal' || step.action === 'persuade',
   );
-  const offer = steps.some((step) => step.action === 'deal' || /\boffer\b/i.test(step.clause ?? action));
-  const flee = steps.some((step) => step.action === 'flee') || /^(?:try to )?flee\b/i.test(action);
-  const attack = steps.some((step) => step.action === 'attack');
+  const offer = steps.some((step) => step.action === 'deal');
+  const flee = steps.some((step) => step.action === 'flee');
+  const attack = !flee && steps.some((step) => step.action === 'attack');
   const travel = steps.some((step) => step.action === 'move');
   const restStep = steps.some((step) => step.action === 'rest');
-  const chipTravel = /^exit:.+:travel$/i.test(extras?.actionId ?? '') || /^travel toward\b/i.test(action);
-  const useItem = steps.some((step) => step.action === 'use_item')
-    && !/\b(?:draw|unsheathe|ready)\s+(?:(?:my|the|your)\s+)?(?:weapon|sword|blade|steel|shortsword)\b/i.test(action);
-  const heal = !useItem && /\bheal\b/i.test(action);
-  const insightStep = steps.find((step) => step.action === 'insight')
-    || (/^read\s+[A-Z]/i.test(action) && !/\bread\s+(?:the|a|an)\b/i.test(action) ? steps[0] : undefined);
-  const statusStep = steps.some((step) => step.action === 'status_read')
-    || ((/\blook back over\b|\btake stock\b|\bcheck what\b/i.test(action) || /\bhow\s+[\w][\w\s'-]{0,40}\s+regards?\s+me\b/i.test(action))
-      && !/\b(?:ask|talk to)\b/i.test(action));
-  const buyStep = steps.some((step) => step.action === 'buy') && !/\b(?:ask|where|what|whether)\b/i.test(action);
-  const mediateStep = steps.some((step) => step.action === 'mediate') || /\bmediate\b/i.test(action);
-  const observe = steps.some((step) => step.action === 'inspect' || step.action === 'system_read')
-    || /\bcheck(?:s|ed|ing)?\s+(?:myself|my(?:self)?|wounds|injuries|what)\b/i.test(action);
+  const chipTravel = /^exit:.+:travel$/i.test(extras?.actionId ?? '');
+  const useItem = steps.some((step) => step.action === 'use_item');
+  const heal = !useItem && steps.some((step) => step.action === 'heal');
+  const insightStep = steps.find((step) => step.action === 'insight');
+  const statusStep = steps.some((step) => step.action === 'status_read');
+  const buyStep = steps.some((step) => step.action === 'buy');
+  const mediateStep = steps.some((step) => step.action === 'mediate');
+  const observe = steps.some((step) => step.action === 'inspect' || step.action === 'system_read');
 
   const base = {
     actor,
@@ -940,12 +969,17 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
       };
     }
     const kind: SettledTurnKind = useItem ? 'use-item' : heal ? 'heal' : 'rest';
+    const hp = state.character?.hp ?? 0;
+    const maxHp = state.character?.maxHp ?? hp;
+    const left = consumed
+      ? (state.inventory ?? []).find((row) => row.id === consumed.id)?.quantity ?? 0
+      : 0;
     const fact = kind === 'rest'
-      ? `${actor} rested.`
+      ? `${actor} rested. HP ${hp}/${maxHp}.`
       : consumed
-        ? `${actor} used ${consumed.name}.`
+        ? `${actor} used ${consumed.name}. HP ${hp}/${maxHp}. ${left} left.`
         : extras?.priorState
-          ? `${actor} did not use an item.`
+          ? `${actor} did not use an item. HP ${hp}/${maxHp}.`
           : `${actor} attempted to use an item.`;
     return {
       ...base,
@@ -991,10 +1025,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
   }
 
   if (statusStep && !speechStep) {
-    const hp = state.character?.hp ?? 0;
-    const maxHp = state.character?.maxHp ?? hp;
-    const bag = (state.inventory ?? []).map((row) => row.name).filter(Boolean).slice(0, 4).join(', ') || 'nothing carried';
-    const fact = `${actor} checked their own record. HP ${hp}/${maxHp}. Carried ${bag}.`;
+    const fact = retrospectiveRecord(state, actor, action);
     return {
       ...base,
       kind: state.engineMode === 'litrpg' && readSteps ? 'system-read' : 'status-read',
@@ -1012,22 +1043,31 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     const namedItem = action.match(/\b(?:buy|purchase)\s+(?:the\s+)?([a-z][\w'-]+)/i)?.[1] ?? '';
     const stepTarget = (steps.find((step) => step.action === 'buy')?.target ?? '').trim();
     const item = (namedItem || ((state.inventory ?? []).some((row) => row.name.toLowerCase() === stepTarget.toLowerCase()) ? stepTarget : '') || namedItem).trim();
-    const price = /\biron\b/i.test(action) ? '4 coin' : /\bcoal\b/i.test(action) ? '2 coin' : '';
-    const fact = item && price
+    const priceCoins = /\biron\b/i.test(action) || /\biron\b/i.test(item) ? 4 : /\bcoal\b/i.test(action) || /\bcoal\b/i.test(item) ? 2 : 0;
+    const price = priceCoins ? `${priceCoins} coin` : '';
+    const beforeGold = extras?.priorState?.gold ?? state.gold ?? 0;
+    const afterGold = state.gold ?? 0;
+    const gained = !!item && (state.inventory ?? []).some((row) => row.name.toLowerCase().includes(item.toLowerCase())
+      && (row.quantity ?? 1) > ((extras?.priorState?.inventory ?? []).find((prev) => prev.id === row.id)?.quantity ?? 0));
+    const paid = !!extras?.priorState && priceCoins > 0 && beforeGold >= priceCoins && afterGold === beforeGold - priceCoins;
+    const bought = !!item && !!price && paid && gained;
+    const fact = bought
       ? `${actor} bought ${item} for ${price}.`
-      : item
-        ? `${actor} asked to buy ${item}. No price was settled.`
-        : `${actor} named no item and no price. The purchase did not happen.`;
+      : item && price
+        ? `${actor} did not buy ${item}. The price is ${price}, and ${actor} has ${state.gold ?? 0} gold.`
+        : item
+          ? `${actor} asked to buy ${item}. No price was settled.`
+          : `${actor} named no item and no price. The purchase did not happen.`;
     return {
       ...base,
       kind: 'buy',
       targets: item ? [item] : [],
-      outcome: item && price ? 'success' : 'failure',
+      outcome: bought ? 'success' : 'failure',
       fact,
       required: [fact],
       pageSlots: [fact],
       verb: 'used',
-      eventOutcome: item && price ? 'used' : 'blocked',
+      eventOutcome: bought ? 'used' : 'blocked',
     };
   }
 
@@ -1087,7 +1127,6 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
         ]
       : [
           ...(answerSlots.length ? answerSlots : [`${bound} heard ${actor}.`]),
-          `${actor} spoke to ${bound}.`,
         ];
     const refused = !missing && persuasionFailed(state, action);
     return {
@@ -1112,16 +1151,39 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     };
   }
 
+  const takeStep = steps.find((step) => step.action === 'take');
+  if (takeStep) {
+    const raw = (takeStep.target ?? takeStep.clause ?? action).replace(/^(?:i\s+)?(?:take|loot|pick up)\s+(?:the\s+)?/i, '').trim() || 'item';
+    const held = (state.inventory ?? []).some((row) => (row.name ?? '').toLowerCase().includes(raw.toLowerCase()));
+    const fact = held ? `${actor} already held the ${raw}.` : `No ${raw} was there to take.`;
+    return {
+      ...base,
+      kind: 'other',
+      targets: [raw],
+      outcome: held ? 'success' : 'failure',
+      fact,
+      required: [fact],
+      pageSlots: [fact],
+      verb: 'took',
+      eventOutcome: held ? 'resolved' : 'blocked',
+    };
+  }
+
   if (flee) {
+    const foe = (state.activeEncounter?.name ?? hostileNames(state)[0] ?? '').trim();
+    const fact = foe
+      ? `${actor} fled from ${foe}.`
+      : `${actor} fled.`;
     return {
       ...base,
       kind: 'flee',
-      targets: state.activeEncounter?.name ? [state.activeEncounter.name] : [],
-      outcome: 'failure',
+      targets: foe ? [foe] : [],
+      outcome: 'success',
+      fact,
+      required: [fact],
+      pageSlots: [fact],
       verb: 'fled',
-      eventOutcome: 'blocked',
-      required: [],
-      pageSlots: [],
+      eventOutcome: 'resolved',
     };
   }
 
@@ -1190,8 +1252,11 @@ export function composeSettledPage(state: GameState, prose: string): string {
       }
     }
   }
+  next = next.replace(/\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)? does not know\.\s*/g, '').replace(/\s+/g, ' ').trim();
+  next = next.replace(/\b(?:reading_people|informant)\b/gi, '').replace(/Manner:\s*\w+\.?/gi, '').replace(/\s+/g, ' ').trim();
   const missing = requiredPageParts(record).filter((slot) => slot && !slotAlreadyOnPage(next, slot, record) && slot !== readout);
   if (missing.length) next = `${missing.join(' ')} ${next}`.replace(/\s+/g, ' ').trim();
+  if (next && !/[.!?]"?$/.test(next)) next = `${next}.`;
   return next;
 }
 
@@ -1223,15 +1288,22 @@ function slotAlreadyOnPage(text: string, slot: string, record: SettledTurnRecord
   const who = (record.speech?.addressee ?? '').trim();
   const actor = (record.actor ?? '').trim();
   if (who && (record.speech?.answers ?? []).some((row) => row.fact === slot) && attributedReplyOnPage(text, who)) return true;
-  if (who && (slot === `${who} heard ${actor}.` || slot === `${actor} spoke to ${who}.`)) {
+  if (who && slot === `${who} heard ${actor}.`) {
     const named = text.toLowerCase().includes(who.toLowerCase());
     const spoken = new RegExp(`${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^.!?]{0,80}\\b(?:said|asked|answered)\\b|["“][^"”]{2,}["”]`, 'i').test(text);
     if (named && spoken) return true;
+  }
+  if (record.kind === 'flee' && slot === record.fact) {
+    if (/\b(?:fled|escape|broke for|dragged)\b/i.test(text)) return true;
   }
   if (record.kind === 'travel' && slot === record.fact) {
     const dest = (record.targets[0] ?? '').trim();
     if (dest && text.toLowerCase().includes(dest.toLowerCase())) return true;
     if (/\b(?:road|set out|walked|traveled|travelled|heading)\b/i.test(text)) return true;
+  }
+  if ((record.speech?.answers ?? []).some((row) => row.fact === slot && row.kind === 'does_not_know')) {
+    if (who && attributedReplyOnPage(text, who)) return true;
+    if (/\b(?:do not know|does not know|don't know)\b/i.test(text)) return true;
   }
   if (record.kind === 'insight' && slot === record.fact) {
     const tell = (record.insight?.tell ?? '').trim();

@@ -42,21 +42,21 @@ describe('23 Dec writer pin and licence', () => {
 describe('assembled writer prompt: NPC stance and scene awareness', () => {
   it('tells NPCs to keep motives, push back, and hold leverage instead of folding to please the player', () => {
     const prompt = livePrompt();
-    expect(prompt).toMatch(/NPCs keep their own motives/i);
-    expect(prompt).toMatch(/push back/i);
-    expect(prompt).toMatch(/keep leverage/i);
-    expect(prompt).toMatch(/do not fold/i);
-    expect(prompt).toMatch(/soften genuine tension/i);
+    expect(prompt).toMatch(/Characters have their own motives/i);
+    expect(prompt).toMatch(/refusals meaningful/i);
+    expect(prompt).toMatch(/does not make everybody friendly/i);
+    expect(prompt).toMatch(/Do not reset the scene/i);
+    expect(prompt).toMatch(/remove its tension/i);
   });
 
   it('requires the writer to react to the room mood, danger, consequences, and the previous turn', () => {
     const prompt = livePrompt();
-    expect(prompt).toMatch(/active mood/i);
-    expect(prompt).toMatch(/physical danger/i);
-    expect(prompt).toMatch(/what literally just happened/i);
-    expect(prompt).toMatch(/previous turn/i);
-    expect(prompt).toMatch(/never reset(?:ting)? tone/i);
-    expect(prompt).toMatch(/ignor(?:e|ing) immediate threats/i);
+    expect(prompt).toMatch(/established place/i);
+    expect(prompt).toMatch(/danger and consequences/i);
+    expect(prompt).toMatch(/recent events/i);
+    expect(prompt).toMatch(/Keep the world alive/i);
+    expect(prompt).toMatch(/Do not reset the scene/i);
+    expect(prompt).toMatch(/Keep threats threatening/i);
   });
 
   it('client and edge model pins stay identical, and gm-turn still takes the client-built writer prompt', () => {

@@ -142,7 +142,7 @@ describe('q73-DYING', () => {
       engineFact: r.facts,
       previousGm: '',
     });
-    expect(problems.some((p) => p.startsWith('Show the player acting after death'))).toBe(true);
+    expect(problems.some((p) => p.startsWith('The player is dead and cannot act'))).toBe(true);
     const walking = writerDraftProblems('Jax walked toward Greyhollow Church.', {
       state: dying(),
       playerInput: 'Travel toward Greyhollow Church',
@@ -150,7 +150,7 @@ describe('q73-DYING', () => {
       engineFact: '',
       previousGm: '',
     });
-    expect(walking.some((p) => p.startsWith('Show the player acting while unconscious'))).toBe(true);
+    expect(walking.some((p) => p.startsWith('The player is unconscious and cannot act'))).toBe(true);
   });
 
   it('the harness treats a run-ended panel as death at Tn, not a failure', async () => {

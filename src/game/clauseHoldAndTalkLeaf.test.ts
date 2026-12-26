@@ -437,7 +437,7 @@ describe('client and edge writer leaf', () => {
       expect(client).not.toContain(SECRET);
     }
     expect(talk.packet.outcome === 'spoke' || talk.packet.verb === 'spoke').toBe(true);
-    expect(buildContextPrompt(talk.state, talk.packet.playerAction)).toContain('PLAYER SAID:');
+    expect(buildContextPrompt(talk.state, talk.packet.playerAction)).toContain('PLAYER ATTEMPT:');
     expect(buildContextPrompt(talk.state, talk.packet.playerAction)).toContain('ADDRESSEE:');
     expect(buildContextPrompt(look.state, look.packet.playerAction)).not.toMatch(/^TALK:/);
     expect(buildContextPrompt(travel.state, travel.packet.playerAction)).not.toMatch(/^TALK:/);

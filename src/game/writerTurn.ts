@@ -247,6 +247,67 @@ function unresolvedProblem(why: string, playerInput: string, engineFact: string)
   // T10ECHO — never hand the typed act back into a rewrite prompt.
   return `Resolve the player's action (already shown in UI; write the consequence) (${why}).`;
 }
+export type WriterDraftIssueCode =
+  | 'empty'
+  | 'truth'
+  | 'roster'
+  | 'missing-slot'
+  | 'protocol'
+  | 'safety'
+  | 'grammar';
+
+export type WriterDraftIssue = { code: WriterDraftIssueCode; slot: string; detail: string; mandatory: boolean };
+
+/** One structured validator. Mandatory issues reject the page; grammar issues are repaired. */
+export function validateWriterDraft(prose: string, check: DraftCheck): WriterDraftIssue[] {
+  const mapped = writerDraftProblems(prose, check).map((detail) => {
+    const grammar = /^(?:Malformed fragment|Missing space|Lowercase|Capital)/i.test(detail) || /full stop|punctuation|missing space/i.test(detail);
+    const code: WriterDraftIssueCode = grammar
+      ? 'grammar'
+      : /protocol|token|JSON|schema/i.test(detail)
+        ? 'protocol'
+        : /absent|speaker|roster|dead/i.test(detail)
+          ? 'roster'
+          : /slot|answer|obligation/i.test(detail)
+            ? 'missing-slot'
+            : /safety|rail|minor/i.test(detail)
+              ? 'safety'
+              : detail.startsWith('No usable')
+                ? 'empty'
+                : 'truth';
+    const thin = /^Too thin:/i.test(detail);
+    return { code: thin ? 'missing-slot' : code, slot: 'page', detail, mandatory: !grammar };
+  });
+  const text = (prose ?? '').replace(/\s+/g, ' ').trim();
+  if (text && storySentences(text) < 2 && !mapped.some((issue) => /^Too thin:/i.test(issue.detail))) {
+    mapped.push({ code: 'missing-slot', slot: 'page', detail: 'Too thin: the page needs more than one sentence.', mandatory: true });
+  }
+  return mapped;
+}
+
+const SPEECH_ACT = '(?:said|says|told|tells|asked|asks|answered|answers|replied|replies|spoke|speaks|whispered|muttered|called|calls)';
+const NOT_A_SPEAKER = /^(?:The|A|An|This|That|These|Those|Then|There|Here|Someone|Everybody|Everyone|Nobody|No one)$/i;
+
+/** A speaking name that is not the player and not on the living roster. */
+function unseatedSpeakerName(state: GameState, prose: string): string {
+  const allowed = [
+    state.character?.name ?? '',
+    state.activeEncounter?.name ?? '',
+    state.sceneFacts?.lastKill?.name ?? '',
+    ...peopleHere(state),
+    ...(state.sceneFacts?.present ?? []),
+  ].filter((name) => name.trim().length >= 2);
+  const seated = (name: string) => allowed.some((who) => mentionsName(who, name) || mentionsName(name, who) || who.toLowerCase() === name.toLowerCase());
+  const re = new RegExp(`\\b([A-Z][\\w'’-]+(?:\\s+[A-Z][\\w'’-]+){0,2})\\s+${SPEECH_ACT}\\b`, 'g');
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(prose ?? ''))) {
+    const name = (match[1] ?? '').trim();
+    if (!name || NOT_A_SPEAKER.test(name) || seated(name)) continue;
+    return name;
+  }
+  return '';
+}
+
 /** Cheap code checks on a rendered draft (logged with the turn). */
 export function writerDraftProblems(prose: string, check: DraftCheck): string[] {
   const text = stripChoiceList(stripActionTags(prose ?? '')).trim();
@@ -305,7 +366,7 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
         || stemHit(lead, 'glare')
         || /\b(?:worked|managed|succeeded|got up)\b/i.test(lead);
       if (moving || speaking || rescued || micro) {
-        out.push(deadNow ? 'Show the player acting after death.' : 'Show the player acting while unconscious.');
+        out.push(deadNow ? 'The player is dead and cannot act.' : 'The player is unconscious and cannot act.');
         break;
       }
     }
@@ -334,10 +395,9 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   const raining = weather === 'rain' || weather === 'storm';
   const narrated = text.replace(/["“][^"”]*["”]/g, ' ');
   if ((!weather || weather === 'unknown' || !raining || indoor) && /\brain(?:ing|ed)?\b|\bdrizzle\b|\bdownpour\b/i.test(narrated)) {
-    out.push('Weather lock: rain is not on the record. Narrate the locked weather, and never rain indoors.');
-  }
-  if (indoor && /\brain(?:ing|ed)?\b|\bdrizzle\b|\bdownpour\b/i.test(narrated)) {
-    out.push('Weather lock: rain is not on the record indoors.');
+    out.push(indoor
+      ? 'Weather lock: rain is not on the record indoors.'
+      : 'Weather lock: rain is not on the record. Narrate the locked weather, and never rain indoors.');
   }
   const quotedNow = /["“][^"”]{2,}["”]/.test(text);
   if (quotedNow && SILENCE_BESIDE_QUOTE.test(narrated)) {
@@ -346,7 +406,7 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   if (isTalkTurn(check.playerInput, check.intent) && here.length) {
     if (!quotedNow) out.push('Someone must answer the player in quoted speech.');
     if (storySentences(text) < 2) out.push('Too thin: the page needs more than one sentence.');
-    const addressed = addressedTalkName(check.playerInput, here);
+    const addressed = addressedTalkName(check.playerInput, here, check.engineFact);
     if (addressed && quotedNow && !addressedSpeakerQuoted(text, addressed)) {
       out.push(`Someone must answer the player in quoted speech. ${addressed} is the addressed speaker.`);
     }
@@ -438,6 +498,10 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   const invented = inventedPersonName(check.state, text);
   if (invented) {
     out.push(`Cast lock: ${invented} is not in the scene or world cast.`);
+  }
+  const unseated = unseatedSpeakerName(check.state, text);
+  if (unseated) {
+    out.push(`Absent speaker: ${unseated} speaks but is not here. Only PRESENT speak.`);
   }
   if (proseReversesTravel(check.state, text)) {
     out.push(`Travel lock: they arrived at ${check.state.currentLocation}. Do not write that they left it.`);
@@ -780,7 +844,7 @@ export function ensureCrowdOrRoleTalkAnswered(
   return text;
 }
 
-/** Fight omit rewrite, then repairs, then RC-N3 blocking rewrite / engine-fact fallback. */
+/** One structured retry, then the engine-owned page. No salvage rewrites after accept. */
 export async function runWriterTurnWithFightRetry(opts: {
   firstRaw: string;
   packet: CompletedEventPacket;
@@ -788,258 +852,63 @@ export async function runWriterTurnWithFightRetry(opts: {
   rewrite: (problem: string) => Promise<string>;
   repair?: (request: GmRepairPayload) => Promise<string>;
 }): Promise<WriterTurnRetryResult> {
-  const turn = await runWriterTurnFightOnly(opts);
-  if (turn.outcome !== 'accepted' || turn.path === 'last-resort') {
-    const reprintRaw = isAlreadyShownStoryReprint(opts.firstRaw, opts.check.state, opts.packet)
-      || isAlreadyShownStoryReprint(salvageUsableWriterDraft(opts.firstRaw, opts.packet), opts.check.state, opts.packet);
-    const recovered = recoverWeatherLockPage(opts.firstRaw, opts.check.state)
-      || recoverUsableWriterPage(turn.prose || (reprintRaw ? '' : salvageUsableWriterDraft(opts.firstRaw, opts.packet)), opts.check)
-      || (reprintRaw ? travelArrivalPage(opts.check.state) : '');
-    if (recovered && !looksLikeProtocolResidue(recovered)) {
+  const check = checkWithSearchFound(opts.check);
+  const repairOpts = { packet: opts.packet, check, repair: opts.repair };
+  const settleDraft = async (turn: WriterTurnRetryResult): Promise<WriterTurnRetryResult> => {
+    if (!turn.prose?.trim()) return turn;
+    const repaired = await repairMissingAnswer(await repairRejectedSentences(turn, repairOpts), repairOpts);
+    const prose = finalizeWriterPage(check.state, repaired.prose, check.playerInput);
+    return { ...repaired, prose, remaining: writerDraftProblems(prose, check) };
+  };
+  const firstTurn = await runWriterTurnFightOnly({ ...opts, check });
+  let accepted = await settleDraft(firstTurn);
+  const fightAlreadyRetried = accepted.fightRetry === 'retried' || accepted.fightRetry === 'added';
+  let prose = (accepted.prose ?? '').replace(/\s+/g, ' ').trim();
+  let issues = validateWriterDraft(prose, check);
+  let mandatory = issues.filter((issue) => issue.mandatory);
+  let draftRetry: WriterTurnRetryResult['draftRetry'];
+  let fightDraft = accepted.fightDraft;
+
+  if (prose && !mandatory.length) {
+    return { ...accepted, prose, outcome: 'accepted', remaining: writerDraftProblems(prose, check) };
+  }
+
+  if (!fightAlreadyRetried) {
+    const problem = mandatory.map((issue) => issue.detail).join('\n') || 'No usable story came back.';
+    let raw = '';
+    try { raw = await opts.rewrite(problem); } catch { /* rewrite miss */ }
+    fightDraft = raw.trim() ? raw.trim().slice(0, 1200) : fightDraft;
+    accepted = await settleDraft(runWriterTurn({ ...opts, check, firstRaw: raw }));
+    prose = (accepted.prose ?? '').replace(/\s+/g, ' ').trim();
+    issues = validateWriterDraft(prose, check);
+    mandatory = issues.filter((issue) => issue.mandatory);
+    draftRetry = 'retried';
+    if (prose && (!mandatory.length || mandatory.every((issue) => /^Too thin:/i.test(issue.detail)))) {
+      const sealed = finalizeWriterPage(check.state, prose, check.playerInput);
       return {
-        ...turn,
-        prose: recovered,
+        ...accepted,
+        prose: sealed,
         outcome: 'accepted',
-        path: turn.path === 'last-resort' ? '13c' : turn.path,
-        remaining: writerDraftProblems(recovered, opts.check),
-        draftRetry: 'retried',
+        remaining: writerDraftProblems(sealed, check),
+        draftRetry,
+        fightDraft,
+        fightRetry: accepted.fightRetry,
       };
     }
-    const owned = acceptedEngineOwnedPage(opts, turn);
-    if (owned) return owned;
-    return turn;
   }
-  const answered = await repairMissingAnswer(await repairRejectedSentences(turn, opts), opts);
-  let done: WriterTurnRetryResult = answered;
-  // A failed repair may drop the page under a story body. Keep the usable draft rather than the retry page.
-  if (done.prose.replace(/\s+/g, ' ').trim().length < 24 && (turn.prose.replace(/\s+/g, ' ').trim().length >= 24 || opts.firstRaw.replace(/\s+/g, ' ').trim().length >= 24)) {
-    const recovered = recoverUsableWriterPage(turn.prose, opts.check)
-      || keepRepairedPage(opts.check, turn.prose || opts.firstRaw)
-      || keepRepairedPage(opts.check, opts.firstRaw);
-    if (recovered) done = { ...done, prose: recovered, remaining: writerDraftProblems(recovered, opts.check) };
-  }
-  if (storySentences(done.prose) < 2) {
-    done = { ...done, remaining: [...(done.remaining ?? []), 'Too thin: the page needs more than one sentence.'] };
-  }
-  if (opts.check.state.engineMode === 'dnd') {
-    const prose = capBeatWords(done.prose, TABLETOP_BEAT_WORDS, opts.check.state);
-    if (prose !== done.prose) done = { ...done, prose, remaining: writerDraftProblems(prose, opts.check) };
-  }
-  // T10RC8 — repairs can reintroduce unseated speakers; drop before accept / rewrite gate.
-  // OPEN7B — strip act-echo openings after repairs too.
-  // OPEN8 — crowd/role Talk answer seal after repairs.
-  {
-    const seated = dropUnseatedSpeakerLines(opts.check.state, done.prose);
-    const sealed = ensureCrowdOrRoleTalkAnswered(
-      dropInventedPcSpeechOnNonTalk(
-        dropPlayerActEchoOpening(seated, opts.check.playerInput),
-        opts.check.playerInput,
-        opts.check.state.character?.name,
-      ),
-      opts.check.state,
-      opts.check.playerInput,
-    );
-    if (sealed !== done.prose) {
-      done = { ...done, prose: sealed, remaining: writerDraftProblems(sealed, opts.check) };
-    }
-  }
-  // RC-N3 after repairs: hard misses → rewrite then engine-fact page; speech-answer → rewrite then keep.
-  if (done.fightRetry) return done;
-  // T10RC2 — engine already recorded absence → soft answer-family must not discard a usable empty page.
-  // T10RC6 — Absent speaker is always hard (never keep a page that invents Vessa / role labels).
-  const engineFact = (opts.check.engineFact || opts.packet?.engineResult || '').replace(/\s+/g, ' ');
-  const absenceRecorded = /No one present to answer/i.test(engineFact);
-  const isSoftAbsenceFamily = (p: string) =>
-    p.startsWith('Someone must answer')
-    || p.startsWith("Answer the player's question");
-  const hasAbsentSpeaker = (ps: string[]) => ps.some((p) => p.startsWith('Absent speaker:'));
-  const isHardMiss = (p: string) => {
-    if (p.startsWith('Absent speaker:')) return true;
-    if (absenceRecorded && isSoftAbsenceFamily(p)) return false;
-    return p.startsWith('Too thin:') || p.startsWith('State the ENGINE RESULT') || p.startsWith("Resolve the player's action")
-      || p.startsWith('Show the player acting') || p.startsWith('Wrong voice:')
-      || p.startsWith("Player's quoted words in an NPC's mouth:")
-      || p.startsWith('Invented PC speech:')
-      || p.startsWith('Weather lock:')
-      || p.startsWith('Silent refusal')
-      || p.startsWith('Actor lock:')
-      || p.startsWith('Item lock:')
-      || p.startsWith('Malformed fragment:')
-      || p.startsWith('All-caps gibberish:')
-      || p.startsWith('Person lock:')
-      || p.startsWith('Token leak:')
-      || p.startsWith('Name echo:')
-      || p.startsWith('Repeat echo:')
-      || p.startsWith('Meta lock:')
-      || p.startsWith('Inventory lock:')
-      || p.startsWith('Fallen lock:')
-      || p.startsWith('Mechanical lock:')
-      || p.startsWith('Cast lock:')
-      || p.startsWith('Travel lock:')
-      || p.startsWith('Hostile lock:')
-      || p.startsWith('Talk lock:')
-      || p.startsWith('Read lock:')
-      || p.startsWith('Voice lock:')
-      || p.startsWith('Quote lock:')
-      || p.startsWith('Place name echo:')
-      || p.startsWith('Flee lock:')
-      || p.startsWith('Label lock:')
-      || p.startsWith('Memory lock:')
-      || p.startsWith('Social lock:')
-      || p.startsWith('Time lock:')
-      || p.startsWith('Place lock:');
+
+  const owned = engineOwnedWriterPage(check.state, opts.packet);
+  const sealedOwned = finalizeWriterPage(check.state, owned, check.playerInput);
+  return {
+    ...accepted,
+    prose: sealedOwned,
+    outcome: 'accepted',
+    path: 'last-resort',
+    remaining: [],
+    draftRetry: draftRetry ?? 'painted',
+    fightDraft,
+    fightRetry: accepted.fightRetry,
   };
-  const blocking: string[] = [];
-  for (let i = 0; i < done.remaining.length; i++) {
-    const p = done.remaining[i]!;
-    if (p.startsWith('Too thin:') || p.startsWith('State the ENGINE RESULT') || p.startsWith("Resolve the player's action")
-      || p.startsWith('Someone must answer') || p.startsWith("Answer the player's question") || p.startsWith('Show the player acting')
-      || p.startsWith('Absent speaker:') || p.startsWith('Wrong voice:')
-      || p.startsWith("Player's quoted words in an NPC's mouth:")
-      || p.startsWith('Invented PC speech:')
-      || p.startsWith('Weather lock:')
-      || p.startsWith('Silent refusal')
-      || p.startsWith('Actor lock:')
-      || p.startsWith('Item lock:')
-      || p.startsWith('Malformed fragment:')
-      || p.startsWith('All-caps gibberish:')
-      || p.startsWith('Person lock:')
-      || p.startsWith('Token leak:')
-      || p.startsWith('Name echo:')
-      || p.startsWith('Repeat echo:')
-      || p.startsWith('Meta lock:')
-      || p.startsWith('Inventory lock:')
-      || p.startsWith('Fallen lock:')
-      || p.startsWith('Mechanical lock:')
-      || p.startsWith('Cast lock:')
-      || p.startsWith('Travel lock:')
-      || p.startsWith('Hostile lock:')
-      || p.startsWith('Talk lock:')
-      || p.startsWith('Read lock:')
-      || p.startsWith('Voice lock:')
-      || p.startsWith('Quote lock:')
-      || p.startsWith('Place name echo:')
-      || p.startsWith('Flee lock:')
-      || p.startsWith('Label lock:')
-      || p.startsWith('Memory lock:')
-      || p.startsWith('Social lock:')
-      || p.startsWith('Time lock:')
-      || p.startsWith('Place lock:')) blocking.push(p);
-  }
-  if (!blocking.length) return done;
-  // T10RC2 — absence already on the fact: keep a usable empty-room beat for soft answer-family alone.
-  // T10TURNS — answer repair already tried this turn: soft answer-family alone must not burn a
-  // blocking rewrite (top retry cause on T50: "Someone must answer" / "Answer the player's question").
-  if (
-    !hasAbsentSpeaker(blocking)
-    && blocking.every(isSoftAbsenceFamily)
-    && storySentences(done.prose) >= 2
-    && (absenceRecorded || (!!done.answerRepair && !done.answerRepair.bug))
-  ) {
-    return { ...done, fightDraft: undefined };
-  }
-  let raw = '';
-  try { raw = await opts.rewrite(blocking.join('\n')); } catch { /* rewrite miss */ }
-  const second = runWriterTurn({ ...opts, firstRaw: raw });
-  const fightDraft = raw.trim() ? raw.trim().slice(0, 1200) : undefined;
-  let hardLeft = second.outcome !== 'accepted';
-  if (!hardLeft) {
-    for (let i = 0; i < second.remaining.length; i++) {
-      if (isHardMiss(second.remaining[i]!)) { hardLeft = true; break; }
-    }
-  } else {
-    hardLeft = false;
-    for (let i = 0; i < blocking.length; i++) {
-      if (isHardMiss(blocking[i]!)) { hardLeft = true; break; }
-    }
-  }
-  if (second.outcome === 'accepted' && !hardLeft) {
-    return {
-      ...second,
-      problems: [...new Set([...done.problems, ...second.problems])],
-      draftRetry: 'retried',
-      fightDraft,
-      outcomeShown: done.outcomeShown,
-      combatLog: done.combatLog,
-    };
-  }
-  if (!hardLeft) return { ...done, draftRetry: 'retried', fightDraft };
-  // T10RC2 — never replace a usable writer page with a pure Must-narrate / receipt echo.
-  // T10RC6 — a page with Absent speaker never survives this stage.
-  if (
-    !hasAbsentSpeaker(done.remaining)
-    && !hasAbsentSpeaker(second.remaining)
-    && storySentences(done.prose) >= 2
-    && done.prose.replace(/\s+/g, ' ').trim().length >= 80
-  ) {
-    const weathered = done.remaining.some((p) => p.startsWith('Weather lock:'))
-      ? recoverWeatherLockPage(done.prose, opts.check.state)
-      : '';
-    if (weathered) {
-      const sealedWeather = keepRepairedPage(opts.check, weathered);
-      return { ...done, prose: sealedWeather, remaining: writerDraftProblems(sealedWeather, opts.check), draftRetry: 'retried', fightDraft };
-    }
-    if (done.remaining.some((p) => p.startsWith('Weather lock:'))) {
-      const fromRaw = recoverWeatherLockPage(opts.firstRaw, opts.check.state);
-      if (fromRaw) {
-        const sealedRaw = keepRepairedPage(opts.check, fromRaw);
-        return { ...done, prose: sealedRaw, remaining: writerDraftProblems(sealedRaw, opts.check), draftRetry: 'retried', fightDraft };
-      }
-    }
-    if (done.remaining.some((p) => p.startsWith('Silent refusal'))) {
-      const quiet = recoverSilenceBesideQuotePage(done.prose);
-      if (quiet && storySentences(quiet) >= 2) {
-        const sealedQuiet = keepRepairedPage(opts.check, quiet);
-        return { ...done, prose: sealedQuiet, remaining: writerDraftProblems(sealedQuiet, opts.check), draftRetry: 'retried', fightDraft };
-      }
-    }
-    const kept = recoverUsableWriterPage(done.prose, opts.check);
-    if (kept) return { ...done, prose: kept, remaining: writerDraftProblems(kept, opts.check), draftRetry: 'retried', fightDraft };
-    const sealedMiss = sealedHardTruthPage(done.prose, opts.check);
-    if (sealedMiss) return { ...done, prose: sealedMiss, remaining: writerDraftProblems(sealedMiss, opts.check), draftRetry: 'retried', fightDraft };
-    const keptMiss = keepRepairedPage(opts.check, done.prose) || keepRepairedPage(opts.check, opts.firstRaw);
-    return { ...done, prose: keptMiss, remaining: writerDraftProblems(keptMiss, opts.check), draftRetry: 'retried', fightDraft };
-  }
-  // The fact gate owns the page. A hard miss keeps the writer draft; the engine page
-  // is used only when that gate leaves nothing, or the writer draft itself is empty.
-  const reprintDone = isAlreadyShownStoryReprint(opts.firstRaw, opts.check.state, opts.packet);
-  const rawDraft = reprintDone ? '' : (opts.firstRaw || salvageUsableWriterDraft(opts.firstRaw, opts.packet));
-  const rescued = recoverUsableWriterPage(done.prose, opts.check)
-    || recoverUsableWriterPage(rawDraft, opts.check)
-    || (reprintDone ? travelArrivalPage(opts.check.state) : '');
-  if (rescued) {
-    return { ...done, prose: rescued, remaining: writerDraftProblems(rescued, opts.check), draftRetry: 'retried', fightDraft };
-  }
-  const sealedHard = sealedHardTruthPage(done.prose, opts.check) || sealedHardTruthPage(rawDraft, opts.check);
-  if (sealedHard) {
-    return { ...done, prose: sealedHard, remaining: writerDraftProblems(sealedHard, opts.check), draftRetry: 'retried', fightDraft };
-  }
-  if (!done.prose.trim() || done.prose.replace(/\s+/g, ' ').trim().length < 24) {
-    const keptRaw = rawDraft;
-    const keptPage = recoverUsableWriterPage(keptRaw, opts.check) || keepRepairedPage(opts.check, keptRaw) || travelArrivalPage(opts.check.state);
-    if (keptPage) {
-      return { ...done, prose: keptPage, remaining: writerDraftProblems(keptPage, opts.check), draftRetry: 'retried', fightDraft };
-    }
-    const owned = acceptedEngineOwnedPage(opts, done);
-    if (owned) return { ...owned, fightDraft };
-    // Brief 06 — empty miss; upstream drivers show honest Try again (no fight painter).
-    return {
-      ...done,
-      prose: '',
-      path: 'last-resort',
-      refs: undefined,
-      speech: undefined,
-      remaining: writerDraftProblems('', opts.check),
-      problems: [...new Set([...done.problems, 'blocking draft — no canned miss page'])],
-      draftRetry: 'painted',
-      fightDraft,
-    };
-  }
-  const fallback = keepRepairedPage(opts.check, done.prose)
-    || keepRepairedPage(opts.check, opts.firstRaw)
-    || (usableHttpDraft(done.prose) ? scrubInventedPersonNames(opts.check.state, done.prose) : '')
-    || (usableHttpDraft(opts.firstRaw) ? scrubInventedPersonNames(opts.check.state, opts.firstRaw) : '');
-  return { ...done, prose: fallback, remaining: writerDraftProblems(fallback, opts.check), draftRetry: 'retried', fightDraft };
 }
 /**
  * T10AK — after post-writer stages (clause normalize / warden / words-guard) can drop a spoken answer,
@@ -1081,16 +950,17 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
   next = splitProseSentences(next).filter((sentence) => !hasInvalidLedgerRef(sentence) && !unauthorizedForeignScript(sentence) && !hardTruthSentence(check, sentence) && !npcRepeatsPlayerQuestion(check, sentence)).join(' ');
   next = splitProseSentences(next).filter((sentence) => !cannedEngineLine(sentence) && !quotedStageDirection(sentence) && !playerQuestionOutsideQuotes(playerInput, sentence) && !bareReadSpeech(playerInput, sentence)).join(' ');
   next = scrubInventedPersonNames(sealed, next);
-  if (!settledTurnRetiresOutcomeRewrite(sealed.completedEvent?.settledTurn)) {
-    next = withGroundedActionOutcome(check, next);
-  }
+  const quiet = recoverSilenceBesideQuotePage(next);
+  if (quiet) next = quiet;
+  next = next.replace(/\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)? does not know\.\s*/g, '');
   next = composeSettledPage(sealed, next);
   next = tidyWriterPage(sealed, next);
   if (!next.trim()) next = composeSettledPage(sealed, engineOwnedWriterPage(sealed, sealed.completedEvent!));
   next = composeSettledPage(sealed, tidyWriterPage(sealed, next));
   next = splitProseSentences(next).filter((sentence) => !isInternalMemoryNote(sentence)).join(' ');
   next = stripGeneratorTags(next);
-  if (!composedPageHasRequiredParts(sealed, next) && sealed.completedEvent) {
+  if (next && !/[.!?]"?$/.test(next.trim())) next = `${next.trim()}.`;
+  if ((!composedPageHasRequiredParts(sealed, next) || unseatedSpeakerName(sealed, next)) && sealed.completedEvent) {
     next = composeSettledPage(sealed, engineOwnedWriterPage(sealed, sealed.completedEvent));
     next = splitProseSentences(next).filter((sentence) => !isInternalMemoryNote(sentence)).join(' ');
     next = stripGeneratorTags(next);
@@ -1265,7 +1135,7 @@ function answerersHere(check: DraftCheck, packet: CompletedEventPacket): string[
   }
   return out;
 }
-const SILENCE_BESIDE_QUOTE = /\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b|\bdid not answer\b|\bdid not (?:say a (?:single )?word|speak|answer)\b|\bdidn't (?:say a (?:single )?word|speak|answer)\b|\b(?:his|her|their)\s+mouth\s+stayed\s+(?:closed|shut)\b|\b(?:his|her|their)\s+lips\s+stayed\s+(?:pressed|shut|closed)\b|\bthe answer did not come\b|\bno answer came\b|\bnever answered\b|\bsaid what was plainly unsaid\b/i;
+const SILENCE_BESIDE_QUOTE = /\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b|\bdid not answer\b|\bdid not (?:say a (?:single )?word|speak|answer)\b|\bdidn't (?:say a (?:single )?word|speak|answer)\b|\b(?:his|her|their)\s+mouth\s+stayed\s+(?:closed|shut)\b|\b(?:his|her|their)\s+lips\s+stayed\s+(?:pressed|shut|closed)\b|\bthe answer did not come\b|\bno answer came\b|\bnever answered\b|\bsaid what was plainly unsaid\b|\bwaited for a reply that did not come\b/i;
 const hasQuote = (prose: string) => /["“][^"“”]{3,}["”]/.test(prose);
 
 /** Drop silence sentences that sit beside a quote. Empty when the page would lose the quote. */
@@ -1294,8 +1164,8 @@ function acceptedEngineOwnedPage(
 ): WriterTurnRetryResult | null {
   const owned = engineOwnedWriterPage(opts.check.state, opts.packet);
   if (!owned || !isCompleteStoryPage(owned) || looksLikeProtocolResidue(owned)) return null;
-  const who = opts.packet.settledTurn?.speech?.addressee;
-  if (!spokenLinesCoverObligations(who ? [{ speaker: who, words: owned }] : [], opts.packet)) return null;
+  const sealed = { ...opts.check.state, completedEvent: opts.packet };
+  if (!composedPageHasRequiredParts(sealed, owned)) return null;
   return {
     ...turn,
     prose: owned,
@@ -1934,49 +1804,20 @@ function recoverWeatherLockPage(prose: string, state: GameState): string {
   return storySentences(next) >= 2 && !rainBit.test(next.replace(/["“][^"”]*["”]/g, ' ')) ? next : '';
 }
 
-/** After the fact gate strips a page, rewrite a stub or a talk page that lost its quote. */
+/** After the fact gate, one final check. A missing required slot uses the engine-owned page. */
 export async function recoverPostGatePage(opts: {
   state: GameState;
   playerInput: string;
   prose: string;
   rewrite: (problem: string) => Promise<string>;
 }): Promise<string> {
-  const prose = (opts.prose ?? '').replace(/\s+/g, ' ').trim();
-  const intent = { kind: 'other' } as DraftCheck['intent'];
-  const talk = isTalkTurn(opts.playerInput, intent) || /^(?:talk to|ask)\b/i.test(opts.playerInput.trim());
-  const quoted = /["“][^"”]{2,}["”]/.test(prose);
-  if (storySentences(prose) >= 2 && (!talk || quoted)) {
-    const check: DraftCheck = {
-      state: opts.state,
-      playerInput: opts.playerInput,
-      intent: parsePlayerIntent(opts.playerInput, opts.state),
-      engineFact: opts.state.completedEvent?.engineResult ?? opts.playerInput,
-      previousGm: '',
-    };
-    const kept = keepRepairedPage(check, prose);
-    if (kept) return kept;
-    return keepUsableHttpDraft(check, prose);
-  }
-  let raw = '';
-  try {
-    raw = await opts.rewrite(talk && !quoted
-      ? 'Someone must answer the player in quoted speech.'
-      : 'Too thin: the page needs more than one sentence.');
-  } catch { /* rewrite miss */ }
-  const next = (raw ?? '').replace(/\s+/g, ' ').trim();
-  // A rewrite callback must hand back painted prose. Raw token JSON is not a page.
-  if (!next || next.startsWith('{') || /"lines"\s*:/.test(next)) return prose;
-  const check: DraftCheck = {
-    state: opts.state,
-    playerInput: opts.playerInput,
-    intent: parsePlayerIntent(opts.playerInput, opts.state),
-    engineFact: opts.state.completedEvent?.engineResult ?? opts.playerInput,
-    previousGm: '',
-  };
-  if (storySentences(next) >= 2 && (!talk || /["“][^"”]{2,}["”]/.test(next))) {
-    return keepRepairedPage(check, next) || keepUsableHttpDraft(check, prose);
-  }
-  return keepRepairedPage(check, prose) || keepRepairedPage(check, next) || keepUsableHttpDraft(check, prose);
+  const sealed = finalizeWriterPage(opts.state, opts.prose, opts.playerInput);
+  const state = opts.state.completedEvent?.settledTurn
+    ? opts.state
+    : { ...opts.state, completedEvent: { ...(opts.state.completedEvent ?? {}), settledTurn: sealSettledTurn(opts.state, opts.playerInput) } as CompletedEventPacket };
+  if (composedPageHasRequiredParts(state, sealed)) return sealed;
+  if (state.completedEvent) return finalizeWriterPage(state, engineOwnedWriterPage(state, state.completedEvent), opts.playerInput);
+  return sealed;
 }
 /** "thugs" → "thug", "thieves" → "thief", "witches" → "witch": one member of a group held here. */
 function oneOfGroup(plural: string): string | null {
@@ -1988,10 +1829,17 @@ function oneOfGroup(plural: string): string | null {
   return w.replace(/s$/, '');
 }
 /** `Talk to Dara` / `Ask Dara what they want` names the person who must speak. */
-function addressedTalkName(playerInput: string, here: string[]): string {
+function addressedTalkName(playerInput: string, here: string[], engineFact = ''): string {
+  const hit = (want: string) => here.find((p) => p.toLowerCase() === want.toLowerCase() || p.toLowerCase().startsWith(`${want.toLowerCase()} `) || want.toLowerCase().startsWith(`${p.toLowerCase()} `)) ?? '';
+  // The open reaction slot is the settled speaker. An action id such as meeting:thugs is not.
+  const slot = (engineFact ?? '').match(/NPC reaction slot open for\s+([^.]+)/i)?.[1]?.trim() ?? '';
+  if (slot) {
+    const found = hit(slot);
+    if (found) return found;
+    if (slot.length >= 3) return slot;
+  }
   const line = (playerInput ?? '').replace(/\s+/g, ' ').trim();
   const named = line.match(/^(?:talk to|speak to|ask|tell)\s+(?:the\s+)?(.+?)(?:\s+what\b|\s+about\b|\s+why\b|[?.!]|$)/i)?.[1]?.trim() ?? '';
-  const hit = (want: string) => here.find((p) => p.toLowerCase() === want.toLowerCase() || p.toLowerCase().startsWith(`${want.toLowerCase()} `) || want.toLowerCase().startsWith(`${p.toLowerCase()} `)) ?? '';
   if (named) {
     const found = hit(named);
     if (found) return found;
@@ -2001,16 +1849,25 @@ function addressedTalkName(playerInput: string, here: string[]): string {
 /** The addressed person is named beside a quoted line. A bystander quote does not count. */
 function addressedSpeakerQuoted(prose: string, name: string): boolean {
   const sentences = splitProseSentences(prose);
-  const unquoted = (s: string | undefined) => (s ?? '').replace(/["“][^"“”]*["”]/g, ' ');
+  const spoken = (s: string | undefined) => hasQuote(s ?? '') || /'[^']{3,}'/.test(s ?? '');
+  const unquoted = (s: string | undefined) => (s ?? '').replace(/["“][^"“”]*["”]/g, ' ').replace(/'[^']{3,}'/g, ' ');
   return sentences.some((s, i) => {
-    if (!hasQuote(s)) return false;
+    if (!spoken(s)) return false;
     // A named speaker on the quote sentence owns the line. A bystander name there is not the addressee.
     if (speakerHere(unquoted(s), hereNames(prose, name))) return speakerHere(unquoted(s), [name]);
-    return speakerHere(`${unquoted(sentences[i - 1])} ${unquoted(s)}`, [name]);
+    if (speakerHere(`${unquoted(sentences[i - 1])} ${unquoted(s)}`, [name])) return true;
+    // "he said" is the addressed person when that person is named in the same beat and no other speaker owns the line.
+    const pronoun = /\b(?:he|she|they)\s+(?:said|asked|replied|answered)\b/i.test(unquoted(s));
+    if (!pronoun) return false;
+    let end = i;
+    while (end + 1 < sentences.length && spoken(sentences[end + 1]) && !/\b(?:said|asked|replied|answered)\b/i.test(unquoted(sentences[end + 1]))) end += 1;
+    const beat = `${unquoted(sentences[i - 1])} ${unquoted(s)} ${unquoted(sentences[end + 1])}`;
+    return speakerHere(beat, [name]);
   });
 }
 function hereNames(prose: string, addressed: string): string[] {
-  const found = (prose.match(/\b[A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+)?\b/g) ?? []);
+  const found = (prose.match(/\b[A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+)?\b/g) ?? [])
+    .filter((word) => !/^(?:He|She|They|Him|Her|Them|His|Their|The|A|An)$/i.test(word));
   return [...new Set([addressed, ...found])];
 }
 /** Outside-quote words name someone here (full display, given name, or one of a held group). */

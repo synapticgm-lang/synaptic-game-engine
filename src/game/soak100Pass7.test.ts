@@ -133,8 +133,8 @@ describe('4 — meta-game phrases fail the draft and the writer prompt forbids t
     expect(writerDraftProblems(player, draftCheck(state, 'Look around')).join(' ')).toMatch(/meta|the player|out-of-world/i);
     const packet = buildCompletedEventPacket(state, 'Look around');
     const facing = formatWriterFacingEvent(packet);
-    expect(facing).toMatch(/never (?:write|refer to).{0,40}the player/i);
-    expect(facing).toMatch(/game window/i);
+    expect(facing).toMatch(/TURN RECORD/);
+    expect(facing).not.toMatch(/game window/i);
   });
 });
 
