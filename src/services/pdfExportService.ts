@@ -334,6 +334,22 @@ function drawWrappedText(
   return lines.length * lineHeight;
 }
 
+function narrativeSpeaker(segment: NarrativeSegment): string | undefined {
+  switch (segment.type) {
+    case 'dialogue':
+    case 'thought':
+      return segment.speaker;
+    case 'scene':
+    case 'system':
+    case 'effect':
+      return undefined;
+    default: {
+      const exhaustive: never = segment;
+      return exhaustive;
+    }
+  }
+}
+
 /** Renders one narrative segment (dialogue/thought/system/effect) as a vector chip anchored to
  *  the bottom of `box`, growing upward, closely mirroring `SpeechBubble.tsx` / `OverlayChip`'s
  *  on-screen styling. Returns the vertical space consumed so callers can stack multiple chips. */
@@ -346,7 +362,8 @@ function drawSegmentChip(doc: jsPDF, segment: Exclude<NarrativeSegment, { type: 
 
   doc.setFont(font, segment.type === 'thought' ? 'italic' : 'normal');
   doc.setFontSize(fontSize);
-  const label = segment.speaker ? `${segment.speaker}: ` : '';
+  const speaker = narrativeSpeaker(segment);
+  const label = speaker ? `${speaker}: ` : '';
   const lines = doc.splitTextToSize(`${label}${segment.text}`, maxWidth) as string[];
   const lineHeight = fontSize / 72 * 1.35;
   const chipHeight = lines.length * lineHeight + paddingY * 2;
@@ -554,7 +571,8 @@ function renderTextOnlyPage(doc: jsPDF, page: BookPage, safeArea: Rect, theme: U
       // top-down inline with body text, so draw at a synthetic bottom = cursorY + estimated height.
       doc.setFont(seg.type === 'thought' ? bodyFont : 'courier', seg.type === 'thought' ? 'italic' : 'normal');
       doc.setFontSize(9);
-      const lines = doc.splitTextToSize(`${seg.speaker ? seg.speaker + ': ' : ''}${seg.text}`, safeArea.w - 0.2) as string[];
+      const speaker = narrativeSpeaker(seg);
+      const lines = doc.splitTextToSize(`${speaker ? speaker + ': ' : ''}${seg.text}`, safeArea.w - 0.2) as string[];
       const chipH = lines.length * 0.14 + 0.12;
       const chipBox = { ...box, y: cursorY, h: chipH };
       cursorY += drawSegmentChip(doc, seg, chipBox, cursorY + chipH, theme) + 0.08;
@@ -692,7 +710,7 @@ function renderEpiloguePage(doc: jsPDF, sessionData: GameState, safeArea: Rect, 
     y += drawWrappedText(doc, `${q.name}${q.failReason ? ` — ${q.failReason}` : ''}`, safeArea.x, y, safeArea.w, 0.16) + 0.02;
   }
 
-  const plates = sessionData.memorableMoments?.length ?? 0;
+  const plates = sessionData.memorableMoments?.storyPlates?.length ?? 0;
   y += 0.14;
   doc.text(`Memorable plates unlocked: ${plates}`, safeArea.x, y);
 }

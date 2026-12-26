@@ -160,7 +160,7 @@ export default function App() {
 
   const signedInGoogle = !!game.googleUser && !game.googleUser.isGuest;
 
-  if (game.bootPhase === 'auth' || (!signedInGoogle && game.bootPhase !== 'welcome' && game.bootPhase !== 'syncing')) {
+  if (game.bootPhase === 'auth' || (!signedInGoogle && game.bootPhase !== 'syncing')) {
     return (
       <>
         <BootSplash phase="syncing" />
@@ -366,6 +366,8 @@ export default function App() {
       </>
     );
   }
+
+  const autoFightWarning = game.autoFightWarning;
 
   return (
     <div className="sgm-play-shell relative flex min-h-0 w-full max-w-full flex-1 flex-col overflow-hidden bg-transparent text-slate-100">
@@ -792,17 +794,17 @@ export default function App() {
         <DiceTrayToolbar diceAnimation={game.settings.diceAnimation ?? 'normal'} />
       )}
 
-      {game.autoFightWarning && (
+      {autoFightWarning && (
         <AutoFightWarningModal
-          enemyName={game.autoFightWarning.enemy.name}
-          enemyLevel={game.autoFightWarning.enemy.level}
+          enemyName={autoFightWarning.enemy.name}
+          enemyLevel={autoFightWarning.enemy.level}
           playerLevel={state.character.level}
-          onProceed={() => game.autoFightWarning.resolve(true)}
-          onCancel={() => game.autoFightWarning.resolve(false)}
+          onProceed={() => autoFightWarning.resolve(true)}
+          onCancel={() => autoFightWarning.resolve(false)}
         />
       )}
 
-      {showAutoFightTip && !game.autoFightWarning && !showPlayerLinesTip && (
+      {showAutoFightTip && !autoFightWarning && !showPlayerLinesTip && (
         <AutoFightTipModal
           combatResolveMode={game.settings.combatResolveMode ?? 'full'}
           onEnableAuto={() => {
@@ -815,7 +817,7 @@ export default function App() {
         />
       )}
 
-      {showPlayerLinesTip && !game.autoFightWarning && (
+      {showPlayerLinesTip && !autoFightWarning && (
         <ShowPlayerLinesTipModal
           showPlayerLines={!!game.settings.showPlayerLines}
           onEnableShow={() => {

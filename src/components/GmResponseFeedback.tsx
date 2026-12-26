@@ -200,7 +200,9 @@ export function GmResponseFeedback({
           <Check size={12} className="ml-1 text-emerald-500" />
         )}
         {feedbackType && comment && !saving && !saved && (
-          <MessageSquare size={12} className="ml-1 text-cyan-500" title="Comment added" />
+          <span title="Comment added" className="ml-1 inline-flex">
+            <MessageSquare size={12} className="text-cyan-500" aria-label="Comment added" />
+          </span>
         )}
       </div>
 
