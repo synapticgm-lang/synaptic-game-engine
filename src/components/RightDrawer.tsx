@@ -38,7 +38,7 @@ export function RightDrawer({ state, open, onClose, onUpdateLorebook, uiThemeId 
       >
         <div className="flex items-center justify-between border-b border-[color:color-mix(in_srgb,var(--sgm-accent,#64748b)_28%,#44403c)] px-4 py-3">
           <span className="sgm-info-heading">Adventurer Panel</span>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-200"><X size={18} /></button>
+          <button onClick={onClose} className="sgm-panel-muted hover:text-[color:var(--sgm-text,#e2e8f0)]"><X size={18} /></button>
         </div>
 
         <div className="p-4 space-y-4">
@@ -57,7 +57,7 @@ export function RightDrawer({ state, open, onClose, onUpdateLorebook, uiThemeId 
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 text-xs text-slate-400">
+            <div className="sgm-panel-muted grid grid-cols-2 gap-2 text-xs">
               <span className="flex items-center gap-1"><Heart size={12} className="text-rose-500" /> {c.hp}/{c.maxHp}</span>
               {typeof c.mp === 'number' && (c.maxMp ?? 0) > 0 && (
                 <span className="flex items-center gap-1"><Zap size={12} className="text-sky-400" /> {c.mp}/{c.maxMp}</span>
@@ -65,7 +65,7 @@ export function RightDrawer({ state, open, onClose, onUpdateLorebook, uiThemeId 
               {typeof c.sp === 'number' && (c.maxSp ?? 0) > 0 && <span>SP {c.sp}/{c.maxSp}</span>}
               {shown.level != null && <span>Lv {shown.level}</span>}
             </div>
-            <div className="mt-2 grid grid-cols-3 gap-1 text-[10px] text-slate-500 border-t border-[color:color-mix(in_srgb,var(--sgm-accent,#64748b)_22%,#44403c)] pt-2">
+            <div className="sgm-panel-muted mt-2 grid grid-cols-3 gap-1 border-t border-[color:color-mix(in_srgb,var(--sgm-accent,#64748b)_22%,#44403c)] pt-2 text-[10px]">
               {Object.entries(c.attributes ?? {}).map(([k, v]) => (
                 <span key={k}>{k} {v}</span>
               ))}
@@ -73,23 +73,23 @@ export function RightDrawer({ state, open, onClose, onUpdateLorebook, uiThemeId 
 
             {/* Expandable Character Profile & Equipment */}
             {showProfile && (
-              <div className="mt-3 pt-3 border-t border-slate-800 space-y-3">
+              <div className="mt-3 space-y-3 border-t border-[color:color-mix(in_srgb,var(--sgm-accent,#64748b)_22%,#44403c)] pt-3">
                 <div className="flex flex-col items-center">
-                  <div className="sgm-info-slot-on w-16 h-16 rounded-full bg-slate-800 border-2 overflow-hidden mb-1 flex items-center justify-center text-slate-400">
+                  <div className="sgm-info-slot-on sgm-panel-card mb-1 flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border-2">
                     <SgmIcon name="checked-shield" size={28} />
                   </div>
-                  <div className="text-xs font-semibold text-slate-200">{c.name}</div>
-                  {shown.className && <div className="text-[10px] text-slate-400">Class: {shown.className}</div>}
+                  <div className="sgm-panel-text text-xs font-semibold">{c.name}</div>
+                  {shown.className && <div className="sgm-panel-muted text-[10px]">Class: {shown.className}</div>}
                 </div>
 
                 <div>
-                  <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">Equipped Gear</div>
+                  <div className="sgm-panel-muted mb-1 text-[10px] uppercase tracking-wider">Equipped Gear</div>
                   <div className="space-y-1">
                     {EQUIP_SLOTS.map(slot => {
                       const item = findEquippedInSlot(state.inventory, slot);
                       if (!item) {
                         return (
-                          <div key={slot} className="flex items-center justify-between rounded bg-slate-950/50 px-2 py-1 text-[11px] text-slate-600">
+                          <div key={slot} className="sgm-panel-card sgm-panel-muted flex items-center justify-between rounded px-2 py-1 text-[11px]">
                             <span>{slot}</span>
                             <span className="italic">empty</span>
                           </div>
@@ -97,8 +97,8 @@ export function RightDrawer({ state, open, onClose, onUpdateLorebook, uiThemeId 
                       }
                       const color = RARITY_COLORS[item.rarity] || '#cbd5e1';
                       return (
-                        <div key={slot} className="flex items-center justify-between rounded bg-slate-950 px-2 py-1 text-[11px]">
-                          <span className="text-slate-500">{slot}</span>
+                        <div key={slot} className="sgm-panel-card flex items-center justify-between rounded px-2 py-1 text-[11px]">
+                          <span className="sgm-panel-muted">{slot}</span>
                           <span className="font-medium truncate max-w-[120px]" style={{ color }}>{item.name}</span>
                         </div>
                       );
@@ -110,12 +110,12 @@ export function RightDrawer({ state, open, onClose, onUpdateLorebook, uiThemeId 
           </div>
 
           {/* Navigation Tabs */}
-          <div className="flex gap-1 rounded-lg bg-slate-900 p-1">
+          <div className="sgm-panel-card flex gap-1 rounded-lg p-1">
             {(['gear', 'materials', 'containers', 'companions', 'codex'] as const).map(t => (
               <button
                 key={t}
                 onClick={() => setTab(t)}
-                className={`flex-1 rounded-md px-2 py-1.5 text-xs font-medium capitalize transition-colors ${tab === t ? 'sgm-info-tab-on' : 'text-slate-400 hover:text-slate-200'}`}
+                className={`flex-1 rounded-md px-2 py-1.5 text-xs font-medium capitalize transition-colors ${tab === t ? 'sgm-info-tab-on' : 'sgm-panel-muted hover:text-[color:var(--sgm-text,#e2e8f0)]'}`}
               >
                 {t}
               </button>
@@ -126,11 +126,11 @@ export function RightDrawer({ state, open, onClose, onUpdateLorebook, uiThemeId 
           {tab === 'gear' && (
             <div className="space-y-1.5">
               <CapacityBar state={state} />
-              <div className="text-[10px] uppercase tracking-wider text-slate-500">Equipped</div>
+              <div className="sgm-panel-muted text-[10px] uppercase tracking-wider">Equipped</div>
               {state.inventory.filter(i => i.equipped).map(i => (
                 <ItemCard key={i.id} item={i} />
               ))}
-              <div className="mt-3 text-[10px] uppercase tracking-wider text-slate-500">Unequipped / Inventory</div>
+              <div className="sgm-panel-muted mt-3 text-[10px] uppercase tracking-wider">Unequipped / Inventory</div>
               {state.inventory.filter(i => !i.equipped).map(i => (
                 <ItemCard key={i.id} item={i} />
               ))}
@@ -146,7 +146,7 @@ export function RightDrawer({ state, open, onClose, onUpdateLorebook, uiThemeId 
           {tab === 'containers' && (
             <div className="space-y-2">
               {state.containers.length === 0 ? (
-                <p className="text-xs text-slate-500">No containers equipped.</p>
+                <p className="sgm-panel-muted text-xs">No containers equipped.</p>
               ) : (
                 state.containers.map(con => {
                   const contents = getItemsInContainer(state, con.id);
@@ -156,26 +156,26 @@ export function RightDrawer({ state, open, onClose, onUpdateLorebook, uiThemeId 
                     <div
                       key={con.id}
                       onClick={() => setExpandedBagId(expanded ? null : con.id)}
-                      className="cursor-pointer rounded-lg border border-slate-800 bg-slate-900 p-2.5 hover:border-slate-700 transition"
+                      className="sgm-panel-card cursor-pointer rounded-lg p-2.5 transition"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1.5 text-xs text-slate-200"><Backpack size={14} /> {con.name}</span>
-                        <span className="flex items-center gap-1.5 text-[10px] text-slate-500">
+                        <span className="sgm-panel-text flex items-center gap-1.5 text-xs"><Backpack size={14} /> {con.name}</span>
+                        <span className="sgm-panel-muted flex items-center gap-1.5 text-[10px]">
                           {used}/{con.capacity}
                           {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                         </span>
                       </div>
-                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-800">
+                      <div className="sgm-sheet-bar mt-1.5">
                         <div className="sgm-info-fill h-full rounded-full" style={{ width: `${con.capacity > 0 ? (used / con.capacity) * 100 : 0}%` }} />
                       </div>
                       {expanded && (
-                        <div className="mt-2 pt-2 border-t border-slate-800 space-y-1 pl-2">
-                          <div className="text-[10px] text-slate-400 font-medium">Contents:</div>
+                        <div className="mt-2 space-y-1 border-t border-[color:color-mix(in_srgb,var(--sgm-accent,#64748b)_22%,#44403c)] pt-2 pl-2">
+                          <div className="sgm-panel-muted text-[10px] font-medium">Contents:</div>
                           {contents.length > 0 ? (
                             contents.map((item) => (
-                              <div key={item.id} className="text-xs text-slate-300 flex justify-between gap-2">
+                              <div key={item.id} className="sgm-panel-text flex justify-between gap-2 text-xs">
                                 <span className="truncate">• {item.name}</span>
-                                <span className="shrink-0 text-slate-500">
+                                <span className="sgm-panel-muted shrink-0">
                                   {item.equipped
                                     ? <span className="text-emerald-400">equipped{item.slot ? ` · ${item.slot}` : ''}</span>
                                     : item.quantity > 1 ? `x${item.quantity}` : null}
@@ -183,7 +183,7 @@ export function RightDrawer({ state, open, onClose, onUpdateLorebook, uiThemeId 
                               </div>
                             ))
                           ) : (
-                            <div className="text-[11px] text-slate-500 italic">Bag is empty</div>
+                            <div className="sgm-panel-muted text-[11px] italic">Bag is empty</div>
                           )}
                         </div>
                       )}
@@ -198,19 +198,19 @@ export function RightDrawer({ state, open, onClose, onUpdateLorebook, uiThemeId 
           {tab === 'companions' && (
             <div className="space-y-2">
               {state.companions.length === 0 ? (
-                <p className="text-xs text-slate-500">No companions, mounts, or beasts.</p>
+                <p className="sgm-panel-muted text-xs">No companions, mounts, or beasts.</p>
               ) : (
                 state.companions.map(comp => (
-                  <div key={comp.id} className="rounded-lg border border-slate-800 bg-slate-900 p-2.5 text-xs">
+                  <div key={comp.id} className="sgm-panel-card rounded-lg p-2.5 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="font-medium text-slate-200">{comp.name}</span>
-                      <span className="capitalize text-slate-500">{comp.type}</span>
+                      <span className="sgm-panel-text font-medium">{comp.name}</span>
+                      <span className="sgm-panel-muted capitalize">{comp.type}</span>
                     </div>
-                    <div className="mt-1 text-slate-500">{comp.role}</div>
+                    <div className="sgm-panel-muted mt-1">{comp.role}</div>
                     {comp.recruited && (
                       <div className="mt-1 text-emerald-300" data-testid="companion-approval">Approval: {approvalBandLabel(state, comp.name)}</div>
                     )}
-                    <div className="mt-1 flex items-center gap-1 text-slate-500"><Swords size={11} /> {comp.hp}/{comp.maxHp} HP</div>
+                    <div className="sgm-panel-muted mt-1 flex items-center gap-1"><Swords size={11} /> {comp.hp}/{comp.maxHp} HP</div>
                   </div>
                 ))
               )}
@@ -231,20 +231,20 @@ function ItemCard({ item }: { item: { name: string; rarity: Rarity; quantity: nu
   const color = RARITY_COLORS[item.rarity] || '#cbd5e1';
   const bonuses = Object.entries(item.modifiers ?? {}).filter(([, n]) => typeof n === 'number' && n !== 0);
   return (
-    <div className="rounded-md border-l-2 bg-slate-900 px-2.5 py-1.5 text-xs" style={{ borderColor: color }}>
+    <div className="sgm-panel-card rounded-md border-l-2 px-2.5 py-1.5 text-xs" style={{ borderColor: color }}>
       <div className="flex items-center justify-between">
         <span className="font-medium" style={{ color }}>{item.name}</span>
-        {item.quantity > 1 && <span className="text-slate-500">x{item.quantity}</span>}
+        {item.quantity > 1 && <span className="sgm-panel-muted">x{item.quantity}</span>}
       </div>
-      <div className="flex items-center gap-2 text-[10px] text-slate-500">
+      <div className="sgm-panel-muted flex items-center gap-2 text-[10px]">
         <span className="uppercase" style={{ color }}>{item.rarity}</span>
         {item.equipped && <span className="text-emerald-400">equipped{item.slot ? ` · ${item.slot}` : ''}</span>}
         {bonuses.length
           ? bonuses.map(([k, n]) => <span key={k}>{k} {n! > 0 ? '+' : ''}{n}</span>)
-          : item.equipped ? <span className="text-slate-600">no bonuses</span> : null}
+          : item.equipped ? <span className="sgm-panel-muted">no bonuses</span> : null}
       </div>
-      {item.description && <div className="text-[10px] text-slate-400">{item.description}</div>}
-      {item.provenance && <div className="text-[10px] text-slate-600">{item.provenance}</div>}
+      {item.description && <div className="sgm-panel-muted text-[10px]">{item.description}</div>}
+      {item.provenance && <div className="sgm-panel-muted text-[10px]">{item.provenance}</div>}
     </div>
   );
 }
@@ -255,17 +255,17 @@ function CapacityBar({ state }: { state: GameState }) {
   const isFull = cap.availableSlots === 0;
 
   return (
-    <div className="rounded-md border border-slate-800 bg-slate-900 p-2">
-      <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1">
+    <div className="sgm-panel-card rounded-md p-2">
+      <div className="sgm-panel-muted mb-1 flex items-center justify-between text-[10px]">
         <span className="flex items-center gap-1"><Backpack size={11} /> Inventory</span>
         <span className={isFull ? 'text-rose-400 font-bold' : ''}>{cap.usedSlots}/{cap.totalSlots}</span>
       </div>
-      <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+      <div className="sgm-sheet-bar overflow-hidden">
         <div className={`h-full rounded-full transition-all ${isFull ? 'bg-rose-500' : 'sgm-info-fill'}`} style={{ width: `${pct}%` }} />
       </div>
       <div className="mt-1.5 flex flex-wrap gap-1">
         {cap.containerBreakdown.map((c, i) => (
-          <span key={i} className={`text-[9px] px-1.5 py-0.5 rounded border ${c.kind === 'magical' ? 'border-purple-500/30 text-purple-300 bg-purple-500/10' : 'border-slate-700 text-slate-400 bg-slate-800/50'}`}>
+          <span key={i} className={`rounded border px-1.5 py-0.5 text-[9px] ${c.kind === 'magical' ? 'border-purple-500/30 bg-purple-500/10 text-purple-300' : 'sgm-panel-card sgm-panel-muted'}`}>
             {c.name} ({c.used}/{c.capacity})
           </span>
         ))}
@@ -280,13 +280,13 @@ function MaterialsTab({ state }: { state: GameState }) {
 
   return (
     <div className="space-y-2">
-      <div className="rounded-md border border-slate-800 bg-slate-900 p-2">
-        <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1">
+      <div className="sgm-panel-card rounded-md p-2">
+        <div className="sgm-panel-muted mb-1 flex items-center justify-between text-[10px]">
           <span className="flex items-center gap-1"><Layers size={11} /> Materials</span>
           <span>{cap.materialsUsed} / {cap.materialsSlots === 0 && cap.hasMagicalContainer ? '∞' : cap.materialsSlots || '—'}</span>
         </div>
         {!cap.hasMagicalContainer && (
-          <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+          <div className="sgm-sheet-bar overflow-hidden">
             <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${matPct}%` }} />
           </div>
         )}
@@ -294,21 +294,21 @@ function MaterialsTab({ state }: { state: GameState }) {
           {cap.hasMagicalContainer ? (
             <p className="text-[9px] text-purple-300/70 flex items-center gap-1"><Layers size={9} /> Magical container active — materials stack infinitely.</p>
           ) : (
-            <p className="text-[9px] text-slate-500 flex items-center gap-1"><AlertTriangle size={9} /> No materials container — mats use inventory slots.</p>
+            <p className="sgm-panel-muted flex items-center gap-1 text-[9px]"><AlertTriangle size={9} /> No materials container — mats use inventory slots.</p>
           )}
         </div>
       </div>
 
       {state.materials.length === 0 ? (
-        <p className="py-4 text-center text-xs text-slate-500">No crafting materials yet. Salvage items to obtain materials.</p>
+        <p className="sgm-panel-muted py-4 text-center text-xs">No crafting materials yet. Salvage items to obtain materials.</p>
       ) : (
         state.materials.map((mat) => (
-          <div key={mat.id} className="rounded-md border-l-2 bg-slate-900 px-2.5 py-1.5 text-xs" style={{ borderColor: RARITY_COLORS[mat.rarity] }}>
+          <div key={mat.id} className="sgm-panel-card rounded-md border-l-2 px-2.5 py-1.5 text-xs" style={{ borderColor: RARITY_COLORS[mat.rarity] }}>
             <div className="flex items-center justify-between">
               <span className="font-medium" style={{ color: RARITY_COLORS[mat.rarity] }}>{mat.name}</span>
-              <span className="text-slate-500">x{mat.quantity}</span>
+              <span className="sgm-panel-muted">x{mat.quantity}</span>
             </div>
-            <div className="text-[10px] text-slate-500 uppercase">{mat.rarity}</div>
+            <div className="sgm-panel-muted text-[10px] uppercase">{mat.rarity}</div>
           </div>
         ))
       )}
@@ -364,12 +364,12 @@ function CodexTab({ lorebook, onUpdate }: { lorebook: LoreCard[]; onUpdate?: (ca
     <div className="space-y-2">
       <div className="flex gap-2">
         <div className="relative flex-1">
-          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500" />
+          <Search size={14} className="sgm-panel-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search codex..."
-            className="w-full rounded-lg border border-slate-700 bg-slate-800 py-1.5 pl-8 pr-3 text-xs text-slate-150 placeholder-slate-500 focus:border-[color:var(--sgm-accent,#ef4444)] focus:outline-none"
+            className="sgm-panel-input w-full rounded-lg py-1.5 pl-8 pr-3 text-xs focus:border-[color:var(--sgm-accent,#ef4444)] focus:outline-none"
           />
         </div>
         <button
@@ -381,7 +381,7 @@ function CodexTab({ lorebook, onUpdate }: { lorebook: LoreCard[]; onUpdate?: (ca
       </div>
 
       {filtered.length === 0 ? (
-        <p className="py-6 text-center text-xs text-slate-500">
+        <p className="sgm-panel-muted py-6 text-center text-xs">
           {lorebook.length === 0 ? 'No lore entries yet. The GM will auto-create cards as you explore.' : 'No matching entries.'}
         </p>
       ) : (
@@ -389,14 +389,14 @@ function CodexTab({ lorebook, onUpdate }: { lorebook: LoreCard[]; onUpdate?: (ca
           <button
             key={card.id}
             onClick={() => setEditing(card)}
-            className="w-full rounded-lg border border-slate-800 bg-slate-900 p-2.5 text-left transition-colors hover:bg-slate-800"
+            className="sgm-panel-card w-full rounded-lg p-2.5 text-left transition-colors"
           >
             <div className="flex items-center gap-2">
               <SgmIcon name={LORE_TYPE_ICONS[card.type]} size={14} />
-              <span className="flex-1 text-xs font-medium text-slate-200">{card.name}</span>
-              <span className="text-[10px] uppercase text-slate-500">{card.type}</span>
+              <span className="sgm-panel-text flex-1 text-xs font-medium">{card.name}</span>
+              <span className="sgm-panel-muted text-[10px] uppercase">{card.type}</span>
             </div>
-            <p className="mt-1 text-[11px] text-slate-400 line-clamp-2">{card.summary}</p>
+            <p className="sgm-panel-muted mt-1 line-clamp-2 text-[11px]">{card.summary}</p>
           </button>
         ))
       )}
@@ -425,42 +425,42 @@ function LoreCardEditor({ card, onSave, onCancel, onDelete }: any) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-medium text-slate-200">{card ? 'Edit Entry' : 'New Entry'}</span>
-        <button onClick={onCancel} className="text-slate-400 hover:text-slate-200"><X size={16} /></button>
+        <span className="sgm-panel-text text-sm font-medium">{card ? 'Edit Entry' : 'New Entry'}</span>
+        <button onClick={onCancel} className="sgm-panel-muted hover:text-[color:var(--sgm-text,#e2e8f0)]"><X size={16} /></button>
       </div>
       <div>
-        <label className="mb-1 block text-[11px] text-slate-500">Name</label>
+        <label className="sgm-panel-muted mb-1 block text-[11px]">Name</label>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-100 focus:border-[color:var(--sgm-accent,#ef4444)] focus:outline-none"
+          className="sgm-panel-input w-full rounded-lg px-3 py-1.5 text-xs focus:border-[color:var(--sgm-accent,#ef4444)] focus:outline-none"
         />
       </div>
       <div>
-        <label className="mb-1 block text-[11px] text-slate-500">Type</label>
+        <label className="sgm-panel-muted mb-1 block text-[11px]">Type</label>
         <select
           value={type}
           onChange={(e) => setType(e.target.value as LoreCardType)}
-          className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-100 focus:border-[color:var(--sgm-accent,#ef4444)] focus:outline-none"
+          className="sgm-panel-input w-full rounded-lg px-3 py-1.5 text-xs focus:border-[color:var(--sgm-accent,#ef4444)] focus:outline-none"
         >
           {LORE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
       </div>
       <div>
-        <label className="mb-1 block text-[11px] text-slate-500">Keywords (comma-separated; the GM recalls this card when one comes up)</label>
+        <label className="sgm-panel-muted mb-1 block text-[11px]">Keywords (comma-separated; the GM recalls this card when one comes up)</label>
         <input
           value={keywords}
           onChange={(e) => setKeywords(e.target.value)}
-          className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-100 focus:border-[color:var(--sgm-accent,#ef4444)] focus:outline-none"
+          className="sgm-panel-input w-full rounded-lg px-3 py-1.5 text-xs focus:border-[color:var(--sgm-accent,#ef4444)] focus:outline-none"
         />
       </div>
       <div>
-        <label className="mb-1 block text-[11px] text-slate-500">Summary</label>
+        <label className="sgm-panel-muted mb-1 block text-[11px]">Summary</label>
         <textarea
           value={summary}
           onChange={(e) => setSummary(e.target.value)}
           rows={3}
-          className="w-full resize-none rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-100 focus:border-[color:var(--sgm-accent,#ef4444)] focus:outline-none"
+          className="sgm-panel-input w-full resize-none rounded-lg px-3 py-1.5 text-xs focus:border-[color:var(--sgm-accent,#ef4444)] focus:outline-none"
         />
       </div>
       <div className="flex justify-end gap-2">
@@ -469,7 +469,7 @@ function LoreCardEditor({ card, onSave, onCancel, onDelete }: any) {
             <Trash2 size={12} /> Delete
           </button>
         )}
-        <button onClick={onCancel} className="rounded-lg px-3 py-1.5 text-xs text-slate-400">Cancel</button>
+        <button onClick={onCancel} className="sgm-panel-muted rounded-lg px-3 py-1.5 text-xs">Cancel</button>
         <button onClick={handleSave} className="sgm-info-fill rounded-lg px-3 py-1.5 text-xs font-medium text-white">Save</button>
       </div>
     </div>

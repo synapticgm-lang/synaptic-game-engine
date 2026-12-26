@@ -21,7 +21,7 @@ export function LeftDrawer({ state, open, onClose, onResumeMain }: Props) {
       >
         <div className="flex items-center justify-between border-b border-[color:color-mix(in_srgb,var(--sgm-accent,#64748b)_28%,#44403c)] px-4 py-3 lg:hidden">
           <span className="sgm-info-heading">Journal</span>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-200"><X size={18} /></button>
+          <button onClick={onClose} className="sgm-panel-muted hover:text-[color:var(--sgm-text,#e2e8f0)]"><X size={18} /></button>
         </div>
 
         <div className="space-y-5 p-4">
@@ -64,44 +64,44 @@ function WorldSection({ state }: { state: GameState }) {
       <h3 className="sgm-info-heading mb-2 flex items-center gap-2 text-sm uppercase tracking-wider">
         <Globe2 size={14} /> World
       </h3>
-      <p className="mb-2 text-xs text-slate-400">{clockLabel(ledger.clock)}</p>
+      <p className="sgm-panel-muted mb-2 text-xs">{clockLabel(ledger.clock)}</p>
       {!hasWork ? (
-        <p className="text-xs text-slate-500">No off-screen deals or holdings yet.</p>
+        <p className="sgm-panel-muted text-xs">No off-screen deals or holdings yet.</p>
       ) : (
         <ul className="space-y-1.5">
           {factions.map((f) => (
-            <li key={f.id} className="rounded-md bg-slate-900 px-2.5 py-1.5 text-xs">
+            <li key={f.id} className="sgm-panel-card rounded-md px-2.5 py-1.5 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-medium text-slate-200">{f.name}</span>
+                <span className="sgm-panel-text font-medium">{f.name}</span>
                 <span className={`rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wide ${standingClass(f.standing)}`}>
                   {f.standing}
                 </span>
               </div>
               {f.notes?.trim() ? (
-                <div className="mt-0.5 text-slate-500">{f.notes.trim()}</div>
+                <div className="sgm-panel-muted mt-0.5">{f.notes.trim()}</div>
               ) : null}
             </li>
           ))}
           {deals.map((d) => (
-            <li key={d.id} className="rounded-md bg-slate-900 px-2.5 py-1.5 text-xs">
-              <div className="font-medium text-slate-200">{d.name}</div>
-              <div className="text-slate-500">
+            <li key={d.id} className="sgm-panel-card rounded-md px-2.5 py-1.5 text-xs">
+              <div className="sgm-panel-text font-medium">{d.name}</div>
+              <div className="sgm-panel-muted">
                 {Math.round(d.playerShare * 100)}% cut · {d.risk} · {d.goldPaid}g paid
               </div>
             </li>
           ))}
           {ledger.holdings.map((h) => (
-            <li key={h.id} className="rounded-md bg-slate-900 px-2.5 py-1.5 text-xs">
-              <div className="font-medium text-slate-200">{h.name}</div>
-              <div className="text-slate-500">
+            <li key={h.id} className="sgm-panel-card rounded-md px-2.5 py-1.5 text-xs">
+              <div className="sgm-panel-text font-medium">{h.name}</div>
+              <div className="sgm-panel-muted">
                 {h.kind} · {h.order} · rank {h.level} · {h.treasury}g
               </div>
             </li>
           ))}
           {ledger.hostiles.map((h) => (
-            <li key={h.id} className="rounded-md bg-slate-900 px-2.5 py-1.5 text-xs">
-              <div className="font-medium text-slate-200">{h.name}</div>
-              <div className="text-slate-500">pressure {h.progress}/100 · rank {h.level}</div>
+            <li key={h.id} className="sgm-panel-card rounded-md px-2.5 py-1.5 text-xs">
+              <div className="sgm-panel-text font-medium">{h.name}</div>
+              <div className="sgm-panel-muted">pressure {h.progress}/100 · rank {h.level}</div>
             </li>
           ))}
         </ul>
@@ -118,13 +118,13 @@ function SquadSection({ state }: { state: GameState }) {
         <Users size={14} /> Squad
       </h3>
       {party.length === 0 ? (
-        <p className="text-xs text-slate-500">No party members yet.</p>
+        <p className="sgm-panel-muted text-xs">No party members yet.</p>
       ) : (
         <ul className="space-y-1.5">
           {party.map(c => (
-            <li key={c.id} className="rounded-md bg-slate-900 px-2.5 py-1.5 text-xs">
-              <div className="font-medium text-slate-200">{c.name}</div>
-              <div className="text-slate-500">{c.role} · {c.hp}/{c.maxHp} HP</div>
+            <li key={c.id} className="sgm-panel-card rounded-md px-2.5 py-1.5 text-xs">
+              <div className="sgm-panel-text font-medium">{c.name}</div>
+              <div className="sgm-panel-muted">{c.role} · {c.hp}/{c.maxHp} HP</div>
             </li>
           ))}
         </ul>
@@ -143,7 +143,7 @@ function QuestsSection({ state, onResumeMain }: { state: GameState; onResumeMain
       {(() => {
         const visible = activeDrawerQuests(state);
         if (visible.length === 0) {
-          return <p className="text-xs text-slate-500">No active quests.</p>;
+          return <p className="sgm-panel-muted text-xs">No active quests.</p>;
         }
         return (
           <ul className="space-y-1.5">
@@ -151,9 +151,9 @@ function QuestsSection({ state, onResumeMain }: { state: GameState; onResumeMain
               const isMain = resume.quest?.id === q.id;
               const next = isMain ? resume.nextObjective : null;
               return (
-                <li key={q.id} className="rounded-md bg-slate-900 px-2.5 py-1.5 text-xs">
+                <li key={q.id} className="sgm-panel-card rounded-md px-2.5 py-1.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="font-medium text-slate-200">{q.name}</div>
+                    <div className="sgm-panel-text font-medium">{q.name}</div>
                     {isMain ? (
                       <span className="rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wide bg-amber-900/50 text-amber-300">
                         Main
@@ -162,12 +162,12 @@ function QuestsSection({ state, onResumeMain }: { state: GameState; onResumeMain
                   </div>
                   <div className={`capitalize ${q.status === 'active' ? 'text-amber-400' : q.status === 'completed' ? 'text-emerald-400' : 'text-rose-400'}`}>{q.status}</div>
                   {isMain && resume.resumeCopy ? (
-                    <div className="mt-1 text-slate-400">{resume.resumeCopy}</div>
+                    <div className="sgm-panel-muted mt-1">{resume.resumeCopy}</div>
                   ) : next ? (
-                    <div className="mt-1 text-slate-400">Next: {next}</div>
+                    <div className="sgm-panel-muted mt-1">Next: {next}</div>
                   ) : null}
                   {isMain && resume.placePin ? (
-                    <div className="mt-0.5 text-slate-500">
+                    <div className="sgm-panel-muted mt-0.5">
                       Pin: {resume.placePin}
                       {resume.distanceHint === 'here'
                         ? ' · here'
@@ -186,7 +186,7 @@ function QuestsSection({ state, onResumeMain }: { state: GameState; onResumeMain
         <button
           type="button"
           onClick={onResumeMain}
-          className="mt-2 w-full rounded-md border border-slate-700 bg-slate-900/80 px-2.5 py-1.5 text-left text-xs text-slate-200 hover:border-amber-700/60 hover:text-amber-200"
+          className="sgm-panel-card sgm-panel-text mt-2 w-full rounded-md px-2.5 py-1.5 text-left text-xs hover:border-amber-700/60 hover:text-amber-200"
         >
           Resume main{resume.placePin ? ` — ${resume.placePin}` : ''}{resume.distanceHint === 'elsewhere' ? ' (away)' : ''}
         </button>
@@ -202,13 +202,13 @@ function ShrinesSection({ state }: { state: GameState }) {
         <Landmark size={14} /> Shrines & Libraries
       </h3>
       {state.shrines.length === 0 ? (
-        <p className="text-xs text-slate-500">No persistent locations found.</p>
+        <p className="sgm-panel-muted text-xs">No persistent locations found.</p>
       ) : (
         <ul className="space-y-1.5">
           {state.shrines.map(s => (
-            <li key={s.id} className="rounded-md bg-slate-900 px-2.5 py-1.5 text-xs">
-              <div className="font-medium text-slate-200">{s.name}</div>
-              <div className="text-slate-500">{s.type}</div>
+            <li key={s.id} className="sgm-panel-card rounded-md px-2.5 py-1.5 text-xs">
+              <div className="sgm-panel-text font-medium">{s.name}</div>
+              <div className="sgm-panel-muted">{s.type}</div>
             </li>
           ))}
         </ul>

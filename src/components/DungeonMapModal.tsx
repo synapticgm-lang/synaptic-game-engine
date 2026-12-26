@@ -96,7 +96,7 @@ function SymbolRow({ symbols }: { symbols: MapSymbol[] }) {
 function MapLegend({ street }: { street: boolean }) {
   const keys: (MapSymbol | 'door')[] = street ? ['here', 'person', 'quest', 'danger'] : ['here', 'door', 'stairs', 'person', 'quest', 'danger'];
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400" aria-label="Map key">
+    <div className="sgm-panel-muted flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px]" aria-label="Map key">
       {keys.map((k) => (
         <span key={k} className="flex items-center gap-1">
           <span className={`font-bold ${SYMBOL_COLOR[k]}`}>{MAP_SYMBOL_GLYPH[k]}</span>
@@ -233,7 +233,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
         <div className="sgm-turn-frame sgm-info-panel sgm-adventure-map-shell relative w-full max-w-lg rounded-xl border shadow-2xl p-6">
           <div className="sgm-turn-frame-bar h-1 w-full -mx-6 -mt-6 mb-4 rounded-t-xl" />
-          <div className="sgm-adventure-map-header flex items-start justify-between gap-3 pb-4 border-b border-slate-800/80">
+          <div className="sgm-adventure-map-header flex items-start justify-between gap-3 border-b pb-4">
             <div>
               <p className="sgm-adventure-map-scale text-[10px] mb-1">Adventure map</p>
               <h2 className="sgm-info-heading sgm-adventure-map-title text-xl font-bold">Local map pending</h2>
@@ -241,12 +241,12 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
             <button
               data-dismiss=""
               onClick={onClose}
-              className="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-sm transition"
+              className="sgm-map-chrome-btn rounded px-3 py-1 text-sm transition"
             >
               Close
             </button>
           </div>
-          <p className="mt-4 text-sm text-slate-300 leading-relaxed">
+          <p className="sgm-panel-text mt-4 text-sm leading-relaxed">
             You are in <span className="font-medium sgm-info-accent">{currentLocation?.trim() || 'an unmapped place'}</span>.
             {mapFocusPlace?.trim() ? (
               <> Main quest pin: <span className="font-medium text-amber-300">{mapFocusPlace.trim()}</span>.</>
@@ -288,7 +288,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
       <div className="sgm-turn-frame sgm-info-panel sgm-adventure-map-shell relative w-full max-w-4xl rounded-xl border p-6 shadow-2xl flex flex-col max-h-[90vh]">
         <div className="sgm-turn-frame-bar h-1 w-full -mx-6 -mt-6 mb-4 rounded-t-xl" />
 
-        <div className="sgm-adventure-map-header flex justify-between items-center pb-4 border-b border-slate-700/80">
+        <div className="sgm-adventure-map-header flex items-center justify-between border-b pb-4">
           <div>
             <div className="sgm-adventure-map-scale flex items-center gap-2 text-[10px] font-semibold mb-1">
               <span>{isStreet ? mapScaleStreet : mapScaleInterior}</span>
@@ -298,7 +298,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
                 </span>
               )}
               {currentCoordinates && !isStreet && !isHallPlan && (
-                <span className="rounded bg-slate-800 px-2 py-0.5 text-slate-300 normal-case tracking-normal">
+                <span className="sgm-panel-card sgm-panel-text rounded px-2 py-0.5 normal-case tracking-normal">
                   q: {currentCoordinates.q}, r: {currentCoordinates.r} | Floor: {displayDungeon.currentZLevel}
                 </span>
               )}
@@ -306,16 +306,16 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
             <h2 className="sgm-info-heading sgm-adventure-map-title text-xl font-bold flex items-center gap-2">
               {displayDungeon.dungeonName}
             </h2>
-            <p className="text-xs text-slate-400 flex items-center gap-1.5 mt-0.5">
+            <p className="sgm-panel-muted mt-0.5 flex items-center gap-1.5 text-xs">
               <YouAreHereMarker size={14} />
               <span>
                 {isStreet ? 'You are here: ' : 'Current room: '}
                 <span className="text-amber-300 font-semibold">{currentNode?.name || 'Unknown'}</span>
                 {mapFocusPlace?.trim() ? (
-                  <span className="text-slate-400"> · Main pin: <span className="text-amber-200">{mapFocusPlace.trim()}</span></span>
+                  <span className="sgm-panel-muted"> · Main pin: <span className="text-amber-200">{mapFocusPlace.trim()}</span></span>
                 ) : null}
                 {isHallPlan && floorLevels.length > 1 && (
-                  <span className="text-slate-500"> · {interiorFloorName(displayDungeon, playerZ)}</span>
+                  <span className="sgm-panel-muted"> · {interiorFloorName(displayDungeon, playerZ)}</span>
                 )}
               </span>
             </p>
@@ -328,7 +328,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
           <button
             data-dismiss=""
             onClick={onClose}
-            className="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 text-sm transition"
+            className="sgm-map-chrome-btn rounded px-3 py-1 text-sm transition"
           >
             Close
           </button>
@@ -340,7 +340,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
             role="tablist"
             aria-label="Building floors"
           >
-            <span className="text-[10px] uppercase tracking-wide text-slate-500 mr-1">Floor</span>
+            <span className="sgm-panel-muted mr-1 text-[10px] uppercase tracking-wide">Floor</span>
             {floorLevels.map((z) => {
               const onPlayer = z === playerZ;
               const selected = z === viewZ;
@@ -354,7 +354,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
                   className={`px-2.5 py-1 rounded border text-xs font-semibold transition ${
                     selected
                       ? 'border-amber-500/80 bg-amber-950/50 text-amber-100'
-                      : 'border-slate-700 bg-slate-900/70 text-slate-300 hover:border-slate-500'
+                      : 'sgm-map-chrome-btn'
                   }`}
                 >
                   {interiorFloorName(displayDungeon, z)}
@@ -363,7 +363,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
               );
             })}
             {viewZ !== playerZ && (
-              <span className="text-[10px] text-slate-500">Inspecting — tap a connected stair to move</span>
+              <span className="sgm-panel-muted text-[10px]">Inspecting — tap a connected stair to move</span>
             )}
           </div>
         )}
@@ -371,9 +371,9 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <MapLegend street={isStreet} />
           <div className="flex items-center gap-1" role="group" aria-label="Map zoom">
-            <button type="button" onClick={() => zoomBy(1 / 1.25)} aria-label="Zoom out" className="h-7 w-7 rounded border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 text-sm">−</button>
-            <button type="button" onClick={() => zoomBy(1.25)} aria-label="Zoom in" className="h-7 w-7 rounded border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 text-sm">+</button>
-            <button type="button" onClick={fitView} className="h-7 rounded border border-slate-700 bg-slate-900/80 px-2 text-xs text-slate-200 hover:border-slate-500">
+            <button type="button" onClick={() => zoomBy(1 / 1.25)} aria-label="Zoom out" className="sgm-map-chrome-btn h-7 w-7 rounded text-sm">−</button>
+            <button type="button" onClick={() => zoomBy(1.25)} aria-label="Zoom in" className="sgm-map-chrome-btn h-7 w-7 rounded text-sm">+</button>
+            <button type="button" onClick={fitView} className="sgm-map-chrome-btn h-7 rounded px-2 text-xs">
               {isHallPlan ? 'Fit floor' : 'Fit map'}
             </button>
           </div>
@@ -440,15 +440,15 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
           <div className="flex justify-between items-start mb-1">
             <p className="font-semibold text-amber-200/95 sgm-map-poi">{currentNode?.name}</p>
             {currentNode?.features?.primary && !isStreet && (
-              <span className="text-[10px] bg-slate-900 border border-amber-900/40 px-2 py-0.5 rounded text-amber-300">
+              <span className="sgm-panel-card rounded border border-amber-900/40 px-2 py-0.5 text-[10px] text-amber-300">
                 Primary: {currentNode.features.primary}
               </span>
             )}
           </div>
-          <p className="text-slate-300 text-xs mb-3">{currentNode?.description}</p>
+          <p className="sgm-panel-text mb-3 text-xs">{currentNode?.description}</p>
 
           <div className="flex justify-between items-center pt-2 border-t border-amber-900/25">
-            <span className="text-xs text-slate-400">
+            <span className="sgm-panel-muted text-xs">
               {isStreet
                 ? `Places: ${displayDungeon.nodes.length}`
                 : (() => {
@@ -674,7 +674,7 @@ function InteriorFloorPlan({
 
   if (nodes.length === 0) {
     return (
-      <p className="text-sm text-slate-400 py-8 text-center">
+      <p className="sgm-panel-muted py-8 text-center text-sm">
         No rooms mapped on {interiorFloorName(dungeon, viewZ)}.
       </p>
     );
