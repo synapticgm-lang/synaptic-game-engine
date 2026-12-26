@@ -131,6 +131,7 @@ export function createInitialState(
     materials: [],
     companions: [],
     quests: [],
+    droppedQuests: [],
     shrines: [],
     bestiary: [],
     relationships: [],

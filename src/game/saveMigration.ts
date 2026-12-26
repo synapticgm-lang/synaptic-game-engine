@@ -25,6 +25,7 @@ import { normalizeSaveCollections, repairCharacterVitals } from './saveNormalize
 import { syncContainerOccupancy } from './inventory';
 import { saveFileProblem } from './schemas';
 import { normalizeOfferedActionKeys } from './sceneAffordances';
+import { hydrateDroppedQuests } from './sideQuestCap';
 
 export type SaveRepairSeverity = 'cosmetic' | 'semantic';
 
@@ -239,6 +240,15 @@ export function applySaveRepair(state: GameState): SaveRepairResult {
       dirty: true,
       notes: [...result.notes, ...vitals.notes],
       severity: 'semantic',
+    };
+  }
+  const dropped = hydrateDroppedQuests(result.state);
+  if (dropped !== result.state) {
+    result = {
+      ...result,
+      state: dropped,
+      dirty: true,
+      notes: [...result.notes, 'dropped side quests hydrated'],
     };
   }
   const opening = repairOpeningPlayGate(result.state);
