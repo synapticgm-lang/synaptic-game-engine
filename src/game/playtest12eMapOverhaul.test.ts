@@ -28,13 +28,13 @@ describe('playtest12e — map contrast chrome', () => {
   });
 
   it('interior rooms keep outlines; fog sits inside unvisited boxes', () => {
-    expect(modalSrc).toContain("fill={isCurrent ? '#4a5a3a' : isVisited ? '#2a3428' : isSecret ? '#0a0c0e' : '#0e1214'}");
+    expect(modalSrc).toContain("fill={isCurrent ? '#4a5a3a' : isVisited ? (building ? '#d8c49a' : '#2a3428') : isSecret ? '#0a0c0e' : '#0e1214'}");
     expect(modalSrc).toContain("strokeDasharray={isSecret ? '4 4' : undefined}");
     expect(modalSrc).toContain('{!isVisited && !isSecret && (');
     expect(modalSrc).toContain('x={box.x + 2}');
     expect(modalSrc).toContain('fill="rgba(8, 10, 12, 0.92)"');
     expect(modalSrc).toContain('text-[18px] text-stone-400 font-bold tracking-wider');
-    expect(modalSrc).toContain('fill="#0e1012"');
+    expect(modalSrc).toContain("fill={building ? '#cbb892' : '#1a1814'}");
     expect(modalSrc).toContain('resolveInteriorEdgeKind');
     expect(modalSrc).toContain('interiorRoomFillKind');
     expect(modalSrc).toContain('isInteriorSecretUnlocked');
@@ -42,12 +42,12 @@ describe('playtest12e — map contrast chrome', () => {
   });
 
   it('street paths stay brighter; unvisited fog uses visitedNodeIds', () => {
-    expect(modalSrc).toContain('stroke="#7a8a7a"');
+    expect(modalSrc).toContain('stroke="#e8d5a3"');
     expect(modalSrc).toContain('strokeWidth={16}');
-    expect(modalSrc).toContain('fill="#0a0e0c"');
+    expect(modalSrc).toContain('fill="#cbb892"');
     expect(modalSrc).toContain('dungeon.visitedNodeIds.includes(node.id)');
     expect(modalSrc).toContain('bg-black/50 pointer-events-none');
-    expect(modalSrc).toContain('polygon points="5,1 9,5 5,9 1,5"');
+    expect(modalSrc).toContain('StreetLandmarkIcon');
     expect(modalSrc).not.toMatch(/Warcraft|Blizzard|Capcom|Resident Evil/i);
     expect(modalSrc).toContain('YouAreHereMarker');
     expect(modalSrc).toContain('MapCompass');
