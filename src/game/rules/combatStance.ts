@@ -95,7 +95,7 @@ export function stanceChips(state: GameState): { label: string; actionId: string
   return (['aggressive', 'guarded', 'balanced'] as const)
     .filter((s) => s !== now)
     .map((s) => ({
-      label: `Take a ${s} stance`,
+      label: `Take ${s === 'aggressive' ? 'an' : 'a'} ${s} stance`,
       actionId: `stance:${s}`,
       kind: 'stance' as const,
     }));

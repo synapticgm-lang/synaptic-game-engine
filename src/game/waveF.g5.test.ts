@@ -4,10 +4,12 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './defaults';
 import { simulateCombat, type EnemyStats } from './combat';
-import { settleStance, stanceMods, stanceOf } from './rules/combatStance';
+import { settleStance, stanceChips, stanceMods, stanceOf } from './rules/combatStance';
 import { bossPhaseOf, isPhasedBoss, tickBossPhase } from './rules/bossEncounter';
-import { hasSkillNode, settleSkillTreeUse, skillTreePanel, syncSkillTreeUnlocks } from './rules/skillTree';
-import { unspentStatPoints } from './rules/abilityPoints';
+import { hasSkillNode, settleSkillTreeUse, skillTreeChips, skillTreePanel, syncSkillTreeUnlocks } from './rules/skillTree';
+import { titleChips } from './rules/achievements';
+import { commitOfferedPad } from './playTranscript';
+import { systemPromptChips, unspentStatPoints } from './rules/abilityPoints';
 import type { GameState } from './types';
 
 function lit(over: Partial<GameState> = {}): GameState {
@@ -98,5 +100,33 @@ describe('Wave F g5 combat, skill trees, bosses', () => {
     const a = simulateCombat(aggressive, { ...foe, hp: 1, maxHp: 1 }, { rng });
     const b = simulateCombat(balanced, { ...foe, hp: 1, maxHp: 1 }, { rng });
     expect(a.attackMath!.playerAc).toBe(b.attackMath!.playerAc - 1);
+  });
+
+  it('keeps stance, skill-tree, and title chips off the committed scene pad', () => {
+    const start = syncSkillTreeUnlocks(lit({
+      sandboxAwardKeys: ['title:blooded'],
+      character: {
+        ...lit().character,
+        activeTitle: 'Blooded',
+      },
+    })).state;
+    expect(skillTreeChips(start)).toEqual([]);
+    expect(stanceChips(start)).toEqual([]);
+    const fighting = {
+      ...start,
+      activeEncounter: { name: foe.name, hp: foe.hp, maxHp: foe.maxHp, level: foe.level, strength: 10, dexterity: 10, constitution: 10, armorClass: 10, xpReward: 0, goldReward: 0 },
+    };
+    expect(skillTreeChips(fighting).some((c) => c.actionId === 'skill:second-wind')).toBe(true);
+    expect(stanceChips(fighting).length).toBeGreaterThan(0);
+    const pad = commitOfferedPad({ ...fighting, offeredPad: null });
+    const ids = (pad.offeredPad?.chips ?? []).map((c) => c.actionId);
+    expect(ids.some((id) => id.startsWith('skill:') || id.startsWith('stance:') || id.startsWith('title:'))).toBe(false);
+    expect(systemPromptChips(fighting).some((c) => c.kind === 'skill' || c.kind === 'stance' || c.kind === 'title')).toBe(false);
+    expect(titleChips({
+      ...start,
+      engineMode: 'litrpg',
+      systemHousing: undefined,
+      sandboxAwardKeys: ['title:blooded', 'title:sworn'],
+    }).length).toBeGreaterThan(0);
   });
 });

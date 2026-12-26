@@ -177,6 +177,8 @@ export function settleSkillTreeUse(state: GameState, input: string): SkillTreeSe
 
 export function skillTreeChips(state: GameState): { label: string; actionId: string; kind: 'skill' }[] {
   if (!skillTreeAllowed(state)) return [];
+  const fighting = !!state.activeEncounter || !!state.roundCombat;
+  if (!fighting) return [];
   const out: { label: string; actionId: string; kind: 'skill' }[] = [];
   if (hasSkillNode(state, 'second-wind')) out.push({ label: 'Use Second Wind', actionId: 'skill:second-wind', kind: 'skill' });
   if (hasSkillNode(state, 'arcane-spark')) out.push({ label: 'Use Arcane Spark', actionId: 'skill:arcane-spark', kind: 'skill' });
