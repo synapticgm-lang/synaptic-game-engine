@@ -13,7 +13,6 @@ import {
 import type { ActiveDungeonState, MapNode } from '../game/mapEngine';
 import {
   interiorDoorAnchor,
-  interiorFloorLabel,
   interiorFloorName,
   interiorRoomFillKind,
   isInteriorSecretUnlocked,
@@ -29,6 +28,7 @@ import { isGenericMapPlace } from '../game/questPlay';
 import { isInteriorMap, isInteriorPlace, isStreetMap, mapScaleLabel } from '../game/placeAuthority';
 import type { Location3D } from '../game/types';
 import { exteriorDoor, exteriorWalls, planRoomOf, windowMarks } from '../game/floorPlan';
+import { fitContentInCanvas, layoutStreetPlaces } from '../game/mapVisualLayout';
 import { useModalShell } from './useModalShell';
 
 interface DungeonMapModalProps {
@@ -111,14 +111,59 @@ function MapLegend({ street }: { street: boolean }) {
 function MapCompass({ x, y }: { x: number; y: number }) {
   return (
     <g transform={`translate(${x}, ${y})`} aria-hidden>
-      <circle cx="0" cy="0" r="22" fill="rgba(20,16,12,0.55)" stroke="#c9a227" strokeWidth="1.2" />
-      <circle cx="0" cy="0" r="16" fill="none" stroke="#8a7a5e" strokeWidth="0.6" opacity="0.7" />
-      <polygon points="0,-14 4,-2 0,0 -4,-2" fill="#e8d5a3" />
-      <polygon points="0,14 4,2 0,0 -4,2" fill="#5c4a32" />
-      <text x="0" y="-26" textAnchor="middle" fill="#e8d5a3" fontSize="10" fontFamily="Cinzel, serif">
+      <circle cx="0" cy="0" r="24" fill="rgba(20,16,12,0.62)" stroke="#c9a227" strokeWidth="1.4" />
+      <circle cx="0" cy="0" r="17" fill="none" stroke="#8a7a5e" strokeWidth="0.7" opacity="0.75" />
+      <polygon points="0,-16 4.5,-2 0,0 -4.5,-2" fill="#e8d5a3" />
+      <polygon points="0,16 4.5,2 0,0 -4.5,2" fill="#5c4a32" />
+      <polygon points="16,0 2,4.5 0,0 2,-4.5" fill="#d4c4a0" opacity="0.9" />
+      <polygon points="-16,0 -2,4.5 0,0 -2,-4.5" fill="#5c4a32" />
+      <text x="0" y="-28" textAnchor="middle" fill="#e8d5a3" fontSize="10" fontFamily="Cinzel, serif">
         N
       </text>
     </g>
+  );
+}
+
+function streetLandmarkKind(node: MapNode): 'town' | 'dungeon' | 'camp' | 'tavern' {
+  const tags = (node.tags ?? []).join(' ').toLowerCase();
+  const name = node.name.toLowerCase();
+  if (tags.includes('entrance') || tags.includes('micro_dungeon') || /ruin|dungeon|cave/.test(name)) return 'dungeon';
+  if (/inn|tavern/.test(name) || tags.includes('inn')) return 'tavern';
+  if (/camp/.test(name)) return 'camp';
+  return 'town';
+}
+
+function StreetLandmarkIcon({ kind, current }: { kind: ReturnType<typeof streetLandmarkKind>; current: boolean }) {
+  const stroke = current ? '#fbbf24' : '#e8d5a3';
+  const fill = current ? '#3f2e18' : '#2a3328';
+  if (kind === 'dungeon') {
+    return (
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden>
+        <path d="M4 18 V9 Q11 2 18 9 V18 Z" fill={fill} stroke={stroke} strokeWidth="1.4" />
+        <rect x="9" y="12" width="4" height="6" fill="#1a140e" />
+      </svg>
+    );
+  }
+  if (kind === 'tavern') {
+    return (
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden>
+        <rect x="5" y="6" width="9" height="11" rx="1" fill={fill} stroke={stroke} strokeWidth="1.4" />
+        <path d="M14 8 H17 Q19 8 19 11 Q19 14 17 14 H14" fill="none" stroke={stroke} strokeWidth="1.3" />
+      </svg>
+    );
+  }
+  if (kind === 'camp') {
+    return (
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden>
+        <path d="M11 3 L19 18 H3 Z" fill={fill} stroke={stroke} strokeWidth="1.4" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden>
+      <path d="M3 18 V10 L8 5 L13 10 V18 Z" fill={fill} stroke={stroke} strokeWidth="1.3" />
+      <path d="M12 18 V11 L16 7 L20 11 V18 Z" fill={fill} stroke={stroke} strokeWidth="1.3" />
+    </svg>
   );
 }
 
@@ -165,6 +210,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
     [displayDungeon]
   );
   const [viewZ, setViewZ] = useState(playerZ);
+  const [pickedNodeId, setPickedNodeId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen || !displayDungeon || !isInteriorMap(displayDungeon)) return;
@@ -175,6 +221,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
   const frameRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<MapViewport>({ scale: 1, x: 0, y: 0 });
+  const [canvas, setCanvas] = useState({ w: 560, h: 360 });
   const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
   const justDragged = useRef(false);
 
@@ -182,12 +229,24 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
     const frame = frameRef.current;
     const content = contentRef.current;
     if (!frame || !content) return;
-    setView(fitViewport(content.offsetWidth, content.offsetHeight, frame.clientWidth, frame.clientHeight));
+    setView(fitViewport(content.offsetWidth, content.offsetHeight, frame.clientWidth, frame.clientHeight, 0));
   }, []);
 
   useLayoutEffect(() => {
-    if (isOpen && displayDungeon) fitView();
-  }, [isOpen, displayDungeon?.blueprintId, viewZ, fitView]);
+    if (!isOpen || !displayDungeon) return;
+    const frame = frameRef.current;
+    if (!frame) return;
+    const measure = () => {
+      const w = frame.clientWidth;
+      const h = frame.clientHeight;
+      if (w > 0 && h > 0) setCanvas((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+      fitView();
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(frame);
+    return () => ro.disconnect();
+  }, [isOpen, displayDungeon?.blueprintId, viewZ, fitView, canvas.w, canvas.h]);
 
   const zoomBy = (factor: number, clientX?: number, clientY?: number) => {
     const frame = frameRef.current;
@@ -368,7 +427,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setViewZ(z)}
-                  className={`px-2.5 py-1 rounded border text-xs font-semibold transition ${
+                  className={`min-h-[44px] min-w-[44px] px-2.5 py-1 rounded border text-xs font-semibold transition ${
                     selected
                       ? 'border-amber-500/80 bg-amber-950/50 text-amber-100'
                       : 'border-slate-700 bg-slate-900/70 text-slate-300 hover:border-slate-500'
@@ -410,7 +469,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
               e.preventDefault();
             }
           }}
-          className={`relative flex-1 my-3 h-[55vh] min-h-[360px] overflow-hidden touch-none cursor-grab active:cursor-grabbing rounded-lg sgm-adventure-map-canvas ${
+          className={`relative flex-1 my-3 h-[min(64vh,520px)] min-h-[min(420px,62vh)] overflow-hidden touch-none cursor-grab active:cursor-grabbing rounded-lg sgm-adventure-map-canvas ${
             isStreet ? 'sgm-adventure-map-canvas--zone' : 'sgm-adventure-map-canvas--interior'
           }`}
         >
@@ -423,7 +482,14 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
             <StreetMapCanvas
               dungeon={displayDungeon}
               currentNodeId={displayDungeon.currentNodeId}
-              onMoveNode={onMoveNode}
+              pickedNodeId={pickedNodeId}
+              canvasW={canvas.w}
+              canvasH={canvas.h}
+              onPickNode={setPickedNodeId}
+              onMoveNode={(nodeId) => {
+                setPickedNodeId(nodeId);
+                onMoveNode(nodeId);
+              }}
               combatLocked={combatLocked}
               symbolCtx={symbolCtx}
               onEnterSite={
@@ -439,6 +505,8 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
             <InteriorFloorPlan
               dungeon={displayDungeon}
               currentNodeId={displayDungeon.currentNodeId}
+              canvasW={canvas.w}
+              canvasH={canvas.h}
               viewZ={isHallPlan ? viewZ : displayDungeon.currentZLevel}
               onMoveNode={(nodeId) => {
                 onMoveNode(nodeId);
@@ -453,16 +521,34 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
           </div>
         </div>
 
-        <div className="sgm-adventure-map-footer border rounded-lg p-3 text-sm">
+        <div className="sgm-adventure-map-footer border rounded-lg p-3 text-sm" data-testid="local-map-place-card">
           <div className="flex justify-between items-start mb-1">
-            <p className="font-semibold text-amber-200/95 sgm-map-poi">{currentNode?.name}</p>
+            <p className="font-semibold text-amber-200/95 sgm-map-poi">{(displayDungeon.nodes.find((n) => n.id === pickedNodeId) ?? currentNode)?.name}</p>
             {currentNode?.features?.primary && !isStreet && (
               <span className="text-[10px] bg-slate-900 border border-amber-900/40 px-2 py-0.5 rounded text-amber-300">
                 Primary: {currentNode.features.primary}
               </span>
             )}
           </div>
-          <p className="text-slate-300 text-xs mb-3">{currentNode?.description}</p>
+          <p className="text-slate-300 text-xs mb-3">{(displayDungeon.nodes.find((n) => n.id === pickedNodeId) ?? currentNode)?.description}</p>
+          {(() => {
+            const detail = displayDungeon.nodes.find((n) => n.id === pickedNodeId) ?? currentNode;
+            if (!detail) return null;
+            const here = detail.id === displayDungeon.currentNodeId;
+            const visited = displayDungeon.visitedNodeIds.includes(detail.id);
+            const links = detail.connections
+              .map((id) => displayDungeon.nodes.find((n) => n.id === id)?.name)
+              .filter((n): n is string => !!n);
+            return (
+              <p className="mb-2 text-[11px] text-slate-400">
+                {here ? 'Here' : visited ? 'Visited' : 'Seen / Rumoured'}
+                {links.length > 0 ? ` · Routes: ${links.join(', ')}` : ''}
+                {mapFocusPlace?.trim() && detail.name.toLowerCase().includes(mapFocusPlace.trim().toLowerCase())
+                  ? ` · Quest: ${mapFocusPlace.trim()}`
+                  : ''}
+              </p>
+            );
+          })()}
 
           <div className="flex justify-between items-center pt-2 border-t border-amber-900/25">
             <span className="text-xs text-slate-400">
@@ -506,9 +592,13 @@ function InteriorFloorPlan({
   building = false,
   combatLocked = false,
   symbolCtx,
+  canvasW,
+  canvasH,
 }: {
   dungeon: ActiveDungeonState;
   currentNodeId: string;
+  canvasW: number;
+  canvasH: number;
   viewZ: number;
   onMoveNode: (nodeId: string) => void;
   /** Building plan (shared walls, doors, windows, stairs) — otherwise cave/dungeon chambers and tunnels. */
@@ -546,6 +636,7 @@ function InteriorFloorPlan({
   const maxBottom = Math.max(...boxes.map((b) => b.box.y + b.box.h), pad + unit);
   const width = maxRight + pad;
   const height = maxBottom + pad;
+  const planFit = fitContentInCanvas({ x: 0, y: 0, w: width, h: height }, canvasW, canvasH);
   const current = dungeon.nodes.find((n) => n.id === currentNodeId);
   const playerOnThisFloor = (current?.zLevel ?? 0) === viewZ;
 
@@ -698,8 +789,8 @@ function InteriorFloorPlan({
   }
 
   return (
-    <div className="relative" style={{ minWidth: width, minHeight: height }}>
-      <svg className="absolute inset-0" width={width} height={height} aria-hidden>
+    <div className="relative" style={{ width: canvasW, height: canvasH }}>
+      <svg className="absolute inset-0" width={canvasW} height={canvasH} aria-hidden>
         <defs>
           <pattern id="sgm-stone-hatch" width="8" height="8" patternUnits="userSpaceOnUse">
             <path d="M0 8 L8 0" stroke="#3a4a4a" strokeWidth="0.6" opacity="0.35" />
@@ -712,8 +803,9 @@ function InteriorFloorPlan({
             <stop offset="100%" stopColor="#0c0e12" stopOpacity="0.82" />
           </radialGradient>
         </defs>
-        <rect width={width} height={height} fill="#0e1012" opacity="1" />
-        <rect width={width} height={height} fill="url(#sgm-stone-hatch)" opacity="0.2" />
+        <rect width={canvasW} height={canvasH} fill={building ? '#cbb892' : '#1a1814'} opacity="1" />
+        <rect width={canvasW} height={canvasH} fill="url(#sgm-stone-hatch)" opacity="0.28" />
+        <g transform={`translate(${planFit.tx} ${planFit.ty}) scale(${planFit.scale})`}>
         {!building && connectionMarks}
         {nodes.map((node) => {
           const box = roomBox(node);
@@ -751,8 +843,8 @@ function InteriorFloorPlan({
                       ? 'sgm-map-room--secret'
                       : 'sgm-map-room--unvisited'
                 }
-                fill={isCurrent ? '#4a5a3a' : isVisited ? '#2a3428' : isSecret ? '#0a0c0e' : '#0e1214'}
-                stroke={isCurrent ? '#8a9a6a' : isVisited ? '#4a6a4a' : isSecret ? '#3a4a4a' : '#5a6a7a'}
+                fill={isCurrent ? '#4a5a3a' : isVisited ? (building ? '#d8c49a' : '#2a3428') : isSecret ? '#0a0c0e' : '#0e1214'}
+                stroke={isCurrent ? '#8a9a6a' : isVisited ? (building ? '#6b5340' : '#4a6a4a') : isSecret ? '#3a4a4a' : '#5a6a7a'}
                 strokeWidth={isCurrent ? 2.5 : isVisited ? 2.0 : 1.5}
                 strokeDasharray={isSecret ? '4 4' : undefined}
                 opacity={1}
@@ -840,7 +932,8 @@ function InteriorFloorPlan({
             {connectionMarks}
           </g>
         )}
-        <MapCompass x={width - 36} y={36} />
+        </g>
+        <MapCompass x={canvasW - 36} y={36} />
       </svg>
       {nodes.map((node) => {
         const box = roomBox(node);
@@ -869,7 +962,12 @@ function InteriorFloorPlan({
                     : node.name
                   : 'Unexplored room'
             }
-            style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
+            style={{
+              left: box.x * planFit.scale + planFit.tx,
+              top: box.y * planFit.scale + planFit.ty,
+              width: box.w * planFit.scale,
+              height: box.h * planFit.scale,
+            }}
             className="absolute z-10 flex flex-col items-center justify-center px-1 text-center"
           >
             {isVisited ? (
@@ -897,7 +995,7 @@ function InteriorFloorPlan({
             ) : isSecret ? (
               <span className="text-[10px] text-stone-700 font-serif opacity-60">···</span>
             ) : (
-              <span className="text-[18px] text-stone-400 font-bold tracking-wider">?</span>
+              <span className="text-[18px] text-stone-400 font-bold tracking-wider" aria-label="Unexplored room">?</span>
             )}
           </button>
         );
@@ -927,20 +1025,34 @@ function pathBetween(ax: number, ay: number, bx: number, by: number) {
 function StreetMapCanvas({
   dungeon,
   currentNodeId,
+  pickedNodeId,
+  onPickNode,
   onMoveNode,
   onEnterSite,
   combatLocked = false,
   symbolCtx,
+  canvasW,
+  canvasH,
 }: {
   dungeon: ActiveDungeonState;
   currentNodeId: string;
+  pickedNodeId?: string | null;
+  onPickNode?: (nodeId: string) => void;
   onMoveNode: (nodeId: string) => void;
   onEnterSite?: (siteName: string) => void;
   combatLocked?: boolean;
   symbolCtx: MapSymbolContext;
+  canvasW: number;
+  canvasH: number;
 }) {
-  const size = 560;
   const current = dungeon.nodes.find((n) => n.id === currentNodeId);
+  const streetLayout = layoutStreetPlaces(
+    dungeon.nodes.map((node) => ({ id: node.id, ...streetPx(node) })),
+    canvasW,
+    canvasH
+  );
+  const place = (node: MapNode) => streetLayout.places[node.id] ?? streetPx(node);
+  const cardW = streetLayout.cardW;
   const pathEdges: { key: string; d: string }[] = [];
   const seen = new Set<string>();
   for (const node of dungeon.nodes) {
@@ -950,40 +1062,41 @@ function StreetMapCanvas({
       seen.add(key);
       const target = dungeon.nodes.find((n) => n.id === targetId);
       if (!target) continue;
-      const a = streetPx(node);
-      const b = streetPx(target);
+      const a = place(node);
+      const b = place(target);
       pathEdges.push({ key, d: pathBetween(a.x, a.y, b.x, b.y) });
     }
   }
 
   return (
-    <div className="relative min-w-[560px] min-h-[560px]">
-      <svg className="absolute inset-0 h-[560px] w-[560px]" viewBox={`0 0 ${size} ${size}`} aria-hidden>
+    <div className="relative" style={{ width: canvasW, height: canvasH }}>
+      <svg className="absolute inset-0" width={canvasW} height={canvasH} viewBox={`0 0 ${canvasW} ${canvasH}`} aria-hidden>
         <defs>
           <radialGradient id="sgm-zone-vignette" cx="50%" cy="45%" r="65%">
             <stop offset="0%" stopColor="#243028" stopOpacity="0.15" />
             <stop offset="100%" stopColor="#0c100e" stopOpacity="0.55" />
           </radialGradient>
         </defs>
-        <rect width={size} height={size} fill="#0a0e0c" opacity="0.95" />
-        <ellipse cx="140" cy="160" rx="90" ry="70" fill="#1a2a1c" opacity="0.6" />
-        <ellipse cx="400" cy="200" rx="110" ry="80" fill="#182818" opacity="0.55" />
-        <ellipse cx="280" cy="400" rx="130" ry="70" fill="#1a2a1a" opacity="0.5" />
-        <ellipse cx="420" cy="420" rx="70" ry="55" fill="#1e2e1e" opacity="0.45" />
-        <ellipse cx="280" cy="280" rx="200" ry="160" fill="none" stroke="#3a4a3a" strokeWidth="1.5" opacity="0.65" />
-        <ellipse cx="280" cy="280" rx="140" ry="110" fill="none" stroke="#3a4a3a" strokeWidth="1.2" opacity="0.55" />
-        <ellipse cx="280" cy="280" rx="80" ry="60" fill="none" stroke="#3a4a3a" strokeWidth="1" opacity="0.45" />
-        <rect width={size} height={size} fill="url(#sgm-zone-vignette)" />
+        <rect width={canvasW} height={canvasH} fill="#cbb892" opacity="0.95" />
+        <ellipse cx={canvasW * 0.25} cy={canvasH * 0.29} rx={canvasW * 0.16} ry={canvasH * 0.18} fill="#8aa05a" opacity="0.45" />
+        <ellipse cx={canvasW * 0.71} cy={canvasH * 0.36} rx={canvasW * 0.2} ry={canvasH * 0.2} fill="#6f8a4a" opacity="0.4" />
+        <ellipse cx={canvasW * 0.5} cy={canvasH * 0.71} rx={canvasW * 0.23} ry={canvasH * 0.18} fill="#7d9150" opacity="0.38" />
+        <ellipse cx={canvasW * 0.75} cy={canvasH * 0.75} rx={canvasW * 0.12} ry={canvasH * 0.14} fill="#5f7a48" opacity="0.35" />
+        <ellipse cx={canvasW * 0.16} cy={canvasH * 0.77} rx={canvasW * 0.12} ry={canvasH * 0.1} fill="#4d7c8a" opacity="0.28" />
+        <ellipse cx={canvasW * 0.5} cy={canvasH * 0.5} rx={canvasW * 0.36} ry={canvasH * 0.4} fill="none" stroke="#3a4a3a" strokeWidth="1.5" opacity="0.65" />
+        <ellipse cx={canvasW * 0.5} cy={canvasH * 0.5} rx={canvasW * 0.25} ry={canvasH * 0.28} fill="none" stroke="#3a4a3a" strokeWidth="1.2" opacity="0.55" />
+        <ellipse cx={canvasW * 0.5} cy={canvasH * 0.5} rx={canvasW * 0.14} ry={canvasH * 0.16} fill="none" stroke="#3a4a3a" strokeWidth="1" opacity="0.45" />
+        <rect width={canvasW} height={canvasH} fill="url(#sgm-zone-vignette)" />
 
         {pathEdges.map(({ key, d }) => (
           <g key={key}>
-            <path d={d} fill="none" stroke="#4a5a4a" strokeWidth={16} strokeLinecap="round" opacity={0.85} />
-            <path d={d} fill="none" stroke="#7a8a7a" strokeWidth={6} strokeLinecap="round" opacity={0.95} />
+            <path d={d} fill="none" stroke="#8a7048" strokeWidth={16} strokeLinecap="round" opacity={0.85} />
+            <path d={d} fill="none" stroke="#e8d5a3" strokeWidth={6} strokeLinecap="round" opacity={0.95} />
           </g>
         ))}
 
-        <MapCompass x={size - 40} y={40} />
-        <g transform={`translate(36, ${size - 28})`}>
+        <MapCompass x={canvasW - 40} y={40} />
+        <g transform={`translate(36, ${canvasH - 28})`}>
           <rect x="0" y="0" width="72" height="3" fill="#94a3b8" opacity="0.7" />
           <text x="0" y="16" fill="#94a3b8" fontSize="9" fontFamily="ui-sans-serif, system-ui">
             ~ 1 km
@@ -992,8 +1105,9 @@ function StreetMapCanvas({
       </svg>
 
       {dungeon.nodes.map((node) => {
-        const { x, y } = streetPx(node);
+        const { x, y } = place(node);
         const isCurrent = node.id === currentNodeId;
+        const isPicked = node.id === (pickedNodeId ?? currentNodeId);
         const canMove = !combatLocked && !!current?.connections.includes(node.id);
         const isEntrance = (node.tags ?? []).some((t) => t === 'entrance' || t === 'micro_dungeon');
         const isMapped = dungeon.visitedNodeIds.includes(node.id);
@@ -1001,48 +1115,37 @@ function StreetMapCanvas({
           <React.Fragment key={node.id}>
             {!isMapped && !isCurrent && (
               <div
-                style={{ left: `${x - 80}px`, top: `${y - 40}px` }}
-                className="absolute z-[8] h-[80px] w-[160px] rounded bg-black/50 pointer-events-none"
+                style={{ left: `${x - cardW / 2 - 6}px`, top: `${y - 40}px`, width: cardW + 12 }}
+                className="absolute z-[8] h-[80px] rounded bg-black/50 pointer-events-none"
                 aria-hidden
               />
             )}
             <div
-              style={{ left: `${x - 6}px`, top: `${y - 16}px` }}
+              style={{ left: `${x - 11}px`, top: `${y - 28}px` }}
               className="absolute z-[9] pointer-events-none"
               aria-hidden
             >
-              {isEntrance ? (
-                <svg width="12" height="12" viewBox="0 0 12 12">
-                  <rect x="0.5" y="0.5" width="11" height="11" fill="#6a5a3a" stroke="#ca9a2a" strokeWidth="1.5" rx="1" />
-                </svg>
-              ) : isCurrent ? (
-                <svg width="10" height="10" viewBox="0 0 10 10">
-                  <polygon points="5,1 9,5 5,9 1,5" fill="#8a7a4a" stroke="#e8d5a3" strokeWidth="1.2" />
-                </svg>
-              ) : (
-                <svg width="8" height="8" viewBox="0 0 8 8">
-                  <rect x="0.5" y="0.5" width="7" height="7" fill="#5a6a5a" stroke="#7a8a7a" strokeWidth="1" rx="0.5" />
-                </svg>
-              )}
+              <StreetLandmarkIcon kind={streetLandmarkKind(node)} current={isCurrent} />
             </div>
             <button
               type="button"
               onClick={() => {
+                onPickNode?.(node.id);
                 if (isEntrance && isCurrent && onEnterSite) {
                   onEnterSite(node.name);
                   return;
                 }
                 if (canMove) onMoveNode(node.id);
               }}
-              disabled={!canMove && !isCurrent}
+              disabled={!canMove && !isCurrent && !isMapped}
               title={isEntrance ? `${node.name} (enter site)` : node.name}
-              style={{ left: `${x - 70}px`, top: `${y - 28}px` }}
-              className={`sgm-map-poi absolute z-10 w-[140px] rounded border px-2 py-1.5 text-center transition ${
-                isCurrent
+              style={{ left: `${x - cardW / 2}px`, top: `${y - 8}px`, width: cardW }}
+              className={`sgm-map-poi absolute z-10 rounded-xl border px-2 py-1.5 text-center shadow-md transition ${
+                isCurrent || isPicked
                   ? 'sgm-map-poi--here border-amber-400/90 bg-[#2a2118]/95 text-amber-50'
                   : isEntrance
-                    ? 'border-amber-600/70 bg-[#1a241c]/92 text-amber-50 hover:border-amber-400'
-                    : 'border-stone-500/70 bg-[#152018]/90 text-stone-100 hover:border-amber-500/70'
+                    ? 'border-amber-600/70 bg-[#3a2e1c]/92 text-amber-50 hover:border-amber-400'
+                    : 'border-[#6b5340]/80 bg-[#efe0b8]/92 text-[#2a2118] hover:border-amber-500/70'
               } ${canMove || (isEntrance && isCurrent) ? 'cursor-pointer' : ''}`}
             >
               <span className="flex items-center justify-center gap-1">
@@ -1050,7 +1153,7 @@ function StreetMapCanvas({
                 {isEntrance && !isCurrent && (
                   <span className="inline-block h-2 w-2 rounded-sm bg-amber-500/90" aria-hidden />
                 )}
-                <span className="block text-[11px] font-medium leading-tight break-words">{node.name}</span>
+                <span className="block text-[12px] font-medium leading-tight break-words">{node.name}</span>
               </span>
               <span className="flex justify-center">
                 <SymbolRow symbols={roomSymbols(dungeon, node, symbolCtx)} />

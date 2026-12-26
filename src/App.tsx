@@ -1,6 +1,7 @@
 import { shouldUseComicGrid } from '@/game/comicImagePrompt';
 import { promiseViews, questTargetViews } from '@/game/questView';
 import { worldMapLayoutFor } from '@/game/worldMapLayout';
+import { worldMapPlaceFactsFor } from '@/game/mapVisualLayout';
 import { visibleJournalQuests } from '@/game/questPlay';
 import { isExplorableDungeon } from '@/game/placeAuthority';
 import { isAloneArrivalOpening } from '@/game/openingEstablishment';
@@ -623,7 +624,14 @@ export default function App() {
 
       {/* WM-b: world map (atlas) */}
       <Suspense fallback={null}>
-        <WorldMapModal isOpen={showWorldMap} onClose={() => setShowWorldMap(false)} layout={state && showWorldMap ? worldMapLayoutFor(state) : null} title={state?.worldAtlas?.outlineName} />
+        <WorldMapModal
+          isOpen={showWorldMap}
+          onClose={() => setShowWorldMap(false)}
+          layout={state && showWorldMap ? worldMapLayoutFor(state) : null}
+          title={state?.worldAtlas?.outlineName}
+          outlineId={state?.worldAtlas?.outlineId}
+          placeFacts={state && showWorldMap ? worldMapPlaceFactsFor(state, worldMapLayoutFor(state)) : undefined}
+        />
       </Suspense>
 
       {/* Dungeon Fog of War Map Modal */}
