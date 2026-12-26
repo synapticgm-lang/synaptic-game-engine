@@ -46,14 +46,14 @@ test.describe('Synaptic GM smoke', () => {
       await assertReachable(page, page.getByRole('textbox', { name: 'Player action input' }), 'Player action input');
       await assertNoHorizontalOverflow(page);
 
-      await openHudPanel(page, 'Inventory & Character', 'Inventory');
+      await openHudPanel(page, 'Inventory and character', 'Inventory');
       await expect(page.getByRole('tab', { name: 'Character', exact: true })).toBeVisible();
       await page.getByRole('tab', { name: 'Bags', exact: true }).click();
       await assertNoHorizontalOverflow(page);
       await assertReachable(page, page.getByTitle('Close').first(), 'Close inventory');
       await closeByTitle(page);
 
-      await openHudPanel(page, 'Inventory & Character', 'Inventory');
+      await openHudPanel(page, 'Inventory and character', 'Inventory');
       if (mode === 'Tabletop Fantasy') {
         await page.getByRole('tab', { name: 'Tabletop Sheet', exact: true }).click();
         await expect(page.getByTestId('tabletop-sheet-layout')).toBeVisible();
@@ -76,9 +76,9 @@ test.describe('Synaptic GM smoke', () => {
         await expect(salvage).toHaveCount(0);
       }
 
-      await openHudPanel(page, 'Quests', 'Quests');
+      await openHudPanel(page, 'Quest journal', 'Quest journal');
       await expect(page.getByRole('heading', { name: 'Quest Journal' })).toBeVisible();
-      await page.getByRole('button', { name: /^active \(\d+\)/i }).click();
+      await page.getByRole('tab', { name: /^active \(\d+\)/i }).click();
       const choicesTab = page.getByTestId('choice-journal-tab');
       if (await choicesTab.isVisible().catch(() => false)) {
         await choicesTab.click();
@@ -115,7 +115,7 @@ test.describe('Synaptic GM smoke', () => {
     await waitForScenePads(page, 4);
     await dismissQuestUnlockIfNeeded(page);
     await assertNoHorizontalOverflow(page);
-    await openHudPanel(page, 'Quests', 'Quests');
+    await openHudPanel(page, 'Quest journal', 'Quest journal');
     await expect(page.getByRole('heading', { name: 'Quest Journal' })).toBeVisible();
     await page.getByRole('button', { name: 'Close quest journal' }).click();
     assertCleanProbe(probe);

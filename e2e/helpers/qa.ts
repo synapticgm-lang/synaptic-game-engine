@@ -140,12 +140,13 @@ export async function openHudPanel(page: Page, desktopTitle: string, mobileLabel
 }
 
 export async function closeByTitle(page: Page, title = 'Close'): Promise<void> {
-  const named = page.getByRole('button', { name: title });
-  if (await named.first().isVisible().catch(() => false)) {
-    await named.first().click();
+  // Exact name so "Close adventurer panel" does not steal the click from a modal Close button behind the overlay.
+  const exact = page.getByRole('button', { name: title, exact: true });
+  if (await exact.last().isVisible().catch(() => false)) {
+    await exact.last().click();
     return;
   }
-  await page.getByTitle('Close').first().click();
+  await page.getByTitle(title).last().click();
 }
 
 async function clickIfVisible(locator: Locator): Promise<boolean> {

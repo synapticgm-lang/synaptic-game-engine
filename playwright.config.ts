@@ -25,6 +25,9 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     video: 'off',
     ignoreHTTPSErrors: true,
+    // Production preview registers the PWA worker, which would fetch Supabase
+    // itself and skip Playwright route stubs. Block workers so smoke stays offline.
+    serviceWorkers: 'block',
   },
   webServer: {
     command: `npm run build && npm run preview -- --host 127.0.0.1 --port ${PORT} --strictPort`,
