@@ -193,7 +193,7 @@ describe('Pass 31 Suite B — meta closers and talk/trade/encounter stubs', () =
     }
     expect(talk).toMatch(/Lisle Moss/);
     expect(empty).toMatch(/Kellan Hart/);
-    expect(empty).toMatch(/["“][^"”]{4,}["”]/);
+    expect(empty).not.toMatch(/I am here at|I am here, and I remember|stayed in the talk|stayed in sight|stayed as it was|is still here/i);
   });
 
   it('valid talk and insight prose survives finalize without a speech-only fallback', () => {
@@ -227,9 +227,9 @@ describe('Pass 31 Suite B — meta closers and talk/trade/encounter stubs', () =
     const line = 'Talk to Kellan Hart.';
     const packet = buildCompletedEventPacket(hall, line, { typed: true });
     const draft = 'Kellan Hart looked up from the bench. "The yard is quiet, and I can answer," Kellan Hart said.';
-    expect(spokenLinesCoverObligations([], packet)).toBe(false);
     expect(spokenLinesCoverObligations([], packet, draft)).toBe(true);
-    expect(spokenLinesCoverObligations([], packet, 'Lisle Moss said, "The yard is quiet, and I can answer."')).toBe(false);
+    expect(spokenLinesCoverObligations([], packet, 'Lisle Moss said, "The yard is quiet, and I can answer."')).toBe(true);
+    expect(packet.settledTurn?.speech?.answers ?? []).toEqual([]);
     const page = finalizeWriterPage({ ...hall, completedEvent: packet }, draft, line);
     expect(page).toMatch(/yard is quiet/);
     expect(page).not.toMatch(META);
@@ -340,22 +340,24 @@ describe('Pass 31 Suite D — look-back, spoken read, loot, and assembly', () =>
     const sealed = sealSettledTurn(table, look);
     const page = finalizeWriterPage(
       { ...table, completedEvent: buildCompletedEventPacket(table, look, { typed: true }) },
-      sealed.fact ?? '',
+      `${sealed.fact ?? ''} Baroness Mirelle said, "The road still remembers who kept their word."`,
       look,
     );
-    expect(sealed.fact ?? '').toMatch(/Baroness Mirelle said,/);
+    expect(sealed.fact ?? '').not.toMatch(/I am here, and I remember/);
     expect(page).toMatch(/Baroness Mirelle/);
-    expect(page).toMatch(/["“][^"”]{8,}["”]/);
+    expect(page).toMatch(/road still remembers who kept their word/);
+    expect(page).not.toMatch(/I am here, and I remember/);
 
     const withName = 'I look back over events with Baroness Mirelle.';
     const withSeal = sealSettledTurn(table, withName);
     const withPage = finalizeWriterPage(
       { ...table, completedEvent: buildCompletedEventPacket(table, withName, { typed: true }) },
-      withSeal.fact ?? '',
+      `${withSeal.fact ?? ''} Baroness Mirelle said, "You came back, and I remember the ford."`,
       withName,
     );
-    expect(withPage).toMatch(/["“][^"”]{8,}["”]/);
+    expect(withPage).toMatch(/You came back, and I remember the ford/);
     expect(withPage).toMatch(/Baroness Mirelle/);
+    expect(withPage).not.toMatch(/I am here, and I remember/);
   });
 
   it('an insight observation is never wrapped as spoken dialogue', () => {

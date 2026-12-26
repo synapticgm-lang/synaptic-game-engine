@@ -404,9 +404,14 @@ describe('Pass 29 Suite D — panel, spend, flee, dead offers, and records', () 
     const look = 'I look back over the road: who I met, what I promised, and how Faye Hart regards me now.';
     const sealed = sealSettledTurn(table, look);
     expect(sealed.fact ?? '').not.toMatch(/Smithing: Blacksmithing rank 0/);
-    const page = engineOwnedWriterPage(table, buildCompletedEventPacket(table, look, { typed: true }));
+    const page = finalizeWriterPage(
+      { ...table, completedEvent: buildCompletedEventPacket(table, look, { typed: true }) },
+      `${sealed.fact ?? ''} Faye Hart said, "The river road stays watched, and I have not forgotten."`,
+      look,
+    );
     expect(page).toMatch(/Faye Hart/);
-    expect(page).toMatch(/["“][^"”]{8,}["”]/);
+    expect(page).toMatch(/river road stays watched/);
+    expect(page).not.toMatch(/I am here, and I remember/);
     expect(page).not.toMatch(/Smithing: Blacksmithing rank 0/);
   });
 });

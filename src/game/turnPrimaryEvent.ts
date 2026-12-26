@@ -544,7 +544,7 @@ function knownFactFor(state: GameState, who: string, action: string): string | n
   const words = asked.split(/[^a-z0-9]+/).filter((word) => word.length >= 4);
   for (const fact of mem?.facts ?? []) {
     const line = (fact ?? '').replace(/\s+/g, ' ').trim();
-    if (!line || /^Insight read:/i.test(line)) continue;
+    if (!line || /^Insight read:/i.test(line) || isInternalMemoryNote(line)) continue;
     if (words.some((word) => line.toLowerCase().includes(word))) return line.replace(/\.$/, '');
   }
   if (/\b(?:forge|smithy|blacksmith)\b/i.test(action)) {
@@ -590,39 +590,42 @@ function settleConversationAnswers(
       fact: `${addressee} will not answer.`,
     }];
   }
-  if (!question && !offer) {
-    const rememberedTalk = (npcRecord(state, addressee)?.facts ?? [])
-      .map((line) => stripGeneratorTags(line ?? '').replace(/\.$/, '').trim())
-      .find((line) => line && !isInternalMemoryNote(line) && !/^manner:/i.test(line) && !/\binformant\b/i.test(line));
-    const spoken = rememberedTalk || `I am here at ${prosePlaceName(state)}`;
-    return [{
-      id: 'a1',
-      respondent: addressee,
-      kind: 'known_fact',
-      subject,
-      fact: `${addressee} said, "${spoken}."`,
-    }];
-  }
+  if (!question && !offer) return [];
   if (offer) {
     const refused = persuasionFailed(state, action);
     const terms = knownFactFor(state, addressee, action);
     const tradeDone = tradeCompletedThisTurn(state, action, extras);
-    return [{
-      id: 'a1',
-      respondent: addressee,
-      kind: refused ? 'declines' : terms && !tradeDone ? 'conditional' : 'accepts',
-      subject,
-      fact: refused
-        ? `${addressee} said, "I decline."`
-        : tradeDone
-          ? `${addressee} said, "The trade is done."`
-          : terms
-            ? `${addressee} said, "I will consider it, if ${terms.replace(/\.$/, '')}."`
-            : `${addressee} said, "Name what you will trade."`,
-    }];
+    if (refused) {
+      return [{
+        id: 'a1',
+        respondent: addressee,
+        kind: 'declines',
+        subject,
+        fact: `${addressee} said, "I decline."`,
+      }];
+    }
+    if (tradeDone) {
+      return [{
+        id: 'a1',
+        respondent: addressee,
+        kind: 'accepts',
+        subject,
+        fact: `${addressee} said, "The trade is done."`,
+      }];
+    }
+    if (terms && !isInternalMemoryNote(terms)) {
+      return [{
+        id: 'a1',
+        respondent: addressee,
+        kind: 'conditional',
+        subject,
+        fact: `${addressee} said, "I will consider it, if ${terms.replace(/\.$/, '')}."`,
+      }];
+    }
+    return [];
   }
   const known = knownFactFor(state, addressee, action);
-  if (known) {
+  if (known && !isInternalMemoryNote(known)) {
     return [{
       id: 'a1',
       respondent: addressee,
@@ -640,25 +643,7 @@ function settleConversationAnswers(
       fact: `${addressee} said, "I do not know."`,
     }];
   }
-  const remembered = (npcRecord(state, addressee)?.facts ?? [])
-    .map((line) => stripGeneratorTags(line ?? '').replace(/\.$/, '').trim())
-    .find((line) => line && !isInternalMemoryNote(line) && !/^manner:/i.test(line) && !/\binformant\b/i.test(line));
-  if (remembered) {
-    return [{
-      id: 'a1',
-      respondent: addressee,
-      kind: 'known_fact',
-      subject,
-      fact: `${addressee} said, "${remembered}."`,
-    }];
-  }
-  return [{
-    id: 'a1',
-    respondent: addressee,
-    kind: 'known_fact',
-    subject,
-    fact: `${addressee} said, "I am here at ${prosePlaceName(state)}."`,
-  }];
+  return [];
 }
 
 function inventoryNamesGained(before: GameState | undefined, after: GameState): string[] {
@@ -900,7 +885,8 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
   );
   const offer = steps.some((step) => step.action === 'deal');
   const flee = steps.some((step) => step.action === 'flee');
-  const attack = !flee && steps.some((step) => step.action === 'attack');
+  const pushDeeper = /\b(?:push|go|press)\s+deeper\b/i.test(action) && !/\b(?:attack|strike|hit|swing|fight)\b/i.test(action);
+  const attack = !flee && !pushDeeper && steps.some((step) => step.action === 'attack');
   const travel = steps.some((step) => step.action === 'move');
   const restStep = steps.some((step) => step.action === 'rest');
   const chipTravel = /^exit:.+:travel$/i.test(extras?.actionId ?? '');
@@ -964,6 +950,21 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
       required: [fact],
       pageSlots: [fact],
       verb: 'traveled',
+      eventOutcome: 'resolved',
+    };
+  }
+
+  if (pushDeeper) {
+    const fact = `${actor} pushed deeper.`;
+    return {
+      ...base,
+      kind: 'other',
+      targets: [],
+      outcome: 'success',
+      fact,
+      required: [fact],
+      pageSlots: [],
+      verb: 'moved',
       eventOutcome: 'resolved',
     };
   }
@@ -1232,11 +1233,8 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
       ?? namedPersonInAction(state, action)
       ?? '';
     const presentNamed = !!(regardName && nameHere(state, regardName) && isLivingPresentName(state, regardName));
-    const spoken = presentNamed
-      ? knownFactFor(state, regardName, action)
-        ?? (npcRecord(state, regardName)?.facts ?? []).find((line) => line && !isInternalMemoryNote(line) && !/^manner:/i.test(line) && !/^Insight read:/i.test(line))
-        ?? `I am here, and I remember what we have seen`
-      : '';
+    const knownRegard = presentNamed ? knownFactFor(state, regardName, action) : null;
+    const spoken = knownRegard && !isInternalMemoryNote(knownRegard) ? knownRegard : '';
     const reply = spoken ? `${regardName} said, "${String(spoken).replace(/\.$/, '')}."` : '';
     const fact = [record, reply].filter(Boolean).join(' ');
     return {
@@ -1359,15 +1357,21 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
           ...(answerSlots.filter(Boolean)),
         ];
     const refused = !missing && persuasionFailed(state, action);
+    const boundFact = bound
+      ? (offer ? `${actor} offered a trade to ${bound}.` : `${bound} was present to answer.`)
+      : '';
+    const pageFacts = factSlots.length ? factSlots : (boundFact ? [boundFact] : []);
     return {
       ...base,
       kind,
       targets: bound ? [bound] : named ? [named] : [],
       outcome: missing || !bound ? 'failure' : refused ? 'refusal' : 'success',
       reason: missing || !bound ? 'No recipients are present.' : refused ? 'The persuasion was refused.' : undefined,
-      fact: refused ? `${bound ?? 'The person here'} refused.` : factSlots.join(' '),
-      required: factSlots,
-      pageSlots: factSlots,
+      fact: refused
+        ? `${bound ?? 'The person here'} refused.`
+        : (factSlots.join(' ') || boundFact),
+      required: pageFacts,
+      pageSlots: pageFacts,
       verb: refused ? 'refused' : 'spoke',
       eventOutcome: 'spoke',
       speech: {
@@ -1569,11 +1573,11 @@ export function composeSettledPage(state: GameState, prose: string): string {
   }
   next = next.replace(new RegExp(UNDERWAY_HERE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), prosePlaceName(state));
   next = next.replace(/\bbetween\s+([^.]{2,40}?)\s+and\s+\1\b/gi, 'on the road');
-  const answered = !!(who && attributedReplyOnPage(next, who));
+  const answered = !!(who && (attributedReplyOnPage(next, who) || writerHoldsAddressedSpeech(next, who)));
   const missing = requiredPageParts(record).filter((slot) => {
     if (!slot || slot === readout || slotAlreadyOnPage(next, slot, record)) return false;
     if (answered && (record.speech?.answers ?? []).some((row) => row.fact === slot)) return false;
-    if (/I heard you, and I will answer from what I know of|stayed in the talk|named no terms yet|kept the turn moving|kept watch/i.test(slot)) return false;
+    if (/I heard you, and I will answer from what I know of|I am here at |I am here, and I remember|stayed in the talk|stayed in sight|stayed as it was|is still here|named no terms yet|kept the turn moving|kept watch/i.test(slot)) return false;
     return true;
   });
   if (missing.length) next = `${missing.join(' ')} ${next}`.replace(/\s+/g, ' ').trim();
@@ -1625,6 +1629,7 @@ export function composeSettledPage(state: GameState, prose: string): string {
   if (/\b(?:caught the (?:small )?tell|showed a (?:small )?tell)\b/i.test(next)) {
     next = next.replace(/[^.!?]*\bgave nothing away\b[^.!?]*[.!?]\s*/gi, '').replace(/\s+/g, ' ').trim();
   }
+  next = stripSilenceBesideSpeech(next);
   if (who && attributedReplyOnPage(next, who)) {
     next = next.replace(new RegExp(`[^.!?]*\\b${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b[^.!?]*\\bgave no reply\\b[^.!?]*[.!]\\s*`, 'gi'), '').replace(/\s+/g, ' ').trim();
     next = next.replace(/[^.!?]*\bgave no reply\b[^.!?]*[.!?]\s*/gi, '').replace(/\s+/g, ' ').trim();
@@ -1632,6 +1637,29 @@ export function composeSettledPage(state: GameState, prose: string): string {
   next = next.replace(/\.{2,}/g, '.').replace(/\s+/g, ' ').trim();
   if (next && !/[.!?]"?$/.test(next)) next = `${next}.`;
   return next;
+}
+
+function writerHoldsAddressedSpeech(text: string, who: string): boolean {
+  if (!who || !/["“][^"”]{4,}["”]/.test(text)) return false;
+  return new RegExp(`\\b${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text);
+}
+
+function writerNarratesInsight(text: string, target: string): boolean {
+  if (!target || !new RegExp(`\\b${target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text)) return false;
+  return /\b(?:studied|watched|kept|shoulders|door|hands|pause|looked|observed|read|glanced|tell|notice|saw)\b/i.test(text);
+}
+
+function stripSilenceBesideSpeech(text: string): string {
+  const spoken = [...text.matchAll(/\b([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\b[^.!?]{0,48}\b(?:said|answered|replied)\b/g)].map((row) => row[1] ?? '');
+  const quotedNames = [...text.matchAll(/["“][^"”]{4,}["”][, ]+\s*([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\s+(?:said|answered|replied)\b/g)].map((row) => row[1] ?? '');
+  const names = [...new Set([...spoken, ...quotedNames].map((name) => name.trim()).filter(Boolean))];
+  if (!names.length) return text;
+  let next = text;
+  for (const name of names) {
+    const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    next = next.replace(new RegExp(`[^.!?]*\\b${esc}\\b[^.!?]*\\bgave nothing away\\b[^.!?]*[.!?]\\s*`, 'gi'), '');
+  }
+  return next.replace(/\s+/g, ' ').trim();
 }
 
 function namedTravelDestination(state: GameState, raw: string): string {
@@ -1675,6 +1703,9 @@ function slotAlreadyOnPage(text: string, slot: string, record: SettledTurnRecord
   const actor = (record.actor ?? '').trim();
   if (who && (record.speech?.answers ?? []).some((row) => row.fact === slot) && attributedReplyOnPage(text, who)) return true;
   if (who && slot === `${who} answered ${actor}.` && attributedReplyOnPage(text, who)) return true;
+  if (who && (slot === `${who} was present to answer.` || slot === `${actor} offered a trade to ${who}.`)) {
+    if (new RegExp(`\\b${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text)) return true;
+  }
   if (who && (slot === `${who} heard ${actor}.` || slot.startsWith(`${who} answered ${actor}`))) {
     const named = text.toLowerCase().includes(who.toLowerCase());
     const spoken = new RegExp(`${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^.!?]{0,80}\\b(?:said|asked|answered)\\b|["“][^"”]{2,}["”]`, 'i').test(text);
@@ -1698,6 +1729,7 @@ function slotAlreadyOnPage(text: string, slot: string, record: SettledTurnRecord
     const target = (record.insight?.target ?? record.targets[0] ?? '').trim();
     if (target && new RegExp(`\\b${actor}\\s+read\\s+${target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text)) return true;
     if (record.insight?.success && tell && text.toLowerCase().includes(tell.toLowerCase())) return true;
+    if (record.insight?.success && target && writerNarratesInsight(text, target)) return true;
     if (!record.insight?.success && /\b(?:gave nothing away|could not read|failed)\b/i.test(text)) return true;
   }
   if (record.kind === 'status-read' && /checked the record/i.test(slot)) {

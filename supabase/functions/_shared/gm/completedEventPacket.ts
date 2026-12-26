@@ -2897,7 +2897,11 @@ export function polishStoryJoins(state: GameState, prose: string): string {
   if (foe) {
     next = next.replace(new RegExp(`\\b${actor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'s body lay\\s+(?!in\\b)`, 'gi'), `${foe}'s body lay in `);
   }
-  next = next.replace(/\bbody lay leather armor\b/gi, 'body lay in leather armor');
+  next = next.replace(/\b((?:On the )?body lay) in ((?:leather|hide|scale|chain|plate|padded|studded|ring)\b)/gi, '$1 $2');
+  next = next.replace(/[^.!?]*\bThe System tallied the kill\b[^.!?]*[.!?]\s*/gi, '');
+  next = next.replace(/[^.!?]*\bpaid out\b[^.!?]*\bexperience\b[^.!?]*[.!?]\s*/gi, '');
+  next = next.replace(/[^.!?]*\bSystem bounty\b[^.!?]*[.!?]\s*/gi, '');
+  next = next.replace(/\bTalked\s*\/\s*asked\s*\(T\d+\)\.?/gi, '');
   const seenSentences = new Set<string>();
   next = splitProseSentences(next).filter((sentence) => {
     const key = sentence.replace(/\s+/g, ' ').trim().toLowerCase();

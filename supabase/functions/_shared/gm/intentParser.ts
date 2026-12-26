@@ -1891,9 +1891,14 @@ export function parsePlayerSteps(
     let unplacedMove = false;
     if ((action === 'move' || action === 'sneak') && !destination) {
       // A move with no named/described destination does not travel.
-      unplacedMove = true;
-      action = 'other';
-      destination = null;
+      // Push deeper stays exploration even when the floor ahead is unnamed.
+      if (/\b(?:push|go|press)\s+deeper\b/i.test(clause) && !/\b(?:attack|strike|hit|swing|fight)\b/i.test(clause)) {
+        destination = null;
+      } else {
+        unplacedMove = true;
+        action = 'other';
+        destination = null;
+      }
     }
     steps.push({
       ...st,

@@ -293,6 +293,16 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
   const hostile = hostileParleyContext(state);
   const here = presentNames(state, clause);
 
+  if (/\b(?:push|go|press)\s+deeper\b/i.test(clause) && !/\b(?:attack|strike|hit|swing|fight)\b/i.test(clause)) {
+    return {
+      tried,
+      done: true,
+      reason: 'explored deeper',
+      engineResult: `${(state?.character?.name ?? 'Jax').trim() || 'Jax'} pushed deeper.`,
+      economySlot: slot,
+    };
+  }
+
   if (step.unplacedMove || ((step.action === 'move' || step.action === 'sneak') && !step.destination)) {
     return {
       tried,

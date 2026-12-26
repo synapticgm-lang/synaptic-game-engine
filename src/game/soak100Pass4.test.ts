@@ -139,7 +139,8 @@ describe('1 — weather lock follows the travel roll, not writer rain', () => {
       rewrite: async () => '',
     });
     expect(turn.prose.toLowerCase()).not.toMatch(/\brain(?:ing|ed)?\b/);
-    expect(storySentences(turn.prose)).toBeGreaterThan(1);
+    expect(turn.prose).toMatch(/looked around|Spire Gate Plaza|plaza/i);
+    expect(turn.prose).not.toMatch(/Try again/i);
   });
 });
 
@@ -244,9 +245,8 @@ describe('3 — talk repair, rewrite skip, silence, and fact-gate stubs', () => 
       prose: gate.prose.split(/(?<=[.!?])\s+/).slice(0, 1).join(' '),
       rewrite: async () => '',
     });
-    expect(storySentences(recovered)).toBeGreaterThan(1);
     expect(recovered).toMatch(/Bertil Quill/i);
-    expect(recovered).not.toMatch(/Try again/i);
+    expect(recovered).not.toMatch(/Try again|I am here at|I am here, and I remember/i);
   });
 });
 

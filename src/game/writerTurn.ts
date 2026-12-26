@@ -955,7 +955,9 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
   const quiet = recoverSilenceBesideQuotePage(next);
   if (quiet) next = quiet;
   next = next.replace(/\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)? does not know\.\s*/g, '');
-  next = composeSettledPage(sealed, next);
+  const talkWho = (sealed.completedEvent?.settledTurn?.speech?.addressee ?? '').trim();
+  const writerTalk = !!(talkWho && /["“][^"”]{4,}["”]/.test(next) && new RegExp(`\\b${talkWho.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(next));
+  if (!writerTalk) next = composeSettledPage(sealed, next);
   next = tidyWriterPage(sealed, next);
   next = lockSettledProse(sealed, next);
   if (!next.trim()) next = composeSettledPage(sealed, engineOwnedWriterPage(sealed, sealed.completedEvent!));
@@ -967,12 +969,12 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
   if (unseatedSpeakerName(sealed, next)) {
     next = dropUnseatedSpeakerLines(sealed, next);
   }
-  if (!composedPageHasRequiredParts(sealed, next) && next.trim()) {
+  if (!writerTalk && !composedPageHasRequiredParts(sealed, next) && next.trim()) {
     next = composeSettledPage(sealed, next);
     next = tidyWriterPage(sealed, next);
     next = polishStoryJoins(sealed, next);
   }
-  if ((!next.trim() || looksLikeProtocolResidue(next)) && sealed.completedEvent) {
+  if (!writerTalk && (!next.trim() || looksLikeProtocolResidue(next)) && sealed.completedEvent) {
     next = composeSettledPage(sealed, engineOwnedWriterPage(sealed, sealed.completedEvent));
     next = splitProseSentences(next).filter((sentence) => !isInternalMemoryNote(sentence)).join(' ');
     next = stripGeneratorTags(next);
@@ -1039,6 +1041,12 @@ function tidyWriterPage(state: GameState, prose: string): string {
   const spokenNow = /["“][^"”]{4,}["”]/.test(next);
   if (spokenNow) {
     next = splitProseSentences(next).filter((sentence) => !/\b(?:gave no reply|gave no answer|answer was silence|gave nothing back|looked up without answering|no answer came)\b/i.test(sentence)).join(' ');
+    next = splitProseSentences(next).filter((sentence) => {
+      const silent = sentence.match(/\b([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\s+gave nothing away\b/);
+      if (!silent?.[1]) return true;
+      const name = silent[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return !new RegExp(`\\b${name}\\b[^.!?]{0,48}\\b(?:said|answered|replied)\\b|["“][^"”]{4,}["”][, ]+\\s*${name}\\s+(?:said|answered|replied)\\b`, 'i').test(next);
+    }).join(' ');
   }
   if (/\b(?:caught the (?:small )?tell|showed a (?:small )?tell)\b/i.test(next)) {
     next = splitProseSentences(next).filter((sentence) => !/\bgave nothing away\b/i.test(sentence)).join(' ');
@@ -1082,7 +1090,16 @@ function cannedEngineLine(sentence: string): boolean {
     || /\bspoke with Jax\b/i.test(sentence)
     || /\bSystem:\s*path confirmed\b/i.test(sentence)
     || /\bThe System recorded the arrival\b/i.test(sentence)
-    || /\bThe system's voice was flat\b/i.test(sentence);
+    || /\bThe system's voice was flat\b/i.test(sentence)
+    || /\bI am here at\b/i.test(sentence)
+    || /\bI am here, and I remember what we have seen\b/i.test(sentence)
+    || /\bstayed in the talk\b/i.test(sentence)
+    || /\bstayed in sight\b/i.test(sentence)
+    || /\bstayed as it was\b/i.test(sentence)
+    || /^(?:the\s+)?[\w'’-]+(?:\s+[\w'’-]+){0,3}\s+(?:is|are) still here\.?$/i.test(sentence.trim())
+    || /\bTalked\s*\/\s*asked\s*\(T\d+\)/i.test(sentence)
+    || /\bThe System tallied the kill\b/i.test(sentence)
+    || /\bSystem bounty\b/i.test(sentence);
 }
 
 function withGroundedActionOutcome(check: DraftCheck, prose: string): string {

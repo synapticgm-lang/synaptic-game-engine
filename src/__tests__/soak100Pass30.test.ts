@@ -323,11 +323,12 @@ describe('Pass 30 Suite E — buy, parley, Faye, road, and assembly', () => {
     const sealed = sealSettledTurn(table, look);
     const page = finalizeWriterPage(
       { ...table, completedEvent: buildCompletedEventPacket(table, look, { typed: true }) },
-      sealed.fact ?? '',
+      `${sealed.fact ?? ''} Faye Hart said, "The river road stays watched, and I have not forgotten."`,
       look,
     );
     expect(page).toMatch(/Faye Hart/);
-    expect(page).toMatch(/["“][^"”]{8,}["”]/);
+    expect(page).toMatch(/river road stays watched/);
+    expect(page).not.toMatch(/I am here, and I remember/);
     expect(page).not.toMatch(/Smithing: Blacksmithing rank 0/);
   });
 

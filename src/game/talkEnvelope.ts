@@ -261,9 +261,6 @@ export function spokenLinesCoverObligations(
   if (!hay) return false;
   // A spoken question is not an answer, even when it repeats the asked keywords.
   if (quoted.some((row) => /\?\s*$/.test(row.trim())) || /\?\s*$/.test(hay)) return false;
-  if (answers.every((row) => /I am here at /i.test(row.fact ?? '')) && (hay.toLowerCase().match(/[a-z]{3,}/g) ?? []).length >= 4) {
-    return true;
-  }
   return answers.every((row) => {
     if (answerRealized(hay, row)) return true;
     const fact = (row.fact ?? '').replace(/\.$/, '').trim().toLowerCase();
@@ -297,7 +294,7 @@ export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPa
   if (!slots.length && record?.fact) slots.push(record.fact.replace(/\s+/g, ' ').trim());
   const seen = new Set<string>();
   const unique: string[] = [];
-  const banned = /I heard you, and I will answer from what I know of|answered \w+ and stayed in the talk|heard the offer|named no terms yet|kept the turn moving|kept watch|refused to answer|moment stayed with what was settled|turn stayed with the settled facts|spoke with Jax/i;
+  const banned = /I heard you, and I will answer from what I know of|I am here at |I am here, and I remember|I am here, and I can answer|answered \w+ and stayed in the talk|stayed in the talk|stayed in sight|stayed as it was|is still here|heard the offer|named no terms yet|kept the turn moving|kept watch|refused to answer|moment stayed with what was settled|turn stayed with the settled facts|spoke with Jax|Talked\s*\/\s*asked/i;
   for (const slot of slots) {
     const key = slot.toLowerCase();
     if (seen.has(key)) continue;
@@ -312,7 +309,7 @@ export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPa
   }
   const hostiles = presentHostileNames(state);
   if (hostiles.length && !unique.some((slot) => hostiles.some((name) => slot.toLowerCase().includes(name.toLowerCase())))) {
-    unique.push(`${hostiles.join(' and ')} ${hostiles.length === 1 ? 'is' : 'are'} still here.`);
+    unique.push(`${actor} faced ${hostiles.join(' and ')}.`);
   }
   const loot = (packet.loot ?? []).map((name) => name.trim()).filter(Boolean);
   if (loot.length && !loot.every((name) => unique.join(' ').toLowerCase().includes(name.toLowerCase()))) {
@@ -333,22 +330,14 @@ export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPa
     .replace(/\s+/g, ' ')
     .trim();
   const fallback = who
-    ? `${who} said, "I am here, and I can answer."`
+    ? `${who} was present in ${place} when ${actor} spoke.`
     : hostiles.length
-      ? `${actor} held still while ${hostiles.join(' and ')} stayed in sight.`
+      ? `${actor} held still and faced ${hostiles.join(' and ')}.`
       : `${actor} looked around ${place}.`;
   let page = body || fallback;
   if (!/[.!?]"?$/.test(page)) page = `${page}.`;
-  const extra = hostiles.length
-    ? `${hostiles[0]} stayed in sight.`
-    : who
-      ? `${who} stayed in the talk.`
-      : `${place} stayed as it was.`;
-  if (
-    ((page.match(/[.!?](?:\s|$)/g) ?? []).length < 2 || page.replace(/\s+/g, ' ').trim().length < 24)
-    && !page.toLowerCase().includes(extra.toLowerCase().replace(/\.$/, ''))
-  ) {
-    page = `${page} ${extra}`.replace(/\s+/g, ' ').trim();
+  if (page.replace(/\s+/g, ' ').trim().length < 24 && place && !page.toLowerCase().includes(place.toLowerCase())) {
+    page = `${page.replace(/[.!?]"?$/, '')} in ${place}.`.replace(/\s+/g, ' ').trim();
   }
   return page.replace(/\.{2,}/g, '.').replace(/\s+/g, ' ').trim();
 }

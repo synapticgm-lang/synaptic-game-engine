@@ -264,8 +264,9 @@ describe('Pass 26 Suite A — self-rejecting fallback', () => {
     const state = start();
     const packet = buildCompletedEventPacket(state, line, { typed: true });
     const answers = packet.settledTurn?.speech?.answers ?? [];
-    expect(answers.length).toBeGreaterThan(0);
+    expect(packet.settledTurn?.speech?.addressee).toBe(who);
     expect(answers.every((row) => row.respondent === who || row.kind === 'no_living_respondent')).toBe(true);
+    expect(answers.map((row) => row.fact).join(' ')).not.toMatch(/I am here at|I am here, and I remember/i);
     expect(answers.some((row) => row.subject === line.slice(0, 80))).toBe(false);
     const owned = engineOwnedWriterPage(state, packet);
     expect(owned).not.toMatch(CANNED);
@@ -299,8 +300,8 @@ describe('Pass 26 Suite B — unanswered questions and bare stubs', () => {
     const page = lastGm(next);
     assertSettledPage(page);
     expect(page).toMatch(new RegExp(who, 'i'));
-    expect(page).toMatch(/said|answered|does not know|refused|cannot say|will not/i);
-    expect(next.completedEvent?.settledTurn?.speech?.answers?.length ?? 0).toBeGreaterThan(0);
+    expect(page).not.toMatch(/I am here at|I am here, and I remember|stayed in the talk/i);
+    expect(next.completedEvent?.settledTurn?.speech?.addressee ?? '').toMatch(new RegExp(who, 'i'));
   });
 
   it.each([

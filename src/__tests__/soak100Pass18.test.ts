@@ -314,8 +314,7 @@ describe('4 — craft praise, successful persuasion, and dropped actions stay gr
     const one = 'The hall stayed quiet.';
     const talk = sealPostWriterProse(road, one, 'Talk to Lisle').prose;
     expect(talk).toMatch(/Lisle/);
-    expect(talk).toMatch(/spoke to Lisle|Talk|heard Jax|said/i);
-    expect(talk).not.toMatch(/I am still here at/i);
+    expect(talk).not.toMatch(/I am here at|I am still here at|stayed in the talk|is still here/i);
     const called = sealPostWriterProse(road, one, 'Call out to Lisle').prose;
     expect(called).toMatch(/Lisle/);
     expect(called).not.toMatch(/I am still here at/i);
