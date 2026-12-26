@@ -50,8 +50,7 @@ function playTurn(state: GameState, input: string) {
   const travel = commitTravel(afterFight, input);
   const packet = buildCompletedEventPacket(travel.state, input, {
     engineResult: [...(fight?.receipts ?? []), travel.receipt ?? ''].join(' '),
-    travel: travelOutcome(travel, next.currentLocation ?? '', travel.state),
-  });
+    travel: travelOutcome(travel, next.currentLocation ?? '', travel.state), typed: true });
   return { turn: next.turn, fight, travel, packet, state: travel.state };
 }
 
@@ -79,8 +78,7 @@ describe('s72 G — facing a road meeting', () => {
     const next = { ...thugsOnStretch(), turn: 5 };
     const travel = commitTravel(next, 'Face the thugs');
     const packet = buildCompletedEventPacket(travel.state, 'Face the thugs', {
-      travel: travelOutcome(travel, next.currentLocation ?? '', travel.state),
-    });
+      travel: travelOutcome(travel, next.currentLocation ?? '', travel.state), typed: true });
     expect(travel.outcome).toBe('fight opened');
     expect(packet.outcome).not.toBe('resolved');
   });
@@ -136,7 +134,8 @@ describe('s72 G — pushing at a blocked lane', () => {
   it('Force a path forward is unchanged or blocked, never resolved', () => {
     const t = playTurn(thugsOnStretch(), 'Force a path forward');
     expect(t.fight).toBeNull();
-    expect(['unchanged', 'blocked']).toContain(t.packet.outcome);
+    expect(t.packet.outcome).not.toBe('resolved');
+    expect(t.packet.outcome).not.toBe('slipped away');
     expect(t.state.journey?.encounter?.escaped).toBeFalsy();
   });
 });

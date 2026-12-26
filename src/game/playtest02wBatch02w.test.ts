@@ -25,7 +25,7 @@ function firstDepartureState(): GameState {
     turn: 4,
     log: [{ id: 'a', role: 'gm', content: 'You stand on the West Wall in the rain.', timestamp: 1 }],
     sceneFacts: { ...emptySceneFacts(4), present: ['Wall Sergeant'] },
-  } as GameState;
+  } as unknown as GameState;
 }
 
 describe('Batch 02w stamps', () => {

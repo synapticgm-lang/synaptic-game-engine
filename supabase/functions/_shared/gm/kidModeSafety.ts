@@ -117,10 +117,10 @@ export function prepareKidSafeImagePrompt(
 }
 
 const GORE_PROSE =
-  /\b(guts\s+spill|blood\s+sprays|eviscerat\w*|dismember\w*|brain\s+matter|severed\s+limb|pool of blood|decapitat\w*|torture(?:d|s|ing)?)\b/gi;
+  /\b(guts\s+spill|blood\s+sprays|eviscerat\w*|dismember\w*|brain\s+matter|severed\s+limb|pool of blood|decapitat\w*|torture(?:d|s|ing)?|gutted|gore|gory|corpse|cadaver)\b/gi;
 
 const EXPLICIT_SEX_PROSE =
-  /\b(penis|vagina|clitoris|ejaculat\w*|orgasm\w*|thrust(?:ing|s)?\s+(?:into|deep)|have\s+sex|make\s+love|porn)\b/gi;
+  /\b(penis|vagina|clitoris|ejaculat\w*|orgasm\w*|thrust(?:ing|s)?\s+(?:into|deep)|have\s+sex|had\s+sex|make\s+love|porn|nude|naked|nipples?|breasts?|cleavage|lingerie|topless|undressed|erotic|sexual(?:ized)?)\b/gi;
 
 const SUBSTANCE_GLAMOR_PROSE =
   /\b(get(?:ting)?\s+(?:drunk|high)|shoot(?:ing)?\s+up|do\s+drugs|light(?:s|ing)?\s+(?:a\s+)?(?:cigarette|joint|cigar))\b/gi;
@@ -131,15 +131,16 @@ const GAMBLE_PROSE =
 const HATE_PROSE =
   /\b(genocide|ethnic\s+cleansing|hate\s+crime)\b/gi;
 
-/** Player-visible Kid Mode text: fun swear swap, then Google Families blocks rewritten. */
+/** Player-visible Kid Mode text: Google Families blocks first, then fun swear swap. */
 export function filterKidModeText(text: string): string {
   if (!text) return text;
-  let out = applyKidFriendlySwears(text);
+  let out = text;
   out = out.replace(GORE_PROSE, 'the fight ends');
   out = out.replace(EXPLICIT_SEX_PROSE, '…');
   out = out.replace(SUBSTANCE_GLAMOR_PROSE, 'looks for a clear-headed way forward');
   out = out.replace(GAMBLE_PROSE, 'plays a friendly game of tokens');
   out = out.replace(HATE_PROSE, 'catastrophe');
+  out = applyKidFriendlySwears(out);
   return out;
 }
 

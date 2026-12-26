@@ -13,18 +13,29 @@ import { levelBar } from './rules/xpPace';
 /** Bump this to retire every older local/cloud/Drive save after a playtest wipe. */
 export const CURRENT_SAVE_VERSION = 2;
 
+/** New Game pools. Save repair uses the same starting HP/MP when a sheet cannot derive them. */
+export const STARTING_HP = 24;
+export const STARTING_MP = 12;
+export const STARTING_SP = 20;
+
 export function isPlayableSave(state: GameState | null | undefined): state is GameState {
-  return !!state && typeof state.saveId === 'string' && (state.version ?? 0) >= CURRENT_SAVE_VERSION;
+  return !!state
+    && typeof state.saveId === 'string'
+    && state.saveId.trim().length > 0
+    && (state.version ?? 0) >= CURRENT_SAVE_VERSION;
 }
 
 /** Old leftover-pocket saves that still carry a body bag: same pocket rule the kit builders use. */
 export function fitKitToHousing(state: GameState): GameState {
   if (!pocketOnlyKit(state.systemHousing)) return state;
-  const fitted = fitKitToPocket(state.inventory ?? [], state.containers ?? []);
+  const inventory = Array.isArray(state.inventory) ? state.inventory : [];
+  const containers = Array.isArray(state.containers) ? state.containers : [];
+  const fitted = fitKitToPocket(inventory, containers);
   const same =
-    fitted.containers.length === (state.containers ?? []).length
-    && fitted.inventory.length === (state.inventory ?? []).length
-    && fitted.inventory.every((i, n) => i === state.inventory[n]);
+    fitted.containers.length === containers.length
+    && fitted.inventory.length === inventory.length
+    && fitted.inventory.every((i, n) => i === inventory[n])
+    && fitted.containers.every((c, n) => c === containers[n]);
   if (same) return state;
   return syncContainerOccupancy({ ...state, ...fitted });
 }
@@ -100,12 +111,12 @@ export function createInitialState(
       level: 1,
       xp: 0,
       xpToNext: modeProfile(engineMode).xpBar === 'srd' ? dndXpToNext(1) : levelBar(engineMode, 1),
-      hp: 24,
-      maxHp: 24,
-      mp: 12,
-      maxMp: 12,
-      sp: 20,
-      maxSp: 20,
+      hp: STARTING_HP,
+      maxHp: STARTING_HP,
+      mp: STARTING_MP,
+      maxMp: STARTING_MP,
+      sp: STARTING_SP,
+      maxSp: STARTING_SP,
       attributes: { STR: 14, DEX: 12, CON: 14, INT: 12, WIS: 10, CHA: 10 },
       conditions: [],
       bio: 'Someone already living in this world when the story begins.',
@@ -120,6 +131,7 @@ export function createInitialState(
     materials: [],
     companions: [],
     quests: [],
+    droppedQuests: [],
     shrines: [],
     bestiary: [],
     relationships: [],
@@ -171,6 +183,7 @@ export function createInitialState(
     hookArc: undefined,
     recentBeatFingerprints: [],
     gold: 0,
+    properties: [],
     worldLedger: emptyWorldLedger(),
     gmStrictness: 'standard',
     statDisplayMode: 'inline',

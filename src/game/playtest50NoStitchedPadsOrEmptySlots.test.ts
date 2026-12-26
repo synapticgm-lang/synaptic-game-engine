@@ -79,7 +79,7 @@ describe('brief 50: empty [] slots are dropped, not painted', () => {
 
   it('renderTokenBeat drops a line that mixes empty [] with a painted token', () => {
     const beat: TokenBeat = {
-      refs: [{ tok: 't1', id: 'npc:ben', use: 'present' }],
+      refs: [{ tok: 't1', id: 'npc:ben', use: 'actor' }],
       lines: [
         {
           fn: 'action',

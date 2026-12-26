@@ -27,7 +27,7 @@ describe('playtest30b — Wave 3 sealed manifest', () => {
       const state = createInitialState(undefined, 'litrpg');
       state.turn = 5;
       state.campaignBibleId = 'summoned-pact';
-      state.openingEstablishment = { complete: true };
+      state.openingEstablishment = { complete: true, pending: [], answers: {} };
       state.character.hp = 80;
       state.character.maxHp = 100;
       state.character.xp = 150;
@@ -43,11 +43,13 @@ describe('playtest30b — Wave 3 sealed manifest', () => {
       const state = createInitialState(undefined, 'litrpg');
       state.turn = 8;
       state.campaignBibleId = 'summoned-pact';
-      state.openingEstablishment = { complete: true };
+      state.openingEstablishment = { complete: true, pending: [], answers: {} };
       state.quests = [
         {
           id: 'sp-quest-1',
-          title: "Circle's Price",
+          name: "Circle's Price",
+          description: "Circle's Price",
+          type: 'main',
           status: 'active',
           objectives: [
             { id: 'obj1', description: 'Orient', completed: true },
@@ -70,14 +72,18 @@ describe('playtest30b — Wave 3 sealed manifest', () => {
       const state = createInitialState(undefined, 'litrpg');
       state.turn = 12;
       state.campaignBibleId = 'summoned-pact';
-      state.openingEstablishment = { complete: true };
+      state.openingEstablishment = { complete: true, pending: [], answers: {} };
       state.activeEncounter = {
-        id: 'enc1',
         name: 'Pact-Hunter',
         hp: 0,
         maxHp: 30,
         level: 3,
-        status: 'active',
+        armorClass: 12,
+        strength: 10,
+        dexterity: 10,
+        constitution: 10,
+        xpReward: 25,
+        goldReward: 0,
       };
       
       // Build manifest directly without arc (arc might change encounter)
@@ -94,11 +100,13 @@ describe('playtest30b — Wave 3 sealed manifest', () => {
       const state = createInitialState(undefined, 'dnd');
       state.turn = 15;
       state.campaignBibleId = 'cursed-keep';
-      state.openingEstablishment = { complete: true };
+      state.openingEstablishment = { complete: true, pending: [], answers: {} };
       state.quests = [
         {
           id: 'ck-quest-1',
-          title: 'Keep Delve',
+          name: 'Keep Delve',
+          description: 'Keep Delve',
+          type: 'main',
           status: 'completed',
           objectives: [],
         },
@@ -122,7 +130,7 @@ describe('playtest30b — Wave 3 sealed manifest', () => {
       const state = createInitialState(undefined, 'litrpg');
       state.turn = 5;
       state.campaignBibleId = 'summoned-pact';
-      state.openingEstablishment = { complete: true };
+      state.openingEstablishment = { complete: true, pending: [], answers: {} };
       
       const arc = runArcDirectorBeforeGm(state, 'Continue');
       const manifest = buildSealedManifest(arc.state, 'Continue', arc);
@@ -135,7 +143,7 @@ describe('playtest30b — Wave 3 sealed manifest', () => {
       const state = createInitialState(undefined, 'litrpg');
       state.turn = 5;
       state.campaignBibleId = 'summoned-pact';
-      state.openingEstablishment = { complete: true };
+      state.openingEstablishment = { complete: true, pending: [], answers: {} };
       const arc = runArcDirectorBeforeGm(state, 'Continue');
       const manifest = buildSealedManifest(arc.state, 'Continue', arc);
       const used = { ...manifest, fallbackUsed: true };
@@ -148,7 +156,7 @@ describe('playtest30b — Wave 3 sealed manifest', () => {
       const state = createInitialState(undefined, 'litrpg');
       state.turn = 10;
       state.campaignBibleId = 'summoned-pact';
-      state.openingEstablishment = { complete: true };
+      state.openingEstablishment = { complete: true, pending: [], answers: {} };
       state.character.xp = 150;
       state.character.hp = 80;
       
@@ -163,7 +171,7 @@ describe('playtest30b — Wave 3 sealed manifest', () => {
       const state = createInitialState(undefined, 'litrpg');
       state.turn = 10;
       state.campaignBibleId = 'summoned-pact';
-      state.openingEstablishment = { complete: true };
+      state.openingEstablishment = { complete: true, pending: [], answers: {} };
       state.character.xp = 150;
       
       const m1 = buildSealedManifest(state, 'Continue', undefined);
@@ -178,7 +186,9 @@ describe('playtest30b — Wave 3 sealed manifest', () => {
       state3.quests = [
         {
           id: 'test-quest',
-          title: 'Test Quest',
+          name: 'Test Quest',
+          description: 'Test Quest',
+          type: 'side',
           status: 'active',
           objectives: [{ id: 'obj1', description: 'Test', completed: true }],
         },

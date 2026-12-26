@@ -42,7 +42,7 @@ function baseState(over: Partial<GameState> = {}): GameState {
       askedOrigin: true,
       askedLook: true,
       askedKit: true,
-    } as GameState['openingEstablishment'],
+    } as unknown as GameState['openingEstablishment'],
     sceneFacts: {
       crowd: 'present',
       noise: 'voices',
@@ -73,14 +73,14 @@ describe('08d — Silent Engine', () => {
   });
 
   it('composeFreeMudTurn never emits flavor under Silent Engine', () => {
-    const packet = buildCompletedEventPacket(baseState(), 'Look around');
+    const packet = buildCompletedEventPacket(baseState(), 'Look around', { typed: true });
     const turn = composeFreeMudTurn(packet, {
       flavorRaw: 'Dust hung in the Lowmarket air.',
       arcReceipts: ['XP Gained: 5'],
     });
     expect(turn.flavorQuote).toBe('');
-    expect(turn.content.trim().length).toBeGreaterThan(20);
-    expect(turn.content).not.toMatch(/^HERE:/m);
+    // Brief 06 — stitch banks are gone; Silent Engine miss is empty, receipts stay chrome.
+    expect(turn.content).toBe('');
     expect(turn.flavorSource).toBe('none');
     expect(turn.receiptLines.some((l) => /^HERE:/i.test(l))).toBe(true);
   });
@@ -141,7 +141,7 @@ describe('08d — spatial pointer', () => {
 
   it('travel mutates HERE and clears lastKill occupancy', () => {
     const state = baseState({
-      previousLocationSheet: { name: 'West Wall' } as GameState['previousLocationSheet'],
+      previousLocationSheet: { name: 'West Wall' } as unknown as GameState['previousLocationSheet'],
     });
     const next = applyPresentTrimOnTravel(state, 'Lowmarket', 'West Wall');
     expect(next.currentLocation ?? state.currentLocation).toBeTruthy();

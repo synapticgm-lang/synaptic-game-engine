@@ -59,6 +59,7 @@ import {
   parkPendingEncounter,
   pendingArrivalDue,
 } from './encounterTerminalFsm';
+import { earlyTrashAc, earlyTrashHp, earlyTrashStrength } from './rules/earlyEncounter';
 import {
   FIRST_FIGHT_WARNING,
   needsFirstFightSafety,
@@ -238,6 +239,16 @@ export interface ArcDirectorState {
   contentDensityState?: import('./exhaustionCurve').ContentDensityState;
   /** WS-6 Wave B — Completed milestone IDs */
   completedMilestones?: string[];
+  /** WS-2 Wave B — topic id versions and cooldowns, keyed by npc slug. */
+  topicCooldownLedger?: import('./npcTopicFsm').TopicCooldownLedger;
+  /** WS-2 Wave D — npc id → faction id. */
+  npcFactionMemberships?: Record<string, string>;
+  /** WS-2 Wave D — npc id → trait tags. */
+  npcTraits?: Record<string, string[]>;
+  /** WS-2 Wave D — NPC-to-NPC conversation log. */
+  npcConversations?: import('./npcCrossIntegration').NpcConversation[];
+  /** WS-2 Wave D — directional NPC-to-NPC relationship rows. */
+  npcDirectionalRelationships?: import('./npcCrossIntegration').DirectionalRelationship[];
 }
 
 export interface ArcDirectorResult {
@@ -465,7 +476,7 @@ function resolveCombatContract(state: GameState, committed: Set<string>): BeatCo
 
 function hubSkirmishEncounter(state: GameState): ActiveEncounter {
   const lvl = state.character?.level ?? 1;
-  const hp = 12 + lvl * 4;
+  const hp = earlyTrashHp(lvl);
   const seed = selectCatalogEncounter(state);
   const table = droughtSkirmishTable(state);
   const clearCount = (state.stateTxLog ?? []).filter(
@@ -489,8 +500,8 @@ function hubSkirmishEncounter(state: GameState): ActiveEncounter {
       level: lvl,
       hp,
       maxHp: hp,
-      armorClass: 11 + lvl,
-      strength: 12,
+      armorClass: earlyTrashAc(lvl),
+      strength: earlyTrashStrength(lvl),
       dexterity: 12,
       constitution: 12,
       xpReward: xp,
@@ -513,7 +524,7 @@ function completeQuestObjective(
     const objectives = [...(q.objectives ?? [])];
     if (objectiveIndex >= objectives.length) return q;
     objectives[objectiveIndex] = { ...objectives[objectiveIndex], completed: true };
-    return { ...q, objectives, status: q.status === 'available' ? 'active' : q.status };
+    return { ...q, objectives, status: q.status === 'hidden' ? 'active' : q.status };
   });
 }
 
@@ -533,7 +544,8 @@ function shouldCommitBeat(
   playerInput: string
 ): boolean {
   const turn = state.turn;
-  if (turn < contract.minTurn) return false;
+  // A player who seeks a fight may open an early encounter; drought still cannot force one.
+  if (turn < contract.minTurn && !(contract.kind === 'encounter' && isSeekFightChip(playerInput))) return false;
 
   const lower = playerInput.toLowerCase();
   const talkish = /\b(ask|talk|speak|listen|overhear|negotiate|tell|who|why|what|where)\b/i.test(lower);
@@ -626,13 +638,14 @@ function applyBeatEffects(
     && next.arcDirector?.lastEncounterClearedTurn !== next.turn
   ) {
     // WS-4 Wave D+: Check density before spawning
-    const locationId = next.currentLocation?.name ?? 'unknown';
-    const isDungeon = !!(next.currentLocation?.isDungeon);
+    const locationId = next.currentLocation ?? 'unknown';
+    const isDungeon = !!next.activeDungeon;
     const densityProfile = getDensityProfile(next.engineMode, locationId, isDungeon);
-    const densityState = getDensityState(next, locationId);
+    const densityState = getDensityState(next);
     
-    const droughtCheck = checkDrought(densityState, densityProfile);
-    const shouldSpawn = shouldSpawnEncounter(next, densityProfile, densityState);
+    const droughtCheck = checkDrought(densityProfile, densityState);
+    const spawnDecision = shouldSpawnEncounter(next, densityProfile, densityState);
+    const shouldSpawn = spawnDecision.shouldSpawn;
     
     const preview = hubSkirmishEncounter(next);
     const spawnKey = preview.forcedSpawnKey ?? preview.name;
@@ -649,7 +662,7 @@ function applyBeatEffects(
       telegraph = telegraphForPendingSpawn(preview, next) ?? undefined;
 
       // Update density state after spawn
-      const role = preview.threatTier === 'boss' ? 'boss' : preview.threatTier === 'elite' ? 'elite' : 'trash';
+      const role = preview.elite ? 'elite' : 'trash';
       const encounterId = `${contract.id}-${next.turn}`;
       const templateId = contract.id; // Using contract id as template id for beat-spawned encounters
       const updatedDensity = updateDensityState(densityState, encounterId, templateId, role, next.turn);
@@ -1101,7 +1114,7 @@ export function runArcDirectorBeforeGm(
           working.arcDirector.contentDensityState.terminalNodes
         ),
         materialDeltas,
-        working.currentLocation?.name ?? 'unknown',
+        working.currentLocation ?? 'unknown',
         {
           templateId: contract.id,
           hasDurableDelta: !!(contract.spawnEncounter || contract.questId || (contract.xpChunk && contract.xpChunk > 0)),
@@ -1225,7 +1238,7 @@ function applyExitAuthorityOnFlee(state: GameState, playerInput: string): GameSt
   return {
     ...state,
     sceneFacts: {
-      crowd: prev?.crowd ?? 'empty',
+      crowd: prev?.crowd ?? 'none',
       noise: prev?.noise ?? 'quiet',
       present: prev?.present ?? [],
       props: prev?.props ?? [],
@@ -1354,7 +1367,7 @@ export function preserveArcQuestProgress(
       ...q,
       objectives,
       status:
-        anyNew && q.status === 'available'
+        anyNew && q.status === 'hidden'
           ? 'active'
           : q.status,
     };

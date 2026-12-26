@@ -93,11 +93,11 @@ describe('seed 77 infirmary card compiles its cast, offer and spine', () => {
 
   it('the packet behind "Ask what they want" at the card carries the card\'s want and its open offer', () => {
     const s = withPlayerLine(seed77(), 'Ask what they want');
-    const text = formatWriterFacingEvent(buildCompletedEventPacket(s, 'Ask what they want'));
+    const text = formatWriterFacingEvent(buildCompletedEventPacket(s, 'Ask what they want', { typed: true }));
     expect(text).toMatch(/The court paid for a Pactborn who could close wounds/);
     expect(text).toMatch(/Agree to work their cots and they will issue a chirurgeon/);
     const away = withPlayerLine({ ...seed77(), currentLocation: 'Lowmarket', circling: { lastLocation: 'Lowmarket', prevPlace: 'the cathedral infirmary', openingPlace: 'the cathedral infirmary' } as GameState['circling'] }, 'Ask what they want');
-    const awayText = formatWriterFacingEvent(buildCompletedEventPacket(away, 'Ask what they want'));
+    const awayText = formatWriterFacingEvent(buildCompletedEventPacket(away, 'Ask what they want', { typed: true }));
     expect(awayText).not.toMatch(/What they want \(their own reason/);
   });
 });

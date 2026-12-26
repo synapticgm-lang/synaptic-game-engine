@@ -67,8 +67,7 @@ function afterTravel(state: GameState, input: string): {
       graphMoved ? null : commit,
       before.currentLocation ?? '',
       circled
-    ),
-  });
+    ), typed: true });
   return { state: circled, commit, packet };
 }
 

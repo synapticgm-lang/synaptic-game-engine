@@ -32,7 +32,7 @@ import { attachOpeningInstance, type OpeningHookSnapshot } from './openingInstan
 const litrpgBibles = ALL_CAMPAIGN_BIBLES.filter((b) => b.engineMode === 'litrpg');
 
 function litrpgState(bibleId = 'summoned-pact', over: Partial<GameState> = {}): GameState {
-  const s = createInitialState('Open', 'litrpg') as GameState;
+  const s = createInitialState('Open', 'litrpg', undefined, 'opening-rite-test') as unknown as GameState;
   return ensureOpeningRite({
     ...s,
     engineMode: 'litrpg',
@@ -40,7 +40,7 @@ function litrpgState(bibleId = 'summoned-pact', over: Partial<GameState> = {}): 
     character: { ...s.character!, name: 'Jax', level: 1, xp: 0, xpToNext: 150 },
     turn: 1,
     ...over,
-  } as GameState);
+  } as unknown as GameState);
 }
 
 describe('XP-D1 OPEN table coverage', () => {
@@ -217,7 +217,7 @@ describe('XP-D1 OPEN scope guard', () => {
       ...createInitialState('R', 'rpg'),
       engineMode: 'rpg',
       campaignBibleId: 'salt-road-heist',
-    } as GameState);
+    } as unknown as GameState);
     expect(rpg.openingRite).toBeUndefined();
     const rpgDone = applyOpeningRiteTurn(rpg, 'yes');
     expect(rpgDone.state.openingRite).toBeUndefined();
@@ -229,7 +229,7 @@ describe('XP-D1 OPEN scope guard', () => {
       ...createInitialState('T', 'dnd'),
       engineMode: 'dnd',
       campaignBibleId: 'cursed-keep',
-    } as GameState);
+    } as unknown as GameState);
     expect(dnd.openingRite).toBeUndefined();
     const dndDone = applyOpeningRiteTurn(dnd, 'Sign the pact');
     expect(dndDone.state.openingRite).toBeUndefined();
@@ -264,7 +264,7 @@ describe('XP-D1 OPEN chips + writer fact + System window', () => {
 
   it('writer packet carries the pending offer', () => {
     const state = litrpgState('summoned-pact');
-    const packet = buildCompletedEventPacket(state, 'Look around');
+    const packet = buildCompletedEventPacket(state, 'Look around', { typed: true });
     expect(packet.openingRiteOffer).toMatch(/Will you sign the pact/i);
     const facing = formatWriterFacingEvent(packet);
     expect(facing).toMatch(/OPENING RITE.*Will you sign the pact/i);
@@ -315,7 +315,7 @@ describe('XP-D1 OPEN quest profile pick', () => {
     } as Partial<GameState>);
     const offered = ['Use Silver Reward Box', 'Travel toward Metro Hub', 'Search the scene for signs'];
     expect(
-      pickQuestProfileChoice(offered, state as GameState, () => 'Use Silver Reward Box', null)
+      pickQuestProfileChoice(offered, state as unknown as GameState, () => 'Use Silver Reward Box', null)
     ).toBe('Travel toward Metro Hub');
   });
 });
@@ -330,7 +330,7 @@ describe('XP-D1 OPEN cover pin', () => {
         answers: { name: 'Jax' },
         sceneWritten: true,
         // No card.offer → no Accept the {noun}; Registration must pin.
-      } as GameState['openingEstablishment'],
+      } as unknown as GameState['openingEstablishment'],
     });
     const pads = coverContinuePads(state);
     // The name is already Jax: the name ask drops out of the accept, the rite itself stays.
@@ -354,7 +354,7 @@ describe('XP-D1 OPEN cover pin', () => {
           place: 'Sevenfold Circle Hall',
           offer: { noun: 'offer', acceptGrants: [], refuseCost: null },
         },
-      } as GameState['openingEstablishment'],
+      } as unknown as GameState['openingEstablishment'],
     });
     // If the card offer is open, Accept/Refuse stay first (classifier completes the rite).
     if (openOpeningOffer(state)) {

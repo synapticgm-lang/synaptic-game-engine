@@ -21,7 +21,7 @@ function base(over: Partial<GameState> = {}): GameState {
     engineMode: 'litrpg',
     turn: 10,
     seed: 'open5-craft',
-    openingEstablishment: { complete: true },
+    openingEstablishment: { complete: true, pending: [], answers: {} },
     character: {
       name: 'Jax',
       level: 5,

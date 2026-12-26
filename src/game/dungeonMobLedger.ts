@@ -2,6 +2,7 @@ import type { ActiveEncounter, GameState } from './types';
 import type { ActiveDungeonState, MapNode, NodeHidden } from './mapEngine';
 import { currentDungeonNode } from './dungeonSeed';
 import { isExplorableDungeon } from './placeAuthority';
+import { earlyTrashAc, earlyTrashHp, earlyTrashStrength } from './rules/earlyEncounter';
 
 /** Bump when repair rules change — independent of CURRENT_SAVE_VERSION. */
 export const CURRENT_SAVE_REPAIR_REVISION = 3;
@@ -115,15 +116,15 @@ export function restoreParkedEncounter(state: GameState): GameState {
 
   const level = Math.max(1, parked.level);
   const maxHp =
-    parked.role === 'boss' ? 28 : parked.role === 'miniBoss' ? 22 : 14 + level * 2;
+    earlyTrashHp(level, parked.role);
   const hp = Math.min(maxHp, Math.max(1, parked.hpRemaining!));
   const encounter: ActiveEncounter = {
     name: parked.name,
     level,
     hp,
     maxHp,
-    armorClass: 10 + Math.min(4, level),
-    strength: 10 + level,
+    armorClass: earlyTrashAc(level),
+    strength: earlyTrashStrength(level),
     dexterity: 10,
     constitution: 10 + level,
     xpReward: parked.role === 'miniBoss' || parked.role === 'boss' ? 40 : 25,

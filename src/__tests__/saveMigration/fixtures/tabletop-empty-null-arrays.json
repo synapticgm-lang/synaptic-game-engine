@@ -1,0 +1,1236 @@
+{
+  "version": 2,
+  "saveId": "legacy-tabletop-nulls",
+  "storyName": "Cursed Keep",
+  "storyStartedAt": 1700000000000,
+  "engineMode": "dnd",
+  "campaignArchetype": "cursed_manor",
+  "lastUpdated": 1700000000000,
+  "ledgerRevision": 0,
+  "character": {
+    "name": "Jax",
+    "level": 1,
+    "xp": 0,
+    "xpToNext": 300,
+    "hp": 8,
+    "maxHp": 8,
+    "mp": 12,
+    "maxMp": 12,
+    "sp": 20,
+    "maxSp": 20,
+    "attributes": {
+      "STR": 8,
+      "DEX": 13,
+      "CON": 15,
+      "INT": 17,
+      "WIS": 12,
+      "CHA": 10
+    },
+    "conditions": [],
+    "bio": "A elf wizard with a sage's past.",
+    "appearance": "everyday street clothes",
+    "armorClass": 11,
+    "srd": {
+      "classId": "wizard",
+      "speciesId": "elf",
+      "backgroundId": "sage",
+      "method": "standard-array",
+      "baseScores": {
+        "STR": 8,
+        "DEX": 13,
+        "CON": 14,
+        "INT": 15,
+        "WIS": 12,
+        "CHA": 10
+      },
+      "bonus": {
+        "INT": 2,
+        "CON": 1
+      },
+      "skillProfs": [
+        "Arcana",
+        "History",
+        "Investigation",
+        "Nature",
+        "Perception"
+      ],
+      "expertise": [],
+      "originFeats": [
+        "Magic Initiate (Wizard)"
+      ],
+      "languages": [
+        "Common",
+        "Elvish",
+        "Dwarvish"
+      ],
+      "kitId": "A",
+      "source": "pregen"
+    }
+  },
+  "inventory": [
+    {
+      "id": "starter-potion",
+      "name": "Minor Healing Draught",
+      "rarity": "Common",
+      "quantity": 3,
+      "containerId": "starter-satchel",
+      "provenance": "On you when you arrived",
+      "description": "Restores 2d4+2 HP."
+    },
+    {
+      "id": "ck-clothes",
+      "name": "Travelling clothes",
+      "rarity": "Common",
+      "quantity": 1,
+      "itemType": "armor",
+      "itemLevel": 1,
+      "description": "Road-worn boots, a leather belt, wool breeches and a hooded travelling cloak over the rest. Not armor.",
+      "provenance": "Worn on the road to Greyhollow",
+      "equipped": true,
+      "slot": "Legs",
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "ck-item-3",
+      "name": "Holy Water (Flask)",
+      "rarity": "Uncommon",
+      "quantity": 1,
+      "itemType": "consumable",
+      "itemLevel": 1,
+      "description": "A flask of water blessed by Father Aldous. When thrown as an action, deals 2d6 radiant damage to undead and fiends on a direct hit (DC 13 Dexterity save for half). The blessing is genuine — Aldous's faith is real, even if it is being tested. He gave you two flasks. He did not charge you.",
+      "provenance": "Campaign: Cursed Keep",
+      "equipped": false,
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "ck-item-4",
+      "name": "Tavern Lodging Token",
+      "rarity": "Common",
+      "quantity": 1,
+      "itemType": "accessory",
+      "itemLevel": 1,
+      "description": "A wooden token from the Greyhollow Tavern, good for one week of lodging and meals. The tavern keeper, a gruff woman named Bessa, accepted your coin without questions and warned you not to go to the keep. She did not elaborate. She did not need to.",
+      "provenance": "Campaign: Cursed Keep",
+      "equipped": false,
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-kit-0-dagger",
+      "name": "Dagger",
+      "rarity": "Common",
+      "quantity": 2,
+      "itemType": "weapon",
+      "diceNotation": "1d4",
+      "description": "1d4 piercing, finesse.",
+      "provenance": "Class starting equipment",
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-kit-1-quarterstaff",
+      "name": "Quarterstaff",
+      "rarity": "Common",
+      "quantity": 2,
+      "itemType": "weapon",
+      "diceNotation": "1d6",
+      "description": "1d6 bludgeoning.",
+      "provenance": "Class starting equipment",
+      "equipped": true,
+      "slot": "Main Hand",
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-kit-2-robe",
+      "name": "Robe",
+      "rarity": "Common",
+      "quantity": 2,
+      "provenance": "Class starting equipment",
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-kit-3-spellbook",
+      "name": "Spellbook",
+      "rarity": "Common",
+      "quantity": 1,
+      "provenance": "Class starting equipment",
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-kit-4-scholar-s-pack",
+      "name": "Scholar's Pack",
+      "rarity": "Common",
+      "quantity": 1,
+      "provenance": "Class starting equipment",
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-bg-1-calligrapher-s-supplies",
+      "name": "Calligrapher's Supplies",
+      "rarity": "Common",
+      "quantity": 1,
+      "provenance": "Background starting equipment",
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-bg-2-book-history-",
+      "name": "Book (history)",
+      "rarity": "Common",
+      "quantity": 1,
+      "provenance": "Background starting equipment",
+      "containerId": "starter-satchel"
+    },
+    {
+      "id": "tt-bg-3-parchment",
+      "name": "Parchment",
+      "rarity": "Common",
+      "quantity": 8,
+      "provenance": "Background starting equipment",
+      "containerId": "starter-satchel"
+    }
+  ],
+  "containers": [
+    {
+      "id": "starter-satchel",
+      "name": "Worn Satchel",
+      "capacity": 20,
+      "used": 12,
+      "modifier": "none",
+      "itemIds": [
+        "starter-potion",
+        "ck-clothes",
+        "ck-item-3",
+        "ck-item-4",
+        "tt-kit-0-dagger",
+        "tt-kit-1-quarterstaff",
+        "tt-kit-2-robe",
+        "tt-kit-3-spellbook",
+        "tt-kit-4-scholar-s-pack",
+        "tt-bg-1-calligrapher-s-supplies",
+        "tt-bg-2-book-history-",
+        "tt-bg-3-parchment"
+      ],
+      "storageType": "General",
+      "kind": "physical",
+      "equipped": true,
+      "slot": "Container"
+    }
+  ],
+  "materials": [],
+  "companions": null,
+  "quests": [
+    {
+      "id": "ck-spine-scholars-folly",
+      "name": "The Lost Survey",
+      "description": "A visiting scholar named Silas Thorne needs an armed escort up to the cursed keep to recover his mentor's lost survey journals before the terrified locals burn the ruins down. If you refuse or walk away: Silas says he will go alone and likely die, leaving his heavy purse unspent.",
+      "status": "active",
+      "revealed": true,
+      "type": "main",
+      "recommendedLevel": 1,
+      "location": "Greyhollow Inn",
+      "giver": "Silas Thorne",
+      "objectives": [
+        {
+          "id": "ck-spine-scholars-folly-obj-1",
+          "description": "Review the crumbling old survey map Silas spreads across the sticky inn table.",
+          "completed": false,
+          "verb": "Review",
+          "object": "the crumbling old survey map",
+          "placeId": "Greyhollow Inn",
+          "place": "Greyhollow Inn",
+          "people": [
+            "Silas Thorne"
+          ],
+          "routes": [
+            {
+              "id": "ck-spine-scholars-folly-s1-person",
+              "kind": "person",
+              "label": "Ask Silas Thorne about the lead",
+              "entityId": "npc:Silas Thorne"
+            },
+            {
+              "id": "ck-spine-scholars-folly-s1-place",
+              "kind": "object",
+              "label": "Examine the crumbling old survey map",
+              "entityId": "object:the crumbling old survey map",
+              "placeId": "Greyhollow Inn"
+            },
+            {
+              "id": "ck-spine-scholars-folly-s1-study",
+              "kind": "study",
+              "label": "Study the clues",
+              "entityId": "study:ck-spine-scholars-folly-s1"
+            }
+          ]
+        },
+        {
+          "id": "ck-spine-scholars-folly-obj-2",
+          "description": "Escort him up the steep, overgrown hill path.",
+          "completed": false,
+          "verb": "Escort",
+          "object": "Silas up the hill path",
+          "placeId": "Keep Gate",
+          "place": "Keep Gate",
+          "people": [
+            "Silas Thorne"
+          ],
+          "routes": [
+            {
+              "id": "ck-spine-scholars-folly-s2-person",
+              "kind": "person",
+              "label": "Ask Silas Thorne about the lead",
+              "entityId": "npc:Silas Thorne"
+            },
+            {
+              "id": "ck-spine-scholars-folly-s2-place",
+              "kind": "object",
+              "label": "Examine Silas up the hill path",
+              "entityId": "object:Silas up the hill path",
+              "placeId": "Keep Gate"
+            },
+            {
+              "id": "ck-spine-scholars-folly-s2-study",
+              "kind": "study",
+              "label": "Study the clues",
+              "entityId": "study:ck-spine-scholars-folly-s2"
+            }
+          ]
+        },
+        {
+          "id": "ck-spine-scholars-folly-obj-3",
+          "description": "Recover the mentor's lost survey journals inside the keep.",
+          "completed": false,
+          "room": "inside",
+          "verb": "Recover",
+          "object": "the lost survey journals",
+          "placeId": "Keep Gate",
+          "place": "Keep Gate",
+          "routes": [
+            {
+              "id": "ck-spine-scholars-folly-s3-person",
+              "kind": "person",
+              "label": "Ask Silas Thorne about the lead",
+              "entityId": "npc:Silas Thorne"
+            },
+            {
+              "id": "ck-spine-scholars-folly-s3-place",
+              "kind": "object",
+              "label": "Examine the lost survey journals",
+              "entityId": "object:the lost survey journals",
+              "placeId": "Keep Gate"
+            },
+            {
+              "id": "ck-spine-scholars-folly-s3-study",
+              "kind": "study",
+              "label": "Study the clues",
+              "entityId": "study:ck-spine-scholars-folly-s3"
+            }
+          ]
+        }
+      ],
+      "rewards": {}
+    }
+  ],
+  "shrines": [],
+  "bestiary": null,
+  "relationships": [],
+  "log": [
+    {
+      "id": "30a3a939-1873-433b-b1d5-b71fb533408a",
+      "turn": 0,
+      "role": "gm",
+      "content": "The last coach is already gone. Autumn rain hits the leaded windows of the Greyhollow Inn. You stand in the entry, water on the floorboards, an open ledger on the oak counter. The few by the hearth will not talk about the keep on the hill. Something up there already knows you are here.",
+      "timestamp": 1798062457124,
+      "systemLog": [
+        "Jax — Elf Wizard 1 (Sage)",
+        "STR 8 (−1) · DEX 13 (+1) · CON 15 (+2) · INT 17 (+3) · WIS 12 (+1) · CHA 10 (+0)",
+        "Scores: standard array 15/14/13/12/10/8 · Sage +1 CON, +2 INT",
+        "HP 8 (d6 6 +2 CON) · AC 11 (no armor) · Proficiency +2 · Initiative +1",
+        "Speed 30 ft · Medium · Darkvision 60 ft · Passive Perception 13 · Hit Die d6",
+        "Saves: STR −1, DEX +1, CON +2, INT +5*, WIS +3*, CHA +0",
+        "Skills: Arcana +5, History +5, Investigation +5, Nature +5, Perception +3",
+        "Class features: Spellcasting, Ritual Adept, Arcane Recovery · Origin feat: Magic Initiate (Wizard)",
+        "Spellcasting (INT): spell save DC 13 · spell attack +5 · slots level 1 2/2",
+        "Cantrips: Fire Bolt, Ray of Frost, Light · Prepared: Magic Missile, Burning Hands, Mage Armor, Thunderwave",
+        "Spellbook: Magic Missile, Burning Hands, Mage Armor, Thunderwave, Chromatic Orb, Ray of Sickness",
+        "Elf traits: Darkvision 60 ft; Elven Lineage; Fey Ancestry: Advantage on saves to avoid or end Charmed; Keen Senses: Insight, Perception or Survival; Trance: a Long Rest in 4 hours",
+        "Languages: Common, Elvish, Dwarvish",
+        "Kit: Minor Healing Draught ×3, Travelling clothes, Holy Water (Flask), Tavern Lodging Token, Dagger ×2, Quarterstaff ×2, Robe ×2, Spellbook, Scholar's Pack, Calligrapher's Supplies, Book (history), Parchment ×8 · 13 GP"
+      ],
+      "offeredChoices": [
+        "Travel toward Greyhollow Church",
+        "Talk to Silas Thorne",
+        "Look around"
+      ]
+    }
+  ],
+  "rolls": null,
+  "turn": 1,
+  "seed": "56030",
+  "pendingImagePrompt": null,
+  "lorebook": null,
+  "timeline": [],
+  "campaignBibleId": "cursed-keep",
+  "campaignBibleSnapshot": null,
+  "campaignPremise": "Cursed Keep: The town of Greyhollow sits in a forested valley in the foothills of the Blackspine Mountains, 60 miles from the nearest settlement. It has 300 residents, a church, a tavern, a mill, and a keep on the hill. The keep has been abandoned for 80 years. No one goes there. No one talks about why. The town's unspoken rule is simple: the keep is empty, the keep is dangerous, and the keep is not your concern. But the dead are stirring. Livestock have been found drained of blood. The town's graveyard has shown signs of disturbance — fresh graves, opened from the inside. And the priest, Father Aldous, has been having dreams. In the dreams, something in the keep is calling him. He has not slept in six days. The townspeople are frightened. The mayor is in denial. The woodcutter's daughter went missing three nights ago. You are a traveler who arrived in Greyhollow on the last coach before the autumn rains washed out the road. You cannot leave. And something in the keep knows you are here.\n\nOPENING KIT (AUTHORITY): The player's inventory and worn clothes ARE the kit below. Use this kit. Do not invent extra starting gear onto the sheet. NPCs may offer gear as a bargain; it is not inventory until the player accepts. Do not dress them as a fantasy traveler unless this premise is a fantasy arrival.\n- Worn Iron Shortsword (worn/held): On you when you arrived\n- Patched Leather Tunic (worn/held): On you when you arrived\n- Minor Healing Draught: On you when you arrived\n- Travelling clothes (worn/held): Worn on the road to Greyhollow\n- Chain Shirt (worn/held): Campaign: Cursed Keep\n- Holy Water (Flask): Campaign: Cursed Keep\n- Tavern Lodging Token: Campaign: Cursed Keep\n\nNo opening quest yet — do not invent quest log entries. Guide Book hooks stay unspoken until the System reveals them.",
+  "storyStartTextTurnsRemaining": 8,
+  "npcMemories": null,
+  "locationSheet": null,
+  "previousLocationSheet": null,
+  "lootPity": {
+    "byTier": {}
+  },
+  "tutorialProgress": {
+    "completed": {},
+    "firstChestUncommonBiasPending": true,
+    "fullStatusUnlocked": false,
+    "stickyFailScheduled": false
+  },
+  "places": null,
+  "campaignMemory": {
+    "campaignSummary": null,
+    "personalitySummary": null,
+    "turnSummaries": [],
+    "pins": [],
+    "consequences": [],
+    "lastCampaignSummaryTurn": 0,
+    "lastTurnSummaryTurn": 0
+  },
+  "statusReveal": "minimal",
+  "pendingTurn": null,
+  "stateTxLog": [],
+  "campaignContract": {
+    "bibleId": "cursed-keep",
+    "storyName": "Cursed Keep",
+    "engineMode": "dnd",
+    "premise": "Cursed Keep: The town of Greyhollow sits in a forested valley in the foothills of the Blackspine Mountains, 60 miles from the nearest settlement. It has 300 residents, a church, a tavern, a mill, and a keep on the hill. The keep has been abandoned for 80 years. No one goes there. No one talks about why. The town's unspoken rule is simple: the keep is empty, the keep is dangerous, and the keep is not your concern. But the dead are stirring. Livestock have been found drained of blood. The town's graveyard has shown signs of disturbance — fresh graves, opened from the inside. And the priest, Father Aldous, has been having dreams. In the dreams, something in the keep is calling him. He has not slept in six days. The townspeople are frightened. The mayor is in denial. The woodcutter's daughter went missing three nights ago. You are a traveler who arrived in Greyhollow on the last coach before the autumn rains washed out the road. You cannot leave. And something in the keep knows you are here.\n\nOPENING KIT (AUTHORITY): The player's inventory and worn clothes ARE the kit below. Use this kit. Do not invent extra starting gear onto the sheet. NPCs may offer gear as a bargain; it is not inventory until the player accepts. Do not dress them as a fantasy traveler unless this premise is a fantasy arrival.\n- Worn Iron Shortsword (worn/held): On you when you arrived\n- Patched Leather Tunic (worn/held): On you when you arrived\n- Minor Healing Draught: On you when you arrived\n- Travelling clothes (worn/held): Worn on the road to Greyhollow\n- Chain Shirt (worn/held): Campaign: Cursed Keep\n- Holy Water (Flask): Campaign: Cursed Keep\n- Tavern Lodging Token: Campaign: Cursed Keep\n\nNo opening quest yet — do not invent quest log entries. Guide Book hooks stay unspoken until the System reveals them.",
+    "characterName": "Jax",
+    "startingLocation": "Greyhollow Inn",
+    "kitRail": [
+      "Worn Iron Shortsword",
+      "Patched Leather Tunic",
+      "Travelling clothes",
+      "Chain Shirt"
+    ],
+    "starterQuestIds": [
+      "ck-spine-scholars-folly"
+    ],
+    "pickedHookId": "greyhollow-inn",
+    "frozenTurn": 0,
+    "frozenAt": 1798062457123
+  },
+  "campaignDivergences": [],
+  "hookArc": {
+    "stage": "identity",
+    "identityDone": true,
+    "firstChoiceDone": false,
+    "consequenceSeen": false,
+    "updatedTurn": 0
+  },
+  "recentBeatFingerprints": [],
+  "gold": 13,
+  "worldLedger": {
+    "clock": {
+      "day": 0,
+      "week": 0
+    },
+    "caravans": [],
+    "deals": [],
+    "holdings": [],
+    "hostiles": [],
+    "actors": [],
+    "pendingHiddenEvents": [],
+    "factionStandings": null
+  },
+  "gmStrictness": "standard",
+  "statDisplayMode": "inline",
+  "turnFrameTheme": {
+    "icon": "🎲",
+    "accentColor": "cyan-400",
+    "frameStyle": "minimal-holo"
+  },
+  "currentCoordinates": {
+    "q": 0,
+    "r": 0,
+    "tier": 2,
+    "z": 0
+  },
+  "activeEncounter": null,
+  "campaignStyleRail": null,
+  "currentLocation": "Greyhollow Inn",
+  "worldAtlas": {
+    "outlineId": "shatter-coast",
+    "outlineName": "Shatter Coast",
+    "description": "Ragged mainland coast with fjords inland and a chain of storm islands offshore. Saltmar is the cliff-city capital.",
+    "currentRegionId": "saltmar",
+    "regions": [
+      {
+        "id": "saltmar",
+        "name": "Saltmar",
+        "blurb": "Cliff-city capital — Upper, Middle, and Lower wards.",
+        "connections": [
+          "brinewatch",
+          "tide-road"
+        ],
+        "tags": [
+          "coast",
+          "city"
+        ],
+        "revealed": true
+      },
+      {
+        "id": "brinewatch",
+        "name": "Brinewatch",
+        "blurb": "Fishing town under a salt-stained keep.",
+        "connections": [
+          "saltmar",
+          "tide-road",
+          "lampwood"
+        ],
+        "tags": [
+          "coast",
+          "town"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "tide-road",
+        "name": "Tide Road",
+        "blurb": "Coastal track that floods at spring tide.",
+        "connections": [
+          "saltmar",
+          "brinewatch",
+          "granite-stair"
+        ],
+        "tags": [
+          "coast"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "lampwood",
+        "name": "Lampwood",
+        "blurb": "Pine woods with lantern posts on the paths.",
+        "connections": [
+          "brinewatch",
+          "reedfen-inland"
+        ],
+        "tags": [
+          "forest"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "granite-stair",
+        "name": "Granite Stair",
+        "blurb": "Cliff switchbacks to the highland.",
+        "connections": [
+          "tide-road",
+          "stonevein"
+        ],
+        "tags": [
+          "mountain"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "reedfen-inland",
+        "name": "Inland Reedfen",
+        "blurb": "Freshwater marsh behind the dunes.",
+        "connections": [
+          "lampwood"
+        ],
+        "tags": [
+          "wetland"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "stonevein",
+        "name": "Stonevein",
+        "blurb": "Quarry country and old dwarf-cut halls.",
+        "connections": [
+          "granite-stair",
+          "storm-isles"
+        ],
+        "tags": [
+          "mine"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "storm-isles",
+        "name": "Storm Isles",
+        "blurb": "Offshore rocks reachable only in fair weather.",
+        "connections": [
+          "stonevein"
+        ],
+        "tags": [
+          "island",
+          "sea"
+        ],
+        "revealed": false
+      }
+    ],
+    "settlements": [
+      {
+        "id": "saltmar-city",
+        "name": "Saltmar",
+        "regionId": "saltmar",
+        "kind": "city",
+        "biome": "coast",
+        "blurb": "Cliff metropolis of three wards.",
+        "aliases": [
+          "the harborside streets of Saltmar",
+          "Saltmar City"
+        ],
+        "questTags": [
+          "trade",
+          "social",
+          "intrigue"
+        ]
+      },
+      {
+        "id": "saltmar-upper",
+        "name": "Upper Ward",
+        "regionId": "saltmar",
+        "kind": "district",
+        "biome": "coast",
+        "blurb": "Guild halls and Sentinel barracks atop the cliffs.",
+        "aliases": [
+          "Saltmar Upper Ward"
+        ],
+        "questTags": [
+          "social",
+          "intrigue"
+        ]
+      },
+      {
+        "id": "saltmar-middle",
+        "name": "Middle Ward",
+        "regionId": "saltmar",
+        "kind": "district",
+        "biome": "coast",
+        "blurb": "Markets and workshops on the cliff face.",
+        "aliases": [
+          "Saltmar Middle Ward"
+        ],
+        "questTags": [
+          "trade",
+          "social"
+        ]
+      },
+      {
+        "id": "saltmar-lower",
+        "name": "Lower Ward",
+        "regionId": "saltmar",
+        "kind": "district",
+        "biome": "coast",
+        "blurb": "Harbor, fish markets, and sea-cave undercity.",
+        "aliases": [
+          "Saltmar Lower Ward",
+          "the harbor"
+        ],
+        "questTags": [
+          "fishing",
+          "trade",
+          "combat"
+        ]
+      },
+      {
+        "id": "great-lift",
+        "name": "Great Lift",
+        "regionId": "saltmar",
+        "kind": "landmark",
+        "placeKind": "town",
+        "biome": "coast",
+        "blurb": "Counterweight elevators between the three wards.",
+        "questTags": [
+          "social",
+          "intrigue"
+        ]
+      },
+      {
+        "id": "brinewatch-town",
+        "name": "Brinewatch",
+        "regionId": "brinewatch",
+        "kind": "town",
+        "biome": "coast",
+        "blurb": "Fishing town under the keep.",
+        "aliases": [
+          "Brinewatch Town"
+        ],
+        "questTags": [
+          "fishing",
+          "trade",
+          "social"
+        ]
+      },
+      {
+        "id": "salt-keep",
+        "name": "Salt-Stained Keep",
+        "regionId": "brinewatch",
+        "kind": "fort",
+        "biome": "coast",
+        "blurb": "Keep above the harbor.",
+        "allowsDungeon": true,
+        "questTags": [
+          "combat",
+          "dungeon"
+        ]
+      },
+      {
+        "id": "tide-road-inn",
+        "name": "Tide Road Inn",
+        "regionId": "tide-road",
+        "kind": "landmark",
+        "placeKind": "inn",
+        "biome": "coast",
+        "blurb": "Inn on the flooding track.",
+        "questTags": [
+          "social",
+          "fishing"
+        ]
+      },
+      {
+        "id": "lampwood-trail",
+        "name": "Lampwood Trailhead",
+        "regionId": "lampwood",
+        "kind": "landmark",
+        "placeKind": "road",
+        "biome": "forest",
+        "blurb": "Lantern-post paths.",
+        "allowsDungeon": true,
+        "questTags": [
+          "combat",
+          "ruin"
+        ]
+      },
+      {
+        "id": "granite-switchback",
+        "name": "Granite Switchback",
+        "regionId": "granite-stair",
+        "kind": "landmark",
+        "placeKind": "road",
+        "biome": "mountain",
+        "blurb": "Cliff stairs to highland.",
+        "questTags": [
+          "combat"
+        ]
+      },
+      {
+        "id": "reedfen-docks",
+        "name": "Reedfen Docks",
+        "regionId": "reedfen-inland",
+        "kind": "village",
+        "biome": "wetland",
+        "blurb": "Marsh village behind dunes.",
+        "questTags": [
+          "fishing",
+          "farming"
+        ]
+      },
+      {
+        "id": "stonevein-quarry",
+        "name": "Stonevein Quarry",
+        "regionId": "stonevein",
+        "kind": "ruin",
+        "biome": "mine",
+        "blurb": "Quarry and dwarf-cut halls.",
+        "allowsDungeon": true,
+        "questTags": [
+          "mining",
+          "dungeon",
+          "combat"
+        ]
+      },
+      {
+        "id": "storm-landing",
+        "name": "Storm Landing",
+        "regionId": "storm-isles",
+        "kind": "shore",
+        "placeKind": "town",
+        "biome": "sea",
+        "blurb": "Fair-weather island landing.",
+        "allowsDungeon": true,
+        "questTags": [
+          "combat",
+          "fishing"
+        ]
+      }
+    ]
+  },
+  "legends": [
+    {
+      "id": "legend-world-saltmar-city",
+      "regionId": "saltmar",
+      "publicRumour": "People talk about Saltmar, but the trail is a story.",
+      "accuracy": "false",
+      "hiddenTruth": "Saltmar was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "saltmar-city",
+        "label": "Saltmar"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    },
+    {
+      "id": "legend-world-brinewatch-town",
+      "regionId": "brinewatch",
+      "publicRumour": "People talk about Brinewatch, but the trail is a story.",
+      "accuracy": "false",
+      "hiddenTruth": "Brinewatch was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "brinewatch-town",
+        "label": "Brinewatch"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    },
+    {
+      "id": "legend-world-tide-road-inn",
+      "regionId": "tide-road",
+      "publicRumour": "Tide Road Inn is where the story says it is.",
+      "accuracy": "truth",
+      "hiddenTruth": "Tide Road Inn was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "tide-road-inn",
+        "label": "Tide Road Inn"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    }
+  ],
+  "choices": [
+    "Travel toward Greyhollow Church",
+    "Talk to Silas Thorne",
+    "Look around"
+  ],
+  "sandboxAwardKeys": [],
+  "mapFocusPlace": null,
+  "pendingGeneratedOpening": false,
+  "openingEstablishment": {
+    "pending": [],
+    "answers": {
+      "where": "Greyhollow Inn",
+      "name": "Jax",
+      "wear": "everyday street clothes",
+      "look": "everyday street clothes",
+      "species": "Elf"
+    },
+    "complete": true,
+    "registrar": {
+      "voice": "inworld",
+      "label": "GREYHOLLOW REGISTER",
+      "startLine": "The inn book is open. State your name, and where you were before the last coach left you here."
+    },
+    "sceneWritten": true,
+    "mode": "weave",
+    "pickedHook": "Who you are: a traveler who has just reached Greyhollow, at the inn\nHow you got here: A name in the inn book before they will talk about the keep.\nLocation: Greyhollow, at the inn\nWho is here / who summoned: the innkeep\nWhat's pressing: A name in the inn book before they will talk about the keep. the innkeep will not let the next hour pass unanswered.\nIf you refuse: The road is already washed out. You stay in Greyhollow or you walk the flood.",
+    "pickedHookId": "greyhollow-inn",
+    "pickedHookFallback": "The last coach is already gone. Autumn rain hits the leaded windows of the Greyhollow Inn. You stand in the entry, water on the floorboards, an open ledger on the oak counter. The few by the hearth will not talk about the keep on the hill. Something up there already knows you are here.",
+    "aloneArrival": false,
+    "castNpcIds": [],
+    "card": {
+      "place": "Greyhollow Inn",
+      "cast": "the innkeep",
+      "castNames": [
+        "the innkeep"
+      ],
+      "props": [],
+      "names": [
+        "Greyhollow",
+        "Inn"
+      ]
+    }
+  },
+  "gmPersonality": "chilled-gm",
+  "tabletopCreation": {
+    "stage": "done",
+    "picks": {
+      "classId": "wizard",
+      "speciesId": "elf",
+      "backgroundId": "sage",
+      "method": "standard-array",
+      "baseScores": {
+        "STR": 8,
+        "DEX": 13,
+        "CON": 14,
+        "INT": 15,
+        "WIS": 12,
+        "CHA": 10
+      },
+      "kitId": "A",
+      "source": "pregen"
+    },
+    "restorePad": null
+  },
+  "offeredPad": {
+    "turn": 1,
+    "choices": [
+      "Travel toward Greyhollow Church",
+      "Talk to Silas Thorne",
+      "Look around"
+    ],
+    "chips": [
+      {
+        "label": "Travel toward Greyhollow Church",
+        "actionId": "exit:ck-hub-church:travel",
+        "entityId": "place:ck-hub-church",
+        "kind": "affordance",
+        "slotCategory": "move"
+      },
+      {
+        "label": "Talk to Silas Thorne",
+        "actionId": "person:giver-silas-thorne:talk",
+        "entityId": "npc:Silas Thorne",
+        "kind": "affordance",
+        "slotCategory": "talk"
+      },
+      {
+        "label": "Look around",
+        "actionId": "INTENT_LOOK_AROUND",
+        "entityId": "place:Greyhollow Inn",
+        "kind": "affordance",
+        "slotCategory": "act"
+      }
+    ]
+  },
+  "purse": null,
+  "sceneFacts": {
+    "crowd": "present",
+    "noise": "voices",
+    "present": [
+      "the innkeep"
+    ],
+    "props": [],
+    "lastBeat": "people are present",
+    "updatedTurn": 1,
+    "timeOfDay": "unknown",
+    "weather": "rain",
+    "indoor": true,
+    "tension": "tense",
+    "searchedEmpty": [],
+    "emptyContainers": [],
+    "crowdCount": 2,
+    "cameraLock": {
+      "scale": "indoor",
+      "label": "Greyhollow Inn",
+      "lockedTurn": 1
+    },
+    "lastSnapshotGist": {
+      "location": "Greyhollow Inn",
+      "crowd": "present (~2)",
+      "crowdCount": 2,
+      "presence": "the innkeep",
+      "lastBeat": "people are present",
+      "turn": 1
+    },
+    "givenAway": [],
+    "resolvedCrises": [],
+    "worldTags": []
+  },
+  "activeDungeon": {
+    "blueprintId": "interior-plan",
+    "dungeonName": "Greyhollow Inn",
+    "tier": 4,
+    "parentCoordinates": {
+      "q": 0,
+      "r": 0,
+      "tier": 2,
+      "z": 0
+    },
+    "currentZLevel": 0,
+    "currentNodeId": "entry",
+    "visitedNodeIds": [
+      "entry"
+    ],
+    "clearedNodeIds": [],
+    "nodes": [
+      {
+        "id": "entry",
+        "name": "Common room",
+        "description": "You are here: Common room.",
+        "connections": [
+          "room1",
+          "room3"
+        ],
+        "coordinates": {
+          "x": 0.2,
+          "y": 1.025
+        },
+        "footprint": {
+          "w": 2.3,
+          "h": 1.475
+        },
+        "edgeKinds": {
+          "room1": "door",
+          "room3": "door"
+        },
+        "zLevel": 0,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint",
+          "here",
+          "entry"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "room1",
+        "name": "Bar",
+        "description": "Bar, inside Greyhollow Inn.",
+        "connections": [
+          "entry",
+          "room2"
+        ],
+        "coordinates": {
+          "x": 0.4,
+          "y": 0
+        },
+        "footprint": {
+          "w": 1.5,
+          "h": 1.025
+        },
+        "edgeKinds": {
+          "entry": "door",
+          "room2": "door"
+        },
+        "zLevel": 0,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "room2",
+        "name": "Kitchen",
+        "description": "Kitchen, inside Greyhollow Inn.",
+        "connections": [
+          "room1",
+          "room3"
+        ],
+        "coordinates": {
+          "x": 1.9,
+          "y": 0
+        },
+        "footprint": {
+          "w": 1.2,
+          "h": 0.95
+        },
+        "edgeKinds": {
+          "room1": "door",
+          "room3": "door"
+        },
+        "zLevel": 0,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "room3",
+        "name": "Cellar stair",
+        "description": "Cellar stair, inside Greyhollow Inn.",
+        "connections": [
+          "entry",
+          "room2",
+          "cellar"
+        ],
+        "coordinates": {
+          "x": 2.5,
+          "y": 0.95
+        },
+        "footprint": {
+          "w": 0.85,
+          "h": 1.15
+        },
+        "edgeKinds": {
+          "entry": "door",
+          "room2": "door",
+          "cellar": "stairs"
+        },
+        "zLevel": 0,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "cellar",
+        "name": "Cellar",
+        "description": "Cellar, inside Greyhollow Inn.",
+        "connections": [
+          "room3",
+          "barrels",
+          "fill-b1-1"
+        ],
+        "coordinates": {
+          "x": 2.5,
+          "y": 0.95
+        },
+        "footprint": {
+          "w": 0.85,
+          "h": 1.15
+        },
+        "edgeKinds": {
+          "room3": "stairs",
+          "barrels": "door",
+          "fill-b1-1": "door"
+        },
+        "zLevel": -1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "barrels",
+        "name": "Barrel store",
+        "description": "Barrel store, inside Greyhollow Inn.",
+        "connections": [
+          "cellar",
+          "fill-b1-0"
+        ],
+        "coordinates": {
+          "x": 0.2,
+          "y": 1.025
+        },
+        "footprint": {
+          "w": 2.3,
+          "h": 1.475
+        },
+        "edgeKinds": {
+          "cellar": "door",
+          "fill-b1-0": "door"
+        },
+        "zLevel": -1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "fill-b1-0",
+        "name": "Storeroom",
+        "description": "Storeroom, inside Greyhollow Inn.",
+        "connections": [
+          "barrels"
+        ],
+        "coordinates": {
+          "x": 0.4,
+          "y": 0
+        },
+        "footprint": {
+          "w": 1.5,
+          "h": 1.025
+        },
+        "edgeKinds": {
+          "barrels": "door"
+        },
+        "zLevel": -1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "fill-b1-1",
+        "name": "Storeroom",
+        "description": "Storeroom, inside Greyhollow Inn.",
+        "connections": [
+          "cellar"
+        ],
+        "coordinates": {
+          "x": 1.9,
+          "y": 0
+        },
+        "footprint": {
+          "w": 1.2,
+          "h": 0.95
+        },
+        "edgeKinds": {
+          "cellar": "door"
+        },
+        "zLevel": -1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      }
+    ]
+  }
+}

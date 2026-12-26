@@ -91,11 +91,15 @@ export function withShopReceipt(state: GameState, receipt: ShopReceipt): GameSta
  * The merchant at the player's place. Presence comes from the NPC records and the role `merchant`.
  * Null when nobody here trades.
  */
+function isTownTrader(m: NpcMemory): boolean {
+  const hay = `${m.roleHint ?? ''} ${m.sheet?.job ?? ''} ${m.npcName ?? ''} ${(m.facts ?? []).join(' ')}`;
+  if (/\b(merchant|trader|vendor|innkeeper|apothecary|healer|quartermaster|broker)\b/i.test(hay)) return true;
+  // A town keeper trades only at the inn; a stall keeper elsewhere is not a shop.
+  return /\bkeeper\b/i.test(hay) && /\binn\b/i.test(`${m.location ?? ''} ${hay}`);
+}
+
 export function merchantHere(state: GameState): NpcMemory | null {
-  const found = presentNpcRecords(state).find((m) => {
-    const job = `${m.roleHint ?? ''} ${m.sheet?.job ?? ''}`;
-    return /\bmerchant\b/i.test(job);
-  }) ?? null;
+  const found = presentNpcRecords(state).find((m) => isTownTrader(m)) ?? null;
   if (!found) return null;
   const circuit = travellingCircuit(state, found.npcId);
   const hub = found.location || state.currentLocation || '';

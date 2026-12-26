@@ -43,7 +43,7 @@ function baseState(over: Partial<GameState> = {}): GameState {
       askedOrigin: true,
       askedLook: true,
       askedKit: true,
-    } as GameState['openingEstablishment'],
+    } as unknown as GameState['openingEstablishment'],
     sceneFacts: {
       crowd: 'present',
       noise: 'voices',

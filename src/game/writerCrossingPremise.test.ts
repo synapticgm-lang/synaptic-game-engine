@@ -7,7 +7,7 @@ import type { GameState } from './types';
 
 const rifle = 'Jax found a rifle under the bench.';
 const gun = 'Jax found a gun under the bench.';
-const scene = { crowd: 'empty', noise: 'quiet', present: [], props: [], lastBeat: '' };
+const scene = { crowd: 'none', noise: 'quiet', present: [], props: [], lastBeat: '' };
 const medieval = { campaignBibleId: 'cursed-keep', worldAtlas: null, engineMode: 'dnd', inventory: [], npcMemories: [], sceneFacts: scene, turn: 1, currentLocation: 'Keep' } as unknown as GameState;
 const refused = (s: GameState, line: string, handed = '') => lineHasOutOfWorldThing(line, handed, offSettingWords(s));
 

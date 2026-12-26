@@ -16,7 +16,7 @@ import { roundCombatChips } from './tabletop/combatChips';
 import { canSkipAheadTo } from './fastForward';
 import { originPad } from './rules/rpgOrigin';
 import { tabletopCreationPending } from './tabletop/creationFlow';
-import { finalSceneOptionChips } from './finalOptions';
+import { finalSceneOptionChips, type ScenePadChip } from './finalOptions';
 import { isStorytellerRetryPage } from './openingWriterNotes';
 import { boundEngineChip, engineChips } from './choicePipeline';
 
@@ -122,7 +122,13 @@ export function shapePlayerOptionsAsRecords(
     ...bound,
     ...candidates.filter((o) => !bound.some((b) => b.actionId === o.actionId)),
   ];
-  return finalSceneOptionChips(state, ordered).map((c) => ({
+  const chips: ScenePadChip[] = ordered.map((o) => ({
+    actionId: o.actionId,
+    label: o.label,
+    kind: 'compiled',
+    ...(o.entityId ? { entityId: o.entityId } : {}),
+  }));
+  return finalSceneOptionChips(state, chips).map((c) => ({
     actionId: c.actionId,
     label: c.label,
     ...(c.entityId ? { entityId: c.entityId } : {}),

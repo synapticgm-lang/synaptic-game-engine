@@ -10,17 +10,22 @@ import { isMetNpc, resolveNpcRecord, splitCompoundCastEntry } from './npcRecords
 import { seedBibleNpcRoster } from './npcMemory';
 import { resolveActiveCampaignBible } from './campaignSeed';
 import { healAnsweredCovers, resolveOpeningHookPick } from './openingEstablishment';
-import { fitKitToHousing } from './defaults';
+import { fitKitToHousing, isPlayableSave } from './defaults';
 import { withMotiveLines } from './npcSheet';
 import { foldLegacyLedgers } from './npcMemoryLedger';
 import { setPlayPhase } from './playPhase';
 import { applyPresenceFacts, withMemoryPresentFlag } from './presentAuthority';
 import { repairCampaignStoryName } from './storySave';
 import { isRoadLabel } from './travelJourney';
-import { markTownsfolkSeeded } from './placeRegistry';
+import { ensurePlaceOnMap, markTownsfolkSeeded } from './placeRegistry';
 import { hubsForBibleId, matchHub, withSourcePlaceKinds } from './outdoorHubs';
 import { withStatePlaceGround } from './placeGround';
 import { foldLegacyDiscoveredLocations, markPlaceKnown } from './places';
+import { normalizeSaveCollections, repairCharacterVitals } from './saveNormalize';
+import { syncContainerOccupancy } from './inventory';
+import { saveFileProblem } from './schemas';
+import { normalizeOfferedActionKeys } from './sceneAffordances';
+import { hydrateDroppedQuests } from './sideQuestCap';
 
 export type SaveRepairSeverity = 'cosmetic' | 'semantic';
 
@@ -116,14 +121,14 @@ export function repairSaveSchema(state: GameState): SaveRepairResult {
   }
 
   const notes: string[] = [];
-  let severity: SaveRepairSeverity = 'cosmetic';
+  let sawSemantic = false;
   let dirty = false;
   let next = state;
 
   const note = (msg: string, kind: SaveRepairSeverity = 'cosmetic') => {
     notes.push(msg);
     dirty = true;
-    if (kind === 'semantic') severity = 'semantic';
+    if (kind === 'semantic') sawSemantic = true;
   };
 
   // One-time read-repair: missing playPhase on old saves → live via the sole writer.
@@ -185,6 +190,7 @@ export function repairSaveSchema(state: GameState): SaveRepairResult {
     };
   }
 
+  const severity: SaveRepairSeverity = sawSemantic ? 'semantic' : 'cosmetic';
   const shouldNotify =
     severity === 'semantic'
     && (next.lastSeenSaveRepairRevision ?? 0) < CURRENT_SAVE_REPAIR_REVISION;
@@ -216,7 +222,35 @@ export function repairOpeningPlayGate(state: GameState): { state: GameState; cha
 }
 
 export function applySaveRepair(state: GameState): SaveRepairResult {
-  let result = repairSaveSchema(state);
+  const shaped = normalizeSaveCollections(state);
+  const vitals = repairCharacterVitals(shaped?.state ?? state);
+  let result = repairSaveSchema(vitals.state);
+  if (shaped?.changed) {
+    result = {
+      ...result,
+      state: result.state,
+      dirty: true,
+      notes: [...shaped.notes, ...result.notes],
+    };
+  }
+  if (vitals.changed) {
+    result = {
+      ...result,
+      state: { ...result.state, character: vitals.state.character },
+      dirty: true,
+      notes: [...result.notes, ...vitals.notes],
+      severity: 'semantic',
+    };
+  }
+  const dropped = hydrateDroppedQuests(result.state);
+  if (dropped !== result.state) {
+    result = {
+      ...result,
+      state: dropped,
+      dirty: true,
+      notes: [...result.notes, 'dropped side quests hydrated'],
+    };
+  }
   const opening = repairOpeningPlayGate(result.state);
   if (opening.changed) {
     result = {
@@ -294,6 +328,14 @@ export function applySaveRepair(state: GameState): SaveRepairResult {
       notes: [...result.notes, 'townsfolkPlaces moved onto place records'],
     };
   }
+  if (!Array.isArray(result.state.properties)) {
+    result = {
+      ...result,
+      state: { ...result.state, properties: [] },
+      dirty: true,
+      notes: [...result.notes, 'properties defaulted to an empty ledger'],
+    };
+  }
   const errors = applyErrorRepairs(result.state);
   if (errors.dirty) {
     result = {
@@ -324,4 +366,23 @@ export function applySaveRepair(state: GameState): SaveRepairResult {
     });
   }
   return result;
+}
+
+/**
+ * Shared local / import / cloud restore. Normalizes collections before occupancy
+ * so a missing log or non-array inventory cannot throw on Continue.
+ */
+export function restoreLoadedGameState(raw: unknown): { state: GameState; dirty: boolean } | null {
+  const shaped = normalizeSaveCollections(raw);
+  if (!shaped) return null;
+  if (saveFileProblem(shaped.state)) return null;
+  const occupied = syncContainerOccupancy(shaped.state);
+  if (!isPlayableSave(occupied)) return null;
+  const repaired = applySaveRepair(occupied);
+  const registered = ensurePlaceOnMap(repaired.state, repaired.state.currentLocation);
+  const normalized = normalizeOfferedActionKeys(registered);
+  return {
+    state: normalized,
+    dirty: shaped.changed || repaired.dirty || normalized !== repaired.state,
+  };
 }

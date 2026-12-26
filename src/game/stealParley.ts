@@ -304,7 +304,7 @@ export function resolveStealAttempt(
     next = transferHeirloom(next, heirloomAway.npcId, 'steal');
     facts.push(`Took the ${heirloomAway.heirloom?.label ?? item} unnoticed.`);
   } else if (taken) {
-    const grantedName = filed?.label ?? legacy ?? item;
+    const grantedName = String(filed?.label ?? legacy ?? item);
     const stats = filed
       ? { level: filed.level, rarity: filed.rarity }
       : propStats(state, state.currentLocation ?? 'place', grantedName);

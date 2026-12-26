@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Synaptic GM">
+  <rect width="512" height="512" fill="#020617"/>
+  <polygon points="256,36 456,148 456,364 256,476 56,364 56,148" fill="#0b1b33" stroke="#67e8f9" stroke-width="14"/>
+  <polygon points="256,78 418,168 418,344 256,434 94,344 94,168" fill="none" stroke="#fbbf24" stroke-width="6" opacity="0.85"/>
+  <circle cx="196" cy="230" r="38" fill="#67e8f9"/>
+  <circle cx="316" cy="230" r="38" fill="#67e8f9"/>
+  <circle cx="196" cy="230" r="16" fill="#ecfeff"/>
+  <circle cx="316" cy="230" r="16" fill="#ecfeff"/>
+  <path d="M176 318c24 28 136 28 160 0" fill="none" stroke="#e2e8f0" stroke-width="10" stroke-linecap="round"/>
+  <text x="256" y="168" text-anchor="middle" font-family="Georgia, serif" font-size="64" fill="#a5f3fc">20</text>
+</svg>

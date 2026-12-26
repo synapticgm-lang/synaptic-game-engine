@@ -36,3 +36,19 @@ describe('brief 35 UI: toast stack, Themes Save, merchant honesty', () => {
     expect(menu).not.toMatch(/\$\{item\.priceGbp\} · \$\{item\.priceUsd\}/);
   });
 });
+
+describe('approved v2 UI themes register in the existing catalog', () => {
+  it('Themes locker still lists kit sets, including the four v2 looks', () => {
+    const menu = readFileSync(resolve(root, 'MainMenu.tsx'), 'utf8');
+    expect(menu).toMatch(/RACE_THEME_ITEMS/);
+    const catalog = readFileSync(resolve(root, '../game/cosmeticCatalog.ts'), 'utf8');
+    for (const id of [
+      'theme.dark-fantasy',
+      'theme.nocturnal-high-fantasy',
+      'theme.warm-tavern',
+      'theme.deep-sci-fi',
+    ]) {
+      expect(catalog).toContain(id);
+    }
+  });
+});

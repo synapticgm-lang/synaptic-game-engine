@@ -112,7 +112,7 @@ export function targetSpot(state: GameState, step: QuestObjective): boolean | 'd
   if (!t || t.foundTurn != null) return false;
   if (t.nodeId || step.room) {
     const d = state.activeDungeon;
-    if (isDungeonCard(d) && (d.siteName ?? d.dungeonName) === t.place) return d.currentNodeId === t.nodeId;
+    if (d && isDungeonCard(d) && (d.siteName ?? d.dungeonName) === t.place) return d.currentNodeId === t.nodeId;
     return !!t.place && atPlace(state, t.place) && 'door';
   }
   if (t.place && !atPlace(state, t.place)) return false;

@@ -140,7 +140,7 @@ export function forceFreeT12DurableDelta(
     summary: 'Free T12 durable progress',
     mandate:
       'ARC BEAT (Free T12 hook): Commit a visible quest-stage advance or consequence this beat — not inspect drip.',
-    questId: (state.quests ?? []).find((q) => q.status === 'active' || q.status === 'available')?.id,
+    questId: (state.quests ?? []).find((q) => q.status === 'active')?.id,
     questObjectiveIndex: 0,
     xpChunk: 25,
   };

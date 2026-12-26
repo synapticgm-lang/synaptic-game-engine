@@ -27,6 +27,7 @@ import { createInitialState } from './defaults';
 import type { CampaignArchetype } from './archetypes';
 import { buildArchetypeIntro } from './archetypes';
 import { applySaveRepair, SAVE_REPAIR_TOAST } from './saveMigration';
+import { dropAiSideQuest, reclaimDroppedSideQuest } from './sideQuestCap';
 import { CURRENT_SAVE_REPAIR_REVISION, isCombatLocked } from './dungeonMobLedger';
 
 import { isDungeonCard, parkDungeonCard, previewDungeonCard } from './dungeonCard';
@@ -228,7 +229,7 @@ import { seedWorldMapPlaces } from './worldMapAuthority';
 
 import { closeDungeon } from './dungeonLifecycle';
 
-import { applyPresenceFacts } from './presentAuthority';
+import { applyPresenceFacts, presenceFactsPatch } from './presentAuthority';
 import { placeQuestGivers, seedOpeningCastLocations } from './npcRecords';
 import { starterArrival } from './questGiver';
 
@@ -799,7 +800,7 @@ export function useGame() {
         setSettings(customEvent.detail);
         settingsRef.current = customEvent.detail;
         setComicMode(customEvent.detail.visualMode === 'comic');
-        setNarrativeMode(customEvent.detail.visualMode === 'narrative');
+        setNarrativeMode(customEvent.detail.visualMode === 'classic');
       }
     };
     window.addEventListener(SETTINGS_EVENT_NAME, handleSettingsUpdate);
@@ -1622,13 +1623,14 @@ export function useGame() {
     const backName = previous.previousLocationSheet?.name || previous.currentLocation || 'Outside';
     const locMem = advanceLocationMemory(previous, backName);
     // O1-C — any interior parks/condenses (map + deltas); never drop the layout.
-    const updated = isDungeonCard(previous.activeDungeon)
+    const interior = previous.activeDungeon;
+    const updated = isDungeonCard(interior)
       ? { ...parkDungeonCard(previous, { toSite: true }), lastUpdated: Date.now() }
-      : previous.activeDungeon
+      : interior
         ? {
             ...closeDungeon(
               { ...previous, ...locMem },
-              { cleared: !!previous.activeDungeon.cleared, summary: 'Left interior' }
+              { cleared: !!interior.cleared, summary: 'Left interior' }
             ),
             lastUpdated: Date.now(),
           }
@@ -2498,16 +2500,12 @@ export function useGame() {
         liveCurrent.character?.name
       );
       narrativeText = scrubBeastifiedHumanoid(narrativeText, enemy.name);
+      let spawnPrefaceReceipts: string[] = [];
       {
         const prefaced = ensureEncounterSpawnPreface(liveCurrent, narrativeText);
         narrativeText = prefaced.prose;
         liveCurrent = prefaced.state;
-        if (prefaced.receipts.length) {
-          liveCurrent = {
-            ...liveCurrent,
-            systemLog: [...(liveCurrent.systemLog ?? []), ...prefaced.receipts],
-          };
-        }
+        spawnPrefaceReceipts = prefaced.receipts;
       }
       // M4 — auto-fight prose: no proseWarden; ledger fight facts already committed.
       const newTurn = liveCurrent.turn + 1;
@@ -2564,6 +2562,7 @@ export function useGame() {
           `Gold Gained: ${lootMoneyText(result.goldGained, result.coinsGained) ?? 0}`,
           ...(result.loot.length > 0 ? [`Loot: ${result.loot.map(l => `[${l.rarity}] ${l.name}`).join(', ')}`] : []),
           ...(result.lootLines ?? []),
+          ...spawnPrefaceReceipts,
         ],
         ...memorableLogFields(autoMemorable),
       };
@@ -2587,12 +2586,15 @@ export function useGame() {
           : liveCurrent.lootPity,
         memorableMoments: autoMemorable.nextState,
         log: [...liveCurrent.log, playerEntry, gmEntry],
-        sceneFacts: {
-          ...(ledger.sceneFacts ?? liveCurrent.sceneFacts),
-          lastKill: ledger.sceneFacts?.lastKill ?? liveCurrent.sceneFacts?.lastKill,
-          lastBeat: narrativeText.slice(0, 180),
-          updatedTurn: newTurn,
-        },
+        sceneFacts: presenceFactsPatch(
+          ledger.sceneFacts ?? liveCurrent.sceneFacts,
+          {
+            lastKill: ledger.sceneFacts?.lastKill ?? liveCurrent.sceneFacts?.lastKill,
+            lastBeat: narrativeText.slice(0, 180),
+            updatedTurn: newTurn,
+          },
+          newTurn,
+        ),
         lastUpdated: Date.now(),
       }, result.goldGained, result.coinsGained);
       {
@@ -2987,6 +2989,34 @@ export function useGame() {
       setState(next);
       stateRef.current = next;
     },
+    dropSideQuest: (questId: string) => {
+      const s = stateRef.current;
+      if (!s) return;
+      const result = dropAiSideQuest(s, questId);
+      if (!result.ok) {
+        addToast(result.note, 'error');
+        return;
+      }
+      const next = { ...result.state, lastUpdated: Date.now() };
+      setState(next);
+      stateRef.current = next;
+      void persist(next);
+      addToast(result.note, 'info');
+    },
+    reclaimSideQuest: (questId: string) => {
+      const s = stateRef.current;
+      if (!s) return;
+      const result = reclaimDroppedSideQuest(s, questId);
+      if (!result.ok) {
+        addToast(result.note, 'error');
+        return;
+      }
+      const next = { ...result.state, lastUpdated: Date.now() };
+      setState(next);
+      stateRef.current = next;
+      void persist(next);
+      addToast(result.note, 'info');
+    },
     applyBuiltSheet,
     answerMainQuestEnd,
     cancelTurn: () => {
@@ -3077,7 +3107,7 @@ export function useGame() {
       await persist(updated);
     },
     handleExport, handleDownloadTranscript, handleImport, deleteSavedGame, deleteExtraSaves, deleteAllSaves, unloadActiveCampaign,
-    updateStoryName: async (name) => {
+    updateStoryName: async (name: string) => {
       const s = stateRef.current;
       if (!s) return;
       const updated = { ...s, storyName: name, lastUpdated: Date.now() };
@@ -3085,7 +3115,7 @@ export function useGame() {
       stateRef.current = updated;
       await persist(updated);
     },
-    setContentMode: (mode, pin) => {
+    setContentMode: (mode: Settings['contentMode'], pin?: string) => {
       setSettings((prev) => {
         if (prev.kidModeLocked && mode === 'adult') return prev;
         const updated = { ...prev, contentMode: mode, contentPin: mode === 'kid' && pin ? pin : prev.contentPin };
@@ -3100,7 +3130,7 @@ export function useGame() {
         }
       }
     },
-    verifyContentPin: (pin) => settingsRef.current.contentPin === pin,
+    verifyContentPin: (pin: string) => settingsRef.current.contentPin === pin,
     rewindOneTurn: () => {
       const snapshot = snapshotRef.current;
       if (!snapshot) return;
@@ -3136,7 +3166,7 @@ export function useGame() {
     editPendingNarrative,
     rerollPendingTurn,
     canRewind, comicMode, setComicMode, narrativeMode, setNarrativeMode,
-    updateLorebook: (cards) => setState((prev) => prev ? { ...prev, lorebook: cards, lastUpdated: Date.now() } : prev),
+    updateLorebook: (cards: GameState['lorebook']) => setState((prev) => prev ? { ...prev, lorebook: cards, lastUpdated: Date.now() } : prev),
     updateGameState: (newState: GameState) => { setState(newState); stateRef.current = newState; persist(newState); },
     applyCampaignBible: (bibleId: string) => {
       const previous = stateRef.current;

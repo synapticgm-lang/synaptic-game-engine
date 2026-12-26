@@ -79,7 +79,7 @@ function seeded(seed = 'beckham-live-20261111'): GameState {
         xp: 0,
         xpToNext: 150,
       },
-    } as GameState,
+    } as unknown as GameState,
     bible,
   );
   const blob = [
@@ -121,7 +121,7 @@ function afterPage1(state: GameState): GameState {
     character: { ...opened.character!, name: 'Jax' },
     currentLocation: inst.placeName,
     sceneFacts: {
-      crowd: 'few',
+      crowd: 'sparse',
       noise: 'unknown',
       present,
       props: [],
@@ -129,7 +129,7 @@ function afterPage1(state: GameState): GameState {
       updatedTurn: 1,
       crowdCount: present.length,
     },
-  } as GameState;
+  } as unknown as GameState;
 }
 
 describe('opening offer-accept turn (live 17:27 UK flow)', () => {

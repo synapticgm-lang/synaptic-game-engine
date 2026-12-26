@@ -44,7 +44,7 @@ function base(mode: 'dnd' | 'litrpg' | 'rpg'): GameState {
       presentNpcIds: [],
     },
     sceneFacts: {
-      crowd: 'few',
+      crowd: 'sparse',
       noise: 'quiet',
       present: ['Scout'],
       props: [],
@@ -52,7 +52,7 @@ function base(mode: 'dnd' | 'litrpg' | 'rpg'): GameState {
       updatedTurn: 1,
       indoor: false,
     },
-    openingEstablishment: { complete: true },
+    openingEstablishment: { complete: true, pending: [], answers: {} },
   } as unknown as GameState;
 }
 
@@ -209,7 +209,7 @@ describe('q45b-SLOT one chip per slot', () => {
         presentNpcIds: [],
       },
       sceneFacts: {
-        crowd: 'alone',
+        crowd: 'none',
         noise: 'quiet',
         present: [],
         props: [],
@@ -285,7 +285,7 @@ describe('q45b-SLOT one chip per slot', () => {
         presentNpcIds: [],
       },
       sceneFacts: {
-        crowd: 'alone',
+        crowd: 'none',
         noise: 'quiet',
         present: [],
         props: [],

@@ -384,11 +384,11 @@ export function applyCommittedNarrative(
   ) {
     merged = {
       ...mergeSceneFacts(state.sceneFacts, extracted),
-      crowd: state.sceneFacts!.crowd,
-      noise: state.sceneFacts.noise === 'shouting' ? 'shouting' : extracted.noise,
-      lastBeat: state.sceneFacts.lastBeat,
+      crowd: state.sceneFacts?.crowd ?? extracted.crowd,
+      noise: state.sceneFacts?.noise === 'shouting' ? 'shouting' : extracted.noise,
+      lastBeat: state.sceneFacts?.lastBeat ?? extracted.lastBeat,
       updatedTurn: turn,
-      crowdCount: state.sceneFacts.crowdCount,
+      crowdCount: state.sceneFacts?.crowdCount,
     };
   } else {
     merged = mergeSceneFacts(state.sceneFacts, extracted);

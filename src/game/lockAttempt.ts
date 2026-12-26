@@ -219,7 +219,8 @@ export function resolveLockAttempt(
   }
 
   if (lock.alarm && spotAct) {
-    const intent: PlayerIntent = { kind: 'observe', label: 'Spot alarm', targets: ['alarm'] };
+    // Brief 20: observe never rolls. Spotting a hidden alarm is a search, so spotD20 / Perception apply.
+    const intent: PlayerIntent = { kind: 'search', label: 'Spot alarm', targets: ['alarm'] };
     const check = runPlayerCheck(state, intent, action, rolls.spotD20);
     const ok = check.totalScore >= lock.alarm.spotDc;
     receipts.push(ok ? `Lock: you spot an alarm on the ${label}.` : `Lock: you find no alarm on the ${label}.`);

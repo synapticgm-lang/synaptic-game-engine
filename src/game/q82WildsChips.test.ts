@@ -22,7 +22,7 @@ function everyHubVisited(): GameState {
     campaignBibleId: 'cursed-keep',
     currentLocation: hubs[0]!.name,
     turn: 4,
-    openingEstablishment: { complete: true },
+    openingEstablishment: { complete: true, pending: [], answers: {} },
   } as unknown as GameState;
   hubs.forEach((h, i) => {
     s = recordCirclingTurn({ ...s, turn: 4 + i, currentLocation: h.name }, `Travel toward ${h.name}`, []);

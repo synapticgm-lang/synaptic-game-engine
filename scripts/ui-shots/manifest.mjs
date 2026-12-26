@@ -34,6 +34,10 @@ const THEME_KEYS = [
   'goblin-scrapheap',
   'merfolk-abyss',
   'vampire-nocturne',
+  'dark-fantasy',
+  'nocturnal-high-fantasy',
+  'warm-tavern',
+  'deep-sci-fi',
 ];
 
 const WIDTHS = [390, 1280];

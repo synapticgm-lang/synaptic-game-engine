@@ -10,6 +10,7 @@ import { authoredTopicsFor, merchantStockFactFor, roleVoiceFactFor } from './man
 import { shelfOfferLine } from './shopStock';
 import { pickDataswornCharacterSeed } from './dataswornCharacterSeeds';
 import { isMetNpc, syncNpcPresence } from './npcRecords';
+import { hubsForBibleId } from './outdoorHubs';
 import { isStaleCompanionDefault, personalAgendaFromSeed } from './companionAgency';
 import {
   applyExitedToPresent,
@@ -585,6 +586,9 @@ function rosterDisplayName(raw: string): string {
 function roleFromBibleNpc(npc: KeyNPC): NpcRole {
   const roleOnly = npc.role.toLowerCase();
   if (/quest-patron|quest[- ]giver/.test(roleOnly)) return 'quest-patron';
+  // Prefer the authored role line so a healer whose notes mention a gatehouse stays a trader.
+  if (/merchant|broker|quartermaster|fence|trader|vendor|healer|apothecary/.test(roleOnly)) return 'merchant';
+  if (/innkeeper|keeper/.test(roleOnly)) return 'keeper';
   const hay = `${npc.role} ${npc.description}`.toLowerCase();
   if (/rival/.test(hay)) return 'rival';
   if (/merchant|broker|quartermaster|fence/.test(hay)) return 'merchant';
@@ -714,7 +718,31 @@ export function seedBibleNpcRoster(state: GameState, bible: CampaignBible | unde
     }
     next[j + 1] = cur;
   }
-  return { ...state, npcMemories: next };
+  return placeTownTraders({ ...state, npcMemories: next });
+}
+
+/** Put unlocated innkeepers and shopkeepers at the matching town hub so the opening shop can open. */
+export function placeTownTraders(state: GameState): GameState {
+  const hubs = hubsForBibleId(state.campaignBibleId);
+  if (!hubs.length) return state;
+  const inn = hubs.find((h) => h.kind === 'inn')?.name;
+  const shop = hubs.find((h) => /apothecary|\bshop\b/i.test(`${h.name} ${h.blurb ?? ''}`))?.name
+    ?? hubs.find((h) => h.kind === 'town')?.name;
+  let changed = false;
+  const memories = (state.npcMemories ?? []).map((m) => {
+    if (m.location) return m;
+    const hay = `${m.roleHint ?? ''} ${m.npcName ?? ''} ${(m.facts ?? []).join(' ')}`;
+    if (/\b(innkeeper|keeper)\b/i.test(hay) && inn) {
+      changed = true;
+      return { ...m, location: inn };
+    }
+    if (/\b(merchant|apothecary|healer|trader|vendor)\b/i.test(hay) && (shop || inn)) {
+      changed = true;
+      return { ...m, location: shop || inn };
+    }
+    return m;
+  });
+  return changed ? { ...state, npcMemories: memories } : state;
 }
 
 function roleHay(memory: NpcMemory): string {

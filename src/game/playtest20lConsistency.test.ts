@@ -112,7 +112,7 @@ What do you do?`;
 
     const propped = {
       ...state,
-      sceneFacts: { ...(state.sceneFacts ?? {}), props: ['blue panel'] },
+      sceneFacts: { ...state.sceneFacts!, props: ['blue panel'] },
     };
     const panel = filterChoicesToTurnFacts(['Check the blue panel'], story, propped);
     expect(panel.kept.some((c) => /blue panel/i.test(c))).toBe(true);

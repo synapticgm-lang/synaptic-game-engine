@@ -29,7 +29,7 @@ describe('WS-2 Wave C: Topic Exhaustion + Turnover', () => {
             'aldous': ['dialogue:guide-info'], // Exhausted topic
           },
         },
-      } as GameState;
+      } as unknown as GameState;
       
       const next = reviveTopicVersion(
         state,
@@ -49,7 +49,7 @@ describe('WS-2 Wave C: Topic Exhaustion + Turnover', () => {
     });
     
     it('sets cooldown based on revival reason', () => {
-      const state: GameState = { turn: 30 } as GameState;
+      const state: GameState = { turn: 30 } as unknown as GameState;
       
       // Evidence: 8-turn cooldown
       const evidenceState = reviveTopicVersion(state, 'NPC', 'topic1', 'evidence', 30);
@@ -67,7 +67,7 @@ describe('WS-2 Wave C: Topic Exhaustion + Turnover', () => {
     });
     
     it('increments topic version on revival', () => {
-      const state: GameState = { turn: 20 } as GameState;
+      const state: GameState = { turn: 20 } as unknown as GameState;
       
       let next = reviveTopicVersion(state, 'NPC', 'topic', 'evidence', 20);
       expect(getTopicVersion('NPC', 'topic', next.arcDirector?.topicCooldownLedger)).toBe(1);
@@ -84,7 +84,7 @@ describe('WS-2 Wave C: Topic Exhaustion + Turnover', () => {
   
   describe('NPC-017: Topic cooldown ledger', () => {
     it('prevents topic re-raise during cooldown', () => {
-      const state: GameState = { turn: 10 } as GameState;
+      const state: GameState = { turn: 10 } as unknown as GameState;
       
       const next = reviveTopicVersion(state, 'NPC', 'topic', 'evidence', 10);
       
@@ -96,7 +96,7 @@ describe('WS-2 Wave C: Topic Exhaustion + Turnover', () => {
     });
     
     it('tracks multiple topics per NPC', () => {
-      const state: GameState = { turn: 5 } as GameState;
+      const state: GameState = { turn: 5 } as unknown as GameState;
       
       let next = reviveTopicVersion(state, 'NPC', 'topic1', 'evidence', 5);
       next = reviveTopicVersion(next, 'NPC', 'topic2', 'contradiction', 5);

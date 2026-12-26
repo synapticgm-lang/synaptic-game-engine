@@ -160,7 +160,7 @@ describe('engine40 live-path option guard', () => {
       ],
     };
     const committed = commitOfferedTurn(atInn, 'gm-inn');
-    const raw = committed.choices ?? committed.offeredPad?.choices ?? atInn.choices;
+    const raw = committed.choices ?? committed.offeredPad?.choices ?? atInn.choices ?? [];
     expect(declaredOnly(raw).some((c) => /^Travel toward Greyhollow Church$/i.test(c))).toBe(true);
     const live = declaredOnly(shapeLiveTurnPad(committed, raw));
     const afterCommit = declaredOnly(applyShapedLivePad(committed, 'gm-inn').choices);

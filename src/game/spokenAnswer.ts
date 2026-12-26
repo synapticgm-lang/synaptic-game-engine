@@ -1040,7 +1040,7 @@ export function listenerAnsweredInProse(
 ): boolean {
   const label = (listenerLabel ?? '').replace(/\s+/g, ' ').trim();
   if (!label || !(prose ?? '').trim()) return false;
-  return proseHasSpeakerReply(prose, { label, names: nameParts(label) }, undefined, playerInput);
+  return proseHasSpeakerReply(prose, { label, id: label, names: nameParts(label) }, undefined, playerInput);
 }
 
 /** Drop a back-to-back identical `Name said, "…"` / `"…," Name said` clone (two code paths each appended once). */

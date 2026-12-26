@@ -10,6 +10,7 @@ import {
 
 const css = readFileSync(resolve(__dirname, '../index.css'), 'utf8');
 const modal = readFileSync(resolve(__dirname, '../components/SettingsModal.tsx'), 'utf8');
+const tabs = readFileSync(resolve(__dirname, '../components/useModalShell.ts'), 'utf8');
 
 
 describe('ACC-1d: focus, motion, font', () => {
@@ -29,7 +30,8 @@ describe('ACC-1d: focus, motion, font', () => {
     expect(css).toMatch(/html\.sgm-readable-font body \{[^}]*line-height: 1\.5/);
   });
   it('choice and tab controls are real buttons (keyboard reachable)', () => {
-    expect(modal).toMatch(/role="tab"/);
+    expect(modal).toMatch(/ModalTabStrip/);
+    expect(tabs).toMatch(/role: 'tab'/);
     expect(modal).not.toMatch(/<div[^>]*onClick=\{\(\) => setActiveTab/);
   });
 });

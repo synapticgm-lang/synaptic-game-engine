@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createInitialState } from './defaults';
+import { createDefaultSettings, createInitialState } from './defaults';
 import { DUNGEON_CARD_BLUEPRINT, dungeonRoomFacts } from './dungeonCard';
 import { engineResultFact, isChromeReceipt } from './engineResult';
 import { buildFactSheet, formatFactSheetForWriter } from './factSheet';
@@ -14,12 +14,12 @@ import { buildFactLeafSystemPrompt, buildMasterPrompt } from './masterPrompt';
 import { buildDelayedConsequencesSituationSection, deliverConsequence } from './pyoaDelayedConsequences';
 import { buildSystemPrompt as legacySystemPrompt } from './systemPrompt';
 import { prepareWriterInputWithTownsfolk } from './townsfolk';
-import type { DelayedConsequence } from './pyoaTypes';
+import type { DelayedConsequence } from './types/crossPackageContracts';
 import type { GameState, NpcMemory } from './types';
 import { emptySceneFacts } from './sceneFacts';
 
 function settings() {
-  return { contentMode: 'adult' as const, perspective: 'third-person' as const };
+  return { ...createDefaultSettings(), contentMode: 'adult' as const, perspective: 'third-person' as const };
 }
 
 function consequence(payload: DelayedConsequence['payload'], type: DelayedConsequence['type'] = 'ending_unlock'): DelayedConsequence {
@@ -62,11 +62,14 @@ describe('fact-leaf system prompt', () => {
     expect(legacyTags).toContain('<item-gain');
 
     const hosted = readFileSync(resolve(__dirname, '../../supabase/functions/gm-turn/index.ts'), 'utf8');
-    const direct = readFileSync(resolve(__dirname, './aiService.direct.ts'), 'utf8');
-    expect(hosted).toContain('buildFactLeafSystemPrompt');
-    expect(direct).toContain('buildFactLeafSystemPrompt');
-    expect(hosted).toContain('<dungeon-load>');
+    const turn = readFileSync(resolve(__dirname, './resolveTurn.ts'), 'utf8');
+    const master = readFileSync(resolve(__dirname, './masterPrompt.ts'), 'utf8');
+    // Brief 17 — client builds the typed writer request; gm-turn does not rebuild the prompt.
+    expect(turn).toContain('buildWriterRequest');
+    expect(master).toContain('buildFactLeafSystemPrompt');
+    expect(hosted).toContain('systemPrompt');
     expect(hosted).toContain('newPlaces');
+    expect(hosted).not.toContain('<dungeon-load>');
   });
 });
 
@@ -90,7 +93,7 @@ describe('writer engine facts', () => {
   });
 
   it('uses the stored narrative beat, and a blank beat uses the title the save already holds', () => {
-    const state = { turn: 8, arcDirector: {} } as GameState;
+    const state = { turn: 8, arcDirector: {} } as unknown as GameState;
     const told = deliverConsequence(
       consequence({
         unlockEndingId: 'pyoa-end' as DelayedConsequence['payload']['unlockEndingId'],
@@ -150,7 +153,7 @@ describe('writer engine facts', () => {
     const section = buildDelayedConsequencesSituationSection({
       turn: 8,
       arcDirector: { pyoaDelayedConsequences: [consequence({ narrativeBeat: '   ', journalHint: '' }, 'crisis_unlock')] },
-    } as GameState);
+    } as unknown as GameState);
     expect(section).toContain('crisis_unlock');
     expect(section).not.toMatch(/crisis_unlock:\s+\.\.\./);
     expect(section).not.toMatch(/the cold|the gate/i);
@@ -268,7 +271,7 @@ describe('sheets the writer already has', () => {
             { description: 'NEW_STEP_9f', completed: false },
           ],
         },
-      ] as GameState['quests'],
+      ] as unknown as GameState['quests'],
     };
     const talk = prepareWriterInputWithTownsfolk(state, 'Tell Mira the lamp is out', {
       xp: 0,
@@ -277,11 +280,11 @@ describe('sheets the writer already has', () => {
     expect(talk.writerFacing).toContain('wants: keep the lamp');
     expect(talk.writerFacing).toContain('speaks: short');
     expect(talk.writerFacing).not.toContain(secret);
-    const shown = formatFactSheetForWriter(buildFactSheet(state, buildCompletedEventPacket(state, 'Look around')));
+    const shown = formatFactSheetForWriter(buildFactSheet(state, buildCompletedEventPacket(state, 'Look around', { typed: true })));
     expect(shown).toContain('NEW_STEP_9f');
     expect(shown).not.toContain('OLD_STEP_9f');
     const tabletop = formatFactSheetForWriter(
-      buildFactSheet({ ...state, engineMode: 'dnd' }, buildCompletedEventPacket({ ...state, engineMode: 'dnd' }, 'Look around'))
+      buildFactSheet({ ...state, engineMode: 'dnd' }, buildCompletedEventPacket({ ...state, engineMode: 'dnd' }, 'Look around', { typed: true }))
     );
     expect(tabletop).not.toContain('NEW_STEP_9f');
     expect(tabletop).not.toContain('The Lamp');

@@ -44,8 +44,10 @@ import { spinePadChips } from './pyoaSpine';
 import { tagTriggerChips } from './tagTrigger';
 import { rememberedThreatChips } from './placeThreats';
 import { questOfferChips } from './questOffers';
+import { droppedQuestReclaimChips } from './sideQuestCap';
 import { dyingPadChips } from './tabletop/combatChips';
 import { isDying } from './tabletop/roundFight';
+import { firstFightChoiceSet } from './rules/firstFightChoice';
 
 /** Typed scene chip the pad owner commits and display shows (brief 66). */
 export type ScenePadChip = {
@@ -200,6 +202,28 @@ export function finalSceneOptionChips(
   // T10W: the Story RPG origin step owns the bar — only the origin builder's chips (no scene mix).
   const origin = originPadChips(state);
   if (origin.length) return origin;
+
+  // T10TABFIGHT — the first tabletop fight triad owns the committed pad, same as engineChips.
+  // Without this, offeredPad stayed on scene chips and a pad click never started the fight.
+  const firstFight = firstFightChoiceSet(state);
+  if (firstFight.active && firstFight.options.length) {
+    const chips: ScenePadChip[] = firstFight.options.map((label) => ({
+      label,
+      actionId: `first-fight:${label.trim().toLowerCase()}`,
+      kind: 'system',
+      slotCategory: 'act',
+    }));
+    if (isJourneyUnderway(state) && !state.activeEncounter) {
+      const seen = new Set(chips.map((c) => c.label.toLowerCase()));
+      for (const c of journeyPadChips(state)) {
+        const low = c.label.toLowerCase();
+        if (seen.has(low)) continue;
+        seen.add(low);
+        chips.push(c);
+      }
+    }
+    return chips;
+  }
 
   // The LitRPG System class offer owns the bar the same way — only its typed chips.
   const classOffer = classOfferChips(state);
@@ -451,6 +475,23 @@ export function finalSceneOptionChips(
         }
         if (out.length < n) out.push(castTalk);
         else if (replaceAt >= 0) out[replaceAt] = castTalk;
+      }
+    }
+  }
+
+  const reclaim = droppedQuestReclaimChips(state)[0];
+  if (reclaim && !seen.has(reclaim.label.toLowerCase())) {
+    if (out.length < n) {
+      out.push(reclaim);
+    } else {
+      const movingWaysOut = out.filter(isMovingWayOut).length;
+      for (let i = out.length - 1; i >= 0; i--) {
+        const c = out[i]!;
+        if (reserved.has(c) || pinnedLabels.has(c.label.toLowerCase())) continue;
+        if (c.slotCategory === 'talk' || isPresentPersonTalk(c)) continue;
+        if (movingWaysOut <= 1 && isMovingWayOut(c)) continue;
+        out[i] = reclaim;
+        break;
       }
     }
   }

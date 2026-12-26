@@ -4,6 +4,7 @@ import { currentDungeonNode } from './dungeonSeed';
 import { parkMobHpAtCurrentNode, restoreParkedEncounter } from './dungeonMobLedger';
 import { isExplorableDungeon } from './placeAuthority';
 import { growWeaponFamiliarity, weaponCategory, type CheckResultRecord } from './checkRules';
+import { earlyTrashAc, earlyTrashHp, earlyTrashStrength } from './rules/earlyEncounter';
 
 export { remainingDungeonMobs } from './dungeonPresence';
 
@@ -59,14 +60,14 @@ export function spawnRoomEncounter(state: GameState): GameState {
   const mob = (node?.hidden?.mobs ?? []).find((m) => !m.spawned && !m.defeated);
   if (!mob) return restored;
   const level = Math.max(1, mob.level);
-  const maxHp = mob.role === 'boss' ? 28 : mob.role === 'miniBoss' ? 22 : 14 + level * 2;
+  const maxHp = earlyTrashHp(level, mob.role);
   const encounter: ActiveEncounter = {
     name: mob.name,
     level,
     hp: maxHp,
     maxHp,
-    armorClass: 10 + Math.min(4, level),
-    strength: 10 + level,
+    armorClass: earlyTrashAc(level),
+    strength: earlyTrashStrength(level),
     dexterity: 10,
     constitution: 10 + level,
     xpReward: mob.role === 'miniBoss' || mob.role === 'boss' ? 40 : 25,

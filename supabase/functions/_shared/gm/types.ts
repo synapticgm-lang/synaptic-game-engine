@@ -7,6 +7,12 @@ type ComicTextAnchor =
   | 'bottom-left'
   | 'bottom-right'
   | 'bottom-center';
+import type { OwnedProperty } from './propertyRent.ts';
+
+export type { ActiveDungeonState };
+export type { FactSheet } from './factSheet.ts';
+export type { PlayerIntent } from './intentParser.ts';
+export type { GameEvent } from './parser.ts';
 
 /** XP-D1 OPEN5 — creature kind on a wilds stock slot (same unions as creatureTables). */
 export type WildsCreatureKind = 'beast' | 'humanoid' | 'undead' | 'monster';
@@ -418,6 +424,8 @@ export interface Character {
   malnutritionExhaustion?: number;
   /** LitRPG named skills from the skill library (rules/librarySkills), grown by real use. */
   namedSkills?: NamedSkillState[];
+  /** XP-D1 OPEN5 — craft / gather profession ranks (Leatherworking, etc.). */
+  professions?: ProfessionSkill[];
   /** Tabletop (dnd) sheet from inn-book creation; every derived number reads tabletop/characterBuild. */
   srd?: TabletopSheet;
   /** Tabletop caster's spent slots and lasting spells (rules/spells). */
@@ -1092,6 +1100,8 @@ export interface GameState {
   materials: CraftingMaterial[];
   companions: Companion[];
   quests: Quest[];
+  /** Dropped AI-generated side quests the player can reclaim later. Missing on older saves. */
+  droppedQuests?: Quest[];
   shrines: ShrineEntry[];
   bestiary: BestiaryEntry[];
   relationships: Relationship[];
@@ -1190,6 +1200,8 @@ export interface GameState {
   storySavePoints?: StorySavePoint[];
   /** Campaign bible id when seeded from GM Library / archetype match. */
   campaignBibleId?: string | null;
+  /** Legacy alias still present on some older saves; prefer `campaignBibleId`. */
+  bibleId?: string | null;
   /**
    * Full bible snapshot for player-authored custom campaigns (id `player-custom-*`).
    * Catalog lookup cannot find these; opening quests and reconcile use this.
@@ -1329,6 +1341,11 @@ export interface GameState {
   previousLocationSheet?: LocationSheet | null;
   /** Pack 1 pity: consecutive non-Epic+ chests per danger tier. */
   lootPity?: LootPityState;
+  /** WS-4 elite rare-drop pity: misses since the last rare, and the turn of that rare. */
+  lootPityCounters?: {
+    eliteMisses: number;
+    lastRareEncounter: number | null;
+  };
   /** Pack 3 first-session beat sheet. */
   tutorialProgress?: TutorialProgress;
   /** LitRPG class choice the System opened at the end of the tutorial; cleared once a class is taken. */
@@ -1355,6 +1372,11 @@ export interface GameState {
   /** AI turn awaiting player accept / edit / reroll. */
   pendingTurn?: PendingTurnProposal | null;
   gold: number;
+  /**
+   * Property & Rent v1 — buildings and farms the player owns.
+   * Older saves omit this; load repair defaults it to [].
+   */
+  properties?: OwnedProperty[];
   /** Tabletop sheet characters: the coins carried, and the `gold` value they were last settled at (rules/coins). */
   purse?: { coins: CoinPurse; gold: number } | null;
   /** Tabletop session zero (limits and the sheet picked). Absent on old saves. */
@@ -2227,7 +2249,8 @@ export interface NpcKeyMoment {
   /** Event category */
   category: 'first_meet' | 'quest_disposition' | 'betrayal' | 'deal' | 'favor' |
             'revelation' | 'role_change' | 'death' | 'relationship_change' |
-            'faction_broadcast' | 'gossip' | 'public_announcement' | 'rescue' | 'witness';
+            'faction_broadcast' | 'gossip' | 'public_announcement' | 'rescue' | 'witness' |
+            'quest_critical' | 'faction_change' | 'threat';
 
   /** Turn committed */
   turn: number;
@@ -2236,7 +2259,7 @@ export interface NpcKeyMoment {
   data: Record<string, unknown>;
 
   /** Provenance */
-  provenance: 'direct' | 'witnessed' | 'trusted_source' | 'public' | 'faction';
+  provenance: 'direct' | 'witnessed' | 'trusted_source' | 'public' | 'faction' | 'direct_participant';
 
   /** Visibility scope */
   visibility: 'private' | 'witnessed' | 'faction' | 'hub' | 'public';
@@ -2286,6 +2309,8 @@ export interface NpcMemory {
   relationshipStatus?: 'stranger' | 'acquaintance' | 'ally' | 'rival' | 'friend' | 'enemy';
   /** 12c — bible / inferred role (merchant stays; quest-patron may exit). */
   roleHint?: string;
+  /** CAST / translator alias for `roleHint` on older rows. */
+  role?: string;
   /** From typed opening cast (or authored roster). Not inferred from English job words. */
   durability?: 'durable' | 'passer';
   /** Engine-rolled heirloom. One per durable NPC, at most one in a settlement. */
@@ -2480,12 +2505,12 @@ export interface NpcPersona {
   history: NpcPersonaHistoryEvent[];
 }
 /** Location sheet — spatial facts for the current zone. */
-export type MapScale = 'district' | 'street' | 'interior' | 'dungeon';
+export type MapScale = 'district' | 'street' | 'interior' | 'dungeon' | 'region';
 export interface LocationInteractable {
   id: string;
   name: string;
   state: string;
-  kind?: 'chest' | 'door' | 'hazard' | 'secret' | 'prop';
+  kind?: 'chest' | 'door' | 'hazard' | 'secret' | 'prop' | 'loose-item';
   /** Player-visible; hidden loot/trap truth lives on MapNode.hidden. */
   revealed?: boolean;
   lootableId?: string;

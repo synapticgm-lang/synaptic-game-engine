@@ -42,8 +42,7 @@ export function resolveWriterTierForTurn(
 ): HostedAiTier {
   void _opts;
   // Stagnation Mid writer is not scheduled — see STAGNATION_MID_WRITER_ENABLED.
-  if (!STAGNATION_MID_WRITER_ENABLED) {
-    return effectiveWriterTier(subscriptionTier);
-  }
-  return effectiveWriterTier(subscriptionTier);
+  const tier = effectiveWriterTier(subscriptionTier);
+  if (tier === 'admin') return 'high';
+  return tier;
 }

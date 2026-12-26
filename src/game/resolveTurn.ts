@@ -569,6 +569,7 @@ import {
   resolveShopChip,
 } from './shopChips';
 import { applyQuestOfferTurn } from './questOffers';
+import { admitNewlyActiveSideQuests, applyDroppedQuestTurn } from './sideQuestCap';
 import { applyQuestChainTurn } from './questChain';
 import {
   grantLevelSkills,
@@ -1999,6 +2000,11 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         liveCurrent = questOfferTurn.state;
         pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...questOfferTurn.receipts];
       }
+      const droppedQuestTurn = dyingTurn ? null : applyDroppedQuestTurn(liveCurrent, sanitizedInput);
+      if (droppedQuestTurn) {
+        liveCurrent = droppedQuestTurn.state;
+        pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...droppedQuestTurn.receipts];
+      }
       if (inspirationTurn) {
         pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...inspirationTurn.receipts];
       }
@@ -2033,6 +2039,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         ...(tabletopTurn.facts ?? []),
         ...(shopTurn?.facts ?? []),
         ...(questOfferTurn?.receipts ?? []),
+        ...(droppedQuestTurn?.receipts ?? []),
         ...nudge.receipts,
         ...(travelCommit ? travelEngineLines(travelCommit) : []),
         ...(spine.engineResult ? [spine.engineResult] : []),
@@ -3797,6 +3804,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         );
         updatedQuests = chained.quests ?? updatedQuests;
         npcMemoriesSocial = chained.npcMemories ?? npcMemoriesSocial;
+        updatedQuests = admitNewlyActiveSideQuests(questsAtTurnStart, updatedQuests).quests;
         const sandboxXp = applySandboxXpAwards(
           {
             ...workingState,
@@ -3817,7 +3825,9 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
             endedEncounter: liveCurrent.activeEncounter ?? null,
             turn: nextTurn,
             checkSucceeded: check.isSuccess,
-            socialCheckSucceeded: check.isSuccess && !check.skippedRoll && check.attr === 'CHA',
+            // Plain talk auto-succeeds (no contested CHA roll). A successful greeting still
+            // counts as meeting a significant person; a failed or skipped non-talk check does not.
+            socialCheckSucceeded: check.isSuccess && check.attr === 'CHA',
             discoveryCheckSucceeded:
               check.isSuccess && !check.skippedRoll && (check.attr === 'INT' || check.attr === 'WIS'),
           }
