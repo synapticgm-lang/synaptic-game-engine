@@ -299,7 +299,7 @@ describe('Pass 26 Suite B — unanswered questions and bare stubs', () => {
     const page = lastGm(next);
     assertSettledPage(page);
     expect(page).toMatch(new RegExp(who, 'i'));
-    expect(page).toMatch(/said|does not know|refused|cannot say|will not/i);
+    expect(page).toMatch(/said|answered|does not know|refused|cannot say|will not/i);
     expect(next.completedEvent?.settledTurn?.speech?.answers?.length ?? 0).toBeGreaterThan(0);
   });
 

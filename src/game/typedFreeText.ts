@@ -70,8 +70,8 @@ function markInsightAttempt(state: GameState, whoRaw: string, success: boolean):
     if (!topics.includes('insight')) topics.push('insight');
     const facts = [...(m.facts ?? [])];
     const line = success
-      ? `Insight read: you caught a tell.`
-      : `Insight read: they gave nothing away.`;
+      ? `${m.npcName} showed a small tell.`
+      : `${m.npcName} gave nothing away.`;
     if (!facts.includes(line)) facts.push(line);
     return { ...m, completedTopics: topics, facts };
   });

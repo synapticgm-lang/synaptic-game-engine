@@ -597,7 +597,7 @@ export function isSystemReadClause(clause: string, ctx: IntentSheetContext = { p
   if (!text) return false;
   if (looksLikeStatSpendLine(text)) return false;
   if (ctx.engineMode === 'litrpg' && /^take stock\b/i.test(text)) return true;
-  return /\bpanel\b|\bcheck status\b|\bping(?:\s+the)?\s+system\b|\bsystem\b[\s\S]{0,48}\b(?:bearings|level|status|panel)\b|\bcheck my (?:system panel|level)\b|^(?:read the device|look inward|ask the world|check your level|reach into the pocket|ping the system(?:\s+for\s+bearings)?)$/i.test(text);
+  return /\bpanel\b|\bcheck status\b|\bping(?:\s+the)?\s+system\b|\b(?:open|check|read)\s+(?:the\s+)?system\b|\bsystem\b[\s\S]{0,48}\b(?:bearings|level|status|panel|stats|skills)\b|\bcheck my (?:system panel|level)\b|^(?:read the device|look inward|ask the world|check your level|reach into the pocket|ping the system(?:\s+for\s+bearings)?)$/i.test(text);
 }
 
 /** Personal history, skill, craft record, or relationship standing — never speech or craft. */

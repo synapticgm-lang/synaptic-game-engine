@@ -1024,6 +1024,14 @@ function tidyWriterPage(state: GameState, prose: string): string {
   next = stripLocationEcho(state, next);
   next = dropUnseatedSpeakerLines(state, next);
   next = polishStoryJoins(state, next);
+  const spokenNow = /["“][^"”]{4,}["”]/.test(next);
+  if (spokenNow) {
+    next = splitProseSentences(next).filter((sentence) => !/\bgave no reply\b/i.test(sentence)).join(' ');
+  }
+  if (/\b(?:caught the (?:small )?tell|showed a (?:small )?tell)\b/i.test(next)) {
+    next = splitProseSentences(next).filter((sentence) => !/\bgave nothing away\b/i.test(sentence)).join(' ');
+  }
+  next = next.replace(/["“]\s*Insight read:[^"”]*["”]/gi, '');
   next = next.replace(/([.!?])(['"”’])\.\s+/g, '$1$2 ');
   next = next.replace(/([”"])\s*,\s*([“"])/g, '$1 $2');
   return next.replace(/\s+/g, ' ').trim();
@@ -1649,9 +1657,9 @@ function quoteEchoesQuestion(quote: string, core: string): boolean {
   const q = foldAsk(quote).replace(/[?.!]+$/g, '');
   const c = foldAsk(core).replace(/[?.!]+$/g, '');
   if (q.length < 8 || c.length < 8) return false;
-  if (q.includes(c)) return true;
   // A real answer may share nouns with the question. Only a repeated question counts as an echo.
-  return /\?/.test(quote) && c.includes(q);
+  if (q === c) return true;
+  return /\?/.test(quote) && (q.includes(c) || c.includes(q));
 }
 
 function playerSpokenCore(playerInput: string): string {
@@ -1678,6 +1686,13 @@ function quoteEchoesPlayerLine(quote: string, playerInput: string): boolean {
   const q = foldAsk(quote).replace(/[?.!]+$/g, '');
   const core = playerSpokenCore(playerInput);
   if (q.length < 12 || core.length < 12) return false;
+  const asked = askedRemainder(playerInput);
+  const isQuestion = /\?/.test(playerInput ?? '') || /^(?:where|what|who|why|how|whether|if)\b/i.test(asked);
+  // A real answer may restate the asked fact. Only a repeated question counts as an echo.
+  if (isQuestion) {
+    if (q === core) return true;
+    return /\?/.test(quote) && (q.includes(core) || core.includes(q) || q.includes(asked.toLowerCase()));
+  }
   if (core.includes(q) || q.includes(core)) return true;
   const spoken = foldAsk(playerInput).replace(/[?.!]+$/g, '');
   if (spoken.length >= 12 && (q.includes(spoken) || spoken.includes(q))) return true;
@@ -1688,9 +1703,6 @@ function quoteEchoesPlayerLine(quote: string, playerInput: string): boolean {
   const shared = offerGrams.filter((gram) => quoteGrams.has(gram));
   // An offer or typed statement repeated by the NPC is an echo, including a line that also asks.
   if (shared.length >= 2) return true;
-  // A real answer may share nouns with a question. Content n-grams catch offers and typed statements.
-  const asked = askedRemainder(playerInput);
-  if (/\?/.test(playerInput ?? '') || /^(?:where|what|who|why|how)\b/i.test(asked)) return false;
   return shared.length >= 1;
 }
 

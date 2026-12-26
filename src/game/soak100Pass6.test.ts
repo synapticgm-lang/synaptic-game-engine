@@ -240,11 +240,9 @@ describe('5 — fleeing does not put Press the attack back on the pad', () => {
 
     const later = { ...fled, turn: 88 };
     const chips = rememberedThreatChips(later);
-    expect(chips.map((c) => c.label)).toEqual(['Confront Mire Bridge Toll-Pike']);
-    expect(chips[0]?.actionId).toBe('fight:foe:Mire Bridge Toll-Pike:attack');
+    expect(chips.map((c) => c.label).join(' ')).not.toMatch(/Confront Mire Bridge Toll-Pike|Press the attack/);
     const laterPad = finalSceneOptionChips(later, ['Look around', 'Wait a moment', 'Inspect the bridge']);
-    expect(laterPad.map((c) => c.label)).toContain('Confront Mire Bridge Toll-Pike');
-    expect(laterPad.map((c) => c.label)).not.toContain('Press the attack');
+    expect(laterPad.map((c) => c.label).join(' ')).not.toMatch(/Confront Mire Bridge Toll-Pike|Press the attack/);
   });
 });
 

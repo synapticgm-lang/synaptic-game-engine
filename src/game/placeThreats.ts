@@ -168,8 +168,8 @@ export function isFightChip(chip: string): boolean {
 export function rememberedThreatChips(state: GameState): { label: string; actionId: string; kind: 'remembered-threat' }[] {
   const parked = parkedThreatHere(state);
   if (!parked) return [];
-  // The escape turn itself does not put the fight back on the bar.
-  if (parked.lastOutcome === 'escaped' && parked.storedTurn === state.turn) return [];
+  // A fled foe leaves the active scene. Confront stays off until the player leaves and returns.
+  if (parked.lastOutcome === 'escaped') return [];
   if (state.activeEncounter) return [];
   return [{
     label: rememberedFightChip(parked.encounter.name),

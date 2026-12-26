@@ -10,6 +10,8 @@ import { roomHasForge } from './storyCraft';
 import { isInternalMemoryNote, stripGeneratorTags } from './npcRecords';
 import { hubsForBibleId } from './outdoorHubs';
 import { peopleHere } from './scenePresence';
+import { prosePlaceName, UNDERWAY_HERE } from './locationName';
+import { isRoadLabel } from './travelJourney';
 
 export type PrimaryTurnEventKind =
   | 'system-read'
@@ -245,7 +247,7 @@ export function sheetFromState(state: GameState): SettledSheet {
     unspent: unspentPointsWaiting(state),
     skills: skillLines(state),
     title: titleOf(state),
-    location: (state.currentLocation ?? '').trim(),
+    location: prosePlaceName(state),
     kills,
   };
 }
@@ -265,7 +267,7 @@ export function formatSheetSlots(sheet: SettledSheet, actor: string): string[] {
     `Skills: ${skills}.`,
   ];
   if (sheet.title) slots.push(`Title: ${sheet.title}.`);
-  if (sheet.location) slots.push(`Location: ${sheet.location}.`);
+  if (sheet.location && sheet.location.toLowerCase() !== UNDERWAY_HERE.toLowerCase()) slots.push(`Location: ${sheet.location}.`);
   if (sheet.kills.length) slots.push(`Recorded kills: ${sheet.kills.join(', ')}.`);
   return slots;
 }
@@ -563,8 +565,8 @@ function settleConversationAnswers(
   missing: boolean,
 ): SettledAnswer[] {
   const subject = askedSubject(action);
-  if (!question && !offer) return [];
   if (missing || !addressee || !isLivingPresentName(state, addressee) || !nameHere(state, addressee)) {
+    if (!question && !offer) return [];
     return [{
       id: 'a1',
       respondent: addressee ?? '',
@@ -579,7 +581,20 @@ function settleConversationAnswers(
       respondent: addressee,
       kind: 'refuses',
       subject,
-      fact: `${addressee} refused to answer.`,
+      fact: `${addressee} will not answer.`,
+    }];
+  }
+  if (!question && !offer) {
+    const rememberedTalk = (npcRecord(state, addressee)?.facts ?? [])
+      .map((line) => stripGeneratorTags(line ?? '').replace(/\.$/, '').trim())
+      .find((line) => line && !isInternalMemoryNote(line) && !/^manner:/i.test(line) && !/\binformant\b/i.test(line));
+    if (!rememberedTalk) return [];
+    return [{
+      id: 'a1',
+      respondent: addressee,
+      kind: 'known_fact',
+      subject,
+      fact: `${addressee} said, "${rememberedTalk}."`,
     }];
   }
   if (offer) {
@@ -594,7 +609,7 @@ function settleConversationAnswers(
         ? `${addressee} said, "I decline."`
         : terms
           ? `${addressee} said, "I will consider it, if ${terms.replace(/\.$/, '')}."`
-          : `${addressee} heard the offer and named no terms yet.`,
+          : `${addressee} heard the offer.`,
     }];
   }
   const known = knownFactFor(state, addressee, action);
@@ -633,7 +648,7 @@ function settleConversationAnswers(
     respondent: addressee,
     kind: 'known_fact',
     subject,
-    fact: `${addressee} said, "I heard you, and I will answer from what I know of ${subject}."`,
+    fact: '',
   }];
 }
 
@@ -646,7 +661,13 @@ function insightTellFor(state: GameState, target: string): string {
     if (!cleaned || isInternalMemoryNote(cleaned) || /^manner:/i.test(cleaned)) continue;
     return cleaned;
   }
-  return `${target} keeps a guarded stillness`;
+  const tells = [
+    `${target} glances once at the nearest exit`,
+    `${target} holds the pause a beat longer`,
+    `${target} keeps both hands still`,
+    `${target} shifts weight and watches the door`,
+  ];
+  return tells[Math.abs(state.turn ?? 0) % tells.length]!;
 }
 
 function skillSlot(line: string): string {
@@ -689,7 +710,7 @@ function retrospectiveRecord(state: GameState, actor: string, action: string): s
     `${actor} checked the record.`,
     forge ? `Forge: ${String(forge).replace(/\.$/, '')}.` : '',
     teacher ? `Teacher: ${teacher.npcName}.` : '',
-    `Smithing: ${smith}.`,
+    state.engineMode === 'dnd' ? '' : `Smithing: ${smith}.`,
     made.length || forged.length ? `Made: ${[...forged, ...made].join(', ')}.` : 'Made: nothing recorded.',
     met.length ? `Met: ${met.join(', ')}.` : '',
     allies.length ? `Allies: ${allies.join(', ')}.` : '',
@@ -794,14 +815,14 @@ function spendFact(prior: GameState | undefined, state: GameState): { kind: 'sta
   if (prior && before && after && spentStatPoints(state) > spentStatPoints(prior)) {
     const bits = ATTR_KEYS
       .filter((key) => (after[key] ?? 0) > (before[key] ?? 0))
-      .map((key) => `+${(after[key] ?? 0) - (before[key] ?? 0)} ${key} (${before[key]} → ${after[key]})`);
+      .map((key) => `${({ STR: 'Strength', DEX: 'Dexterity', CON: 'Constitution', INT: 'Intelligence', WIS: 'Wisdom', CHA: 'Charisma' } as Record<string, string>)[key] ?? key} from ${before[key]} to ${after[key]}`);
     if (!bits.length) return null;
     const left = unspentPointsWaiting(state);
     const tail = left > 0
       ? ` ${left} unspent stat point${left === 1 ? '' : 's'} remain${left === 1 ? 's' : ''}.`
       : ' 0 unspent stat points remain.';
     const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
-    return { kind: 'stat-spend', fact: `${actor} put free stat points into ${bits.join(', ')}.${tail}` };
+    return { kind: 'stat-spend', fact: `${actor} raised ${bits.join(', ')}.${tail}` };
   }
   return null;
 }
@@ -850,7 +871,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
   const statusStep = steps.some((step) => step.action === 'status_read');
   const buyStep = steps.some((step) => step.action === 'buy');
   const mediateStep = steps.some((step) => step.action === 'mediate');
-  const observe = steps.some((step) => step.action === 'inspect' || step.action === 'system_read');
+  const observe = steps.some((step) => step.action === 'inspect' || step.action === 'observe' || step.action === 'system_read');
 
   const base = {
     actor,
@@ -908,13 +929,16 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     };
   }
 
-  if (chipTravel || travel) {
+  if ((chipTravel || travel) && !(readSteps && state.engineMode === 'litrpg')) {
     const plannedRaw = (steps.find((step) => step.action === 'move')?.destination ?? '').trim();
     const planned = namedTravelDestination(state, plannedRaw);
     const journeyTo = namedTravelDestination(state, (state.journey?.to ?? '').trim());
-    const dest = planned && journeyTo && planned.toLowerCase() !== journeyTo.toLowerCase() && !journeyTo.toLowerCase().includes(planned.toLowerCase())
+    const rawDest = planned && journeyTo && planned.toLowerCase() !== journeyTo.toLowerCase() && !journeyTo.toLowerCase().includes(planned.toLowerCase())
       ? planned
       : (journeyTo || planned);
+    const dest = rawDest && rawDest.toLowerCase() !== UNDERWAY_HERE.toLowerCase() && !isRoadLabel(rawDest)
+      ? rawDest
+      : namedTravelDestination(state, (state.journey?.to ?? '').trim());
     const setOut = !!state.journey && (state.journey.legsDone ?? 0) < (state.journey.legsTotal ?? 0) && (!planned || planned.toLowerCase() === journeyTo.toLowerCase());
     const fact = dest
       ? (setOut
@@ -1118,9 +1142,11 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
 
   if (statusStep && !speechStep) {
     const record = retrospectiveRecord(state, actor, action);
-    const regardName = action.match(/\bhow\s+([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\s+regards?\s+me\b/)?.[1] ?? '';
+    const regardName = action.match(/\bhow\s+([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\s+regards?\s+me\b/)?.[1]
+      ?? namedPersonInAction(state, action)
+      ?? '';
     const spoken = regardName && nameHere(state, regardName)
-      ? knownFactFor(state, regardName, action) ?? (npcRecord(state, regardName)?.facts ?? []).find((line) => line && !isInternalMemoryNote(line) && !/^manner:/i.test(line))
+      ? knownFactFor(state, regardName, action) ?? (npcRecord(state, regardName)?.facts ?? []).find((line) => line && !isInternalMemoryNote(line) && !/^manner:/i.test(line) && !/^Insight read:/i.test(line))
       : '';
     const reply = spoken ? `${regardName} said, "${String(spoken).replace(/\.$/, '')}."` : '';
     const fact = [record, reply].filter(Boolean).join(' ');
@@ -1194,7 +1220,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
   }
 
   if (observe && !speechStep) {
-    const fact = `${actor} looked.`;
+    const fact = `${actor} looked around ${prosePlaceName(state)}.`;
     return {
       ...base,
       kind: state.engineMode === 'litrpg' && steps.some((step) => step.action === 'system_read') ? 'system-read' : 'observe',
@@ -1230,7 +1256,8 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
           ...answerSlots,
         ]
       : [
-          ...(answerSlots.length ? answerSlots : [question ? `${bound} answered ${actor} about ${askedSubject(action)}.` : `${bound} answered ${actor} and stayed in the talk.`]),
+          ...(answerSlots.filter(Boolean)),
+          ...(!answerSlots.some((slot) => slot.trim()) && bound ? [`${bound} answered ${actor}.`] : []),
         ];
     const refused = !missing && persuasionFailed(state, action);
     return {
@@ -1288,9 +1315,15 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
       || hostileNames(extras?.priorState ?? state)[0]
       || '').trim();
     if (failed) {
-      const fact = foe
-        ? `${actor} tried to flee from ${foe}. The escape failed, and the fight continued.`
-        : `${actor} tried to flee. The escape failed, and the fight continued.`;
+      const won = /\bVICTORY\b/i.test(result);
+      const levelSlots = progression?.leveled ? formatLevelSlots(progression, sheet) : [];
+      const fact = [
+        foe
+          ? `${actor} tried to flee from ${foe}. The escape failed, and the fight continued.`
+          : `${actor} tried to flee. The escape failed, and the fight continued.`,
+        won && foe ? `${actor} won the fight against ${foe}.` : '',
+        ...levelSlots,
+      ].filter(Boolean).join(' ');
       return {
         ...base,
         kind: 'flee',
@@ -1299,8 +1332,8 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
         fact,
         required: [fact],
         pageSlots: [fact],
-        verb: 'fled',
-        eventOutcome: 'blocked',
+        verb: won ? 'attacked' : 'fled',
+        eventOutcome: won ? 'hit' : 'blocked',
       };
     }
     const fact = foe
@@ -1330,7 +1363,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     eventOutcome: 'resolved',
     required: levelSlots,
     pageSlots: levelSlots,
-    fact: levelSlots.join(' ') || `${actor} waited at ${(state.currentLocation ?? 'the place').trim() || 'the place'} and kept watch.`,
+    fact: levelSlots.join(' ') || `${actor} waited on ${prosePlaceName(state)}.`,
   };
 }
 
@@ -1393,7 +1426,23 @@ export function composeSettledPage(state: GameState, prose: string): string {
   const actor = (record.actor ?? state.character?.name ?? 'Jax').trim() || 'Jax';
   next = next.replace(/(^|[.!?]\s+)'s\b/g, `$1${actor}'s`);
   next = next.replace(/(Made: nothing recorded\.\s*){2,}/gi, 'Made: nothing recorded. ');
-  const missing = requiredPageParts(record).filter((slot) => slot && !slotAlreadyOnPage(next, slot, record) && slot !== readout);
+  next = next.replace(/(Gold: \d+\.\s*){2,}/gi, (hit) => hit.match(/Gold: \d+\./)?.[0] ? `${hit.match(/Gold: \d+\./)![0]} ` : hit);
+  if (record.fact) {
+    const fact = record.fact.replace(/\s+/g, ' ').trim();
+    if (fact.length > 24) {
+      const escaped = fact.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      next = next.replace(new RegExp(`(?:${escaped}\\s*){2,}`, 'gi'), `${fact} `).replace(/\s+/g, ' ').trim();
+    }
+  }
+  next = next.replace(new RegExp(UNDERWAY_HERE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), prosePlaceName(state));
+  next = next.replace(/\bbetween\s+([^.]{2,40}?)\s+and\s+\1\b/gi, 'on the road');
+  const answered = !!(who && attributedReplyOnPage(next, who));
+  const missing = requiredPageParts(record).filter((slot) => {
+    if (!slot || slot === readout || slotAlreadyOnPage(next, slot, record)) return false;
+    if (answered && (record.speech?.answers ?? []).some((row) => row.fact === slot)) return false;
+    if (/I heard you, and I will answer from what I know of|stayed in the talk|named no terms yet|kept the turn moving|kept watch/i.test(slot)) return false;
+    return true;
+  });
   if (missing.length) next = `${missing.join(' ')} ${next}`.replace(/\s+/g, ' ').trim();
   if (record.kind === 'rest') {
     const rested = `${actor} rested.`;
@@ -1407,6 +1456,13 @@ export function composeSettledPage(state: GameState, prose: string): string {
       }).replace(/\s+/g, ' ').trim();
     }
   }
+  if (/\b(?:caught the (?:small )?tell|showed a (?:small )?tell)\b/i.test(next)) {
+    next = next.replace(/[^.!?]*\bgave nothing away\b[^.!?]*[.!?]\s*/gi, '').replace(/\s+/g, ' ').trim();
+  }
+  if (who && attributedReplyOnPage(next, who)) {
+    next = next.replace(new RegExp(`[^.!?]*\\b${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b[^.!?]*\\bgave no reply\\b[^.!?]*[.!]\\s*`, 'gi'), '').replace(/\s+/g, ' ').trim();
+    next = next.replace(/[^.!?]*\bgave no reply\b[^.!?]*[.!?]\s*/gi, '').replace(/\s+/g, ' ').trim();
+  }
   next = next.replace(/\.{2,}/g, '.').replace(/\s+/g, ' ').trim();
   if (next && !/[.!?]"?$/.test(next)) next = `${next}.`;
   return next;
@@ -1414,7 +1470,11 @@ export function composeSettledPage(state: GameState, prose: string): string {
 
 function namedTravelDestination(state: GameState, raw: string): string {
   const want = (raw ?? '').trim() || (state.journey?.to ?? '').trim();
-  if (!want) return '';
+  if (!want || want.toLowerCase() === UNDERWAY_HERE.toLowerCase() || isRoadLabel(want)) {
+    const journeyTo = (state.journey?.to ?? '').trim();
+    if (journeyTo && journeyTo.toLowerCase() !== UNDERWAY_HERE.toLowerCase() && !isRoadLabel(journeyTo)) return namedTravelDestination(state, journeyTo);
+    return '';
+  }
   const place = (state.places ?? []).find((row) => row.id === want || row.name.toLowerCase() === want.toLowerCase());
   if (place?.name) return place.name;
   const hub = hubsForBibleId(state.campaignBibleId).find((row) => row.id === want || row.name.toLowerCase() === want.toLowerCase());
@@ -1428,9 +1488,13 @@ function namedTravelDestination(state: GameState, raw: string): string {
 
 function attributedReplyOnPage(text: string, who: string): boolean {
   const name = who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = text.match(new RegExp(`${name}[^.!?]{0,48}\\b(?:said|answered|replied)\\b[,:]?\\s*["“]([^"”]+)["”]`, 'i'));
+  const match = text.match(new RegExp(`${name}[^.!?]{0,48}\\b(?:said|answered|replied)\\b[,:]?\\s*["“]([^"”]+)["”]`, 'i'))
+    ?? text.match(new RegExp(`["“]([^"”]{4,})["”][,]?\\s*${name}\\s+(?:said|answered|replied)\\b`, 'i'));
   const words = (match?.[1] ?? '').trim();
-  return words.length >= 4 && !/\?\s*$/.test(words);
+  if (words.length >= 4 && !/\?\s*$/.test(words)) return true;
+  const named = new RegExp(`\\b${name}\\b`, 'i').test(text);
+  const spoken = /["“][^"”]{4,}["”]/.test(text) && /\b(?:said|answered|replied)\b/i.test(text);
+  return named && spoken;
 }
 
 function slotAlreadyOnPage(text: string, slot: string, record: SettledTurnRecord): boolean {
@@ -1440,6 +1504,7 @@ function slotAlreadyOnPage(text: string, slot: string, record: SettledTurnRecord
   const who = (record.speech?.addressee ?? '').trim();
   const actor = (record.actor ?? '').trim();
   if (who && (record.speech?.answers ?? []).some((row) => row.fact === slot) && attributedReplyOnPage(text, who)) return true;
+  if (who && slot === `${who} answered ${actor}.` && attributedReplyOnPage(text, who)) return true;
   if (who && (slot === `${who} heard ${actor}.` || slot.startsWith(`${who} answered ${actor}`))) {
     const named = text.toLowerCase().includes(who.toLowerCase());
     const spoken = new RegExp(`${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^.!?]{0,80}\\b(?:said|asked|answered)\\b|["“][^"”]{2,}["”]`, 'i').test(text);

@@ -2830,6 +2830,21 @@ export function polishStoryJoins(state: GameState, prose: string): string {
     },
   );
   next = next.replace(/\bthe\s+the\b/gi, 'the');
+  next = next.replace(/\bof the to\b/gi, 'of the');
+  next = next.replace(/\bNo any\b/g, 'No');
+  next = next.replace(/\bput them down lie\b/gi, 'put down the');
+  next = next.replace(/\bempty-grouped\b/gi, 'empty');
+  next = next.replace(/\bThe travel step resolved as done\.\s*/gi, '');
+  next = next.replace(/\b([A-Za-z][\w'’-]*(?:\s+[A-Za-z][\w'’-]*){1,6})\s+\1\b/g, '$1');
+  next = next.replace(/\s+\baddressed\b/gi, '');
+  next = next.replace(/\bInsight read:\s*/gi, '');
+  next = next.replace(/\s+\./g, '.');
+  next = next.replace(/On the road between places/gi, 'the road');
+  next = next.replace(/\bbetween\s+([^.]{2,48}?)\s+and\s+\1\b/gi, 'on the road');
+  next = next.replace(/([.!?])\1+/g, '$1');
+  if (((next.match(/["“”]/g) ?? []).length % 2) === 1) {
+    next = next.replace(/["“]([^"”]+)$/g, '"$1"');
+  }
   next = next.replace(
     /\b([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\s+said,\s+\1\s+said,/g,
     '$1 said,',

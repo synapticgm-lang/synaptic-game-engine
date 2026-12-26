@@ -213,7 +213,7 @@ export interface StatSettle {
 
 function raiseText(r: AbilityRaise): string {
   return ABILITY_KEYS.filter((k) => r.applied[k])
-    .map((k) => `+${r.applied[k]} ${k} (${r.before[k]} → ${r.after[k]})`)
+    .map((k) => `${({ STR: 'Strength', DEX: 'Dexterity', CON: 'Constitution', INT: 'Intelligence', WIS: 'Wisdom', CHA: 'Charisma' } as Record<string, string>)[k] ?? k} from ${r.before[k]} to ${r.after[k]}`)
     .join(', ');
 }
 
@@ -249,7 +249,7 @@ export function settleStatPoints(state: GameState, input: string): StatSettle {
     : ' 0 unspent stat points remain.';
   const how = pick === 'system' ? 'The System spent' : 'Spent';
   const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
-  const fact = `${actor} put free stat points into ${raiseText(spent.raise)}.${hp}${left}`;
+  const fact = `${actor} raised ${raiseText(spent.raise)}.${hp}${left}`;
   return {
     state: spent.state,
     receipts: [`Stats: ${how} free stat points — ${raiseText(spent.raise)}.${hp}${left}`],

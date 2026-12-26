@@ -1036,13 +1036,28 @@ function clauseGrams(sentence: string): string[] {
   return grams;
 }
 
+function contentTrigrams(words: string[]): string[] {
+  const grams: string[] = [];
+  for (let i = 0; i + 3 <= words.length; i++) grams.push(words.slice(i, i + 3).join(' '));
+  return grams;
+}
+
+function namedPhraseWords(sentence: string): Set<string> {
+  return new Set((sentence.match(/\b[A-Z][a-z0-9']+\b/g) ?? []).map((word) => word.toLowerCase()));
+}
+
 function sentencesEcho(a: string, b: string): boolean {
   const left = echoWords(a);
   const right = echoWords(b);
   if (left.length >= 4 && right.length >= 4) {
     const bag = new Set(left);
     const shared = right.filter((w) => bag.has(w)).length;
-    if (shared / Math.max(left.length, right.length) > 0.6) return true;
+    const named = namedPhraseWords(a);
+    for (const word of namedPhraseWords(b)) named.add(word);
+    const grams = new Set(contentTrigrams(left));
+    // Shared names and a place are not a reprinted beat. A repeated content trigram is.
+    const reprinted = contentTrigrams(right).some((gram) => grams.has(gram) && gram.split(' ').some((word) => !named.has(word)));
+    if (shared / Math.max(left.length, right.length) > 0.6 && reprinted) return true;
   }
   const grams = new Set(clauseGrams(a));
   if (clauseGrams(b).some((gram) => grams.has(gram) && gram.split(' ').filter((w) => w.length > 2 && !ECHO_STOP.has(w)).length >= 2)) {

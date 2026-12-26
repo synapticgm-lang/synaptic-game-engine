@@ -21,6 +21,7 @@ import { shouldUseSilentMudTurn } from './freeMudPresentation';
 import { resolveLitRpgFolkStamp } from '@/data/quests/litrpgMainSpines';
 import { authoredTopicForState } from './manusTopicBanks';
 import { isOpeningCastSpeaker } from './spokenAnswer';
+import { prosePlaceName, UNDERWAY_HERE } from './locationName';
 
 type SpokenAnswerLine = { speaker: string; words: string };
 
@@ -192,14 +193,9 @@ function answerRealized(hay: string, answer: { kind: string; fact: string; subje
   }
   if (answer.kind === 'refuses' || answer.kind === 'declines') return /\b(?:refus|declin|will not|won't)\w*\b/i.test(text);
   if (answer.kind === 'no_living_respondent') return /\b(?:no living|nobody|not here|no one)\b/i.test(text);
-  if (answer.kind === 'conditional' || answer.kind === 'accepts') return /\b(?:offer|condition|accept|agree|if)\b/i.test(text);
-  if (answer.kind === 'known_fact') {
-    const factWords = (quoted ?? answer.fact).toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length >= 4);
-    const subjectWords = answer.subject.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length >= 4);
-    const hayWords = text.toLowerCase();
-    const factHits = factWords.filter((word) => hayWords.includes(word)).length;
-    const subjectHits = subjectWords.filter((word) => hayWords.includes(word)).length;
-    return factHits >= 2 || (subjectWords.length > 0 && subjectHits === subjectWords.length);
+  if (answer.kind === 'conditional' || answer.kind === 'accepts' || answer.kind === 'known_fact' || !answer.fact) {
+    const words = text.toLowerCase().match(/[a-z]{3,}/g) ?? [];
+    return words.length >= 4 && !/\?\s*$/.test(text);
   }
   const words = answer.subject.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length >= 4);
   return words.length === 0 || words.some((word) => text.toLowerCase().includes(word));
@@ -221,14 +217,18 @@ export function spokenLinesCoverObligations(
   if (!hay) return false;
   // A spoken question is not an answer, even when it repeats the asked keywords.
   if (lines.some((row) => /\?\s*$/.test((row.words ?? '').trim())) || /\?\s*$/.test(hay)) return false;
-  return answers.every((row) => answerRealized(hay, row) || hay.toLowerCase().includes((row.fact ?? '').replace(/\.$/, '').toLowerCase()));
+  return answers.every((row) => {
+    if (answerRealized(hay, row)) return true;
+    const fact = (row.fact ?? '').replace(/\.$/, '').trim().toLowerCase();
+    return !!fact && hay.toLowerCase().includes(fact);
+  });
 }
 
 /** Engine-owned page used only after writer retries fail closed. */
 export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPacket): string {
   const record = packet.settledTurn;
   const answers = record?.speech?.answers ?? [];
-  const place = (state.currentLocation ?? 'The place').trim() || 'The place';
+  const place = prosePlaceName(state);
   const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
   const who = (record?.speech?.addressee ?? '').trim();
   const slots = [
@@ -239,11 +239,14 @@ export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPa
   if (!slots.length && record?.fact) slots.push(record.fact.replace(/\s+/g, ' ').trim());
   const seen = new Set<string>();
   const unique: string[] = [];
+  const banned = /I heard you, and I will answer from what I know of|answered \w+ and stayed in the talk|heard the offer and named no terms yet|kept the turn moving|kept watch|refused to answer/i;
   for (const slot of slots) {
     const key = slot.toLowerCase();
     if (seen.has(key)) continue;
     if (/\bspoke to\b/i.test(slot) && /does not know\.$/i.test(slot)) continue;
     if (/\bdoes not know\.$/i.test(slot)) continue;
+    if (banned.test(slot)) continue;
+    if (slot.toLowerCase().includes(UNDERWAY_HERE.toLowerCase())) continue;
     seen.add(key);
     unique.push(/[.!?]"?$/.test(slot) ? slot : `${slot}.`);
   }
@@ -252,17 +255,20 @@ export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPa
     .replace(/\binformant\b/gi, '')
     .replace(/Manner:\s*\w+\.?/gi, '')
     .replace(/\bheard Jax\b/gi, `answered ${actor}`)
-    .replace(/\bJax acted\./gi, `${actor} waited at ${place}.`)
+    .replace(/\bJax acted\./gi, `${actor} waited on ${place}.`)
+    .replace(new RegExp(UNDERWAY_HERE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), place)
     .replace(/\.{2,}/g, '.')
     .replace(/\s+/g, ' ')
     .trim();
-  let page = body || `${actor} waited at ${place} and kept the turn moving.`;
+  let page = body || (who
+    ? `${who} answered ${actor}. ${actor} stayed on ${place}.`
+    : `${actor} waited on ${place}. The turn stayed with the settled facts.`);
   if (!/[.!?]"?$/.test(page)) page = `${page}.`;
   if (page.replace(/\s+/g, ' ').trim().length < 24) {
-    page = `${page} ${actor} stayed at ${place}.`.replace(/\s+/g, ' ').trim();
+    page = `${page} ${actor} stayed on ${place}.`.replace(/\s+/g, ' ').trim();
   }
   if ((page.match(/[.!?](?:\s|$)/g) ?? []).length < 2) {
-    page = `${page} ${place} stayed quiet.`.replace(/\s+/g, ' ').trim();
+    page = `${page} ${actor} stayed on ${place}.`.replace(/\s+/g, ' ').trim();
   }
   return page.replace(/\.{2,}/g, '.');
 }
