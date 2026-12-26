@@ -86,7 +86,7 @@ describe('s77 Root D: the record is the story, not warden chrome', () => {
         gm(11, T11),
       ],
     } as unknown as GameState;
-    const packet = buildCompletedEventPacket(state, 'Travel toward Lowmarket');
+    const packet = buildCompletedEventPacket(state, 'Travel toward Lowmarket', { typed: true });
     expect(packet.infoSheet).toBeTruthy();
     const prompt = formatWriterFacingEvent(packet);
     // Order M step 3: SCENE in the info sheet replaces ALREADY ON THE PAGE openers.

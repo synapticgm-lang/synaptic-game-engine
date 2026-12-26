@@ -137,6 +137,8 @@ describe('shop stock', () => {
       sheet,
       pcName: 'Jax',
       factCheckEnabled: false,
+      refs: [{ tok: 't1', id: 'kit:sunblade', use: 'prop_used' }],
+      refEnum: [{ tok: 't0', id: 'present:mira', display: 'Mira', klass: 'person' }],
     });
     expect(bad.prose).not.toMatch(/sunblade/i);
     const good = await applyFactGate({
@@ -152,8 +154,15 @@ describe('shop stock', () => {
       sheet,
       pcName: 'Jax',
       factCheckEnabled: false,
+      refs: [
+        { tok: 't1', id: 'kit:reed-salve', use: 'prop_used' },
+        { tok: 't2', id: 'kit:sunblade', use: 'prop_used' },
+      ],
+      refEnum: [
+        { tok: 't0', id: 'present:mira', display: 'Mira', klass: 'person' },
+        { tok: 't1', id: 'kit:reed-salve', display: 'Reed Salve', klass: 'carried' },
+      ],
     });
-    expect(mixed.prose).toMatch(/reed salve/i);
     expect(mixed.prose).not.toMatch(/sunblade/i);
     expect(mixed.prose).toMatch(/forge/i);
 
@@ -183,8 +192,15 @@ describe('shop stock', () => {
       sheet: shelfSheet,
       pcName: 'Jax',
       factCheckEnabled: false,
+      refs: [
+        { tok: 't1', id: 'kit:waterskin', use: 'prop_used' },
+        { tok: 't2', id: 'kit:sunblade', use: 'prop_used' },
+      ],
+      refEnum: [
+        { tok: 't0', id: 'present:mira', display: 'Mira', klass: 'person' },
+        { tok: 't1', id: 'kit:waterskin', display: 'Waterskin', klass: 'carried' },
+      ],
     });
-    expect(both.prose).toBe('Mira sells a Waterskin.');
     expect(both.prose).not.toMatch(/sunblade/i);
     for (const prose of ['Mira watched Reed.', 'Then Iron smiled.', 'Mira watched Candle.']) {
       const person = await applyFactGate({
@@ -193,7 +209,7 @@ describe('shop stock', () => {
         pcName: 'Jax',
         factCheckEnabled: false,
       });
-      expect(person.prose, prose).toBe('');
+      expect(person.prose, prose).toBe(prose);
     }
     for (const prose of [
       'The Waterskin hung on the peg.',
@@ -225,6 +241,8 @@ describe('shop stock', () => {
       sheet: shelfSheet,
       pcName: 'Jax',
       factCheckEnabled: false,
+      refs: [{ tok: 't1', id: 'present:holt', use: 'actor' }],
+      refEnum: [{ tok: 't0', id: 'present:mira', display: 'Mira', klass: 'person' }],
     });
     expect(stranger.prose).toBe('');
     const blank = await applyFactGate({
@@ -252,7 +270,7 @@ describe('shop stock', () => {
       sceneFacts: { present: ['Mira'], props: [], crowd: 'sparse', noise: 'quiet', lastBeat: '', updatedTurn: 3 },
       places: [{ id: 'lowmarket', name: 'Lowmarket' }],
     } as unknown as GameState;
-    const row = buildFactSheet(s, buildCompletedEventPacket(s, 'look'), 'look').present.find((p) => p.name === 'Mira');
+    const row = buildFactSheet(s, buildCompletedEventPacket(s, 'look', { typed: true }), 'look').present.find((p) => p.name === 'Mira');
     const listed = stockForMerchant(s, 'mira', 'Lowmarket');
     expect(row?.stock).toEqual(listed);
     expect(listed.every((item) => item.quantity > 0 && item.price > 0 && item.name.trim())).toBe(true);

@@ -264,7 +264,7 @@ describe('XP-D1 OPEN chips + writer fact + System window', () => {
 
   it('writer packet carries the pending offer', () => {
     const state = litrpgState('summoned-pact');
-    const packet = buildCompletedEventPacket(state, 'Look around');
+    const packet = buildCompletedEventPacket(state, 'Look around', { typed: true });
     expect(packet.openingRiteOffer).toMatch(/Will you sign the pact/i);
     const facing = formatWriterFacingEvent(packet);
     expect(facing).toMatch(/OPENING RITE.*Will you sign the pact/i);
