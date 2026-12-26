@@ -64,7 +64,7 @@ const LEFT_SLOTS: WornDisplaySlot[] = ['Head', 'Chest', 'Legs', 'Feet'];
 const RIGHT_SLOTS: WornDisplaySlot[] = ['Shoulders', 'Main Hand', 'Off Hand'];
 
 const RARITY_GLOW: Record<Rarity, string> = {
-  Common: 'border-slate-600',
+  Common: 'border-[color:color-mix(in_srgb,var(--sgm-muted,#64748b)_70%,#334155)]',
   Uncommon: 'border-emerald-600',
   Rare: 'border-blue-600',
   Epic: 'border-purple-600',
@@ -72,7 +72,7 @@ const RARITY_GLOW: Record<Rarity, string> = {
 };
 
 const RARITY_BG: Record<Rarity, string> = {
-  Common: 'bg-slate-800/60',
+  Common: 'bg-[color:color-mix(in_srgb,var(--sgm-panel,#0f172a)_88%,var(--sgm-bg,#020617))]',
   Uncommon: 'bg-emerald-950/40',
   Rare: 'bg-blue-950/40',
   Epic: 'bg-purple-950/40',
@@ -84,13 +84,13 @@ function StatBar({ label, current, max, color, icon }: { label: string; current:
   return (
     <div>
       <div className="flex items-center justify-between text-xs mb-1">
-        <span className="flex items-center gap-1 text-slate-300 font-medium">
+        <span className="sgm-panel-text flex items-center gap-1 font-medium">
           {icon}
           {label}
         </span>
-        <span className="font-mono text-slate-200">{current}/{max}</span>
+        <span className="sgm-panel-text font-mono">{current}/{max}</span>
       </div>
-      <div className="h-2.5 rounded-full bg-slate-800 overflow-hidden border border-slate-700">
+      <div className="sgm-sheet-bar h-2.5 overflow-hidden">
         <div className={`h-full rounded-full transition-all duration-300 ${color}`} style={{ width: `${pct}%` }} />
       </div>
     </div>
@@ -126,13 +126,13 @@ function EquipSlot({
       {item ? (
         <img src={stockItemIconSrc(item)} alt="" className="absolute inset-0 h-full w-full object-contain p-1" />
       ) : (
-        <span className={item ? '' : 'text-slate-600'} style={item ? { color: rarityColor } : undefined}>
+        <span className={item ? '' : 'sgm-panel-muted'} style={item ? { color: rarityColor } : undefined}>
           {meta.icon}
         </span>
       )}
-      <span className="absolute bottom-0 left-0 right-0 text-[9px] text-slate-200 bg-black/55 text-center hidden sm:block">{meta.label}</span>
+      <span className="sgm-panel-text absolute bottom-0 left-0 right-0 bg-black/55 text-center text-[9px] hidden sm:block">{meta.label}</span>
       {item?.itemLevel != null && (
-        <span className="absolute bottom-0.5 right-1 text-[10px] font-mono font-bold text-slate-200 bg-black/70 px-0.5 rounded">
+        <span className="sgm-panel-text absolute bottom-0.5 right-1 rounded bg-black/70 px-0.5 text-[10px] font-mono font-bold">
           {item.itemLevel}
         </span>
       )}
@@ -167,7 +167,7 @@ function ItemInspectCard({
       <div className="sgm-frame-header flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-serif text-sm font-bold leading-tight" style={{ color: rarityColor }}>{item.name}</h3>
-          <p className="mt-0.5 text-[11px] text-slate-400">
+          <p className="sgm-panel-muted mt-0.5 text-[11px]">
             {item.rarity}
             {item.itemType ? ` · ${item.itemType}` : ''}
             {` · ${slotLabel}`}
@@ -177,7 +177,7 @@ function ItemInspectCard({
             <p className="mt-1 text-[11px] text-amber-300/90">{levelBlock}</p>
           )}
         </div>
-        <button type="button" onClick={onClose} className="shrink-0 rounded p-1 text-slate-500 hover:bg-slate-800 hover:text-slate-200" title="Close">
+        <button type="button" onClick={onClose} className="sgm-panel-muted shrink-0 rounded p-1 hover:text-[color:var(--sgm-text,#e2e8f0)]" title="Close">
           <X size={14} />
         </button>
       </div>
@@ -187,8 +187,8 @@ function ItemInspectCard({
       {mods.length > 0 && (
         <ul className="mt-2 grid grid-cols-3 gap-1">
           {mods.map(([key, val]) => (
-            <li key={key} className="rounded bg-slate-800/80 px-1.5 py-1 text-center">
-              <div className="text-[9px] text-slate-500">{key}</div>
+            <li key={key} className="sgm-panel-card rounded px-1.5 py-1 text-center">
+              <div className="sgm-panel-muted text-[9px]">{key}</div>
               <div className={`text-xs font-mono font-bold ${val > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                 {val > 0 ? `+${val}` : val}
               </div>
@@ -197,13 +197,13 @@ function ItemInspectCard({
         </ul>
       )}
       {item.description && (
-        <p className="mt-2 text-xs leading-relaxed text-slate-300">{item.description}</p>
+        <p className="sgm-panel-text mt-2 text-xs leading-relaxed">{item.description}</p>
       )}
       {item.provenance && (
-        <p className="mt-1 text-[10px] text-slate-500">{item.provenance}</p>
+        <p className="sgm-panel-muted mt-1 text-[10px]">{item.provenance}</p>
       )}
       {!item.description && mods.length === 0 && !item.diceNotation && (
-        <p className="mt-2 text-xs italic text-slate-500">No listed stats.</p>
+        <p className="sgm-panel-muted mt-2 text-xs italic">No listed stats.</p>
       )}
       {item.equipped && onUnequip && (
         <button
@@ -223,7 +223,7 @@ function AttributeGrid({ state }: { state: GameState }) {
   const entries = visibleAttributes(state);
   if (entries.length === 0) {
     return (
-      <p className="text-[11px] text-slate-500 italic">
+      <p className="sgm-panel-muted text-[11px] italic">
         Full attributes unlock after your first rest, level-up, or tutorial boss.
       </p>
     );
@@ -232,9 +232,9 @@ function AttributeGrid({ state }: { state: GameState }) {
   return (
     <div className="grid grid-cols-3 gap-2">
       {entries.map(({ key, value }) => (
-        <div key={key} className="rounded-md bg-slate-800/60 border border-slate-700 px-2 py-1.5 text-center">
-          <div className="text-[10px] text-slate-500 font-medium">{key}</div>
-          <div className="text-sm font-mono font-bold text-slate-100">{value == null ? '—' : value}</div>
+        <div key={key} className="sgm-sheet-box px-2 py-1.5 text-center">
+          <div className="sgm-sheet-label text-[10px] font-medium">{key}</div>
+          <div className="sgm-sheet-value text-sm font-mono font-bold">{value == null ? '—' : value}</div>
         </div>
       ))}
     </div>
@@ -246,7 +246,7 @@ function SidePanel({ state }: { state: GameState }) {
   const shown = progressPanel(state);
   const reveal = state.statusReveal ?? (state.tutorialProgress?.fullStatusUnlocked ? 'full' : 'minimal');
   return (
-    <div className="sgm-sheet-inset h-full w-64 space-y-4 overflow-y-auto border-l border-slate-800/60 bg-slate-950/95 p-3 sm:w-56">
+    <div className="sgm-sheet-inset sgm-panel-card h-full w-64 space-y-4 overflow-y-auto border-l p-3 sm:w-56">
       <div>
         <h3 className="sgm-info-heading mb-2 text-sm uppercase tracking-wider">Vitals</h3>
         <div className="space-y-2">
@@ -265,7 +265,7 @@ function SidePanel({ state }: { state: GameState }) {
       </div>
       <div>
         <h3 className="sgm-info-heading mb-2 text-sm uppercase tracking-wider">Progress</h3>
-        <div className="space-y-1 text-xs text-slate-300">
+        <div className="sgm-panel-text space-y-1 text-xs">
           {shown.className && state.engineMode !== 'dnd' && <div className="flex justify-between"><span>Class</span><span className="font-bold">{shown.className}</span></div>}
           {shown.level != null && <div className="flex justify-between"><span>Level</span><span className="font-mono font-bold text-amber-400">{shown.level}</span></div>}
           {reveal !== 'minimal' && shown.xp && (
@@ -291,7 +291,7 @@ function SidePanel({ state }: { state: GameState }) {
       {reveal === 'full' && c.bio && (
         <div>
           <h3 className="sgm-info-heading mb-2 text-sm uppercase tracking-wider">Biography</h3>
-          <p className="text-xs leading-relaxed text-slate-300">{c.bio}</p>
+          <p className="sgm-panel-text text-xs leading-relaxed">{c.bio}</p>
         </div>
       )}
     </div>
@@ -300,7 +300,7 @@ function SidePanel({ state }: { state: GameState }) {
 
 function EmptyTabContent({ message }: { message: string }) {
   return (
-    <div className="flex items-center justify-center h-full text-slate-600 text-sm italic">{message}</div>
+    <div className="sgm-panel-muted flex h-full items-center justify-center text-sm italic">{message}</div>
   );
 }
 
@@ -313,17 +313,17 @@ function StoryPlatesTab({ state }: { state: GameState }) {
   }
   return (
     <div className="space-y-2">
-      <p className="text-[11px] uppercase tracking-wider text-slate-500">This story only</p>
-      <p className="text-[11px] text-slate-500">
+      <p className="sgm-panel-muted text-[11px] uppercase tracking-wider">This story only</p>
+      <p className="sgm-panel-muted text-[11px]">
         Moments from this save. Counts across every campaign are on your Profile.
       </p>
       {plates.map((plate) => (
         <div
           key={plate.id}
-          className="sgm-sheet-inset rounded-lg border border-amber-900/40 bg-slate-900/60 px-3 py-2"
+          className="sgm-sheet-inset sgm-panel-card rounded-lg border border-amber-900/40 px-3 py-2"
         >
           <p className="text-sm font-medium text-amber-200">{plate.title}</p>
-          <p className="text-[11px] text-slate-500">Turn {plate.turn}</p>
+          <p className="sgm-panel-muted text-[11px]">Turn {plate.turn}</p>
         </div>
       ))}
     </div>
@@ -398,16 +398,16 @@ function DndSheet({ state }: { state: GameState }) {
   }
 
   return (
-    <div className="space-y-3 text-slate-200">
+    <div className="sgm-panel-text space-y-3">
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
         {attrRows.map(({ key, value }) => {
           const val = value ?? 0;
           const mod = modifier(val);
           return (
-            <div key={key} className="flex items-center justify-between rounded-md bg-slate-800/60 border border-slate-700 px-3 py-2">
-              <span className="text-xs text-slate-400 font-medium">{key}</span>
+            <div key={key} className="sgm-sheet-box sgm-sheet-ability flex items-center justify-between px-3 py-2">
+              <span className="sgm-sheet-label text-xs font-medium">{key}</span>
               <div className="flex items-baseline gap-2">
-                <span className="text-sm font-mono font-bold text-slate-100">{value == null ? '—' : val}</span>
+                <span className="sgm-sheet-value text-sm font-mono font-bold">{value == null ? '—' : val}</span>
                 {value != null && <span className="text-xs font-mono text-emerald-400">{fmtMod(mod)}</span>}
               </div>
             </div>
@@ -415,9 +415,9 @@ function DndSheet({ state }: { state: GameState }) {
         })}
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-        <div className="rounded-md bg-slate-800/60 border border-slate-700 px-3 py-2 flex justify-between"><span className="text-slate-400">AC</span><span className="font-mono font-bold">{c.armorClass ?? 10}</span></div>
-        <div className="rounded-md bg-slate-800/60 border border-slate-700 px-3 py-2 flex justify-between"><span className="text-slate-400">HP</span><span className="font-mono font-bold">{c.hp}/{c.maxHp}</span></div>
-        <div className="rounded-md bg-slate-800/60 border border-slate-700 px-3 py-2 flex justify-between"><span className="text-slate-400">Level</span><span className="font-mono font-bold">{c.level}</span></div>
+        <div className="sgm-sheet-box sgm-sheet-shield flex justify-between px-3 py-2"><span className="sgm-sheet-label">AC</span><span className="sgm-sheet-value font-mono font-bold">{c.armorClass ?? 10}</span></div>
+        <div className="sgm-sheet-box sgm-sheet-shield flex justify-between px-3 py-2"><span className="sgm-sheet-label">HP</span><span className="sgm-sheet-value font-mono font-bold">{c.hp}/{c.maxHp}</span></div>
+        <div className="sgm-sheet-box flex justify-between px-3 py-2"><span className="sgm-sheet-label">Level</span><span className="sgm-sheet-value font-mono font-bold">{c.level}</span></div>
       </div>
       {conditions}
     </div>
@@ -449,7 +449,7 @@ function InventoryPanel({
           e.stopPropagation();
           onToggleEquip(item);
         }}
-        className="shrink-0 rounded border border-slate-600 bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-200 hover:border-slate-400"
+        className="sgm-sheet-btn shrink-0 rounded px-1.5 py-0.5 text-[10px]"
       >
         {item.equipped ? 'Unequip' : 'Equip'}
       </button>
@@ -460,7 +460,7 @@ function InventoryPanel({
     <div className="space-y-3 text-left">
       {bags.length > 0 && (
         <div>
-          <h4 className="mb-1 text-[10px] font-medium uppercase tracking-wider text-slate-500">Containers</h4>
+          <h4 className="sgm-panel-muted mb-1 text-[10px] font-medium uppercase tracking-wider">Containers</h4>
           <ul className="space-y-1">
             {bags.map((bag) => {
               const contents = getItemsInContainer(state, bag.id);
@@ -471,23 +471,23 @@ function InventoryPanel({
                   <button
                     type="button"
                     onClick={() => setExpandedBagId(expanded ? null : bag.id)}
-                    className="w-full rounded border border-slate-700 bg-slate-900/60 px-2 py-1.5 text-left text-xs text-slate-200 hover:border-slate-600 transition"
+                    className="sgm-panel-card sgm-panel-text w-full rounded px-2 py-1.5 text-left text-xs transition"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span>
                         <span className="font-medium">{bag.name}</span>
-                        <span className="ml-2 text-slate-500">{used}/{bag.capacity} slots · {bag.kind ?? 'physical'}</span>
+                        <span className="sgm-panel-muted ml-2">{used}/{bag.capacity} slots · {bag.kind ?? 'physical'}</span>
                       </span>
-                      {expanded ? <ChevronUp size={12} className="shrink-0 text-slate-500" /> : <ChevronDown size={12} className="shrink-0 text-slate-500" />}
+                      {expanded ? <ChevronUp size={12} className="sgm-panel-muted shrink-0" /> : <ChevronDown size={12} className="sgm-panel-muted shrink-0" />}
                     </div>
                     {expanded && (
-                      <div className="mt-1.5 pt-1.5 border-t border-slate-800 space-y-1">
-                        <div className="text-[10px] text-slate-400 font-medium">Contents:</div>
+                      <div className="mt-1.5 space-y-1 border-t border-[color:color-mix(in_srgb,var(--sgm-accent,#64748b)_22%,#44403c)] pt-1.5">
+                        <div className="sgm-panel-muted text-[10px] font-medium">Contents:</div>
                         {contents.length > 0 ? (
                           contents.map((item) => (
-                            <div key={item.id} className="flex items-center justify-between gap-2 text-[11px] text-slate-300">
+                            <div key={item.id} className="sgm-panel-text flex items-center justify-between gap-2 text-[11px]">
                               <span className="truncate">• {item.name}</span>
-                              <span className="flex shrink-0 items-center gap-1 text-slate-500">
+                              <span className="sgm-panel-muted flex shrink-0 items-center gap-1">
                                 {item.equipped
                                   ? <span className="text-emerald-400">equipped{item.slot ? ` · ${wornSlotLabel(item.slot)}` : ''}</span>
                                   : item.quantity > 1 ? `x${item.quantity}` : null}
@@ -496,7 +496,7 @@ function InventoryPanel({
                             </div>
                           ))
                         ) : (
-                          <div className="text-[11px] italic text-slate-500">Bag is empty</div>
+                          <div className="sgm-panel-muted text-[11px] italic">Bag is empty</div>
                         )}
                       </div>
                     )}
@@ -508,25 +508,25 @@ function InventoryPanel({
         </div>
       )}
       <div>
-        <h4 className="mb-1 text-[10px] font-medium uppercase tracking-wider text-slate-500">Carried</h4>
+        <h4 className="sgm-panel-muted mb-1 text-[10px] font-medium uppercase tracking-wider">Carried</h4>
         {items.length === 0 ? (
-          <p className="text-xs italic text-slate-500">Nothing carried.</p>
+          <p className="sgm-panel-muted text-xs italic">Nothing carried.</p>
         ) : (
           <ul className="space-y-1.5">
             {items.map((it) => (
-              <li key={it.id} className="rounded border border-slate-700 bg-slate-900/60 px-2 py-1.5">
+              <li key={it.id} className="sgm-panel-card rounded px-2 py-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <img src={stockItemIconSrc(it)} alt="" className="h-8 w-8 shrink-0 rounded object-contain border border-slate-700 bg-slate-950 p-0.5" />
-                  <span className="text-xs font-medium text-slate-100 flex-1 truncate">{it.name}</span>
-                  <span className="shrink-0 text-[10px] text-slate-500">
+                  <img src={stockItemIconSrc(it)} alt="" className="sgm-panel-card h-8 w-8 shrink-0 rounded object-contain p-0.5" />
+                  <span className="sgm-panel-text flex-1 truncate text-xs font-medium">{it.name}</span>
+                  <span className="sgm-panel-muted shrink-0 text-[10px]">
                     {it.equipped ? `Equipped${it.slot ? ` · ${wornSlotLabel(it.slot)}` : ''}` : `x${it.quantity}`}
                   </span>
                   {gearButton(it)}
                 </div>
                 {typeof it.description === 'string' && it.description && (
-                  <p className="mt-0.5 text-[11px] text-slate-400">{it.description}</p>
+                  <p className="sgm-panel-muted mt-0.5 text-[11px]">{it.description}</p>
                 )}
-                {it.provenance && <p className="text-[10px] text-slate-600">{it.provenance}</p>}
+                {it.provenance && <p className="sgm-panel-muted text-[10px]">{it.provenance}</p>}
               </li>
             ))}
           </ul>
@@ -645,10 +645,10 @@ export function CharacterWindow({ isOpen, onClose, state, settings, initialTab, 
 
   return (
     <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/80 backdrop-blur-sm sm:items-center sm:p-4">
-      <div className="sgm-turn-frame sgm-info-panel relative flex h-[100dvh] w-full max-w-3xl flex-col overflow-hidden text-slate-100 shadow-2xl sm:h-[85vh] sm:max-h-[85vh] sm:rounded-xl sm:border">
+      <div className="sgm-turn-frame sgm-info-panel sgm-panel-text relative flex h-[100dvh] w-full max-w-3xl flex-col overflow-hidden shadow-2xl sm:h-[85vh] sm:max-h-[85vh] sm:rounded-xl sm:border">
         <div className="sgm-turn-frame-bar h-1 w-full shrink-0" />
 
-        <div className="sgm-frame-header flex shrink-0 items-center justify-between border-b border-slate-800/80 bg-black/20 py-3 pr-4">
+        <div className="sgm-frame-header flex shrink-0 items-center justify-between border-b border-[color:color-mix(in_srgb,var(--sgm-accent,#64748b)_28%,#44403c)] bg-black/20 py-3 pr-4">
           <div className="flex min-w-0 flex-1 items-center gap-3 pr-2">
             <div className="min-w-0">
               <h2 className="sgm-info-heading relative z-[3] truncate text-lg font-bold">{c.name}</h2>
@@ -656,7 +656,7 @@ export function CharacterWindow({ isOpen, onClose, state, settings, initialTab, 
                 {equippedSetLabel(settings.uiThemeId)}
               </span>
             </div>
-            {progressPanel(state).level != null && <span className="shrink-0 text-xs text-slate-500">Level {c.level}</span>}
+            {progressPanel(state).level != null && <span className="sgm-panel-muted shrink-0 text-xs">Level {c.level}</span>}
           </div>
           <div className="flex items-center gap-2">
             {onCharacter && (
@@ -667,13 +667,13 @@ export function CharacterWindow({ isOpen, onClose, state, settings, initialTab, 
                 className={`rounded-md border px-2 py-1 text-[11px] font-medium ${
                   sidePanelOpen
                     ? 'sgm-info-tab-on'
-                    : 'border-slate-700 bg-slate-800 text-slate-300'
+                    : 'sgm-panel-card sgm-panel-muted'
                 }`}
               >
                 {sidePanelOpen ? 'Hide stats' : 'Show stats'}
               </button>
             )}
-            <button onClick={onClose} className="p-1.5 rounded hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition-colors" title="Close">
+            <button onClick={onClose} className="sgm-panel-muted rounded p-1.5 transition-colors hover:text-[color:var(--sgm-text,#e2e8f0)]" title="Close">
               <X size={18} />
             </button>
           </div>
@@ -692,7 +692,7 @@ export function CharacterWindow({ isOpen, onClose, state, settings, initialTab, 
                 <button
                   type="button"
                   onClick={() => setSidePanelOpen((o) => !o)}
-                  className="absolute right-0 top-1/2 z-[5] -translate-y-1/2 rounded-l-md border border-r-0 border-slate-700 bg-slate-900/90 p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+                  className="sgm-panel-card sgm-panel-muted absolute right-0 top-1/2 z-[5] -translate-y-1/2 rounded-l-md border-r-0 p-1"
                   title={sidePanelOpen ? 'Hide stats' : 'Show stats'}
                   aria-label={sidePanelOpen ? 'Hide stats' : 'Show stats'}
                 >
@@ -749,7 +749,7 @@ export function CharacterWindow({ isOpen, onClose, state, settings, initialTab, 
                 aria-label="Hide stats"
                 onClick={() => setSidePanelOpen(false)}
               />
-              <div className="absolute inset-y-0 right-0 z-20 border-l border-slate-800 sm:relative sm:z-0">
+              <div className="absolute inset-y-0 right-0 z-20 border-l border-[color:color-mix(in_srgb,var(--sgm-accent,#64748b)_28%,#44403c)] sm:relative sm:z-0">
                 <SidePanel state={state} />
               </div>
             </>

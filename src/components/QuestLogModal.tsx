@@ -26,7 +26,7 @@ const PROMISE_BADGE: Record<string, string> = {
   broken: 'bg-rose-500/20 text-rose-400 border-rose-500/30',
   expired: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
   impossible: 'bg-rose-500/20 text-rose-400 border-rose-500/30',
-  waived: 'bg-slate-500/20 text-slate-300 border-slate-500/30',
+  waived: 'sgm-panel-card sgm-panel-muted',
 };
 
 function isKnownQuest(q: Quest): boolean {
@@ -103,7 +103,7 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
       <div className="sgm-turn-frame sgm-info-panel relative flex h-[min(80vh,100dvh)] min-h-0 w-full max-w-4xl flex-col overflow-hidden rounded-xl shadow-2xl">
         <div className="sgm-turn-frame-bar h-1 w-full shrink-0" />
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800/80 bg-black/20">
+        <div className="flex items-center justify-between border-b border-[color:color-mix(in_srgb,var(--sgm-accent,#64748b)_28%,#44403c)] bg-black/20 px-6 py-4">
           <div className="flex items-center gap-3">
             <span className="sgm-info-accent font-mono text-[10px] uppercase tracking-[0.2em]">System</span>
             <h2 className="sgm-modal-header sgm-info-heading text-xl font-bold tracking-wide uppercase">
@@ -113,14 +113,14 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
           <button
             data-dismiss=""
             onClick={onClose}
-            className="sgm-modal-close p-2 text-slate-400 hover:text-white rounded-lg transition-colors"
+            className="sgm-modal-close sgm-panel-muted rounded-lg p-2 transition-colors hover:text-[color:var(--sgm-text,#e2e8f0)]"
             aria-label="Close quest journal"
           >
             <SgmIcon lucide="close" size={18} />
           </button>
         </div>
 
-        <div className="flex border-b border-slate-800/80 bg-black/10 px-6 gap-2 pt-2">
+        <div className="flex gap-2 border-b border-[color:color-mix(in_srgb,var(--sgm-accent,#64748b)_28%,#44403c)] bg-black/10 px-6 pt-2">
           {(['active', 'completed', 'failed', 'all'] as const).map((tab) => (
             <button
               key={tab}
@@ -128,7 +128,7 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
               className={`px-4 py-2 text-sm font-semibold capitalize border-b-2 transition-colors ${
                 filter === tab
                   ? 'sgm-info-tab-on'
-                  : 'border-transparent text-slate-400 hover:text-slate-200'
+                  : 'border-transparent sgm-panel-muted hover:text-[color:var(--sgm-text,#e2e8f0)]'
               }`}
             >
               {tab} ({tabCount(tab)})
@@ -139,7 +139,7 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
               onClick={() => setFilter('choices')}
               data-testid="choice-journal-tab"
               className={`px-4 py-2 text-sm font-semibold border-b-2 transition-colors ${
-                filter === 'choices' ? 'sgm-info-tab-on' : 'border-transparent text-slate-400 hover:text-slate-200'
+                filter === 'choices' ? 'sgm-info-tab-on' : 'border-transparent sgm-panel-muted hover:text-[color:var(--sgm-text,#e2e8f0)]'
               }`}
             >
               Choices ({choices.length})
@@ -150,7 +150,7 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
               onClick={() => setFilter('promises')}
               data-testid="promises-tab"
               className={`px-4 py-2 text-sm font-semibold border-b-2 transition-colors ${
-                filter === 'promises' ? 'sgm-info-tab-on' : 'border-transparent text-slate-400 hover:text-slate-200'
+                filter === 'promises' ? 'sgm-info-tab-on' : 'border-transparent sgm-panel-muted hover:text-[color:var(--sgm-text,#e2e8f0)]'
               }`}
             >
               Promises ({promises.length})
@@ -161,11 +161,11 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
         {filter === 'promises' ? (
           <div className="sgm-modal-body flex-1 space-y-2 p-6" data-testid="promise-list">
             {promises.map((p) => (
-              <div key={p.id} className="flex flex-col gap-1 rounded-lg border border-slate-800 bg-slate-900/50 p-3 text-sm text-slate-200 sm:flex-row sm:items-center sm:justify-between">
+              <div key={p.id} className="sgm-panel-card sgm-panel-text flex flex-col gap-1 rounded-lg p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <span className="font-semibold">{p.kind} to {p.to}</span>
-                  <span className="text-slate-300">: {p.what}</span>
-                  {p.dueTurn != null && <span className="ml-2 text-xs text-slate-400">due by turn {p.dueTurn}</span>}
+                  <span>: {p.what}</span>
+                  {p.dueTurn != null && <span className="sgm-panel-muted ml-2 text-xs">due by turn {p.dueTurn}</span>}
                 </div>
                 <span className={`self-start rounded border px-2 py-0.5 text-xs font-bold capitalize sm:self-auto ${PROMISE_BADGE[p.status] ?? ''}`}>
                   {p.status}
@@ -176,17 +176,17 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
         ) : filter === 'choices' ? (
           <div className="sgm-modal-body flex-1 space-y-2 p-6" data-testid="choice-journal">
             {[...choices].reverse().map((c, i) => (
-              <p key={`${c.turn}-${i}`} className="rounded-lg border border-slate-800 bg-slate-900/50 p-3 text-sm text-slate-200">
+              <p key={`${c.turn}-${i}`} className="sgm-panel-card sgm-panel-text rounded-lg p-3 text-sm">
                 {choiceJournalLine(c)}
               </p>
             ))}
           </div>
         ) : (
         <div className="flex flex-1 flex-col overflow-hidden sm:flex-row">
-          <div className="sgm-modal-body max-h-[35%] space-y-2 border-b border-slate-800/60 p-4 sm:max-h-none sm:w-1/3 sm:border-b-0 sm:border-r">
+          <div className="sgm-modal-body max-h-[35%] space-y-2 border-b border-[color:color-mix(in_srgb,var(--sgm-accent,#64748b)_22%,#44403c)] p-4 sm:max-h-none sm:w-1/3 sm:border-b-0 sm:border-r">
             {jobsHere.length > 1 ? (
               <div className="mb-3" data-testid="hub-jobs">
-                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Jobs here</p>
+                <p className="sgm-panel-muted mb-2 text-xs font-bold uppercase tracking-wider">Jobs here</p>
                 {jobsHere.map((quest) => {
                   const isSelected = selectedQuest?.id === quest.id;
                   return (
@@ -196,10 +196,10 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
                       className={`mb-2 w-full text-left p-3 rounded-lg border transition-all ${
                         isSelected
                           ? 'sgm-info-tab-on border shadow-md'
-                          : 'bg-slate-900/50 border-slate-800 hover:border-slate-600'
+                          : 'sgm-panel-card'
                       }`}
                     >
-                      <div className="font-bold text-sm text-slate-200 truncate">{quest.name}</div>
+                      <div className="sgm-panel-text truncate text-sm font-bold">{quest.name}</div>
                       <div className="text-xs text-cyan-400">
                         {quest.giver ? `From ${quest.giver}` : 'Side job'}
                       </div>
@@ -209,7 +209,7 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
               </div>
             ) : null}
             {filteredQuests.length === 0 ? (
-              <div className="text-center py-8 text-slate-500 text-sm">
+              <div className="sgm-panel-muted py-8 text-center text-sm">
                 No quests found in this category.
               </div>
             ) : (
@@ -222,7 +222,7 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
                     className={`w-full text-left p-3 rounded-lg border transition-all ${
                       isSelected
                         ? 'sgm-info-tab-on border shadow-md'
-                        : 'bg-slate-900/50 border-slate-800 hover:border-slate-600'
+                        : 'sgm-panel-card'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 mb-1">
@@ -236,7 +236,7 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
                       </span>
                       {getStatusBadge(quest.status)}
                     </div>
-                    <div className="font-bold text-sm text-slate-200 truncate">
+                    <div className="sgm-panel-text truncate text-sm font-bold">
                       {quest.name}
                     </div>
                   </button>
@@ -245,7 +245,7 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
             )}
           </div>
 
-          <div className="sgm-modal-body flex-1 bg-slate-950/30 p-6">
+          <div className="sgm-modal-body flex-1 p-6">
             {selectedQuest ? (
               <div className="space-y-6">
                 <div>
@@ -260,29 +260,29 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
                   <h3 className="sgm-info-heading text-2xl font-bold mb-2">
                     {selectedQuest.name}
                   </h3>
-                  <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm text-slate-300" data-testid="quest-summary">
-                    <dt className="text-slate-500">Kind</dt>
+                  <dl className="sgm-panel-text grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm" data-testid="quest-summary">
+                    <dt className="sgm-panel-muted">Kind</dt>
                     <dd>{selectedQuest.type === 'main' ? 'Main' : 'Side'}</dd>
                     {selectedQuest.giver ? (
                       <>
-                        <dt className="text-slate-500">Giver</dt>
+                        <dt className="sgm-panel-muted">Giver</dt>
                         <dd>{selectedQuest.giver}</dd>
                       </>
                     ) : null}
                     {selectedQuest.location ? (
                       <>
-                        <dt className="text-slate-500">Place</dt>
+                        <dt className="sgm-panel-muted">Place</dt>
                         <dd>{selectedQuest.location}</dd>
                       </>
                     ) : null}
-                    <dt className="text-slate-500">Goal</dt>
+                    <dt className="sgm-panel-muted">Goal</dt>
                     <dd>{selectedQuest.description}</dd>
                   </dl>
                 </div>
 
                 {selectedQuest.objectives?.length ? (
                   <div>
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
+                    <h4 className="sgm-panel-muted mb-3 text-xs font-bold uppercase tracking-wider">
                       Objectives
                     </h4>
                     <div className="space-y-2">
@@ -291,8 +291,8 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
                           key={obj.id}
                           className={`flex items-start gap-3 p-3 rounded-lg border ${
                             obj.completed
-                              ? 'bg-emerald-950/20 border-emerald-800/40 text-slate-300'
-                              : 'bg-slate-900/80 border-slate-800 text-slate-200'
+                              ? 'border-emerald-800/40 bg-emerald-950/20 sgm-panel-text'
+                              : 'sgm-panel-card sgm-panel-text'
                           }`}
                         >
                           <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] uppercase tracking-wide">
@@ -300,7 +300,7 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
                             {obj.completed ? 'Done' : 'Not done'}
                           </span>
                           <div className="flex-1 text-sm">
-                            <p className={obj.completed ? 'line-through text-slate-400' : ''}>
+                            <p className={obj.completed ? 'sgm-panel-muted line-through' : ''}>
                               {obj.description}
                             </p>
                           </div>
@@ -311,11 +311,11 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
                 ) : null}
 
                 {targets[selectedQuest.id] ? (
-                  <div className="p-3 rounded-lg border border-slate-800 bg-slate-900/40" data-testid="quest-target">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Current step</h4>
-                    <p className="text-sm text-slate-200">{targets[selectedQuest.id]!.step}</p>
+                  <div className="sgm-panel-card rounded-lg p-3" data-testid="quest-target">
+                    <h4 className="sgm-panel-muted mb-1 text-xs font-bold uppercase tracking-wider">Current step</h4>
+                    <p className="sgm-panel-text text-sm">{targets[selectedQuest.id]!.step}</p>
                     {(targets[selectedQuest.id]!.target || targets[selectedQuest.id]!.place) && (
-                      <p className="mt-1 text-xs text-slate-400">
+                      <p className="sgm-panel-muted mt-1 text-xs">
                         {targets[selectedQuest.id]!.target ? <>{targets[selectedQuest.id]!.targetKind === 'person' ? 'Who' : 'What'}: {targets[selectedQuest.id]!.target}</> : null}
                         {targets[selectedQuest.id]!.target && targets[selectedQuest.id]!.place ? ' · ' : ''}
                         {targets[selectedQuest.id]!.place ? <>Where: {targets[selectedQuest.id]!.place}</> : null}
@@ -331,16 +331,16 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
                     <h4 className="sgm-info-heading text-xs font-bold uppercase tracking-wider mb-1">
                       What next
                     </h4>
-                    <p className="text-sm text-slate-300">{selectedQuest.whatNext}</p>
+                    <p className="sgm-panel-text text-sm">{selectedQuest.whatNext}</p>
                   </div>
                 ) : null}
 
                 {selectedQuest.openLeads?.length ? (
-                  <div className="p-3 rounded-lg border border-slate-800 bg-slate-900/40" data-testid="quest-open-leads">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+                  <div className="sgm-panel-card rounded-lg p-3" data-testid="quest-open-leads">
+                    <h4 className="sgm-panel-muted mb-2 text-xs font-bold uppercase tracking-wider">
                       Open leads
                     </h4>
-                    <ul className="space-y-1 text-sm text-slate-200">
+                    <ul className="sgm-panel-text space-y-1 text-sm">
                       {selectedQuest.openLeads.map((lead) => (
                         <li key={lead}>• {lead}</li>
                       ))}
@@ -350,11 +350,11 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
 
                 {selectedQuest.provenance
                   && !isGenericQuestProvenance(selectedQuest.provenance) ? (
-                  <div className="p-3 rounded-lg border border-slate-800 bg-slate-900/40">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                  <div className="sgm-panel-card rounded-lg p-3">
+                    <h4 className="sgm-panel-muted mb-1 text-xs font-bold uppercase tracking-wider">
                       Why this is on file
                     </h4>
-                    <p className="text-xs text-slate-400">{selectedQuest.provenance}</p>
+                    <p className="sgm-panel-muted text-xs">{selectedQuest.provenance}</p>
                   </div>
                 ) : null}
 
@@ -363,12 +363,12 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
                     <h4 className="sgm-info-heading text-xs font-bold uppercase tracking-wider mb-1">
                       Quest Rewards
                     </h4>
-                    <p className="text-sm text-slate-300">{formatQuestRewards(selectedQuest.rewards)}</p>
+                    <p className="sgm-panel-text text-sm">{formatQuestRewards(selectedQuest.rewards)}</p>
                   </div>
                 )}
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center h-full text-slate-500">
+              <div className="sgm-panel-muted flex h-full flex-col items-center justify-center">
                 <p className="sgm-info-accent font-mono text-xs uppercase tracking-widest mb-2 opacity-80">System</p>
                 <p>No quest on file yet. Survive. The System will ping you.</p>
               </div>

@@ -33,13 +33,13 @@ function LitRpgStatus({ state, uiThemeId }: { state: GameState; uiThemeId?: stri
   const buffs = c.conditions.filter((cond) => /buff|bless|inspire|haste|shield|protect/i.test(cond));
   const displayBuffs = buffs.length > 0 ? buffs : ['No Active Buffs'];
   const attrIcon = (key: string) =>
-    key === 'DEX' ? <Gauge size={14} className="text-slate-400" /> : <Sword size={14} className="text-slate-400" />;
+    key === 'DEX' ? <Gauge size={14} className="sgm-panel-muted" /> : <Sword size={14} className="sgm-panel-muted" />;
   const attrMini = visibleAttributes(state)
     .filter((a): a is { key: typeof a.key; value: number } => typeof a.value === 'number')
     .slice(0, 2)
     .map((a) => ({ label: a.key, value: a.value, icon: attrIcon(a.key) }));
   const miniStats = [
-    { label: 'AC', value: c.armorClass, icon: <Shield size={14} className="text-slate-400" /> },
+    { label: 'AC', value: c.armorClass, icon: <Shield size={14} className="sgm-panel-muted" /> },
     ...attrMini,
   ].filter((s) => typeof s.value === 'number');
 
@@ -66,7 +66,7 @@ function LitRpgStatus({ state, uiThemeId }: { state: GameState; uiThemeId?: stri
               <span className="sgm-info-accent">EXP</span>
               <span className="font-mono">{shown.xp.xp} / {shown.xp.toNext}</span>
             </div>
-            <div className="h-2.5 overflow-hidden rounded-full border border-slate-700 bg-slate-950">
+            <div className="sgm-sheet-bar h-2.5">
               <div
                 className="sgm-info-fill h-full rounded-full transition-all duration-500"
                 style={{ width: `${xpPct}%` }}
@@ -101,8 +101,8 @@ function LitRpgStatus({ state, uiThemeId }: { state: GameState; uiThemeId?: stri
       </div>
 
       {/* Active Buffs */}
-      <div className="sgm-sheet-inset rounded-xl border border-slate-700/60 bg-slate-900/60 p-3">
-        <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-slate-300">
+      <div className="sgm-sheet-inset sgm-panel-card rounded-xl p-3">
+        <div className="sgm-panel-text mb-2 flex items-center gap-1.5 text-xs font-medium">
           <Zap size={13} className="sgm-info-accent" />
           Active Buffs
         </div>
@@ -135,15 +135,15 @@ function HoloBar({
   icon: React.ReactNode; gradient: string; glow: string; border: string;
 }) {
   return (
-    <div className={`sgm-sheet-inset rounded-lg border ${border} bg-slate-900/60 p-3 shadow-inner ${glow}`}>
+    <div className={`sgm-sheet-inset sgm-panel-card rounded-lg border ${border} p-3 shadow-inner ${glow}`}>
       <div className="mb-1.5 flex items-center justify-between text-xs">
-        <span className="flex items-center gap-1.5 font-medium text-slate-200">
+        <span className="sgm-panel-text flex items-center gap-1.5 font-medium">
           {icon}
           {label}
         </span>
-        <span className="font-mono text-slate-300">{current} / {max}</span>
+        <span className="sgm-panel-text font-mono">{current} / {max}</span>
       </div>
-      <div className="relative h-4 overflow-hidden rounded-full border border-slate-700 bg-slate-950">
+      <div className="sgm-sheet-bar relative h-4">
         <div
           className={`h-full rounded-full bg-gradient-to-r ${gradient} transition-all duration-500`}
           style={{ width: `${pct}%` }}
@@ -158,9 +158,9 @@ function HoloBar({
 
 function MiniStat({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
   return (
-    <div className="rounded-md border border-slate-700/60 bg-slate-800/50 px-2 py-2">
-      <div className="flex items-center justify-center gap-1 text-[10px] text-slate-500">{icon}{label}</div>
-      <div className="font-mono text-sm font-bold text-slate-200">{value}</div>
+    <div className="sgm-sheet-box sgm-sheet-shield px-2 py-2">
+      <div className="sgm-sheet-label flex items-center justify-center gap-1 text-[10px]">{icon}{label}</div>
+      <div className="sgm-sheet-value font-mono text-sm font-bold">{value}</div>
     </div>
   );
 }

@@ -1929,6 +1929,200 @@ html[data-sgm-material='1'] .sgm-sheet-box-strong {
 .sgm-sheet-btn:disabled {
   opacity: 0.45;
 }
+.sgm-sheet-ability {
+  min-height: 4.5rem;
+}
+.sgm-sheet-shield {
+  padding-top: 0.45rem;
+  padding-bottom: 0.7rem;
+  border-width: 2px;
+}
+.sgm-sheet-pip {
+  display: inline-block;
+  width: 0.55rem;
+  color: var(--sgm-muted, #94a3b8);
+}
+.sgm-sheet-pip-on {
+  color: var(--sgm-accent, #34d399);
+}
+.sgm-sheet-bar {
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--sgm-accent, #64748b) 32%, #334155);
+  background-color: color-mix(in srgb, var(--sgm-bg, #020617) 82%, var(--sgm-panel, #0f172a));
+}
+.sgm-sheet-bar-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--sgm-accent, #34d399) 70%, #000),
+    var(--sgm-accent, #34d399)
+  );
+}
+.sgm-sheet-slot {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr auto;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Nested drawer / inventory / quest cards follow the equipped theme tokens. */
+.sgm-panel-card {
+  border: 1px solid color-mix(in srgb, var(--sgm-accent, #64748b) 28%, #334155);
+  background-color: color-mix(in srgb, var(--sgm-panel, #0f172a) 88%, var(--sgm-bg, #020617));
+  color: var(--sgm-text, #e2e8f0);
+}
+.sgm-panel-muted {
+  color: var(--sgm-muted, #94a3b8);
+}
+.sgm-panel-text {
+  color: var(--sgm-text, #e2e8f0);
+}
+.sgm-panel-input {
+  border: 1px solid color-mix(in srgb, var(--sgm-accent, #64748b) 36%, #334155);
+  background-color: color-mix(in srgb, var(--sgm-bg, #020617) 78%, var(--sgm-panel, #0f172a));
+  color: var(--sgm-text, #f1f5f9);
+}
+.sgm-panel-input::placeholder {
+  color: var(--sgm-muted, #94a3b8);
+}
+.sgm-world-map-canvas {
+  background-color: var(--sgm-bg, #020617);
+}
+.sgm-map-chrome-btn {
+  border: 1px solid color-mix(in srgb, var(--sgm-accent, #64748b) 40%, #334155);
+  background-color: color-mix(in srgb, var(--sgm-panel, #0f172a) 86%, #000);
+  color: var(--sgm-text, #e2e8f0);
+}
+
+/* v2 looks: sheet, drawers, inventory, quest book, and maps share the kit materials. */
+html[data-sgm-theme='dark-fantasy'] .sgm-sheet-box,
+html[data-sgm-theme='dark-fantasy'] .sgm-sheet-box-strong,
+html[data-sgm-theme='dark-fantasy'] .sgm-panel-card,
+html[data-sgm-theme='nocturnal-high-fantasy'] .sgm-sheet-box,
+html[data-sgm-theme='nocturnal-high-fantasy'] .sgm-sheet-box-strong,
+html[data-sgm-theme='nocturnal-high-fantasy'] .sgm-panel-card,
+html[data-sgm-theme='warm-tavern'] .sgm-sheet-box,
+html[data-sgm-theme='warm-tavern'] .sgm-sheet-box-strong,
+html[data-sgm-theme='warm-tavern'] .sgm-panel-card,
+html[data-sgm-theme='deep-sci-fi'] .sgm-sheet-box,
+html[data-sgm-theme='deep-sci-fi'] .sgm-sheet-box-strong,
+html[data-sgm-theme='deep-sci-fi'] .sgm-panel-card {
+  background-image:
+    linear-gradient(180deg, color-mix(in srgb, var(--sgm-panel, #0f172a) 78%, transparent), color-mix(in srgb, var(--sgm-bg, #020617) 88%, transparent));
+}
+html[data-sgm-theme='dark-fantasy'] .sgm-sheet-shield,
+html[data-sgm-theme='nocturnal-high-fantasy'] .sgm-sheet-shield,
+html[data-sgm-theme='warm-tavern'] .sgm-sheet-shield {
+  clip-path: polygon(8% 0, 92% 0, 100% 18%, 100% 72%, 50% 100%, 0 72%, 0 18%);
+}
+html[data-sgm-theme='dark-fantasy'] .sgm-sheet-ability,
+html[data-sgm-theme='dark-fantasy'] .sgm-sheet-shield {
+  border-color: color-mix(in srgb, #c4a35a 58%, #7f1d1d);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #c4a35a 22%, transparent);
+}
+html[data-sgm-theme='nocturnal-high-fantasy'] .sgm-sheet-ability,
+html[data-sgm-theme='nocturnal-high-fantasy'] .sgm-sheet-shield {
+  border-color: color-mix(in srgb, #d4c48a 46%, #d6e4f0);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #d6e4f0 20%, transparent);
+}
+html[data-sgm-theme='warm-tavern'] .sgm-sheet-ability,
+html[data-sgm-theme='warm-tavern'] .sgm-sheet-shield {
+  border-color: color-mix(in srgb, #d4a054 55%, #8a5a28);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #e8c27a 22%, transparent);
+}
+html[data-sgm-theme='deep-sci-fi'] .sgm-sheet-ability,
+html[data-sgm-theme='deep-sci-fi'] .sgm-sheet-shield {
+  border-radius: 0.2rem;
+  clip-path: none;
+  border-color: color-mix(in srgb, #2dd4bf 50%, #f59e0b);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, #2dd4bf 24%, transparent),
+    0 0 10px color-mix(in srgb, #2dd4bf 16%, transparent);
+}
+html[data-sgm-theme='dark-fantasy'] .sgm-info-panel .bg-slate-900,
+html[data-sgm-theme='dark-fantasy'] .sgm-info-panel .bg-slate-800,
+html[data-sgm-theme='dark-fantasy'] .sgm-info-panel .bg-slate-950,
+html[data-sgm-theme='nocturnal-high-fantasy'] .sgm-info-panel .bg-slate-900,
+html[data-sgm-theme='nocturnal-high-fantasy'] .sgm-info-panel .bg-slate-800,
+html[data-sgm-theme='nocturnal-high-fantasy'] .sgm-info-panel .bg-slate-950,
+html[data-sgm-theme='warm-tavern'] .sgm-info-panel .bg-slate-900,
+html[data-sgm-theme='warm-tavern'] .sgm-info-panel .bg-slate-800,
+html[data-sgm-theme='warm-tavern'] .sgm-info-panel .bg-slate-950,
+html[data-sgm-theme='deep-sci-fi'] .sgm-info-panel .bg-slate-900,
+html[data-sgm-theme='deep-sci-fi'] .sgm-info-panel .bg-slate-800,
+html[data-sgm-theme='deep-sci-fi'] .sgm-info-panel .bg-slate-950,
+html[data-sgm-theme='dark-fantasy'] .sgm-modal-shell .bg-slate-900,
+html[data-sgm-theme='nocturnal-high-fantasy'] .sgm-modal-shell .bg-slate-900,
+html[data-sgm-theme='warm-tavern'] .sgm-modal-shell .bg-slate-900,
+html[data-sgm-theme='deep-sci-fi'] .sgm-modal-shell .bg-slate-900 {
+  background-color: color-mix(in srgb, var(--sgm-panel, #0f172a) 90%, #000) !important;
+}
+html[data-sgm-theme='dark-fantasy'] .sgm-info-panel .border-slate-800,
+html[data-sgm-theme='dark-fantasy'] .sgm-info-panel .border-slate-800\/80,
+html[data-sgm-theme='dark-fantasy'] .sgm-info-panel .border-slate-700,
+html[data-sgm-theme='dark-fantasy'] .sgm-info-panel .border-slate-700\/60,
+html[data-sgm-theme='nocturnal-high-fantasy'] .sgm-info-panel .border-slate-800,
+html[data-sgm-theme='nocturnal-high-fantasy'] .sgm-info-panel .border-slate-800\/80,
+html[data-sgm-theme='nocturnal-high-fantasy'] .sgm-info-panel .border-slate-700,
+html[data-sgm-theme='nocturnal-high-fantasy'] .sgm-info-panel .border-slate-700\/60,
+html[data-sgm-theme='warm-tavern'] .sgm-info-panel .border-slate-800,
+html[data-sgm-theme='warm-tavern'] .sgm-info-panel .border-slate-800\/80,
+html[data-sgm-theme='warm-tavern'] .sgm-info-panel .border-slate-700,
+html[data-sgm-theme='warm-tavern'] .sgm-info-panel .border-slate-700\/60,
+html[data-sgm-theme='deep-sci-fi'] .sgm-info-panel .border-slate-800,
+html[data-sgm-theme='deep-sci-fi'] .sgm-info-panel .border-slate-800\/80,
+html[data-sgm-theme='deep-sci-fi'] .sgm-info-panel .border-slate-700,
+html[data-sgm-theme='deep-sci-fi'] .sgm-info-panel .border-slate-700\/60 {
+  border-color: color-mix(in srgb, var(--sgm-accent, #64748b) 30%, #334155) !important;
+}
+html[data-sgm-theme='dark-fantasy'] .sgm-adventure-map-shell {
+  --sgm-map-ink: #1a120c;
+  --sgm-map-parchment: #c4b08a;
+  --sgm-map-parchment-deep: #8a7048;
+  --sgm-map-edge: #7f1d1d;
+  --sgm-map-gold: #c4a35a;
+  --sgm-map-here: #c4a35a;
+}
+html[data-sgm-theme='nocturnal-high-fantasy'] .sgm-adventure-map-shell {
+  --sgm-map-ink: #0b1024;
+  --sgm-map-parchment: #c9d4e8;
+  --sgm-map-parchment-deep: #8ea0c0;
+  --sgm-map-edge: #3b4a72;
+  --sgm-map-gold: #d4c48a;
+  --sgm-map-here: #d6e4f0;
+}
+html[data-sgm-theme='warm-tavern'] .sgm-adventure-map-shell {
+  --sgm-map-ink: #2a1d14;
+  --sgm-map-parchment: #e8d3a8;
+  --sgm-map-parchment-deep: #c4a06a;
+  --sgm-map-edge: #8a5a28;
+  --sgm-map-gold: #d4a054;
+  --sgm-map-here: #e8c27a;
+}
+html[data-sgm-theme='deep-sci-fi'] .sgm-adventure-map-shell {
+  --sgm-map-ink: #071018;
+  --sgm-map-parchment: #b7e4dc;
+  --sgm-map-parchment-deep: #5aa89c;
+  --sgm-map-edge: #1a3a40;
+  --sgm-map-gold: #2dd4bf;
+  --sgm-map-here: #2dd4bf;
+}
+html[data-sgm-theme='dark-fantasy'] .sgm-world-map-canvas,
+html[data-sgm-theme='nocturnal-high-fantasy'] .sgm-world-map-canvas,
+html[data-sgm-theme='warm-tavern'] .sgm-world-map-canvas,
+html[data-sgm-theme='deep-sci-fi'] .sgm-world-map-canvas {
+  background-color: var(--sgm-bg, #020617);
+  background-image:
+    radial-gradient(ellipse 70% 50% at 50% 0%, color-mix(in srgb, var(--sgm-accent, #64748b) 12%, transparent), transparent 58%);
+}
+html[data-sgm-kid='1'] .sgm-sheet-shield,
+html[data-sgm-kid='1'] .sgm-sheet-ability {
+  clip-path: none;
+  min-height: 56px;
+}
 
 /* LitRPG System window: the equipped theme's accent (System blue when no theme is equipped). */
 .sgm-system-window {
