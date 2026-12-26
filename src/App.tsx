@@ -370,7 +370,7 @@ export default function App() {
   const autoFightWarning = game.autoFightWarning;
 
   return (
-    <div className="sgm-play-shell relative flex min-h-0 w-full max-w-full flex-1 flex-col overflow-hidden bg-transparent text-slate-100">
+    <div className={`sgm-play-shell relative flex min-h-0 w-full max-w-full flex-1 flex-col overflow-hidden bg-transparent text-slate-100${state.engineMode === 'dnd' && !isComicView ? ' sgm-play-shell-dice' : ''}`}>
       <Hud
         state={state}
         googleUser={game.googleUser}

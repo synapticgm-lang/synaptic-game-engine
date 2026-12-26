@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "test:gate": "node scripts/test-gate.mjs",
     "balance:lab": "node ./node_modules/vite-node/vite-node.mjs --config vite.config.ts tools/balance-lab/cli.ts --",
     "test:gate-unit": "node --test scripts/test-gate.test.mjs",
@@ -71,6 +72,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.9.1",
+    "@playwright/test": "^1.66.1",
     "@types/react": "^18.3.5",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",

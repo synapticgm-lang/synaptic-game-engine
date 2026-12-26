@@ -293,7 +293,7 @@ export function Hud({ state, settings, onSettings, onToggleLeft, onToggleRight, 
 
       {/* Collapsible Mobile Menu Tray */}
       {mobileMenuOpen && (
-        <div className="absolute top-full left-0 w-full bg-slate-950 border-b border-slate-800 flex md:hidden items-center justify-around py-3 z-50 shadow-xl animate-fadeIn">
+        <div className="absolute top-full left-0 z-50 flex w-full flex-wrap items-center justify-around gap-1 border-b border-slate-800 bg-slate-950 px-1 py-3 shadow-xl animate-fadeIn md:hidden">
           <button onClick={() => { setMobileMenuOpen(false); onToggleLeft(); }} className="flex flex-col items-center gap-1 text-slate-300 p-2">
             <BookOpen size={16} className="sgm-info-accent" />
             <span className="text-[10px]">Journal</span>
