@@ -15,7 +15,7 @@ function visited(name: string, regionId: string, turn = 1) {
 }
 
 function travelState(mode: GameState['engineMode'] = 'dnd'): GameState {
-  const base = createInitialState('Lane', mode);
+  const base = createInitialState('Lane', mode, undefined, 'main-game-lane');
   return {
     ...base,
     engineMode: mode,
