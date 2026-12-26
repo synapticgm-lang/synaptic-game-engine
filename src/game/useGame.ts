@@ -27,6 +27,7 @@ import { createInitialState } from './defaults';
 import type { CampaignArchetype } from './archetypes';
 import { buildArchetypeIntro } from './archetypes';
 import { applySaveRepair, SAVE_REPAIR_TOAST } from './saveMigration';
+import { dropAiSideQuest, reclaimDroppedSideQuest } from './sideQuestCap';
 import { CURRENT_SAVE_REPAIR_REVISION, isCombatLocked } from './dungeonMobLedger';
 
 import { isDungeonCard, parkDungeonCard, previewDungeonCard } from './dungeonCard';
@@ -2986,6 +2987,34 @@ export function useGame() {
       const next = openSystemNotices(s);
       setState(next);
       stateRef.current = next;
+    },
+    dropSideQuest: (questId: string) => {
+      const s = stateRef.current;
+      if (!s) return;
+      const result = dropAiSideQuest(s, questId);
+      if (!result.ok) {
+        addToast(result.note, 'error');
+        return;
+      }
+      const next = { ...result.state, lastUpdated: Date.now() };
+      setState(next);
+      stateRef.current = next;
+      void persist(next);
+      addToast(result.note, 'info');
+    },
+    reclaimSideQuest: (questId: string) => {
+      const s = stateRef.current;
+      if (!s) return;
+      const result = reclaimDroppedSideQuest(s, questId);
+      if (!result.ok) {
+        addToast(result.note, 'error');
+        return;
+      }
+      const next = { ...result.state, lastUpdated: Date.now() };
+      setState(next);
+      stateRef.current = next;
+      void persist(next);
+      addToast(result.note, 'info');
     },
     applyBuiltSheet,
     answerMainQuestEnd,
