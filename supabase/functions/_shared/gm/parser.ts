@@ -1,6 +1,7 @@
 import type { GameState, LoreCard, LoreCardType, TurnFrameTheme, Quest, QuestType, QuestStatus, MapTier, ActiveEncounter, ComicPanel } from './types.ts';
 import { stripTurnCloser } from './turnAsk.ts';
 import { applyQuestCompleteGuard } from './questGuards.ts';
+import { admitNewlyActiveSideQuests } from './sideQuestCap.ts';
 
 export { stripTurnCloser, isTurnCloserLine, shouldShowTurnAsk, TURN_ASK, storyHasBody, storyWordCount, isStoryTooThin, STORY_VALUE_FLOOR_WORDS } from './turnAsk.ts';
 
@@ -974,7 +975,7 @@ export function eventsToQuestUpdates(events: GameEvent[], currentQuests: Quest[]
           minTurnsBeforeComplete: 1,
           objectives: [],
         };
-        updatedQuests.push(newQuest);
+        updatedQuests = admitNewlyActiveSideQuests(currentQuests, [...updatedQuests, newQuest]).quests;
       }
     } else if (e.type === 'quest-update' && e.id && e.objectiveId) {
       updatedQuests = updatedQuests.map((q) => {
@@ -1019,5 +1020,5 @@ export function eventsToQuestUpdates(events: GameEvent[], currentQuests: Quest[]
     }
   }
 
-  return updatedQuests;
+  return admitNewlyActiveSideQuests(currentQuests, updatedQuests).quests;
 }
