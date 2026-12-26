@@ -1,6 +1,6 @@
 # UI screenshot tooling
 
-`npm run ui:shots` writes a **manifest CSV** of the 23 themes × 2 widths × capture slots the plan names (prose, options, modal, HUD, 4 button states).
+`npm run ui:shots` writes a **manifest CSV** of the 27 themes × 2 widths × capture slots the plan names (prose, options, modal, HUD, 4 button states).
 
 ## Screenshot comparison (D-149)
 
