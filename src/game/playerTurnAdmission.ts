@@ -5,6 +5,7 @@
  */
 import {
   OPENROUTER_DEEPSEEK_V41_FLASH,
+  OPENROUTER_DEEPSEEK_V41_FLASH_PREVIOUS,
   OPENROUTER_GLM_53_FLASH,
 } from './modelIds.ts';
 import {
@@ -127,6 +128,7 @@ export function featureRequestIsNotConsent(_note: string): ConsentRecord | null 
 /** Served ids the 2 Nov corpus already treats as the two allowed writers. Aliases are not ids. */
 export const CORPUS_WRITER_IDS: ReadonlySet<string> = new Set([
   OPENROUTER_DEEPSEEK_V41_FLASH,
+  OPENROUTER_DEEPSEEK_V41_FLASH_PREVIOUS,
   OPENROUTER_GLM_53_FLASH,
 ]);
 

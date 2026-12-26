@@ -23,6 +23,7 @@ Every saved writer row now carries `training_ok`, `teacher_model`, `provider`, `
 | Model id | Licence | training_ok |
 |---|---|---|
 | `accounts/fireworks/models/deepseek-v4p1-flash` | MIT (deepseek-ai/DeepSeek-V4.1-Flash) | true |
+| `deepseek/deepseek-v4.1-flash-1214` | MIT | true |
 | `deepseek/deepseek-v4.1-flash` | MIT | true |
 | `qwen/qwen3-235b-a22b-2507` | Apache-2.0 (Qwen/Qwen3-235B-A22B-Instruct-2507) | true |
 | `z-ai/glm-5.3-flash` | MIT (zai-org/GLM-5.3-Flash) | true |

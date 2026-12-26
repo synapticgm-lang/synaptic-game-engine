@@ -24,8 +24,10 @@ const src = (p: string) => readFileSync(resolve(process.cwd(), p), 'utf8');
 describe('training setup (15 Oct): pinned model ids', () => {
   it('a call with no model goes out on the pinned MIT DeepSeek, never deepseek-chat', () => {
     expect(pinnedModel('openrouter')).toBe(OPENROUTER_DEEPSEEK_V41_FLASH);
+    expect(pinnedModel('openrouter')).toBe('deepseek/deepseek-v4.1-flash-1214');
     expect(pinnedModel('openrouter', '  ')).toBe(OPENROUTER_DEEPSEEK_V41_FLASH);
     expect(pinnedModel('openrouter', 'qwen/qwen3-235b-a22b-2507')).toBe('qwen/qwen3-235b-a22b-2507');
+    expect(pinnedModel('openrouter', 'deepseek/deepseek-v4.1-flash')).toBe('deepseek/deepseek-v4.1-flash');
     expect(modelLicence(pinnedModel('openrouter')).licence).toBe('MIT');
     // Read-only: old stored Fireworks ids still classify for provenance.
     expect(modelProvider(LEGACY_FIREWORKS_DEEPSEEK)).toBe('fireworks');

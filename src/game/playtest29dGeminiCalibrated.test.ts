@@ -28,6 +28,9 @@ describe('playtest29d — Gemini-calibrated prompt diet + soft stakes', () => {
     expect(resolveFreeWriterFailover('deepseek/deepseek-v4.1-flash')).toBe(
       FREE_WRITER_FAILOVER_OPENROUTER
     );
+    expect(resolveFreeWriterFailover('deepseek/deepseek-v4.1-flash-1214')).toBe(
+      FREE_WRITER_FAILOVER_OPENROUTER
+    );
     expect(resolveFreeWriterFailover('anthropic/claude-haiku-4.5')).toBeNull();
   });
 

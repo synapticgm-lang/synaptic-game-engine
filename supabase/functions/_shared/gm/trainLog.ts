@@ -4,7 +4,11 @@
  * Never throws into the game turn. Never stores keys/headers. Real-player message storage stays OFF.
  */
 
-import { OPENROUTER_DEEPSEEK_V41_FLASH, OPENROUTER_GLM_53_FLASH } from './modelIds.ts';
+import {
+  OPENROUTER_DEEPSEEK_V41_FLASH,
+  OPENROUTER_DEEPSEEK_V41_FLASH_PREVIOUS,
+  OPENROUTER_GLM_53_FLASH,
+} from './modelIds.ts';
 
 /** Same cut-off finish reasons as openRouterChat.isCutOffFinish (kept local to avoid import cycles). */
 function isCutOffFinish(reason: unknown): boolean {
@@ -15,7 +19,11 @@ function isCutOffFinish(reason: unknown): boolean {
 export const FALLBACK_BUILD_STAMP = 'trainlog';
 
 /** Corpus served ids already named in the call log. Not a verified training licence. */
-const CORPUS_SERVED_IDS = new Set<string>([OPENROUTER_DEEPSEEK_V41_FLASH, OPENROUTER_GLM_53_FLASH]);
+const CORPUS_SERVED_IDS = new Set<string>([
+  OPENROUTER_DEEPSEEK_V41_FLASH,
+  OPENROUTER_DEEPSEEK_V41_FLASH_PREVIOUS,
+  OPENROUTER_GLM_53_FLASH,
+]);
 
 function eligiblePlayerTrainingRow(model: string | null | undefined): boolean {
   return CORPUS_SERVED_IDS.has((model ?? '').trim());

@@ -94,6 +94,7 @@ describe('player turn admission defaults', () => {
     expect(modelGate('deepseek/deepseek-chat')).toBe('quarantine');
     expect(modelGate('')).toBe('quarantine');
     expect(modelGate(OPENROUTER_DEEPSEEK_V41_FLASH)).toBe('ok');
+    expect(modelGate('deepseek/deepseek-v4.1-flash')).toBe('ok');
     expect(modelGate(OPENROUTER_GLM_53_FLASH)).toBe('ok');
   });
 
