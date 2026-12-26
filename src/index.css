@@ -1532,6 +1532,10 @@ html[data-sgm-material='1'] body {
   max-height: 100dvh;
   min-height: 0;
 }
+/* Tabletop dice tray is position:fixed at the bottom. Keep the action box and footer reachable. */
+.sgm-play-shell-dice {
+  padding-bottom: calc(12.5rem + env(safe-area-inset-bottom, 0px));
+}
 .sgm-play-body {
   position: relative;
   flex: 1 1 0%;

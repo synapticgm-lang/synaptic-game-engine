@@ -230,7 +230,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
 
   if (!displayDungeon) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4" data-testid="local-map-pending">
         <div className="sgm-turn-frame sgm-info-panel sgm-adventure-map-shell relative w-full max-w-lg rounded-xl border shadow-2xl p-6">
           <div className="sgm-turn-frame-bar h-1 w-full -mx-6 -mt-6 mb-4 rounded-t-xl" />
           <div className="sgm-adventure-map-header flex items-start justify-between gap-3 pb-4 border-b border-slate-800/80">
@@ -284,14 +284,14 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
   const mapScaleInterior = isHallPlan ? mapScaleLabel('interior') : mapScaleLabel('dungeon');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4" data-testid="local-map">
       <div className="sgm-turn-frame sgm-info-panel sgm-adventure-map-shell relative w-full max-w-4xl rounded-xl border p-6 shadow-2xl flex flex-col max-h-[90vh]">
         <div className="sgm-turn-frame-bar h-1 w-full -mx-6 -mt-6 mb-4 rounded-t-xl" />
 
         <div className="sgm-adventure-map-header flex justify-between items-center pb-4 border-b border-slate-700/80">
           <div>
             <div className="sgm-adventure-map-scale flex items-center gap-2 text-[10px] font-semibold mb-1">
-              <span>{isStreet ? mapScaleStreet : mapScaleInterior}</span>
+              <span data-testid="map-scale">{isStreet ? mapScaleStreet : mapScaleInterior}</span>
               {!isStreet && !isHallPlan && displayDungeon.dangerTier != null && (
                 <span className="rounded bg-rose-950/60 px-2 py-0.5 text-rose-200 border border-rose-800/40 normal-case tracking-normal">
                   Danger Tier {displayDungeon.dangerTier}
@@ -310,7 +310,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
               <YouAreHereMarker size={14} />
               <span>
                 {isStreet ? 'You are here: ' : 'Current room: '}
-                <span className="text-amber-300 font-semibold">{currentNode?.name || 'Unknown'}</span>
+                <span className="text-amber-300 font-semibold" data-testid="map-here-name">{currentNode?.name || 'Unknown'}</span>
                 {mapFocusPlace?.trim() ? (
                   <span className="text-slate-400"> · Main pin: <span className="text-amber-200">{mapFocusPlace.trim()}</span></span>
                 ) : null}

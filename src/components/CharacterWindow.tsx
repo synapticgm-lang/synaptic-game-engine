@@ -644,7 +644,7 @@ export function CharacterWindow({ isOpen, onClose, state, settings, initialTab, 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/80 backdrop-blur-sm sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/80 backdrop-blur-sm sm:items-center sm:p-4" data-testid="character-window">
       <div className="sgm-turn-frame sgm-info-panel relative flex h-[100dvh] w-full max-w-3xl flex-col overflow-hidden text-slate-100 shadow-2xl sm:h-[85vh] sm:max-h-[85vh] sm:rounded-xl sm:border">
         <div className="sgm-turn-frame-bar h-1 w-full shrink-0" />
 
