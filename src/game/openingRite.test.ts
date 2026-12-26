@@ -32,7 +32,7 @@ import { attachOpeningInstance, type OpeningHookSnapshot } from './openingInstan
 const litrpgBibles = ALL_CAMPAIGN_BIBLES.filter((b) => b.engineMode === 'litrpg');
 
 function litrpgState(bibleId = 'summoned-pact', over: Partial<GameState> = {}): GameState {
-  const s = createInitialState('Open', 'litrpg') as unknown as GameState;
+  const s = createInitialState('Open', 'litrpg', undefined, 'opening-rite-test') as unknown as GameState;
   return ensureOpeningRite({
     ...s,
     engineMode: 'litrpg',

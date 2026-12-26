@@ -4,8 +4,9 @@
  * place records (visited); the marker from the current place or the journey step. No second store of places.
  */
 import type { GameState, PlaceRecord, TravelJourney, WorldAtlasState } from './types';
-import { normalizeLocationName } from './worldMapAuthority';
+import { findSettlement, normalizeLocationName } from './worldMapAuthority';
 import { hashSeed } from './seededRng';
+import { dungeonRoomPlace, isPlaceVisited, resolvePlace } from './places';
 
 export const WORLD_MAP_SIZE = { width: 1000, height: 1000 } as const;
 const RING = 210;
@@ -24,13 +25,18 @@ export interface MapSettlementNode {
   fog: 'visited' | 'seen';
 }
 export interface MapRoad { from: string; to: string; known: boolean }
+/** Route between two settlements the player has actually visited. */
+export interface MapVisitedRoute { from: string; to: string }
 export interface WorldMapLayout {
   width: number;
   height: number;
   regions: MapRegionNode[];
   settlements: MapSettlementNode[];
   roads: MapRoad[];
+  routes: MapVisitedRoute[];
   marker: { x: number; y: number } | null;
+  /** Player-facing label for the pin (settlement, hub, or current place). */
+  currentLabel: string;
 }
 
 /** Region centres: rings by hops from the starting region, order inside a ring by id, turned by the outline's seed. */
@@ -68,8 +74,78 @@ function regionPositions(atlas: WorldAtlasState, startId: string): Map<string, {
   return out;
 }
 
-const visitedKeys = (places: readonly PlaceRecord[]) =>
-  new Set(places.filter((p) => p.lastVisitedTurn != null || p.arcStatus === 'visited' || p.arcStatus === 'cleared').map((p) => normalizeLocationName(p.name)));
+function placeNameKeys(p: PlaceRecord): string[] {
+  return [p.name, p.id, ...(p.aliases ?? [])].map(normalizeLocationName).filter(Boolean);
+}
+
+function settlementNameKeys(s: { id: string; name: string; aliases?: string[] }): string[] {
+  return [s.name, s.id, ...(s.aliases ?? [])].map(normalizeLocationName).filter(Boolean);
+}
+
+/** A settlement is visited only when a matching place record is actually visited. Known-of is not enough. */
+export function settlementIsVisited(
+  settlement: { id: string; name: string; aliases?: string[] },
+  places: readonly PlaceRecord[]
+): boolean {
+  const keys = new Set(settlementNameKeys(settlement));
+  return places.some((p) => isPlaceVisited(p) && placeNameKeys(p).some((k) => keys.has(k)));
+}
+
+/**
+ * Where the world-map pin should sit: the current settlement or its parent hub,
+ * never a room label or a known-of-only name that was never visited.
+ */
+export function mapPinLocationName(state: Pick<GameState, 'currentLocation' | 'places' | 'worldAtlas' | 'activeDungeon' | 'journey'>): string {
+  const raw = (state.currentLocation ?? '').trim();
+  if (state.journey && (state.journey.legsTotal ?? 0) > 0) return raw;
+  const roomHead = dungeonRoomPlace(state, raw);
+  const lookup = roomHead || raw;
+  const place = resolvePlace(state.places, lookup);
+  if (place?.parentHub?.trim()) return place.parentHub.trim();
+  if (place && findSettlement(state.worldAtlas, place.name)) return place.name;
+  if (findSettlement(state.worldAtlas, lookup)) return lookup;
+  if (place?.name) return place.name;
+  return lookup;
+}
+
+/** Display-only: keep the player's current region and pin settlement on the map without writing the save. */
+export function displayAtlasForMap(state: GameState): WorldAtlasState | null | undefined {
+  const atlas = state.worldAtlas;
+  if (!atlas?.regions?.length) return atlas;
+  const pin = mapPinLocationName(state);
+  const settlement = findSettlement(atlas, pin);
+  const reveal = new Set<string>();
+  if (atlas.currentRegionId) reveal.add(atlas.currentRegionId);
+  if (settlement?.regionId) reveal.add(settlement.regionId);
+  const loc = normalizeLocationName(state.currentLocation ?? '');
+  const namedRegion = atlas.regions.find((r) => r.id === loc || normalizeLocationName(r.name) === loc);
+  if (namedRegion) reveal.add(namedRegion.id);
+  if (![...reveal].some((id) => atlas.regions.some((r) => r.id === id && !r.revealed))) return atlas;
+  return {
+    ...atlas,
+    regions: atlas.regions.map((r) => (reveal.has(r.id) ? { ...r, revealed: true } : r)),
+  };
+}
+
+function visitedRoutesFor(settlements: MapSettlementNode[], atlas: WorldAtlasState): MapVisitedRoute[] {
+  const visited = settlements.filter((s) => s.fog === 'visited');
+  const connected = new Map<string, Set<string>>();
+  for (const r of atlas.regions) {
+    connected.set(r.id, new Set([r.id, ...r.connections]));
+  }
+  const routes: MapVisitedRoute[] = [];
+  for (let i = 0; i < visited.length; i++) {
+    for (let j = i + 1; j < visited.length; j++) {
+      const a = visited[i]!;
+      const b = visited[j]!;
+      const linked = a.regionId === b.regionId || connected.get(a.regionId)?.has(b.regionId);
+      if (!linked) continue;
+      const [from, to] = [a.id, b.id].sort();
+      routes.push({ from: from!, to: to! });
+    }
+  }
+  return routes;
+}
 
 export function worldMapLayout(
   atlas: WorldAtlasState | null | undefined,
@@ -99,7 +175,6 @@ export function worldMapLayout(
       roads.push({ from: r.id, to: n, known: revealed.has(r.id) && revealed.has(n) });
     }
   }
-  const visited = visitedKeys(places);
   const settlements: MapSettlementNode[] = [];
   const perRegion = new Map<string, number>();
   const all = [...(atlas.settlements ?? [])].sort((a, b) => a.id.localeCompare(b.id));
@@ -113,7 +188,6 @@ export function worldMapLayout(
     if (!c) continue;
     const n = perRegion.get(s.regionId) ?? 1;
     const a = (2 * Math.PI * i) / n + (hashSeed(s.regionId) % 360) * (Math.PI / 180);
-    const names = [s.name, ...(s.aliases ?? [])].map(normalizeLocationName);
     settlements.push({
       id: s.id,
       name: s.name,
@@ -122,14 +196,12 @@ export function worldMapLayout(
       biome: s.biome,
       x: Math.round(c.x + Math.cos(a) * SETTLE_R * (n > 1 ? 1 : 0)),
       y: Math.round(c.y + Math.sin(a) * SETTLE_R * (n > 1 ? 1 : 0)),
-      fog: names.some((k) => visited.has(k)) ? 'visited' : 'seen',
+      fog: settlementIsVisited(s, places) ? 'visited' : 'seen',
     });
   }
   const at = (name: string) => {
-    const k = normalizeLocationName(name ?? '');
-    if (!k) return null;
-    const s = (atlas.settlements ?? []).find((x) => [x.name, ...(x.aliases ?? [])].some((n) => normalizeLocationName(n) === k));
-    return s ? settlements.find((x) => x.id === s.id) ?? null : null;
+    const found = findSettlement(atlas, name ?? '');
+    return found ? settlements.find((x) => x.id === found.id) ?? null : null;
   };
   let marker: WorldMapLayout['marker'] = null;
   if (journey && journey.legsTotal > 0) {
@@ -142,13 +214,42 @@ export function worldMapLayout(
   }
   if (!marker) {
     const here = at(currentLocation);
-    const c = here ?? regions.find((r) => r.current);
+    const c = here ?? regions.find((r) => r.current && r.revealed) ?? regions.find((r) => r.current);
     if (c) marker = { x: c.x, y: c.y };
   }
-  return { ...WORLD_MAP_SIZE, regions, settlements, roads, marker };
+  const currentLabel = (currentLocation ?? '').trim()
+    || settlements.find((s) => marker && s.x === marker.x && s.y === marker.y)?.name
+    || regions.find((r) => r.current)?.name
+    || '';
+  return {
+    ...WORLD_MAP_SIZE,
+    regions,
+    settlements,
+    roads,
+    routes: visitedRoutesFor(settlements, atlas),
+    marker,
+    currentLabel,
+  };
+}
+
+/**
+ * Honest world-map view from live game state.
+ * Never marks a known-of or undiscovered settlement as visited, and never drops the current pin.
+ */
+export function worldMapViewFor(state: GameState): WorldMapLayout | null {
+  const atlas = displayAtlasForMap(state);
+  const pin = mapPinLocationName(state);
+  const journey = state.journey
+    ? {
+        ...state.journey,
+        from: findSettlement(atlas, state.journey.from)?.name ?? state.journey.from,
+        to: findSettlement(atlas, state.journey.to)?.name ?? state.journey.to,
+      }
+    : state.journey;
+  return worldMapLayout(atlas, state.places ?? [], pin, journey);
 }
 
 /** The layout for a game state (atlas, place records, where the player is, the journey). */
 export function worldMapLayoutFor(state: GameState): WorldMapLayout | null {
-  return worldMapLayout(state.worldAtlas, state.places ?? [], state.currentLocation ?? '', state.journey);
+  return worldMapViewFor(state);
 }
