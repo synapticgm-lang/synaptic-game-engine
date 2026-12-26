@@ -1,0 +1,337 @@
+{
+ "manor": [
+  [
+   {
+    "id": "foyer",
+    "label": "Foyer",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "grand_hall"
+    ]
+   },
+   {
+    "id": "grand_hall",
+    "label": "Grand Hall",
+    "x": 0.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 20.0,
+    "links": [
+     "foyer",
+     "dining_room",
+     "drawing_room",
+     "stairs_up"
+    ]
+   },
+   {
+    "id": "dining_room",
+    "label": "Dining Room",
+    "x": -15.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "grand_hall"
+    ]
+   },
+   {
+    "id": "drawing_room",
+    "label": "Drawing Room",
+    "x": 10.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "grand_hall"
+    ]
+   },
+   {
+    "id": "stairs_up",
+    "label": "Stairs Up",
+    "x": 0.0,
+    "y": 30.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 5.0,
+    "links": [
+     "grand_hall",
+     "upper_gallery"
+    ],
+    "edgeKinds": {
+     "upper_gallery": "stairs"
+    }
+   },
+   {
+    "id": "upper_gallery",
+    "label": "Upper Gallery",
+    "x": 0.0,
+    "y": 10.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 20.0,
+    "links": [
+     "stairs_up",
+     "master_suite",
+     "guest_wing"
+    ],
+    "edgeKinds": {
+     "stairs_up": "stairs"
+    }
+   },
+   {
+    "id": "master_suite",
+    "label": "Master Suite",
+    "x": 10.0,
+    "y": 10.0,
+    "z": 1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "upper_gallery"
+    ]
+   },
+   {
+    "id": "guest_wing",
+    "label": "Guest Wing",
+    "x": -15.0,
+    "y": 10.0,
+    "z": 1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "upper_gallery"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "vestibule",
+    "label": "Vestibule",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "main_hall"
+    ]
+   },
+   {
+    "id": "main_hall",
+    "label": "Main Hall",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "vestibule",
+     "library",
+     "cellar_stairs"
+    ]
+   },
+   {
+    "id": "library",
+    "label": "Library",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 15.0,
+    "links": [
+     "main_hall",
+     "secret_study"
+    ],
+    "edgeKinds": {
+     "secret_study": "secret"
+    }
+   },
+   {
+    "id": "secret_study",
+    "label": "Secret Study",
+    "x": 30.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "isSecret": true,
+    "links": [
+     "library"
+    ],
+    "edgeKinds": {
+     "library": "secret"
+    }
+   },
+   {
+    "id": "cellar_stairs",
+    "label": "Cellar Stairs",
+    "x": 5.0,
+    "y": -5.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "main_hall",
+     "wine_cellar"
+    ],
+    "edgeKinds": {
+     "wine_cellar": "stairs"
+    }
+   },
+   {
+    "id": "wine_cellar",
+    "label": "Wine Cellar",
+    "x": 5.0,
+    "y": -15.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "cellar_stairs",
+     "tasting_room"
+    ],
+    "edgeKinds": {
+     "cellar_stairs": "stairs"
+    }
+   },
+   {
+    "id": "tasting_room",
+    "label": "Tasting Room",
+    "x": 20.0,
+    "y": -15.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "wine_cellar"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "manor_entrance",
+    "label": "Manor Entrance",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "reception_room"
+    ]
+   },
+   {
+    "id": "reception_room",
+    "label": "Reception Room",
+    "x": 0.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "manor_entrance",
+     "kitchen"
+    ]
+   },
+   {
+    "id": "kitchen",
+    "label": "Kitchen",
+    "x": 10.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "reception_room",
+     "servant_hall"
+    ]
+   },
+   {
+    "id": "servant_hall",
+    "label": "Servant Hall",
+    "x": 20.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "kitchen",
+     "servant_stairs"
+    ]
+   },
+   {
+    "id": "servant_stairs",
+    "label": "Servant Stairs",
+    "x": 25.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "servant_hall",
+     "servant_quarters"
+    ],
+    "edgeKinds": {
+     "servant_quarters": "stairs"
+    }
+   },
+   {
+    "id": "servant_quarters",
+    "label": "Servant Quarters",
+    "x": 20.0,
+    "y": 5.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 15.0,
+    "links": [
+     "servant_stairs",
+     "attic_stairs"
+    ],
+    "edgeKinds": {
+     "servant_stairs": "stairs"
+    }
+   },
+   {
+    "id": "attic_stairs",
+    "label": "Attic Stairs",
+    "x": 25.0,
+    "y": 20.0,
+    "z": 1,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "servant_quarters",
+     "attic_storage"
+    ],
+    "edgeKinds": {
+     "attic_storage": "stairs"
+    }
+   },
+   {
+    "id": "attic_storage",
+    "label": "Attic Storage",
+    "x": 20.0,
+    "y": 20.0,
+    "z": 2,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "attic_stairs"
+    ],
+    "edgeKinds": {
+     "attic_stairs": "stairs"
+    }
+   }
+  ]
+ ]
+}

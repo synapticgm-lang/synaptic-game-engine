@@ -1,0 +1,297 @@
+{
+ "longhouse": [
+  [
+   {
+    "id": "main_entrance",
+    "label": "Main Entrance",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "central_hearth"
+    ]
+   },
+   {
+    "id": "central_hearth",
+    "label": "Central Hearth",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 30.0,
+    "h": 15.0,
+    "links": [
+     "main_entrance",
+     "elder_seat",
+     "sleeping_left",
+     "sleeping_right",
+     "storage_room"
+    ]
+   },
+   {
+    "id": "elder_seat",
+    "label": "Elder Seat",
+    "x": 35.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 15.0,
+    "links": [
+     "central_hearth"
+    ]
+   },
+   {
+    "id": "sleeping_left",
+    "label": "Sleeping Left",
+    "x": 5.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "central_hearth"
+    ]
+   },
+   {
+    "id": "sleeping_right",
+    "label": "Sleeping Right",
+    "x": 5.0,
+    "y": -10.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "central_hearth"
+    ]
+   },
+   {
+    "id": "storage_room",
+    "label": "Storage Room",
+    "x": 20.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "central_hearth",
+     "livestock_area"
+    ]
+   },
+   {
+    "id": "livestock_area",
+    "label": "Livestock Area",
+    "x": 35.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "storage_room"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "reinforced_door",
+    "label": "Reinforced Door",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "mead_hall"
+    ]
+   },
+   {
+    "id": "mead_hall",
+    "label": "Mead Hall",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 25.0,
+    "h": 20.0,
+    "links": [
+     "reinforced_door",
+     "warrior_bunks",
+     "armory",
+     "chieftain_room"
+    ]
+   },
+   {
+    "id": "warrior_bunks",
+    "label": "Warrior Bunks",
+    "x": 5.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "mead_hall"
+    ]
+   },
+   {
+    "id": "armory",
+    "label": "Armory",
+    "x": 20.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "mead_hall",
+     "secret_tunnel_entrance"
+    ],
+    "edgeKinds": {
+     "secret_tunnel_entrance": "secret"
+    }
+   },
+   {
+    "id": "chieftain_room",
+    "label": "Chieftain Room",
+    "x": 30.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 20.0,
+    "links": [
+     "mead_hall"
+    ]
+   },
+   {
+    "id": "secret_tunnel_entrance",
+    "label": "Secret Tunnel Entrance",
+    "x": 30.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "armory",
+     "escape_tunnel"
+    ],
+    "edgeKinds": {
+     "armory": "secret",
+     "escape_tunnel": "stairs"
+    }
+   },
+   {
+    "id": "escape_tunnel",
+    "label": "Escape Tunnel",
+    "x": 30.0,
+    "y": 25.0,
+    "z": -1,
+    "w": 5.0,
+    "h": 20.0,
+    "links": [
+     "secret_tunnel_entrance"
+    ],
+    "edgeKinds": {
+     "secret_tunnel_entrance": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "totem_gate",
+    "label": "Totem Gate",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "gathering_hall"
+    ]
+   },
+   {
+    "id": "gathering_hall",
+    "label": "Gathering Hall",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 15.0,
+    "links": [
+     "totem_gate",
+     "ritual_circle",
+     "herb_storage"
+    ]
+   },
+   {
+    "id": "ritual_circle",
+    "label": "Ritual Circle",
+    "x": 25.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "gathering_hall",
+     "shaman_quarters"
+    ]
+   },
+   {
+    "id": "herb_storage",
+    "label": "Herb Storage",
+    "x": 5.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "gathering_hall"
+    ]
+   },
+   {
+    "id": "shaman_quarters",
+    "label": "Shaman Quarters",
+    "x": 25.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "ritual_circle",
+     "ladder_to_roof"
+    ]
+   },
+   {
+    "id": "ladder_to_roof",
+    "label": "Ladder to Roof",
+    "x": 40.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "shaman_quarters",
+     "roof_lookout"
+    ],
+    "edgeKinds": {
+     "roof_lookout": "stairs"
+    }
+   },
+   {
+    "id": "roof_lookout",
+    "label": "Roof Lookout",
+    "x": 30.0,
+    "y": 15.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "ladder_to_roof"
+    ],
+    "edgeKinds": {
+     "ladder_to_roof": "stairs"
+    }
+   }
+  ]
+ ]
+}

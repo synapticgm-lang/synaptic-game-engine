@@ -1,0 +1,279 @@
+{
+ "tower-keep": [
+  [
+   {
+    "id": "entry_hall",
+    "label": "Entry Hall",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "stair_bottom"
+    ]
+   },
+   {
+    "id": "stair_bottom",
+    "label": "Stairwell Base",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 4.0,
+    "h": 4.0,
+    "links": [
+     "entry_hall",
+     "stair_mid"
+    ],
+    "edgeKinds": {
+     "stair_mid": "stairs"
+    }
+   },
+   {
+    "id": "stair_mid",
+    "label": "Mid Stairwell",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 4.0,
+    "h": 4.0,
+    "links": [
+     "stair_bottom",
+     "armory",
+     "stair_top"
+    ],
+    "edgeKinds": {
+     "stair_bottom": "stairs",
+     "stair_top": "stairs"
+    }
+   },
+   {
+    "id": "armory",
+    "label": "Armory",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "stair_mid"
+    ]
+   },
+   {
+    "id": "stair_top",
+    "label": "Top Stairwell",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 2,
+    "w": 4.0,
+    "h": 4.0,
+    "links": [
+     "stair_mid",
+     "lords_chamber"
+    ],
+    "edgeKinds": {
+     "stair_mid": "stairs"
+    }
+   },
+   {
+    "id": "lords_chamber",
+    "label": "Lord's Chamber",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 2,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "stair_top"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "courtyard",
+    "label": "Courtyard",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "great_hall"
+    ]
+   },
+   {
+    "id": "great_hall",
+    "label": "Great Hall",
+    "x": 0.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "courtyard",
+     "kitchen",
+     "cellar_stairs"
+    ]
+   },
+   {
+    "id": "kitchen",
+    "label": "Kitchen",
+    "x": 10.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "great_hall"
+    ]
+   },
+   {
+    "id": "cellar_stairs",
+    "label": "Cellar Stairs",
+    "x": -5.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "great_hall",
+     "dungeon"
+    ],
+    "edgeKinds": {
+     "dungeon": "stairs"
+    }
+   },
+   {
+    "id": "dungeon",
+    "label": "Dungeon",
+    "x": -5.0,
+    "y": 10.0,
+    "z": -1,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "cellar_stairs",
+     "secret_vault"
+    ],
+    "edgeKinds": {
+     "cellar_stairs": "stairs",
+     "secret_vault": "secret"
+    }
+   },
+   {
+    "id": "secret_vault",
+    "label": "Secret Vault",
+    "x": 0.0,
+    "y": 10.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "isSecret": true,
+    "links": [
+     "dungeon"
+    ],
+    "edgeKinds": {
+     "dungeon": "secret"
+    }
+   }
+  ],
+  [
+   {
+    "id": "broken_gate",
+    "label": "Broken Gate",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "rubble_hall"
+    ]
+   },
+   {
+    "id": "rubble_hall",
+    "label": "Rubble Hall",
+    "x": 0.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "broken_gate",
+     "cracked_stairs"
+    ],
+    "edgeKinds": {
+     "cracked_stairs": "damaged"
+    }
+   },
+   {
+    "id": "cracked_stairs",
+    "label": "Cracked Stairs",
+    "x": 10.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "rubble_hall",
+     "upper_ruin"
+    ],
+    "edgeKinds": {
+     "rubble_hall": "damaged",
+     "upper_ruin": "stairs"
+    }
+   },
+   {
+    "id": "upper_ruin",
+    "label": "Upper Ruin",
+    "x": 10.0,
+    "y": 10.0,
+    "z": 1,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "cracked_stairs",
+     "exposed_study"
+    ],
+    "edgeKinds": {
+     "cracked_stairs": "stairs"
+    }
+   },
+   {
+    "id": "exposed_study",
+    "label": "Exposed Study",
+    "x": 0.0,
+    "y": 10.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "upper_ruin",
+     "hidden_cache"
+    ],
+    "edgeKinds": {
+     "hidden_cache": "secret"
+    }
+   },
+   {
+    "id": "hidden_cache",
+    "label": "Hidden Cache",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 5.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "exposed_study"
+    ],
+    "edgeKinds": {
+     "exposed_study": "secret"
+    }
+   }
+  ]
+ ]
+}

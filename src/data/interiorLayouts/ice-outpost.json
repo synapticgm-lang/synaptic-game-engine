@@ -1,0 +1,386 @@
+{
+ "ice-outpost": [
+  [
+   {
+    "id": "entry",
+    "label": "Airlock",
+    "x": 1.0,
+    "y": 2.0,
+    "z": 0,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "mess"
+    ],
+    "entry": true
+   },
+   {
+    "id": "mess",
+    "label": "Mess Hall",
+    "x": 1.0,
+    "y": 1.0,
+    "z": 0,
+    "w": 1.5,
+    "h": 1.0,
+    "links": [
+     "entry",
+     "bunks",
+     "lab",
+     "stairs"
+    ]
+   },
+   {
+    "id": "bunks",
+    "label": "Bunks",
+    "x": 0.0,
+    "y": 1.0,
+    "z": 0,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "mess"
+    ]
+   },
+   {
+    "id": "lab",
+    "label": "Research Lab",
+    "x": 2.5,
+    "y": 1.0,
+    "z": 0,
+    "w": 1.5,
+    "h": 1.0,
+    "links": [
+     "mess",
+     "radio"
+    ]
+   },
+   {
+    "id": "radio",
+    "label": "Radio Room",
+    "x": 2.5,
+    "y": 2.0,
+    "z": 0,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "lab",
+     "outside_vent"
+    ],
+    "edgeKinds": {
+     "outside_vent": "damaged"
+    }
+   },
+   {
+    "id": "outside_vent",
+    "label": "Broken Vent",
+    "x": 3.5,
+    "y": 2.0,
+    "z": 0,
+    "w": 0.5,
+    "h": 0.5,
+    "links": [
+     "radio"
+    ],
+    "edgeKinds": {
+     "radio": "damaged"
+    }
+   },
+   {
+    "id": "stairs",
+    "label": "Stairwell",
+    "x": 1.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "mess",
+     "storage"
+    ],
+    "edgeKinds": {
+     "storage": "stairs"
+    }
+   },
+   {
+    "id": "storage",
+    "label": "Cold Storage",
+    "x": 1.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 1.5,
+    "h": 1.0,
+    "links": [
+     "stairs",
+     "generator"
+    ],
+    "edgeKinds": {
+     "stairs": "stairs"
+    }
+   },
+   {
+    "id": "generator",
+    "label": "Generator",
+    "x": 2.5,
+    "y": 0.0,
+    "z": -1,
+    "w": 1.5,
+    "h": 1.0,
+    "links": [
+     "storage",
+     "cache"
+    ],
+    "edgeKinds": {
+     "cache": "secret"
+    }
+   },
+   {
+    "id": "cache",
+    "label": "Hidden Cache",
+    "x": 2.5,
+    "y": -1.0,
+    "z": -1,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "generator"
+    ],
+    "edgeKinds": {
+     "generator": "secret"
+    },
+    "isSecret": true
+   }
+  ],
+  [
+   {
+    "id": "entry",
+    "label": "Mudroom",
+    "x": 2.0,
+    "y": 3.0,
+    "z": 0,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "common"
+    ],
+    "entry": true
+   },
+   {
+    "id": "common",
+    "label": "Common Area",
+    "x": 2.0,
+    "y": 1.5,
+    "z": 0,
+    "w": 2.0,
+    "h": 1.5,
+    "links": [
+     "entry",
+     "dorm",
+     "clinic",
+     "ladder"
+    ]
+   },
+   {
+    "id": "dorm",
+    "label": "Dormitory",
+    "x": 0.5,
+    "y": 1.5,
+    "z": 0,
+    "w": 1.5,
+    "h": 1.5,
+    "links": [
+     "common"
+    ]
+   },
+   {
+    "id": "clinic",
+    "label": "Clinic",
+    "x": 4.0,
+    "y": 1.5,
+    "z": 0,
+    "w": 1.0,
+    "h": 1.5,
+    "links": [
+     "common"
+    ]
+   },
+   {
+    "id": "ladder",
+    "label": "Ladder Shaft",
+    "x": 2.5,
+    "y": 0.5,
+    "z": 0,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "common",
+     "fuel"
+    ],
+    "edgeKinds": {
+     "fuel": "stairs"
+    }
+   },
+   {
+    "id": "fuel",
+    "label": "Fuel Reserve",
+    "x": 2.5,
+    "y": 0.5,
+    "z": -1,
+    "w": 1.5,
+    "h": 1.0,
+    "links": [
+     "ladder",
+     "tools"
+    ],
+    "edgeKinds": {
+     "ladder": "stairs"
+    }
+   },
+   {
+    "id": "tools",
+    "label": "Tool Lockup",
+    "x": 1.0,
+    "y": 0.5,
+    "z": -1,
+    "w": 1.5,
+    "h": 1.0,
+    "links": [
+     "fuel",
+     "ore"
+    ],
+    "edgeKinds": {
+     "ore": "damaged"
+    }
+   },
+   {
+    "id": "ore",
+    "label": "Collapsed Ore Bin",
+    "x": 1.0,
+    "y": -0.5,
+    "z": -1,
+    "w": 1.5,
+    "h": 1.0,
+    "links": [
+     "tools"
+    ],
+    "edgeKinds": {
+     "tools": "damaged"
+    }
+   }
+  ],
+  [
+   {
+    "id": "entry",
+    "label": "Vestibule",
+    "x": 1.5,
+    "y": 2.5,
+    "z": 0,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "hall"
+    ],
+    "entry": true
+   },
+   {
+    "id": "hall",
+    "label": "Great Hall",
+    "x": 1.5,
+    "y": 1.0,
+    "z": 0,
+    "w": 2.0,
+    "h": 1.5,
+    "links": [
+     "entry",
+     "kitchen",
+     "quarters",
+     "stairs"
+    ]
+   },
+   {
+    "id": "kitchen",
+    "label": "Kitchen",
+    "x": 0.5,
+    "y": 1.0,
+    "z": 0,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "hall",
+     "pantry"
+    ]
+   },
+   {
+    "id": "pantry",
+    "label": "Pantry",
+    "x": 0.5,
+    "y": 2.0,
+    "z": 0,
+    "w": 1.0,
+    "h": 0.5,
+    "links": [
+     "kitchen"
+    ]
+   },
+   {
+    "id": "quarters",
+    "label": "Staff Quarters",
+    "x": 3.5,
+    "y": 1.0,
+    "z": 0,
+    "w": 1.0,
+    "h": 1.5,
+    "links": [
+     "hall"
+    ]
+   },
+   {
+    "id": "stairs",
+    "label": "Main Stairs",
+    "x": 2.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "hall",
+     "cellar",
+     "attic"
+    ],
+    "edgeKinds": {
+     "cellar": "stairs",
+     "attic": "stairs"
+    }
+   },
+   {
+    "id": "cellar",
+    "label": "Root Cellar",
+    "x": 2.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 1.5,
+    "h": 1.5,
+    "links": [
+     "stairs"
+    ],
+    "edgeKinds": {
+     "stairs": "stairs"
+    }
+   },
+   {
+    "id": "attic",
+    "label": "Lookout Tower",
+    "x": 2.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "stairs"
+    ],
+    "edgeKinds": {
+     "stairs": "stairs"
+    }
+   }
+  ]
+ ]
+}

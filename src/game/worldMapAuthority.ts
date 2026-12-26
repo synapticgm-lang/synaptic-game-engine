@@ -126,11 +126,23 @@ const SETTLEMENT_PLACE_KINDS: Partial<Record<WorldOutlineSettlement['kind'], Pla
   ruin: 'dungeon',
 };
 
+function inferShoreLandmarkKind(s: { kind?: string; biome?: string; blurb?: string; placeKind?: PlaceKind }): PlaceKind | undefined {
+  if (s.placeKind) return s.placeKind;
+  const blob = `${s.biome ?? ''} ${s.blurb ?? ''}`.toLowerCase();
+  if (/\b(dungeon|ruin|crypt|mine|wreck)\b/.test(blob)) return 'dungeon';
+  if (/\b(inn|lodge|tavern)\b/.test(blob)) return 'inn';
+  if (/\b(camp|campfire)\b/.test(blob)) return 'camp';
+  if (/\b(road|ferry|bridge|trail|pass)\b/.test(blob)) return 'road';
+  if (s.kind === 'shore' || s.kind === 'landmark') return 'town';
+  return undefined;
+}
+
 const AUTHORED_SHORE_LANDMARK_KINDS = new Map<string, PlaceKind>(
   WORLD_OUTLINES.flatMap((o) =>
     o.settlements
-      .filter((s) => (s.kind === 'shore' || s.kind === 'landmark') && s.placeKind)
-      .map((s) => [s.id, s.placeKind as PlaceKind] as [string, PlaceKind])
+      .filter((s) => s.kind === 'shore' || s.kind === 'landmark')
+      .map((s) => [s.id, inferShoreLandmarkKind(s) as PlaceKind] as [string, PlaceKind])
+      .filter((row) => !!row[1])
   )
 );
 
@@ -139,7 +151,7 @@ export function placeKindForSettlement(
   settlement?: { id?: string; placeKind?: PlaceKind } | null
 ): PlaceKind | undefined {
   if (kind === 'shore' || kind === 'landmark') {
-    return settlement?.placeKind ?? (settlement?.id ? AUTHORED_SHORE_LANDMARK_KINDS.get(settlement.id) : undefined);
+    return settlement?.placeKind ?? (settlement?.id ? AUTHORED_SHORE_LANDMARK_KINDS.get(settlement.id) : undefined) ?? inferShoreLandmarkKind(settlement ?? {});
   }
   return kind ? SETTLEMENT_PLACE_KINDS[kind as WorldOutlineSettlement['kind']] : undefined;
 }

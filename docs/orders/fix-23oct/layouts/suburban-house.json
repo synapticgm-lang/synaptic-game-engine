@@ -1,0 +1,384 @@
+{
+ "suburban-house": [
+  [
+   {
+    "id": "front_porch",
+    "label": "Front Porch",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "entry_hall"
+    ]
+   },
+   {
+    "id": "entry_hall",
+    "label": "Entry Hall",
+    "x": 0.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "front_porch",
+     "living_room",
+     "kitchen",
+     "staircase_bottom"
+    ]
+   },
+   {
+    "id": "living_room",
+    "label": "Living Room",
+    "x": -15.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "entry_hall",
+     "dining_room"
+    ]
+   },
+   {
+    "id": "dining_room",
+    "label": "Dining Room",
+    "x": -15.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "living_room",
+     "kitchen"
+    ]
+   },
+   {
+    "id": "kitchen",
+    "label": "Kitchen",
+    "x": 0.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "entry_hall",
+     "dining_room"
+    ]
+   },
+   {
+    "id": "staircase_bottom",
+    "label": "Staircase",
+    "x": 10.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "entry_hall",
+     "upper_landing"
+    ],
+    "edgeKinds": {
+     "upper_landing": "stairs"
+    }
+   },
+   {
+    "id": "upper_landing",
+    "label": "Upper Landing",
+    "x": 10.0,
+    "y": 5.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 5.0,
+    "links": [
+     "staircase_bottom",
+     "master_bed",
+     "kids_bed",
+     "family_bath"
+    ],
+    "edgeKinds": {
+     "staircase_bottom": "stairs"
+    }
+   },
+   {
+    "id": "master_bed",
+    "label": "Master Bed",
+    "x": 0.0,
+    "y": 10.0,
+    "z": 1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "upper_landing"
+    ]
+   },
+   {
+    "id": "kids_bed",
+    "label": "Kids Bed",
+    "x": -15.0,
+    "y": 5.0,
+    "z": 1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "upper_landing"
+    ]
+   },
+   {
+    "id": "family_bath",
+    "label": "Family Bath",
+    "x": 15.0,
+    "y": 10.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "upper_landing"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "driveway_path",
+    "label": "Driveway Path",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "living_room"
+    ]
+   },
+   {
+    "id": "living_room",
+    "label": "Living Room",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "driveway_path",
+     "kitchen",
+     "ranch_hallway"
+    ]
+   },
+   {
+    "id": "kitchen",
+    "label": "Kitchen",
+    "x": 5.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "living_room",
+     "garage"
+    ]
+   },
+   {
+    "id": "garage",
+    "label": "Garage",
+    "x": -10.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "kitchen"
+    ]
+   },
+   {
+    "id": "ranch_hallway",
+    "label": "Hallway",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 5.0,
+    "links": [
+     "living_room",
+     "bedroom_1",
+     "bedroom_2",
+     "basement_door"
+    ]
+   },
+   {
+    "id": "bedroom_1",
+    "label": "Bedroom 1",
+    "x": 20.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "ranch_hallway"
+    ]
+   },
+   {
+    "id": "bedroom_2",
+    "label": "Bedroom 2",
+    "x": 30.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "ranch_hallway"
+    ]
+   },
+   {
+    "id": "basement_door",
+    "label": "Basement Door",
+    "x": 35.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "ranch_hallway",
+     "basement"
+    ],
+    "edgeKinds": {
+     "basement": "stairs"
+    }
+   },
+   {
+    "id": "basement",
+    "label": "Basement",
+    "x": 5.0,
+    "y": -15.0,
+    "z": -1,
+    "w": 30.0,
+    "h": 15.0,
+    "links": [
+     "basement_door"
+    ],
+    "edgeKinds": {
+     "basement_door": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "split_foyer",
+    "label": "Split Foyer",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "stairs_up",
+     "stairs_down"
+    ]
+   },
+   {
+    "id": "stairs_up",
+    "label": "Stairs Up",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "split_foyer",
+     "upper_living"
+    ],
+    "edgeKinds": {
+     "upper_living": "stairs"
+    }
+   },
+   {
+    "id": "upper_living",
+    "label": "Upper Living",
+    "x": 15.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "stairs_up",
+     "upper_kitchen",
+     "upper_bed"
+    ],
+    "edgeKinds": {
+     "stairs_up": "stairs"
+    }
+   },
+   {
+    "id": "upper_kitchen",
+    "label": "Upper Kitchen",
+    "x": 30.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 15.0,
+    "links": [
+     "upper_living"
+    ]
+   },
+   {
+    "id": "upper_bed",
+    "label": "Upper Bed",
+    "x": 15.0,
+    "y": 15.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "upper_living"
+    ]
+   },
+   {
+    "id": "stairs_down",
+    "label": "Stairs Down",
+    "x": 0.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "split_foyer",
+     "lower_den"
+    ],
+    "edgeKinds": {
+     "lower_den": "stairs"
+    }
+   },
+   {
+    "id": "lower_den",
+    "label": "Lower Den",
+    "x": 15.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "stairs_down",
+     "laundry_room"
+    ],
+    "edgeKinds": {
+     "stairs_down": "stairs"
+    }
+   },
+   {
+    "id": "laundry_room",
+    "label": "Laundry Room",
+    "x": 30.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "lower_den"
+    ]
+   }
+  ]
+ ]
+}

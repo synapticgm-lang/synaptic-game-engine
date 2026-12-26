@@ -32,6 +32,7 @@ import '@fontsource/bangers/latin-400.css';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LegalPage } from './components/LegalPage';
 import { CreditsPage } from './components/CreditsPage';
+import { MapPreviewPage } from './components/MapPreviewPage';
 import { isCreditsPath, legalPathToId } from './legal/legalDocs';
 import { logger } from './game/logger';
 import { bindForceLatestOnReturn, runForceLatestGate } from './game/forceLatest';
@@ -50,11 +51,14 @@ const runningStamps = { hud: HUD_BUILD_STAMP, build: BUILD_STAMP };
 function mountApp() {
   const legalDocId = legalPathToId(window.location.pathname);
   const showCredits = isCreditsPath(window.location.pathname);
+  const showMapPreview = new URLSearchParams(window.location.search).has('mapPreview');
 
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <ErrorBoundary>
-        {showCredits ? (
+        {showMapPreview ? (
+          <MapPreviewPage />
+        ) : showCredits ? (
           <CreditsPage />
         ) : legalDocId ? (
           <LegalPage docId={legalDocId} />

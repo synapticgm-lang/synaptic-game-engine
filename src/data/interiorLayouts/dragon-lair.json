@@ -1,0 +1,501 @@
+{
+ "dragon-lair": [
+  [
+   {
+    "id": "cave_entrance",
+    "label": "Cave Entrance",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 5,
+    "h": 5,
+    "links": [
+     "tunnel_1"
+    ],
+    "entry": true
+   },
+   {
+    "id": "tunnel_1",
+    "label": "Dark Tunnel",
+    "x": 5,
+    "y": 0,
+    "z": 0,
+    "w": 6,
+    "h": 4,
+    "links": [
+     "cave_entrance",
+     "chamber_1"
+    ]
+   },
+   {
+    "id": "chamber_1",
+    "label": "Small Chamber",
+    "x": 11,
+    "y": 0,
+    "z": 0,
+    "w": 7,
+    "h": 6,
+    "links": [
+     "tunnel_1",
+     "winding_passage",
+     "winding_passage_2"
+    ]
+   },
+   {
+    "id": "winding_passage",
+    "label": "Winding Passage",
+    "x": 18,
+    "y": 1,
+    "z": 0,
+    "w": 4,
+    "h": 8,
+    "links": [
+     "chamber_1",
+     "hoard_antechamber"
+    ]
+   },
+   {
+    "id": "hoard_antechamber",
+    "label": "Hoard Antechamber",
+    "x": 22,
+    "y": 3,
+    "z": 0,
+    "w": 8,
+    "h": 7,
+    "links": [
+     "winding_passage",
+     "main_hoard",
+     "food_storage"
+    ]
+   },
+   {
+    "id": "main_hoard",
+    "label": "Main Hoard",
+    "x": 30,
+    "y": 2,
+    "z": 0,
+    "w": 12,
+    "h": 10,
+    "links": [
+     "hoard_antechamber",
+     "secret_cache"
+    ],
+    "edgeKinds": {
+     "secret_cache": "secret"
+    }
+   },
+   {
+    "id": "secret_cache",
+    "label": "Secret Cache",
+    "x": 35,
+    "y": 12,
+    "z": 0,
+    "w": 5,
+    "h": 4,
+    "links": [
+     "main_hoard"
+    ],
+    "isSecret": true,
+    "edgeKinds": {
+     "main_hoard": "secret"
+    }
+   },
+   {
+    "id": "water_cavern",
+    "label": "Underground Water Cavern",
+    "x": 42,
+    "y": 7,
+    "z": 0,
+    "w": 10,
+    "h": 6,
+    "links": [
+     "winding_passage_2"
+    ]
+   },
+   {
+    "id": "winding_passage_2",
+    "label": "Winding Passage 2",
+    "x": 12,
+    "y": 8,
+    "z": 0,
+    "w": 3,
+    "h": 5,
+    "links": [
+     "chamber_1",
+     "water_cavern"
+    ]
+   },
+   {
+    "id": "food_storage",
+    "label": "Food Storage",
+    "x": 28,
+    "y": -3,
+    "z": 0,
+    "w": 6,
+    "h": 5,
+    "links": [
+     "hoard_antechamber"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "volcanic_rift_entry",
+    "label": "Volcanic Rift Entry",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 6,
+    "h": 6,
+    "links": [
+     "ash_path"
+    ],
+    "entry": true
+   },
+   {
+    "id": "ash_path",
+    "label": "Ash Path",
+    "x": 6,
+    "y": 1,
+    "z": 0,
+    "w": 5,
+    "h": 4,
+    "links": [
+     "volcanic_rift_entry",
+     "lava_chamber_1",
+     "thermal_vent"
+    ]
+   },
+   {
+    "id": "lava_chamber_1",
+    "label": "Lower Lava Chamber",
+    "x": 11,
+    "y": 0,
+    "z": 0,
+    "w": 8,
+    "h": 7,
+    "links": [
+     "ash_path",
+     "stairs_up_1"
+    ]
+   },
+   {
+    "id": "stairs_up_1",
+    "label": "Stone Stairs Up",
+    "x": 15,
+    "y": 7,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "lava_chamber_1",
+     "mid_level_passage"
+    ],
+    "edgeKinds": {
+     "mid_level_passage": "stairs"
+    }
+   },
+   {
+    "id": "mid_level_passage",
+    "label": "Mid-Level Passage",
+    "x": 14,
+    "y": 9,
+    "z": 1,
+    "w": 7,
+    "h": 4,
+    "links": [
+     "stairs_up_1",
+     "dragon_nest"
+    ],
+    "edgeKinds": {
+     "stairs_up_1": "stairs"
+    }
+   },
+   {
+    "id": "dragon_nest",
+    "label": "Dragon Nest Plateau",
+    "x": 21,
+    "y": 8,
+    "z": 1,
+    "w": 10,
+    "h": 8,
+    "links": [
+     "mid_level_passage",
+     "stairs_up_2"
+    ]
+   },
+   {
+    "id": "stairs_up_2",
+    "label": "Spiral Stairs Up",
+    "x": 28,
+    "y": 16,
+    "z": 1,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "dragon_nest",
+     "overlook_ledge"
+    ],
+    "edgeKinds": {
+     "overlook_ledge": "stairs"
+    }
+   },
+   {
+    "id": "overlook_ledge",
+    "label": "Overlook Ledge",
+    "x": 25,
+    "y": 19,
+    "z": 2,
+    "w": 8,
+    "h": 5,
+    "links": [
+     "stairs_up_2",
+     "secondary_hoard"
+    ],
+    "edgeKinds": {
+     "stairs_up_2": "stairs"
+    }
+   },
+   {
+    "id": "secondary_hoard",
+    "label": "Secondary Hoard",
+    "x": 33,
+    "y": 20,
+    "z": 2,
+    "w": 7,
+    "h": 6,
+    "links": [
+     "overlook_ledge"
+    ]
+   },
+   {
+    "id": "thermal_vent",
+    "label": "Thermal Vent Chamber",
+    "x": 19,
+    "y": 6,
+    "z": 0,
+    "w": 7,
+    "h": 5,
+    "links": [
+     "ash_path",
+     "damaged_corridor"
+    ],
+    "edgeKinds": {
+     "damaged_corridor": "damaged"
+    }
+   },
+   {
+    "id": "damaged_corridor",
+    "label": "Damaged Corridor",
+    "x": 1,
+    "y": 7,
+    "z": 0,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "thermal_vent"
+    ],
+    "edgeKinds": {
+     "thermal_vent": "damaged"
+    }
+   }
+  ],
+  [
+   {
+    "id": "crumbling_archway",
+    "label": "Crumbling Archway",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 7,
+    "h": 6,
+    "links": [
+     "ruined_hall",
+     "guardian_sanctum"
+    ],
+    "entry": true,
+    "edgeKinds": {
+     "guardian_sanctum": "door"
+    }
+   },
+   {
+    "id": "ruined_hall",
+    "label": "Grand Ruined Hall",
+    "x": 7,
+    "y": 0,
+    "z": 0,
+    "w": 10,
+    "h": 8,
+    "links": [
+     "crumbling_archway",
+     "collapsed_passage",
+     "warden_quarters"
+    ]
+   },
+   {
+    "id": "collapsed_passage",
+    "label": "Collapsed Passage",
+    "x": 17,
+    "y": 1,
+    "z": 0,
+    "w": 6,
+    "h": 5,
+    "links": [
+     "ruined_hall",
+     "old_library"
+    ],
+    "edgeKinds": {
+     "old_library": "damaged"
+    }
+   },
+   {
+    "id": "old_library",
+    "label": "Dusty Old Library",
+    "x": 23,
+    "y": 0,
+    "z": 0,
+    "w": 8,
+    "h": 7,
+    "links": [
+     "collapsed_passage"
+    ],
+    "edgeKinds": {
+     "collapsed_passage": "damaged"
+    }
+   },
+   {
+    "id": "warden_quarters",
+    "label": "Warden's Quarters",
+    "x": 8,
+    "y": 8,
+    "z": 0,
+    "w": 7,
+    "h": 6,
+    "links": [
+     "ruined_hall",
+     "locked_armory",
+     "hidden_passage"
+    ],
+    "edgeKinds": {
+     "locked_armory": "door",
+     "hidden_passage": "secret"
+    }
+   },
+   {
+    "id": "locked_armory",
+    "label": "Locked Armory",
+    "x": 15,
+    "y": 8,
+    "z": 0,
+    "w": 6,
+    "h": 5,
+    "links": [
+     "warden_quarters",
+     "secret_alcove"
+    ],
+    "edgeKinds": {
+     "warden_quarters": "door",
+     "secret_alcove": "locked"
+    }
+   },
+   {
+    "id": "secret_alcove",
+    "label": "Secret Alcove",
+    "x": 18,
+    "y": 13,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "locked_armory"
+    ],
+    "isSecret": true,
+    "edgeKinds": {
+     "locked_armory": "locked"
+    }
+   },
+   {
+    "id": "altar_chamber",
+    "label": "Ancient Altar Chamber",
+    "x": 25,
+    "y": 8,
+    "z": 0,
+    "w": 10,
+    "h": 9,
+    "links": [
+     "hidden_passage"
+    ],
+    "edgeKinds": {
+     "hidden_passage": "secret"
+    }
+   },
+   {
+    "id": "hidden_passage",
+    "label": "Hidden Passage",
+    "x": 35,
+    "y": 12,
+    "z": 0,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "warden_quarters",
+     "altar_chamber"
+    ],
+    "isSecret": true,
+    "edgeKinds": {
+     "warden_quarters": "secret",
+     "altar_chamber": "secret"
+    }
+   },
+   {
+    "id": "guardian_sanctum",
+    "label": "Guardian Sanctum",
+    "x": 0,
+    "y": 7,
+    "z": 0,
+    "w": 7,
+    "h": 7,
+    "links": [
+     "crumbling_archway",
+     "edge_passage"
+    ],
+    "edgeKinds": {
+     "crumbling_archway": "door",
+     "edge_passage": "door"
+    }
+   },
+   {
+    "id": "edge_passage",
+    "label": "Edge Passage",
+    "x": -5,
+    "y": 9,
+    "z": 0,
+    "w": 5,
+    "h": 5,
+    "links": [
+     "guardian_sanctum",
+     "locked_gate"
+    ],
+    "edgeKinds": {
+     "guardian_sanctum": "door",
+     "locked_gate": "locked"
+    }
+   },
+   {
+    "id": "locked_gate",
+    "label": "Locked Gate",
+    "x": -10,
+    "y": 10,
+    "z": 0,
+    "w": 5,
+    "h": 3,
+    "links": [
+     "edge_passage"
+    ],
+    "edgeKinds": {
+     "edge_passage": "locked"
+    }
+   }
+  ]
+ ]
+}

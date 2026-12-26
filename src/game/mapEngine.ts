@@ -13,6 +13,7 @@ import { isAtmospherePlaceName, isDummyStreetNodeName, isGenericMapPlace, isInte
 import { createHashRng } from './seededRng';
 import { dungeonTitle } from './places';
 import { insideTemplateFor, placeTemplateById, vesselTemplateForName } from './placeTemplates';
+import { familyForPlace, instantiateBlueprint, pickBlueprint } from './interiorLayoutLibrary';
 import { alignFloorStack, attachBeside, floorPlanIssues, packFloorRooms, planRoomOf } from './floorPlan';
 
 export type MobRole = 'trash' | 'elite' | 'miniBoss' | 'boss';
@@ -1258,7 +1259,12 @@ function pickInteriorLayout(seed: string, place: string, rooms: string[] = [], v
   // Aboard a boat / ship: its hull and decks, never a land building.
   const vessel = vesselFor(place, vesselId)?.layout;
   const scale = interiorBuildingScale(place);
-  const inside = vessel ?? (scale === 'inside' ? insideTemplateFor(place)?.layout : undefined);
+  const classic = !vessel && scale === 'inside' ? insideTemplateFor(place)?.layout : undefined;
+  const premadeFamily = !vessel && !classic && !isDamagedPlace(place) ? familyForPlace(place) : undefined;
+  const premade = premadeFamily
+    ? instantiateBlueprint(pickBlueprint({ seed: seed || 'interior', key: place || 'place', familyId: premadeFamily.id }))
+    : undefined;
+  const inside = vessel ?? classic ?? premade;
   const layouts = inside
     ? [inside]
     : scale === 'shed' ? SHED_LAYOUTS : scale === 'grand' ? GRAND_LAYOUTS : RUIN_LAYOUTS;
@@ -1909,7 +1915,7 @@ export function addRoomToInteriorMap(dungeon: ActiveDungeonState, room: string):
       ? {
           ...n,
           connections: [...n.connections, id],
-          edgeKinds: { ...(n.edgeKinds ?? {}), [id]: 'door' },
+          edgeKinds: { ...(n.edgeKinds ?? {}), [id]: 'door' } as MapNode['edgeKinds'],
         }
       : n
   );

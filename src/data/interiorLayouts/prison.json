@@ -1,0 +1,342 @@
+{
+ "prison": [
+  [
+   {
+    "id": "main_gate",
+    "label": "Main Gate",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "courtyard"
+    ]
+   },
+   {
+    "id": "courtyard",
+    "label": "Courtyard",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "main_gate",
+     "processing_block",
+     "guard_tower_base"
+    ]
+   },
+   {
+    "id": "processing_block",
+    "label": "Processing Block",
+    "x": 30.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "courtyard",
+     "guard_station"
+    ]
+   },
+   {
+    "id": "guard_station",
+    "label": "Guard Station",
+    "x": 45.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "processing_block",
+     "cell_block_a",
+     "cell_block_b",
+     "warden_office"
+    ],
+    "edgeKinds": {
+     "cell_block_a": "locked",
+     "cell_block_b": "locked"
+    }
+   },
+   {
+    "id": "cell_block_a",
+    "label": "Cell Block A",
+    "x": 45.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 20.0,
+    "links": [
+     "guard_station"
+    ],
+    "edgeKinds": {
+     "guard_station": "locked"
+    }
+   },
+   {
+    "id": "cell_block_b",
+    "label": "Cell Block B",
+    "x": 45.0,
+    "y": -20.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 20.0,
+    "links": [
+     "guard_station"
+    ],
+    "edgeKinds": {
+     "guard_station": "locked"
+    }
+   },
+   {
+    "id": "warden_office",
+    "label": "Warden Office",
+    "x": 55.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "guard_station"
+    ]
+   },
+   {
+    "id": "guard_tower_base",
+    "label": "Guard Tower Base",
+    "x": 20.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "courtyard",
+     "guard_tower_top"
+    ],
+    "edgeKinds": {
+     "guard_tower_top": "stairs"
+    }
+   },
+   {
+    "id": "guard_tower_top",
+    "label": "Guard Tower Top",
+    "x": 20.0,
+    "y": 20.0,
+    "z": 1,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "guard_tower_base"
+    ],
+    "edgeKinds": {
+     "guard_tower_base": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "stair_descent",
+    "label": "Stair Descent",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "interrogation_room"
+    ],
+    "edgeKinds": {
+     "interrogation_room": "stairs"
+    }
+   },
+   {
+    "id": "interrogation_room",
+    "label": "Interrogation Room",
+    "x": 0.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "stair_descent",
+     "torture_chamber",
+     "lower_cells"
+    ],
+    "edgeKinds": {
+     "stair_descent": "stairs"
+    }
+   },
+   {
+    "id": "torture_chamber",
+    "label": "Torture Chamber",
+    "x": -10.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 15.0,
+    "links": [
+     "interrogation_room"
+    ]
+   },
+   {
+    "id": "lower_cells",
+    "label": "Lower Cells",
+    "x": 10.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 20.0,
+    "h": 10.0,
+    "links": [
+     "interrogation_room",
+     "solitary_confinement",
+     "secret_escape_tunnel"
+    ],
+    "edgeKinds": {
+     "secret_escape_tunnel": "secret"
+    }
+   },
+   {
+    "id": "solitary_confinement",
+    "label": "Solitary Confinement",
+    "x": 30.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "lower_cells"
+    ]
+   },
+   {
+    "id": "secret_escape_tunnel",
+    "label": "Secret Escape Tunnel",
+    "x": 10.0,
+    "y": 10.0,
+    "z": -1,
+    "w": 20.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "lower_cells"
+    ],
+    "edgeKinds": {
+     "lower_cells": "secret"
+    }
+   }
+  ],
+  [
+   {
+    "id": "central_tower_base",
+    "label": "Central Tower Base",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "ring_corridor",
+     "tower_stairs_up"
+    ]
+   },
+   {
+    "id": "tower_stairs_up",
+    "label": "Tower Stairs Up",
+    "x": 10.0,
+    "y": 2.5,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "central_tower_base",
+     "panopticon_watch"
+    ],
+    "edgeKinds": {
+     "panopticon_watch": "stairs"
+    }
+   },
+   {
+    "id": "panopticon_watch",
+    "label": "Panopticon Watch",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "tower_stairs_up"
+    ],
+    "edgeKinds": {
+     "tower_stairs_up": "stairs"
+    }
+   },
+   {
+    "id": "ring_corridor",
+    "label": "Ring Corridor",
+    "x": 15.0,
+    "y": -10.0,
+    "z": 0,
+    "w": 30.0,
+    "h": 30.0,
+    "links": [
+     "central_tower_base",
+     "cell_1",
+     "cell_2",
+     "cell_3"
+    ],
+    "edgeKinds": {
+     "cell_1": "locked",
+     "cell_2": "locked",
+     "cell_3": "locked"
+    }
+   },
+   {
+    "id": "cell_1",
+    "label": "Cell 1",
+    "x": 45.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "ring_corridor"
+    ],
+    "edgeKinds": {
+     "ring_corridor": "locked"
+    }
+   },
+   {
+    "id": "cell_2",
+    "label": "Cell 2",
+    "x": -15.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "ring_corridor"
+    ],
+    "edgeKinds": {
+     "ring_corridor": "locked"
+    }
+   },
+   {
+    "id": "cell_3",
+    "label": "Cell 3",
+    "x": 2.5,
+    "y": 20.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "ring_corridor"
+    ],
+    "edgeKinds": {
+     "ring_corridor": "locked"
+    }
+   }
+  ]
+ ]
+}

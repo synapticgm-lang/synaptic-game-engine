@@ -1,0 +1,352 @@
+{
+ "monastery": [
+  [
+   {
+    "id": "entrance_gate",
+    "label": "Entrance Gate",
+    "x": 0.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "cloister"
+    ]
+   },
+   {
+    "id": "cloister",
+    "label": "Cloister",
+    "x": 10.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 20.0,
+    "entry": true,
+    "links": [
+     "entrance_gate",
+     "scriptorium",
+     "refectory",
+     "abbot_office",
+     "dormitory_stairs"
+    ]
+   },
+   {
+    "id": "scriptorium",
+    "label": "Scriptorium",
+    "x": 10.0,
+    "y": 30.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "cloister"
+    ]
+   },
+   {
+    "id": "refectory",
+    "label": "Refectory",
+    "x": 30.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 20.0,
+    "links": [
+     "cloister",
+     "kitchen"
+    ]
+   },
+   {
+    "id": "kitchen",
+    "label": "Kitchen",
+    "x": 40.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "refectory"
+    ]
+   },
+   {
+    "id": "abbot_office",
+    "label": "Abbot's Office",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "cloister"
+    ]
+   },
+   {
+    "id": "dormitory_stairs",
+    "label": "Dormitory Stairs",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "cloister",
+     "dormitory"
+    ],
+    "edgeKinds": {
+     "dormitory": "stairs"
+    }
+   },
+   {
+    "id": "dormitory",
+    "label": "Dormitory",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "dormitory_stairs"
+    ],
+    "edgeKinds": {
+     "dormitory_stairs": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "path_end",
+    "label": "Path's End",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "courtyard"
+    ]
+   },
+   {
+    "id": "courtyard",
+    "label": "Courtyard",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "path_end",
+     "main_temple",
+     "armory",
+     "grand_stairs"
+    ]
+   },
+   {
+    "id": "main_temple",
+    "label": "Main Temple",
+    "x": 30.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "courtyard",
+     "meditation_stairs"
+    ]
+   },
+   {
+    "id": "meditation_stairs",
+    "label": "Meditation Stairs",
+    "x": 30.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "main_temple",
+     "meditation_caves"
+    ],
+    "edgeKinds": {
+     "meditation_caves": "stairs"
+    }
+   },
+   {
+    "id": "meditation_caves",
+    "label": "Meditation Caves",
+    "x": 30.0,
+    "y": 20.0,
+    "z": -1,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "meditation_stairs"
+    ],
+    "edgeKinds": {
+     "meditation_stairs": "stairs"
+    }
+   },
+   {
+    "id": "armory",
+    "label": "Armory",
+    "x": 10.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "courtyard"
+    ]
+   },
+   {
+    "id": "grand_stairs",
+    "label": "Grand Stairs",
+    "x": 20.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "courtyard",
+     "training_grounds"
+    ],
+    "edgeKinds": {
+     "training_grounds": "stairs"
+    }
+   },
+   {
+    "id": "training_grounds",
+    "label": "Training Grounds",
+    "x": 20.0,
+    "y": 20.0,
+    "z": 1,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "grand_stairs",
+     "master_quarters"
+    ],
+    "edgeKinds": {
+     "grand_stairs": "stairs"
+    }
+   },
+   {
+    "id": "master_quarters",
+    "label": "Master Quarters",
+    "x": 40.0,
+    "y": 20.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "training_grounds"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "quiet_chapel",
+    "label": "Quiet Chapel",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "inner_garden"
+    ]
+   },
+   {
+    "id": "inner_garden",
+    "label": "Inner Garden",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "quiet_chapel",
+     "living_quarters",
+     "library"
+    ]
+   },
+   {
+    "id": "living_quarters",
+    "label": "Living Quarters",
+    "x": 10.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "inner_garden"
+    ]
+   },
+   {
+    "id": "library",
+    "label": "Library",
+    "x": 25.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "inner_garden",
+     "forbidden_archives"
+    ],
+    "edgeKinds": {
+     "forbidden_archives": "secret"
+    }
+   },
+   {
+    "id": "forbidden_archives",
+    "label": "Forbidden Archives",
+    "x": 40.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "isSecret": true,
+    "links": [
+     "library",
+     "crypt_stairs"
+    ],
+    "edgeKinds": {
+     "library": "secret"
+    }
+   },
+   {
+    "id": "crypt_stairs",
+    "label": "Crypt Stairs",
+    "x": 50.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "forbidden_archives",
+     "forgotten_crypt"
+    ],
+    "edgeKinds": {
+     "forgotten_crypt": "stairs"
+    }
+   },
+   {
+    "id": "forgotten_crypt",
+    "label": "Forgotten Crypt",
+    "x": 35.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 15.0,
+    "isSecret": true,
+    "links": [
+     "crypt_stairs"
+    ],
+    "edgeKinds": {
+     "crypt_stairs": "stairs"
+    }
+   }
+  ]
+ ]
+}

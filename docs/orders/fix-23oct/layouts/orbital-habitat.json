@@ -1,0 +1,327 @@
+{
+ "orbital-habitat": [
+  [
+   {
+    "id": "docking_tube",
+    "label": "Docking Tube",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "ring_corridor"
+    ]
+   },
+   {
+    "id": "ring_corridor",
+    "label": "Ring Corridor",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 30.0,
+    "h": 10.0,
+    "links": [
+     "docking_tube",
+     "hab_alpha",
+     "hab_beta",
+     "mess_hall",
+     "hydroponics",
+     "core_stairs"
+    ]
+   },
+   {
+    "id": "hab_alpha",
+    "label": "Hab Alpha",
+    "x": 5.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "ring_corridor"
+    ]
+   },
+   {
+    "id": "hab_beta",
+    "label": "Hab Beta",
+    "x": 15.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "ring_corridor"
+    ]
+   },
+   {
+    "id": "mess_hall",
+    "label": "Mess Hall",
+    "x": 25.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "ring_corridor"
+    ]
+   },
+   {
+    "id": "hydroponics",
+    "label": "Hydroponics",
+    "x": 5.0,
+    "y": -10.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 10.0,
+    "links": [
+     "ring_corridor"
+    ]
+   },
+   {
+    "id": "core_stairs",
+    "label": "Core Stairs",
+    "x": 35.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "ring_corridor",
+     "zero_g_core"
+    ],
+    "edgeKinds": {
+     "zero_g_core": "stairs"
+    }
+   },
+   {
+    "id": "zero_g_core",
+    "label": "Zero-G Core",
+    "x": 40.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "core_stairs"
+    ],
+    "edgeKinds": {
+     "core_stairs": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "shuttle_bay",
+    "label": "Shuttle Bay",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 20.0,
+    "entry": true,
+    "links": [
+     "promenade"
+    ]
+   },
+   {
+    "id": "promenade",
+    "label": "Promenade",
+    "x": 20.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 30.0,
+    "links": [
+     "shuttle_bay",
+     "plaza",
+     "commercial_zone"
+    ]
+   },
+   {
+    "id": "plaza",
+    "label": "Plaza",
+    "x": 30.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "promenade",
+     "park_area",
+     "control_lift"
+    ]
+   },
+   {
+    "id": "commercial_zone",
+    "label": "Commercial Zone",
+    "x": 30.0,
+    "y": 25.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 10.0,
+    "links": [
+     "promenade"
+    ]
+   },
+   {
+    "id": "park_area",
+    "label": "Park Area",
+    "x": 50.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "plaza"
+    ]
+   },
+   {
+    "id": "control_lift",
+    "label": "Control Lift",
+    "x": 45.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "plaza",
+     "control_room"
+    ],
+    "edgeKinds": {
+     "control_room": "stairs"
+    }
+   },
+   {
+    "id": "control_room",
+    "label": "Control Room",
+    "x": 45.0,
+    "y": -15.0,
+    "z": 1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "control_lift"
+    ],
+    "edgeKinds": {
+     "control_lift": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "breached_airlock",
+    "label": "Breached Airlock",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "dark_hall"
+    ],
+    "edgeKinds": {
+     "dark_hall": "damaged"
+    }
+   },
+   {
+    "id": "dark_hall",
+    "label": "Dark Hall",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 5.0,
+    "links": [
+     "breached_airlock",
+     "broken_life_support",
+     "emergency_shelter",
+     "vent_access"
+    ],
+    "edgeKinds": {
+     "breached_airlock": "damaged",
+     "vent_access": "secret"
+    }
+   },
+   {
+    "id": "broken_life_support",
+    "label": "Broken Life Support",
+    "x": 5.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "dark_hall"
+    ]
+   },
+   {
+    "id": "emergency_shelter",
+    "label": "Emergency Shelter",
+    "x": 15.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "dark_hall",
+     "server_farm"
+    ],
+    "edgeKinds": {
+     "server_farm": "locked"
+    }
+   },
+   {
+    "id": "server_farm",
+    "label": "Server Farm",
+    "x": 15.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "emergency_shelter"
+    ],
+    "edgeKinds": {
+     "emergency_shelter": "locked"
+    }
+   },
+   {
+    "id": "vent_access",
+    "label": "Vent Access",
+    "x": 25.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "dark_hall",
+     "smuggler_cache"
+    ],
+    "edgeKinds": {
+     "dark_hall": "secret",
+     "smuggler_cache": "secret"
+    }
+   },
+   {
+    "id": "smuggler_cache",
+    "label": "Smuggler Cache",
+    "x": 30.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "isSecret": true,
+    "links": [
+     "vent_access"
+    ],
+    "edgeKinds": {
+     "vent_access": "secret"
+    }
+   }
+  ]
+ ]
+}

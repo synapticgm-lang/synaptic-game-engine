@@ -23,7 +23,7 @@ import {
   type InteriorRoomSpec,
 } from './mapEngine';
 import { createHashRng } from './seededRng';
-import { INSIDE_TEMPLATES, VEHICLE_TEMPLATES } from './placeTemplates';
+import { INSIDE_TEMPLATES, VEHICLE_TEMPLATES, PREMADE_INTERIOR_TEMPLATES } from './placeTemplates';
 import { alignFloorStack, attachBeside, nearWall, packFloorRooms } from './floorPlan';
 
 export type InteriorKind = 'dungeon' | 'building' | 'vehicle';
@@ -96,6 +96,7 @@ export function interiorTemplates(kind?: InteriorKind): InteriorTemplate[] {
     ...RUIN_LAYOUTS.map((l, i) => fromBuildingLayout(`building-ruin-${i + 1}`, l, ['building', 'dungeon'], ['ruin', 'crypt', 'keep', 'chapel'])),
     ...GRAND_LAYOUTS.map((l, i) => fromBuildingLayout(`building-grand-${i + 1}`, l, ['building'], ['grand', 'manor'])),
     ...INSIDE_TEMPLATES.map((t) => fromBuildingLayout(t.id, t.layout!, ['building'], t.reuse)),
+    ...PREMADE_INTERIOR_TEMPLATES.map((t) => fromBuildingLayout(t.id, t.layout!, t.kind === 'vehicle' ? ['vehicle'] : t.reuse.some((w) => /mine|sewer|crypt|cave|dungeon/.test(w)) ? ['building', 'dungeon'] : ['building'], t.reuse)),
     ...VEHICLE_TEMPLATES.map((t) => fromBuildingLayout(t.id, t.layout!, ['vehicle'], t.reuse)),
     ...CORE_BLUEPRINTS.map((b) =>
       fromBlueprint(b, b.category === 'spaceship' || b.category === 'ship' ? ['vehicle'] : b.category === 'house' ? ['building'] : ['dungeon'], [b.category, ...b.tags, ...(b.category === 'cave' ? ['mine'] : [])])

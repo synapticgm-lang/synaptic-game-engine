@@ -27,6 +27,7 @@ import { createInitialState } from './defaults';
 import type { CampaignArchetype } from './archetypes';
 import { buildArchetypeIntro } from './archetypes';
 import { applySaveRepair, SAVE_REPAIR_TOAST } from './saveMigration';
+import { discoverTownLayout } from './mapMutations';
 import { CURRENT_SAVE_REPAIR_REVISION, isCombatLocked } from './dungeonMobLedger';
 
 import { isDungeonCard, parkDungeonCard, previewDungeonCard } from './dungeonCard';
@@ -1564,6 +1565,15 @@ export function useGame() {
   });
   const ensureLocalMap = useCallbackRef(() => {
     hydratePlayFromLog();
+  });
+  const ensureTownLayout = useCallbackRef((settlementId: string) => {
+    const previous = stateRef.current;
+    if (!previous || !settlementId) return;
+    const next = discoverTownLayout(previous, settlementId);
+    if (next === previous) return;
+    stateRef.current = next;
+    setState(next);
+    void persist(next);
   });
   const moveDungeonNode = useCallbackRef((targetNodeId: string) => {
     const previous = stateRef.current;
@@ -3166,7 +3176,7 @@ export function useGame() {
       void persist(named);
       addToast(`Loaded campaign rails: ${bible.title}`, 'info');
     },
-    loadDungeon, ensureLocalMap, hydratePlayFromLog, moveDungeonNode, exitDungeon,
+    loadDungeon, ensureLocalMap, ensureTownLayout, hydratePlayFromLog, moveDungeonNode, exitDungeon,
     handleGuestSignIn: async () => {
       addToast('Sign in with Google to play.', 'info');
       setBootPhase('auth');

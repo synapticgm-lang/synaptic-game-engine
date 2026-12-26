@@ -41,7 +41,7 @@ describe('Pack 12 Fog-of-War', () => {
       const bible = getCampaignBibleById('summoned-pact');
       const withAtlas = seedWorldAtlas({ ...state, campaignBibleId: 'summoned-pact' }, bible!);
       
-      // 29e: the atlas is a seed-picked world outline; hubs live in outdoorHubs.
+      // Map System v2: summoned-pact is pinned to great-city-hinterland; hubs live in outdoorHubs.
       const [a, b, c, unseen] = withAtlas.worldAtlas!.settlements.map((x) => x.name);
       const narrative = `You are standing in ${a}. ${b} is visible to the north, and you can hear the sounds of ${c} in the distance.`;
       
@@ -52,9 +52,9 @@ describe('Pack 12 Fog-of-War', () => {
       expect(isLocationDiscovered(discovered, c!)).toBe(true);
       expect(isLocationDiscovered(discovered, unseen!)).toBe(false);
       expect(discoveredPlaceKeys(discovered)).toEqual(
-        expect.arrayContaining(['lowgate-town', 'orchard-terrace', 'wayfort'])
+        expect.arrayContaining(['cathedral-close', 'harbor-quarter', 'granary-village'])
       );
-      expect(discoveredPlaceKeys(discovered)).not.toContain('place_lowgate-town');
+      expect(discoveredPlaceKeys(discovered)).not.toContain('place_cathedral-close');
       expect(discoveredPlaceKeys(discovered)).not.toContain('ferry-crossing');
     });
 

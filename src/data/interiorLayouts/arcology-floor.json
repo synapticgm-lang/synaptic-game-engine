@@ -1,0 +1,663 @@
+{
+ "arcology-floor": [
+  [
+   {
+    "id": "reception",
+    "label": "Reception",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 10,
+    "h": 10,
+    "links": [
+     "hallway_a"
+    ],
+    "entry": true
+   },
+   {
+    "id": "hallway_a",
+    "label": "Main Hallway",
+    "x": 10,
+    "y": 0,
+    "z": 0,
+    "w": 30,
+    "h": 5,
+    "links": [
+     "reception",
+     "apartment_1",
+     "apartment_2",
+     "storage",
+     "lounge"
+    ]
+   },
+   {
+    "id": "apartment_1",
+    "label": "Apartment 1",
+    "x": 10,
+    "y": 5,
+    "z": 0,
+    "w": 15,
+    "h": 10,
+    "links": [
+     "hallway_a",
+     "balcony_1"
+    ]
+   },
+   {
+    "id": "balcony_1",
+    "label": "Balcony 1",
+    "x": 25,
+    "y": 5,
+    "z": 0,
+    "w": 5,
+    "h": 5,
+    "links": [
+     "apartment_1"
+    ]
+   },
+   {
+    "id": "apartment_2",
+    "label": "Apartment 2",
+    "x": 30,
+    "y": 5,
+    "z": 0,
+    "w": 15,
+    "h": 10,
+    "links": [
+     "hallway_a",
+     "balcony_2"
+    ]
+   },
+   {
+    "id": "balcony_2",
+    "label": "Balcony 2",
+    "x": 45,
+    "y": 5,
+    "z": 0,
+    "w": 5,
+    "h": 5,
+    "links": [
+     "apartment_2"
+    ]
+   },
+   {
+    "id": "storage",
+    "label": "Storage Room",
+    "x": 40,
+    "y": 0,
+    "z": 0,
+    "w": 10,
+    "h": 5,
+    "links": [
+     "hallway_a"
+    ]
+   },
+   {
+    "id": "lounge",
+    "label": "Resident Lounge",
+    "x": 45,
+    "y": 10,
+    "z": 0,
+    "w": 20,
+    "h": 10,
+    "links": [
+     "hallway_a"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "transit_hub",
+    "label": "Transit Hub",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 20,
+    "h": 15,
+    "links": [
+     "market_square",
+     "stairs_down"
+    ],
+    "entry": true
+   },
+   {
+    "id": "market_square",
+    "label": "Market Square",
+    "x": 20,
+    "y": 0,
+    "z": 0,
+    "w": 30,
+    "h": 20,
+    "links": [
+     "transit_hub",
+     "cafe",
+     "boutique",
+     "restaurant",
+     "offices_entrance"
+    ]
+   },
+   {
+    "id": "cafe",
+    "label": "Arcology Cafe",
+    "x": 50,
+    "y": 0,
+    "z": 0,
+    "w": 15,
+    "h": 10,
+    "links": [
+     "market_square"
+    ]
+   },
+   {
+    "id": "boutique",
+    "label": "Fashion Boutique",
+    "x": 50,
+    "y": 10,
+    "z": 0,
+    "w": 15,
+    "h": 10,
+    "links": [
+     "market_square"
+    ]
+   },
+   {
+    "id": "restaurant",
+    "label": "Skyline Eatery",
+    "x": 0,
+    "y": 15,
+    "z": 0,
+    "w": 20,
+    "h": 10,
+    "links": [
+     "market_square"
+    ]
+   },
+   {
+    "id": "offices_entrance",
+    "label": "Office Wing Entry",
+    "x": 30,
+    "y": 20,
+    "z": 0,
+    "w": 10,
+    "h": 5,
+    "links": [
+     "market_square",
+     "offices_hall"
+    ],
+    "edgeKinds": {
+     "offices_hall": "door"
+    }
+   },
+   {
+    "id": "offices_hall",
+    "label": "Office Hallway",
+    "x": 30,
+    "y": 25,
+    "z": 0,
+    "w": 10,
+    "h": 15,
+    "links": [
+     "offices_entrance",
+     "office_a",
+     "office_b"
+    ],
+    "edgeKinds": {
+     "offices_entrance": "door"
+    }
+   },
+   {
+    "id": "office_a",
+    "label": "Office A",
+    "x": 20,
+    "y": 25,
+    "z": 0,
+    "w": 10,
+    "h": 10,
+    "links": [
+     "offices_hall"
+    ]
+   },
+   {
+    "id": "office_b",
+    "label": "Office B",
+    "x": 40,
+    "y": 25,
+    "z": 0,
+    "w": 10,
+    "h": 10,
+    "links": [
+     "offices_hall"
+    ]
+   },
+   {
+    "id": "stairs_down",
+    "label": "Stairs to Lower Transit",
+    "x": 65,
+    "y": 5,
+    "z": 0,
+    "w": 5,
+    "h": 5,
+    "links": [
+     "transit_hub",
+     "lower_transit"
+    ],
+    "edgeKinds": {
+     "lower_transit": "stairs"
+    }
+   },
+   {
+    "id": "lower_transit",
+    "label": "Lower Transit Platform",
+    "x": 10,
+    "y": 5,
+    "z": -1,
+    "w": 10,
+    "h": 10,
+    "links": [
+     "stairs_down"
+    ],
+    "edgeKinds": {
+     "stairs_down": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "decayed_entry",
+    "label": "Decayed Entry Point",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 15,
+    "h": 10,
+    "links": [
+     "collapsed_hall"
+    ],
+    "entry": true
+   },
+   {
+    "id": "collapsed_hall",
+    "label": "Collapsed Hallway",
+    "x": 15,
+    "y": 0,
+    "z": 0,
+    "w": 25,
+    "h": 10,
+    "links": [
+     "decayed_entry",
+     "damaged_storage",
+     "dark_corridor"
+    ],
+    "edgeKinds": {
+     "damaged_storage": "damaged"
+    }
+   },
+   {
+    "id": "damaged_storage",
+    "label": "Damaged Storage",
+    "x": 40,
+    "y": 0,
+    "z": 0,
+    "w": 10,
+    "h": 10,
+    "links": [
+     "collapsed_hall",
+     "hidden_chamber"
+    ],
+    "edgeKinds": {
+     "collapsed_hall": "damaged",
+     "hidden_chamber": "secret"
+    }
+   },
+   {
+    "id": "dark_corridor",
+    "label": "Dark Corridor",
+    "x": 10,
+    "y": 10,
+    "z": 0,
+    "w": 15,
+    "h": 5,
+    "links": [
+     "collapsed_hall",
+     "maintenance_tunnel",
+     "locked_chamber",
+     "sub_basement_stairs"
+    ],
+    "edgeKinds": {
+     "locked_chamber": "locked"
+    }
+   },
+   {
+    "id": "maintenance_tunnel",
+    "label": "Maintenance Tunnel",
+    "x": 0,
+    "y": 15,
+    "z": 0,
+    "w": 20,
+    "h": 5,
+    "links": [
+     "dark_corridor"
+    ]
+   },
+   {
+    "id": "locked_chamber",
+    "label": "Locked Chamber",
+    "x": 25,
+    "y": 10,
+    "z": 0,
+    "w": 15,
+    "h": 10,
+    "links": [
+     "dark_corridor"
+    ],
+    "edgeKinds": {
+     "dark_corridor": "locked"
+    }
+   },
+   {
+    "id": "hidden_chamber",
+    "label": "Hidden Chamber",
+    "x": 50,
+    "y": 0,
+    "z": 0,
+    "w": 10,
+    "h": 10,
+    "links": [
+     "damaged_storage"
+    ],
+    "isSecret": true,
+    "edgeKinds": {
+     "damaged_storage": "secret"
+    }
+   },
+   {
+    "id": "sub_basement_stairs",
+    "label": "Sub-Basement Stairs",
+    "x": 40,
+    "y": 15,
+    "z": 0,
+    "w": 5,
+    "h": 5,
+    "links": [
+     "dark_corridor",
+     "sub_basement"
+    ],
+    "edgeKinds": {
+     "sub_basement": "stairs"
+    }
+   },
+   {
+    "id": "sub_basement",
+    "label": "Sub-Basement Access",
+    "x": 40,
+    "y": 15,
+    "z": -1,
+    "w": 10,
+    "h": 10,
+    "links": [
+     "sub_basement_stairs"
+    ],
+    "edgeKinds": {
+     "sub_basement_stairs": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "transit_hub",
+    "label": "Transit Hub",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 20,
+    "w": 20.0,
+    "h": 20.0,
+    "entry": true,
+    "links": [
+     "residential_promenade"
+    ]
+   },
+   {
+    "id": "residential_promenade",
+    "label": "Residential Promenade",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 20,
+    "w": 40.0,
+    "h": 10.0,
+    "links": [
+     "transit_hub",
+     "block_alpha",
+     "block_beta",
+     "hydroponics_wing"
+    ]
+   },
+   {
+    "id": "block_alpha",
+    "label": "Housing Block Alpha",
+    "x": 20.0,
+    "y": 10.0,
+    "z": 20,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "residential_promenade"
+    ]
+   },
+   {
+    "id": "block_beta",
+    "label": "Housing Block Beta",
+    "x": 40.0,
+    "y": 10.0,
+    "z": 20,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "residential_promenade"
+    ]
+   },
+   {
+    "id": "hydroponics_wing",
+    "label": "Hydroponics Wing",
+    "x": 60.0,
+    "y": -5.0,
+    "z": 20,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "residential_promenade",
+     "aeroponics_lab"
+    ]
+   },
+   {
+    "id": "aeroponics_lab",
+    "label": "Aeroponics Lab",
+    "x": 80.0,
+    "y": 0.0,
+    "z": 20,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "hydroponics_wing"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "commercial_elevator",
+    "label": "Elevator Bank",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 50,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "neon_plaza"
+    ]
+   },
+   {
+    "id": "neon_plaza",
+    "label": "Neon Plaza",
+    "x": 10.0,
+    "y": -10.0,
+    "z": 50,
+    "w": 30.0,
+    "h": 30.0,
+    "links": [
+     "commercial_elevator",
+     "market_stalls",
+     "tech_shop",
+     "dark_alley"
+    ]
+   },
+   {
+    "id": "market_stalls",
+    "label": "Market Stalls",
+    "x": 40.0,
+    "y": -10.0,
+    "z": 50,
+    "w": 15.0,
+    "h": 20.0,
+    "links": [
+     "neon_plaza"
+    ]
+   },
+   {
+    "id": "tech_shop",
+    "label": "Tech Shop",
+    "x": 10.0,
+    "y": 20.0,
+    "z": 50,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "neon_plaza"
+    ]
+   },
+   {
+    "id": "dark_alley",
+    "label": "Dark Alley",
+    "x": 10.0,
+    "y": -20.0,
+    "z": 50,
+    "w": 20.0,
+    "h": 10.0,
+    "links": [
+     "neon_plaza",
+     "speakeasy"
+    ],
+    "edgeKinds": {
+     "speakeasy": "secret"
+    }
+   },
+   {
+    "id": "speakeasy",
+    "label": "Speakeasy",
+    "x": 55.0,
+    "y": -20.0,
+    "z": 50,
+    "w": 15.0,
+    "h": 15.0,
+    "isSecret": true,
+    "links": [
+     "dark_alley"
+    ],
+    "edgeKinds": {
+     "dark_alley": "secret"
+    }
+   }
+  ],
+  [
+   {
+    "id": "maint_access_hatch",
+    "label": "Maintenance Hatch",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 19,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "pipe_corridor"
+    ]
+   },
+   {
+    "id": "pipe_corridor",
+    "label": "Pipe Corridor",
+    "x": 5.0,
+    "y": -5.0,
+    "z": 19,
+    "w": 30.0,
+    "h": 10.0,
+    "links": [
+     "maint_access_hatch",
+     "filtration_plant",
+     "drone_bay",
+     "waste_disposal"
+    ]
+   },
+   {
+    "id": "filtration_plant",
+    "label": "Filtration Plant",
+    "x": 35.0,
+    "y": -5.0,
+    "z": 19,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "pipe_corridor"
+    ]
+   },
+   {
+    "id": "drone_bay",
+    "label": "Drone Bay",
+    "x": 15.0,
+    "y": 5.0,
+    "z": 19,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "pipe_corridor",
+     "parts_storage"
+    ]
+   },
+   {
+    "id": "parts_storage",
+    "label": "Parts Storage",
+    "x": 15.0,
+    "y": 15.0,
+    "z": 19,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "drone_bay"
+    ]
+   },
+   {
+    "id": "waste_disposal",
+    "label": "Waste Disposal",
+    "x": 15.0,
+    "y": -15.0,
+    "z": 19,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "pipe_corridor",
+     "incinerator"
+    ]
+   },
+   {
+    "id": "incinerator",
+    "label": "Incinerator",
+    "x": 30.0,
+    "y": -15.0,
+    "z": 19,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "waste_disposal"
+    ]
+   }
+  ]
+ ]
+}

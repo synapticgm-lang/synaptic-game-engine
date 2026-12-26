@@ -1,0 +1,329 @@
+{
+ "underwater-habitat": [
+  [
+   {
+    "id": "moonpool",
+    "label": "Moonpool",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "wet_room"
+    ],
+    "edgeKinds": {
+     "wet_room": "door"
+    }
+   },
+   {
+    "id": "wet_room",
+    "label": "Wet Room",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 10.0,
+    "links": [
+     "moonpool",
+     "central_hub"
+    ],
+    "edgeKinds": {
+     "moonpool": "door"
+    }
+   },
+   {
+    "id": "central_hub",
+    "label": "Central Hub",
+    "x": 15.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "wet_room",
+     "marine_lab",
+     "mess_hall",
+     "bunks",
+     "obs_ladder"
+    ]
+   },
+   {
+    "id": "marine_lab",
+    "label": "Marine Lab",
+    "x": 30.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "central_hub"
+    ]
+   },
+   {
+    "id": "mess_hall",
+    "label": "Mess Hall",
+    "x": 15.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "central_hub"
+    ]
+   },
+   {
+    "id": "bunks",
+    "label": "Bunks",
+    "x": 15.0,
+    "y": -10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "central_hub"
+    ]
+   },
+   {
+    "id": "obs_ladder",
+    "label": "Obs Ladder",
+    "x": 25.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "central_hub",
+     "obs_dome"
+    ],
+    "edgeKinds": {
+     "obs_dome": "stairs"
+    }
+   },
+   {
+    "id": "obs_dome",
+    "label": "Obs Dome",
+    "x": 25.0,
+    "y": 15.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "obs_ladder"
+    ],
+    "edgeKinds": {
+     "obs_ladder": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "sub_dock",
+    "label": "Sub Dock",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "entry": true,
+    "links": [
+     "airlock_staging"
+    ]
+   },
+   {
+    "id": "airlock_staging",
+    "label": "Airlock Staging",
+    "x": 15.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "sub_dock",
+     "descent_shaft_top"
+    ]
+   },
+   {
+    "id": "descent_shaft_top",
+    "label": "Descent Shaft",
+    "x": 20.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "airlock_staging",
+     "descent_shaft_bot"
+    ],
+    "edgeKinds": {
+     "descent_shaft_bot": "stairs"
+    }
+   },
+   {
+    "id": "descent_shaft_bot",
+    "label": "Lower Shaft",
+    "x": 20.0,
+    "y": 10.0,
+    "z": -1,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "descent_shaft_top",
+     "lower_hub"
+    ],
+    "edgeKinds": {
+     "descent_shaft_top": "stairs"
+    }
+   },
+   {
+    "id": "lower_hub",
+    "label": "Lower Hub",
+    "x": 15.0,
+    "y": 15.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "descent_shaft_bot",
+     "geothermal_plant",
+     "trench_access"
+    ]
+   },
+   {
+    "id": "geothermal_plant",
+    "label": "Geothermal Plant",
+    "x": 30.0,
+    "y": 15.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "lower_hub"
+    ]
+   },
+   {
+    "id": "trench_access",
+    "label": "Trench Access",
+    "x": 15.0,
+    "y": 30.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "lower_hub"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "flooded_entry",
+    "label": "Flooded Entry",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "bulkhead_door"
+    ],
+    "edgeKinds": {
+     "bulkhead_door": "damaged"
+    }
+   },
+   {
+    "id": "bulkhead_door",
+    "label": "Bulkhead Door",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "flooded_entry",
+     "dry_corridor"
+    ],
+    "edgeKinds": {
+     "flooded_entry": "damaged"
+    }
+   },
+   {
+    "id": "dry_corridor",
+    "label": "Dry Corridor",
+    "x": 15.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 5.0,
+    "links": [
+     "bulkhead_door",
+     "sealed_lab",
+     "pump_room",
+     "hidden_grate"
+    ],
+    "edgeKinds": {
+     "hidden_grate": "secret"
+    }
+   },
+   {
+    "id": "sealed_lab",
+    "label": "Sealed Lab",
+    "x": 15.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "dry_corridor"
+    ]
+   },
+   {
+    "id": "pump_room",
+    "label": "Pump Room",
+    "x": 25.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "dry_corridor"
+    ]
+   },
+   {
+    "id": "hidden_grate",
+    "label": "Hidden Grate",
+    "x": 35.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "dry_corridor",
+     "flooded_cache"
+    ],
+    "edgeKinds": {
+     "dry_corridor": "secret",
+     "flooded_cache": "secret"
+    }
+   },
+   {
+    "id": "flooded_cache",
+    "label": "Flooded Cache",
+    "x": 40.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "isSecret": true,
+    "links": [
+     "hidden_grate"
+    ],
+    "edgeKinds": {
+     "hidden_grate": "secret"
+    }
+   }
+  ]
+ ]
+}

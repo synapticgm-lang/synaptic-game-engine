@@ -1,4 +1,12 @@
 import type { EngineMode, PlaceKind } from '@/game/types';
+import { EXTRA_WORLD_OUTLINES } from './worldOutlinesExtra';
+import {
+  ORIGINAL_LAYOUT,
+  ORIGINAL_TAGS,
+  WORLD_MAP_PINS,
+  pickOutlineForPremise,
+  type PremiseTags,
+} from './worldMapTweaks';
 
 /**
  * Premade landmass / region graphs + named settlements (towns, cities, shores).
@@ -13,6 +21,9 @@ export interface WorldOutlineRegion {
   connections: string[];
   /** Biome / geography tags for fog + quest fitness. */
   tags?: string[];
+  /** Layout x/y on a 0–10 grid so flip/rotate stays deterministic. */
+  x?: number;
+  y?: number;
 }
 
 export interface WorldOutlineSettlement {
@@ -44,9 +55,11 @@ export interface WorldOutlineDef {
   startingRegionId: string;
   regions: WorldOutlineRegion[];
   settlements: WorldOutlineSettlement[];
+  /** Premise-picker tags (setting kind, biome, scale). */
+  tags?: string[];
 }
 
-export const WORLD_OUTLINES: WorldOutlineDef[] = [
+const ORIGINAL_WORLD_OUTLINES: WorldOutlineDef[] = [
   {
     id: 'crescent-isles',
     name: 'The Crescent Isles',
@@ -167,26 +180,81 @@ export const WORLD_OUTLINES: WorldOutlineDef[] = [
   },
 ];
 
+const EXTRA_SETTING: Record<string, WorldOutlineSetting> = {
+  'star-lanes': 'modern',
+  'walled-city-wards': 'fantasy',
+  'convoy-road': 'fantasy',
+};
+
+function withOriginalLayout(outline: WorldOutlineDef): WorldOutlineDef {
+  const layout = ORIGINAL_LAYOUT[outline.id] ?? {};
+  return {
+    ...outline,
+    tags: ORIGINAL_TAGS[outline.id] ?? outline.tags,
+    regions: outline.regions.map((r) => {
+      const xy = layout[r.id];
+      return xy ? { ...r, x: xy[0], y: xy[1] } : r;
+    }),
+  };
+}
+
+function withExtraSetting(outline: (typeof EXTRA_WORLD_OUTLINES)[number]): WorldOutlineDef {
+  return {
+    ...outline,
+    setting: outline.setting ?? EXTRA_SETTING[outline.id] ?? 'fantasy',
+  };
+}
+
+/** 16 archetypes: the 4 original ids stay first and unchanged, then the 12 extras. */
+export const WORLD_OUTLINES: WorldOutlineDef[] = [
+  ...ORIGINAL_WORLD_OUTLINES.map(withOriginalLayout),
+  ...EXTRA_WORLD_OUTLINES.map(withExtraSetting),
+];
+
 export function getWorldOutlineById(id: string): WorldOutlineDef | undefined {
   return WORLD_OUTLINES.find((o) => o.id === id);
 }
 
+export interface WorldOutlinePickInput {
+  id?: string;
+  engineMode?: EngineMode;
+  worldOutlineId?: string | null;
+  premiseTags?: PremiseTags;
+}
+
+function premiseFromMode(engineMode: EngineMode): PremiseTags {
+  if (engineMode === 'litrpg') return { setting: ['urban', 'city', 'system'], biome: ['urban'], scale: 'city', mode: 'litrpg' };
+  if (engineMode === 'dnd') return { setting: ['region', 'frontier'], biome: ['forest', 'mountain'], scale: 'region', mode: 'dnd' };
+  if (engineMode === 'rpg') return { setting: ['region', 'town'], biome: ['coast', 'forest'], scale: 'region', mode: 'rpg' };
+  return { setting: ['isolated'], biome: [], scale: 'single-place', mode: engineMode };
+}
+
+/**
+ * Deterministic outline pick. Never hashes a seed onto an unrelated map.
+ * Bible id pins win; custom / BYOW worlds score by premise tags; PYOA stays closed.
+ */
 export function pickWorldOutline(
   engineMode: EngineMode,
   seed: string,
-  pinnedId?: string | null
+  pinnedId?: string | null,
+  bibleId?: string | null,
+  premiseTags?: PremiseTags
 ): WorldOutlineDef | null {
-  // Explicit null pin: PYOA / closed stories only — open modes still get a map (29e).
+  void seed;
+  const pin = bibleId ? WORLD_MAP_PINS[bibleId] : undefined;
+  if (pin?.outlineId === null) return null;
   if (pinnedId === null && engineMode === 'pyoa') return null;
-  if (pinnedId && pinnedId.length > 0) {
-    return getWorldOutlineById(pinnedId) ?? null;
-  }
-  if (engineMode === 'pyoa') return null;
-  const unpinned = WORLD_OUTLINES.filter((o) => o.setting === UNPINNED_SETTING);
-  const pool = unpinned.filter((o) => o.modes.includes(engineMode));
-  const list = pool.length ? pool : unpinned.filter((o) => o.modes.includes('litrpg'));
-  if (!list.length) return null;
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  return list[h % list.length] ?? null;
+  if (engineMode === 'pyoa' && pin?.outlineId !== 'premise' && !pinnedId) return null;
+
+  const pinnedOutlineId =
+    (pin?.outlineId && pin.outlineId !== 'premise' ? pin.outlineId : undefined) ??
+    (pinnedId && pinnedId.length > 0 ? pinnedId : undefined);
+  if (pinnedOutlineId) return getWorldOutlineById(pinnedOutlineId) ?? null;
+
+  const tags = premiseTags ?? premiseFromMode(engineMode);
+  const scored = pickOutlineForPremise(WORLD_OUTLINES, tags);
+  if (scored) return scored;
+  const fallback = WORLD_OUTLINES.find((o) => o.modes.includes(engineMode) && o.setting === UNPINNED_SETTING)
+    ?? WORLD_OUTLINES.find((o) => o.setting === UNPINNED_SETTING);
+  return fallback ?? null;
 }

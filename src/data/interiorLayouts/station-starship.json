@@ -1,0 +1,286 @@
+{
+ "station-starship": [
+  [
+   {
+    "id": "airlock_alpha",
+    "label": "Airlock Alpha",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "central_hub"
+    ]
+   },
+   {
+    "id": "central_hub",
+    "label": "Central Hub",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "airlock_alpha",
+     "engineering_bay",
+     "command_lift"
+    ]
+   },
+   {
+    "id": "engineering_bay",
+    "label": "Engineering Bay",
+    "x": 5.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "central_hub"
+    ]
+   },
+   {
+    "id": "command_lift",
+    "label": "Command Lift",
+    "x": 20.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "central_hub",
+     "command_deck"
+    ],
+    "edgeKinds": {
+     "command_deck": "stairs"
+    }
+   },
+   {
+    "id": "command_deck",
+    "label": "Command Deck",
+    "x": 15.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "command_lift",
+     "captains_log"
+    ],
+    "edgeKinds": {
+     "command_lift": "stairs",
+     "captains_log": "secret"
+    }
+   },
+   {
+    "id": "captains_log",
+    "label": "Captain's Log",
+    "x": 30.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 5.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "command_deck"
+    ],
+    "edgeKinds": {
+     "command_deck": "secret"
+    }
+   }
+  ],
+  [
+   {
+    "id": "shuttle_hangar",
+    "label": "Shuttle Hangar",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 20.0,
+    "entry": true,
+    "links": [
+     "main_corridor"
+    ]
+   },
+   {
+    "id": "main_corridor",
+    "label": "Main Corridor",
+    "x": 20.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 5.0,
+    "links": [
+     "shuttle_hangar",
+     "crew_quarters",
+     "medbay",
+     "security_lift"
+    ]
+   },
+   {
+    "id": "crew_quarters",
+    "label": "Crew Quarters",
+    "x": 20.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "main_corridor"
+    ]
+   },
+   {
+    "id": "medbay",
+    "label": "Medbay",
+    "x": 30.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "main_corridor"
+    ]
+   },
+   {
+    "id": "security_lift",
+    "label": "Security Lift",
+    "x": 35.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "main_corridor",
+     "brig"
+    ],
+    "edgeKinds": {
+     "brig": "stairs"
+    }
+   },
+   {
+    "id": "brig",
+    "label": "Brig",
+    "x": 20.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "security_lift",
+     "armory"
+    ],
+    "edgeKinds": {
+     "security_lift": "stairs",
+     "armory": "locked"
+    }
+   },
+   {
+    "id": "armory",
+    "label": "Armory",
+    "x": 35.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "brig"
+    ],
+    "edgeKinds": {
+     "brig": "locked"
+    }
+   }
+  ],
+  [
+   {
+    "id": "docking_ring",
+    "label": "Docking Ring",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "station_atrium"
+    ]
+   },
+   {
+    "id": "station_atrium",
+    "label": "Station Atrium",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "docking_ring",
+     "botany_lab",
+     "reactor_lift"
+    ]
+   },
+   {
+    "id": "botany_lab",
+    "label": "Botany Lab",
+    "x": 10.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "station_atrium"
+    ]
+   },
+   {
+    "id": "reactor_lift",
+    "label": "Reactor Lift",
+    "x": 30.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "station_atrium",
+     "reactor_core"
+    ],
+    "edgeKinds": {
+     "reactor_core": "stairs"
+    }
+   },
+   {
+    "id": "reactor_core",
+    "label": "Reactor Core",
+    "x": 20.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "reactor_lift",
+     "hidden_stash"
+    ],
+    "edgeKinds": {
+     "reactor_lift": "stairs",
+     "hidden_stash": "secret"
+    }
+   },
+   {
+    "id": "hidden_stash",
+    "label": "Hidden Stash",
+    "x": 35.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 5.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "reactor_core"
+    ],
+    "edgeKinds": {
+     "reactor_core": "secret"
+    }
+   }
+  ]
+ ]
+}
