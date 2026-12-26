@@ -1,8 +1,9 @@
-import { X, ScrollText, Landmark, Users, Globe2 } from 'lucide-react';
+import { X, ScrollText, Landmark, Users, Globe2, Home } from 'lucide-react';
 import type { GameState } from '@/game/types';
 import { visibleJournalQuests, activeDrawerQuests, resumeMainQuestFocus } from '@/game/questPlay';
 import { discoveredPlaceKeys } from '@/game/places';
 import { clockLabel, normalizeWorldLedger } from '@/game/worldSim';
+import { propertiesOf, resaleValue } from '@/game/propertyRent';
 
 interface Props {
   state: GameState;
@@ -28,6 +29,7 @@ export function LeftDrawer({ state, open, onClose, onResumeMain }: Props) {
           <WorldSection state={state} />
           <SquadSection state={state} />
           <QuestsSection state={state} onResumeMain={onResumeMain} />
+          <PropertySection state={state} />
           <ShrinesSection state={state} />
         </div>
       </aside>
@@ -191,6 +193,31 @@ function QuestsSection({ state, onResumeMain }: { state: GameState; onResumeMain
           Resume main{resume.placePin ? ` — ${resume.placePin}` : ''}{resume.distanceHint === 'elsewhere' ? ' (away)' : ''}
         </button>
       ) : null}
+    </section>
+  );
+}
+
+function PropertySection({ state }: { state: GameState }) {
+  const owned = propertiesOf(state);
+  return (
+    <section>
+      <h3 className="sgm-info-heading mb-2 flex items-center gap-2 text-sm uppercase tracking-wider">
+        <Home size={14} /> Property
+      </h3>
+      {owned.length === 0 ? (
+        <p className="text-xs text-slate-500">No owned properties yet. Open the Property Ledger to ask the local authority.</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {owned.map((property) => (
+            <li key={property.id} className="rounded-md bg-slate-900 px-2.5 py-1.5 text-xs">
+              <div className="font-medium text-slate-200">{property.name}</div>
+              <div className="capitalize text-slate-500">
+                {property.condition} · {property.category} · resale {resaleValue(property)}g
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
