@@ -6,7 +6,9 @@ import {
   textShopPacks,
   memorableShopPacks,
 } from '@/game/subscriptionTiers';
-import { grantTurnPack, loadCapacityLedger, type CapacityLedger } from '@/game/capacityLedger';
+import { loadCapacityLedger, type CapacityLedger } from '@/game/capacityLedger';
+import { purchaseCapacityPack } from '@/game/playBillingClient';
+import { syncEntitlementsFromServer } from '@/game/entitlementSync';
 import {
   canOfferRewardedTurns,
   canOfferRewardedMemorable,
@@ -44,6 +46,9 @@ export function CapacityPackShop({
   const [adBusy, setAdBusy] = useState(false);
   const [memorableAdBusy, setMemorableAdBusy] = useState(false);
   const [adError, setAdError] = useState<string | null>(null);
+  const [buyBusy, setBuyBusy] = useState(false);
+  const [buyError, setBuyError] = useState<string | null>(null);
+  const [buyPending, setBuyPending] = useState<string | null>(null);
   const [gateOpen, setGateOpen] = useState(false);
   const [pendingPack, setPendingPack] = useState<TurnPackDefinition | null>(null);
   const bal = packBalances(ledger);
@@ -54,21 +59,25 @@ export function CapacityPackShop({
   const canWatch = canWatchRewardedAdNow(contentMode);
   const isKid = contentMode === 'kid';
 
-  const applyPack = (pack: TurnPackDefinition) => {
+  const applyPack = async (pack: TurnPackDefinition) => {
     if (!pack.shopLive) return;
-    const next = grantTurnPack(pack.id);
-    setLedger(next);
-    const gained =
-      pack.kind === 'text'
-        ? `+${pack.textTurns} text turns`
-        : pack.kind === 'memorable'
-          ? `+${pack.memorablePlates} memorable pictures`
-          : `+${pack.illustratedTurns} illustrated turns`;
-    onGranted?.(`${pack.name} added — ${gained} (preview grant; payments not live).`);
+    setBuyBusy(true);
+    setBuyError(null);
+    setBuyPending(null);
+    const result = await purchaseCapacityPack({ packId: pack.id });
+    setBuyBusy(false);
+    if (!result.ok) {
+      if (result.pending) setBuyPending(result.error);
+      else setBuyError(result.error);
+      return;
+    }
+    await syncEntitlementsFromServer();
+    setLedger(loadCapacityLedger());
+    onGranted?.(result.message);
   };
 
   const buy = (pack: TurnPackDefinition) => {
-    if (!pack.shopLive) return;
+    if (!pack.shopLive || buyBusy) return;
     requestParentPurchaseApproval({
       contentMode,
       contentPin,
@@ -76,7 +85,9 @@ export function CapacityPackShop({
         setPendingPack(pack);
         setGateOpen(true);
       },
-      action: () => applyPack(pack),
+      action: () => {
+        void applyPack(pack);
+      },
     });
   };
 
@@ -120,7 +131,7 @@ export function CapacityPackShop({
           setPendingPack(null);
         }}
         onApproved={() => {
-          if (pendingPack) applyPack(pendingPack);
+          if (pendingPack) void applyPack(pendingPack);
           setPendingPack(null);
         }}
       />
@@ -204,7 +215,7 @@ export function CapacityPackShop({
         </p>
         <div className="grid gap-3 sm:grid-cols-3">
           {textShopPacks().map((pack) => (
-            <CapacityPackCard key={pack.id} pack={pack} onBuy={() => buy(pack)} />
+            <CapacityPackCard key={pack.id} pack={pack} busy={buyBusy} onBuy={() => buy(pack)} />
           ))}
         </div>
       </section>
@@ -218,9 +229,11 @@ export function CapacityPackShop({
         </p>
         <div className="grid gap-3 sm:grid-cols-3">
           {memorableShopPacks().map((pack) => (
-            <CapacityPackCard key={pack.id} pack={pack} onBuy={() => buy(pack)} />
+            <CapacityPackCard key={pack.id} pack={pack} busy={buyBusy} onBuy={() => buy(pack)} />
           ))}
         </div>
+        {buyPending && <p className="mt-2 text-[11px] text-amber-300">{buyPending}</p>}
+        {buyError && <p className="mt-2 text-[11px] text-red-400">{buyError}</p>}
       </section>
     </div>
   );
@@ -228,9 +241,11 @@ export function CapacityPackShop({
 
 function CapacityPackCard({
   pack,
+  busy,
   onBuy,
 }: {
   pack: TurnPackDefinition;
+  busy?: boolean;
   onBuy: () => void;
 }) {
   const live = pack.shopLive;
@@ -270,7 +285,7 @@ function CapacityPackCard({
           </div>
           <button
             type="button"
-            disabled={!live}
+            disabled={!live || !!busy}
             onClick={onBuy}
             className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
               live
@@ -278,7 +293,7 @@ function CapacityPackCard({
                 : 'cursor-not-allowed border-slate-800 bg-slate-900 text-slate-600'
             }`}
           >
-            {live ? 'Buy (soon)' : 'Coming soon'}
+            {live ? (busy ? 'Buying…' : 'Buy') : 'Coming soon'}
           </button>
         </div>
       </div>

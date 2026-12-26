@@ -1,4 +1,5 @@
 import { freeWriterModelId, isPrivilegedPlayRequest } from '../_shared/playPrivileges.ts';
+import { debitGmTurnIfNeeded, refundGmTurnDebit } from '../_shared/gmTurnBalance.ts';
 import { sentenceRepairSystemPrompt } from '../_shared/gm/narrativePov.ts';
 import { readCheckPayload, readRepairPayload, renderCheckRequest, renderRepairRequest } from '../_shared/gm/gmSideRequests.ts';
 import {
@@ -367,6 +368,17 @@ Deno.serve(async (req) => {
     captureState = writerRequest.capture;
   }
 
+  const turnDebit = await debitGmTurnIfNeeded({
+    mode,
+    userId: caller.userId,
+    privileged,
+    clientApiKey: typeof body.clientApiKey === 'string' ? body.clientApiKey : '',
+    playerInput,
+  });
+  if (!turnDebit.ok) {
+    return respond({ error: turnDebit.error }, turnDebit.status);
+  }
+
   // 28w — every model call that answered this turn, for per-turn token logging.
   let calledModel: string | null = null;
   let servedProvider: string | null = null;
@@ -505,6 +517,7 @@ Deno.serve(async (req) => {
     const usage = turnUsage();
     if (!best.text) {
       scheduleTurnCapture('', providerError ? 'error' : 'empty');
+      await refundGmTurnDebit({ userId: caller.userId, debit: turnDebit });
       return respond(
         {
           error: providerError || 'The AI provider returned no content.',
@@ -533,6 +546,7 @@ Deno.serve(async (req) => {
     scheduleTurnCapture(best.text, 'ok');
     return ok;
   } catch (err) {
+    await refundGmTurnDebit({ userId: caller.userId, debit: turnDebit });
     const status = (err as { status?: number })?.status === 429 ? 429 : 502;
     scheduleTurnCapture('', status === 429 ? 'rate_limited' : 'error');
     const message = status === 429 ? 'Rate limit exceeded (429).' : 'GM proxy failure';
