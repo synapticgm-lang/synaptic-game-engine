@@ -236,51 +236,55 @@ function knowledgeLimited(text: string): boolean {
   return /\b(?:does not know|do not know|cannot say|can't say|don't know|not sure|have not|haven't|no established)\b/i.test(text);
 }
 
-function assertsUnrecordedSubject(text: string, subject: string): boolean {
-  const words = subject.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length >= 4 && !/^(?:whether|about|where|what|that|this|with|from|have|will|they|them|still|turns)$/.test(word));
-  if (words.length < 1) return false;
-  const hits = words.filter((word) => text.toLowerCase().includes(word)).length;
-  return hits >= Math.min(2, words.length) && !knowledgeLimited(text);
+const COUNT_WORDS: Record<string, number> = {
+  two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+};
+
+function spokenCounts(text: string): number[] {
+  const out: number[] = [];
+  for (const match of text.toLowerCase().matchAll(/\b(\d+|two|three|four|five|six|seven|eight|nine|ten)\b/g)) {
+    const raw = match[1] ?? '';
+    out.push(/^\d+$/.test(raw) ? Number(raw) : (COUNT_WORDS[raw] ?? 0));
+  }
+  return out.filter((n) => n > 0);
 }
 
-function groundedWord(hay: string, word: string): boolean {
-  const stem = word.replace(/s$/, '');
-  return new RegExp(`\\b(?:${word}|${stem}|${stem}s)\\b`, 'i').test(hay);
+/** A spoken quantity that names a different amount than the settled record. */
+function contradictsSettledFact(text: string, answer: { fact?: string; context?: string }): boolean {
+  const authorized = `${answer.fact ?? ''} ${answer.context ?? ''}`;
+  const allowed = new Set(spokenCounts(authorized));
+  if (!allowed.size) return false;
+  const said = spokenCounts(text);
+  if (!said.length) return false;
+  const priced = /\b(?:coin|price|cost|iron|coal)\b/i.test(text) && /\b(?:coin|price|cost|iron|coal)\b/i.test(authorized);
+  if (!priced) return false;
+  return said.some((n) => !allowed.has(n));
 }
 
-function openReplyDeferred(text: string): boolean {
-  const said = text.replace(/\s+/g, ' ').trim();
-  if (/\bask me later\b/i.test(said)) return true;
-  if (/\b(?:i(?:'ll| will) (?:tell you|answer))\s+(?:later|another time|some other time)\b/i.test(said)) return true;
-  // A hollow promise with no spoken content is not an answer. A real reply may still say what it will tell.
-  return /^(?:i(?:'ll| will) (?:tell you|answer))[.!]?$/i.test(said);
-}
-
-function openReplyGrounded(text: string, answer: { context?: string; subject: string; respondent?: string }): boolean {
-  // Pass 37 — "I will tell you what I know" is a real reply. Only a deferral fails the open obligation.
-  if (openReplyDeferred(text)) return false;
-  const claim = /\b(?:under|behind|beside)\b/i.test(text)
-    || /\bleads?\b[\s\S]{0,24}\bto\b/i.test(text)
-    || /\b(?:is|are|was|were|stays?)\b[\s\S]{0,32}\b(?:open|empty|shut|barred|fresh|watched|under)\b/i.test(text);
-  if (!claim) return true;
-  const grounded = `${answer.context ?? ''} ${answer.subject ?? ''}`;
-  const ignore = /^(?:that|this|with|from|have|will|they|them|said|here|there|then|than|what|when|your|you|the|and|stay|stays|keep|keeps|lead|leads|watch|watches|watched|after|under|quiet|today|open|shut|empty|fresh|still|plainly|their|about|which|would|could|should)$/;
-  const words = text.toLowerCase().match(/[a-z]{4,}/g) ?? [];
-  return words.filter((word) => !ignore.test(word)).every((word) => groundedWord(grounded, word));
+function disclosesLimitedFact(text: string, answer: { boundary?: string; context?: string }): boolean {
+  if (!answer.boundary || knowledgeLimited(text)) return false;
+  const parts = (answer.context ?? '').split(';').map((part) => part.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const limited = parts.some((part) => /\b(?:does not know|do not know|cannot say|can't say)\b/i.test(part));
+  if (!limited) return false;
+  const said = text.toLowerCase();
+  return parts.some((part) => {
+    if (part.length < 8 || /\b(?:does not know|do not know|cannot say|can't say)\b/i.test(part)) return false;
+    if (/^(?:neutral|friendly|unknown|hostile|wary|unfriendly)$/i.test(part)) return false;
+    return said.includes(part.toLowerCase().replace(/\.$/, ''));
+  });
 }
 
 function answerRealized(hay: string, answer: { kind: string; fact: string; subject: string; boundary?: string; context?: string; respondent?: string }): boolean {
   const text = hay.replace(/\s+/g, ' ').trim();
   if (!text) return false;
+  if (contradictsSettledFact(text, answer)) return false;
   if (answer.kind === 'open') {
-    if (/\?\s*$/.test(text)) return false;
-    if (answer.boundary && assertsUnrecordedSubject(text, answer.boundary)) return false;
-    if (!openReplyGrounded(text, { ...answer, respondent: (answer as { respondent?: string }).respondent })) return false;
+    if (disclosesLimitedFact(text, answer)) return false;
     return text.length >= 4;
   }
   const quoted = answer.fact.match(/"([^"]+)"/)?.[1];
   if (quoted && text.toLowerCase().includes(quoted.toLowerCase().replace(/\.$/, ''))) return true;
-  if (answer.kind === 'does_not_know') {
+  if (answer.kind === 'does_not_know' || knowledgeLimited(answer.fact ?? '')) {
     return knowledgeLimited(text);
   }
   if (answer.kind === 'refuses' || answer.kind === 'declines') return /\b(?:refus|declin|will not|won't)\w*\b/i.test(text);
@@ -291,7 +295,7 @@ function answerRealized(hay: string, answer: { kind: string; fact: string; subje
     const distinctive = factWords.filter((word) => !/^(?:said|that|this|with|from|have|will|they|them)$/.test(word));
     if (distinctive.length >= 1) {
       const hits = distinctive.filter((word) => text.toLowerCase().includes(word)).length;
-      return hits >= Math.min(2, distinctive.length) && !/\?\s*$/.test(text);
+      return hits >= Math.min(2, distinctive.length);
     }
     return false;
   }
@@ -324,10 +328,9 @@ export function spokenLinesCoverObligations(
   if (!quoted.length) return answeredStub;
   const hay = quoted.join(' ').replace(/\s+/g, ' ').trim();
   if (!hay) return answeredStub;
-  // A spoken question is not an answer, even when it repeats the asked keywords.
-  if (quoted.some((row) => /\?\s*$/.test(row.trim())) || /\?\s*$/.test(hay)) return false;
   return answers.every((row) => {
     if (answerRealized(hay, row)) return true;
+    if (row.kind === 'open') return false;
     const fact = (row.fact ?? '').replace(/\.$/, '').trim().toLowerCase();
     return !!fact && hay.toLowerCase().includes(fact);
   });
@@ -390,7 +393,14 @@ export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPa
     .trim();
   let page = body;
   if (page && !/[.!?]"?$/.test(page)) page = `${page}.`;
-  return page.replace(/\.{2,}/g, '.').replace(/\s+/g, ' ').trim();
+  page = page.replace(/\.{2,}/g, '.').replace(/\s+/g, ' ').trim();
+  if (page) return page;
+  const answersLeft = record?.speech?.answers ?? [];
+  if (answersLeft.length && record?.speech?.addressee) {
+    const row = answersLeft[0]!;
+    return row.kind === 'open' ? openEngineLine(state, row) : (row.fact || '').trim();
+  }
+  return '';
 }
 
 export function formatTalkWriterFacing(

@@ -186,7 +186,9 @@ describe('3 — talk repair, rewrite skip, silence, and fact-gate stubs', () => 
     expect(repaired.prose).not.toMatch(/Which house/);
     const sealed = finalizeWriterPage({ ...state, completedEvent: packet }, repaired.prose, 'Talk to Bertil Quill');
     expect(sealed).toMatch(/Bertil Quill/);
-    expect(sealed).not.toMatch(/house by the ford/);
+    expect(sealed).toMatch(/house by the ford/);
+    expect(sealed).not.toMatch(/mouth shut|said nothing/i);
+    expect(sealed).not.toMatch(/Which house/);
   });
 
   it('a failed answer repair still gets the blocking rewrite', async () => {

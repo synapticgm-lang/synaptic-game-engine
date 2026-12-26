@@ -15,6 +15,7 @@ import { isRoadLabel } from './travelJourney';
 import { isLivingHostile, livingHostileRoster } from './hostileRoster';
 import { commerceBasketLabel, commerceQuoteSpeech, quoteCommerceBasket } from './commerceBasket';
 import { resolveClaimedWork } from './claimedWork';
+import { litrpgClassName } from './litrpgClassNames';
 import { splitProseSentences } from './proseSentences';
 
 export type PrimaryTurnEventKind =
@@ -1534,19 +1535,18 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
   const takeStep = steps.find((step) => step.action === 'take');
   if (takeStep) {
     const raw = (takeStep.target ?? takeStep.clause ?? action).replace(/^(?:i\s+)?(?:take|loot|pick up)\s+(?:the\s+)?/i, '').trim() || 'item';
-    const held = (state.inventory ?? []).some((row) => (row.name ?? '').toLowerCase().includes(raw.toLowerCase()));
-    const pluralLoot = /,|\bor\b|\band\b|\b(?:cores|coins|gear|items)\b/i.test(raw);
-    const fact = held ? `${actor} already held the ${raw}.` : `No ${raw} ${pluralLoot ? 'were' : 'was'} there to take.`;
+    const heldItem = (state.inventory ?? []).find((row) => (row.name ?? '').toLowerCase().includes(raw.toLowerCase()) || raw.toLowerCase().includes((row.name ?? '').toLowerCase()));
+    const fact = heldItem?.name ? `${actor} already held the ${heldItem.name}.` : `${actor} found nothing to take.`;
     return {
       ...base,
       kind: 'other',
       targets: [raw],
-      outcome: held ? 'success' : 'failure',
+      outcome: heldItem ? 'success' : 'failure',
       fact,
       required: [fact],
       pageSlots: [fact],
       verb: 'took',
-      eventOutcome: held ? 'resolved' : 'blocked',
+      eventOutcome: heldItem ? 'resolved' : 'blocked',
     };
   }
 
@@ -1603,6 +1603,13 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
   }
 
   const levelSlots = progression?.leveled ? formatLevelSlots(progression, sheet) : [];
+  const priorClass = extras?.priorState?.character?.classId ?? extras?.priorState?.character?.srd?.classId;
+  const nextClass = state.character?.classId ?? state.character?.srd?.classId;
+  const className = nextClass && nextClass !== priorClass
+    ? (state.engineMode === 'litrpg' ? litrpgClassName(state.character) : nextClass)
+    : null;
+  const classFact = className ? `${actor} chose ${className}.` : '';
+  const fact = [classFact, ...levelSlots].filter(Boolean).join(' ');
 
   return {
     ...base,
@@ -1611,11 +1618,9 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     outcome: 'success',
     verb: 'used',
     eventOutcome: 'resolved',
-    required: levelSlots,
-    pageSlots: levelSlots,
-    fact: levelSlots.join(' ') || (hostileNames(state).length
-      ? `${actor} held still. ${hostileNames(state).join(', ')} ${hostileNames(state).length === 1 ? 'is' : 'are'} still here.`
-      : `${actor} waited on ${prosePlaceName(state)}.`),
+    required: fact ? [fact] : [],
+    pageSlots: fact ? [fact] : [],
+    ...(fact ? { fact } : {}),
   };
 }
 
@@ -1761,7 +1766,7 @@ export function composeSettledPage(state: GameState, prose: string): string {
     next = next.replace(/["“]([^"”]*gave nothing away[^"”]*)["”]/gi, '$1');
   }
   const lootNames = (state.completedEvent?.loot ?? []).map((name) => name.trim()).filter(Boolean);
-  if (lootNames.length && /\b(?:loot|body|corpse|took it off the body)\b/i.test(`${record.attempted ?? ''} ${next}`)) {
+  if (lootNames.length) {
     const missingLoot = lootNames.filter((name) => !next.toLowerCase().includes(name.toLowerCase()));
     if (missingLoot.length) next = `${next} ${actor} took ${missingLoot.join(', ')}.`.replace(/\s+/g, ' ').trim();
   }

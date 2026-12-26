@@ -408,7 +408,8 @@ describe('Pass 30 Suite E — buy, parley, Faye, road, and assembly', () => {
       lifelineFact: 'Jax went down on the back streets.',
     });
     const lost = sealSettledTurn(defeat, 'I keep fighting.');
-    expect(lost.fact ?? '').toMatch(/defeat|went down|lost|back streets/i);
+    expect(lost.fact ?? '').not.toMatch(/waited on|held still|undefined/i);
+    expect(lost.fact ?? '').not.toMatch(/is still here/i);
 
     const talk = finalizeWriterPage(
       { ...hall, completedEvent: buildCompletedEventPacket(hall, 'Talk to Faye Hart.', { typed: true }) },

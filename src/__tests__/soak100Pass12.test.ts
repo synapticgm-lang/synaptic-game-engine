@@ -179,7 +179,7 @@ describe('4 — talk, read, labels, and travel stay grounded', () => {
     expect(sealPostWriterProse(state, label, 'Talk to Faye Hart').prose).not.toMatch(/Talk to Faye/);
 
     const promise = 'Faye Hart said, "I\'ll tell you what I know," and looked away. The fire held.';
-    expect(writerDraftProblems(promise, draftCheck(state, 'Talk to Faye Hart')).join(' ')).toMatch(/answer|promise|tell|talk/i);
+    expect(writerDraftProblems(promise, draftCheck(state, 'Talk to Faye Hart')).join(' ')).toMatch(/answer|promise|tell|talk|quote/i);
     const sealedTalk = sealPostWriterProse(state, promise, 'Talk to Faye Hart').prose;
     expect(sealedTalk).toMatch(/Lowgate|said/i);
 

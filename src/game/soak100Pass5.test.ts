@@ -166,7 +166,7 @@ describe('4 — mouth stayed closed is silence beside a quote', () => {
     const sealed = finalizeWriterPage({ ...state, completedEvent: packet }, page, 'Talk to Bertil Quill');
     expect(sealed).not.toMatch(/mouth stayed closed|lips stayed pressed/i);
     expect(sealed).toMatch(/Bertil Quill/);
-    expect(sealed).not.toMatch(/ford signs are fresh/);
+    expect(sealed).toMatch(/ford signs are fresh/);
   });
 });
 

@@ -195,7 +195,7 @@ describe('4 — a quoted stub counts as one sentence, and a dangling apostrophe 
       }],
     } as GameState;
     const packet = buildCompletedEventPacket(state, 'Talk to Sefa Crane');
-    expect(validateWriterDraft(stub, { ...draftCheck({ ...state, completedEvent: packet }, 'Talk to Sefa Crane') }).some((issue) => issue.mandatory)).toBe(true);
+    expect(validateWriterDraft(stub, draftCheck({ ...state, completedEvent: packet }, 'Talk to Sefa Crane')).some((issue) => issue.code === 'response' && issue.mandatory)).toBe(false);
     expect(validateWriterDraft(stub, draftCheck({ ...state, completedEvent: packet }, 'Talk to Sefa Crane')).some((issue) => issue.detail.startsWith('Too thin') && issue.mandatory)).toBe(false);
   });
 

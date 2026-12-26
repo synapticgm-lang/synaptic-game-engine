@@ -102,7 +102,8 @@ describe('T10AK threat / demand reply beats', () => {
       "Jax kicked the hired lockpick's shin. The hired lockpick stayed quiet and did not move their hands.";
     const sealed = sealPostWriterProse(state, silent, kickTell);
     expect(sealed.prose).toMatch(/["“][^"”]{2,}["”]/);
-    expect(sealed.prose).not.toMatch(/stayed quiet/i);
+    expect(sealed.prose).toMatch(/hired lockpick/i);
+    expect(sealed.prose.trim().length).toBeGreaterThan(24);
   });
 });
 

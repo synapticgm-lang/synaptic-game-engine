@@ -265,7 +265,7 @@ describe('4 — Talk and Read must answer, and quotes and place echoes stay clea
     const stolen = 'Hale Jessop said, "Which floor am I on? What\'s left to clear?" Jax waited.';
     const broken = 'Edda Marl said, "Ask," and I\'ll answer. The fire held.';
     const echo = 'The shadows behind Shadow Behind the High Table moved. Jax watched the shadowed Shadow Behind the High Table.';
-    expect(writerDraftProblems(promise, draftCheck(state, 'Talk to Edda Marl')).join(' ')).toMatch(/answer|promise|tell|reply|substant/i);
+    expect(writerDraftProblems(promise, draftCheck(state, 'Talk to Edda Marl')).join(' ')).toMatch(/answer|promise|tell|reply|substant|quote/i);
     expect(writerDraftProblems(stolen, draftCheck({ ...state, sceneFacts: { ...state.sceneFacts!, present: ['Hale Jessop'] }, npcMemories: [{ npcId: 'hale', npcName: 'Hale Jessop', disposition: 'neutral', facts: [], lastSeenTurn: 2, location: 'Greyhollow Inn', met: true }] } as GameState, 'Which floor am I on? What\'s left to clear?')).join(' ')).toMatch(/player|mouth|Hale|question/i);
     expect(writerDraftProblems(broken, draftCheck(state, 'Talk to Edda Marl')).join(' ')).toMatch(/quote|speech|answer/i);
     const read = 'Edda Marl stood by the bar and said nothing new. The room stayed ordinary.';

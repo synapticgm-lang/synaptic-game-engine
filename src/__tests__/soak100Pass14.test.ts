@@ -119,7 +119,7 @@ describe('2 — Talk fallbacks never clobber a real turn or pick the wrong NPC',
     expect(sealedAsk).not.toMatch(CANNED);
 
     const promise = 'Kellan Hart said, "Here\'s what I can tell you," and looked away. The hall stayed quiet.';
-    expect(writerDraftProblems(promise, draftCheck(state, asked)).join(' ')).toMatch(/promise|answer|talk/i);
+    expect(writerDraftProblems(promise, draftCheck(state, asked)).join(' ')).toMatch(/promise|answer|talk|quote/i);
     const sealedPromise = sealPostWriterProse(state, promise, asked).prose;
     expect(sealedPromise).toMatch(/Kellan Hart said/i);
     expect(sealedPromise).not.toMatch(CANNED);

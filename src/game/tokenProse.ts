@@ -332,6 +332,10 @@ export function handedCountText(state: GameState, packet?: CompletedEventPacket)
     packet?.lastCheck?.outcome === 'failure' ? `check failed: ${packet.lastCheck.label}` : '',
     packet?.resources && packet.resources.hp >= packet.resources.maxHp ? 'unhurt' : '',
     ...(packet?.physicalScene ?? []),
+    ...(packet?.settledTurn?.speech?.answers ?? []).flatMap((row) => [row.fact ?? '', row.context ?? '']),
+    ...(state.npcMemories ?? []).flatMap((mem) => mem.facts ?? []),
+    typeof state.turn === 'number' ? `turn ${state.turn}` : '',
+
     ...refEnumOf(state, packet).map((r) => r.display),
     clockMark(state),
     PAGE_MARK,
@@ -427,7 +431,12 @@ export function lineHasUnhandedCount(text: string, handed: string): boolean {
     const n = countValue(m[1]!);
     const word = WORD_FOR_NUM[n];
     const said = new RegExp(`\\b(?:${n}${word ? `|${word}` : ''})\\b`);
-    if (!said.test(handed) && !handed.includes(m[1]!.toLowerCase())) return true;
+    // A turn index is not a scene count. It authorizes only a line that names that turn.
+    const counted = handed.replace(/\bturn\s+\d+\b/g, ' ');
+    if (said.test(counted) || counted.includes(m[1]!.toLowerCase())) continue;
+    const turnOnly = new RegExp(`\\bturn\\s+(?:${n}${word ? `|${word}` : ''})\\b`);
+    if (turnOnly.test(handed) && turnOnly.test(src.toLowerCase())) continue;
+    return true;
   }
   return false;
 }

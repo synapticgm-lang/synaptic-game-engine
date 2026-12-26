@@ -40,7 +40,9 @@ import {
   renderWriterDraft,
   runWriterTurn,
   runWriterTurnWithFightRetry,
+  validateWriterDraft,
 } from '../game/writerTurn';
+import { spokenLinesCoverObligations } from '../game/talkEnvelope';
 import type { GameState, Settings } from '../game/types';
 
 vi.mock('../game/aiService', async (orig) => (await import('./replayBank/writerQueue')).mockAiService(await orig()));
@@ -505,11 +507,22 @@ describe('Pass 25 Suite B — conversational obligations', () => {
       beat(whoTok, 'The blacksmith is here.'),
       beat(whoTok, 'The blacksmith works iron by the river, and the forge sits in the smithy yard.'),
     ];
-    const accepted = drafts.map((raw) => renderWriterDraft(raw, hall, packet).prose);
-    expect(accepted.slice(0, 6).every((prose) => !prose)).toBe(true);
-    expect(accepted[6]).toMatch(/Lisle Moss/i);
-    expect(accepted[6]).toMatch(/blacksmith/i);
-    expect(accepted[6]).toMatch(/forge/i);
+    const accepted = drafts.map((raw) => renderWriterDraft(raw, { ...hall, completedEvent: packet }, packet));
+    const check = {
+      state: { ...hall, completedEvent: packet },
+      playerInput: T3_ASK,
+      intent: parsePlayerIntent(T3_ASK, hall),
+      engineFact: packet.settledTurn?.fact ?? T3_ASK,
+      previousGm: '',
+    };
+    expect(accepted.slice(0, 6).every((draft) => {
+      if (!draft.prose) return true;
+      return validateWriterDraft(draft.prose, { ...check, speech: draft.speech }).some((issue) => issue.mandatory)
+        || !spokenLinesCoverObligations(draft.speech ?? [], packet, draft.prose);
+    })).toBe(true);
+    expect(accepted[6]?.prose).toMatch(/Lisle Moss/i);
+    expect(accepted[6]?.prose).toMatch(/blacksmith|forge|smithy/i);
+    expect(spokenLinesCoverObligations(accepted[6]?.speech ?? [], packet, accepted[6]?.prose ?? '')).toBe(true);
   });
 
   it('retry exhaustion publishes an engine-owned grounded answer, never an unanswered draft', async () => {

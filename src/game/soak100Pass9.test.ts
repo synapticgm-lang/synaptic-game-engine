@@ -210,6 +210,6 @@ describe('3 — the addressed target must speak, and a truncated sentence fails'
     expect(kept.prose.trim().length).toBeGreaterThan(24);
     expect(kept.prose).not.toBe(STORYTELLER_RETRY_MESSAGE);
     expect(kept.prose).toMatch(/Opened-Grave Walker/);
-    expect(kept.prose).not.toMatch(/grave is open/);
+    expect(kept.prose).toMatch(/grave is open/);
   });
 });

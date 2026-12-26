@@ -4038,7 +4038,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
           ? pinClockTimeOfDay(applyCommittedNarrative(workingState, cleanText, nextTurn, sanitizedInput), liveCurrent)
           : applyCommittedNarrative(workingState, cleanText, nextTurn, sanitizedInput),
       }).sceneFacts;
-      const committedTurnState: GameState = {
+      const committedTurnState: GameState = syncActiveTitle({
         ...workingState,
         ...updates,
         character: baseChar,
@@ -4047,14 +4047,14 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         sceneFacts: committedFacts,
         openingEstablishment: liveCurrent.openingEstablishment,
         log: [...liveCurrent.log, gmLogEntryBase],
-      };
+      });
       let heardChoices = dropAbsentListenerChips(committedTurnState, committedChoices, cleanText);
       if (!authoredBook) {
         heardChoices = shapeLiveTurnPad(committedTurnState, heardChoices);
       }
       const gmLogEntry = withLitrpgSystemWindow(
         withOfferedChoices(gmLogEntryBase, { ...committedTurnState, choices: heardChoices }),
-        { ...workingState, ...updates, character: baseChar },
+        committedTurnState,
         sanitizedInput
       );
       if (!authoredBook) {
@@ -4065,7 +4065,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         );
         if (talkCard.card) places = talkCard.places;
       }
-      let mergedStateDraft: GameState = {
+      let mergedStateDraft: GameState = syncActiveTitle({
         ...workingState,
         ...updates,
         journey: liveCurrent.journey ?? null,
@@ -4074,7 +4074,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         roadDay: liveCurrent.roadDay,
         lastLongRestAt: liveCurrent.lastLongRestAt,
         daysWithoutFood: liveCurrent.daysWithoutFood,
-        character: baseChar,
+        character: committedTurnState.character,
         lastExplicitSystemRead: (
           isTypedSystemRead({ ...liveCurrent, character: baseChar }, sanitizedInput)
           || isTypedSystemRead({ ...liveCurrent, character: baseChar }, typedAction)
@@ -4140,7 +4140,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         ),
         runManifest: liveCurrent.runManifest ?? workingState.runManifest,
         ...(turnFrame ? { turnFrameTheme: turnFrame } : {}),
-      };
+      });
       // T10SM1 — playPhase only via setPlayPhase (phased already went through applyPlayPhaseAfterHp).
       {
         const phase =
@@ -4282,10 +4282,10 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       mergedState = creditFillerOffers(mergedState, heardChoices);
       // q43-OCD: one shared pad commit (pad → stamp offered chips / recentOfferedActions → replay hash).
       // Do not reshape after this: commitOfferedTurn already owns the legal pad.
-      mergedState = commitOfferedTurn(
+      mergedState = syncActiveTitle(commitOfferedTurn(
         { ...mergedState, choices: heardChoices, pendingWriterRetry: null },
         gmEntry.id
-      );
+      ));
       const postCommitImageJobs: ImageGenJob[] = [];
       const allowSceneArt = storyHasBody(cleanText) && !imagesKilled();
       if (imagesKilled()) {

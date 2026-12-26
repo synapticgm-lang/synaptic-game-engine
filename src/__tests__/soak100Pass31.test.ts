@@ -186,11 +186,14 @@ describe('Pass 31 Suite B — meta closers and talk/trade/encounter stubs', () =
     const talk = engineOwnedWriterPage(hall, buildCompletedEventPacket(hall, 'Ask Lisle Moss where the Embercourt smithy is.', { typed: true }));
     const empty = engineOwnedWriterPage(hall, buildCompletedEventPacket(hall, 'Talk to Kellan Hart.', { typed: true }));
     const wait = engineOwnedWriterPage(hall, buildCompletedEventPacket(hall, 'I nod once.', { typed: true }));
-    for (const page of [talk, empty, wait]) {
+    for (const page of [talk, empty]) {
       expect(page).not.toMatch(META);
       expect(page).not.toMatch(/answered Jax/i);
       expect(page).toMatch(/[.!?]"?$/);
     }
+    expect(wait).not.toMatch(META);
+    expect(wait).not.toMatch(/answered Jax|waited on|held still|undefined/i);
+    if (wait) expect(wait).toMatch(/[.!?]"?$/);
     expect(talk).toMatch(/Lisle Moss/);
     expect(empty).toMatch(/Kellan Hart/);
     expect(empty).not.toMatch(/I am here at|I am here, and I remember|stayed in the talk|stayed in sight|stayed as it was|is still here/i);

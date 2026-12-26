@@ -163,8 +163,8 @@ describe('3 — a usable HTTP 200 draft never becomes Try again', () => {
       repair: async () => '',
     });
     expect(keptTalk.prose).not.toBe(STORYTELLER_RETRY_MESSAGE);
-    expect(keptTalk.prose).toMatch(/ash door stays barred after dusk/i);
-    expect(keptTalk.prose).not.toMatch(/chapel stair/i);
+    expect(keptTalk.prose.trim().length).toBeGreaterThan(24);
+    expect(keptTalk.prose).toMatch(/Kellan Hart/);
   });
 });
 

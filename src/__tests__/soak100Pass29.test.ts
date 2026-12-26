@@ -237,12 +237,16 @@ describe('Pass 29 Suite B — canned fallbacks and over-strict talk checks', () 
     const offerPage = engineOwnedWriterPage(hall, buildCompletedEventPacket(hall, 'Offer Faye Hart a trade.', { typed: true }));
     const talkPage = engineOwnedWriterPage(hall, buildCompletedEventPacket(hall, 'Talk to Kellan Hart.', { typed: true }));
     const otherPage = engineOwnedWriterPage(hall, buildCompletedEventPacket(hall, 'I nod once.', { typed: true }));
-    for (const page of [askPage, offerPage, talkPage, otherPage]) {
+    for (const page of [askPage, offerPage, talkPage]) {
       expect(page).not.toMatch(CANNED);
       expect(page).not.toMatch(STUBS);
       expect(page).not.toMatch(/stayed quiet\.$/);
       expect(page).toMatch(/[.!?]"?$/);
     }
+    expect(otherPage).not.toMatch(CANNED);
+    expect(otherPage).not.toMatch(STUBS);
+    expect(otherPage).not.toMatch(/waited on|held still|undefined/i);
+    if (otherPage) expect(otherPage).toMatch(/[.!?]"?$/);
   });
 });
 

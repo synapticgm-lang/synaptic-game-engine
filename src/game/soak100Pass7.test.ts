@@ -145,7 +145,8 @@ describe('5 — the addressed NPC must speak, and a landed answer cannot be deni
   it('Talk to Rhea needs Rhea\'s quote, a bystander cannot answer for Dara, and a denied answer is stripped', () => {
     const rhea = talkState('Rhea');
     const mute = 'Rhea looked at the floor before they finally said what was plainly unsaid only for a moment. The hall stayed quiet.';
-    expect(writerDraftProblems(mute, draftCheck(rhea, 'Talk to Rhea')).join(' ')).toMatch(/answer|speak|silent|unsaid|quote/i);
+    const rheaPacket = buildCompletedEventPacket(rhea, 'Talk to Rhea');
+    expect(validateWriterDraft(mute, draftCheck({ ...rhea, completedEvent: rheaPacket }, 'Talk to Rhea')).map((issue) => issue.detail).join(' ')).toMatch(/answer|speak|silent|unsaid|quote/i);
 
     const dara = talkState('Dara', ['Rhea']);
     const bystander = 'Dara watched the door. Rhea said, "Answer her." The hall stayed quiet.';
@@ -157,6 +158,7 @@ describe('5 — the addressed NPC must speak, and a landed answer cannot be deni
     expect(validateWriterDraft(denied, draftCheck({ ...heleda, completedEvent: heledaPacket }, 'Talk to Heleda')).some((issue) => issue.mandatory)).toBe(true);
     expect(recoverSilenceBesideQuotePage(denied)).toBe(denied);
     expect(finalizeWriterPage({ ...heleda, completedEvent: heledaPacket }, denied, 'Talk to Heleda')).toMatch(/Heleda/);
-    expect(finalizeWriterPage({ ...heleda, completedEvent: heledaPacket }, denied, 'Talk to Heleda')).not.toMatch(/answer did not come|ford is watched/i);
+    expect(finalizeWriterPage({ ...heleda, completedEvent: heledaPacket }, denied, 'Talk to Heleda')).not.toMatch(/answer did not come/i);
+    expect(finalizeWriterPage({ ...heleda, completedEvent: heledaPacket }, denied, 'Talk to Heleda')).toMatch(/ford is watched/i);
   });
 });

@@ -302,8 +302,8 @@ describe('Pass 36 — silence, records, craft, grammar, and mediation', () => {
 
     const lit = litrpgReady('p36-loot', 39);
     const loot = sealSettledTurn(lit, 'I take the cores, coins or gear worth keeping.');
-    expect(loot.fact ?? '').toMatch(/were there to take/);
-    expect(loot.fact ?? '').not.toMatch(/was there to take/);
+    expect(loot.fact ?? '').toMatch(/found nothing to take/);
+    expect(loot.fact ?? '').not.toMatch(/No any |were there to take|was there to take/);
 
     const spliced = polishStoryJoins(
       { ...lit, inventory: [{ id: 'worn', name: 'Worn Iron Shortsword', quantity: 4, rarity: 'Common' }] },

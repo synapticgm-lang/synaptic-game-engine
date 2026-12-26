@@ -136,6 +136,8 @@ export type DraftCheck = {
   previousGm: string;
   /** State before this turn's commits. Mechanical truth is the delta from this snapshot. */
   priorState?: GameState;
+  /** Speech that survived rendering and cleanup. Coverage reads this, not discarded lines. */
+  speech?: readonly { speaker: string; words: string }[];
 };
 /** Render a raw writer reply (token JSON or plain text) to player prose; '' when nothing usable. */
 function logWriterReject(raw: string, reason: string): void {
@@ -147,38 +149,59 @@ function logWriterReject(raw: string, reason: string): void {
 
 export function renderWriterDraft(raw: string, state: GameState, packet?: CompletedEventPacket, opts?: { partial?: boolean }): WriterDraft {
   if (!raw?.trim()) {
-    logWriterReject(raw, 'empty writer reply');
+    logWriterReject(raw, 'empty-raw');
     return { prose: '', path: 'last-resort' };
   }
   const protocol = looksLikeProtocolResidue(raw) || looksLikeTokenJson(raw);
   if (protocol && !decodeCompleteWireBeat(raw)) {
-    logWriterReject(raw, 'incomplete WireBeat or protocol residue');
+    logWriterReject(raw, 'incomplete-wire-beat');
     return { prose: '', path: 'last-resort' };
   }
   // Brief 28 — one contract validator before accept; tags fail (no leak-strip).
   const contract = validateWriterOutput(raw, 'token_prose');
   if (!contract.ok && contract.issues.includes('prose-contract-break')) {
-    logWriterReject(raw, 'prose-contract-break');
+    logWriterReject(raw, 'raw-contract-break');
     return { prose: '', path: 'last-resort' };
   }
   const accepted = acceptTokenOrLedgerStory(raw, state, packet, {
     lenient: true,
     noLedgerFallback: true,
   });
-  const prose = realizeEnglishItemNouns((accepted.prose ?? '').trim());
-  if (!stripChoiceList(stripActionTags(prose)).trim() || !isCompleteStoryPage(prose)) {
-    logWriterReject(raw, 'incomplete story page');
+  const acceptedProse = (accepted.prose ?? '').trim();
+  const prose = realizeEnglishItemNouns(acceptedProse);
+  debugLogger.record('WRITER_RENDER', 'Writer draft accepted', {
+    turn: state.turn ?? 0,
+    notes: accepted.notes,
+    acceptedProse: acceptedProse.slice(0, 2000),
+    speech: accepted.speech ?? [],
+    dropped: accepted.dropped ?? [],
+    inputLines: accepted.dropped ? (accepted.speech?.length ?? 0) + accepted.dropped.length : undefined,
+  });
+  if (!acceptedProse) {
+    logWriterReject(raw, 'no-accepted-lines');
     return { prose: '', path: accepted.path };
   }
-  if (proseBreaksWriterContract(prose) || hasInvalidLedgerRef(prose) || unauthorizedForeignScript(prose)) {
-    logWriterReject(raw, 'writer contract, ledger ref, or foreign script');
+  if (!stripChoiceList(stripActionTags(prose)).trim()) {
+    logWriterReject(raw, 'empty-after-strip');
     return { prose: '', path: accepted.path };
   }
-  const needsAnswer = !opts?.partial && !!(packet?.settledTurn?.speech?.answers?.length || packet?.settledTurn?.speech?.obligations?.length);
-  if (packet && needsAnswer && !spokenLinesCoverObligations(accepted.speech ?? [], packet, prose)) {
-    logWriterReject(raw, 'settled answer missing from typed speech');
+  if (!isCompleteStoryPage(prose)) {
+    logWriterReject(raw, 'incomplete-story-page');
     return { prose: '', path: accepted.path };
   }
+  if (proseBreaksWriterContract(prose)) {
+    logWriterReject(raw, 'painted-contract-break');
+    return { prose: '', path: accepted.path };
+  }
+  if (hasInvalidLedgerRef(prose)) {
+    logWriterReject(raw, 'invalid-ledger-ref');
+    return { prose: '', path: accepted.path };
+  }
+  if (unauthorizedForeignScript(prose)) {
+    logWriterReject(raw, 'foreign-script');
+    return { prose: '', path: accepted.path };
+  }
+  void opts;
   const { refs, speech, quotes, dropped } = accepted;
   const stamped = stampSpeechQuoteIds(speech, state.turn ?? 0);
   const proposals = contract.proposals;
@@ -242,7 +265,7 @@ function unresolvedProblem(why: string, playerInput: string, engineFact: string)
     // Instruction and content stay on separate lines so the model cannot echo a glued prompt as story.
     return `State the ENGINE RESULT plainly as already settled.\nENGINE RESULT: ${engineFact.slice(0, 240)}`;
   }
-  if (why === 'speech, no reply' || why === 'asked person, no reply') return 'Someone must answer the player in quoted speech.';
+  if (why === 'speech, no reply' || why === 'asked person, no reply') return 'The addressed respondent did not answer.';
   if (why === 'question unanswered') return 'Answer the player\'s question directly.';
   const target = why.match(/^named target missing \((.+)\)$/)?.[1];
   if (target) return `Show the player acting on the ${target}.`;
@@ -290,14 +313,17 @@ function issueFromDetail(detail: string): WriterDraftIssue {
 
 /** One structured validator. Mandatory issues reject the page; grammar issues are repaired. */
 export function validateWriterDraft(prose: string, check: DraftCheck): WriterDraftIssue[] {
+  if (!(prose ?? '').trim()) {
+    return [{ code: 'empty', slot: 'page', detail: 'No usable story came back.', mandatory: true, severity: 'mandatory' }];
+  }
   const mapped = writerDraftProblems(prose, check).map(issueFromDetail);
   const packet = check.state.completedEvent;
   const answers = packet?.settledTurn?.speech?.answers ?? [];
-  if (answers.length && !spokenLinesCoverObligations(undefined, packet!, prose)) {
+  if (answers.length && !spokenLinesCoverObligations(check.speech, packet!, prose) && !mapped.some((issue) => issue.code === 'response')) {
     mapped.push({
       code: 'response',
       slot: packet?.settledTurn?.speech?.addressee ?? 'speech',
-      detail: 'The settled response is not realized by the addressed respondent.',
+      detail: 'The addressed respondent did not answer.',
       mandatory: true,
       severity: 'mandatory',
     });
@@ -381,6 +407,13 @@ function silenceSubject(text: string, who: string, aliases: readonly string[] = 
   return namesRespondent(text, who, aliases) || /\b(?:he|she|they)\b/i.test(text);
 }
 
+/** Sentence-initial articles are not a different speaker. Other capitalized names still are. */
+function silenceNamesOther(text: string, who: string, aliases: readonly string[] = []): boolean {
+  const rest = text.replace(/^\s*(?:The|A|An)\b\s*/i, '');
+  const names = rest.match(/\b[A-Z][a-z'’-]+\b/g) ?? [];
+  return names.some((name) => !namesRespondent(name, who, aliases));
+}
+
 function narratorDeniesSpokenReply(prose: string, who: string, aliases: readonly string[] = []): boolean {
   const sentences = (prose ?? '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+/);
   let spoke = false;
@@ -388,7 +421,7 @@ function narratorDeniesSpokenReply(prose: string, who: string, aliases: readonly
     const quoted = /["“][^"”]{2,}["”]/.test(sentence) && /\b(?:said|answered|replied)\b/i.test(sentence.replace(/["“][^"”]*["”]/g, ' '));
     if (quoted && (namesRespondent(sentence, who, aliases) || spoke)) spoke = true;
     const narrated = sentence.replace(/["“][^"”]*["”]/g, ' ');
-    if (spoke && SILENCE_DENIAL.test(narrated) && (silenceSubject(narrated, who, aliases) || !/\b[A-Z][a-z'’-]+\b/.test(narrated))) return true;
+    if (spoke && SILENCE_DENIAL.test(narrated) && (silenceSubject(narrated, who, aliases) || !silenceNamesOther(narrated, who, aliases))) return true;
     if (!spoke && SILENCE_DENIAL.test(narrated) && silenceSubject(narrated, who, aliases)) {
       const later = sentences.slice(sentences.indexOf(sentence) + 1).join(' ');
       if (/["“][^"”]{2,}["”]/.test(later) && (namesRespondent(later, who, aliases) || /\b(?:said|answered|replied)\b/i.test(later))) return true;
@@ -397,12 +430,12 @@ function narratorDeniesSpokenReply(prose: string, who: string, aliases: readonly
   return false;
 }
 
-function dropSilenceBesideSpeech(prose: string, who: string, aliases: readonly string[] = []): string {
+export function dropSilenceBesideSpeech(prose: string, who: string, aliases: readonly string[] = []): string {
   if (!who || !narratorDeniesSpokenReply(prose, who, aliases)) return prose;
   return splitProseSentences(prose).filter((sentence) => {
     const narrated = sentence.replace(/["“][^"”]*["”]/g, ' ');
     if (!SILENCE_DENIAL.test(narrated)) return true;
-    return !(silenceSubject(narrated, who, aliases) || !/\b[A-Z][a-z'’-]+\b/.test(narrated));
+    return !(silenceSubject(narrated, who, aliases) || !silenceNamesOther(narrated, who, aliases));
   }).join(' ');
 }
 
@@ -549,17 +582,9 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   }
   if (isTalkTurn(check.playerInput, check.intent) && here.length) {
     const packet = check.state.completedEvent;
-    const openReply = (packet?.settledTurn?.speech?.answers ?? []).every((row) => row.kind === 'open')
-      && !!packet?.settledTurn?.speech?.addressee
-      && new RegExp(`\\b${(packet.settledTurn.speech.addressee ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} (?:answered|gave an answer)\\b`, 'i').test(text);
-    if (packet?.settledTurn?.speech?.answers?.length && !spokenLinesCoverObligations(undefined, packet, text)) {
-      out.push('The settled response is not realized by the addressed respondent.');
-    } else if (!quotedNow && packet?.settledTurn?.speech?.addressee && !openReply) {
-      out.push('Someone must answer the player in quoted speech.');
-    }
     const addressed = (packet?.settledTurn?.speech?.addressee ?? addressedTalkName(check.playerInput, here, check.engineFact)).trim();
     if (addressed && quotedNow && !addressedSpeakerQuoted(text, addressed)) {
-      out.push(`Someone must answer the player in quoted speech. ${addressed} is the addressed speaker.`);
+      out.push(`The addressed respondent did not answer. ${addressed} is the addressed speaker.`);
     }
   }
   const pc = (check.state.character?.name ?? '').trim();
@@ -640,7 +665,7 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   if (defeatedFoeActsLiving(check.state, text)) {
     out.push('Fallen lock: a defeated foe cannot act, speak, or stir as a living person.');
   }
-  if (proseBreaksMechanicalTruth(check.priorState, check.state, text)) {
+  if (proseBreaksMechanicalTruth(check.priorState, check.state, text) || claimsFailedAcquisition(check.state, text)) {
     out.push('Mechanical lock: do not narrate a craft, a drink, or a spent stat point this turn did not record.');
   }
   const invented = inventedPersonName(check.state, text);
@@ -656,9 +681,6 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   }
   if (proseErasesHostiles(check.state, text)) {
     out.push('Hostile lock: the road cannot be quiet or empty while a foe is present.');
-  }
-  if (emptyTalkPromise(check, text)) {
-    out.push('Talk lock: an empty promise is not an answer. The addressed person must say something concrete.');
   }
   if (successfulReadWithoutTell(check, text)) {
     out.push('Read lock: a successful Read must reveal a concrete tell or clue.');
@@ -677,9 +699,6 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   }
   if (brokenDialogueQuote(text) || playerQuestionOutsideQuotes(check.playerInput, text)) {
     out.push('Quote lock: speech cannot continue unquoted after the quote closes.');
-  }
-  if (talkQuestionUnanswered(check, text)) {
-    out.push('Talk lock: the addressed person must answer the question.');
   }
   if (locationEcho(check.state, text)) {
     out.push('Place name echo: a location name cannot repeat the words just before it.');
@@ -709,7 +728,7 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
     const quoted = text.includes('"') || text.includes('\u201c');
     let namedHere = false;
     for (let i = 0; i < here.length; i++) if (mentionsName(text, here[i]!)) namedHere = true;
-    if (seated && !quoted && !namedHere) out.push('Someone must answer the player in quoted speech.');
+    if (seated && !quoted && !namedHere) out.push('The addressed respondent did not answer.');
   }
   return [...new Set(out)];
 }
@@ -758,8 +777,14 @@ export function runWriterTurn(opts: {
   const check = checkWithSearchFound(opts.check);
   const rendered = renderWriterDraft(opts.firstRaw, check.state, packet);
   const salvaged = rendered.prose ? '' : salvageUsableWriterDraft(opts.firstRaw, packet);
-  const first = salvaged ? { ...rendered, prose: salvaged, path: '13c' as const } : rendered;
-  const problems = writerDraftProblems(first.prose, check);
+  const painted = salvaged ? { ...rendered, prose: salvaged, path: '13c' as const } : rendered;
+  const addressee = (packet.settledTurn?.speech?.addressee ?? '').trim();
+  const first = {
+    ...painted,
+    prose: dropSilenceBesideSpeech(painted.prose, addressee, addresseeAliases(check.state, addressee)),
+  };
+  const checkWithSpeech = { ...check, speech: first.speech };
+  const problems = writerDraftProblems(first.prose, checkWithSpeech);
   if (!first.prose) return { ...first, outcome: 'empty', problems, remaining: problems, firstDraft: '' };
   // Brief 06: speech is the typed beat only — do not append canned said-lines.
   const finished = finishCommittedProse(first.prose, check, packet, first.quotes);
@@ -1031,30 +1056,38 @@ export async function runWriterTurnWithFightRetry(opts: {
   const firstTurn = await runWriterTurnFightOnly({ ...opts, check });
   let accepted = await settleDraft(firstTurn, 1);
   const fightAlreadyRetried = accepted.fightRetry === 'retried' || accepted.fightRetry === 'added';
-  let prose = (accepted.prose ?? '').replace(/\s+/g, ' ').trim();
-  let issues = validateWriterDraft(prose, check);
+  const addressee = (opts.packet.settledTurn?.speech?.addressee ?? '').trim();
+  const aliases = addresseeAliases(check.state, addressee);
+  let prose = dropSilenceBesideSpeech((accepted.prose ?? '').replace(/\s+/g, ' ').trim(), addressee, aliases);
+  let issues = validateWriterDraft(prose, { ...check, speech: accepted.speech });
   let mandatory = issues.filter((issue) => issue.mandatory);
   let draftRetry: WriterTurnRetryResult['draftRetry'];
   let fightDraft = accepted.fightDraft;
   recordPublicationTrace({ ...traceBase, stage: 'writer-validate', attempt: 1, issues, renderedDraft: prose });
 
-  if (prose && !mandatory.length) {
-    const sealed = finalizeWriterPage(check.state, prose, check.playerInput);
-    const finalIssues = validateWriterDraft(sealed, check).filter((issue) => issue.mandatory);
-    if (!finalIssues.length) {
+  const publishWriter = (turn: WriterTurnRetryResult, draft: string, attempt: number, source: PublicationSource): WriterTurnRetryResult | null => {
+    const sealed = finalizeWriterPage(check.state, draft, check.playerInput);
+    const finalIssues = validateWriterDraft(sealed, { ...check, speech: turn.speech }).filter((issue) => issue.mandatory);
+    const truthBreak = finalIssues.some((issue) => issue.code === 'truth');
+    if (!finalIssues.length || (!truthBreak && draft.trim() && !validateWriterDraft(draft, { ...check, speech: turn.speech }).some((issue) => issue.mandatory))) {
+      const published = !finalIssues.length ? sealed : draft;
       recordPublicationTrace({
         ...traceBase,
         stage: 'publish',
-        attempt: 1,
-        proseBefore: prose,
-        proseAfter: sealed,
-        publicationSource: publicationSourceOf(accepted.path, draftRetry, !!accepted.answerRepair?.repaired),
-        publishedProse: sealed,
+        attempt,
+        proseBefore: draft,
+        proseAfter: published,
+        publicationSource: source,
+        publishedProse: published,
       });
-      return { ...accepted, prose: sealed, outcome: 'accepted', remaining: writerDraftProblems(sealed, check) };
+      return { ...turn, prose: published, outcome: 'accepted', remaining: writerDraftProblems(published, check) };
     }
-    issues = finalIssues;
-    mandatory = finalIssues;
+    return null;
+  };
+
+  if (prose && !mandatory.length) {
+    const published = publishWriter(accepted, prose, 1, publicationSourceOf(accepted.path, draftRetry, !!accepted.answerRepair?.repaired));
+    if (published) return published;
   }
 
   if (!fightAlreadyRetried) {
@@ -1064,40 +1097,20 @@ export async function runWriterTurnWithFightRetry(opts: {
     recordPublicationTrace({ ...traceBase, stage: 'writer-rewrite', attempt: 2, rewriteRequest: problem, rewriteDraft: raw });
     fightDraft = raw.trim() ? raw.trim().slice(0, 1200) : fightDraft;
     accepted = await settleDraft(runWriterTurn({ ...opts, check, firstRaw: raw }), 2);
-    prose = (accepted.prose ?? '').replace(/\s+/g, ' ').trim();
-    issues = validateWriterDraft(prose, check);
+    prose = dropSilenceBesideSpeech((accepted.prose ?? '').replace(/\s+/g, ' ').trim(), addressee, aliases);
+    issues = validateWriterDraft(prose, { ...check, speech: accepted.speech });
     mandatory = issues.filter((issue) => issue.mandatory);
     draftRetry = 'retried';
     if (prose && !mandatory.length) {
-      const sealed = finalizeWriterPage(check.state, prose, check.playerInput);
-      const finalIssues = validateWriterDraft(sealed, check).filter((issue) => issue.mandatory);
-      if (!finalIssues.length) {
-        recordPublicationTrace({
-          ...traceBase,
-          stage: 'publish',
-          attempt: 2,
-          proseBefore: prose,
-          proseAfter: sealed,
-          publicationSource: 'writer-rewrite',
-          publishedProse: sealed,
-        });
-        return {
-          ...accepted,
-          prose: sealed,
-          outcome: 'accepted',
-          remaining: writerDraftProblems(sealed, check),
-          draftRetry,
-          fightDraft,
-          fightRetry: accepted.fightRetry,
-        };
-      }
-      issues = finalIssues;
-      mandatory = finalIssues;
+      const published = publishWriter({ ...accepted, draftRetry, fightDraft }, prose, 2, 'writer-rewrite');
+      if (published) return { ...published, draftRetry, fightDraft, fightRetry: accepted.fightRetry };
     }
   }
 
   const owned = engineOwnedWriterPage(check.state, opts.packet);
-  const sealedOwned = finalizeWriterPage(check.state, owned, check.playerInput);
+  const sealedOwned = owned.trim()
+    ? finalizeWriterPage(check.state, owned, check.playerInput)
+    : (prose.trim() || owned);
   const ownedIssues = validateWriterDraft(sealedOwned, check);
   recordPublicationTrace({
     ...traceBase,
@@ -1196,54 +1209,73 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
   const addressee = (sealed.completedEvent?.settledTurn?.speech?.addressee ?? '').trim();
   next = dropSilenceBesideSpeech(next, addressee, addresseeAliases(sealed, addressee));
   next = scrubInventedPersonNames(sealed, next);
+  next = stripSceneSystemLeaks(sealed, next);
+  next = appendMissingSettledReply(sealed, next, playerInput);
   const incoming = validateWriterDraft(next, check).filter((issue) => issue.mandatory);
-  if (incoming.length && sealed.completedEvent) {
-    const owned = composeSettledPage(sealed, engineOwnedWriterPage(sealed, sealed.completedEvent));
-    recordPublicationTrace({
-      stage: 'finalize-replace',
-      mode: sealed.engineMode,
-      turn: sealed.turn,
-      playerInput,
-      replacementStage: 'finalize',
-      replacementReason: incoming.map((issue) => issue.code).join(','),
-      proseBefore: next,
-      proseAfter: owned,
-      publicationSource: 'engine-owned',
-    });
-    recordPublicationTrace({
-      stage: 'finalize-after',
-      mode: sealed.engineMode,
-      turn: sealed.turn,
-      playerInput,
-      proseAfter: owned,
-    });
-    lastFinalize = { turn: sealed.turn ?? 0, input: playerInput, incoming: finalizeKey, outgoing: owned };
-    return owned;
+  const settledMiss = settledAnswerBroken(sealed, next);
+  const contradicts = incoming.some((issue) => issue.code === 'truth')
+    || proseBreaksMechanicalTruth(check.priorState, sealed, next)
+    || claimsFailedAcquisition(sealed, next)
+    || defeatedFoeActsLiving(sealed, next)
+    || settledMiss;
+  if ((!next.trim() || contradicts) && sealed.completedEvent) {
+    const owned = composeSettledPage(sealed, engineOwnedWriterPage(sealed, sealed.completedEvent) || next);
+    if (owned.trim()) {
+      recordPublicationTrace({
+        stage: 'finalize-replace',
+        mode: sealed.engineMode,
+        turn: sealed.turn,
+        playerInput,
+        replacementStage: 'finalize',
+        replacementReason: incoming.map((issue) => issue.code).join(',') || 'empty',
+        proseBefore: next,
+        proseAfter: owned,
+        publicationSource: 'engine-owned',
+      });
+      recordPublicationTrace({
+        stage: 'finalize-after',
+        mode: sealed.engineMode,
+        turn: sealed.turn,
+        playerInput,
+        proseAfter: owned,
+      });
+      lastFinalize = { turn: sealed.turn ?? 0, input: playerInput, incoming: finalizeKey, outgoing: owned };
+      return owned;
+    }
   }
   next = composeSettledPage(sealed, next);
   next = lockSettledProse(sealed, next);
   next = splitProseSentences(next).filter((sentence) => !isInternalMemoryNote(sentence)).join(' ');
   next = stripGeneratorTags(next);
   next = polishStoryJoins(sealed, next);
+  next = stripSceneSystemLeaks(sealed, next);
+  next = appendMissingSettledReply(sealed, next, playerInput);
   if (next && !/[.!?]"?$/.test(next.trim())) next = `${next.trim()}.`;
   if (unseatedSpeakerName(sealed, next)) {
     next = dropUnseatedSpeakerLines(sealed, next);
   }
   const issues = validateWriterDraft(next, check).filter((issue) => issue.mandatory);
-  if (issues.length && sealed.completedEvent) {
-    const owned = composeSettledPage(sealed, engineOwnedWriterPage(sealed, sealed.completedEvent));
-    recordPublicationTrace({
-      stage: 'finalize-replace',
-      mode: sealed.engineMode,
-      turn: sealed.turn,
-      playerInput,
-      replacementStage: 'finalize',
-      replacementReason: issues.map((issue) => issue.code).join(','),
-      proseBefore: next,
-      proseAfter: owned,
-      publicationSource: 'engine-owned',
-    });
-    next = owned;
+  const stillContradicts = issues.some((issue) => issue.code === 'truth')
+    || proseBreaksMechanicalTruth(check.priorState, sealed, next)
+    || claimsFailedAcquisition(sealed, next)
+    || defeatedFoeActsLiving(sealed, next)
+    || settledAnswerBroken(sealed, next);
+  if ((!next.trim() || stillContradicts) && sealed.completedEvent) {
+    const owned = composeSettledPage(sealed, engineOwnedWriterPage(sealed, sealed.completedEvent) || next);
+    if (owned.trim()) {
+      recordPublicationTrace({
+        stage: 'finalize-replace',
+        mode: sealed.engineMode,
+        turn: sealed.turn,
+        playerInput,
+        replacementStage: 'finalize',
+        replacementReason: issues.map((issue) => issue.code).join(',') || 'empty',
+        proseBefore: next,
+        proseAfter: owned,
+        publicationSource: 'engine-owned',
+      });
+      next = owned;
+    }
   }
   recordPublicationTrace({
     stage: 'finalize-after',
@@ -1577,6 +1609,47 @@ function addressedQuotedReply(state: GameState, playerInput: string, sentence: s
   if (!who || !/["“][^"”]{4,}["”]/.test(sentence ?? '')) return false;
   return new RegExp(`\\b${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(sentence)
     && /\b(?:said|asked|answered|replied)\b/i.test(sentence);
+}
+
+function settledAnswerBroken(state: GameState, prose: string): boolean {
+  const packet = state.completedEvent;
+  const answers = packet?.settledTurn?.speech?.answers ?? [];
+  if (!packet || !answers.length || answers.every((row) => row.kind === 'open')) return false;
+  return !spokenLinesCoverObligations(undefined, packet, prose);
+}
+
+function appendMissingSettledReply(state: GameState, prose: string, playerInput: string): string {
+  const packet = state.completedEvent;
+  const answers = packet?.settledTurn?.speech?.answers ?? [];
+  if (!packet || !answers.length) return prose;
+  if (spokenLinesCoverObligations(undefined, packet, prose)) return prose;
+  const owned = engineOwnedWriterPage(state, packet).replace(/\s+/g, ' ').trim();
+  if (!owned) return prose;
+  const reply = splitProseSentences(owned).find((sentence) => /["“][^"”]{2,}["”]/.test(sentence)) ?? owned;
+  if (prose.includes(reply)) return prose;
+  void playerInput;
+  return `${prose} ${reply}`.replace(/\s+/g, ' ').trim();
+}
+
+function stripSceneSystemLeaks(state: GameState, prose: string): string {
+  const kind = state.completedEvent?.settledTurn?.kind;
+  if (!kind || kind === 'system-read' || kind === 'stat-spend' || kind === 'stat-refuse') return prose;
+  const kept = splitProseSentences(prose).filter((sentence) => {
+    const narrated = sentence.replace(/["“][^"”]*["”]/g, ' ');
+    if (/\bSystem\b/i.test(narrated)) return false;
+    if (/\b(?:interface online|window painted itself|behind (?:his|her|their|[A-Za-z][\w'’-]+'s) eyes)\b/i.test(narrated)) return false;
+    return true;
+  });
+  return kept.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+function claimsFailedAcquisition(state: GameState, prose: string): boolean {
+  const record = state.completedEvent?.settledTurn;
+  if (!record || record.outcome !== 'failure' || record.verb !== 'took') return false;
+  const target = (record.targets[0] ?? '').trim();
+  if (target.length < 3) return false;
+  const escaped = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`\\b(?:took|takes|picked up|looted)\\b[^.!?]{0,48}\\b${escaped}\\b`, 'i').test(prose ?? '');
 }
 
 function hardTruthSentence(check: DraftCheck, sentence: string): boolean {

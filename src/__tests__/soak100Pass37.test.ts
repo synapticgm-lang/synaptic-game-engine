@@ -188,7 +188,7 @@ describe('Pass 37 — valid token JSON renders instead of emptying', () => {
     expect(spokenLinesCoverObligations(rendered.speech ?? [], packet, rendered.prose)).toBe(true);
   });
 
-  it('still rejects an ungrounded location claim on an open talk reply', () => {
+  it('keeps an open talk reply that names a place the question did not settle', () => {
     const table = tabletopFord('p37-claim', 8);
     const line = 'Talk to Zora Underhill.';
     const packet = buildCompletedEventPacket(table, line, { typed: true });
@@ -204,8 +204,8 @@ describe('Pass 37 — valid token JSON renders instead of emptying', () => {
       ],
     });
     const rendered = renderWriterDraft(raw, { ...table, completedEvent: packet }, packet);
-    expect(rendered.prose.trim()).toBe('');
-    expect(spokenLinesCoverObligations([{ speaker: 'Zora Underhill', words: 'The ledger is under the bench.' }], packet, 'Zora Underhill said, "The ledger is under the bench."')).toBe(false);
+    expect(rendered.prose.trim().length).toBeGreaterThan(12);
+    expect(spokenLinesCoverObligations([{ speaker: 'Zora Underhill', words: 'The ledger is under the bench.' }], packet, rendered.prose)).toBe(true);
   });
 });
 
