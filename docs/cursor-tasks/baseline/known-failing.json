@@ -152,13 +152,6 @@
         "owner":  "opening / rite pads"
     },
     {
-        "id":  "src/game/openingRite.test.ts \u003e XP-D1 OPEN chips + writer fact + System window \u003e accept and refuse take scene",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "opening / rite pads"
-    },
-    {
         "id":  "src/game/openingRite.test.ts \u003e XP-D1 OPEN cover pin \u003e coverContinuePads keeps card Accept/Refuse when the offer",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",
