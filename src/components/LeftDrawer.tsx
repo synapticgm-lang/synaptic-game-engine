@@ -3,6 +3,7 @@ import type { GameState } from '@/game/types';
 import { visibleJournalQuests, activeDrawerQuests, resumeMainQuestFocus } from '@/game/questPlay';
 import { discoveredPlaceKeys } from '@/game/places';
 import { clockLabel, normalizeWorldLedger } from '@/game/worldSim';
+import { useDrawerEscape } from './useModalShell';
 
 interface Props {
   state: GameState;
@@ -12,16 +13,18 @@ interface Props {
 }
 
 export function LeftDrawer({ state, open, onClose, onResumeMain }: Props) {
+  useDrawerEscape(open, onClose);
   return (
     <>
       {open && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={onClose} />}
       <aside
         data-open={open ? 'true' : 'false'}
-        className={`sgm-info-panel sgm-mobile-drawer fixed left-0 top-0 h-[100svh] max-h-[100dvh] w-72 transform overflow-y-auto overflow-x-hidden border-r transition-transform duration-300 lg:static lg:z-0 lg:h-full lg:w-72 lg:translate-x-0 lg:visible lg:pointer-events-auto ${open ? 'z-40 translate-x-0 max-lg:visible max-lg:pointer-events-auto' : '-translate-x-full max-lg:invisible max-lg:pointer-events-none max-lg:-z-10 lg:translate-x-0 lg:visible lg:pointer-events-auto'}`}
+        aria-label="Journal"
+        className={`sgm-info-panel sgm-mobile-drawer fixed left-0 top-0 h-[100svh] max-h-[100dvh] w-72 max-w-[100vw] transform overflow-y-auto overflow-x-hidden border-r transition-transform duration-300 lg:static lg:z-0 lg:h-full lg:w-72 lg:translate-x-0 lg:visible lg:pointer-events-auto ${open ? 'z-40 translate-x-0 max-lg:visible max-lg:pointer-events-auto' : '-translate-x-full max-lg:invisible max-lg:pointer-events-none max-lg:-z-10 lg:translate-x-0 lg:visible lg:pointer-events-auto'}`}
       >
         <div className="flex items-center justify-between border-b border-[color:color-mix(in_srgb,var(--sgm-accent,#64748b)_28%,#44403c)] px-4 py-3 lg:hidden">
           <span className="sgm-info-heading">Journal</span>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-200"><X size={18} /></button>
+          <button type="button" onClick={onClose} aria-label="Close journal" className="flex h-11 w-11 items-center justify-center text-slate-400 hover:text-slate-200"><X size={18} /></button>
         </div>
 
         <div className="space-y-5 p-4">

@@ -159,6 +159,24 @@ export function useModalShell({
   };
 }
 
+/** Escape closes an open overlay drawer. Desktop pinned drawers stay put because `open` is false. */
+export function useDrawerEscape(open: boolean, onClose: ModalCloseFn): void {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    if (!open) return;
+    const id = pushModal(() => onCloseRef.current());
+    const onKeyDown = (event: KeyboardEvent) => {
+      handleModalEscapeKey(event);
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true);
+      popModal(id);
+    };
+  }, [open]);
+}
+
 export type ModalTab = {
   id: string;
   label: string;

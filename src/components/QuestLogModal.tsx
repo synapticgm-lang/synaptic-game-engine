@@ -5,6 +5,7 @@ import { isGenericQuestProvenance } from '@/game/questJournalEnrich';
 import { choiceJournalLine } from '@/game/choiceJournal';
 import type { PromiseView, QuestTargetView } from '@/game/questView';
 import { SgmIcon } from './icons/SgmIcon';
+import { useModalShell } from './useModalShell';
 
 interface QuestLogModalProps {
   isOpen: boolean;
@@ -58,6 +59,11 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
   const [selectedQuestId, setSelectedQuestId] = useState<string | null>(
     knownQuests[0]?.id ?? null
   );
+  const { shellRef, dialogProps, titleId } = useModalShell({
+    onClose,
+    open: isOpen,
+    titleId: 'quest-journal-title',
+  });
 
   function formatQuestRewards(rewards: Quest['rewards']): string {
     if (!rewards) return '';
@@ -100,32 +106,39 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div
+      ref={shellRef}
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-x-hidden p-3 sm:p-4 bg-black/80 backdrop-blur-sm"
+      {...dialogProps}
+    >
       <div className="sgm-turn-frame sgm-info-panel relative flex h-[min(80vh,100dvh)] min-h-0 w-full max-w-4xl flex-col overflow-hidden rounded-xl shadow-2xl">
         <div className="sgm-turn-frame-bar h-1 w-full shrink-0" />
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800/80 bg-black/20">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between px-4 py-4 sm:px-6 border-b border-slate-800/80 bg-black/20">
+          <div className="flex min-w-0 items-center gap-3">
             <span className="sgm-info-accent font-mono text-[10px] uppercase tracking-[0.2em]">System</span>
-            <h2 className="sgm-modal-header sgm-info-heading text-xl font-bold tracking-wide uppercase">
+            <h2 id={titleId} className="sgm-modal-header sgm-info-heading truncate text-xl font-bold tracking-wide uppercase">
               Quest Journal
             </h2>
           </div>
           <button
             data-dismiss=""
             onClick={onClose}
-            className="sgm-modal-close p-2 text-slate-400 hover:text-white rounded-lg transition-colors"
+            className="sgm-modal-close flex h-11 w-11 items-center justify-center p-2 text-slate-400 hover:text-white rounded-lg transition-colors"
             aria-label="Close quest journal"
           >
             <SgmIcon lucide="close" size={18} />
           </button>
         </div>
 
-        <div className="flex border-b border-slate-800/80 bg-black/10 px-6 gap-2 pt-2">
+        <div className="flex flex-wrap border-b border-slate-800/80 bg-black/10 px-3 sm:px-6 gap-2 pt-2" role="tablist" aria-label="Quest journal tabs">
           {(['active', 'completed', 'failed', 'all'] as const).map((tab) => (
             <button
               key={tab}
+              type="button"
+              role="tab"
+              aria-selected={filter === tab}
               onClick={() => setFilter(tab)}
-              className={`px-4 py-2 text-sm font-semibold capitalize border-b-2 transition-colors ${
+              className={`min-h-[44px] px-3 py-2 text-sm font-semibold capitalize border-b-2 transition-colors sm:px-4 ${
                 filter === tab
                   ? 'sgm-info-tab-on'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -136,9 +149,12 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
           ))}
           {choices.length > 0 && (
             <button
+              type="button"
+              role="tab"
+              aria-selected={filter === 'choices'}
               onClick={() => setFilter('choices')}
               data-testid="choice-journal-tab"
-              className={`px-4 py-2 text-sm font-semibold border-b-2 transition-colors ${
+              className={`min-h-[44px] px-3 py-2 text-sm font-semibold border-b-2 transition-colors sm:px-4 ${
                 filter === 'choices' ? 'sgm-info-tab-on' : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -147,9 +163,12 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
           )}
           {promises.length > 0 && (
             <button
+              type="button"
+              role="tab"
+              aria-selected={filter === 'promises'}
               onClick={() => setFilter('promises')}
               data-testid="promises-tab"
-              className={`px-4 py-2 text-sm font-semibold border-b-2 transition-colors ${
+              className={`min-h-[44px] px-3 py-2 text-sm font-semibold border-b-2 transition-colors sm:px-4 ${
                 filter === 'promises' ? 'sgm-info-tab-on' : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
