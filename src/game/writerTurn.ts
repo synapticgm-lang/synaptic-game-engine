@@ -955,6 +955,7 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
   next = next.replace(/\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)? does not know\.\s*/g, '');
   next = composeSettledPage(sealed, next);
   next = tidyWriterPage(sealed, next);
+  next = lockSettledProse(sealed, next);
   if (!next.trim()) next = composeSettledPage(sealed, engineOwnedWriterPage(sealed, sealed.completedEvent!));
   next = composeSettledPage(sealed, tidyWriterPage(sealed, next));
   next = splitProseSentences(next).filter((sentence) => !isInternalMemoryNote(sentence)).join(' ');
@@ -966,6 +967,39 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
     next = stripGeneratorTags(next);
   }
   return next;
+}
+
+function lockSettledProse(state: GameState, prose: string): string {
+  const record = state.completedEvent?.settledTurn;
+  const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
+  const place = (state.currentLocation ?? '').trim();
+  let next = (prose ?? '').replace(/\s+/g, ' ').trim();
+  const addressee = (record?.speech?.addressee ?? '').trim();
+  if (addressee) {
+    next = next.replace(
+      new RegExp(`\\b[A-Z][\\w'’-]+(?:\\s+[A-Z][\\w'’-]+)?\\s+put their question to\\s+${addressee.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'g'),
+      `${actor} asked ${addressee}`,
+    );
+  }
+  if (record?.kind === 'buy' && record.outcome === 'failure') {
+    next = splitProseSentences(next).filter((sentence) => !/\b(?:deal went through|bought|purchase succeeded)\b/i.test(sentence)).join(' ');
+    if (record.fact && !next.toLowerCase().includes('did not buy')) next = `${record.fact} ${next}`.trim();
+  }
+  if (place && state.lifelineFact) {
+    const hubs = ['Spire Gate Plaza', 'Floor 1 Antechamber', 'Ash Hall'];
+    for (const hub of hubs) {
+      if (hub.toLowerCase() !== place.toLowerCase() && new RegExp(`\\b${hub.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(next)) {
+        next = next.replace(new RegExp(hub.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), place);
+      }
+    }
+  }
+  const lost = !!state.lifelineFact || state.sceneFacts?.lastKill?.outcome === 'defeat';
+  if (lost) next = next.replace(/\bthe thugs were down\b/gi, 'the thugs were still standing');
+  if (record?.kind === 'flee' && record.outcome === 'failure') {
+    next = splitProseSentences(next).filter((sentence) => !/\b(?:fled|escaped|got clear)\b/i.test(sentence)).join(' ');
+    if (record.fact && !/escape failed|went down|dragged/i.test(next)) next = `${record.fact} ${next}`.trim();
+  }
+  return next.replace(/\s+/g, ' ').trim();
 }
 
 function tidyWriterPage(state: GameState, prose: string): string {

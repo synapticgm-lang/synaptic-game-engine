@@ -247,13 +247,24 @@ export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPa
     seen.add(key);
     unique.push(/[.!?]"?$/.test(slot) ? slot : `${slot}.`);
   }
-  const body = unique.join(' ').replace(/\breading_people\b/gi, 'Reading people').replace(/\binformant\b/gi, '').replace(/Manner:\s*\w+\.?/gi, '').replace(/\s+/g, ' ').trim();
-  let page = body || `${actor} waited at ${place}.`;
+  const body = unique.join(' ')
+    .replace(/\breading_people\b/gi, 'Reading people')
+    .replace(/\binformant\b/gi, '')
+    .replace(/Manner:\s*\w+\.?/gi, '')
+    .replace(/\bheard Jax\b/gi, `answered ${actor}`)
+    .replace(/\bJax acted\./gi, `${actor} waited at ${place}.`)
+    .replace(/\.{2,}/g, '.')
+    .replace(/\s+/g, ' ')
+    .trim();
+  let page = body || `${actor} waited at ${place} and kept the turn moving.`;
   if (!/[.!?]"?$/.test(page)) page = `${page}.`;
   if (page.replace(/\s+/g, ' ').trim().length < 24) {
-    page = `${page} ${place} held the moment.`.replace(/\s+/g, ' ').trim();
+    page = `${page} ${actor} stayed at ${place}.`.replace(/\s+/g, ' ').trim();
   }
-  return page;
+  if ((page.match(/[.!?](?:\s|$)/g) ?? []).length < 2) {
+    page = `${page} ${place} stayed quiet.`.replace(/\s+/g, ' ').trim();
+  }
+  return page.replace(/\.{2,}/g, '.');
 }
 
 export function formatTalkWriterFacing(

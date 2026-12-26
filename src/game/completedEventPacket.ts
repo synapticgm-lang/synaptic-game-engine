@@ -2830,6 +2830,11 @@ export function polishStoryJoins(state: GameState, prose: string): string {
     },
   );
   next = next.replace(/\bthe\s+the\b/gi, 'the');
+  next = next.replace(
+    /\b([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\s+said,\s+\1\s+said,/g,
+    '$1 said,',
+  );
+  next = next.replace(/\b([a-z]{2,})([A-Z][a-z]+)\b/g, '$1 $2');
   return next.replace(/\s+,/g, ',').replace(/\s{2,}/g, ' ').trim();
 }
 
