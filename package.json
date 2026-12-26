@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:gate": "node scripts/test-gate.mjs",
+    "balance:lab": "node ./node_modules/vite-node/vite-node.mjs --config vite.config.ts tools/balance-lab/cli.ts --",
     "test:gate-unit": "node --test scripts/test-gate.test.mjs",
     "pyoa:lint": "python3 scripts/pyoa/pyoa-path-lint.py --check",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
