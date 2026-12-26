@@ -960,11 +960,13 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
   next = composeSettledPage(sealed, tidyWriterPage(sealed, next));
   next = splitProseSentences(next).filter((sentence) => !isInternalMemoryNote(sentence)).join(' ');
   next = stripGeneratorTags(next);
+  next = polishStoryJoins(sealed, next);
   if (next && !/[.!?]"?$/.test(next.trim())) next = `${next.trim()}.`;
   if ((!composedPageHasRequiredParts(sealed, next) || unseatedSpeakerName(sealed, next)) && sealed.completedEvent) {
     next = composeSettledPage(sealed, engineOwnedWriterPage(sealed, sealed.completedEvent));
     next = splitProseSentences(next).filter((sentence) => !isInternalMemoryNote(sentence)).join(' ');
     next = stripGeneratorTags(next);
+    next = polishStoryJoins(sealed, next);
   }
   return next;
 }
@@ -982,7 +984,7 @@ function lockSettledProse(state: GameState, prose: string): string {
     );
   }
   if (record?.kind === 'buy' && record.outcome === 'failure') {
-    next = splitProseSentences(next).filter((sentence) => !/\b(?:deal went through|bought|purchase succeeded)\b/i.test(sentence)).join(' ');
+    next = splitProseSentences(next).filter((sentence) => !/\b(?:deal went through|bought|purchase succeeded|came off clean|worked the barter|drops the price)\b/i.test(sentence)).join(' ');
     if (record.fact && !next.toLowerCase().includes('did not buy')) next = `${record.fact} ${next}`.trim();
   }
   if (place && state.lifelineFact) {
@@ -1026,7 +1028,7 @@ function tidyWriterPage(state: GameState, prose: string): string {
   next = polishStoryJoins(state, next);
   const spokenNow = /["“][^"”]{4,}["”]/.test(next);
   if (spokenNow) {
-    next = splitProseSentences(next).filter((sentence) => !/\bgave no reply\b/i.test(sentence)).join(' ');
+    next = splitProseSentences(next).filter((sentence) => !/\b(?:gave no reply|gave no answer|answer was silence)\b/i.test(sentence)).join(' ');
   }
   if (/\b(?:caught the (?:small )?tell|showed a (?:small )?tell)\b/i.test(next)) {
     next = splitProseSentences(next).filter((sentence) => !/\bgave nothing away\b/i.test(sentence)).join(' ');
@@ -1292,14 +1294,25 @@ function keepRepairedPage(check: DraftCheck, prose: string): string {
   return finalizeWriterPage(check.state, prose, check.playerInput);
 }
 
+function addressedQuotedReply(state: GameState, playerInput: string, sentence: string): boolean {
+  const who = (state.completedEvent?.settledTurn?.speech?.addressee ?? '').trim()
+    || (playerInput ?? '').match(/^(?:talk to|speak to|ask)\s+(?:the\s+)?(.+?)(?:\s+to\b|\s+for\b|\s+with\b|[?.!]|$)/i)?.[1]?.trim()
+    || '';
+  if (!who || !/["“][^"”]{4,}["”]/.test(sentence ?? '')) return false;
+  return new RegExp(`\\b${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(sentence)
+    && /\b(?:said|asked|answered|replied)\b/i.test(sentence);
+}
+
 function hardTruthSentence(check: DraftCheck, sentence: string): boolean {
   if (npcSpeaksPlayerLine(check.playerInput, sentence)) return true;
   if (rawMannerFragment(sentence) || timeOfDayContradicted(check.state, sentence)) return true;
   if (proseReversesTravel(check.state, sentence)) return true;
   if (prosePraisesUngroundedCraft(check.state, sentence)) return true;
-  if (proseInventsUngroundedCraft(check.state, check.playerInput, sentence)) return true;
+  if (!addressedQuotedReply(check.state, check.playerInput, sentence)) {
+    if (proseInventsUngroundedCraft(check.state, check.playerInput, sentence)) return true;
+    if (proseBreaksMechanicalTruth(check.priorState, check.state, sentence)) return true;
+  }
   if (defeatedFoeActsLiving(check.state, sentence)) return true;
-  if (proseBreaksMechanicalTruth(check.priorState, check.state, sentence)) return true;
   if (fleeTurnContradicted(check, sentence)) return true;
   if (failedSocialAgrees(check, sentence)) return true;
   if (successfulSocialRefuses(check, sentence)) return true;
@@ -1739,7 +1752,9 @@ function npcAddressesSelf(state: GameState, prose: string, playerInput: string):
     const target = (playerInput ?? '').match(/\bwith\s+(?:the\s+)?([A-Za-z][\w'’-]*(?:\s+[A-Za-z][\w'’-]*){0,2})/i)?.[1]?.trim() ?? '';
     const speaker = who.toLowerCase();
     const want = target.toLowerCase();
-    if (who && want && (speaker === want || speaker.includes(want) || want.includes(speaker.split(/\s+/).pop() ?? ''))) {
+    const speakerFirst = speaker.split(/\s+/)[0] ?? '';
+    const targetFirst = want.split(/\s+/)[0] ?? '';
+    if (who && want && (speaker === want || speaker.includes(want) || want.includes(speakerFirst) || (speakerFirst && speakerFirst === targetFirst))) {
       return true;
     }
   }

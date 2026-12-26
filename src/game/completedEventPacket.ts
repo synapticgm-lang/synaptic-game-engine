@@ -1923,7 +1923,7 @@ export function buildCompletedEventPacket(
     ledgerRead: ledgerRead || undefined,
     ledgerSheet: ledgerRead ? ledgerReadSnapshot(state) || undefined : undefined,
     readObservation: /^read\b/i.test(action) ? readObservationFact(state, action, target) || undefined : undefined,
-    engineResult: (primaryEventOwnsNarration(settledTurn.kind) || settledTurn.kind === 'offer' || settledTurn.kind === 'attack' || settledTurn.kind === 'rest' || settledTurn.kind === 'heal' || settledTurn.kind === 'use-item' || settledTurn.speech?.missingRecipients || settledTurn.outcome === 'refusal'
+    engineResult: (primaryEventOwnsNarration(settledTurn.kind) || settledTurn.kind === 'offer' || settledTurn.kind === 'attack' || settledTurn.kind === 'rest' || settledTurn.kind === 'heal' || settledTurn.kind === 'use-item' || settledTurn.kind === 'buy' || settledTurn.speech?.missingRecipients || settledTurn.outcome === 'refusal'
       ? settledTurn.fact
       : undefined)
       || withRoadMeetingEvent(state, extras?.engineResult)
@@ -2000,9 +2000,11 @@ function movementLine(state: GameState, stay: string): string {
   const movedNow = c?.movedTurn != null && c.movedTurn === state.turn;
   const j = state.journey;
   if (j && j.legsDone < j.legsTotal) {
-    const ground = `the ${j.ground.toLowerCase()}`;
-    const origin = (j.origin ?? j.from).trim();
-    const aimed = (j.aimedToward ?? j.to).trim();
+    const ground = (underwayHereLabel(state) || `the ${(j.ground || 'road').toLowerCase()}`).replace(/^the\s+the\s+/i, 'the ');
+    const originRaw = (j.origin ?? j.from).trim();
+    const aimedRaw = (j.aimedToward ?? j.to).trim();
+    const origin = isRoadLabel(originRaw) ? (j.from && !isRoadLabel(j.from) ? j.from : 'the last place') : originRaw;
+    const aimed = isRoadLabel(aimedRaw) ? (j.to && !isRoadLabel(j.to) ? j.to : 'the next place') : aimedRaw;
     if (j.reversing) {
       return movedNow
         ? `Reversing this turn: on the road from the midpoint back toward ${origin}, now on ${ground}. ${aimed} was never reached and was not departed. Show ${ground} and what is on it; no arrival at ${aimed}, and never narrate leaving ${aimed}.`
@@ -2462,7 +2464,7 @@ export function formatWriterFacingEvent(
   return lines.join('\n').trim();
 }
 
-const CRAFT_CLAIM = /\b(?:forge|forged|forging|craft|crafted|crafting|anvil|smithy|horseshoe|hammer)\b/i;
+const CRAFT_CLAIM = /\b(?:forged|forging|craft|crafted|crafting|horseshoe)\b|\bforge\s+(?:a|an|the|me|this|one)\b|\b(?:i|we)\s+forge\b/i;
 const CRAFT_OFFER = /\b(?:offer|sell|trade|holding|holds|held)\b/i;
 const CRAFT_ITEM = /\b(?:knife|blade|horseshoe|hammer|iron)\b/i;
 const ROOM_FORGE = /\b(?:forge|anvil|smithy)\b/i;
@@ -2541,6 +2543,13 @@ function inventoryQty(state: GameState, name: string): number {
   return (state.inventory ?? []).reduce((n, item) => n + ((item.name ?? '').toLowerCase() === want ? (item.quantity ?? 1) : 0), 0);
 }
 
+function isBareInsightLabel(line: string): boolean {
+  const text = (line ?? '').replace(/\.$/, '').trim();
+  return !text
+    || /^manner:/i.test(text)
+    || /^(?:addressed|informant|neutral|hostile|friendly)$/i.test(text);
+}
+
 function readObservationFact(state: GameState, action: string, target?: string): string {
   if (isLedgerReadAction(action)) return '';
   const named = (target ?? '').trim() || action.replace(/^read\s+/i, '').trim();
@@ -2548,7 +2557,7 @@ function readObservationFact(state: GameState, action: string, target?: string):
     || named.toLowerCase().includes(row.npcName.toLowerCase()));
   const fact = (memory?.facts ?? [])
     .map((line) => stripGeneratorTags(line).trim())
-    .find((line) => line && !isInternalMemoryNote(line));
+    .find((line) => line && !isInternalMemoryNote(line) && !isBareInsightLabel(line));
   if (fact) return fact;
   return '';
 }
@@ -2583,11 +2592,24 @@ export function mechanicalTruthConstraint(prior: GameState | undefined, state: G
   return `MECHANICAL TRUTH: ${bits.join(' ')} Do not narrate a forged item, a drink, or a spent point that this turn did not record.`;
 }
 
+function unquotedNarration(prose: string): string {
+  return (prose ?? '').replace(/["“][^"”]*["”]/g, ' ');
+}
+
+function talkOrAskAction(state: GameState): boolean {
+  const action = (state.completedEvent?.playerAction ?? state.completedEvent?.settledTurn?.attempted ?? '').trim();
+  return /^(?:talk to|speak to|ask)\b/i.test(action) || /\b(?:talk to|speak to|ask|vouch|parley)\b/i.test(action);
+}
+
 export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: GameState, prose: string): boolean {
   const text = prose ?? '';
   const held = inventoryNames(state);
   const gained = prior ? inventoryGained(prior, state) : !!state.completedEvent?.itemsAdded;
-  if (/\b(?:forged|forge|nail|horseshoe|clean nail|piece of work|serviceable blade|fine work|worked it into|hammer it|vouch for that steel|got the touch)\b/i.test(text) && !gained && !/\b(?:nail|horseshoe|blade|knife)\b/i.test(held)) {
+  const claimText = talkOrAskAction(state) ? unquotedNarration(text) : text;
+  if (/\b(?:forged|worked it into|hammer it|vouch for that steel|got the touch|clean nail|piece of work|serviceable blade|fine work|horseshoe)\b/i.test(claimText) && !gained && !/\b(?:nail|horseshoe|blade|knife)\b/i.test(held)) {
+    return true;
+  }
+  if (!talkOrAskAction(state) && /\b(?:nail|horseshoe)\b/i.test(unquotedNarration(text)) && /\b(?:forged|made|worked|received|gained|took)\b/i.test(unquotedNarration(text)) && !gained && !/\b(?:nail|horseshoe|blade|knife)\b/i.test(held)) {
     return true;
   }
   const draughtBefore = prior ? inventoryQty(prior, 'Minor Healing Draught') : inventoryQty(state, 'Minor Healing Draught');
@@ -2835,12 +2857,37 @@ export function polishStoryJoins(state: GameState, prose: string): string {
   next = next.replace(/\bput them down lie\b/gi, 'put down the');
   next = next.replace(/\bempty-grouped\b/gi, 'empty');
   next = next.replace(/\bThe travel step resolved as done\.\s*/gi, '');
+  next = next.replace(/\bThe System logged the move as done\.\s*/gi, '');
+  next = next.replace(/\bThe System marked the quiet\.\s*/gi, '');
+  next = next.replace(/[^.!?]*\balready pushed [A-Z][\w'’-]+ to\.\s*/gi, '');
   next = next.replace(/\b([A-Za-z][\w'’-]*(?:\s+[A-Za-z][\w'’-]*){1,6})\s+\1\b/g, '$1');
-  next = next.replace(/\s+\baddressed\b/gi, '');
+  next = next.replace(/(^|[.!?]\s+)addressed\.\s*/gi, '$1');
+  next = next.replace(/\s+\baddressed\b\.?/gi, '');
+  next = next.replace(/\baddressed\.\s*/gi, '');
   next = next.replace(/\bInsight read:\s*/gi, '');
   next = next.replace(/\s+\./g, '.');
   next = next.replace(/On the road between places/gi, 'the road');
+  next = next.replace(/\bOn road between places\b/gi, 'the road');
+  next = next.replace(/\btoward the On road between places\b/gi, 'toward the next place');
+  next = next.replace(/\balone the road\b/gi, 'alone on the road');
+  next = next.replace(/\bthe\s+the\s+road\b/gi, 'the road');
+  next = next.replace(/\bset out toward the road\b/gi, 'set out');
+  next = next.replace(/\btraveled toward (?:the )?road\b/gi, 'traveled on');
+  next = next.replace(/\broad to the road\b/gi, 'road ahead');
   next = next.replace(/\bbetween\s+([^.]{2,48}?)\s+and\s+\1\b/gi, 'on the road');
+  const foe = (state.sceneFacts?.lastKill?.name ?? '').trim();
+  const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
+  if (foe) {
+    next = next.replace(new RegExp(`\\b${actor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'s body lay\\s+(?!in\\b)`, 'gi'), `${foe}'s body lay in `);
+  }
+  next = next.replace(/\bbody lay leather armor\b/gi, 'body lay in leather armor');
+  const seenSentences = new Set<string>();
+  next = splitProseSentences(next).filter((sentence) => {
+    const key = sentence.replace(/\s+/g, ' ').trim().toLowerCase();
+    if (!key || seenSentences.has(key)) return false;
+    seenSentences.add(key);
+    return true;
+  }).join(' ');
   next = next.replace(/([.!?])\1+/g, '$1');
   if (((next.match(/["“”]/g) ?? []).length % 2) === 1) {
     next = next.replace(/["“]([^"”]+)$/g, '"$1"');

@@ -246,6 +246,8 @@ export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPa
     if (/\bspoke to\b/i.test(slot) && /does not know\.$/i.test(slot)) continue;
     if (/\bdoes not know\.$/i.test(slot)) continue;
     if (banned.test(slot)) continue;
+    if (who && new RegExp(`^${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} answered ${actor}\\.?$`, 'i').test(slot)) continue;
+    if (/\bstayed on\b/i.test(slot)) continue;
     if (slot.toLowerCase().includes(UNDERWAY_HERE.toLowerCase())) continue;
     seen.add(key);
     unique.push(/[.!?]"?$/.test(slot) ? slot : `${slot}.`);
@@ -254,23 +256,23 @@ export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPa
     .replace(/\breading_people\b/gi, 'Reading people')
     .replace(/\binformant\b/gi, '')
     .replace(/Manner:\s*\w+\.?/gi, '')
-    .replace(/\bheard Jax\b/gi, `answered ${actor}`)
-    .replace(/\bJax acted\./gi, `${actor} waited on ${place}.`)
+    .replace(/\bheard Jax\b/gi, `spoke with ${actor}`)
+    .replace(/\bJax acted\./gi, `${actor} waited.`)
     .replace(new RegExp(UNDERWAY_HERE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), place)
     .replace(/\.{2,}/g, '.')
     .replace(/\s+/g, ' ')
     .trim();
   let page = body || (who
-    ? `${who} answered ${actor}. ${actor} stayed on ${place}.`
-    : `${actor} waited on ${place}. The turn stayed with the settled facts.`);
+    ? `${who} spoke with ${actor}. The moment stayed with what was settled.`
+    : `${actor} waited. The turn stayed with the settled facts.`);
   if (!/[.!?]"?$/.test(page)) page = `${page}.`;
   if (page.replace(/\s+/g, ' ').trim().length < 24) {
-    page = `${page} ${actor} stayed on ${place}.`.replace(/\s+/g, ' ').trim();
+    page = `${page} The moment stayed with what was settled.`.replace(/\s+/g, ' ').trim();
   }
   if ((page.match(/[.!?](?:\s|$)/g) ?? []).length < 2) {
-    page = `${page} ${actor} stayed on ${place}.`.replace(/\s+/g, ' ').trim();
+    page = `${page} The moment stayed with what was settled.`.replace(/\s+/g, ' ').trim();
   }
-  return page.replace(/\.{2,}/g, '.');
+  return page.replace(/\.{2,}/g, '.').replace(/\banswered Jax\b/gi, `spoke with ${actor}`).replace(/\s+/g, ' ').trim();
 }
 
 export function formatTalkWriterFacing(

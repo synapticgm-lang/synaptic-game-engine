@@ -24,7 +24,9 @@ export function isInternalMemoryNote(fact: string): boolean {
   const text = fact ?? '';
   return SHEET_BOOKKEEPING.test(text)
     || GENERATOR_TAG.test(text)
-    || /Introduced in play|Seen in play|Treated kindly|Talked\s*\/\s*asked|Bible roster:|Flavour seed|\bDatasworn\b|\bT\d+\b/i.test(text);
+    || /Introduced in play|Seen in play|Treated kindly|Talked\s*\/\s*asked|Bible roster:|Flavour seed|\bDatasworn\b|\bT\d+\b/i.test(text)
+    || /^(?:manner:\s*)?addressed\.?$/i.test(text.trim())
+    || /^manner:/i.test(text.trim());
 }
 export function sheetMemoryLine(m: NpcMemory, pcName?: string | null): string {
   if (!isMetNpc(m)) return '';

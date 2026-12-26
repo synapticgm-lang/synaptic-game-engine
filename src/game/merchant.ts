@@ -13,6 +13,14 @@ const MODE_DATA = modeShopData as Record<ShopMode, { buyGp: PriceGrid; stock: Mo
 export const LITRPG_BUY_GP: PriceGrid = MODE_DATA.litrpg.buyGp;
 export const RPG_BUY_GP: PriceGrid = MODE_DATA.rpg.buyGp;
 export const MODE_SHOP_STOCK: Record<ShopMode, ModeStockRow[]> = { litrpg: MODE_DATA.litrpg.stock, rpg: MODE_DATA.rpg.stock };
+/** Story RPG iron/coal list cost used by buy settlement and unpaid barter. */
+export function storyBuyCost(action: string): number {
+  let cost = 0;
+  if (/\biron\b/i.test(action ?? '')) cost += 4;
+  if (/\bcoal\b/i.test(action ?? '')) cost += 2;
+  return cost;
+}
+
 export function modeBuyGp(mode: string | undefined, itemType: ItemType | undefined, rarity: Rarity): number | null {
   if ((mode !== 'litrpg' && mode !== 'rpg') || !itemType) return null;
   const gp = MODE_DATA[mode].buyGp[itemType]?.[rarity];

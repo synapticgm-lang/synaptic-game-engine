@@ -658,7 +658,7 @@ function insightTellFor(state: GameState, target: string): string {
     const line = (raw ?? '').trim();
     if (!line || /^Insight read:/i.test(line)) continue;
     const cleaned = stripGeneratorTags(line).replace(/\.$/, '').replace(/\binformant\b/gi, '').replace(/\s+/g, ' ').trim();
-    if (!cleaned || isInternalMemoryNote(cleaned) || /^manner:/i.test(cleaned)) continue;
+    if (!cleaned || isInternalMemoryNote(cleaned) || /^manner:/i.test(cleaned) || /^(?:addressed|informant|neutral)$/i.test(cleaned)) continue;
     return cleaned;
   }
   const tells = [
@@ -938,7 +938,8 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
       : (journeyTo || planned);
     const dest = rawDest && rawDest.toLowerCase() !== UNDERWAY_HERE.toLowerCase() && !isRoadLabel(rawDest)
       ? rawDest
-      : namedTravelDestination(state, (state.journey?.to ?? '').trim());
+      : namedTravelDestination(state, (state.journey?.to ?? '').trim())
+        || namedTravelDestination(state, (state.journey?.from ?? state.journey?.origin ?? '').trim());
     const setOut = !!state.journey && (state.journey.legsDone ?? 0) < (state.journey.legsTotal ?? 0) && (!planned || planned.toLowerCase() === journeyTo.toLowerCase());
     const fact = dest
       ? (setOut
@@ -1009,7 +1010,53 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     };
   }
 
+  const fightResult = extras?.engineResult ?? '';
+  const lastKill = state.sceneFacts?.lastKill;
+  const foughtThisTurn = (lastKill?.turn === (state.turn ?? 0) && (lastKill.outcome === 'victory' || lastKill.outcome === 'defeat'))
+    || /\b(?:Fight:|VICTORY|DEFEAT)\b/i.test(fightResult);
+  if (foughtThisTurn && (speechStep || /\bparley\b/i.test(action)) && !attack) {
+    const foe = (lastKill?.name
+      || extras?.priorState?.activeEncounter?.name
+      || state.activeEncounter?.name
+      || hostileNames(extras?.priorState ?? state)[0]
+      || 'the hostile').trim();
+    const won = lastKill?.outcome === 'victory' || /\bVICTORY\b/i.test(fightResult);
+    const lost = lastKill?.outcome === 'defeat' || /\bDEFEAT\b/i.test(fightResult);
+    const fact = won
+      ? `${actor} won the fight against ${foe}.`
+      : lost
+        ? ((state.lifelineFact ?? '').trim() || `${actor} lost the fight against ${foe}.`)
+        : `${actor} fought ${foe}.`;
+    return {
+      ...base,
+      kind: 'attack',
+      targets: [foe],
+      outcome: won ? 'success' : 'failure',
+      fact,
+      required: [fact],
+      pageSlots: [fact],
+      verb: 'attacked',
+      eventOutcome: won ? 'hit' : 'missed',
+    };
+  }
+
   if (attack) {
+    const lostThisTurn = lastKill?.turn === (state.turn ?? 0) && lastKill.outcome === 'defeat';
+    if (lostThisTurn) {
+      const foe = (lastKill?.name ?? 'the hostile').trim();
+      const fact = (state.lifelineFact ?? '').trim() || `${actor} lost the fight against ${foe} on ${prosePlaceName(state)}.`;
+      return {
+        ...base,
+        kind: 'attack',
+        targets: [foe],
+        outcome: 'failure',
+        fact,
+        required: [fact],
+        pageSlots: [fact],
+        verb: 'attacked',
+        eventOutcome: 'missed',
+      };
+    }
     const named = namedAttackTarget(action);
     const namedHere = named && nameHere(state, named) ? presentNames(state).find((row) => row.toLowerCase() === named.toLowerCase() || row.toLowerCase().includes(named.toLowerCase()) || named.toLowerCase().includes(row.toLowerCase())) ?? named : named;
     const friendlyNamed = !!namedHere && !isHostileName(state, namedHere) && (isCompanionName(state, namedHere) || nameHere(state, namedHere));
@@ -1416,6 +1463,17 @@ export function composeSettledPage(state: GameState, prose: string): string {
         next = `${next.slice(0, first + level.length)}${next.slice(first + level.length).replace(new RegExp(level.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '')}`.replace(/\s+/g, ' ').trim();
       }
     }
+    for (const label of ['MP', 'XP'] as const) {
+      const hit = readout.match(new RegExp(`${label} \\d+\\/\\d+`))?.[0];
+      if (!hit) continue;
+      const esc = hit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      let seen = false;
+      next = next.replace(new RegExp(`${esc}\\.?`, 'g'), (row) => {
+        if (seen) return '';
+        seen = true;
+        return row.endsWith('.') ? row : `${row}.`;
+      }).replace(/\s+/g, ' ').trim();
+    }
   }
   next = next.replace(/\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)? does not know\.\s*/g, '').replace(/\s+/g, ' ').trim();
   next = next.replace(/\b(?:reading_people|informant)\b/gi, '').replace(/Manner:\s*\w+\.?/gi, '').replace(/\s+/g, ' ').trim();
@@ -1425,8 +1483,9 @@ export function composeSettledPage(state: GameState, prose: string): string {
   }
   const actor = (record.actor ?? state.character?.name ?? 'Jax').trim() || 'Jax';
   next = next.replace(/(^|[.!?]\s+)'s\b/g, `$1${actor}'s`);
-  next = next.replace(/(Made: nothing recorded\.\s*){2,}/gi, 'Made: nothing recorded. ');
-  next = next.replace(/(Gold: \d+\.\s*){2,}/gi, (hit) => hit.match(/Gold: \d+\./)?.[0] ? `${hit.match(/Gold: \d+\./)![0]} ` : hit);
+  next = keepFirstMatch(next, /Made: nothing recorded\.\s*/gi);
+  next = keepFirstMatch(next, /Gold: \d+\.\s*/gi);
+  next = keepFirstMatch(next, /[^.!?]*\bchecked the record\.\s*/gi);
   if (record.fact) {
     const fact = record.fact.replace(/\s+/g, ' ').trim();
     if (fact.length > 24) {
@@ -1444,6 +1503,10 @@ export function composeSettledPage(state: GameState, prose: string): string {
     return true;
   });
   if (missing.length) next = `${missing.join(' ')} ${next}`.replace(/\s+/g, ' ').trim();
+  if (record.kind === 'insight' && record.insight?.success) {
+    const tell = (record.insight.tell ?? '').trim();
+    if (tell && !next.toLowerCase().includes(tell.toLowerCase())) next = `${next} ${tell}.`.replace(/\s+/g, ' ').trim();
+  }
   if (record.kind === 'rest') {
     const rested = `${actor} rested.`;
     const hits = next.match(new RegExp(rested.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) ?? [];
@@ -1470,9 +1533,13 @@ export function composeSettledPage(state: GameState, prose: string): string {
 
 function namedTravelDestination(state: GameState, raw: string): string {
   const want = (raw ?? '').trim() || (state.journey?.to ?? '').trim();
-  if (!want || want.toLowerCase() === UNDERWAY_HERE.toLowerCase() || isRoadLabel(want)) {
+  if (!want || want.toLowerCase() === UNDERWAY_HERE.toLowerCase() || isRoadLabel(want) || /^(?:the\s+)?road$/i.test(want) || /on road between places/i.test(want)) {
     const journeyTo = (state.journey?.to ?? '').trim();
-    if (journeyTo && journeyTo.toLowerCase() !== UNDERWAY_HERE.toLowerCase() && !isRoadLabel(journeyTo)) return namedTravelDestination(state, journeyTo);
+    if (journeyTo && journeyTo.toLowerCase() !== want.toLowerCase() && journeyTo.toLowerCase() !== UNDERWAY_HERE.toLowerCase() && !isRoadLabel(journeyTo)) {
+      return namedTravelDestination(state, journeyTo);
+    }
+    const journeyFrom = (state.journey?.from ?? state.journey?.origin ?? '').trim();
+    if (journeyFrom && !isRoadLabel(journeyFrom) && journeyFrom.toLowerCase() !== UNDERWAY_HERE.toLowerCase()) return journeyFrom;
     return '';
   }
   const place = (state.places ?? []).find((row) => row.id === want || row.name.toLowerCase() === want.toLowerCase());
@@ -1516,8 +1583,8 @@ function slotAlreadyOnPage(text: string, slot: string, record: SettledTurnRecord
   }
   if (record.kind === 'travel' && slot === record.fact) {
     const dest = (record.targets[0] ?? '').trim();
-    if (dest && text.toLowerCase().includes(dest.toLowerCase())) return true;
-    if (/\b(?:road|set out|walked|traveled|travelled|heading)\b/i.test(text)) return true;
+    if (dest && !isRoadLabel(dest) && text.toLowerCase().includes(dest.toLowerCase())) return true;
+    if (!dest && /\b(?:set out|walked|traveled|travelled|heading)\b/i.test(text) && !/\btoward (?:the )?road\b/i.test(text)) return true;
   }
   if ((record.speech?.answers ?? []).some((row) => row.fact === slot && row.kind === 'does_not_know')) {
     if (who && attributedReplyOnPage(text, who)) return true;
@@ -1525,10 +1592,24 @@ function slotAlreadyOnPage(text: string, slot: string, record: SettledTurnRecord
   }
   if (record.kind === 'insight' && slot === record.fact) {
     const tell = (record.insight?.tell ?? '').trim();
+    const target = (record.insight?.target ?? record.targets[0] ?? '').trim();
+    if (target && new RegExp(`\\b${actor}\\s+read\\s+${target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text)) return true;
     if (record.insight?.success && tell && text.toLowerCase().includes(tell.toLowerCase())) return true;
     if (!record.insight?.success && /\b(?:gave nothing away|could not read|failed)\b/i.test(text)) return true;
   }
+  if (record.kind === 'status-read' && /checked the record/i.test(slot)) {
+    if (/checked the record/i.test(text) && /Made:/i.test(text) && /Gold:/i.test(text)) return true;
+  }
   return false;
+}
+
+function keepFirstMatch(text: string, pattern: RegExp): string {
+  let seen = false;
+  return text.replace(pattern, (hit) => {
+    if (seen) return '';
+    seen = true;
+    return hit.endsWith(' ') ? hit : `${hit} `;
+  }).replace(/\s+/g, ' ').trim();
 }
 
 /** Final composed page must carry every required mechanical part and settled answer. */

@@ -37,7 +37,8 @@ import {
 import { clauseNamesHeirloom, transferHeirloom } from './heirlooms';
 import { engageAddressedInHereSpot } from './hereSpot';
 import { isLedgerReadAction, resolveItemIdFromState } from './completedEventPacket';
-import { isTypedSystemRead } from './turnPrimaryEvent';
+import { isTypedSystemRead, sealSettledTurn } from './turnPrimaryEvent';
+import { storyBuyCost } from './merchant';
 import { ledgerChangeFact, ledgerReadChanges, ledgerSheetLine } from './litrpgSystemWindow';
 import { statSpendFromInput } from './rules/abilityPoints';
 import { buildClauseWriterFact } from './writerCueLines';
@@ -468,6 +469,21 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
       engineResult: `${clauseWriterFact(step, false, here, state)} Inventory take settled: ${item}.`,
       economySlot: slot,
     };
+  }
+
+  if (step.action === 'buy') {
+    const cost = storyBuyCost(clause);
+    if (cost > 0 && (state.gold ?? 0) < cost) {
+      const sealed = sealSettledTurn(state, clause);
+      const fact = sealed.fact ?? `${(state.character?.name ?? 'Jax').trim() || 'Jax'} did not buy. The price is ${cost} coin, and ${(state.character?.name ?? 'Jax').trim() || 'Jax'} has ${state.gold ?? 0} gold.`;
+      return {
+        tried,
+        done: false,
+        reason: 'failure',
+        engineResult: fact,
+        economySlot: slot,
+      };
+    }
   }
 
   const intent = intentFromStep(step);
