@@ -8,6 +8,9 @@ import { rollDice } from './rules/dice';
 import type { SidekickProfile } from './rules/roundCombat';
 import { diceRng, turnRng } from './seededRng';
 import { isWeakened, recoveryConfig } from './rules/recoveryConfig';
+import { applyStanceToFight } from './rules/combatStance';
+import { skillTreeBonus } from './rules/skillTree';
+import { bossPhaseAttackBonus, isPhasedBoss, tickBossPhase } from './rules/bossEncounter';
 
 export interface EnemyStats {
   name: string;
@@ -22,6 +25,8 @@ export interface EnemyStats {
   lootTable?: Array<{ name: string; rarity: Rarity; chance: number }>;
   /** 28d — loot source profile (mob / miniBoss / boss / rareEncounter). Default mob. */
   lootProfile?: LootProfile;
+  /** Wave F — this foe uses boss / mini-boss phases. */
+  phasedBoss?: boolean;
   /** 28d — CR for D&D treasure bands. */
   cr?: string | number;
   /** XP-D1 OPEN5 — wilds table creature level: drives the drop's itemLevel (LitRPG / Story RPG). */
@@ -63,6 +68,9 @@ export interface CombatResult {
   attackMath?: { playerMod: number; playerAc: number; foeMod: number; foeAc: number };
   /** The companion's share of the fight (only when an ally fought). */
   ally?: { name: string; damageDealt: number; damageTaken: number; hpBefore: number; hpAfter: number };
+  /** Wave F — boss phase after the fight. */
+  bossPhase?: 1 | 2;
+  bossTelegraph?: string;
 }
 
 function rollD20(rng: () => number): number {
@@ -144,12 +152,21 @@ export function simulateCombat(state: GameState, enemy: EnemyStats, opts: Simula
   const rng = opts.rng ?? turnRng(state, 'fight', enemy.name);
   const dexMod = Math.floor(((player.attributes?.DEX ?? 12) - 10) / 2);
   const atkAttrMod = attrMod(state, approach.attr);
-  const playerAC = (player.armorClass ?? 12 + dexMod) + approach.ac;
-  const playerAttackMod =
-    atkAttrMod + Math.max(1, Math.floor(player.level / 2)) + approach.toHit + equippedGearMod(state, approach.attr);
-  const playerDamageBase = 6 + Math.floor(player.level / 2) + approach.damage;
-  const enemyAttackMod = enemy.attack + Math.max(0, Math.floor(enemy.level / 2));
-  const enemyDamageBase = enemy.attack;
+  const stanceNums = applyStanceToFight(state, {
+    playerAc: (player.armorClass ?? 12 + dexMod) + approach.ac,
+    playerAttackMod: atkAttrMod + Math.max(1, Math.floor(player.level / 2)) + approach.toHit + equippedGearMod(state, approach.attr),
+    playerDamageBase: 6 + Math.floor(player.level / 2) + approach.damage,
+  });
+  const tree = skillTreeBonus(state);
+  const spark = state.arcaneSparkReady && approach.id === 'spell' ? 2 : 0;
+  const playerAC = stanceNums.playerAc;
+  const playerAttackMod = stanceNums.playerAttackMod;
+  const playerDamageBase = stanceNums.playerDamageBase + (approach.id === 'spell' ? tree.spellDamage + spark : 0);
+  let enemyAttackMod = enemy.attack + Math.max(0, Math.floor(enemy.level / 2));
+  let enemyDamageBase = enemy.attack;
+  const phased = enemy.phasedBoss === true || isPhasedBoss(state.activeEncounter);
+  let bossPhase: 1 | 2 = 1;
+  let bossTelegraph: string | undefined;
 
   let playerHp = player.hp;
   const playerMp = Math.max(0, player.mp - approach.mpCost);
@@ -178,6 +195,16 @@ export function simulateCombat(state: GameState, enemy: EnemyStats, opts: Simula
       damageDealt += dmg;
     }
     roundsLog.push({ round: 0, attacker: 'player', hit: hits, roll, damage: dmg, enemyHpAfter: enemyHp, playerHpAfter: playerHp });
+    if (phased && enemyHp > 0) {
+      const tick = tickBossPhase(enemy.name, enemyHp, enemy.maxHp, bossPhase, !!bossTelegraph);
+      bossPhase = tick.phase;
+      if (tick.telegraph) {
+        bossTelegraph = tick.telegraph;
+        const bonus = bossPhaseAttackBonus(2);
+        enemyAttackMod += bonus.toHit;
+        enemyDamageBase += bonus.damage;
+      }
+    }
   }
 
   const maxRounds = 50;
@@ -207,6 +234,17 @@ export function simulateCombat(state: GameState, enemy: EnemyStats, opts: Simula
     });
     if (enemyHp <= 0) break;
 
+    if (phased) {
+      const tick = tickBossPhase(enemy.name, enemyHp, enemy.maxHp, bossPhase, !!bossTelegraph);
+      bossPhase = tick.phase;
+      if (tick.telegraph) {
+        bossTelegraph = tick.telegraph;
+        const bonus = bossPhaseAttackBonus(2);
+        enemyAttackMod += bonus.toHit;
+        enemyDamageBase += bonus.damage;
+      }
+    }
+
     // The companion swings right after the PC while it is still up.
     if (ally && allyHp > 0) {
       const r = rollD20(rng);
@@ -216,6 +254,17 @@ export function simulateCombat(state: GameState, enemy: EnemyStats, opts: Simula
         allyDealt += dmg;
       }
       if (enemyHp <= 0) break;
+    }
+
+    if (phased && enemyHp > 0) {
+      const tick = tickBossPhase(enemy.name, enemyHp, enemy.maxHp, bossPhase, !!bossTelegraph);
+      bossPhase = tick.phase;
+      if (tick.telegraph) {
+        bossTelegraph = tick.telegraph;
+        const bonus = bossPhaseAttackBonus(2);
+        enemyAttackMod += bonus.toHit;
+        enemyDamageBase += bonus.damage;
+      }
     }
 
     // Enemy attacks (a third of the time it turns on the companion while the companion is up).
@@ -280,6 +329,7 @@ export function simulateCombat(state: GameState, enemy: EnemyStats, opts: Simula
     approach,
     attackMath: { playerMod: playerAttackMod, playerAc: playerAC, foeMod: enemyAttackMod, foeAc: enemy.armorClass },
     ...(ally ? { ally: { name: ally.name, damageDealt: allyDealt, damageTaken: allyTaken, hpBefore: ally.hp, hpAfter: allyHp } } : {}),
+    ...(phased ? { bossPhase, ...(bossTelegraph ? { bossTelegraph } : {}) } : {}),
   };
 }
 

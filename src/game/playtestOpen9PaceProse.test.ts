@@ -10,7 +10,7 @@ import { levelBar } from './rules/xpPace';
 import type { GameState } from './types';
 
 function inkbound(over: Partial<GameState> = {}): GameState {
-  const s = createInitialState(undefined, 'litrpg') as GameState;
+  const s = createInitialState(undefined, 'litrpg', undefined, 'rite-seed-5') as GameState;
   return ensureOpeningRite({
     ...s,
     engineMode: 'litrpg',

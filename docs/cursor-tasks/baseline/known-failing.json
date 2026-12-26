@@ -152,27 +152,6 @@
         "owner":  "opening / rite pads"
     },
     {
-        "id":  "src/game/openingRite.test.ts \u003e XP-D1 OPEN chips + writer fact + System window \u003e accept and refuse take scene",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "opening / rite pads"
-    },
-    {
-        "id":  "src/game/openingRite.test.ts \u003e XP-D1 OPEN chips + writer fact + System window \u003e compileChoices pins Opening",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "opening / rite pads"
-    },
-    {
-        "id":  "src/game/openingRite.test.ts \u003e XP-D1 OPEN chips + writer fact + System window \u003e pins accept chip first without",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "opening / rite pads"
-    },
-    {
         "id":  "src/game/openingRite.test.ts \u003e XP-D1 OPEN cover pin \u003e coverContinuePads keeps card Accept/Refuse when the offer",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",
@@ -181,13 +160,6 @@
     },
     {
         "id":  "src/game/openingRite.test.ts \u003e XP-D1 OPEN cover pin \u003e coverContinuePads pins Registration (accept + refuse) for",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "opening / rite pads"
-    },
-    {
-        "id":  "src/game/openingRite.test.ts \u003e XP-D1 OPEN quest profile pick \u003e takes the rite chip when offered, else falls back",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",
         "kind":  "a",
@@ -532,13 +504,6 @@
         "reason":  "also fails on main 6e5c70b9",
         "kind":  "a",
         "owner":  "writer prompt / Talk answer"
-    },
-    {
-        "id":  "src/game/playtestOpen9PaceProse.test.ts \u003e XP-D1 OPEN9 Opening Rite pace \u003e accept on first chip lands L2;",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "opening / rite pace XP"
     },
     {
         "id":  "src/game/playtestT10AA.test.ts \u003e T10AA salt-road s9401 Hale answers + Edda loop \u003e b. after Ask-about is picked",

@@ -5,6 +5,7 @@ import { deriveTabletopSheet } from '@/game/tabletop/characterBuild';
 import { attunedItems as attunedFromLedger } from '@/game/rules/magicItems';
 import { progressPanel } from '@/game/progressPanel';
 import { Sparkles, ScrollText, Shield, Zap, Star, Package } from 'lucide-react';
+import { skillTreePanel } from '@/game/rules/skillTree';
 
 interface Props {
   state: GameState;
@@ -184,6 +185,24 @@ function StatusMode({ state, onSpendStatPoints }: { state: GameState; onSpendSta
               <div key={s.key} className="flex items-baseline justify-between rounded-md border border-slate-700 bg-slate-800/40 p-2.5">
                 <span className="text-[11px] text-slate-400">{s.label}</span>
                 <span className="font-mono text-sm font-bold text-slate-100">+{s.rank}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {skillTreePanel(state).length > 0 && (
+        <section data-testid="progress-skill-tree">
+          <h3 className="sgm-info-heading mb-2 flex items-center gap-1.5 text-xs uppercase tracking-wider">
+            <Shield size={13} />
+            Skill tree
+          </h3>
+          <p className="mb-2 text-[11px] text-slate-500">Unlocks come from level, skill ranks and deeds. They never spend stat points.</p>
+          <div className="space-y-1.5">
+            {skillTreePanel(state).map((n) => (
+              <div key={n.id} className="flex items-baseline justify-between rounded-md border border-slate-700 bg-slate-800/40 px-3 py-2 text-xs">
+                <span className={n.unlocked ? 'text-slate-100' : 'text-slate-500'}>{n.name}</span>
+                <span className="text-[10px] text-slate-500">{n.unlocked ? 'Unlocked' : n.requires}</span>
               </div>
             ))}
           </div>

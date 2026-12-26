@@ -18,6 +18,7 @@ import { applyPresenceFacts, withMemoryPresentFlag } from './presentAuthority';
 import { repairCampaignStoryName } from './storySave';
 import { isRoadLabel } from './travelJourney';
 import { markTownsfolkSeeded } from './placeRegistry';
+import { repairWaveFSave } from './waveFRepair';
 import { hubsForBibleId, matchHub, withSourcePlaceKinds } from './outdoorHubs';
 import { withStatePlaceGround } from './placeGround';
 import { foldLegacyDiscoveredLocations, markPlaceKnown } from './places';
@@ -178,6 +179,12 @@ export function repairSaveSchema(state: GameState): SaveRepairResult {
     note('27d npc records: aliases/met/present + card-only NPCs', 'cosmetic');
   }
 
+  const waveF = repairWaveFSave(next);
+  if (waveF.changed) {
+    next = waveF.state;
+    note('wave F companions, stance and skill-tree fields', 'cosmetic');
+  }
+
   if (dirty) {
     next = {
       ...next,
@@ -313,6 +320,15 @@ export function applySaveRepair(state: GameState): SaveRepairResult {
       dirty: true,
       state: foldLegacyLedgers(result.state),
       notes: [...result.notes, 'arcDirector npcMemories moved onto the person rows in npcMemories'],
+    };
+  }
+  const waveF = repairWaveFSave(result.state);
+  if (waveF.changed) {
+    result = {
+      ...result,
+      state: waveF.state,
+      dirty: true,
+      notes: [...result.notes, 'wave F companions, stance and skill-tree fields'],
     };
   }
   if (result.dirty) {

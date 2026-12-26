@@ -42,6 +42,7 @@ import { weaponCategory } from './checkRules';
 import { stepChip } from './choiceRanking';
 import { hidesPart } from './systemHousing';
 import { settleDeeds } from './rules/achievements';
+import { recruitedCompanions } from './rules/companions';
 import { isOpeningRiteQuestId } from './openingRite';
 import { finalChainBonus } from './questChain';
 
@@ -626,6 +627,8 @@ export function applySandboxXpAwards(
       awardKeys,
       bossWon,
       skillEvolved: (state.character?.namedSkills ?? []).some((r) => !!r.evolvedTo),
+      companionJoined: recruitedCompanions(state).length > 0,
+      level: state.character?.level ?? 1,
     });
     awardKeys.splice(0, awardKeys.length, ...deeds.awardKeys);
     items.push(...deeds.items);
