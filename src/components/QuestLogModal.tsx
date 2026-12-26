@@ -4,12 +4,22 @@ import { isJournalQuest } from '@/game/questPlay';
 import { isGenericQuestProvenance } from '@/game/questJournalEnrich';
 import { choiceJournalLine } from '@/game/choiceJournal';
 import type { PromiseView, QuestTargetView } from '@/game/questView';
+import {
+  atSideQuestCap,
+  canDropSideQuest,
+  MAX_ACTIVE_SIDE_QUESTS,
+  SIDE_QUEST_CAP_MESSAGE,
+} from '@/game/sideQuestCap';
 import { SgmIcon } from './icons/SgmIcon';
 
 interface QuestLogModalProps {
   isOpen: boolean;
   onClose: () => void;
   quests: Quest[];
+  /** Dropped AI-generated side quests the player can reclaim. */
+  droppedQuests?: Quest[];
+  onDropQuest?: (questId: string) => void;
+  onReclaimQuest?: (questId: string) => void;
   /** Current place — side jobs here are listed as hub work, not mixed into the main quest. */
   herePlace?: string;
   /** Story RPG journal of choices; the Choices tab shows only when it has entries. */
@@ -48,13 +58,17 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
   isOpen,
   onClose,
   quests = [],
+  droppedQuests = [],
+  onDropQuest,
+  onReclaimQuest,
   herePlace,
   choices = [],
   targets = {},
   promises = [],
 }) => {
-  const [filter, setFilter] = useState<QuestStatus | 'all' | 'choices' | 'promises'>('active');
+  const [filter, setFilter] = useState<QuestStatus | 'all' | 'choices' | 'promises' | 'dropped'>('active');
   const knownQuests = quests.filter(isKnownQuest);
+  const atCap = atSideQuestCap({ quests });
   const [selectedQuestId, setSelectedQuestId] = useState<string | null>(
     knownQuests[0]?.id ?? null
   );
@@ -71,17 +85,23 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
 
   if (!isOpen) return null;
 
-  const filteredQuests = knownQuests.filter((q) => {
-    if (filter === 'all') return true;
-    if (filter === 'active') return q.status === 'active' && q.revealed === true;
-    return q.status === filter;
-  });
+  const filteredQuests = filter === 'dropped'
+    ? droppedQuests
+    : knownQuests.filter((q) => {
+      if (filter === 'all') return true;
+      if (filter === 'active') return q.status === 'active' && q.revealed === true;
+      return q.status === filter;
+    });
   const jobsHere = knownQuests.filter(
     (q) => q.status === 'active' && q.revealed === true && isJobHere(q, herePlace),
   );
 
   const selectedQuest =
-    knownQuests.find((q) => q.id === selectedQuestId) || filteredQuests[0];
+    knownQuests.find((q) => q.id === selectedQuestId)
+    || droppedQuests.find((q) => q.id === selectedQuestId)
+    || filteredQuests[0]
+    || droppedQuests[0];
+  const selectedDropped = !!selectedQuest && droppedQuests.some((q) => q.id === selectedQuest.id);
 
   const tabCount = (tab: QuestStatus | 'all') =>
     tab === 'all' ? knownQuests.length : knownQuests.filter((q) => q.status === tab).length;
@@ -156,6 +176,15 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
               Promises ({promises.length})
             </button>
           )}
+          <button
+            onClick={() => setFilter('dropped')}
+            data-testid="dropped-quests-tab"
+            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-colors ${
+              filter === 'dropped' ? 'sgm-info-tab-on' : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Dropped ({droppedQuests.length})
+          </button>
         </div>
 
         {filter === 'promises' ? (
@@ -184,6 +213,11 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
         ) : (
         <div className="flex flex-1 flex-col overflow-hidden sm:flex-row">
           <div className="sgm-modal-body max-h-[35%] space-y-2 border-b border-slate-800/60 p-4 sm:max-h-none sm:w-1/3 sm:border-b-0 sm:border-r">
+            {atCap ? (
+              <p className="mb-3 rounded-lg border border-amber-700/50 bg-amber-950/30 p-3 text-xs text-amber-200" data-testid="side-quest-cap-notice">
+                {SIDE_QUEST_CAP_MESSAGE} ({MAX_ACTIVE_SIDE_QUESTS} active side quests.)
+              </p>
+            ) : null}
             {jobsHere.length > 1 ? (
               <div className="mb-3" data-testid="hub-jobs">
                 <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Jobs here</p>
@@ -208,9 +242,31 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
                 })}
               </div>
             ) : null}
+            {filter !== 'dropped' && droppedQuests.length > 0 ? (
+              <div className="mb-3" data-testid="dropped-quest-list">
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Dropped</p>
+                {droppedQuests.map((quest) => {
+                  const isSelected = selectedQuest?.id === quest.id;
+                  return (
+                    <button
+                      key={`dropped-${quest.id}`}
+                      onClick={() => setSelectedQuestId(quest.id)}
+                      className={`mb-2 w-full text-left p-3 rounded-lg border transition-all ${
+                        isSelected
+                          ? 'sgm-info-tab-on border shadow-md'
+                          : 'bg-slate-900/50 border-slate-800 hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="font-bold text-sm text-slate-200 truncate">{quest.name}</div>
+                      <div className="text-xs text-slate-400">Dropped — reclaim when a slot is free</div>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
             {filteredQuests.length === 0 ? (
               <div className="text-center py-8 text-slate-500 text-sm">
-                No quests found in this category.
+                {filter === 'dropped' ? 'No dropped side quests.' : 'No quests found in this category.'}
               </div>
             ) : (
               filteredQuests.map((quest) => {
@@ -234,7 +290,9 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
                           {quest.type === 'main' ? 'Main' : 'Side'}
                         </span>
                       </span>
-                      {getStatusBadge(quest.status)}
+                      {filter === 'dropped'
+                        ? <span className="px-2 py-0.5 text-xs font-bold rounded bg-slate-500/20 text-slate-300 border border-slate-500/30">Dropped</span>
+                        : getStatusBadge(quest.status)}
                     </div>
                     <div className="font-bold text-sm text-slate-200 truncate">
                       {quest.name}
@@ -255,11 +313,39 @@ export const QuestLogModal: React.FC<QuestLogModalProps> = ({
                     }`}>
                       {selectedQuest.type === 'main' ? 'Main Campaign Quest' : 'Side Quest'}
                     </span>
-                    {getStatusBadge(selectedQuest.status)}
+                    {selectedDropped
+                      ? <span className="px-2 py-0.5 text-xs font-bold rounded bg-slate-500/20 text-slate-300 border border-slate-500/30">Dropped</span>
+                      : getStatusBadge(selectedQuest.status)}
                   </div>
                   <h3 className="sgm-info-heading text-2xl font-bold mb-2">
                     {selectedQuest.name}
                   </h3>
+                  {!selectedDropped && canDropSideQuest(selectedQuest) && onDropQuest ? (
+                    <button
+                      type="button"
+                      data-testid="drop-side-quest"
+                      onClick={() => onDropQuest(selectedQuest.id)}
+                      className="mb-3 rounded-lg border border-slate-600 px-3 py-1.5 text-sm text-slate-200 hover:border-slate-400"
+                    >
+                      Drop side quest
+                    </button>
+                  ) : null}
+                  {selectedDropped && onReclaimQuest ? (
+                    atCap ? (
+                      <p className="mb-3 text-sm text-amber-200" data-testid="reclaim-blocked-cap">
+                        {SIDE_QUEST_CAP_MESSAGE}
+                      </p>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid="reclaim-side-quest"
+                        onClick={() => onReclaimQuest(selectedQuest.id)}
+                        className="mb-3 rounded-lg border border-sky-600 px-3 py-1.5 text-sm text-sky-200 hover:border-sky-400"
+                      >
+                        Reclaim
+                      </button>
+                    )
+                  ) : null}
                   <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm text-slate-300" data-testid="quest-summary">
                     <dt className="text-slate-500">Kind</dt>
                     <dd>{selectedQuest.type === 'main' ? 'Main' : 'Side'}</dd>

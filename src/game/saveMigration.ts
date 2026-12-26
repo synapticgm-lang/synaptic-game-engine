@@ -21,6 +21,7 @@ import { markTownsfolkSeeded } from './placeRegistry';
 import { hubsForBibleId, matchHub, withSourcePlaceKinds } from './outdoorHubs';
 import { withStatePlaceGround } from './placeGround';
 import { foldLegacyDiscoveredLocations, markPlaceKnown } from './places';
+import { hydrateDroppedQuests } from './sideQuestCap';
 
 export type SaveRepairSeverity = 'cosmetic' | 'semantic';
 
@@ -217,6 +218,15 @@ export function repairOpeningPlayGate(state: GameState): { state: GameState; cha
 
 export function applySaveRepair(state: GameState): SaveRepairResult {
   let result = repairSaveSchema(state);
+  const dropped = hydrateDroppedQuests(result.state);
+  if (dropped !== result.state) {
+    result = {
+      ...result,
+      state: dropped,
+      dirty: true,
+      notes: [...result.notes, 'dropped side quests hydrated'],
+    };
+  }
   const opening = repairOpeningPlayGate(result.state);
   if (opening.changed) {
     result = {

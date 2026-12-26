@@ -44,6 +44,7 @@ import { spinePadChips } from './pyoaSpine';
 import { tagTriggerChips } from './tagTrigger';
 import { rememberedThreatChips } from './placeThreats';
 import { questOfferChips } from './questOffers';
+import { droppedQuestReclaimChips } from './sideQuestCap';
 import { dyingPadChips } from './tabletop/combatChips';
 import { isDying } from './tabletop/roundFight';
 
@@ -451,6 +452,23 @@ export function finalSceneOptionChips(
         }
         if (out.length < n) out.push(castTalk);
         else if (replaceAt >= 0) out[replaceAt] = castTalk;
+      }
+    }
+  }
+
+  const reclaim = droppedQuestReclaimChips(state)[0];
+  if (reclaim && !seen.has(reclaim.label.toLowerCase())) {
+    if (out.length < n) {
+      out.push(reclaim);
+    } else {
+      const movingWaysOut = out.filter(isMovingWayOut).length;
+      for (let i = out.length - 1; i >= 0; i--) {
+        const c = out[i]!;
+        if (reserved.has(c) || pinnedLabels.has(c.label.toLowerCase())) continue;
+        if (c.slotCategory === 'talk' || isPresentPersonTalk(c)) continue;
+        if (movingWaysOut <= 1 && isMovingWayOut(c)) continue;
+        out[i] = reclaim;
+        break;
       }
     }
   }

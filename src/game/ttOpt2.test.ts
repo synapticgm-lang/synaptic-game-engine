@@ -189,8 +189,9 @@ describe('OPT-2 quest generator (q38-OPT2)', () => {
       out.state,
       [{ title: 'Night tally at Lowmarket', summary: `Count crates for ${hubGiver}.`, techLevel: 1, kind: 'side', giver: hubGiver, place: 'Lowmarket' }],
     );
-    expect(writerAtHub.notes.some((n) => n.startsWith('mid-visit accepted'))).toBe(true);
-    expect(writerAtHub.state.quests?.some((q) => q.name === 'Night tally at Lowmarket')).toBe(true);
+    expect(sides.length).toBe(5);
+    expect(writerAtHub.notes.some((n) => n.includes('active side-quest limit'))).toBe(true);
+    expect(writerAtHub.state.quests?.some((q) => q.name === 'Night tally at Lowmarket')).toBe(false);
   });
 
   it('OPT3-2: present NPC goal yields at least one OPT-1 affordance', () => {

@@ -614,6 +614,9 @@ export default function App() {
           isOpen={showQuestLog}
           onClose={() => setShowQuestLog(false)}
           quests={state ? visibleJournalQuests(state) : []}
+          droppedQuests={state?.droppedQuests ?? []}
+          onDropQuest={game.dropSideQuest}
+          onReclaimQuest={game.reclaimSideQuest}
           herePlace={state?.currentLocation}
           choices={state?.choiceJournal ?? []}
           targets={state ? questTargetViews(state) : {}}

@@ -1087,6 +1087,8 @@ export interface GameState {
   materials: CraftingMaterial[];
   companions: Companion[];
   quests: Quest[];
+  /** Dropped AI-generated side quests the player can reclaim later. Missing on older saves. */
+  droppedQuests?: Quest[];
   shrines: ShrineEntry[];
   bestiary: BestiaryEntry[];
   relationships: Relationship[];
