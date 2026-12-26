@@ -46,6 +46,7 @@ import {
   openFirstFightGate,
   softenFirstFightEncounter,
 } from './rules/firstFightChoice';
+import { earlyTrashAc, earlyTrashHp, earlyTrashStrength } from './rules/earlyEncounter';
 
 export const DUNGEON_CARD_BLUEPRINT = 'dungeon-card';
 
@@ -807,14 +808,14 @@ function spawnFoe(state: GameState, mob: NodeHidden['mobs'][number]): GameState 
   const card = catalogId ? encountersForMode(state.engineMode).find((e) => e.id === catalogId) : undefined;
   const mini = mob.role === 'miniBoss';
   const level = Math.max(1, mob.level);
-  const maxHp = mob.hpRemaining && mob.hpRemaining > 0 ? mob.hpRemaining : mini ? 20 + level * 3 : 10 + level * 3;
+  const maxHp = mob.hpRemaining && mob.hpRemaining > 0 ? mob.hpRemaining : earlyTrashHp(level, mini ? 'miniBoss' : undefined);
   const encounter: ActiveEncounter = {
     name: mob.name,
     level,
     hp: maxHp,
     maxHp,
-    armorClass: 10 + Math.min(4, level) + (mini ? 1 : 0),
-    strength: 10 + level + (mini ? 2 : 0),
+    armorClass: earlyTrashAc(level) + (mini ? 1 : 0),
+    strength: earlyTrashStrength(level) + (mini ? 2 : 0),
     dexterity: 10,
     constitution: 10 + level,
     xpReward: card?.xpReward ?? 0,

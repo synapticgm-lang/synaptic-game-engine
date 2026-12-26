@@ -3817,7 +3817,9 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
             endedEncounter: liveCurrent.activeEncounter ?? null,
             turn: nextTurn,
             checkSucceeded: check.isSuccess,
-            socialCheckSucceeded: check.isSuccess && !check.skippedRoll && check.attr === 'CHA',
+            // Plain talk auto-succeeds (no contested CHA roll). A successful greeting still
+            // counts as meeting a significant person; a failed or skipped non-talk check does not.
+            socialCheckSucceeded: check.isSuccess && check.attr === 'CHA',
             discoveryCheckSucceeded:
               check.isSuccess && !check.skippedRoll && (check.attr === 'INT' || check.attr === 'WIS'),
           }
