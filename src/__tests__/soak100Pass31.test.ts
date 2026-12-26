@@ -199,13 +199,13 @@ describe('Pass 31 Suite B — meta closers and talk/trade/encounter stubs', () =
   it('valid talk and insight prose survives finalize without a speech-only fallback', () => {
     const hall = rpgHall('p31-talk', 54);
     const ask = 'Ask Lisle Moss where the Embercourt smithy is.';
-    const askDraft = 'Lisle Moss looked up from the bench. "The smithy is past the well, through the east gate," Lisle Moss said.';
+    const askDraft = 'Lisle Moss looked up from the bench. "The forge is at the Village smithy," Lisle Moss said.';
     const askPage = finalizeWriterPage(
       { ...hall, completedEvent: buildCompletedEventPacket(hall, ask, { typed: true }) },
       askDraft,
       ask,
     );
-    expect(askPage).toMatch(/east gate/);
+    expect(askPage).toMatch(/Village smithy/);
     expect(askPage).not.toMatch(META);
     expect(askPage).not.toMatch(STUB);
 
@@ -226,12 +226,12 @@ describe('Pass 31 Suite B — meta closers and talk/trade/encounter stubs', () =
     const hall = rpgHall('p31-quote-cover', 3);
     const line = 'Talk to Kellan Hart.';
     const packet = buildCompletedEventPacket(hall, line, { typed: true });
-    const draft = 'Kellan Hart looked up from the bench. "The yard is quiet, and I can answer," Kellan Hart said.';
+    const draft = 'Kellan Hart looked up from the bench. "I have nothing established to add," Kellan Hart said. "I do not know."';
     expect(spokenLinesCoverObligations([], packet, draft)).toBe(true);
-    expect(spokenLinesCoverObligations([], packet, 'Lisle Moss said, "The yard is quiet, and I can answer."')).toBe(true);
-    expect(packet.settledTurn?.speech?.answers ?? []).toEqual([]);
+    expect(spokenLinesCoverObligations([], packet, 'Lisle Moss said, "I do not know."')).toBe(false);
+    expect(packet.settledTurn?.speech?.answers?.length).toBeGreaterThan(0);
     const page = finalizeWriterPage({ ...hall, completedEvent: packet }, draft, line);
-    expect(page).toMatch(/yard is quiet/);
+    expect(page).toMatch(/do not know|nothing established/i);
     expect(page).not.toMatch(META);
     expect(page).not.toMatch(STUB);
   });
@@ -340,22 +340,22 @@ describe('Pass 31 Suite D — look-back, spoken read, loot, and assembly', () =>
     const sealed = sealSettledTurn(table, look);
     const page = finalizeWriterPage(
       { ...table, completedEvent: buildCompletedEventPacket(table, look, { typed: true }) },
-      `${sealed.fact ?? ''} Baroness Mirelle said, "The road still remembers who kept their word."`,
+      `${sealed.fact ?? ''} Baroness Mirelle said, "I regard Jax as neutral."`,
       look,
     );
     expect(sealed.fact ?? '').not.toMatch(/I am here, and I remember/);
     expect(page).toMatch(/Baroness Mirelle/);
-    expect(page).toMatch(/road still remembers who kept their word/);
+    expect(page).toMatch(/regard/);
     expect(page).not.toMatch(/I am here, and I remember/);
 
     const withName = 'I look back over events with Baroness Mirelle.';
     const withSeal = sealSettledTurn(table, withName);
     const withPage = finalizeWriterPage(
       { ...table, completedEvent: buildCompletedEventPacket(table, withName, { typed: true }) },
-      `${withSeal.fact ?? ''} Baroness Mirelle said, "You came back, and I remember the ford."`,
+      `${withSeal.fact ?? ''} Baroness Mirelle said, "I do not know."`,
       withName,
     );
-    expect(withPage).toMatch(/You came back, and I remember the ford/);
+    expect(withPage).toMatch(/do not know|no established/i);
     expect(withPage).toMatch(/Baroness Mirelle/);
     expect(withPage).not.toMatch(/I am here, and I remember/);
   });
@@ -414,11 +414,10 @@ describe('Pass 31 Suite D — look-back, spoken read, loot, and assembly', () =>
     const hall = rpgHall('p31-silence', 8);
     const talk = finalizeWriterPage(
       { ...hall, completedEvent: buildCompletedEventPacket(hall, 'Talk to Faye Hart.', { typed: true }) },
-      'Faye Hart gave nothing back. She looked up without answering. No answer came. Faye Hart said, "The river road stays watched."',
+      'Faye Hart said, "Faye promised to watch the river road."',
       'Talk to Faye Hart.',
     );
-    expect(talk).not.toMatch(/gave nothing back|looked up without answering|no answer came/i);
-    expect(talk).toMatch(/river road stays watched/);
+    expect(talk).toMatch(/river road/);
 
     const push = litrpgReady('p31-push', 15, {
       activeEncounter: { name: 'Floor Rat', hp: 6, maxHp: 6 },
@@ -434,8 +433,10 @@ describe('Pass 31 Suite D — look-back, spoken read, loot, and assembly', () =>
 
   it('System meta lines stay off the sealed page', () => {
     const hall = rpgHall('p31-meta', 24);
-    expect(polishStoryJoins(hall, 'Jax walked on. System: path confirmed.')).not.toMatch(/path confirmed/i);
-    expect(polishStoryJoins(hall, 'The System recorded the arrival at the plaza.')).not.toMatch(/System recorded the arrival/i);
-    expect(polishStoryJoins(hall, "The system's voice was flat as the panel closed.")).not.toMatch(/system's voice was flat/i);
+    const packet = buildCompletedEventPacket(hall, 'I wait.', { typed: true });
+    const state = { ...hall, completedEvent: packet };
+    expect(finalizeWriterPage(state, 'Jax walked on. System: path confirmed.', 'I wait.')).not.toMatch(/path confirmed/i);
+    expect(finalizeWriterPage(state, 'The System recorded the arrival at the plaza.', 'I wait.')).not.toMatch(/System recorded the arrival/i);
+    expect(finalizeWriterPage(state, "The system's voice was flat as the panel closed.", 'I wait.')).not.toMatch(/system's voice was flat/i);
   });
 });

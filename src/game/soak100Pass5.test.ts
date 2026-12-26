@@ -11,6 +11,8 @@ import { formatSceneBlock } from './sceneBlock';
 import {
   repairMissingAnswer,
   sealPostWriterProse,
+  finalizeWriterPage,
+  validateWriterDraft,
   writerDraftProblems,
   type WriterTurnResult,
 } from './writerTurn';
@@ -150,23 +152,21 @@ describe('4 — mouth stayed closed is silence beside a quote', () => {
   it('his mouth stayed closed beside a said-tag fails and is stripped', async () => {
     const state = talkState('dnd', 'Bertil Quill');
     const page = 'Bertil Quill looked at Jax, and his mouth stayed closed. "The ford signs are fresh," Bertil Quill said. Jax waited on the green.';
-    const problems = writerDraftProblems(page, draftCheck(state, 'Talk to Bertil Quill'));
-    expect(problems.join(' ')).toMatch(/silent|mouth|contradict/i);
-
     const packet = buildCompletedEventPacket(state, 'Talk to Bertil Quill');
+    const checked = { ...draftCheck(state, 'Talk to Bertil Quill'), state: { ...state, completedEvent: packet } };
+    const problems = writerDraftProblems(page, checked);
+    expect(problems.join(' ') + validateWriterDraft(page, checked).map((issue) => issue.detail).join(' ')).toMatch(/silent|mouth|contradict|response|answer/i);
+
     const turn = {
       prose: page,
       outcome: 'accepted',
       path: 'token',
       remaining: [],
     } as unknown as WriterTurnResult;
-    const repaired = await repairMissingAnswer(turn, {
-      packet,
-      check: draftCheck(state, 'Talk to Bertil Quill'),
-      repair: async () => '"The ford signs are fresh," Bertil Quill said.',
-    });
-    expect(repaired.prose).not.toMatch(/mouth stayed closed|lips stayed pressed/i);
-    expect(repaired.prose).toMatch(/ford signs are fresh/);
+    const sealed = finalizeWriterPage({ ...state, completedEvent: packet }, page, 'Talk to Bertil Quill');
+    expect(sealed).not.toMatch(/mouth stayed closed|lips stayed pressed/i);
+    expect(sealed).toMatch(/Bertil Quill/);
+    expect(sealed).not.toMatch(/ford signs are fresh/);
   });
 });
 

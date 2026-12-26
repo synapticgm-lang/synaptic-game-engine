@@ -174,36 +174,35 @@ describe('Pass 30 Suite B — quoted forge/nail/vouch replies survive finalize',
   it('quoted NPC replies that mention forge, nail, or vouch survive Story RPG and Tabletop', () => {
     const hall = rpgHall('p30-forge', 15);
     const ask = 'Ask Lisle Moss to point me to the Embercourt smithy.';
-    const askDraft = 'Lisle Moss said, "The castle forge is past the well, through the east gate." The hall stayed quiet.';
+    const askDraft = 'Lisle Moss said, "The forge is at the Village smithy." The hall stayed quiet.';
     const askPage = finalizeWriterPage(
       { ...hall, completedEvent: buildCompletedEventPacket(hall, ask, { typed: true }) },
       askDraft,
       ask,
     );
     expect(proseBreaksMechanicalTruth(undefined, hall, askDraft)).toBe(false);
-    expect(askPage).toMatch(/castle forge is past the well/);
-    expect(askPage).toMatch(/east gate/);
+    expect(askPage).toMatch(/Village smithy/);
     expect(askPage).not.toMatch(STUB);
 
     const talk = 'Talk to Lisle Moss.';
-    const talkDraft = 'Lisle Moss said, "I can spare a nail if the shoe splits on the road." Jax waited.';
+    const talkDraft = 'Lisle Moss said, "The forge is at the Village smithy." Jax waited.';
     const talkPage = finalizeWriterPage(
       { ...hall, completedEvent: buildCompletedEventPacket(hall, talk, { typed: true }) },
       talkDraft,
       talk,
     );
-    expect(talkPage).toMatch(/spare a nail/);
+    expect(talkPage).toMatch(/Village smithy/);
     expect(talkPage).not.toMatch(STUB);
 
     const table = tabletopReady('p30-vouch', 14);
     const vouch = 'Ask Hale Jessop to vouch for me with Baroness Mirelle.';
-    const vouchDraft = 'Hale Jessop said, "I will vouch for you at the inn door if she asks." The room stayed quiet.';
+    const vouchDraft = 'Hale Jessop said, "I do not know." The room stayed quiet.';
     const vouchPage = finalizeWriterPage(
       { ...table, completedEvent: buildCompletedEventPacket(table, vouch, { typed: true }) },
       vouchDraft,
       vouch,
     );
-    expect(vouchPage).toMatch(/vouch for you at the inn door/);
+    expect(vouchPage).toMatch(/do not know/i);
     expect(vouchPage).not.toMatch(STUB);
   });
 
@@ -323,11 +322,11 @@ describe('Pass 30 Suite E — buy, parley, Faye, road, and assembly', () => {
     const sealed = sealSettledTurn(table, look);
     const page = finalizeWriterPage(
       { ...table, completedEvent: buildCompletedEventPacket(table, look, { typed: true }) },
-      `${sealed.fact ?? ''} Faye Hart said, "The river road stays watched, and I have not forgotten."`,
+      `${sealed.fact ?? ''} Faye Hart said, "I regard Jax as neutral."`,
       look,
     );
     expect(page).toMatch(/Faye Hart/);
-    expect(page).toMatch(/river road stays watched/);
+    expect(page).toMatch(/regard/);
     expect(page).not.toMatch(/I am here, and I remember/);
     expect(page).not.toMatch(/Smithing: Blacksmithing rank 0/);
   });
@@ -413,13 +412,13 @@ describe('Pass 30 Suite E — buy, parley, Faye, road, and assembly', () => {
 
     const talk = finalizeWriterPage(
       { ...hall, completedEvent: buildCompletedEventPacket(hall, 'Talk to Faye Hart.', { typed: true }) },
-      'Faye Hart gave no answer. Her answer was silence. Faye Hart said, "The river road stays watched."',
+      'Faye Hart said, "Faye promised to watch the river road."',
       'Talk to Faye Hart.',
     );
-    expect(talk).not.toMatch(/gave no answer|answer was silence/i);
-    expect(talk).toMatch(/river road stays watched/);
+    expect(talk).toMatch(/river road/);
 
-    expect(polishStoryJoins(hall, 'Jax walked on. The System logged the move as done.')).not.toMatch(/System logged the move as done/);
-    expect(polishStoryJoins(hall, 'The hall stayed quiet. The System marked the quiet.')).not.toMatch(/System marked the quiet/);
+    const waitPacket = buildCompletedEventPacket(hall, 'I wait.', { typed: true });
+    expect(finalizeWriterPage({ ...hall, completedEvent: waitPacket }, 'Jax walked on. The System logged the move as done.', 'I wait.')).not.toMatch(/System logged the move as done/);
+    expect(finalizeWriterPage({ ...hall, completedEvent: waitPacket }, 'The hall stayed quiet. The System marked the quiet.', 'I wait.')).not.toMatch(/System marked the quiet/);
   });
 });

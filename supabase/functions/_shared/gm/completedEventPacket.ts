@@ -13,6 +13,7 @@ import { isCrowdFillerToken, isSystemWindowLabel, realPresentPeople } from './ch
 import { selectRecentLogForContext } from './sceneContextTail.ts';
 import { parsePlayerIntent, parsePlayerSteps, sheetContextFromState, type IntentKind } from './intentParser.ts';
 import { choosePrimaryTurnEvent, primaryEventOwnsNarration, sealSettledTurn, settledTurnOwnsPacket, type PrimaryTurnEvent, type SettledTurnRecord } from './turnPrimaryEvent.ts';
+import { proseClaimsUngroundedWork, resolveClaimedWork } from './claimedWork.ts';
 import { firstFightChoiceSet } from './rules/firstFightGate.ts';
 import { formatInfoSheet } from './infoSheet.ts';
 import { buildFactSheet, formatFactSheetForWriter, inventoryGainedThisTurn, type FactSheet } from './factSheet.ts';
@@ -1923,9 +1924,10 @@ export function buildCompletedEventPacket(
     ledgerRead: ledgerRead || undefined,
     ledgerSheet: ledgerRead ? ledgerReadSnapshot(state) || undefined : undefined,
     readObservation: /^read\b/i.test(action) ? readObservationFact(state, action, target) || undefined : undefined,
-    engineResult: (primaryEventOwnsNarration(settledTurn.kind) || settledTurn.kind === 'offer' || settledTurn.kind === 'attack' || settledTurn.kind === 'rest' || settledTurn.kind === 'heal' || settledTurn.kind === 'use-item' || settledTurn.kind === 'buy' || settledTurn.speech?.missingRecipients || settledTurn.outcome === 'refusal'
-      ? settledTurn.fact
-      : undefined)
+    engineResult: (/^Fight:/i.test((extras?.engineResult ?? '').trim()) ? (extras?.engineResult ?? '').trim() : undefined)
+      || (primaryEventOwnsNarration(settledTurn.kind) || settledTurn.kind === 'offer' || settledTurn.kind === 'attack' || settledTurn.kind === 'rest' || settledTurn.kind === 'heal' || settledTurn.kind === 'use-item' || settledTurn.kind === 'buy' || settledTurn.speech?.missingRecipients || settledTurn.outcome === 'refusal'
+        ? settledTurn.fact
+        : undefined)
       || withRoadMeetingEvent(state, extras?.engineResult)
       || undefined,
     primaryEvent,
@@ -2352,6 +2354,26 @@ export function formatWriterFacingEvent(
   lines.push(`ALLOWED CAST: ${packet.allowlist.filter((name) => /^[A-Z]/.test(name)).slice(0, 12).join(', ') || 'none'}. Use these names.`);
   if (packet.playerCrafted) lines.push('WORK RECORD: the player made an item.');
   else lines.push('WORK RECORD: the player did not forge an item.');
+  const claimed = resolveClaimedWork(
+    {
+      craftAttempt: packet.playerCrafted ? { succeeded: true, source: 'craft', itemName: 'crafted work' } : undefined,
+      completedEvent: packet,
+    } as GameState,
+    packet.playerAction ?? '',
+  );
+  if (claimed.claimed && !packet.playerCrafted) lines.push(`WORK RECORD: ${claimed.reason}`);
+  const settled = packet.settledTurn;
+  if (settled?.speech?.answers?.length) {
+    lines.push('SETTLED RESPONSES:');
+    for (const row of settled.speech.answers) {
+      lines.push(`- ${row.respondent}: ${row.kind}. ${row.fact}`);
+    }
+  }
+  const encounter = (settled?.secondary?.encounter ?? '').trim();
+  lines.push(encounter && settled?.kind === 'attack' ? `ENCOUNTER: ${encounter}.` : 'ENCOUNTER: none.');
+  if (packet.systemBlock && settled?.kind !== 'system-read' && settled?.kind !== 'stat-spend' && settled?.kind !== 'stat-refuse') {
+    lines.push('SYSTEM RECORD: numeric mechanics stay on the System record. Scene narration does not announce rewards or interface activity.');
+  }
   if (/^read\b/i.test(packet.playerAction ?? '')) {
     const readOk = packet.lastCheck?.outcome === 'success';
     lines.push(readOk ? 'READ: the check succeeded.' : 'READ: the check did not succeed.');
@@ -2504,27 +2526,23 @@ export function ungroundedCraftConstraint(state: GameState, playerAction: string
 
 /** Prose that shows a forged item or forge tool the typed act claimed but the record does not hold. */
 export function proseInventsUngroundedCraft(state: GameState, playerAction: string, prose: string): boolean {
+  const claim = resolveClaimedWork(state, playerAction);
+  if (claim.claimed && !claim.available) return proseClaimsUngroundedWork(state, playerAction, prose);
   if (!ungroundedCraftConstraint(state, playerAction)) return false;
   const held = inventoryNames(state);
-  const text = prose ?? '';
-  if (/\b(?:anvil|forge|smithy|horseshoe)\b/i.test(text) && !roomHasForgeTool(state) && !/\b(?:anvil|forge|smithy|horseshoe)\b/i.test(held)) {
+  const narrated = (prose ?? '').replace(/["“][^"”]*["”]/g, ' ');
+  if (/\b(?:anvil|forge|smithy|horseshoe)\b/i.test(narrated) && !roomHasForgeTool(state) && !/\b(?:anvil|forge|smithy|horseshoe)\b/i.test(held)) {
     return true;
   }
-  for (const word of ['knife', 'blade', 'hammer']) {
-    if (new RegExp(`\\b${word}\\b`, 'i').test(text) && !held.includes(word)) return true;
-  }
-  if (/\b(?:a small knife|the knife|the work|the steel|what they had forged)\b/i.test(text)) return true;
-  if (/\b(?:held out|showed|laid the work out|laid out)\b/i.test(text) && /\b(?:knife|work|steel|forged)\b/i.test(text)) return true;
-  return prosePraisesUngroundedCraft(state, text);
+  return prosePraisesUngroundedCraft(state, prose);
 }
 
-/** NPC praise of a forged piece when Jax holds none and the room has no forge. */
+/** Praise or inspection of claimed work follows the craft record, not a phrase catalogue. */
 export function prosePraisesUngroundedCraft(state: GameState, prose: string): boolean {
-  // Found loot can add an item. Praise of player-made work follows the craft record only.
   if (state.craftAttempt?.succeeded && state.craftAttempt.source === 'craft') return false;
   if (state.completedEvent?.playerCrafted) return false;
-  const text = prose ?? '';
-  return /\b(?:swing(?:s)? a hammer|hammer fine|clean work|forged piece|work you showed|seated true|strike is clean|swing of the hammer|your joins hold|steady hands?|clean shape|temper a blade|handle a threat)\b/i.test(text);
+  const action = state.completedEvent?.playerAction ?? '';
+  return proseClaimsUngroundedWork(state, action, prose);
 }
 
 const CROWD_ACT = /\b(?:villagers|crowd|arguing|mediate)\b/i;
@@ -2872,16 +2890,7 @@ export function polishStoryJoins(state: GameState, prose: string): string {
   next = next.replace(/\bput them down lie\b/gi, 'put down the');
   next = next.replace(/\bempty-grouped\b/gi, 'empty');
   next = next.replace(/\bThe travel step resolved as done\.\s*/gi, '');
-  next = next.replace(/\bThe System logged the move as done\.\s*/gi, '');
-  next = next.replace(/\bThe System marked the move as done\.\s*/gi, '');
-  next = next.replace(/\bThe System marked the quiet\.\s*/gi, '');
-  next = next.replace(/[^.!?]*\bThe system chimed quietly in their head\b[^.!?]*[.!?]\s*/gi, '');
-  next = next.replace(/[^.!?]*\beight small marks of experience\b[^.!?]*[.!?]\s*/gi, '');
-  next = next.replace(/[^.!?]*\bseventeen experience points gained\b[^.!?]*[.!?]\s*/gi, '');
   next = next.replace(/\b(?:a|an)\s+suit\s+of\s+(?:the\s+)?((?:leather|chain|scale|plate|hide|studded leather|ring)\s+(?:armor|armour|mail))\b/gi, '$1');
-  next = next.replace(/\bSystem:\s*path confirmed\.\s*/gi, '');
-  next = next.replace(/[^.!?]*\bThe System recorded the arrival\b[^.!?]*[.!?]\s*/gi, '');
-  next = next.replace(/[^.!?]*\bThe system's voice was flat\b[^.!?]*[.!?]\s*/gi, '');
   next = next.replace(/\bThe moment stayed with what was settled\.\s*/gi, '');
   next = next.replace(/\bThe turn stayed with the settled facts\.\s*/gi, '');
   next = next.replace(/\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)? spoke with Jax\.\s*/gi, '');
@@ -2918,9 +2927,6 @@ export function polishStoryJoins(state: GameState, prose: string): string {
     next = next.replace(new RegExp(`\\b${actor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'s body lay\\s+(?!in\\b)`, 'gi'), `${foe}'s body lay in `);
   }
   next = next.replace(/\b((?:On the )?body lay) in ((?:leather|hide|scale|chain|plate|padded|studded|ring)\b)/gi, '$1 $2');
-  next = next.replace(/[^.!?]*\bThe System tallied the kill\b[^.!?]*[.!?]\s*/gi, '');
-  next = next.replace(/[^.!?]*\bpaid out\b[^.!?]*\bexperience\b[^.!?]*[.!?]\s*/gi, '');
-  next = next.replace(/[^.!?]*\bSystem bounty\b[^.!?]*[.!?]\s*/gi, '');
   next = next.replace(/\bTalked\s*\/\s*asked\s*\(T\d+\)\.?/gi, '');
   const seenSentences = new Set<string>();
   next = splitProseSentences(next).filter((sentence) => {

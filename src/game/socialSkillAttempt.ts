@@ -22,7 +22,7 @@ import { socialLeverageMods } from './socialLeverage';
 import { ensurePersona, nudgePersona, socialShift, type PersonaEventTag } from './npcPersona';
 import type { SocialProgressionState } from './socialProgression';
 import { skillLevelCap } from './rules/xpPace';
-import { storyBuyCost } from './merchant';
+import { quoteCommerceBasket } from './commerceBasket';
 
 /** The four use-based skills (Barter is distinct from Persuasion). */
 export type UseSocialSkill = 'deception' | 'persuasion' | 'barter' | 'intimidation';
@@ -359,8 +359,11 @@ export function resolveSocialSkillAttempt(
   // Keep DC stable in the record even when shift adjusted it (shift is in dc already).
   void shift;
 
-  const buyCost = storyBuyCost(attempt.clause);
-  const unpaidBuy = attempt.skill === 'barter' && /\b(?:buy|purchase)\b/i.test(attempt.clause) && buyCost > 0 && (state.gold ?? 0) < buyCost;
+  const buyQuote = quoteCommerceBasket(attempt.clause);
+  const unpaidBuy = attempt.skill === 'barter'
+    && /\b(?:buy|purchase)\b/i.test(attempt.clause)
+    && buyQuote.lines.length > 0
+    && (!buyQuote.known || buyQuote.total == null || (state.gold ?? 0) < buyQuote.total);
   if (unpaidBuy) record.outcome = 'failure';
   const success = !unpaidBuy && record.outcome === 'success';
   const longShot = success && p <= 0.35;

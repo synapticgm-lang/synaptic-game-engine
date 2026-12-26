@@ -149,7 +149,8 @@ describe('1 — a usable HTTP 200 draft never becomes the storyteller retry page
     });
     expect(talkTurn.prose.trim().length).toBeGreaterThan(24);
     expect(talkTurn.prose).not.toBe(STORYTELLER_RETRY_MESSAGE);
-    expect(talkTurn.prose).toMatch(/ledger is under the bench/);
+    expect(talkTurn.prose).toMatch(/Nessa Tew/);
+    expect(talkTurn.prose).not.toMatch(/ledger is under the bench/);
 
     const search = searchState();
     const searchPage = 'Jax searched the quiet room and found only dust along the wall. The inn stayed still.';

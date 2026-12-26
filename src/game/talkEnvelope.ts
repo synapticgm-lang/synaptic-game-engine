@@ -23,6 +23,7 @@ import { authoredTopicForState } from './manusTopicBanks';
 import { isOpeningCastSpeaker } from './spokenAnswer';
 import { prosePlaceName, UNDERWAY_HERE } from './locationName';
 import { splitProseSentences } from './proseSentences';
+import { livingHostileRoster } from './hostileRoster';
 
 type SpokenAnswerLine = { speaker: string; words: string };
 
@@ -201,8 +202,11 @@ function quotesSpokenBy(prose: string, who: string): string[] {
   if (!text || !who.trim()) return [];
   const sentences = splitProseSentences(text);
   const pageNamed = pageNamesSpeaker(text, who);
-  const quotesOf = (sentence: string) => [...sentence.matchAll(/["“]([^"”]{2,})["”]/g)].map((match) => match[1] ?? '').filter(Boolean);
-  const saidTag = (sentence: string) => /\b(?:said|asked|replied|answered)\b/i.test(sentence.replace(/["“][^"”]*["”]/g, ' '));
+  const quotesOf = (sentence: string) => [
+    ...sentence.matchAll(/["“]([^"”]{2,})["”]/g),
+    ...sentence.matchAll(/'([^']{2,})'/g),
+  ].map((match) => match[1] ?? '').filter(Boolean);
+  const saidTag = (sentence: string) => /\b(?:said|asked|replied|answered)\b/i.test(sentence.replace(/["“][^"”]*["”]|'[^']*'/g, ' '));
   const out: string[] = [];
   for (let i = 0; i < sentences.length; i += 1) {
     const sentence = sentences[i] ?? '';
@@ -228,15 +232,19 @@ function answerRealized(hay: string, answer: { kind: string; fact: string; subje
   const quoted = answer.fact.match(/"([^"]+)"/)?.[1];
   if (quoted && text.toLowerCase().includes(quoted.toLowerCase().replace(/\.$/, ''))) return true;
   if (answer.kind === 'does_not_know') {
-    if (/\b(?:does not know|do not know|cannot say|can't say|don't know)\b/i.test(text)) return true;
-    const words = text.toLowerCase().match(/[a-z]{4,}/g) ?? [];
-    return words.length >= 4 && !/\?\s*$/.test(text);
+    return /\b(?:does not know|do not know|cannot say|can't say|don't know|no established)\b/i.test(text);
   }
   if (answer.kind === 'refuses' || answer.kind === 'declines') return /\b(?:refus|declin|will not|won't)\w*\b/i.test(text);
   if (answer.kind === 'no_living_respondent') return /\b(?:no living|nobody|not here|no one)\b/i.test(text);
   if (answer.kind === 'conditional' || answer.kind === 'accepts' || answer.kind === 'known_fact' || !answer.fact) {
-    const words = text.toLowerCase().match(/[a-z]{3,}/g) ?? [];
-    return words.length >= 4 && !/\?\s*$/.test(text);
+    const spokenFact = (answer.fact ?? '').match(/"([^"]+)"/)?.[1] ?? (answer.fact ?? '').match(/'([^']+)'/)?.[1] ?? answer.fact ?? '';
+    const factWords = spokenFact.toLowerCase().match(/[a-z]{4,}/g) ?? [];
+    const distinctive = factWords.filter((word) => !/^(?:said|that|this|with|from|have|will|they|them)$/.test(word));
+    if (distinctive.length >= 1) {
+      const hits = distinctive.filter((word) => text.toLowerCase().includes(word)).length;
+      return hits >= Math.min(2, distinctive.length) && !/\?\s*$/.test(text);
+    }
+    return false;
   }
   const words = answer.subject.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length >= 4);
   return words.length === 0 || words.some((word) => text.toLowerCase().includes(word));
@@ -253,6 +261,11 @@ export function spokenLinesCoverObligations(
   const who = (packet.settledTurn?.speech?.addressee ?? '').trim().toLowerCase();
   if (!who && answers.some((row) => row.kind === 'no_living_respondent')) return true;
   if (!who) return false;
+  const page = (prose ?? '').replace(/\s+/g, ' ').trim();
+  if (answers.every((row) => {
+    const fact = (row.fact ?? '').replace(/\s+/g, ' ').trim();
+    return !!fact && page.toLowerCase().includes(fact.replace(/\.$/, '').toLowerCase());
+  })) return true;
   const lines = (speech ?? []).filter((row) => (row.speaker ?? '').trim().toLowerCase() === who);
   // Token beats often put the quote inside a react line, so typed speech can be empty
   // while the painted page already holds the addressed reply.
@@ -269,24 +282,12 @@ export function spokenLinesCoverObligations(
   });
 }
 
-function presentHostileNames(state: GameState): string[] {
-  const names = [
-    state.activeEncounter?.name ?? '',
-    ...(state.sceneFacts?.present ?? []),
-  ].map((name) => (name ?? '').trim()).filter(Boolean);
-  return [...new Set(names.filter((name) => {
-    const mem = (state.npcMemories ?? []).find((row) => (row.npcName ?? '').trim().toLowerCase() === name.toLowerCase());
-    return name === (state.activeEncounter?.name ?? '').trim() || mem?.disposition === 'hostile' || /\b(?:thug|bandit|rat|foe)\b/i.test(name);
-  }))];
-}
-
 /** Engine-owned page used only after writer retries fail closed. */
 export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPacket): string {
   const record = packet.settledTurn;
   const answers = record?.speech?.answers ?? [];
   const place = prosePlaceName(state);
   const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
-  const who = (record?.speech?.addressee ?? '').trim();
   const slots = [
     ...(record?.pageSlots ?? []),
     ...(record?.required ?? []),
@@ -295,21 +296,15 @@ export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPa
   if (!slots.length && record?.fact) slots.push(record.fact.replace(/\s+/g, ' ').trim());
   const seen = new Set<string>();
   const unique: string[] = [];
-  const banned = /I heard you, and I will answer from what I know of|I am here at |I am here, and I remember|I am here, and I can answer|answered \w+ and stayed in the talk|stayed in the talk|stayed in sight|stayed as it was|is still here|heard the offer|named no terms yet|kept the turn moving|kept watch|refused to answer|moment stayed with what was settled|turn stayed with the settled facts|spoke with Jax|Talked\s*\/\s*asked|was present to answer|offered a trade to/i;
   for (const slot of slots) {
     const key = slot.toLowerCase();
     if (seen.has(key)) continue;
-    if (/\bspoke to\b/i.test(slot) && /does not know\.$/i.test(slot)) continue;
-    if (/\bdoes not know\.$/i.test(slot)) continue;
-    if (banned.test(slot)) continue;
-    if (who && new RegExp(`^${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} answered ${actor}\\.?$`, 'i').test(slot)) continue;
-    if (/\bstayed on\b/i.test(slot)) continue;
     if (slot.toLowerCase().includes(UNDERWAY_HERE.toLowerCase())) continue;
     seen.add(key);
     unique.push(/[.!?]"?$/.test(slot) ? slot : `${slot}.`);
   }
-  const hostiles = presentHostileNames(state);
-  if (hostiles.length && !unique.some((slot) => hostiles.some((name) => slot.toLowerCase().includes(name.toLowerCase())))) {
+  const hostiles = livingHostileRoster(state);
+  if (hostiles.length && record?.kind === 'attack' && !unique.some((slot) => hostiles.some((name) => slot.toLowerCase().includes(name.toLowerCase())))) {
     unique.push(`${actor} faced ${hostiles.join(' and ')}.`);
   }
   const loot = (packet.loot ?? []).map((name) => name.trim()).filter(Boolean);
@@ -320,26 +315,12 @@ export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPa
     .replace(/\breading_people\b/gi, 'Reading people')
     .replace(/\binformant\b/gi, '')
     .replace(/Manner:\s*\w+\.?/gi, '')
-    .replace(/\bheard Jax\b/gi, '')
-    .replace(/\bJax acted\./gi, '')
-    .replace(/\banswered Jax\b/gi, '')
-    .replace(/\bspoke with Jax\b/gi, '')
-    .replace(/\bThe moment stayed with what was settled\./gi, '')
-    .replace(/\bThe turn stayed with the settled facts\./gi, '')
     .replace(new RegExp(UNDERWAY_HERE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), place)
     .replace(/\.{2,}/g, '.')
     .replace(/\s+/g, ' ')
     .trim();
-  const fallback = who
-    ? `${who} was present in ${place} when ${actor} spoke.`
-    : hostiles.length
-      ? `${actor} held still and faced ${hostiles.join(' and ')}.`
-      : `${actor} looked around ${place}.`;
-  let page = body || fallback;
-  if (!/[.!?]"?$/.test(page)) page = `${page}.`;
-  if (page.replace(/\s+/g, ' ').trim().length < 24 && place && !page.toLowerCase().includes(place.toLowerCase())) {
-    page = `${page.replace(/[.!?]"?$/, '')} in ${place}.`.replace(/\s+/g, ' ').trim();
-  }
+  let page = body;
+  if (page && !/[.!?]"?$/.test(page)) page = `${page}.`;
   return page.replace(/\.{2,}/g, '.').replace(/\s+/g, ' ').trim();
 }
 

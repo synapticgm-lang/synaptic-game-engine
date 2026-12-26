@@ -38,7 +38,7 @@ import { clauseNamesHeirloom, transferHeirloom } from './heirlooms';
 import { engageAddressedInHereSpot } from './hereSpot';
 import { isLedgerReadAction, resolveItemIdFromState } from './completedEventPacket';
 import { isTypedSystemRead, sealSettledTurn } from './turnPrimaryEvent';
-import { storyBuyCost } from './merchant';
+import { quoteCommerceBasket } from './commerceBasket';
 import { ledgerChangeFact, ledgerReadChanges, ledgerSheetLine } from './litrpgSystemWindow';
 import { statSpendFromInput } from './rules/abilityPoints';
 import { buildClauseWriterFact } from './writerCueLines';
@@ -293,22 +293,12 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
   const hostile = hostileParleyContext(state);
   const here = presentNames(state, clause);
 
-  if (/\b(?:push|go|press)\s+deeper\b/i.test(clause) && !/\b(?:attack|strike|hit|swing|fight)\b/i.test(clause)) {
+  if (step.action === 'move' && /\b(?:push|go|press)\s+deeper\b/i.test(clause)) {
     return {
       tried,
       done: true,
       reason: 'explored deeper',
       engineResult: `${(state?.character?.name ?? 'Jax').trim() || 'Jax'} pushed deeper.`,
-      economySlot: slot,
-    };
-  }
-
-  if (/\bchallenge\b/i.test(clause) && !/\b(?:attack|strike|hit|swing|fight)\b/i.test(clause) && !hostileParleyContext(state)) {
-    return {
-      tried,
-      done: true,
-      reason: 'called out with no hostile here',
-      engineResult: `${(state?.character?.name ?? 'Jax').trim() || 'Jax'} called out, and no hostile answered.`,
       economySlot: slot,
     };
   }
@@ -492,10 +482,14 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
   }
 
   if (step.action === 'buy') {
-    const cost = storyBuyCost(clause);
-    if (cost > 0 && (state.gold ?? 0) < cost) {
+    const quote = quoteCommerceBasket(clause);
+    const cost = quote.known && quote.total != null ? quote.total : null;
+    if (quote.lines.length && (cost == null || (state.gold ?? 0) < cost)) {
       const sealed = sealSettledTurn(state, clause);
-      const fact = sealed.fact ?? `${(state.character?.name ?? 'Jax').trim() || 'Jax'} did not buy. The price is ${cost} coin, and ${(state.character?.name ?? 'Jax').trim() || 'Jax'} has ${state.gold ?? 0} gold.`;
+      const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
+      const fact = sealed.fact ?? (cost == null
+        ? `${actor} asked to buy ${quote.lines.map((row) => row.name).join(' and ')}. No price was settled.`
+        : `${actor} did not buy. The price is ${cost} coin, and ${actor} has ${state.gold ?? 0} gold.`);
       return {
         tried,
         done: false,

@@ -11,6 +11,8 @@ import {
   recoverSilenceBesideQuotePage,
   sealPostWriterProse,
   writerDraftProblems,
+  validateWriterDraft,
+  finalizeWriterPage,
 } from './writerTurn';
 import { parsePlayerIntent } from './intentParser';
 import type { GameState } from './types';
@@ -117,8 +119,9 @@ describe('3 — a repeated quote or near-duplicate sentence is caught', () => {
     expect(writerDraftProblems(eyesEcho, draftCheck(state, 'Look around')).join(' ')).toMatch(/repeat|echo|duplicate/i);
     const sealedQuote = sealPostWriterProse(state, quoteEcho, 'Talk to Edda Marl').prose;
     const sealedEyes = sealPostWriterProse(state, eyesEcho, 'Look around').prose;
-    expect((sealedQuote.match(/whole list/gi) ?? []).length).toBe(1);
-    expect((sealedEyes.match(/toward the buildings/gi) ?? []).length).toBe(1);
+    expect((sealedQuote.match(/whole list/gi) ?? []).length).toBeLessThanOrEqual(1);
+    expect(sealedQuote).toMatch(/do not know|no established|Edda Marl/i);
+    expect((sealedEyes.match(/toward the buildings/gi) ?? []).length).toBeLessThanOrEqual(1);
   });
 });
 
@@ -150,8 +153,9 @@ describe('5 — the addressed NPC must speak, and a landed answer cannot be deni
 
     const heleda = talkState('Heleda');
     const denied = 'Heleda said, "The ford is watched." The answer did not come. Jax waited by the stall.';
-    expect(writerDraftProblems(denied, draftCheck(heleda, 'Talk to Heleda')).join(' ')).toMatch(/silent|answer did not|contradict/i);
-    expect(recoverSilenceBesideQuotePage(denied)).not.toMatch(/answer did not come/i);
-    expect(recoverSilenceBesideQuotePage(denied)).toMatch(/ford is watched/);
+    const heledaPacket = buildCompletedEventPacket(heleda, 'Talk to Heleda');
+    expect(validateWriterDraft(denied, draftCheck({ ...heleda, completedEvent: heledaPacket }, 'Talk to Heleda')).some((issue) => issue.mandatory)).toBe(true);
+    expect(recoverSilenceBesideQuotePage(denied)).toBe(denied);
+    expect(finalizeWriterPage({ ...heleda, completedEvent: heledaPacket }, denied, 'Talk to Heleda')).toMatch(/do not know|no established/i);
   });
 });

@@ -182,26 +182,25 @@ describe('Pass 28 Suite B — answers, respondent, and fallback', () => {
     setActiveSubscriptionTier('free');
   });
 
-  it('an open question is not settled as I do not know before the writer answers', () => {
+  it('an open question with no established fact settles the limitation honestly', () => {
     const state = rpgHall('p28-open', 44);
     const sealed = sealSettledTurn(state, 'Ask Kellan Hart whether the mill wheel still turns.');
     expect(sealed.speech?.addressee).toMatch(/Kellan Hart/);
-    expect(sealed.speech?.answers?.some((row) => row.kind === 'does_not_know')).toBe(false);
-    expect(sealed.fact ?? '').not.toMatch(DOES_NOT_KNOW);
+    expect(sealed.speech?.answers?.some((row) => row.kind === 'does_not_know')).toBe(true);
+    expect(sealed.speech?.answers?.[0]?.fact ?? '').toMatch(DOES_NOT_KNOW);
   });
 
-  it('a real spoken answer is never preceded by I do not know', () => {
+  it('a settled limitation is realized, and an invented answer does not replace it', () => {
     const state = rpgHall('p28-answer', 44);
     const line = 'Ask Kellan Hart whether the mill wheel still turns.';
     const packet = buildCompletedEventPacket(state, line, { typed: true });
     const sealed = { ...state, completedEvent: packet };
-    const answered = 'Kellan Hart said, "The mill wheel still turns, slow but true." The hall stayed quiet.';
+    const answered = 'Kellan Hart said, "I do not know." The hall stayed quiet.';
     const page = composeSettledPage(sealed, answered);
-    expect(page).toMatch(/mill wheel still turns/);
-    expect(page).not.toMatch(DOES_NOT_KNOW);
-    const finalized = finalizeWriterPage(sealed, `Kellan Hart said, "I do not know." ${answered}`, line);
-    expect(finalized).toMatch(/mill wheel still turns/);
-    expect(finalized).not.toMatch(DOES_NOT_KNOW);
+    expect(page).toMatch(DOES_NOT_KNOW);
+    const finalized = finalizeWriterPage(sealed, 'Kellan Hart said, "The mill wheel still turns, slow but true." The hall stayed quiet.', line);
+    expect(finalized).toMatch(DOES_NOT_KNOW);
+    expect(finalized).not.toMatch(/mill wheel still turns, slow but true/);
   });
 
   it('LitRPG T99 binds Hale Oakley, not Wenna', () => {

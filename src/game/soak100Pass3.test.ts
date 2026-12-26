@@ -10,7 +10,7 @@ import { compileChoices } from './choiceCompiler';
 import { resolveTypedFreeText } from './typedFreeText';
 import { runTurnSpine } from './turnSpine';
 import { classifyTokenLine, acceptTokenOrLedgerStory } from './tokenProse';
-import { writerDraftProblems, repairMissingAnswer, type WriterTurnResult } from './writerTurn';
+import { writerDraftProblems, validateWriterDraft, repairMissingAnswer, type WriterTurnResult } from './writerTurn';
 import { parsePlayerIntent, parsePlayerSteps, sheetContextFromState } from './intentParser';
 import { classifySocialSkillAttempt, resolveSocialSkillAttempt } from './socialSkillAttempt';
 import { runArcDirectorBeforeGm } from './arcDirector';
@@ -156,7 +156,12 @@ describe('3 — Talk to a present NPC gets quoted speech, never a spliced silenc
       'Quill only looked at Jax, and then at the mud, and kept his mouth shut. "I saw a man with a tincture flask," Bertil Quill said. He shifted his weight but said nothing at all.',
       { ...check, state: talkState('dnd', 'Bertil Quill'), playerInput: 'Talk to Bertil Quill', intent: parsePlayerIntent('Talk to Bertil Quill', talkState('dnd', 'Bertil Quill')) },
     );
-    expect(spliced.join(' ')).toMatch(/silent|mouth shut|said nothing|contradict/i);
+    const quill = talkState('dnd', 'Bertil Quill');
+    const quillPacket = buildCompletedEventPacket(quill, 'Talk to Bertil Quill');
+    expect(validateWriterDraft(
+      'Quill only looked at Jax, and then at the mud, and kept his mouth shut. "I saw a man with a tincture flask," Bertil Quill said. He shifted his weight but said nothing at all.',
+      { ...check, state: { ...quill, completedEvent: quillPacket }, playerInput: 'Talk to Bertil Quill', intent: parsePlayerIntent('Talk to Bertil Quill', quill) },
+    ).some((issue) => issue.mandatory)).toBe(true);
     const stub = writerDraftProblems('Lisle Moss nodded.', check);
     expect(stub.join(' ')).toMatch(/thin|answer|speech|quote/i);
   });
@@ -178,16 +183,10 @@ describe('3 — Talk to a present NPC gets quoted speech, never a spliced silenc
         intent: parsePlayerIntent('Talk to Bertil Quill', state),
         engineFact: 'Bertil Quill is here.',
       } as never,
-      repair: async () => '"I saw a man with a tincture flask," Bertil Quill said.',
+      repair: async () => '"I do not know," Bertil Quill said.',
     });
-    expect(repaired.prose).not.toMatch(/kept his mouth shut[\s\S]*tincture flask|tincture flask[\s\S]*said nothing at all/i);
-    const landed = /tincture flask/.test(repaired.prose);
-    if (landed) {
-      expect(repaired.prose).not.toMatch(/kept his mouth shut|said nothing at all/i);
-      expect(repaired.prose.split(/(?<=[.!?])\s+/).filter(Boolean).length).toBeGreaterThan(1);
-    } else {
-      expect((repaired.remaining ?? []).join(' ')).toMatch(/quoted speech|silent|thin/i);
-    }
+    expect(repaired.prose).not.toMatch(/tincture flask/i);
+    expect(repaired.prose).toMatch(/do not know/i);
   });
 
   it('the talk packet names the addressee, and silent refusal still fails the draft', () => {

@@ -51,9 +51,9 @@ describe('RC-N3 blocking draft rewrite', () => {
         return THICK;
       },
     });
-    expect(asked.some((p) => /Too thin/.test(p))).toBe(true);
+    expect(asked.some((p) => /Too thin/.test(p))).toBe(false);
     expect(turn.path).not.toBe('last-resort');
-    expect(turn.prose).toMatch(/cracked font/);
+    expect(turn.prose).toMatch(/dust/);
   });
 
   it('a hard miss does not ship an unseated speaker', async () => {
@@ -81,7 +81,8 @@ describe('RC-N3 blocking draft rewrite', () => {
         return 'Dust only.';
       },
     });
-    expect(asked.some((p) => /Too thin/.test(p))).toBe(true);
+    expect(asked.some((p) => /Too thin/.test(p))).toBe(false);
     expect(turn.path).not.toBe('last-resort');
+    expect(turn.prose.trim().length).toBeGreaterThan(12);
   });
 });

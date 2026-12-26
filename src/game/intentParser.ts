@@ -12,6 +12,7 @@ import { openingCastLabel } from './openingEstablishment';
 import { presentNpcRecords } from './npcRecords';
 import { isJourneyUnderway } from './travelJourney';
 import { splitProseSentences } from './proseSentences';
+import { livingHostileRoster } from './hostileRoster';
 
 /** Local copy so the edge intent parser does not pull the ability-point module graph. */
 function looksLikeStatSpendLine(input: string): boolean {
@@ -152,7 +153,7 @@ const RULES: { kind: IntentKind; re: RegExp; label: string }[] = [
   },
   // Practice / gear tests before attack so "practice swings" is not treated as combat.
   { kind: 'observe', re: /\b(practice|test\s+(?:the\s+)?[\w'-]+(?:\s+[\w'-]+){0,3}\s+balance|a\s+few\s+swings|warm[- ]?up)\b/i, label: 'Practice' },
-  { kind: 'attack', re: /\b(attack|strike|slash|stab|shoot|fight|hit|melee|cast fireball|swing\s+(?:at|toward|towards)|grapple|shove|punch|wrestle|brawl|fistfight|unarmed|challenge)\b/i, label: 'Attack' },
+  { kind: 'attack', re: /\b(attack|strike|slash|stab|shoot|fight|hit|melee|cast fireball|swing\s+(?:at|toward|towards)|grapple|shove|punch|wrestle|brawl|fistfight|unarmed)\b/i, label: 'Attack' },
   { kind: 'cast', re: /\b(cast|channel|invoke|spell)\b/i, label: 'Cast / magic' },
   { kind: 'use_item', re: /\b(use|drink|eat|equip|wield|throw|deploy|attune)\b/i, label: 'Use item' },
   { kind: 'talk', re: TALK_VERB, label: 'Talk' },
@@ -268,6 +269,12 @@ export function parsePlayerIntent(input: string, state?: GameState): PlayerInten
 }
 
 function readIntent(input: string, state?: GameState): PlayerIntent {
+  const ctx = sheetContextFromState(state);
+  const steps = parsePlayerSteps(input, ctx).steps;
+  const executedAttack = steps.find((step) => step.action === 'attack');
+  const primary = executedAttack ?? steps.find((step) => step.action !== 'other' || step.unplacedMove) ?? steps[0];
+  if (primary?.unplacedMove) return { kind: 'move', label: 'Move', targets: [] };
+  if (primary) return intentFromStep(primary);
   const text = primaryActionClause(input);
   if (/\btake\s+stock\b/i.test(input)) {
     return { kind: 'observe', label: 'Observe', targets: [] };
@@ -295,9 +302,7 @@ function readIntent(input: string, state?: GameState): PlayerIntent {
     }
     return { kind: 'talk', label: 'Talk / protest', targets: [] };
   }
-  const hostiles = sheetContextFromState(state).hostiles;
-  const attackVerb = /\b(?:attack|strike|slash|stab|shoot|fight|hit|melee|swing)\b/i.test(input);
-  if (isWeaponDrawPrep(text) || isWeaponDrawPrep(input) || ((isCombatChallenge(text) || isCombatChallenge(input)) && ((hostiles ?? []).length || attackVerb))) {
+  if (isWeaponDrawPrep(text) || isWeaponDrawPrep(input)) {
     return { kind: 'attack', label: 'Attack', targets: [] };
   }
   if ((isRetrospectiveRead(text) || isRetrospectiveRead(input)) && !addressedQuestion(text || input)) {
@@ -309,9 +314,6 @@ function readIntent(input: string, state?: GameState): PlayerIntent {
   const statusChip = isSystemStatusChip(input);
   for (const rule of RULES) {
     if (statusChip && rule.kind === 'talk') continue;
-    if (rule.kind === 'attack' && challengeWithoutHostile(input, hostiles) && !/\b(?:attack|strike|slash|stab|shoot|fight|hit|melee)\b/i.test(input)) {
-      continue;
-    }
     if (rule.re.test(text)) {
       const targets =
         text.match(/\b(?:the|a|an)\s+([a-z][\w'-]+(?:\s+[a-z][\w'-]+){0,2})/gi)?.map((t) =>
@@ -588,13 +590,7 @@ export function sheetContextFromState(state?: GameState | null): IntentSheetCont
     }
     return out;
   };
-  const hostiles = [
-    ...(state.activeEncounter?.name && (state.activeEncounter.hp ?? 1) > 0 ? [state.activeEncounter.name] : []),
-    ...(state.npcMemories ?? [])
-      .filter((row) => row.disposition === 'hostile' && present.some((name) => name.toLowerCase() === (row.npcName ?? '').toLowerCase()))
-      .map((row) => row.npcName),
-    ...present.filter((name) => /\b(?:thug|bandit|rat|foe|hostile|monster)\b/i.test(name)),
-  ].filter(Boolean) as string[];
+  const hostiles = livingHostileRoster(state);
   return {
     people: uniq(people),
     present: uniq(present),
@@ -606,11 +602,28 @@ export function sheetContextFromState(state?: GameState | null): IntentSheetCont
   };
 }
 
-function challengeWithoutHostile(clause: string, hostiles: readonly string[] | undefined): boolean {
-  return /\bchallenge\b/i.test(clause ?? '')
-    && Array.isArray(hostiles)
-    && hostiles.length === 0
-    && !/\b(?:attack|strike|hit|swing|fight)\b/i.test(clause ?? '');
+/** Quoted speech and purpose tails are not the performed action. */
+function performedActionText(clause: string): string {
+  let text = (clause ?? '').replace(/["“][^"”]*["”]/g, ' ');
+  text = text.replace(/\b(?:to|for)\s+(?:fight|attack|strike|hunt|kill|challenge)\b[\s\S]*$/i, ' ');
+  text = text.replace(/\bhunting for\b[\s\S]*$/i, ' ');
+  text = text.replace(/\blooking for\b[\s\S]*$/i, ' ');
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+function executedAttackVerb(clause: string): boolean {
+  const performed = performedActionText(clause);
+  if (!performed) return false;
+  if (/\b(?:come out and fight|fight me|challenge)\b/i.test(performed) && !/\b(?:attack|strike|slash|stab|shoot|hit|swing)\b/i.test(performed)) {
+    return false;
+  }
+  return /\b(?:attack|strike|slash|stab|shoot|fight|hit|melee|swing\s+(?:at|toward|towards)|grapple|shove|punch)\b/i.test(performed);
+}
+
+function spokenChallengeOrCall(clause: string): boolean {
+  const text = clause ?? '';
+  if (executedAttackVerb(text)) return false;
+  return /\b(?:call out|challenge|come out and fight|fight me)\b/i.test(text);
 }
 
 /** Existing System-read phrases, owned here so later stages do not reclassify the line. */
@@ -630,6 +643,7 @@ export function isRetrospectiveRead(clause: string): boolean {
   if (/\bcheck what\b[\s\S]{0,80}\b(?:skill|gained|forged|made)\b/i.test(text)) return true;
   if (/\bhow\s+[\w][\w\s'-]{0,40}\s+regards?\s+me\b/i.test(text)) return true;
   if (/\bwhether I am a (?:black)?smith\b/i.test(text)) return true;
+  if (/\btake\s+stock\b/i.test(text)) return true;
   return false;
 }
 
@@ -805,10 +819,6 @@ export function craftProductFromClause(clause: string, items: string[] = [], ctx
 
 function isWeaponDrawPrep(clause: string): boolean {
   return /\b(?:draw|unsheathe|ready)\s+(?:(?:my|the|your)\s+)?(?:weapon|sword|blade|steel|shortsword)\b/i.test(clause ?? '');
-}
-
-function isCombatChallenge(clause: string): boolean {
-  return /\bchallenge\b/i.test(clause ?? '') && /\b(?:guarding|foe|enemy|monster|hostile|nearest)\b/i.test(clause ?? '');
 }
 
 /** Letter/digit — apostrophe neighbours for I'll / 'em / don't (not a quote delimiter). */
@@ -1652,7 +1662,7 @@ function isCommercialStakeSpeech(clause: string, ctx?: IntentSheetContext): bool
 
 function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStepAction {
   if (looksLikeStatSpendLine(clause)) return 'stat_spend';
-  if (/\b(?:push|go|press)\s+deeper\b/i.test(clause) && !/\b(?:attack|strike|hit|swing|fight)\b/i.test(clause)) return 'move';
+  if (/\b(?:push|go|press)\s+deeper\b/i.test(clause) && !executedAttackVerb(clause)) return 'move';
   if (isOpeningClaimChip(clause)) return 'other';
   if (isSystemReadClause(clause, ctx)) return 'system_read';
   if (addressedQuestion(clause) || (governingQuestion(clause) && !isRetrospectiveRead(clause))) {
@@ -1663,8 +1673,10 @@ function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStep
   if (personInsightTarget(clause, ctx) || (/^read\s+[A-Z]/i.test(clause) && !/\bread\s+(?:the|a|an)\b/i.test(clause))) return 'insight';
   if (/\bmediate\b/i.test(clause)) return 'mediate';
   if (isReadinessOnly(clause) && /\b(?:climb|go|head|move|walk)\b/i.test(clause)) return 'move';
-  if (isWeaponDrawPrep(clause) || (isCombatChallenge(clause) && (ctx.hostiles ?? []).length)) return 'attack';
-  if (challengeWithoutHostile(clause, ctx.hostiles)) return clauseHasSpeechMarker(clause) ? 'talk' : 'other';
+  if (isWeaponDrawPrep(clause)) return 'attack';
+  if (spokenChallengeOrCall(clause)) return 'talk';
+  if (/\b(?:i\s+refuse|refuse the|i\s+decline|decline the|no thanks)\b/i.test(clause)) return 'refuse';
+  if (/\bwho are you\b/i.test(clause)) return 'talk';
   const deal = readDeal(clause, ctx);
   const travelAct = /\b(?:travel|walk|go|head|move|leave|journey)\b/i.test(clause) && !/\b(?:buy|sell|trade|offer|haggle|barter)\b/i.test(maskKnownEntities(clause, ctx));
   if (deal && !travelAct && !/\?|\bwhether\b|\bif\b/i.test(clause)) return 'deal';
@@ -1700,12 +1712,10 @@ function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStep
   if (/\brecall\b|\bwhat\s+did\s+\w+\s+tell\b/i.test(clause)) return 'recall';
   // Explicit speech only — never the broad first-person protest heuristic (that ate physical clauses).
   if (clauseHasSpeechMarker(clause)) return 'talk';
+  if (executedAttackVerb(clause)) return 'attack';
   for (const rule of RULES) {
-    if (rule.kind === 'talk' || rule.kind === 'refuse') continue;
-    if (rule.kind === 'attack' && challengeWithoutHostile(clause, ctx.hostiles) && !/\b(?:attack|strike|slash|stab|shoot|fight|hit|melee)\b/i.test(clause)) {
-      continue;
-    }
-    if (rule.re.test(clause)) {
+    if (rule.kind === 'talk' || rule.kind === 'attack') continue;
+    if (rule.re.test(performedActionText(clause) || clause)) {
       return rule.kind as IntentStepAction;
     }
   }
@@ -1840,13 +1850,12 @@ export function parsePlayerSteps(
     const helpfulCraft = /\b(?:offer|repair|mend|fix|sharpen|craft)\b/i.test(clause)
       && !/\b(?:threaten|intimidate|grab|grip|collar|grapple)\b/i.test(clause);
     if (
-      action === 'other'
+      (action === 'other' || action === 'talk')
       && coerceWho
       && !helpfulCraft
-      && (tone === 'threatening'
-        || /\b(grab|grip|squeez(?:e|ing)|collar|grapple|pin|throat|blade|dagger|sword|knife|cut\s+off\s+\w+['']?s?\s+escape|cut\s+off\s+\w+['']?s?\s+whisper)\b/i.test(
+      && /\b(grab|grip|squeez(?:e|ing)|collar|grapple|pin|throat|blade|dagger|sword|knife|cut\s+off\s+\w+['']?s?\s+escape|cut\s+off\s+\w+['']?s?\s+whisper)\b/i.test(
           clause,
-        ))
+        )
     ) {
       action = 'intimidate';
       addressee = coerceWho;
@@ -1859,6 +1868,7 @@ export function parsePlayerSteps(
       && action !== 'take'
       && action !== 'ask_about'
       && action !== 'talk'
+      && action !== 'refuse'
       && action !== 'move'
       && action !== 'sneak'
       && action !== 'craft'
@@ -1948,24 +1958,19 @@ export function parsePlayerSteps(
   };
 }
 
-/** Draw, challenge, and fight-pressing attach to one attack. They are not extra resolutions. */
+/** Draw prep attaches to an executed attack. A later sequenced attack stays its own step. */
 function collapseActionPlan(steps: IntentStep[]): IntentStep[] {
-  const attacks = steps.filter((step) => step.action === 'attack');
-  if (attacks.length <= 1 && !steps.some((step) => isWeaponDrawPrep(step.clause ?? '') || /\bpressing the fight\b/i.test(step.clause ?? ''))) {
-    return steps;
-  }
+  const executedAttack = steps.some((step) => step.action === 'attack' && !isWeaponDrawPrep(step.clause ?? ''));
+  if (!executedAttack && !steps.some((step) => step.action === 'attack')) return steps;
   const out: IntentStep[] = [];
   let keptAttack = false;
   for (const step of steps) {
     const clause = step.clause ?? '';
-    if (isWeaponDrawPrep(clause) && (attacks.length > 0 || steps.some((row) => row.action === 'attack'))) {
-      continue;
-    }
-    if (step.action === 'attack' || /\bpressing the fight\b/i.test(clause)) {
-      if (keptAttack) continue;
+    if (isWeaponDrawPrep(clause) && executedAttack) continue;
+    if (step.action === 'attack') {
+      const sequenced = /\b(?:then|again|next)\b/i.test(clause);
+      if (keptAttack && !sequenced) continue;
       keptAttack = true;
-      out.push({ ...step, action: 'attack' });
-      continue;
     }
     out.push(step);
   }
@@ -1974,8 +1979,13 @@ function collapseActionPlan(steps: IntentStep[]): IntentStep[] {
 
 /** Map a step onto the legacy single PlayerIntent (chips / checkMath). Specialised actions keep their own label. */
 export function intentFromStep(step: IntentStep): PlayerIntent {
+  const commercialPersuade = step.action === 'persuade'
+    && /\b(?:haggle|barter|bargain|price|passage|fare)\b/i.test(step.clause ?? '')
+    && !/\b(?:ask|tell|speak|talk)\b/i.test(step.clause ?? '');
   const kind: IntentKind =
-    step.action === 'ask_about'
+    commercialPersuade
+      ? 'other'
+      : step.action === 'ask_about'
     || step.action === 'persuade'
     || step.action === 'intimidate'
     || step.action === 'deceive'
@@ -1995,11 +2005,12 @@ export function intentFromStep(step: IntentStep): PlayerIntent {
             : (step.action as IntentKind);
   const specialised = step.action === 'system_read' || step.action === 'stat_spend' || step.action === 'stat_refuse' || step.action === 'craft' || step.action === 'ask_about' || step.action === 'deal' || step.action === 'insight' || step.action === 'status_read' || step.action === 'buy' || step.action === 'mediate' || step.action === 'heal';
   const targets = [step.addressee, step.target, step.destination].filter(Boolean) as string[];
+  const wait = step.action === 'observe' && /\b(wait|pause|stand\s+still)\b/i.test(step.clause ?? '');
   return {
     kind: kind in { observe: 1, move: 1, talk: 1, attack: 1, use_item: 1, cast: 1, rest: 1, search: 1, flee: 1, refuse: 1, other: 1 }
       ? kind
       : 'other',
-    label: specialised ? step.action : (step.deal ? `Deal (${step.deal.kind})` : step.action),
+    label: wait ? WAIT_INTENT_LABEL : specialised ? step.action : (step.deal ? `Deal (${step.deal.kind})` : step.action),
     targets: targets.slice(0, 3),
     itemName: step.deal?.item ?? undefined,
   };

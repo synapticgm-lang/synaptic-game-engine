@@ -630,6 +630,9 @@ import {
   engineOwnedWriterPage,
 } from './talkEnvelope';
 import {
+  recordPublicationTrace,
+} from './publicationTrace';
+import {
   effectiveWriterTier,
   enableAutoplayTestLab,
   hasUnlimitedTextCapacity,
@@ -3113,6 +3116,14 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       }
       {
         const lastGmRow = [...(liveCurrent.log ?? [])].reverse().find((e) => e.role === 'gm')?.content ?? '';
+        recordPublicationTrace({
+          stage: 'resolve-publish-enter',
+          mode: liveCurrent.engineMode,
+          turn: liveCurrent.turn,
+          playerInput: sanitizedInput,
+          proseBefore: cleanText,
+          settled: preparedEvent.packet?.settledTurn,
+        });
         // 28l — writer turns reach this only on a total outage (the writer turn already revised any
         // reprint / stub / unasked fight close); MUD receipt turns keep the old stub guard.
         // Brief 06 — no outageSpokenLine / fight last-resort fill; empty reaches Try again.
@@ -3125,7 +3136,17 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
           ))
         ) {
           if (!useMud && !authoredBook && preparedEvent.packet?.settledTurn) {
-            cleanText = engineOwnedWriterPage(liveCurrent, preparedEvent.packet);
+            cleanText = finalizeWriterPage(liveCurrent, engineOwnedWriterPage(liveCurrent, preparedEvent.packet), sanitizedInput);
+            recordPublicationTrace({
+              stage: 'resolve-engine-owned',
+              mode: liveCurrent.engineMode,
+              turn: liveCurrent.turn,
+              playerInput: sanitizedInput,
+              replacementStage: 'resolveTurn',
+              replacementReason: 'empty-or-outage',
+              publicationSource: 'engine-owned',
+              proseAfter: cleanText,
+            });
           } else if (!useMud && !authoredBook) {
             cleanText = '';
           }
@@ -3134,20 +3155,25 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         const deathPage = roadDeathBookProse(liveCurrent);
         if (deathPage && !/\bYou are dead\./i.test(cleanText)) {
           cleanText = deathPage;
+          recordPublicationTrace({
+            stage: 'resolve-death',
+            publicationSource: 'death-page',
+            publishedProse: cleanText,
+          });
         }
+        recordPublicationTrace({
+          stage: 'resolve-publish-leave',
+          mode: liveCurrent.engineMode,
+          turn: liveCurrent.turn,
+          playerInput: sanitizedInput,
+          proseAfter: cleanText,
+          publishedProse: cleanText,
+          publicationSource: deathPage ? 'death-page' : useMud ? 'mud-receipt' : authoredBook ? 'authored-book' : undefined,
+        });
       }
-      if (!storyHasBody(cleanText) && storyHasBody(result.text)) {
-        const kept = finalizeWriterPage(liveCurrent, result.text, sanitizedInput);
-        if (storyHasBody(kept)) cleanText = kept;
-        else {
-          const resealed = finalizeWriterPage(liveCurrent, result.text, sanitizedInput);
-          if (storyHasBody(resealed)) cleanText = resealed;
-        }
-      }
-      if (!storyHasBody(cleanText) && !useMud && !authoredBook && preparedEvent.packet?.settledTurn) {
-        cleanText = engineOwnedWriterPage(liveCurrent, preparedEvent.packet);
-      }
-      if (!storyHasBody(cleanText) && !useMud && !authoredBook) {
+      const settledFact = (preparedEvent.packet?.settledTurn?.fact ?? '').replace(/\.$/, '').trim();
+      const settledPage = !!settledFact && cleanText.includes(settledFact) && /[a-z]/i.test(cleanText);
+      if (!storyHasBody(cleanText) && !settledPage && !useMud && !authoredBook) {
         // Brief 06 — writer miss shows honest Try again; no canned last-resort / sealed stitch.
         debugLogger.record('WARN', 'Writer miss — honest Try again (no state advance)', {
           turn: stateAtTurnStart.turn,
@@ -3160,7 +3186,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         setRestoreDraft(null);
         return;
       }
-      if (!storyHasBody(cleanText)) {
+      if (!storyHasBody(cleanText) && !settledPage) {
         debugLogger.record('WARN', 'Refusing System-only turn — no story body', {
           turn: liveCurrent.turn,
           recoveryStreak: liveCurrent.sceneFacts?.engineRecoveryStreak ?? 0,

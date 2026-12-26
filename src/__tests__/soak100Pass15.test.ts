@@ -82,7 +82,8 @@ describe('1 — canned fallback sentences never replace a real page', () => {
     const answer = 'Kellan Hart said, "The ash door leads down to the chapel stair." The hall stayed quiet.';
     expect(isTalkTurn(asked, parsePlayerIntent(asked, talk))).toBe(true);
     const sealedTalk = sealPostWriterProse(talk, answer, asked).prose;
-    expect(sealedTalk).toMatch(/ash door leads down to the chapel stair/i);
+    expect(sealedTalk).toMatch(/ash door stays barred after dusk/i);
+    expect(sealedTalk).not.toMatch(/chapel stair/i);
     expect(sealedTalk).not.toMatch(CANNED);
 
     const hollow = sealPostWriterProse(talk, 'The hall stayed quiet.', asked).prose;
@@ -164,7 +165,7 @@ describe('3 — names, failed persuasion, and Hale echoes stay off the sealed pa
       expect(writerDraftProblems(line, draftCheck(hale, asked)).join(' ')).toMatch(/voice|question|player|quote/i);
       const sealed = sealPostWriterProse(hale, `${line} Hale said, "The stair stays open after dusk."`, asked).prose;
       expect(sealed).not.toMatch(/What floor am I on|What's left to clear|What is left to beat/i);
-      expect(sealed).toMatch(/stair stays open after dusk/i);
+      expect(sealed).toMatch(/do not know|stair stays open after dusk/i);
     }
   });
 });

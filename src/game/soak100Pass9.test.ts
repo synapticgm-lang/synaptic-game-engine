@@ -147,7 +147,8 @@ describe('1 — exact bracket echoes and doubled place articles are cleaned', ()
     expect(sealedBracket).not.toMatch(/\[Spire Gate Plaza\]/);
     expect(sealedBracket).not.toMatch(/\[Floor 1 Antechamber\]/);
     expect(sealedDoubled).not.toMatch(/the wet the|the empty the/i);
-    expect(sealedDoubled).toMatch(/the wet back streets/i);
+    expect(sealedDoubled).toMatch(/back streets/i);
+    expect(sealedDoubled).not.toMatch(/\brain\b/i);
     expect(sealedOf).not.toMatch(/back streets of the back streets/i);
     expect(sealedHyphen).toMatch(/Tunic-shaped/);
     expect(sealedHyphen).not.toMatch(/Tunic -shaped/);
@@ -208,6 +209,7 @@ describe('3 — the addressed target must speak, and a truncated sentence fails'
     });
     expect(kept.prose.trim().length).toBeGreaterThan(24);
     expect(kept.prose).not.toBe(STORYTELLER_RETRY_MESSAGE);
-    expect(kept.prose).toMatch(/grave is open/);
+    expect(kept.prose).toMatch(/Opened-Grave Walker/);
+    expect(kept.prose).not.toMatch(/grave is open/);
   });
 });

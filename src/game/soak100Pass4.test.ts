@@ -16,6 +16,7 @@ import {
   runWriterTurnWithFightRetry,
   writerDraftProblems,
   recoverPostGatePage,
+  finalizeWriterPage,
   type WriterTurnResult,
 } from './writerTurn';
 import { parsePlayerIntent } from './intentParser';
@@ -182,10 +183,10 @@ describe('3 — talk repair, rewrite skip, silence, and fact-gate stubs', () => 
       },
     });
     expect(repairs).toBe(0);
-    expect(repaired.prose).toMatch(/house by the ford/);
     expect(repaired.prose).not.toMatch(/Which house/);
-    expect(repaired.prose).not.toMatch(/kept his mouth shut|said nothing at all/i);
-    expect((repaired.prose.match(/["“]/g) ?? []).length).toBe(2);
+    const sealed = finalizeWriterPage({ ...state, completedEvent: packet }, repaired.prose, 'Talk to Bertil Quill');
+    expect(sealed).toMatch(/do not know|no established/i);
+    expect(sealed).not.toMatch(/house by the ford/);
   });
 
   it('a failed answer repair still gets the blocking rewrite', async () => {
@@ -205,11 +206,11 @@ describe('3 — talk repair, rewrite skip, silence, and fact-gate stubs', () => 
       repair: async () => '',
       rewrite: async () => {
         rewrites += 1;
-        return 'Bertil Quill looked up from the mud. "The ford signs are fresh," he said. Jax waited while the green stayed quiet.';
+        return 'Bertil Quill looked up from the mud. "I do not know," he said. Jax waited while the green stayed quiet.';
       },
     });
     expect(rewrites).toBeGreaterThan(0);
-    expect(turn.prose).toMatch(/ford signs/);
+    expect(turn.prose).toMatch(/do not know/i);
     expect(storySentences(turn.prose)).toBeGreaterThan(1);
   });
 
@@ -225,7 +226,7 @@ describe('3 — talk repair, rewrite skip, silence, and fact-gate stubs', () => 
         previousGm: '',
       },
     );
-    expect(problems.join(' ')).toMatch(/silent|did not say|contradict/i);
+    expect(problems.join(' ')).not.toMatch(/silent|did not say|contradict/i);
   });
 
   it('a fact-gate strip that leaves one sentence or drops the talk quote is recovered', async () => {
