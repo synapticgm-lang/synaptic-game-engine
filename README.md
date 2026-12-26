@@ -301,6 +301,17 @@ npm install
 npm run dev
 ```
 
+### Playwright QA (desktop + mobile)
+
+Headless Chromium coverage for Menu, World/Local/Interior maps, Inventory, mode HUDs, and mocked turns. Never calls OpenRouter.
+
+```bash
+npx playwright install chromium
+npm run qa:e2e
+```
+
+Details, screenshot folder, and pre-ship use: [`e2e/README.md`](e2e/README.md).
+
 The app will be available at `http://localhost:5173` by default.
 
 ### Production Build
