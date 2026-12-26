@@ -364,7 +364,7 @@ function proseCreditsUngroundedFeat(state: GameState, prose: string): boolean {
 }
 
 /** Narrator denial of speech after the same respondent has already spoken. */
-const SILENCE_DENIAL = /\b(?:said nothing(?:\s+at all)?|did not answer(?:\s+at all)?|stayed silent|kept (?:silent|quiet)|gave nothing back|gave no answer|offered no reply|no answer came|mouth stayed closed|kept (?:his|her|their) mouth shut|answer did not come)\b/i;
+const SILENCE_DENIAL = /\b(?:said nothing(?:\s+at all)?(?:\s+\w+)?|did not answer(?:\s+at all)?|stayed silent|kept (?:silent|quiet)|gave nothing back|gave nothing away|gave no answer|offered no reply|no answer came|mouth stayed closed|kept (?:his|her|their) mouth shut|answer did not come)\b/i;
 
 function respondentLabels(who: string, aliases: readonly string[] = []): string[] {
   const labels = [who, ...aliases, ...who.split(/\s+/)]
@@ -413,7 +413,7 @@ function addresseeAliases(state: GameState, who: string): string[] {
 }
 
 const SPEECH_ACT = '(?:said|says|told|tells|asked|asks|answered|answers|replied|replies|spoke|speaks|whispered|muttered|called|calls)';
-const NOT_A_SPEAKER = /^(?:The|A|An|This|That|These|Those|Then|There|Here|Someone|Everybody|Everyone|Nobody|No one)$/i;
+const NOT_A_SPEAKER = /^(?:The|A|An|This|That|These|Those|Then|There|Here|Someone|Everybody|Everyone|Nobody|No one|I|I've|I'm|I'll|I'd|You|You're|You've|You'll|We|We're|We've|We'll|They|They're|They've|They'll|He|He's|She|She's|It|It's)$/i;
 
 /** A speaking name that is not the player and not on the living roster. */
 function unseatedSpeakerName(state: GameState, prose: string): string {
@@ -1317,6 +1317,7 @@ function tidyWriterPage(state: GameState, prose: string): string {
   next = next.replace(/\b([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\s+said,\s*["“]([^"”]*(?:;\s*together\s+\d+\s+coin|\b(?:iron|coal)\s+\d+)[^"”]*)["”]/gi, '$1 named the price.');
   next = splitProseSentences(next).filter((sentence) => !/\bregards\s+\w+\s+as\s+(?:unknown|neutral|friendly|hostile|wary|unfriendly)\b/i.test(sentence)).join(' ');
   next = next.replace(/\banswered in their own voice\b/gi, 'said, "I am listening."');
+  next = next.replace(/(?:^|[.!?]\s+)No token\.\s*/gi, ' ').replace(/\s+/g, ' ').trim();
   next = next.replace(/([.!?])(['"”’])\.\s+/g, '$1$2 ');
   next = next.replace(/([”"])\s*,\s*([“"])/g, '$1 $2');
   return next.replace(/\s+/g, ' ').trim();
@@ -2778,6 +2779,7 @@ export function normalizeCommittedProse(
   next = dropLowercaseFragments(repairMissingSpaceAfterStop(next));
   next = stripLocationEcho(check.state, next);
   next = stripMetaGameSentences(next);
+  next = next.replace(/(?:^|[.!?]\s+)No token\.\s*/gi, ' ').replace(/\s+/g, ' ').trim();
   return polishMentions(next, refs, check.state);
 }
 /** Drop already-told sentences (keep ≥2) and name full labels once. */

@@ -248,8 +248,17 @@ function groundedWord(hay: string, word: string): boolean {
   return new RegExp(`\\b(?:${word}|${stem}|${stem}s)\\b`, 'i').test(hay);
 }
 
+function openReplyDeferred(text: string): boolean {
+  const said = text.replace(/\s+/g, ' ').trim();
+  if (/\bask me later\b/i.test(said)) return true;
+  if (/\b(?:i(?:'ll| will) (?:tell you|answer))\s+(?:later|another time|some other time)\b/i.test(said)) return true;
+  // A hollow promise with no spoken content is not an answer. A real reply may still say what it will tell.
+  return /^(?:i(?:'ll| will) (?:tell you|answer))[.!]?$/i.test(said);
+}
+
 function openReplyGrounded(text: string, answer: { context?: string; subject: string; respondent?: string }): boolean {
-  if (/\b(?:i(?:'ll| will) tell you|i will answer|ask me later)\b/i.test(text)) return false;
+  // Pass 37 — "I will tell you what I know" is a real reply. Only a deferral fails the open obligation.
+  if (openReplyDeferred(text)) return false;
   const claim = /\b(?:under|behind|beside)\b/i.test(text)
     || /\bleads?\b[\s\S]{0,24}\bto\b/i.test(text)
     || /\b(?:is|are|was|were|stays?)\b[\s\S]{0,32}\b(?:open|empty|shut|barred|fresh|watched|under)\b/i.test(text);

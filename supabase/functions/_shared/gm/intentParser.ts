@@ -1162,6 +1162,8 @@ export function stripUnauthorizedNpcSpeech(
     // "answered", and heal already-spliced "said nothing that/with/about…".
     // T10AL — "answered that look/gaze" is a physical beat (PC or NPC), not empty speech; never
     // rewrite the PC's answered-look into "and Jax said nothing" after a period splice.
+    // Pass 37 — a lead-in such as "she answered plainly" stays when the page already shows the quote.
+    const pageHasQuotedSpeech = /["“][^"”]{2,}["”]/.test(text);
     if (/\bsaid nothing\s+(?:that|with|about)\b/i.test(s)) {
       if (/\bsaid nothing\s+that\s+(?:look|gaze|stare|glare|nod|shrug|smile|smirk)\b/i.test(s)) {
         // Physical complement left after a bad replace — restore "answered".
@@ -1174,21 +1176,22 @@ export function stripUnauthorizedNpcSpeech(
         s = who ? `${who} said nothing.` : 'They said nothing.';
       }
     } else if (
-      !/\b(?:nobody|no\s+one|nothing)\b/i.test(s)
-      && /\b(?:he|she|they|one of them|[A-Z][\w'-]*(?:\s+[A-Z][\w'-]*){0,2})\s+answered\b/.test(s)
-      && !/\banswered\s+that\s+(?:look|gaze|stare|glare|nod|shrug|smile|smirk)\b/i.test(s)
+      !pageHasQuotedSpeech
+      && !/\b(?:nobody|no\s+one|nothing)\b/i.test(s)
+      && /\b(?:he|she|they|one of them|[A-Z][\w'-]*(?:\s+[A-Z][\w'-]*){0,2})\s+(?:answered|replied)\b/.test(s)
+      && !/\b(?:answered|replied)\s+that\s+(?:look|gaze|stare|glare|nod|shrug|smile|smirk)\b/i.test(s)
     ) {
       const who =
         s.match(
-          /\b((?:he|she|they|one of them|[A-Z][\w'-]*(?:\s+[A-Z][\w'-]*){0,2}))\s+answered\b/i,
+          /\b((?:he|she|they|one of them|[A-Z][\w'-]*(?:\s+[A-Z][\w'-]*){0,2}))\s+(?:answered|replied)\b/i,
         )?.[1] ?? null;
       // PC owns their physical "answered that…" — do not mute them into said-nothing.
       if (who && isPcSpeaker(who, pcFirst)) {
         /* keep */
-      } else if (who && /\banswered\s+(?:that|with|about|by|for)\b/i.test(s)) {
+      } else if (who && /\b(?:answered|replied)\s+\S+/i.test(s)) {
         s = `${who} said nothing.`;
       } else {
-        s = s.replace(/\banswered\b/gi, 'said nothing');
+        s = s.replace(/\b(?:answered|replied)\b/gi, 'said nothing');
       }
     }
     // T10T — content-free voice shell ("Osric Coyne's voice rasped out, words he could not quite catch").

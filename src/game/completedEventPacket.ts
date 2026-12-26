@@ -2462,7 +2462,7 @@ export function formatWriterFacingEvent(
   if (askedBefore) lines.push('ASKED BEFORE: yes.');
   lines.push('Shape (replace every <...> with your own words):');
   lines.push(`{"refs":[${refsShape}],"lines":[${bodyLines}]}`);
-  if (thirdPerson) lines.push(`The player character is ${who}: write that name plainly (no token) and ${pov.he}/${pov.him}/${pov.his} for them.`);
+  if (thirdPerson) lines.push(`The player character is ${who}: write that name plainly, never as a token, and ${pov.he}/${pov.him}/${pov.his} for them.`);
   lines.push(formatRefEnumForWriter(packet.refEnum ?? []));
   if (opts?.stricter) {
     lines.push('TOKEN REPAIR: fill only missing fn slots. Same REF ENUM. Do not invent ids.');
@@ -2810,11 +2810,11 @@ export function inventedPersonName(state: GameState, prose: string): string {
     const low = name.toLowerCase();
     // A known full name may license its own tail ("Orel Vane" inside "High Chanter Orel Vane").
     // A bare token such as "Frost" cannot license a new full name.
-    if (allow.some((a) => a === low || a.endsWith(` ${low}`))) continue;
+    if (allow.some((a) => a === low || a.endsWith(` ${low}`) || a.startsWith(`${low} `) || a.includes(` ${low} `))) continue;
     if (name.split(/\s+/).some((word) => ITEM_OR_PLACE_WORD.test(word))) continue;
     if (/^(?:Floor|Spire|Greyhollow|Ranking|Climber|Ash|High|Shadow)\b/.test(name)) continue;
     const tail = text.slice(at).toLowerCase();
-    if (known.some((full) => full === low || (full.startsWith(`${low} `) && tail.startsWith(full)))) continue;
+    if (known.some((full) => full === low || full.startsWith(`${low} `) || full.endsWith(` ${low}`) || full.includes(` ${low} `) || (full.startsWith(`${low} `) && tail.startsWith(full)))) continue;
     return name;
   }
   return '';
@@ -3010,6 +3010,7 @@ function isInstructionVoice(text: string): boolean {
     || /\bYOU MAY ONLY MENTION\b/.test(text)
     || /\bCOMPLETED EVENT:\b/.test(text)
     || /\bSTRICT:\s*Use only the nouns\b/i.test(text)
+    || /\bNo token\b/i.test(text)
   );
 }
 function hasChoiceListLeak(text: string): boolean {

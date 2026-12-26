@@ -21,6 +21,7 @@ import { markTownsfolkSeeded } from './placeRegistry';
 import { hubsForBibleId, matchHub, withSourcePlaceKinds } from './outdoorHubs';
 import { withStatePlaceGround } from './placeGround';
 import { foldLegacyDiscoveredLocations, markPlaceKnown } from './places';
+import { syncActiveTitle } from './rules/titles';
 
 function seedDefeatedFoes(state: GameState): GameState {
   if ((state.defeatedFoes ?? []).length) return state;
@@ -245,6 +246,15 @@ export function applySaveRepair(state: GameState): SaveRepairResult {
       state: healedCovers,
       dirty: true,
       notes: [...result.notes, 'answered opening questions cleared from the queue'],
+    };
+  }
+  const titled = syncActiveTitle(result.state);
+  if (titled !== result.state) {
+    result = {
+      ...result,
+      state: titled,
+      dirty: true,
+      notes: [...result.notes, 'worn title synced from earned titles'],
     };
   }
   const pocketKit = fitKitToHousing(result.state);

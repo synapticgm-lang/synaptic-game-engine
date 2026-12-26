@@ -15,6 +15,7 @@ import { isRoadLabel } from './travelJourney';
 import { isLivingHostile, livingHostileRoster } from './hostileRoster';
 import { commerceBasketLabel, commerceQuoteSpeech, quoteCommerceBasket } from './commerceBasket';
 import { resolveClaimedWork } from './claimedWork';
+import { splitProseSentences } from './proseSentences';
 
 export type PrimaryTurnEventKind =
   | 'system-read'
@@ -1468,7 +1469,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
       ? `${actor} traded with ${bound}${gained.length ? ` for ${gained.join(', ')}` : ''}.`
       : '';
     const claimFact = claim.claimed && !claim.available ? claim.reason : '';
-    const factSlots = untargetedCall && !bound
+    const factSlots = uniquePageSlots(untargetedCall && !bound
       ? [`${actor} called out.`]
       : missing || !bound
       ? [
@@ -1482,7 +1483,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
           ...(tradeFact ? [tradeFact] : []),
           ...questOutcome,
           ...(answerSlots.filter(Boolean)),
-        ];
+        ]);
     const refused = !missing && persuasionFailed(state, action);
     const pageFacts = factSlots;
     const openFact = bound && answers.some((row) => row.kind === 'open') ? `${bound} gave an answer.` : '';
@@ -1641,11 +1642,41 @@ function systemReadoutBlock(record: SettledTurnRecord): string {
   return (record.pageSlots ?? []).join(' ').replace(/\s+/g, ' ').trim();
 }
 
+function slotKey(slot: string): string {
+  return slot.replace(/\s+/g, ' ').trim().replace(/\.$/, '').toLowerCase();
+}
+
+function dropRepeatedSentences(prose: string): string {
+  const sentences = splitProseSentences(prose ?? '').map((row) => row.trim()).filter(Boolean);
+  const seen = new Set<string>();
+  const kept: string[] = [];
+  for (const sentence of sentences) {
+    const key = slotKey(sentence);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    kept.push(sentence);
+  }
+  return kept.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+function uniquePageSlots(slots: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const slot of slots) {
+    const key = slotKey(slot ?? '');
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(slot);
+  }
+  return out;
+}
+
 function requiredPageParts(record: SettledTurnRecord): string[] {
   const answers = (record.speech?.answers ?? []).filter((row) => row.kind !== 'open').map((row) => row.fact).filter(Boolean);
-  const mechanical = (record.required ?? []).filter((slot) => slot && !answers.includes(slot));
+  const answerKeys = new Set(answers.map(slotKey));
+  const mechanical = (record.required ?? []).filter((slot) => slot && !answerKeys.has(slotKey(slot)));
   const readout = systemReadoutBlock(record);
-  return [...(readout ? [readout] : []), ...mechanical, ...answers].filter(Boolean);
+  return uniquePageSlots([...(readout ? [readout] : []), ...mechanical, ...answers].filter(Boolean));
 }
 
 /** Compose code-owned factual slots into the page. Idempotent. */
@@ -1700,7 +1731,9 @@ export function composeSettledPage(state: GameState, prose: string): string {
     if (/I heard you, and I will answer from what I know of|I am here at |I am here, and I remember|stayed in the talk|stayed in sight|stayed as it was|is still here|named no terms yet|kept the turn moving|kept watch/i.test(slot)) return false;
     return true;
   });
-  if (missing.length) next = `${missing.join(' ')} ${next}`.replace(/\s+/g, ' ').trim();
+  if (missing.length) next = `${uniquePageSlots(missing).join(' ')} ${next}`.replace(/\s+/g, ' ').trim();
+  next = next.replace(/(?:^|[.!?]\s+)No token\.\s*/gi, ' ').replace(/\s+/g, ' ').trim();
+  next = dropRepeatedSentences(next);
   next = next.replace(/\b((?:the road|[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)*) is still ahead\.)(?:\s+\1)+/gi, '$1');
   next = next.replace(/\bthe road is still ahead\.\s*the road is still ahead\./gi, 'the road is still ahead.');
   if (record.kind === 'travel') {

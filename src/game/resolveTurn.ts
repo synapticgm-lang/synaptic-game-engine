@@ -543,6 +543,9 @@ import {
   applySandboxXpAwards,
 } from './sandboxXp';
 import {
+  syncActiveTitle,
+} from './rules/titles';
+import {
   FREE_INPUT_SAY,
   isFreeInputChip,
 } from './sceneAffordances';
@@ -3970,12 +3973,12 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         if (sandboxXp.lootNotes.length) mergedSystemLog = [...mergedSystemLog, ...sandboxXp.lootNotes];
         newInventoryItems.push(...sandboxXp.items);
         places = sandboxXp.places ?? places;
-        workingState = {
+        workingState = syncActiveTitle({
           ...workingState,
           sandboxAwardKeys: sandboxKeys,
           places,
           ...(sandboxXp.gold > 0 ? { gold: (workingState.gold ?? liveCurrent.gold ?? 0) + sandboxXp.gold } : {}),
-        };
+        });
       }
       // Cascade level-ups for ledger + sandbox XP this turn (code-owned progression).
       {
