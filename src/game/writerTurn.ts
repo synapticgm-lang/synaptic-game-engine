@@ -173,7 +173,7 @@ export function renderWriterDraft(raw: string, state: GameState, packet?: Comple
     return { prose: '', path: accepted.path };
   }
   const needsAnswer = !opts?.partial && !!(packet?.settledTurn?.speech?.answers?.length || packet?.settledTurn?.speech?.obligations?.length);
-  if (packet && needsAnswer && !spokenLinesCoverObligations(accepted.speech ?? [], packet)) {
+  if (packet && needsAnswer && !spokenLinesCoverObligations(accepted.speech ?? [], packet, prose)) {
     logWriterReject(raw, 'settled answer missing from typed speech');
     return { prose: '', path: accepted.path };
   }
@@ -857,14 +857,16 @@ export async function runWriterTurnWithFightRetry(opts: {
   const settleDraft = async (turn: WriterTurnRetryResult): Promise<WriterTurnRetryResult> => {
     if (!turn.prose?.trim()) return turn;
     const repaired = await repairMissingAnswer(await repairRejectedSentences(turn, repairOpts), repairOpts);
-    const prose = finalizeWriterPage(check.state, repaired.prose, check.playerInput);
-    return { ...repaired, prose, remaining: writerDraftProblems(prose, check) };
+    const draft = (repaired.prose ?? '').replace(/\s+/g, ' ').trim();
+    const prose = finalizeWriterPage(check.state, draft, check.playerInput);
+    return { ...repaired, prose, firstDraft: draft, remaining: writerDraftProblems(prose, check) };
   };
   const firstTurn = await runWriterTurnFightOnly({ ...opts, check });
   let accepted = await settleDraft(firstTurn);
   const fightAlreadyRetried = accepted.fightRetry === 'retried' || accepted.fightRetry === 'added';
   let prose = (accepted.prose ?? '').replace(/\s+/g, ' ').trim();
-  let issues = validateWriterDraft(prose, check);
+  // Rewrite against the writer draft. Final seal may attach a settled answer the draft never spoke.
+  let issues = validateWriterDraft((accepted.firstDraft || prose).trim(), check);
   let mandatory = issues.filter((issue) => issue.mandatory);
   let draftRetry: WriterTurnRetryResult['draftRetry'];
   let fightDraft = accepted.fightDraft;
@@ -880,7 +882,7 @@ export async function runWriterTurnWithFightRetry(opts: {
     fightDraft = raw.trim() ? raw.trim().slice(0, 1200) : fightDraft;
     accepted = await settleDraft(runWriterTurn({ ...opts, check, firstRaw: raw }));
     prose = (accepted.prose ?? '').replace(/\s+/g, ' ').trim();
-    issues = validateWriterDraft(prose, check);
+    issues = validateWriterDraft((accepted.firstDraft || prose).trim(), check);
     mandatory = issues.filter((issue) => issue.mandatory);
     draftRetry = 'retried';
     if (prose && (!mandatory.length || mandatory.every((issue) => /^Too thin:/i.test(issue.detail)))) {
@@ -962,7 +964,15 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
   next = stripGeneratorTags(next);
   next = polishStoryJoins(sealed, next);
   if (next && !/[.!?]"?$/.test(next.trim())) next = `${next.trim()}.`;
-  if ((!composedPageHasRequiredParts(sealed, next) || unseatedSpeakerName(sealed, next)) && sealed.completedEvent) {
+  if (unseatedSpeakerName(sealed, next)) {
+    next = dropUnseatedSpeakerLines(sealed, next);
+  }
+  if (!composedPageHasRequiredParts(sealed, next) && next.trim()) {
+    next = composeSettledPage(sealed, next);
+    next = tidyWriterPage(sealed, next);
+    next = polishStoryJoins(sealed, next);
+  }
+  if ((!next.trim() || looksLikeProtocolResidue(next)) && sealed.completedEvent) {
     next = composeSettledPage(sealed, engineOwnedWriterPage(sealed, sealed.completedEvent));
     next = splitProseSentences(next).filter((sentence) => !isInternalMemoryNote(sentence)).join(' ');
     next = stripGeneratorTags(next);
@@ -1028,12 +1038,14 @@ function tidyWriterPage(state: GameState, prose: string): string {
   next = polishStoryJoins(state, next);
   const spokenNow = /["“][^"”]{4,}["”]/.test(next);
   if (spokenNow) {
-    next = splitProseSentences(next).filter((sentence) => !/\b(?:gave no reply|gave no answer|answer was silence)\b/i.test(sentence)).join(' ');
+    next = splitProseSentences(next).filter((sentence) => !/\b(?:gave no reply|gave no answer|answer was silence|gave nothing back|looked up without answering|no answer came)\b/i.test(sentence)).join(' ');
   }
   if (/\b(?:caught the (?:small )?tell|showed a (?:small )?tell)\b/i.test(next)) {
     next = splitProseSentences(next).filter((sentence) => !/\bgave nothing away\b/i.test(sentence)).join(' ');
   }
   next = next.replace(/["“]\s*Insight read:[^"”]*["”]/gi, '');
+  next = next.replace(/\b([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\s+said,\s*["“]\1 gave nothing away\.?["”]/gi, '$1 gave nothing away.');
+  next = next.replace(/["“]([^"”]*gave nothing away[^"”]*)["”]/gi, '$1');
   next = next.replace(/([.!?])(['"”’])\.\s+/g, '$1$2 ');
   next = next.replace(/([”"])\s*,\s*([“"])/g, '$1 $2');
   return next.replace(/\s+/g, ' ').trim();
@@ -1064,7 +1076,13 @@ function cannedEngineLine(sentence: string): boolean {
   return /\bI am still here at\b/i.test(sentence)
     || /\bheld the rest of the moment\b/i.test(sentence)
     || /\bimmediate surroundings stayed as it was\b/i.test(sentence)
-    || /\bshowed a clear tell:/i.test(sentence);
+    || /\bshowed a clear tell:/i.test(sentence)
+    || /\bThe moment stayed with what was settled\b/i.test(sentence)
+    || /\bThe turn stayed with the settled facts\b/i.test(sentence)
+    || /\bspoke with Jax\b/i.test(sentence)
+    || /\bSystem:\s*path confirmed\b/i.test(sentence)
+    || /\bThe System recorded the arrival\b/i.test(sentence)
+    || /\bThe system's voice was flat\b/i.test(sentence);
 }
 
 function withGroundedActionOutcome(check: DraftCheck, prose: string): string {
@@ -1179,7 +1197,7 @@ function answerersHere(check: DraftCheck, packet: CompletedEventPacket): string[
   }
   return out;
 }
-const SILENCE_BESIDE_QUOTE = /\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b|\bdid not answer\b|\bdid not (?:say a (?:single )?word|speak|answer)\b|\bdidn't (?:say a (?:single )?word|speak|answer)\b|\b(?:his|her|their)\s+mouth\s+stayed\s+(?:closed|shut)\b|\b(?:his|her|their)\s+lips\s+stayed\s+(?:pressed|shut|closed)\b|\bthe answer did not come\b|\bno answer came\b|\bnever answered\b|\bsaid what was plainly unsaid\b|\bwaited for a reply that did not come\b/i;
+const SILENCE_BESIDE_QUOTE = /\bkept (?:his|her|their) mouth shut\b|\bsaid nothing(?: at all)?\b|\bdid not answer\b|\bdid not (?:say a (?:single )?word|speak|answer)\b|\bdidn't (?:say a (?:single )?word|speak|answer)\b|\b(?:his|her|their)\s+mouth\s+stayed\s+(?:closed|shut)\b|\b(?:his|her|their)\s+lips\s+stayed\s+(?:pressed|shut|closed)\b|\bthe answer did not come\b|\bno answer came\b|\bnever answered\b|\bsaid what was plainly unsaid\b|\bwaited for a reply that did not come\b|\bgave nothing back\b|\blooked up without answering\b/i;
 const hasQuote = (prose: string) => /["“][^"“”]{3,}["”]/.test(prose);
 
 /** Drop silence sentences that sit beside a quote. Empty when the page would lose the quote. */
@@ -1611,7 +1629,12 @@ function successfulReadWithoutTell(check: DraftCheck, prose: string): boolean {
 }
 
 function pageHasReadTell(prose: string): boolean {
-  return /\b(?:scar|glance|glanced|tell|clue|notice|saw|favor|limp|ink|mud|hidden|truth|folded both hands|kept both hands still|held the pause|nearest exit|flicked an ear|weight low|sniffed once)\b/i.test(prose ?? '');
+  const text = prose ?? '';
+  if (/\b(?:scar|glance|glanced|tell|clue|notice|saw|favor|limp|ink|mud|hidden|truth|folded both hands|kept both hands still|held the pause|nearest exit|flicked an ear|weight low|sniffed once)\b/i.test(text)) {
+    return true;
+  }
+  return /\b(?:studied|watched|kept|shoulders|door|hands|pause|looked|observed)\b/i.test(text)
+    && /\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?\b/.test(text);
 }
 
 function isBeastReadTarget(check: DraftCheck, target: string): boolean {

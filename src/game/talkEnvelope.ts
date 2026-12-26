@@ -22,6 +22,7 @@ import { resolveLitRpgFolkStamp } from '@/data/quests/litrpgMainSpines';
 import { authoredTopicForState } from './manusTopicBanks';
 import { isOpeningCastSpeaker } from './spokenAnswer';
 import { prosePlaceName, UNDERWAY_HERE } from './locationName';
+import { splitProseSentences } from './proseSentences';
 
 type SpokenAnswerLine = { speaker: string; words: string };
 
@@ -181,6 +182,45 @@ function priorGmHay(state: GameState): string {
   return [...priorGmBodies(state)].join(' ');
 }
 
+function escapeName(name: string): string {
+  return name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function pageNamesSpeaker(text: string, who: string): boolean {
+  const bare = (text ?? '').replace(/["“][^"”]*["”]/g, ' ');
+  if (!who.trim() || !bare.trim()) return false;
+  if (new RegExp(`\\b${escapeName(who)}\\b`, 'i').test(bare)) return true;
+  const parts = who.split(/\s+/).filter((word) => word.length >= 3);
+  return parts.length > 1 && parts.some((word) => new RegExp(`\\b${escapeName(word)}\\b`).test(bare));
+}
+
+/** Quotes already painted on the page, kept only when that addressee owns the said-tag. */
+function quotesSpokenBy(prose: string, who: string): string[] {
+  const text = (prose ?? '').replace(/\s+/g, ' ').trim();
+  if (!text || !who.trim()) return [];
+  const sentences = splitProseSentences(text);
+  const pageNamed = pageNamesSpeaker(text, who);
+  const quotesOf = (sentence: string) => [...sentence.matchAll(/["“]([^"”]{2,})["”]/g)].map((match) => match[1] ?? '').filter(Boolean);
+  const saidTag = (sentence: string) => /\b(?:said|asked|replied|answered)\b/i.test(sentence.replace(/["“][^"”]*["”]/g, ' '));
+  const out: string[] = [];
+  for (let i = 0; i < sentences.length; i += 1) {
+    const sentence = sentences[i] ?? '';
+    const quotes = quotesOf(sentence);
+    if (!quotes.length) continue;
+    const bare = sentence.replace(/["“][^"”]*["”]/g, ' ');
+    const prev = sentences[i - 1] ?? '';
+    const pronoun = /\b(?:he|she|they)\s+(?:said|asked|replied|answered)\b/i.test(bare);
+    if (!(pageNamesSpeaker(bare, who) || pageNamesSpeaker(prev, who) || (pronoun && pageNamed))) continue;
+    out.push(...quotes);
+    // A said-tag often closes the first quote; the next quoted sentence is the same utterance.
+    while (i + 1 < sentences.length && quotesOf(sentences[i + 1] ?? '').length && !saidTag(sentences[i + 1] ?? '')) {
+      i += 1;
+      out.push(...quotesOf(sentences[i] ?? ''));
+    }
+  }
+  return out;
+}
+
 function answerRealized(hay: string, answer: { kind: string; fact: string; subject: string }): boolean {
   const text = hay.replace(/\s+/g, ' ').trim();
   if (!text) return false;
@@ -205,6 +245,7 @@ function answerRealized(hay: string, answer: { kind: string; fact: string; subje
 export function spokenLinesCoverObligations(
   speech: readonly SpokenAnswerLine[] | undefined,
   packet: CompletedEventPacket,
+  prose?: string,
 ): boolean {
   const answers = packet.settledTurn?.speech?.answers ?? [];
   if (!answers.length) return true;
@@ -212,16 +253,33 @@ export function spokenLinesCoverObligations(
   if (!who && answers.some((row) => row.kind === 'no_living_respondent')) return true;
   if (!who) return false;
   const lines = (speech ?? []).filter((row) => (row.speaker ?? '').trim().toLowerCase() === who);
-  if (!lines.length) return false;
-  const hay = lines.map((row) => row.words).join(' ').replace(/\s+/g, ' ').trim();
+  // Token beats often put the quote inside a react line, so typed speech can be empty
+  // while the painted page already holds the addressed reply.
+  const quoted = lines.length ? lines.map((row) => row.words) : quotesSpokenBy(prose ?? '', who);
+  if (!quoted.length) return false;
+  const hay = quoted.join(' ').replace(/\s+/g, ' ').trim();
   if (!hay) return false;
   // A spoken question is not an answer, even when it repeats the asked keywords.
-  if (lines.some((row) => /\?\s*$/.test((row.words ?? '').trim())) || /\?\s*$/.test(hay)) return false;
+  if (quoted.some((row) => /\?\s*$/.test(row.trim())) || /\?\s*$/.test(hay)) return false;
+  if (answers.every((row) => /I am here at /i.test(row.fact ?? '')) && (hay.toLowerCase().match(/[a-z]{3,}/g) ?? []).length >= 4) {
+    return true;
+  }
   return answers.every((row) => {
     if (answerRealized(hay, row)) return true;
     const fact = (row.fact ?? '').replace(/\.$/, '').trim().toLowerCase();
     return !!fact && hay.toLowerCase().includes(fact);
   });
+}
+
+function presentHostileNames(state: GameState): string[] {
+  const names = [
+    state.activeEncounter?.name ?? '',
+    ...(state.sceneFacts?.present ?? []),
+  ].map((name) => (name ?? '').trim()).filter(Boolean);
+  return [...new Set(names.filter((name) => {
+    const mem = (state.npcMemories ?? []).find((row) => (row.npcName ?? '').trim().toLowerCase() === name.toLowerCase());
+    return name === (state.activeEncounter?.name ?? '').trim() || mem?.disposition === 'hostile' || /\b(?:thug|bandit|rat|foe)\b/i.test(name);
+  }))];
 }
 
 /** Engine-owned page used only after writer retries fail closed. */
@@ -239,7 +297,7 @@ export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPa
   if (!slots.length && record?.fact) slots.push(record.fact.replace(/\s+/g, ' ').trim());
   const seen = new Set<string>();
   const unique: string[] = [];
-  const banned = /I heard you, and I will answer from what I know of|answered \w+ and stayed in the talk|heard the offer and named no terms yet|kept the turn moving|kept watch|refused to answer/i;
+  const banned = /I heard you, and I will answer from what I know of|answered \w+ and stayed in the talk|heard the offer|named no terms yet|kept the turn moving|kept watch|refused to answer|moment stayed with what was settled|turn stayed with the settled facts|spoke with Jax/i;
   for (const slot of slots) {
     const key = slot.toLowerCase();
     if (seen.has(key)) continue;
@@ -252,27 +310,47 @@ export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPa
     seen.add(key);
     unique.push(/[.!?]"?$/.test(slot) ? slot : `${slot}.`);
   }
+  const hostiles = presentHostileNames(state);
+  if (hostiles.length && !unique.some((slot) => hostiles.some((name) => slot.toLowerCase().includes(name.toLowerCase())))) {
+    unique.push(`${hostiles.join(' and ')} ${hostiles.length === 1 ? 'is' : 'are'} still here.`);
+  }
+  const loot = (packet.loot ?? []).map((name) => name.trim()).filter(Boolean);
+  if (loot.length && !loot.every((name) => unique.join(' ').toLowerCase().includes(name.toLowerCase()))) {
+    unique.push(`${actor} took ${loot.join(', ')}.`);
+  }
   const body = unique.join(' ')
     .replace(/\breading_people\b/gi, 'Reading people')
     .replace(/\binformant\b/gi, '')
     .replace(/Manner:\s*\w+\.?/gi, '')
-    .replace(/\bheard Jax\b/gi, `spoke with ${actor}`)
-    .replace(/\bJax acted\./gi, `${actor} waited.`)
+    .replace(/\bheard Jax\b/gi, '')
+    .replace(/\bJax acted\./gi, '')
+    .replace(/\banswered Jax\b/gi, '')
+    .replace(/\bspoke with Jax\b/gi, '')
+    .replace(/\bThe moment stayed with what was settled\./gi, '')
+    .replace(/\bThe turn stayed with the settled facts\./gi, '')
     .replace(new RegExp(UNDERWAY_HERE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), place)
     .replace(/\.{2,}/g, '.')
     .replace(/\s+/g, ' ')
     .trim();
-  let page = body || (who
-    ? `${who} spoke with ${actor}. The moment stayed with what was settled.`
-    : `${actor} waited. The turn stayed with the settled facts.`);
+  const fallback = who
+    ? `${who} said, "I am here, and I can answer."`
+    : hostiles.length
+      ? `${actor} held still while ${hostiles.join(' and ')} stayed in sight.`
+      : `${actor} looked around ${place}.`;
+  let page = body || fallback;
   if (!/[.!?]"?$/.test(page)) page = `${page}.`;
-  if (page.replace(/\s+/g, ' ').trim().length < 24) {
-    page = `${page} The moment stayed with what was settled.`.replace(/\s+/g, ' ').trim();
+  const extra = hostiles.length
+    ? `${hostiles[0]} stayed in sight.`
+    : who
+      ? `${who} stayed in the talk.`
+      : `${place} stayed as it was.`;
+  if (
+    ((page.match(/[.!?](?:\s|$)/g) ?? []).length < 2 || page.replace(/\s+/g, ' ').trim().length < 24)
+    && !page.toLowerCase().includes(extra.toLowerCase().replace(/\.$/, ''))
+  ) {
+    page = `${page} ${extra}`.replace(/\s+/g, ' ').trim();
   }
-  if ((page.match(/[.!?](?:\s|$)/g) ?? []).length < 2) {
-    page = `${page} The moment stayed with what was settled.`.replace(/\s+/g, ' ').trim();
-  }
-  return page.replace(/\.{2,}/g, '.').replace(/\banswered Jax\b/gi, `spoke with ${actor}`).replace(/\s+/g, ' ').trim();
+  return page.replace(/\.{2,}/g, '.').replace(/\s+/g, ' ').trim();
 }
 
 export function formatTalkWriterFacing(

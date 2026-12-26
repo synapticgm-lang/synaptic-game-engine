@@ -2859,6 +2859,12 @@ export function polishStoryJoins(state: GameState, prose: string): string {
   next = next.replace(/\bThe travel step resolved as done\.\s*/gi, '');
   next = next.replace(/\bThe System logged the move as done\.\s*/gi, '');
   next = next.replace(/\bThe System marked the quiet\.\s*/gi, '');
+  next = next.replace(/\bSystem:\s*path confirmed\.\s*/gi, '');
+  next = next.replace(/[^.!?]*\bThe System recorded the arrival\b[^.!?]*[.!?]\s*/gi, '');
+  next = next.replace(/[^.!?]*\bThe system's voice was flat\b[^.!?]*[.!?]\s*/gi, '');
+  next = next.replace(/\bThe moment stayed with what was settled\.\s*/gi, '');
+  next = next.replace(/\bThe turn stayed with the settled facts\.\s*/gi, '');
+  next = next.replace(/\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)? spoke with Jax\.\s*/gi, '');
   next = next.replace(/[^.!?]*\balready pushed [A-Z][\w'’-]+ to\.\s*/gi, '');
   next = next.replace(/\b([A-Za-z][\w'’-]*(?:\s+[A-Za-z][\w'’-]*){1,6})\s+\1\b/g, '$1');
   next = next.replace(/(^|[.!?]\s+)addressed\.\s*/gi, '$1');
@@ -2874,6 +2880,17 @@ export function polishStoryJoins(state: GameState, prose: string): string {
   next = next.replace(/\bset out toward the road\b/gi, 'set out');
   next = next.replace(/\btraveled toward (?:the )?road\b/gi, 'traveled on');
   next = next.replace(/\broad to the road\b/gi, 'road ahead');
+  const roadDest = ((state.journey?.to ?? '').trim() && !/^(?:the\s+)?road$/i.test((state.journey?.to ?? '').trim()) && (state.journey?.to ?? '').trim().toLowerCase() !== 'on the road between places')
+    ? (state.journey?.to ?? '').trim()
+    : ((state.currentLocation ?? '').trim() && !/road between places/i.test(state.currentLocation ?? '') && !/^(?:the\s+)?road$/i.test(state.currentLocation ?? '')
+      ? (state.currentLocation ?? '').trim()
+      : '');
+  if (roadDest) {
+    next = next.replace(/\bThe road toward the road\b/gi, `The road toward ${roadDest}`);
+    next = next.replace(/\bwalked away from the road toward the road\b/gi, `walked away from the road toward ${roadDest}`);
+    next = next.replace(/\bheaded for the road\b/gi, `headed for ${roadDest}`);
+    next = next.replace(/\btoward the road\b/gi, `toward ${roadDest}`);
+  }
   next = next.replace(/\bbetween\s+([^.]{2,48}?)\s+and\s+\1\b/gi, 'on the road');
   const foe = (state.sceneFacts?.lastKill?.name ?? '').trim();
   const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
