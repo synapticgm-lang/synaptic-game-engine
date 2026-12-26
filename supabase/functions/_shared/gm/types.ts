@@ -7,6 +7,7 @@ type ComicTextAnchor =
   | 'bottom-left'
   | 'bottom-right'
   | 'bottom-center';
+import type { OwnedProperty } from './propertyRent.ts';
 
 export type { ActiveDungeonState };
 export type { FactSheet } from './factSheet.ts';
@@ -1371,6 +1372,11 @@ export interface GameState {
   /** AI turn awaiting player accept / edit / reroll. */
   pendingTurn?: PendingTurnProposal | null;
   gold: number;
+  /**
+   * Property & Rent v1 — buildings and farms the player owns.
+   * Older saves omit this; load repair defaults it to [].
+   */
+  properties?: OwnedProperty[];
   /** Tabletop sheet characters: the coins carried, and the `gold` value they were last settled at (rules/coins). */
   purse?: { coins: CoinPurse; gold: number } | null;
   /** Tabletop session zero (limits and the sheet picked). Absent on old saves. */

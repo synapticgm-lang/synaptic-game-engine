@@ -2,6 +2,7 @@ import type { CampaignArchetype } from './archetypes';
 import type { AccessibilitySettings } from './accessibility';
 import type { ActiveDungeonState } from './mapEngine';
 import type { ComicTextAnchor } from '../types/comicScript';
+import type { OwnedProperty } from './propertyRent';
 
 export type { ActiveDungeonState };
 export type { FactSheet } from './factSheet';
@@ -1366,6 +1367,11 @@ export interface GameState {
   /** AI turn awaiting player accept / edit / reroll. */
   pendingTurn?: PendingTurnProposal | null;
   gold: number;
+  /**
+   * Property & Rent v1 — buildings and farms the player owns.
+   * Older saves omit this; load repair defaults it to [].
+   */
+  properties?: OwnedProperty[];
   /** Tabletop sheet characters: the coins carried, and the `gold` value they were last settled at (rules/coins). */
   purse?: { coins: CoinPurse; gold: number } | null;
   /** Tabletop session zero (limits and the sheet picked). Absent on old saves. */

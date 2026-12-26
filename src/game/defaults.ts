@@ -183,6 +183,7 @@ export function createInitialState(
     hookArc: undefined,
     recentBeatFingerprints: [],
     gold: 0,
+    properties: [],
     worldLedger: emptyWorldLedger(),
     gmStrictness: 'standard',
     statDisplayMode: 'inline',

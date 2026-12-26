@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { GameState, GoogleUser, Settings as GameSettings } from '../game/types';
-import { Bug, ChevronDown, ChevronUp, Settings, Map, Compass, Recycle, Backpack, Globe2, UserRound, BookOpen } from 'lucide-react';
+import { Bug, ChevronDown, ChevronUp, Settings, Map, Compass, Recycle, Backpack, Globe2, UserRound, BookOpen, Landmark } from 'lucide-react';
 import { loadCapacityLedger } from '../game/capacityLedger';
 import { getTierDefinition, type SubscriptionTierId } from '../game/subscriptionTiers';
 import { explainWhy, recentStateTxReceipts } from '../game/stateTx';
@@ -30,6 +30,7 @@ interface Props {
   onOpenQuestLog: () => void;
   onOpenCharacter: () => void;
   onOpenMerchant: () => void;
+  onOpenPropertyLedger: () => void;
   onOpenMap: () => void;
   /** WM-b: the world map (atlas). */
   onOpenWorldMap?: () => void;
@@ -38,7 +39,7 @@ interface Props {
   lastSavedTurn?: number | null;
 }
 
-export function Hud({ state, settings, onSettings, onToggleLeft, onToggleRight, onOpenMap, onOpenWorldMap, onOpenQuestLog, onOpenCharacter, onOpenMerchant, onOpenDebug, lastSavedTurn }: Props) {
+export function Hud({ state, settings, onSettings, onToggleLeft, onToggleRight, onOpenMap, onOpenWorldMap, onOpenQuestLog, onOpenCharacter, onOpenMerchant, onOpenPropertyLedger, onOpenDebug, lastSavedTurn }: Props) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [setNameOpen, setSetNameOpen] = useState(false);
 
@@ -279,6 +280,9 @@ export function Hud({ state, settings, onSettings, onToggleLeft, onToggleRight, 
           <button onClick={onOpenCharacter} title="Inventory & Character" className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded text-slate-300 transition-colors">
             <Backpack size={15} />
           </button>
+          <button onClick={onOpenPropertyLedger} title="Property Ledger" data-testid="property-ledger-button" className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded text-slate-300 transition-colors">
+            <Landmark size={15} />
+          </button>
           {showSalvage && (
           <button onClick={onOpenMerchant} title="Salvage — System sell / salvage" className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded text-slate-300 transition-colors">
             <Recycle size={15} />
@@ -319,6 +323,10 @@ export function Hud({ state, settings, onSettings, onToggleLeft, onToggleRight, 
           <button onClick={onOpenCharacter} className="flex flex-col items-center gap-1 text-slate-300 p-2">
             <Backpack size={16} className="sgm-info-accent" />
             <span className="text-[10px]">Inventory</span>
+          </button>
+          <button onClick={() => { setMobileMenuOpen(false); onOpenPropertyLedger(); }} className="flex flex-col items-center gap-1 text-slate-300 p-2">
+            <Landmark size={16} className="sgm-info-accent" />
+            <span className="text-[10px]">Property</span>
           </button>
           {showSalvage && (
           <button onClick={onOpenMerchant} className="flex flex-col items-center gap-1 text-slate-300 p-2">

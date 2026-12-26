@@ -328,6 +328,14 @@ export function applySaveRepair(state: GameState): SaveRepairResult {
       notes: [...result.notes, 'townsfolkPlaces moved onto place records'],
     };
   }
+  if (!Array.isArray(result.state.properties)) {
+    result = {
+      ...result,
+      state: { ...result.state, properties: [] },
+      dirty: true,
+      notes: [...result.notes, 'properties defaulted to an empty ledger'],
+    };
+  }
   const errors = applyErrorRepairs(result.state);
   if (errors.dirty) {
     result = {
