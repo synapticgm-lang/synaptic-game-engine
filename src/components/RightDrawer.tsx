@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Backpack, Swords, Heart, Zap, Plus, Search, Trash2, Save, ChevronDown, ChevronUp, Shield, Layers, AlertTriangle } from 'lucide-react';
+import { X, Backpack, Swords, Heart, Zap, Plus, Search, Trash2, ChevronDown, ChevronUp, Layers, AlertTriangle } from 'lucide-react';
 import type { GameState, Rarity, LoreCard, LoreCardType } from '@/game/types';
 import { RARITY_COLORS } from '@/game/types';
 import { computeInventoryCapacity, getItemsInContainer } from '@/game/inventory';
@@ -7,7 +7,9 @@ import { findEquippedInSlot, type DisplayEquipSlot } from '@/game/wornGear';
 import { equippedSetLabel } from '@/game/uiTheme';
 import { progressPanel } from '@/game/progressPanel';
 import { approvalBandLabel } from '@/game/rules/companions';
+import { filterWorldCodex, worldCodexEntries, WORLD_CODEX_KINDS, type WorldCodexEntry, type WorldCodexFilter } from '@/game/worldCodex';
 import { SgmIcon, type GameIconName } from './icons/SgmIcon';
+import { useDrawerEscape } from './useModalShell';
 
 interface Props {
   state: GameState;
@@ -24,6 +26,7 @@ export function RightDrawer({ state, open, onClose, onUpdateLorebook, uiThemeId 
   const [showProfile, setShowProfile] = useState(false);
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
   const [expandedBagId, setExpandedBagId] = useState<string | null>(null);
+  useDrawerEscape(open, onClose);
 
   const c = state.character;
   const shown = progressPanel(state);
@@ -34,11 +37,12 @@ export function RightDrawer({ state, open, onClose, onUpdateLorebook, uiThemeId 
       {open && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={onClose} />}
       <aside
         data-open={open ? 'true' : 'false'}
-        className={`sgm-info-panel sgm-mobile-drawer fixed right-0 top-0 h-[100svh] max-h-[100dvh] w-80 transform overflow-y-auto overflow-x-hidden border-l transition-transform duration-300 lg:static lg:z-0 lg:h-full lg:w-80 lg:translate-x-0 lg:visible lg:pointer-events-auto ${open ? 'z-40 translate-x-0 max-lg:visible max-lg:pointer-events-auto' : 'translate-x-full max-lg:invisible max-lg:pointer-events-none max-lg:-z-10 lg:translate-x-0 lg:visible lg:pointer-events-auto'}`}
+        aria-label="Adventurer panel"
+        className={`sgm-info-panel sgm-mobile-drawer fixed right-0 top-0 h-[100svh] max-h-[100dvh] w-80 max-w-[100vw] transform overflow-y-auto overflow-x-hidden border-l transition-transform duration-300 lg:static lg:z-0 lg:h-full lg:w-80 lg:translate-x-0 lg:visible lg:pointer-events-auto ${open ? 'z-40 translate-x-0 max-lg:visible max-lg:pointer-events-auto' : 'translate-x-full max-lg:invisible max-lg:pointer-events-none max-lg:-z-10 lg:translate-x-0 lg:visible lg:pointer-events-auto'}`}
       >
         <div className="flex items-center justify-between border-b border-[color:color-mix(in_srgb,var(--sgm-accent,#64748b)_28%,#44403c)] px-4 py-3">
           <span className="sgm-info-heading">Adventurer Panel</span>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-200"><X size={18} /></button>
+          <button type="button" onClick={onClose} aria-label="Close adventurer panel" className="flex h-11 w-11 items-center justify-center text-slate-400 hover:text-slate-200"><X size={18} /></button>
         </div>
 
         <div className="p-4 space-y-4">
@@ -110,12 +114,15 @@ export function RightDrawer({ state, open, onClose, onUpdateLorebook, uiThemeId 
           </div>
 
           {/* Navigation Tabs */}
-          <div className="flex gap-1 rounded-lg bg-slate-900 p-1">
+          <div className="flex flex-wrap gap-1 rounded-lg bg-slate-900 p-1" role="tablist" aria-label="Adventurer panel tabs">
             {(['gear', 'materials', 'containers', 'companions', 'codex'] as const).map(t => (
               <button
                 key={t}
+                type="button"
+                role="tab"
+                aria-selected={tab === t}
                 onClick={() => setTab(t)}
-                className={`flex-1 rounded-md px-2 py-1.5 text-xs font-medium capitalize transition-colors ${tab === t ? 'sgm-info-tab-on' : 'text-slate-400 hover:text-slate-200'}`}
+                className={`min-h-[44px] flex-1 rounded-md px-2 py-1.5 text-xs font-medium capitalize transition-colors ${tab === t ? 'sgm-info-tab-on' : 'text-slate-400 hover:text-slate-200'}`}
               >
                 {t}
               </button>
@@ -219,7 +226,7 @@ export function RightDrawer({ state, open, onClose, onUpdateLorebook, uiThemeId 
 
           {/* Codex Tab */}
           {tab === 'codex' && (
-            <CodexTab lorebook={state.lorebook ?? []} onUpdate={onUpdateLorebook} />
+            <CodexTab state={state} onUpdate={onUpdateLorebook} />
           )}
         </div>
       </aside>
@@ -317,20 +324,21 @@ function MaterialsTab({ state }: { state: GameState }) {
 }
 
 const LORE_TYPES: LoreCardType[] = ['npc', 'location', 'item', 'quest', 'faction', 'lore'];
-const LORE_TYPE_ICONS: Record<LoreCardType, GameIconName> = {
-  npc: 'person', location: 'position-marker', item: 'broadsword', quest: 'flag-objective', faction: 'crossed-swords', lore: 'scroll-unfurled',
+const CODEX_KIND_ICONS: Record<WorldCodexEntry['kind'], GameIconName> = {
+  npc: 'person', place: 'position-marker', foe: 'broadsword', faction: 'crossed-swords', lore: 'scroll-unfurled',
 };
+const CODEX_FILTERS: WorldCodexFilter[] = ['all', ...WORLD_CODEX_KINDS];
 
-function CodexTab({ lorebook, onUpdate }: { lorebook: LoreCard[]; onUpdate?: (cards: LoreCard[]) => void }) {
+function CodexTab({ state, onUpdate }: { state: GameState; onUpdate?: (cards: LoreCard[]) => void }) {
+  const lorebook = state.lorebook ?? [];
   const [search, setSearch] = useState('');
+  const [kind, setKind] = useState<WorldCodexFilter>('all');
   const [editing, setEditing] = useState<LoreCard | null>(null);
   const [creating, setCreating] = useState(false);
+  const [picked, setPicked] = useState<WorldCodexEntry | null>(null);
 
-  const filtered = lorebook.filter(c => {
-    if (!search.trim()) return true;
-    const q = search.toLowerCase();
-    return c.name.toLowerCase().includes(q) || c.summary.toLowerCase().includes(q) || c.keywords.some(k => k.toLowerCase().includes(q));
-  });
+  const entries = worldCodexEntries(state);
+  const filtered = filterWorldCodex(entries, { query: search, kind });
 
   const handleSave = (card: LoreCard) => {
     if (!onUpdate) return;
@@ -360,43 +368,89 @@ function CodexTab({ lorebook, onUpdate }: { lorebook: LoreCard[]; onUpdate?: (ca
     );
   }
 
+  if (picked) {
+    return (
+      <div className="space-y-3" data-testid="codex-detail">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm font-medium text-slate-200">{picked.name}</span>
+          <button type="button" onClick={() => setPicked(null)} aria-label="Back to codex" className="flex h-11 min-w-[44px] items-center justify-center text-slate-400 hover:text-slate-200">
+            <X size={16} />
+          </button>
+        </div>
+        <p className="text-[10px] uppercase tracking-wider text-slate-500">{picked.kind}</p>
+        {picked.role ? <p className="text-xs text-slate-300">Role: {picked.role}</p> : null}
+        {picked.location ? <p className="text-xs text-slate-300">Place: {picked.location}</p> : null}
+        {picked.status ? <p className="text-xs text-slate-300">Status: {picked.status}</p> : null}
+        <p className="text-xs text-slate-400">{picked.summary}</p>
+        {picked.source === 'lorebook' && picked.loreCard ? (
+          <button
+            type="button"
+            onClick={() => { setEditing(picked.loreCard!); setPicked(null); }}
+            className="min-h-[44px] rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-200"
+          >
+            Edit note
+          </button>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" data-testid="world-codex">
       <div className="flex gap-2">
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search codex..."
-            className="w-full rounded-lg border border-slate-700 bg-slate-800 py-1.5 pl-8 pr-3 text-xs text-slate-150 placeholder-slate-500 focus:border-[color:var(--sgm-accent,#ef4444)] focus:outline-none"
+            aria-label="Search codex"
+            className="min-h-[44px] w-full rounded-lg border border-slate-700 bg-slate-800 py-1.5 pl-8 pr-3 text-xs text-slate-150 placeholder-slate-500 focus:border-[color:var(--sgm-accent,#ef4444)] focus:outline-none"
           />
         </div>
         <button
+          type="button"
           onClick={() => setCreating(true)}
-          className="sgm-info-fill flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white transition-colors"
+          className="sgm-info-fill flex min-h-[44px] items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white transition-colors"
         >
           <Plus size={14} /> New
         </button>
       </div>
+      <div className="flex flex-wrap gap-1" role="tablist" aria-label="Codex filters">
+        {CODEX_FILTERS.map((f) => (
+          <button
+            key={f}
+            type="button"
+            role="tab"
+            aria-selected={kind === f}
+            onClick={() => setKind(f)}
+            className={`min-h-[44px] rounded-md px-2 py-1.5 text-[10px] font-medium capitalize ${kind === f ? 'sgm-info-tab-on' : 'text-slate-400 hover:text-slate-200'}`}
+          >
+            {f}
+          </button>
+        ))}
+      </div>
 
       {filtered.length === 0 ? (
         <p className="py-6 text-center text-xs text-slate-500">
-          {lorebook.length === 0 ? 'No lore entries yet. The GM will auto-create cards as you explore.' : 'No matching entries.'}
+          {entries.length === 0 ? 'No lore entries yet. Places, people, and foes appear here as you meet them.' : 'No matching entries.'}
         </p>
       ) : (
-        filtered.map(card => (
+        filtered.map(entry => (
           <button
-            key={card.id}
-            onClick={() => setEditing(card)}
-            className="w-full rounded-lg border border-slate-800 bg-slate-900 p-2.5 text-left transition-colors hover:bg-slate-800"
+            key={entry.id}
+            type="button"
+            onClick={() => setPicked(entry)}
+            className="min-h-[44px] w-full rounded-lg border border-slate-800 bg-slate-900 p-2.5 text-left transition-colors hover:bg-slate-800"
           >
             <div className="flex items-center gap-2">
-              <SgmIcon name={LORE_TYPE_ICONS[card.type]} size={14} />
-              <span className="flex-1 text-xs font-medium text-slate-200">{card.name}</span>
-              <span className="text-[10px] uppercase text-slate-500">{card.type}</span>
+              <SgmIcon name={CODEX_KIND_ICONS[entry.kind]} size={14} />
+              <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-200">{entry.name}</span>
+              <span className="text-[10px] uppercase text-slate-500">{entry.kind}</span>
             </div>
-            <p className="mt-1 text-[11px] text-slate-400 line-clamp-2">{card.summary}</p>
+            <p className="mt-1 text-[11px] text-slate-400 line-clamp-2">
+              {[entry.role, entry.location, entry.status].filter(Boolean).join(' · ') || entry.summary}
+            </p>
           </button>
         ))
       )}
