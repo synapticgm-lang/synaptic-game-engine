@@ -218,6 +218,20 @@ def seamless(name: str, size: int) -> Image.Image:
     return Image.fromarray(np.clip(a * mask + shifted * (1 - mask), 0, 255).astype(np.uint8))
 
 
+def feather_alpha(im: Image.Image, radius: float = 7.0) -> Image.Image:
+    """Fade stamp edges so no rectangular plate survives compositing."""
+    a = np.asarray(im.convert("RGBA")).copy()
+    alpha = a[..., 3].astype(np.float32) / 255.0
+    solid = alpha > 0.18
+    if not solid.any():
+        return im
+    dist = ndimage.distance_transform_edt(solid)
+    fade = np.clip(dist / max(1.0, radius), 0, 1)
+    fade = fade * fade * (3 - 2 * fade)
+    a[..., 3] = np.clip(alpha * fade * 255, 0, 255).astype(np.uint8)
+    return trim_alpha(Image.fromarray(a), 2, 18)
+
+
 def key_against(im: Image.Image, mode: str) -> Image.Image:
     rgb = np.asarray(im.convert("RGB")).astype(np.float32)
     if mode == "parchment":
@@ -232,19 +246,28 @@ def key_against(im: Image.Image, mode: str) -> Image.Image:
     elif mode == "forest":
         lum = rgb.mean(axis=2)
         var = ndimage.uniform_filter(lum ** 2, 5) - ndimage.uniform_filter(lum, 5) ** 2
-        parch = (rgb[..., 0] > 155) & (rgb[..., 1] > 115) & (rgb[..., 2] < 150) & (rgb[..., 0] > rgb[..., 2] + 30)
-        ground = (~parch) & (lum > 70) & (lum < 145) & (var < 55) & (rgb[..., 1] < rgb[..., 0] + 8) & (rgb[..., 2] < 80)
-        obj = (~parch) & (~ground) & ((lum < 78) | (var > 40) | ((rgb[..., 1] + 6 >= rgb[..., 0]) & (rgb[..., 1] > rgb[..., 2] + 12) & (lum < 120)))
-        obj |= lum < 42
+        border = np.concatenate([rgb[:6].reshape(-1, 3), rgb[-6:].reshape(-1, 3), rgb[:, :6].reshape(-1, 3), rgb[:, -6:].reshape(-1, 3)])
+        plate = np.median(border, axis=0)
+        near_plate = np.abs(rgb - plate).max(axis=2) < 28
+        parch = (rgb[..., 0] > 145) & (rgb[..., 1] > 108) & (rgb[..., 2] < 155) & (rgb[..., 0] > rgb[..., 2] + 22)
+        canopy = ((rgb[..., 1] + 4 >= rgb[..., 0]) & (rgb[..., 1] > rgb[..., 2] + 8) & (lum < 128)) | (lum < 52) | ((var > 48) & (lum < 110))
+        obj = canopy & ~near_plate & ~parch
         river = (rgb[..., 2] > rgb[..., 1] + 8) & (rgb[..., 2] > rgb[..., 0]) & (lum < 120)
         obj &= ~river
+        obj = ndimage.binary_opening(obj, iterations=1)
+        obj = ndimage.binary_closing(obj, iterations=2)
     elif mode == "mountain":
         lum = rgb.mean(axis=2)
-        plate = (lum > 118) & (rgb[..., 0] > 140) & (rgb[..., 0] > rgb[..., 2] + 28)
-        obj = ~plate & (lum < 145)
-        dark = lum < 100
-        near = ndimage.binary_dilation(dark, iterations=4)
-        obj &= near | (lum < 110)
+        border = np.concatenate([rgb[:6].reshape(-1, 3), rgb[-6:].reshape(-1, 3), rgb[:, :6].reshape(-1, 3), rgb[:, -6:].reshape(-1, 3)])
+        plate = np.median(border, axis=0)
+        near_plate = np.abs(rgb - plate).max(axis=2) < 26
+        tan = (lum > 112) & (rgb[..., 0] > 132) & (rgb[..., 0] > rgb[..., 2] + 22)
+        ink = (lum < 108) | ((lum < 128) & (rgb[..., 0] < rgb[..., 1] + 18) & ~tan)
+        obj = ink & ~near_plate & ~tan
+        dark = lum < 96
+        near = ndimage.binary_dilation(dark, iterations=3)
+        obj &= near | (lum < 100)
+        obj = ndimage.binary_closing(obj, iterations=1)
     elif mode == "tree":
         # Round town canopies are darker green than the olive ground.
         lum = rgb.mean(axis=2)
@@ -272,7 +295,10 @@ def key_against(im: Image.Image, mode: str) -> Image.Image:
             keep = sizes >= max(40, sizes.max() * 0.04)
             keep[0] = False
             obj = keep[labels]
-    return rgba_from_mask(rgb, obj)
+    cut = rgba_from_mask(rgb, obj)
+    if mode in ("forest", "mountain", "tree"):
+        return feather_alpha(cut, 8.0 if mode != "tree" else 4.0)
+    return cut
 
 
 def extract(mock: Image.Image, box: tuple[int, int, int, int], mode: str) -> Image.Image:
@@ -334,7 +360,9 @@ def main() -> None:
     for key, src in stamps.items():
         art = cutout(src)
         if key == "stamp-pine-forest":
-            art = clean_pine(art)
+            art = feather_alpha(clean_pine(art), 6.0)
+        if key == "stamp-hills":
+            art = feather_alpha(art, 8.0)
         manifest["assets"][key] = {**save_webp(fit(art, 512), f"{key}.webp", 84), "kind": "stamp"}
 
     world = Image.open(MOCK_WORLD).convert("RGB")

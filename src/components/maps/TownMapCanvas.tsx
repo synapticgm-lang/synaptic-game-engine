@@ -1,5 +1,5 @@
 import React from 'react';
-import { plotsForTown, type TownLayout } from '@/game/townLayoutGenerator';
+import { plotsForTown, townBuildingFront, type TownLayout } from '@/game/townLayoutGenerator';
 import { MAP_SKIN_PALETTE, type MapSkinId } from '@/game/mapSkin';
 import { fantasyRoofForRole } from '@/data/fantasyMapAssets';
 import { hash01, pickClearLabel, polylinePath, type LabelBox } from '@/game/fantasyCartography';
@@ -101,15 +101,26 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
     ...town.buildings.map((b) => ({ x: b.x, y: b.y, w: b.footprint.width, h: b.footprint.height })),
   ];
   const placedLabels: LabelBox[] = [];
-  const riverPath = town.river
-    ? polylinePath(town.river)
-    : polylinePath([
-        [town.width * 0.08, 0],
-        [town.width * 0.13, town.height * 0.22],
-        [town.width * 0.06, town.height * 0.48],
-        [town.width * 0.14, town.height * 0.74],
-        [town.width * 0.09, town.height],
-      ]);
+  const riverPath = town.river ? polylinePath(town.river) : '';
+  const riverCrossings = town.river
+    ? town.streets.flatMap((street) => {
+        const hits: Array<{ x: number; y: number }> = [];
+        for (let i = 0; i < street.points.length - 1; i++) {
+          const [x1, y1] = street.points[i]!;
+          const [x2, y2] = street.points[i + 1]!;
+          for (let r = 0; r < town.river!.length - 1; r++) {
+            const [a1, b1] = town.river![r]!;
+            const [a2, b2] = town.river![r + 1]!;
+            const den = (x1 - x2) * (b1 - b2) - (y1 - y2) * (a1 - a2);
+            if (Math.abs(den) < 1e-4) continue;
+            const t = ((x1 - a1) * (b1 - b2) - (y1 - b1) * (a1 - a2)) / den;
+            const u = ((x1 - a1) * (y1 - y2) - (y1 - b1) * (x1 - x2)) / den;
+            if (t >= 0 && t <= 1 && u >= 0 && u <= 1) hits.push({ x: x1 + t * (x2 - x1), y: y1 + t * (y2 - y1) });
+          }
+        }
+        return hits;
+      }).filter((hit, i, all) => all.findIndex((other) => Math.hypot(other.x - hit.x, other.y - hit.y) < 10) === i)
+    : [];
   return (
     <svg
       viewBox={`0 0 ${town.width} ${town.height}`}
@@ -134,6 +145,9 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
         </pattern>
         {fantasy && (
           <>
+            <clipPath id="town-fantasy-frame">
+              <rect x={6} y={6} width={town.width - 12} height={town.height - 12} />
+            </clipPath>
             <filter id="town-fantasy-soft-road" x="-10%" y="-10%" width="120%" height="120%">
               <feGaussianBlur stdDeviation="1.1" />
             </filter>
@@ -165,8 +179,8 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
             opacity={0.18}
           />
         ))}
-      {(town.river || fantasy) && fantasy && (
-        <g>
+      {town.river && fantasy && (
+        <g clipPath="url(#town-fantasy-frame)">
           <path d={riverPath} fill="none" stroke="#c4b48a" strokeWidth={12} strokeLinecap="round" opacity={0.7} />
           <path d={riverPath} fill="none" stroke="#5f8684" strokeWidth={6.4} strokeLinecap="round" />
           <path d={riverPath} fill="none" stroke="#d5e0d4" strokeWidth={1.1} strokeLinecap="round" opacity={0.35} />
@@ -211,6 +225,13 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
           </g>
         );
       })}
+      {fantasy &&
+        riverCrossings.map((hit, i) => (
+          <g key={`bridge-${i}`}>
+            <rect x={hit.x - 7} y={hit.y - 4.2} width={14} height={8.4} rx={0.6} fill="#8a6238" stroke="#3b2a18" strokeWidth={0.55} />
+            <rect x={hit.x - 5.6} y={hit.y - 2.8} width={11.2} height={5.6} fill="#c4a066" />
+          </g>
+        ))}
       {fantasy &&
         plots.map((plot) => (
           <g key={plot.id} data-plot={plot.id}>
@@ -292,10 +313,10 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
             { x: b.x + b.footprint.width / 2, y: Math.max(8, b.y - 5.8) },
           ].filter(
             (c) =>
-              c.x - labelSize.w / 2 > 6 &&
-              c.x + labelSize.w / 2 < town.width - 6 &&
-              c.y - labelSize.h / 2 > 6 &&
-              c.y + labelSize.h / 2 < town.height - 6
+              c.x - labelSize.w / 2 > 10 &&
+              c.x + labelSize.w / 2 < town.width - 10 &&
+              c.y - labelSize.h / 2 > 10 &&
+              c.y + labelSize.h / 2 < town.height - 10
           ),
           labelSize,
           [...occupied.filter((box) => !(box.x === b.x && box.y === b.y)), own, ...placedLabels]
@@ -306,8 +327,49 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
           ? { x: b.x + b.footprint.width / 2, y: Math.max(8, b.y - 6.2) }
           : labelAt;
         placedLabels.push({ x: placedAt.x - labelSize.w / 2, y: placedAt.y - labelSize.h / 2, w: labelSize.w, h: labelSize.h });
+        const front = fantasy ? townBuildingFront(town, b) : null;
         return (
           <g key={b.id} data-building={b.id} data-blueprint={`${b.blueprint.familyId}:${b.blueprint.variant}`} opacity={ruined ? 0.72 : 1}>
+            {fantasy && (
+              <g>
+                <ellipse
+                  cx={b.x + b.footprint.width / 2 + 1.1}
+                  cy={b.y + b.footprint.height / 2 + 1.6}
+                  rx={b.footprint.width * 0.62}
+                  ry={b.footprint.height * 0.58}
+                  fill="#2a1a0c"
+                  opacity={0.16}
+                />
+                <rect
+                  x={b.x - 3.2}
+                  y={b.y - 3.2}
+                  width={b.footprint.width + 6.4}
+                  height={b.footprint.height + 6.4}
+                  rx={1.4}
+                  fill="#cbb892"
+                  opacity={0.72}
+                />
+                <rect
+                  x={b.x - 3.2}
+                  y={b.y - 3.2}
+                  width={b.footprint.width + 6.4}
+                  height={b.footprint.height + 6.4}
+                  rx={1.4}
+                  fill="url(#town-fantasy-cobbles)"
+                  opacity={0.28}
+                />
+                {front && (
+                  <path
+                    d={`M ${b.x + b.footprint.width / 2} ${b.y + b.footprint.height / 2} L ${front.x} ${front.y}`}
+                    fill="none"
+                    stroke="#c4b48a"
+                    strokeWidth={2.4}
+                    strokeLinecap="round"
+                    opacity={0.7}
+                  />
+                )}
+              </g>
+            )}
             {fantasy ? (
               <g filter="url(#town-fantasy-cast)">
                 <g clipPath={`url(#town-roof-${b.id})`}>
@@ -338,6 +400,19 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
                     );
                   })()}
                 </g>
+                {boxes.map((box, i) => (
+                  <rect
+                    key={`eave-${i}`}
+                    x={box.x}
+                    y={box.y}
+                    width={box.w}
+                    height={box.h}
+                    fill="none"
+                    stroke="#2c1c10"
+                    strokeWidth={0.7}
+                    opacity={0.88}
+                  />
+                ))}
               </g>
             ) : (
               b.footprint.boxes.map((box, i) => {

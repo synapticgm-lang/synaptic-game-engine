@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { FANTASY_MAP_ASSET_IDS, fantasyFloorForRoom, fantasyMapAssetUrl, fantasyRoofForRole } from '../data/fantasyMapAssets';
 import { generateTownLayout, plotsForTown } from './townLayoutGenerator';
 import { fantasyPropsForRoom, layoutRoomProps } from './interiorPropLayout';
-import { organicCoastPath } from './fantasyCartography';
+import { catmullRom, organicCoastPath } from './fantasyCartography';
 
 const root = resolve(__dirname, '../..');
 const assetDir = resolve(root, 'public/assets/maps/fantasy');
@@ -32,12 +32,50 @@ describe('fantasy map art pack', () => {
     expect(fantasyPropsForRoom('Tavern Door')).toEqual([]);
     expect(fantasyPropsForRoom('Cellar Trapdoor')).toContain('prop-barrels');
     expect(fantasyPropsForRoom('Cellar Trapdoor')).not.toContain('prop-table');
+    expect(fantasyPropsForRoom('Kitchen')).toEqual(['prop-hearth', 'prop-table']);
+    expect(fantasyPropsForRoom('Kitchen')).not.toContain('prop-shop');
   });
 
   it('town layouts include buildable Empty Plots', () => {
     const town = generateTownLayout({ settlementId: 'lowgate', name: 'Lowgate', kind: 'town', biome: 'town', worldSeed: 'seed-a' });
     expect(plotsForTown(town).length).toBeGreaterThan(0);
     expect(town.streets[0]!.points.length).toBeGreaterThan(2);
+  });
+
+  it('keeps town buildings and plots off roads, river, and the compass corner', () => {
+    const town = generateTownLayout({
+      settlementId: 'preview-town',
+      name: 'Greyhollow',
+      kind: 'town',
+      biome: 'river',
+      worldSeed: 'preview-seed',
+    });
+    const samples = town.streets.flatMap((street) =>
+      catmullRom(
+        street.points.map(([x, y]) => ({ x, y })),
+        12,
+        false
+      ).map((p) => [p.x, p.y] as [number, number])
+    );
+    const river = catmullRom(
+      (town.river ?? []).map(([x, y]) => ({ x, y })),
+      12,
+      false
+    ).map((p) => [p.x, p.y] as [number, number]);
+    const hits = (x: number, y: number, w: number, h: number, pts: Array<[number, number]>, pad: number) =>
+      pts.some(([sx, sy]) => sx > x - pad && sx < x + w + pad && sy > y - pad && sy < y + h + pad);
+    expect(town.buildings.length).toBeGreaterThan(6);
+    for (const b of town.buildings) {
+      expect(hits(b.x, b.y, b.footprint.width, b.footprint.height, samples, 11)).toBe(false);
+      expect(hits(b.x, b.y, b.footprint.width, b.footprint.height, river, 11)).toBe(false);
+      expect(b.x + b.footprint.width > town.width - 34 && b.y + b.footprint.height > town.height - 34).toBe(false);
+    }
+    for (const plot of plotsForTown(town)) {
+      expect(hits(plot.x, plot.y, plot.w, plot.h, samples, 11)).toBe(false);
+      expect(hits(plot.x, plot.y, plot.w, plot.h, river, 11)).toBe(false);
+    }
+    expect(town.river![0]![0]).toBeGreaterThan(6);
+    expect(town.river![town.river!.length - 1]![0]).toBeLessThan(town.width - 6);
   });
 
   it('places hearths on a wall and draws a smooth organic coast', () => {
@@ -48,6 +86,32 @@ describe('fantasy map art pack', () => {
     ).find((p) => p.id === 'prop-hearth');
     expect(hearth).toBeTruthy();
     expect(hearth!.x <= 12 || hearth!.y <= 12 || hearth!.x + hearth!.w >= 168 || hearth!.y + hearth!.h >= 148).toBe(true);
+    const bottomFire = layoutRoomProps(
+      { x: 0, y: 0, w: 180, h: 160, label: 'Hearth' },
+      [{ side: 'left', t: 0.5 }],
+      { top: false, right: false, bottom: true, left: false }
+    ).find((p) => p.id === 'prop-hearth');
+    expect(bottomFire).toBeTruthy();
+    expect(bottomFire!.w).toBeGreaterThan(bottomFire!.h);
+    expect(bottomFire!.rotate).toBe(180);
+    expect(bottomFire!.y + bottomFire!.h).toBeGreaterThan(140);
+    const kitchenFire = layoutRoomProps(
+      { x: 0, y: 0, w: 180, h: 160, label: 'Kitchen' },
+      [{ side: 'left', t: 0.5 }],
+      { top: false, right: true, bottom: true, left: false }
+    ).find((p) => p.id === 'prop-hearth');
+    expect(kitchenFire).toBeTruthy();
+    expect(kitchenFire!.w).toBeGreaterThan(kitchenFire!.h);
+    expect([0, 180]).toContain(kitchenFire!.rotate);
+    const topFire = layoutRoomProps(
+      { x: 0, y: 0, w: 180, h: 160, label: 'Hearth' },
+      [{ side: 'bottom', t: 0.5 }],
+      { top: true, right: false, bottom: false, left: false }
+    ).find((p) => p.id === 'prop-hearth');
+    expect(topFire).toBeTruthy();
+    expect(topFire!.w).toBeGreaterThan(topFire!.h);
+    expect(topFire!.rotate).toBe(0);
+    expect(topFire!.y).toBeLessThan(20);
     const taproom = layoutRoomProps(
       { x: 0, y: 0, w: 220, h: 200, label: 'Taproom' },
       [{ side: 'left', t: 0.4 }],
@@ -56,6 +120,12 @@ describe('fantasy map art pack', () => {
     const bar = taproom.find((p) => p.id === 'prop-bar');
     const fire = taproom.find((p) => p.id === 'prop-hearth');
     expect(bar && fire).toBeTruthy();
+    const barCx = bar!.x + bar!.w / 2;
+    const barCy = bar!.y + bar!.h / 2;
+    const barCorner = barCx < 110 && barCy < 100 ? 180 : barCx >= 110 && barCy < 100 ? 270 : barCx >= 110 ? 0 : 90;
+    expect(bar!.rotate).toBe(barCorner);
+    expect(fire!.w).toBeGreaterThan(fire!.h);
+    expect([0, 180]).toContain(fire!.rotate);
     expect(fire!.x + fire!.w < bar!.x + 8 || bar!.x + bar!.w < fire!.x + 8 || fire!.y + fire!.h < bar!.y + 8 || bar!.y + bar!.h < fire!.y + 8).toBe(true);
     const coast = organicCoastPath(
       [

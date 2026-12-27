@@ -148,17 +148,97 @@ export function boxesOverlap(a: LabelBox, b: LabelBox, pad = 0): boolean {
   return !(a.x + a.w + pad < b.x || b.x + b.w + pad < a.x || a.y + a.h + pad < b.y || b.y + b.h + pad < a.y);
 }
 
-/** Pick the first candidate label origin that misses occupied boxes. */
+function labelFits(c: { x: number; y: number }, size: { w: number; h: number }, occupied: LabelBox[]): boolean {
+  const box = { x: c.x - size.w / 2, y: c.y - size.h / 2, w: size.w, h: size.h };
+  return !occupied.some((o) => boxesOverlap(box, o, 2.4));
+}
+
+/** Pick a label origin that misses occupied boxes, spiraling out if the first seats collide. */
 export function pickClearLabel(
   candidates: Array<{ x: number; y: number }>,
   size: { w: number; h: number },
-  occupied: LabelBox[]
+  occupied: LabelBox[],
+  accept?: (c: { x: number; y: number }) => boolean
 ): { x: number; y: number } {
+  const allowed = (c: { x: number; y: number }) => !accept || accept(c);
   for (const c of candidates) {
-    const box = { x: c.x - size.w / 2, y: c.y - size.h / 2, w: size.w, h: size.h };
-    if (!occupied.some((o) => boxesOverlap(box, o, 1.2))) return c;
+    if (allowed(c) && labelFits(c, size, occupied)) return c;
   }
-  return candidates[0] ?? { x: 0, y: 0 };
+  const origin = candidates.find(allowed) ?? candidates[0] ?? { x: 0, y: 0 };
+  for (let radius = 14; radius <= 120; radius += 10) {
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const c = { x: origin.x + Math.cos(a) * radius, y: origin.y + Math.sin(a) * radius * 0.82 };
+      if (allowed(c) && labelFits(c, size, occupied)) return c;
+    }
+  }
+  let best = origin;
+  let bestHits = Infinity;
+  for (const c of candidates) {
+    if (!allowed(c)) continue;
+    const box = { x: c.x - size.w / 2, y: c.y - size.h / 2, w: size.w, h: size.h };
+    const hits = occupied.filter((o) => boxesOverlap(box, o, 2.4)).length;
+    if (hits < bestHits) {
+      bestHits = hits;
+      best = c;
+    }
+  }
+  return best;
+}
+
+/** Nudge already chosen labels apart when two plaques still collide. */
+export function separateLabels(
+  labels: Array<{ x: number; y: number; w: number; h: number }>,
+  bounds?: { width: number; height: number }
+): Array<{ x: number; y: number }> {
+  const placed = labels.map((l) => ({ ...l }));
+  for (let pass = 0; pass < 8; pass++) {
+    for (let i = 0; i < placed.length; i++) {
+      for (let j = i + 1; j < placed.length; j++) {
+        const a = placed[i]!;
+        const b = placed[j]!;
+        if (!boxesOverlap(a, b, 3)) continue;
+        const dx = b.x + b.w / 2 - (a.x + a.w / 2);
+        const dy = b.y + b.h / 2 - (a.y + a.h / 2);
+        const pushX = (a.w + b.w) / 2 + 6 - Math.abs(dx);
+        const pushY = (a.h + b.h) / 2 + 6 - Math.abs(dy);
+        if (pushX < pushY) {
+          const dir = dx === 0 ? 1 : Math.sign(dx);
+          b.x += dir * pushX;
+        } else {
+          const dir = dy === 0 ? 1 : Math.sign(dy);
+          b.y += dir * pushY;
+        }
+        if (bounds) {
+          b.x = Math.max(8, Math.min(bounds.width - b.w - 8, b.x));
+          b.y = Math.max(8, Math.min(bounds.height - b.h - 8, b.y));
+        }
+      }
+    }
+  }
+  return placed.map((l) => ({ x: l.x + l.w / 2, y: l.y + l.h / 2 }));
+}
+
+/** Walk from an inland point to the nearest coast, then a short way into the sea. */
+export function coastMouth(
+  from: CartPoint,
+  ring: CartPoint[],
+  overshoot = 28
+): CartPoint {
+  if (!ring.length) return from;
+  let best = ring[0]!;
+  let bestD = Infinity;
+  for (const p of ring) {
+    const d = Math.hypot(p.x - from.x, p.y - from.y);
+    if (d < bestD) {
+      bestD = d;
+      best = p;
+    }
+  }
+  const dx = best.x - from.x;
+  const dy = best.y - from.y;
+  const len = Math.hypot(dx, dy) || 1;
+  return { x: best.x + (dx / len) * overshoot, y: best.y + (dy / len) * overshoot };
 }
 
 export function pointInRing(x: number, y: number, ring: CartPoint[]): boolean {

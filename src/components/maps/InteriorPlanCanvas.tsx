@@ -2,8 +2,8 @@ import React from 'react';
 import type { InteriorRoomSpec } from '@/game/mapEngine';
 import { sharedWall, shipHullOutline } from '@/game/floorPlan';
 import { MAP_SKIN_PALETTE, type MapSkinId } from '@/game/mapSkin';
-import { fantasyFloorForRoom } from '@/data/fantasyMapAssets';
-import { fantasyPropsForRoom, layoutInteriorRoomProps } from '@/game/interiorPropLayout';
+import { fantasyFloorForRoom, fantasyMapAssetUrl } from '@/data/fantasyMapAssets';
+import { fantasyPropsForRoom, layoutInteriorRoomProps, orientedStampBox } from '@/game/interiorPropLayout';
 import { FantasyMapDefs, FantasyStamp, useFantasyMapArt } from './fantasyMapArt';
 
 export { fantasyPropsForRoom };
@@ -90,7 +90,11 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
           </clipPath>
         ))}
       </defs>
-      <rect width={width} height={height} fill={fantasy ? 'url(#interior-fantasy-parchment)' : `url(#ink-paper-${skin})`} />
+      {fantasy ? (
+        <image href={fantasyMapAssetUrl('parchment')} x={0} y={0} width={width} height={height} preserveAspectRatio="none" />
+      ) : (
+        <rect width={width} height={height} fill={`url(#ink-paper-${skin})`} />
+      )}
       {hull.length > 0 && (
         <polygon
           points={hull.map((pt) => `${pt.x},${pt.y}`).join(' ')}
@@ -138,9 +142,20 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
             )}
             {fantasy && seen && (
               <g clipPath={`url(#room-clip-${skin}-${r.id})`} filter="url(#interior-fantasy-cast)">
-                {props.map((prop, i) => (
-                  <FantasyStamp key={`${r.id}-${prop.id}-${i}`} id={prop.id} x={prop.x} y={prop.y} w={prop.w} h={prop.h} rotate={prop.rotate} />
-                ))}
+                {props.map((prop, i) => {
+                  const draw = orientedStampBox(prop.x, prop.y, prop.w, prop.h, prop.rotate);
+                  return (
+                    <FantasyStamp
+                      key={`${r.id}-${prop.id}-${i}`}
+                      id={prop.id}
+                      x={draw.x}
+                      y={draw.y}
+                      w={draw.w}
+                      h={draw.h}
+                      rotate={prop.rotate}
+                    />
+                  );
+                })}
               </g>
             )}
             <rect x={x} y={y} width={w} height={h} fill="none" stroke={fantasy ? '#3b2a18' : p.wall} strokeWidth={skin === 'scifi' ? 1.8 : fantasy ? 5.2 : 3.6} />

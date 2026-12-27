@@ -84,7 +84,7 @@ export function fantasyPropsForRoom(label: string): FantasyMapAssetId[] {
     case 'taproom':
       return ['prop-hearth', 'prop-bar', 'prop-table'];
     case 'kitchen':
-      return ['prop-hearth', 'prop-shop', 'prop-table'];
+      return ['prop-hearth', 'prop-table'];
     case 'shop':
       return ['prop-shop', 'prop-barrels'];
     case 'store':
@@ -176,15 +176,16 @@ function againstWall(
   }
 }
 
+/** Native hearth art is a horizontal fireplace facing down into the room. */
 function hearthRotation(side: WallSide): number {
   switch (side) {
-    case 'left':
-      return 0;
     case 'top':
-      return 90;
+      return 0;
     case 'right':
-      return 180;
+      return 90;
     case 'bottom':
+      return 180;
+    case 'left':
       return 270;
     default: {
       const _never: never = side;
@@ -193,11 +194,27 @@ function hearthRotation(side: WallSide): number {
   }
 }
 
+/** Swap the draw box for 90°/270° stamps so the visual footprint stays flush to the wall. */
+export function orientedStampBox(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  rotate: number
+): { x: number; y: number; w: number; h: number } {
+  const turn = ((rotate % 360) + 360) % 360;
+  if (turn !== 90 && turn !== 270) return { x, y, w, h };
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  return { x: cx - h / 2, y: cy - w / 2, w: h, h: w };
+}
+
+/** Native bar art opens toward the bottom-right; add 180 so the pocket faces the corner walls. */
 function counterRotation(corner: { a: WallSide; b: WallSide }): number {
-  if (corner.a === 'top' && corner.b === 'left') return 0;
-  if (corner.a === 'top' && corner.b === 'right') return 90;
-  if (corner.a === 'bottom' && corner.b === 'right') return 180;
-  return 270;
+  if (corner.a === 'top' && corner.b === 'left') return 180;
+  if (corner.a === 'top' && corner.b === 'right') return 270;
+  if (corner.a === 'bottom' && corner.b === 'right') return 0;
+  return 90;
 }
 
 function inCorner(
@@ -255,7 +272,10 @@ export function layoutRoomProps(
     if (id === 'prop-hearth') {
       const ranked = [...SIDES].sort((a, b) => {
         const score = (side: WallSide) =>
-          (wallIsClear(doors, side, 0.2, 0.8) ? 4 : 0) + (exterior[side] ? 3 : 0) + wallLength(room, side) / Math.max(room.w, room.h);
+          (wallIsClear(doors, side, 0.2, 0.8) ? 4 : 0) +
+          (exterior[side] ? 3 : 0) +
+          (side === 'top' || side === 'bottom' ? 6 : 0) +
+          wallLength(room, side) / Math.max(room.w, room.h);
         return score(b) - score(a);
       });
       let placed = false;
@@ -287,11 +307,26 @@ export function layoutRoomProps(
       let seated = false;
       for (const corner of corners) {
         const base = inCorner(room, corner, pw, ph);
-        const slides = [
-          base,
-          { x: base.x + (corner.b === 'left' ? 18 : -18), y: base.y },
-          { x: base.x, y: base.y + (corner.a === 'top' ? 18 : -18) },
-        ];
+        const left = corner.b === 'left';
+        const top = corner.a === 'top';
+        const gap = id === 'prop-bar' ? 14 : 0;
+        const pocket = {
+          x: base.x + (left ? gap : -gap),
+          y: base.y + (top ? gap : -gap),
+        };
+        const slides =
+          id === 'prop-bar'
+            ? [
+                pocket,
+                { x: pocket.x + (left ? 10 : -10), y: pocket.y },
+                { x: pocket.x, y: pocket.y + (top ? 10 : -10) },
+                base,
+              ]
+            : [
+                base,
+                { x: base.x + (left ? 18 : -18), y: base.y },
+                { x: base.x, y: base.y + (top ? 18 : -18) },
+              ];
         for (const pos of slides) {
           if (hitsLaid(pos.x, pos.y, pw, ph) || overlapsDoor(room, doors, pos.x, pos.y, pw, ph)) continue;
           push(id, pos.x, pos.y, pw, ph, id === 'prop-bar' ? counterRotation(corner) : 0);

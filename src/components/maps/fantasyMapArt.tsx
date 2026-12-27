@@ -21,6 +21,8 @@ export function FantasyStamp({
   rotate = 0,
   stretch = false,
   blend,
+  feather = false,
+  maskId,
 }: {
   id: FantasyMapAssetId;
   x: number;
@@ -31,10 +33,12 @@ export function FantasyStamp({
   rotate?: number;
   stretch?: boolean;
   blend?: 'multiply' | 'normal';
+  feather?: boolean;
+  maskId?: string;
 }) {
   const cx = x + w / 2;
   const cy = y + h / 2;
-  return (
+  const image = (
     <image
       href={fantasyMapAssetUrl(id)}
       x={x}
@@ -46,6 +50,21 @@ export function FantasyStamp({
       transform={rotate ? `rotate(${rotate} ${cx} ${cy})` : undefined}
       style={blend ? { mixBlendMode: blend } : undefined}
     />
+  );
+  if (!feather || !maskId) return image;
+  return (
+    <g mask={`url(#${maskId})`}>
+      <defs>
+        <radialGradient id={`${maskId}-grad`} cx="50%" cy="50%" r="58%">
+          <stop offset="58%" stopColor="#fff" stopOpacity="1" />
+          <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+        </radialGradient>
+        <mask id={maskId}>
+          <ellipse cx={cx} cy={cy} rx={w * 0.52} ry={h * 0.52} fill={`url(#${maskId}-grad)`} />
+        </mask>
+      </defs>
+      {image}
+    </g>
   );
 }
 

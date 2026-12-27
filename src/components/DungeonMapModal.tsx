@@ -30,8 +30,8 @@ import { isInteriorMap, isInteriorPlace, isStreetMap, mapScaleLabel } from '../g
 import type { Location3D } from '../game/types';
 import { exteriorDoor, exteriorWalls, isShipPlan, planRoomOf, shipHullOutline, windowMarks } from '../game/floorPlan';
 import type { MapSkinId } from '../game/mapSkin';
-import { fantasyFloorForRoom } from '../data/fantasyMapAssets';
-import { layoutInteriorRoomProps, layoutRoomProps } from '@/game/interiorPropLayout';
+import { fantasyFloorForRoom, fantasyMapAssetUrl } from '../data/fantasyMapAssets';
+import { layoutInteriorRoomProps, layoutRoomProps, orientedStampBox } from '@/game/interiorPropLayout';
 import { FantasyMapDefs, FantasyStamp, useFantasyMapArt } from './maps/fantasyMapArt';
 
 interface DungeonMapModalProps {
@@ -708,7 +708,9 @@ function InteriorFloorPlan({
           </radialGradient>
         </defs>
         <rect width={width} height={height} fill="#0e1012" opacity="1" />
-        {fantasyPaint && <rect width={width} height={height} fill="url(#dungeon-fantasy-parchment)" />}
+        {fantasyPaint && (
+          <image href={fantasyMapAssetUrl('parchment')} x={0} y={0} width={width} height={height} preserveAspectRatio="none" />
+        )}
         <rect width={width} height={height} fill="url(#sgm-stone-hatch)" opacity={fantasyPaint ? 0 : 0.2} />
         {building && isShipPlan(dungeon.dungeonName) && (
           <polygon
@@ -795,17 +797,20 @@ function InteriorFloorPlan({
                       links: n.connections,
                     })),
                     box
-                  ).map((prop, i) => (
-                    <FantasyStamp
-                      key={`${node.id}-${prop.id}-${i}`}
-                      id={prop.id}
-                      x={prop.x}
-                      y={prop.y}
-                      w={prop.w}
-                      h={prop.h}
-                      rotate={prop.rotate}
-                    />
-                  ))}
+                  ).map((prop, i) => {
+                    const draw = orientedStampBox(prop.x, prop.y, prop.w, prop.h, prop.rotate);
+                    return (
+                      <FantasyStamp
+                        key={`${node.id}-${prop.id}-${i}`}
+                        id={prop.id}
+                        x={draw.x}
+                        y={draw.y}
+                        w={draw.w}
+                        h={draw.h}
+                        rotate={prop.rotate}
+                      />
+                    );
+                  })}
                 </g>
               )}
               {!isVisited && !isSecret && (
