@@ -1664,6 +1664,14 @@ function dropRepeatedSentences(prose: string): string {
   return kept.join(' ').replace(/\s+/g, ' ').trim();
 }
 
+/** A prepended ledger line ends as its own sentence before the writer's scene. */
+function ledgerLine(slot: string): string {
+  const text = (slot ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) return '';
+  if (/[.!?]["'”’]?$/.test(text)) return text;
+  return `${text}.`;
+}
+
 function uniquePageSlots(slots: string[]): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
@@ -1695,7 +1703,7 @@ export function composeSettledPage(state: GameState, prose: string): string {
     const stripped = next.replace(readout, ' ').replace(/\s+/g, ' ').trim();
     const level = record.sheet ? `Level ${record.sheet.level}` : '';
     const hasBlock = next.includes(readout) || (level && next.includes(level) && /HP \d+\/\d+/.test(next));
-    next = hasBlock && next.includes(level) ? next : `${readout} ${stripped}`.replace(/\s+/g, ' ').trim();
+    next = hasBlock && next.includes(level) ? next : `${ledgerLine(readout)} ${stripped}`.replace(/\s+/g, ' ').trim();
     if (level) {
       const hits = next.match(new RegExp(level.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) ?? [];
       if (hits.length > 1) {
@@ -1736,7 +1744,7 @@ export function composeSettledPage(state: GameState, prose: string): string {
     if (/I heard you, and I will answer from what I know of|I am here at |I am here, and I remember|stayed in the talk|stayed in sight|stayed as it was|is still here|named no terms yet|kept the turn moving|kept watch/i.test(slot)) return false;
     return true;
   });
-  if (missing.length) next = `${uniquePageSlots(missing).join(' ')} ${next}`.replace(/\s+/g, ' ').trim();
+  if (missing.length) next = `${uniquePageSlots(missing).map(ledgerLine).filter(Boolean).join(' ')} ${next}`.replace(/\s+/g, ' ').trim();
   next = next.replace(/(?:^|[.!?]\s+)No token\.\s*/gi, ' ').replace(/\s+/g, ' ').trim();
   next = dropRepeatedSentences(next);
   next = next.replace(/\b((?:the road|[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)*) is still ahead\.)(?:\s+\1)+/gi, '$1');

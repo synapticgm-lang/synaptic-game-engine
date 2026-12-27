@@ -13,7 +13,7 @@ import { isCrowdFillerToken, isSystemWindowLabel, realPresentPeople } from './ch
 import { selectRecentLogForContext } from './sceneContextTail';
 import { parsePlayerIntent, parsePlayerSteps, sheetContextFromState, type IntentKind } from './intentParser';
 import { choosePrimaryTurnEvent, primaryEventOwnsNarration, sealSettledTurn, settledTurnOwnsPacket, type PrimaryTurnEvent, type SettledTurnRecord } from './turnPrimaryEvent';
-import { proseClaimsUngroundedWork, resolveClaimedWork } from './claimedWork';
+import { proseClaimsUngroundedWork, resolveClaimedWork, sentenceAffirmsCraftSuccess, sentenceDeniesCraft } from './claimedWork';
 import { firstFightChoiceSet } from './rules/firstFightGate';
 import { formatInfoSheet } from './infoSheet';
 import { buildFactSheet, formatFactSheetForWriter, inventoryGainedThisTurn, type FactSheet } from './factSheet';
@@ -2535,11 +2535,8 @@ export function proseInventsUngroundedCraft(state: GameState, playerAction: stri
   const claim = resolveClaimedWork(state, playerAction);
   if (claim.claimed && !claim.available) return proseClaimsUngroundedWork(state, playerAction, prose);
   if (!ungroundedCraftConstraint(state, playerAction)) return false;
-  const held = inventoryNames(state);
-  const narrated = (prose ?? '').replace(/["“][^"”]*["”]/g, ' ');
-  if (/\b(?:anvil|forge|smithy|horseshoe)\b/i.test(narrated) && !roomHasForgeTool(state) && !/\b(?:anvil|forge|smithy|horseshoe)\b/i.test(held)) {
-    return true;
-  }
+  const sentences = splitProseSentences(prose ?? '');
+  if (sentences.some((sentence) => sentenceAffirmsCraftSuccess(sentence))) return true;
   return prosePraisesUngroundedCraft(state, prose);
 }
 
@@ -2630,12 +2627,13 @@ export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: 
   const held = inventoryNames(state);
   const gained = prior ? inventoryGained(prior, state) : !!state.completedEvent?.itemsAdded;
   const claimText = talkOrAskAction(state) ? unquotedNarration(text) : text;
-  const craftClaim = claimText.split(/(?<=[.!?])\s+/).filter((sentence) => !/\b(?:no|not|never)\b[^.!?]{0,40}\b(?:forged|forge)\b|\b(?:was not|wasn't|were not) forged\b/i.test(sentence)).join(' ');
+  const craftClaim = claimText.split(/(?<=[.!?])\s+/).filter((sentence) => !sentenceDeniesCraft(sentence)).join(' ');
   if (/\b(?:forged|worked it into|hammer it|vouch for that steel|got the touch|clean nail|piece of work|serviceable blade|fine work|horseshoe)\b/i.test(craftClaim) && !gained && !/\b(?:nail|horseshoe|blade|knife)\b/i.test(held)) {
     return true;
   }
   const crafted = !!(state.craftAttempt?.succeeded && state.craftAttempt.source === 'craft') || !!state.completedEvent?.playerCrafted;
-  if (!crafted && /\b(?:laid out|set out|held out|showed)\b/i.test(unquotedNarration(text)) && /\b(?:finished|forge|forged|smith(?:ing)? work|knife|horseshoe|blade)\b/i.test(unquotedNarration(text))) {
+  // "set out" is travel. Displaying unrecorded smith work needs laid out, held out, or showed.
+  if (!crafted && /\b(?:laid out|held out|showed)\b/i.test(unquotedNarration(text)) && /\b(?:finished|forge|forged|smith(?:ing)? work|knife|horseshoe|blade)\b/i.test(unquotedNarration(text))) {
     return true;
   }
   const buyFailed = state.completedEvent?.settledTurn?.kind === 'buy' && state.completedEvent.settledTurn.outcome !== 'success';

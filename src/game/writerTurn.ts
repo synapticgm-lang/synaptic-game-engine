@@ -1136,6 +1136,38 @@ export async function runWriterTurnWithFightRetry(opts: {
       };
     }
   }
+  const secondDraft = (prose ?? '').replace(/\s+/g, ' ').trim();
+  if (
+    draftRetry === 'retried'
+    && storyHasBody(secondDraft)
+    && !metaGameLeak(secondDraft)
+    && !looksLikeProtocolResidue(secondDraft)
+    && !settledFactsContradicted(check, secondDraft)
+    && !unseatedSpeakerName(check.state, secondDraft)
+    && addressedReplyPresent(check, secondDraft)
+  ) {
+    const kept = finalizeWriterPage(check.state, secondDraft, check.playerInput);
+    if (storyHasBody(kept) && !metaGameLeak(kept) && !looksLikeProtocolResidue(kept) && !settledFactsContradicted(check, kept) && !unseatedSpeakerName(check.state, kept) && addressedReplyPresent(check, kept)) {
+      recordPublicationTrace({
+        ...traceBase,
+        stage: 'publish',
+        attempt: 3,
+        publicationSource: 'writer-rewrite',
+        publishedProse: kept,
+        proseBefore: secondDraft,
+        proseAfter: kept,
+      });
+      return {
+        ...accepted,
+        prose: kept,
+        outcome: 'accepted',
+        remaining: writerDraftProblems(kept, check),
+        draftRetry,
+        fightDraft,
+        fightRetry: accepted.fightRetry,
+      };
+    }
+  }
   const owned = engineOwnedWriterPage(check.state, opts.packet);
   const sealedOwned = owned.trim()
     ? finalizeWriterPage(check.state, owned, check.playerInput)
@@ -1734,6 +1766,14 @@ function stripWriterMetaLeaks(prose: string): string {
     .join(' ');
   const kept = splitProseSentences(next).filter((sentence) => !metaGameLeak(sentence));
   return kept.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+/** An addressed turn still needs that person's reply. An untargeted call does not. */
+function addressedReplyPresent(check: DraftCheck, prose: string): boolean {
+  const packet = check.state.completedEvent;
+  const who = (packet?.settledTurn?.speech?.addressee ?? '').trim();
+  if (!who || !packet) return true;
+  return spokenLinesCoverObligations(check.speech, packet, prose);
 }
 
 /** A quoted reply from the addressed person, long enough to be speech rather than a stub. */
