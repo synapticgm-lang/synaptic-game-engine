@@ -6,6 +6,7 @@ import { searchFoundOf, type FactSheet } from './factSheet';
 import { givePcTheirQuote, parsePlayerIntent, stripUnauthorizedNpcSpeech, typedQuoteSpeaker, type PlayerIntent, type PresentSpeaker } from './intentParser';
 import type { CompletedEventPacket, TokenUseRef } from './completedEventPacket';
 import { composeSettledPage, composedPageHasRequiredParts, sealSettledTurn, settledTurnRetiresOutcomeRewrite } from './turnPrimaryEvent';
+import { storyHasBody } from './turnAsk';
 import {
   formatRefEnumForWriter,
   isAlreadyShownStoryReprint,
@@ -1211,23 +1212,24 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
   next = scrubInventedPersonNames(sealed, next);
   next = stripSceneSystemLeaks(sealed, next);
   next = appendMissingSettledReply(sealed, next, playerInput);
-  const incoming = validateWriterDraft(next, check).filter((issue) => issue.mandatory);
-  const settledMiss = settledAnswerBroken(sealed, next);
-  const contradicts = incoming.some((issue) => issue.code === 'truth')
-    || proseBreaksMechanicalTruth(check.priorState, sealed, next)
-    || claimsFailedAcquisition(sealed, next)
-    || defeatedFoeActsLiving(sealed, next)
-    || settledMiss;
-  if ((!next.trim() || contradicts) && sealed.completedEvent) {
+  // A contradicting sentence comes off. The consistent remainder stays, and a missing settled fact is appended.
+  next = dropContradictingSentences(check, next);
+  next = appendMissingSettledReply(sealed, next, playerInput);
+  // Replace only when the writer page contradicts a settled fact, or nothing usable remains.
+  // A missing receipt, a ledger word, or any other issue coded as truth is not a contradiction.
+  let writerContradicts = settledFactsContradicted(check, next);
+  const keepConsistentBody = (candidate: string): boolean =>
+    storyHasBody(incomingProse) && !settledFactsContradicted(check, incomingProse) && !storyHasBody(candidate);
+  if ((!next.trim() || writerContradicts) && sealed.completedEvent) {
     const owned = composeSettledPage(sealed, engineOwnedWriterPage(sealed, sealed.completedEvent) || next);
-    if (owned.trim()) {
+    if (owned.trim() && !keepConsistentBody(owned)) {
       recordPublicationTrace({
         stage: 'finalize-replace',
         mode: sealed.engineMode,
         turn: sealed.turn,
         playerInput,
         replacementStage: 'finalize',
-        replacementReason: incoming.map((issue) => issue.code).join(',') || 'empty',
+        replacementReason: writerContradicts ? 'truth' : 'empty',
         proseBefore: next,
         proseAfter: owned,
         publicationSource: 'engine-owned',
@@ -1250,26 +1252,23 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
   next = polishStoryJoins(sealed, next);
   next = stripSceneSystemLeaks(sealed, next);
   next = appendMissingSettledReply(sealed, next, playerInput);
+  next = dropContradictingSentences(check, next);
+  next = appendMissingSettledReply(sealed, next, playerInput);
   if (next && !/[.!?]"?$/.test(next.trim())) next = `${next.trim()}.`;
   if (unseatedSpeakerName(sealed, next)) {
     next = dropUnseatedSpeakerLines(sealed, next);
   }
-  const issues = validateWriterDraft(next, check).filter((issue) => issue.mandatory);
-  const stillContradicts = issues.some((issue) => issue.code === 'truth')
-    || proseBreaksMechanicalTruth(check.priorState, sealed, next)
-    || claimsFailedAcquisition(sealed, next)
-    || defeatedFoeActsLiving(sealed, next)
-    || settledAnswerBroken(sealed, next);
-  if ((!next.trim() || stillContradicts) && sealed.completedEvent) {
+  writerContradicts = settledFactsContradicted(check, next);
+  if ((!next.trim() || writerContradicts) && sealed.completedEvent) {
     const owned = composeSettledPage(sealed, engineOwnedWriterPage(sealed, sealed.completedEvent) || next);
-    if (owned.trim()) {
+    if (owned.trim() && !keepConsistentBody(owned)) {
       recordPublicationTrace({
         stage: 'finalize-replace',
         mode: sealed.engineMode,
         turn: sealed.turn,
         playerInput,
         replacementStage: 'finalize',
-        replacementReason: issues.map((issue) => issue.code).join(',') || 'empty',
+        replacementReason: writerContradicts ? 'truth' : 'empty',
         proseBefore: next,
         proseAfter: owned,
         publicationSource: 'engine-owned',
@@ -1611,11 +1610,64 @@ function addressedQuotedReply(state: GameState, playerInput: string, sentence: s
     && /\b(?:said|asked|answered|replied)\b/i.test(sentence);
 }
 
-function settledAnswerBroken(state: GameState, prose: string): boolean {
+/** A sentence copied from the settled fact is the record, not a contradiction of it. */
+function sentenceStatesSettledFact(state: GameState, sentence: string): boolean {
+  const record = state.completedEvent?.settledTurn;
+  if (!record) return false;
+  const needle = (sentence ?? '').replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '').toLowerCase();
+  if (needle.length < 8) return false;
+  const blobs = [record.fact, record.reason, ...(record.required ?? []), ...(record.pageSlots ?? [])];
+  return blobs.some((blob) => (blob ?? '').replace(/\s+/g, ' ').toLowerCase().includes(needle));
+}
+
+function proseWithoutSettledFacts(state: GameState, prose: string): string {
+  return splitProseSentences(prose).filter((sentence) => !sentenceStatesSettledFact(state, sentence)).join(' ');
+}
+
+/** True only when the page asserts the opposite of a settled fact, or leaks a hard lock. */
+function settledFactsContradicted(check: DraftCheck, prose: string): boolean {
+  const text = proseWithoutSettledFacts(check.state, prose).replace(/\s+/g, ' ').trim();
+  if (!text) return false;
+  if (proseBreaksMechanicalTruth(check.priorState, check.state, text)) return true;
+  if (claimsFailedAcquisition(check.state, text)) return true;
+  if (defeatedFoeActsLiving(check.state, text)) return true;
+  if (fleeTurnContradicted(check, text)) return true;
+  if (failedSocialAgrees(check, text)) return true;
+  if (successfulSocialRefuses(check, text)) return true;
+  if (proseReversesTravel(check.state, text)) return true;
+  if (uiLabelInDialogue(text)) return true;
+  if (proseCreditsUngroundedFeat(check.state, text)) return true;
+  if (proseInventsUngroundedCraft(check.state, check.playerInput, text) || proseClaimsUngroundedWork(check.state, check.playerInput, text)) return true;
+  if (settledAnswerContradicted(check.state, text)) return true;
+  return false;
+}
+
+/** A quoted reply that misses a non-open settled answer contradicts that answer. A missing reply does not. */
+function settledAnswerContradicted(state: GameState, prose: string): boolean {
   const packet = state.completedEvent;
   const answers = packet?.settledTurn?.speech?.answers ?? [];
   if (!packet || !answers.length || answers.every((row) => row.kind === 'open')) return false;
-  return !spokenLinesCoverObligations(undefined, packet, prose);
+  const who = (packet.settledTurn?.speech?.addressee ?? '').trim();
+  if (!who) {
+    if (spokenLinesCoverObligations(undefined, packet, prose)) return false;
+    return /["“][^"”]{2,}["”]/.test(prose ?? '');
+  }
+  const escaped = who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const replies = splitProseSentences(prose).filter((sentence) =>
+    new RegExp(`\\b${escaped}\\b`, 'i').test(sentence) && /["“][^"”]{2,}["”]/.test(sentence),
+  );
+  if (!replies.length) return false;
+  return replies.some((sentence) => !spokenLinesCoverObligations(undefined, packet, sentence));
+}
+
+/** Drop only the sentences that contradict a settled fact. Consistent sentences stay. */
+function dropContradictingSentences(check: DraftCheck, prose: string): string {
+  if (!settledFactsContradicted(check, prose)) return prose;
+  return splitProseSentences(prose)
+    .filter((sentence) => sentenceStatesSettledFact(check.state, sentence) || !settledFactsContradicted(check, sentence))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function appendMissingSettledReply(state: GameState, prose: string, playerInput: string): string {
