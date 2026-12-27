@@ -57,7 +57,8 @@ export function proseClaimsUngroundedWork(state: GameState, action: string, pros
   if (!text) return false;
   const claim = resolveClaimedWork(state, action);
   const praises = /\b(?:clean work|fine work|clean shape|steady hands?|swing (?:of )?the hammer|swing a hammer|hot metal|temper(?:'s| is| a blade)?|hinge is seated|joins hold|praise[sd]?)\b/i.test(text);
-  const handles = /\b(?:handl(?:ed|es)|held out|held the forged|laid (?:the |out )?work|finished (?:forge )?work|work you showed|what (?:I|they|you) (?:made|forged)|forged)\b/i.test(text);
+  const claimed = text.split(/(?<=[.!?])\s+/).filter((sentence) => !/\b(?:no|not|never|cannot|can't|without)\b[^.!?]{0,48}\b(?:forge|forged|nail|horseshoe|anvil)\b|\b(?:was not|wasn't) forged\b/i.test(sentence)).join(' ');
+  const handles = /\b(?:handl(?:ed|es)|held out|held the forged|laid (?:the |out )?work|finished (?:forge )?work|work you showed|what (?:I|they|you) (?:made|forged)|forged)\b/i.test(claimed);
   if (praises || handles) return true;
   if (!claim.claimed || claim.available) return false;
   return /\b(?:inspect(?:ed|s)?|assess(?:ed|es)?)\b/i.test(text);

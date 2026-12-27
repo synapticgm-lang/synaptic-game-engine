@@ -289,6 +289,12 @@ function answerRealized(hay: string, answer: { kind: string; fact: string; subje
   }
   if (answer.kind === 'refuses' || answer.kind === 'declines') return /\b(?:refus|declin|will not|won't)\w*\b/i.test(text);
   if (answer.kind === 'no_living_respondent') return /\b(?:no living|nobody|not here|no one)\b/i.test(text);
+  if (answer.kind === 'conditional' || answer.kind === 'accepts') {
+    // A coherent in-character reply covers a settled offer. Echoing the ledger line is not required.
+    // A refusal still fails a settled acceptance.
+    if (/\b(?:will not|won't|cannot|can't|refuse|declin|not now|not here|not today)\w*\b/i.test(text) || /^(?:no|nope)\b/i.test(text)) return false;
+    if (text.length >= 12 && !/^i am listening\.?$/i.test(text)) return true;
+  }
   if (answer.kind === 'conditional' || answer.kind === 'accepts' || answer.kind === 'known_fact' || !answer.fact) {
     const spokenFact = (answer.fact ?? '').match(/"([^"]+)"/)?.[1] ?? (answer.fact ?? '').match(/'([^']+)'/)?.[1] ?? answer.fact ?? '';
     const factWords = spokenFact.toLowerCase().match(/[a-z]{4,}/g) ?? [];

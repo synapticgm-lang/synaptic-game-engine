@@ -1059,7 +1059,7 @@ export async function runWriterTurnWithFightRetry(opts: {
   const fightAlreadyRetried = accepted.fightRetry === 'retried' || accepted.fightRetry === 'added';
   const addressee = (opts.packet.settledTurn?.speech?.addressee ?? '').trim();
   const aliases = addresseeAliases(check.state, addressee);
-  let prose = dropSilenceBesideSpeech((accepted.prose ?? '').replace(/\s+/g, ' ').trim(), addressee, aliases);
+  let prose = stripWriterMetaLeaks(dropSilenceBesideSpeech((accepted.prose ?? '').replace(/\s+/g, ' ').trim(), addressee, aliases));
   let issues = validateWriterDraft(prose, { ...check, speech: accepted.speech });
   let mandatory = issues.filter((issue) => issue.mandatory);
   let draftRetry: WriterTurnRetryResult['draftRetry'];
@@ -1069,9 +1069,13 @@ export async function runWriterTurnWithFightRetry(opts: {
   const publishWriter = (turn: WriterTurnRetryResult, draft: string, attempt: number, source: PublicationSource): WriterTurnRetryResult | null => {
     const sealed = finalizeWriterPage(check.state, draft, check.playerInput);
     const finalIssues = validateWriterDraft(sealed, { ...check, speech: turn.speech }).filter((issue) => issue.mandatory);
-    const truthBreak = finalIssues.some((issue) => issue.code === 'truth');
-    if (!finalIssues.length || (!truthBreak && draft.trim() && !validateWriterDraft(draft, { ...check, speech: turn.speech }).some((issue) => issue.mandatory))) {
-      const published = !finalIssues.length ? sealed : draft;
+    const draftPassed = !!draft.trim() && !validateWriterDraft(draft, { ...check, speech: turn.speech }).some((issue) => issue.mandatory);
+    // A draft that already passed stays published. An appended receipt that trips a later check is not a reason to drop the scene.
+    if (!finalIssues.length || draftPassed) {
+      const draftNorm = draft.replace(/\s+/g, ' ').trim();
+      const keptScene = !draftNorm || sealed.includes(draftNorm.slice(0, 32))
+        || draftNorm.split(/(?<=[.!?])\s+/).some((sentence) => sentence.length >= 24 && sealed.includes(sentence.slice(0, 32)));
+      const published = (!finalIssues.length || keptScene) && sealed.trim() ? sealed : draft;
       recordPublicationTrace({
         ...traceBase,
         stage: 'publish',
@@ -1098,7 +1102,7 @@ export async function runWriterTurnWithFightRetry(opts: {
     recordPublicationTrace({ ...traceBase, stage: 'writer-rewrite', attempt: 2, rewriteRequest: problem, rewriteDraft: raw });
     fightDraft = raw.trim() ? raw.trim().slice(0, 1200) : fightDraft;
     accepted = await settleDraft(runWriterTurn({ ...opts, check, firstRaw: raw }), 2);
-    prose = dropSilenceBesideSpeech((accepted.prose ?? '').replace(/\s+/g, ' ').trim(), addressee, aliases);
+    prose = stripWriterMetaLeaks(dropSilenceBesideSpeech((accepted.prose ?? '').replace(/\s+/g, ' ').trim(), addressee, aliases));
     issues = validateWriterDraft(prose, { ...check, speech: accepted.speech });
     mandatory = issues.filter((issue) => issue.mandatory);
     draftRetry = 'retried';
@@ -1108,6 +1112,30 @@ export async function runWriterTurnWithFightRetry(opts: {
     }
   }
 
+  const coherentReply = coherentAddressedReply(check, prose);
+  if (coherentReply && !settledFactsContradicted(check, prose) && storyHasBody(prose)) {
+    const kept = finalizeWriterPage(check.state, prose, check.playerInput);
+    if (storyHasBody(kept) && coherentAddressedReply(check, kept)) {
+      recordPublicationTrace({
+        ...traceBase,
+        stage: 'publish',
+        attempt: 3,
+        publicationSource: 'writer-first-draft',
+        publishedProse: kept,
+        proseBefore: prose,
+        proseAfter: kept,
+      });
+      return {
+        ...accepted,
+        prose: kept,
+        outcome: 'accepted',
+        remaining: writerDraftProblems(kept, check),
+        draftRetry: draftRetry ?? 'painted',
+        fightDraft,
+        fightRetry: accepted.fightRetry,
+      };
+    }
+  }
   const owned = engineOwnedWriterPage(check.state, opts.packet);
   const sealedOwned = owned.trim()
     ? finalizeWriterPage(check.state, owned, check.playerInput)
@@ -1204,13 +1232,14 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
   const source = looksLikeProtocolResidue(prose) || !prose.trim()
     ? engineOwnedWriterPage(sealed, sealed.completedEvent!)
     : prose;
-  let next = tidyWriterPage(sealed, source);
+  let next = stripWriterMetaLeaks(tidyWriterPage(sealed, source));
   next = splitProseSentences(next).filter((sentence) => !hasInvalidLedgerRef(sentence) && !unauthorizedForeignScript(sentence) && !hardTruthSentence(check, sentence) && !npcRepeatsPlayerQuestion(check, sentence)).join(' ');
   next = splitProseSentences(next).filter((sentence) => !cannedEngineLine(sentence) && !quotedStageDirection(sentence) && !playerQuestionOutsideQuotes(playerInput, sentence) && !bareReadSpeech(playerInput, sentence)).join(' ');
   const addressee = (sealed.completedEvent?.settledTurn?.speech?.addressee ?? '').trim();
   next = dropSilenceBesideSpeech(next, addressee, addresseeAliases(sealed, addressee));
   next = scrubInventedPersonNames(sealed, next);
   next = stripSceneSystemLeaks(sealed, next);
+  next = stripWriterMetaLeaks(next);
   next = appendMissingSettledReply(sealed, next, playerInput);
   // A contradicting sentence comes off. The consistent remainder stays, and a missing settled fact is appended.
   next = dropContradictingSentences(check, next);
@@ -1251,6 +1280,7 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
   next = stripGeneratorTags(next);
   next = polishStoryJoins(sealed, next);
   next = stripSceneSystemLeaks(sealed, next);
+  next = stripWriterMetaLeaks(next);
   next = appendMissingSettledReply(sealed, next, playerInput);
   next = dropContradictingSentences(check, next);
   next = appendMissingSettledReply(sealed, next, playerInput);
@@ -1361,6 +1391,11 @@ function npcRepeatsPlayerQuestion(check: DraftCheck, sentence: string): boolean 
   const name = shortAddressee(check, input);
   const question = asked.replace(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*`, 'i'), '').replace(/[?.!]+$/g, '').trim();
   if (question.length < 8) return false;
+  const quotes = [...(sentence ?? '').matchAll(/["“]([^"”]+)["”]/g)].map((match) => match[1] ?? '');
+  // A spoken answer may restate the asked topic. Only a repeated question counts.
+  if (quotes.length) {
+    return quotes.some((quote) => /\?/.test(quote) && quote.toLowerCase().includes(question.toLowerCase()));
+  }
   return (sentence ?? '').toLowerCase().includes(question.toLowerCase());
 }
 
@@ -1679,8 +1714,40 @@ function appendMissingSettledReply(state: GameState, prose: string, playerInput:
   if (!owned) return prose;
   const reply = splitProseSentences(owned).find((sentence) => /["“][^"”]{2,}["”]/.test(sentence)) ?? owned;
   if (prose.includes(reply)) return prose;
+  // The listening stub is only for a page with no in-character reply.
+  if (/said,\s*["']I am listening\.["']/i.test(reply) && /["“][^"”]{12,}["”]/.test(prose ?? '')) return prose;
   void playerInput;
   return `${prose} ${reply}`.replace(/\s+/g, ' ').trim();
+}
+
+function stripWriterMetaLeaks(prose: string): string {
+  let next = (prose ?? '').replace(/\s+/g, ' ').trim();
+  if (!next) return '';
+  next = next
+    .replace(/["“']?Keep only what the scene already established[\s\S]*?(?=\s+[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?\s+said)/gi, ' ')
+    .replace(/\bI(?:'ll| will) speak for\b[^.!?]*/gi, ' ')
+    .replace(/\bI already told\s+[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){0,2}\s*\?\s*(?:No\.?)?/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  next = splitProseSentences(next)
+    .filter((sentence) => /["“]/.test(sentence) || !/\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){0,2}\s+said\.$/.test(sentence))
+    .join(' ');
+  const kept = splitProseSentences(next).filter((sentence) => !metaGameLeak(sentence));
+  return kept.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+/** A quoted reply from the addressed person, long enough to be speech rather than a stub. */
+function coherentAddressedReply(check: DraftCheck, prose: string): boolean {
+  const who = (check.state.completedEvent?.settledTurn?.speech?.addressee ?? '').trim();
+  if (!who || metaGameLeak(prose)) return false;
+  const escaped = who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const first = who.split(/\s+/)[0] ?? who;
+  const named = new RegExp(`\\b(?:${escaped}|${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})\\b`, 'i');
+  return splitProseSentences(prose).some((sentence) => {
+    if (!named.test(sentence) || !/\b(?:said|asked|answered|replied)\b/i.test(sentence)) return false;
+    const quote = sentence.match(/["“]([^"”]{12,})["”]/)?.[1] ?? '';
+    return !!quote && !/^i am listening\.?$/i.test(quote.trim());
+  });
 }
 
 function stripSceneSystemLeaks(state: GameState, prose: string): string {
@@ -2112,7 +2179,9 @@ function quoteEchoesPlayerLine(quote: string, playerInput: string): boolean {
   const core = playerSpokenCore(playerInput);
   if (q.length < 12 || core.length < 12) return false;
   const asked = askedRemainder(playerInput);
-  const isQuestion = /\?/.test(playerInput ?? '') || /^(?:where|what|who|why|how|whether|if)\b/i.test(asked);
+  const isQuestion = /\?/.test(playerInput ?? '')
+    || /^(?:ask|where|what|who|why|how|whether|if)\b/i.test((playerInput ?? '').trim())
+    || /^(?:where|what|who|why|how|whether|if)\b/i.test(asked);
   // A real answer may restate the asked fact. Only a repeated question counts as an echo.
   if (isQuestion) {
     if (q === core) return true;

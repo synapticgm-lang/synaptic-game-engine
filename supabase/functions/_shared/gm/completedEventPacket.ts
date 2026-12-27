@@ -2630,7 +2630,8 @@ export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: 
   const held = inventoryNames(state);
   const gained = prior ? inventoryGained(prior, state) : !!state.completedEvent?.itemsAdded;
   const claimText = talkOrAskAction(state) ? unquotedNarration(text) : text;
-  if (/\b(?:forged|worked it into|hammer it|vouch for that steel|got the touch|clean nail|piece of work|serviceable blade|fine work|horseshoe)\b/i.test(claimText) && !gained && !/\b(?:nail|horseshoe|blade|knife)\b/i.test(held)) {
+  const craftClaim = claimText.split(/(?<=[.!?])\s+/).filter((sentence) => !/\b(?:no|not|never)\b[^.!?]{0,40}\b(?:forged|forge)\b|\b(?:was not|wasn't|were not) forged\b/i.test(sentence)).join(' ');
+  if (/\b(?:forged|worked it into|hammer it|vouch for that steel|got the touch|clean nail|piece of work|serviceable blade|fine work|horseshoe)\b/i.test(craftClaim) && !gained && !/\b(?:nail|horseshoe|blade|knife)\b/i.test(held)) {
     return true;
   }
   const crafted = !!(state.craftAttempt?.succeeded && state.craftAttempt.source === 'craft') || !!state.completedEvent?.playerCrafted;
@@ -2648,7 +2649,7 @@ export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: 
       return true;
     }
   }
-  if (!talkOrAskAction(state) && /\b(?:nail|horseshoe)\b/i.test(unquotedNarration(text)) && /\b(?:forged|made|worked|received|gained|took)\b/i.test(unquotedNarration(text)) && !gained && !/\b(?:nail|horseshoe|blade|knife)\b/i.test(held)) {
+  if (!talkOrAskAction(state) && /\b(?:nail|horseshoe)\b/i.test(craftClaim) && /\b(?:forged|made|worked|received|gained|took)\b/i.test(craftClaim) && !gained && !/\b(?:nail|horseshoe|blade|knife)\b/i.test(held)) {
     return true;
   }
   const draughtBefore = prior ? inventoryQty(prior, 'Minor Healing Draught') : inventoryQty(state, 'Minor Healing Draught');

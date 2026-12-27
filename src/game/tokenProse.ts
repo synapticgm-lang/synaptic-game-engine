@@ -1164,9 +1164,17 @@ export function cleanDanglingConnectorFragment(prose: string): string {
 export const META_GAME_LEAK =
   /\bthe\s+(?:game\s+(?:window|screen|ui|interface|menu|log|showed|displayed|prompt)|player)\b|\b(?:a|the|new)\s+player\b/i;
 
+/** Writer planning, rewrite instructions, and self-talk must not reach the published page. */
+export const WRITER_META_LEAK =
+  /\bkeep only what the scene already established\b|\bi(?:'ll| will) speak for\b|\bnothing more\s*[—-]\s*i(?:'ll| will) say\b/i;
+
+const WRITER_SELF_TALK =
+  /\b[Ii] already told\s+[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){0,2}\s*\?/;
+
 /** Meta leak, except a literal musical or sport "player". */
 export function metaGameLeak(text: string): boolean {
   const body = text ?? '';
+  if (WRITER_META_LEAK.test(body) || WRITER_SELF_TALK.test(body)) return true;
   if (!META_GAME_LEAK.test(body)) return false;
   if (
     /\b(?:a|the|new)\s+player\b/i.test(body)
