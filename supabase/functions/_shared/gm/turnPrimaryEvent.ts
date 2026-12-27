@@ -1444,7 +1444,14 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
   }
 
   const commercialPersuade = speechStep?.action === 'persuade' && /\b(?:haggle|barter|bargain|price|passage|fare)\b/i.test(action);
-  if ((offer || speechStep) && !commercialPersuade) {
+  const bargainNamed = commercialPersuade ? namedAddressee(state, action, speechStep) : null;
+  const bargainPresent = !!(
+    bargainNamed
+    && bargainNamed.trim().toLowerCase() !== actor.toLowerCase()
+    && nameHere(state, bargainNamed)
+    && isLivingPresentName(state, bargainNamed)
+  );
+  if ((offer || speechStep) && (!commercialPersuade || bargainPresent)) {
     const namedRaw = namedAddressee(state, action, speechStep);
     const named = namedRaw && namedRaw.trim().toLowerCase() !== actor.toLowerCase() ? namedRaw : null;
     const untargetedCall = !named && !offer && speechStep?.action === 'talk';
@@ -1460,7 +1467,9 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     const tradeDone = offer && tradeCompletedThisTurn(state, action, extras);
     const answers = untargetedCall && !bound
       ? []
-      : settleConversationAnswers(state, action, bound, question, offer, missing || !bound, extras);
+      : commercialPersuade && bound
+        ? [openResponse(state, bound, askedSubject(action))]
+        : settleConversationAnswers(state, action, bound, question, offer, missing || !bound, extras);
     const gained = extras?.priorState ? inventoryNamesGained(extras.priorState, state) : [];
     const answerSlots = answers.filter((row) => row.kind !== 'open').map((row) => row.fact);
     const questOutcome = (extras?.questCues ?? []).map((row) => row.replace(/\s+/g, ' ').trim()).filter(Boolean);

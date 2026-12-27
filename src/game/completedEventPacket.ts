@@ -13,7 +13,7 @@ import { isCrowdFillerToken, isSystemWindowLabel, realPresentPeople } from './ch
 import { selectRecentLogForContext } from './sceneContextTail';
 import { parsePlayerIntent, parsePlayerSteps, sheetContextFromState, type IntentKind } from './intentParser';
 import { choosePrimaryTurnEvent, primaryEventOwnsNarration, sealSettledTurn, settledTurnOwnsPacket, type PrimaryTurnEvent, type SettledTurnRecord } from './turnPrimaryEvent';
-import { proseClaimsUngroundedWork, resolveClaimedWork, sentenceAffirmsCraftSuccess, sentenceDeniesCraft } from './claimedWork';
+import { proseClaimsUngroundedWork, resolveClaimedWork } from './claimedWork';
 import { firstFightChoiceSet } from './rules/firstFightGate';
 import { formatInfoSheet } from './infoSheet';
 import { buildFactSheet, formatFactSheetForWriter, inventoryGainedThisTurn, type FactSheet } from './factSheet';
@@ -2532,12 +2532,7 @@ export function ungroundedCraftConstraint(state: GameState, playerAction: string
 
 /** Prose that shows a forged item or forge tool the typed act claimed but the record does not hold. */
 export function proseInventsUngroundedCraft(state: GameState, playerAction: string, prose: string): boolean {
-  const claim = resolveClaimedWork(state, playerAction);
-  if (claim.claimed && !claim.available) return proseClaimsUngroundedWork(state, playerAction, prose);
-  if (!ungroundedCraftConstraint(state, playerAction)) return false;
-  const sentences = splitProseSentences(prose ?? '');
-  if (sentences.some((sentence) => sentenceAffirmsCraftSuccess(sentence))) return true;
-  return prosePraisesUngroundedCraft(state, prose);
+  return proseClaimsUngroundedWork(state, playerAction, prose);
 }
 
 /** Praise or inspection of claimed work follows the craft record, not a phrase catalogue. */
@@ -2617,25 +2612,10 @@ function unquotedNarration(prose: string): string {
   return (prose ?? '').replace(/["“][^"”]*["”]/g, ' ');
 }
 
-function talkOrAskAction(state: GameState): boolean {
-  const action = (state.completedEvent?.playerAction ?? state.completedEvent?.settledTurn?.attempted ?? '').trim();
-  return /^(?:talk to|speak to|ask)\b/i.test(action) || /\b(?:talk to|speak to|ask|vouch|parley)\b/i.test(action);
-}
-
 export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: GameState, prose: string): boolean {
   const text = prose ?? '';
-  const held = inventoryNames(state);
   const gained = prior ? inventoryGained(prior, state) : !!state.completedEvent?.itemsAdded;
-  const claimText = talkOrAskAction(state) ? unquotedNarration(text) : text;
-  const craftClaim = claimText.split(/(?<=[.!?])\s+/).filter((sentence) => !sentenceDeniesCraft(sentence)).join(' ');
-  if (/\b(?:forged|worked it into|hammer it|vouch for that steel|got the touch|clean nail|piece of work|serviceable blade|fine work|horseshoe)\b/i.test(craftClaim) && !gained && !/\b(?:nail|horseshoe|blade|knife)\b/i.test(held)) {
-    return true;
-  }
-  const crafted = !!(state.craftAttempt?.succeeded && state.craftAttempt.source === 'craft') || !!state.completedEvent?.playerCrafted;
-  // "set out" is travel. Displaying unrecorded smith work needs laid out, held out, or showed.
-  if (!crafted && /\b(?:laid out|held out|showed)\b/i.test(unquotedNarration(text)) && /\b(?:finished|forge|forged|smith(?:ing)? work|knife|horseshoe|blade)\b/i.test(unquotedNarration(text))) {
-    return true;
-  }
+  if (!gained && proseClaimsUngroundedWork(state, state.completedEvent?.playerAction ?? '', text)) return true;
   const buyFailed = state.completedEvent?.settledTurn?.kind === 'buy' && state.completedEvent.settledTurn.outcome !== 'success';
   if (buyFailed && /\b(?:set|laid|placed|handed|bought|paid)\b/i.test(unquotedNarration(text)) && /\b(?:iron|coal|crate|goods)\b/i.test(unquotedNarration(text))) {
     return true;
@@ -2646,9 +2626,6 @@ export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: 
     if (price && /\b(?:coin|price|cost)\b/i.test(quoted) && !new RegExp(`\\b${price}\\b`).test(quoted) && /\b\d+\b/.test(quoted)) {
       return true;
     }
-  }
-  if (!talkOrAskAction(state) && /\b(?:nail|horseshoe)\b/i.test(craftClaim) && /\b(?:forged|made|worked|received|gained|took)\b/i.test(craftClaim) && !gained && !/\b(?:nail|horseshoe|blade|knife)\b/i.test(held)) {
-    return true;
   }
   const draughtBefore = prior ? inventoryQty(prior, 'Minor Healing Draught') : inventoryQty(state, 'Minor Healing Draught');
   const draughtNow = inventoryQty(state, 'Minor Healing Draught');
@@ -2673,9 +2650,6 @@ export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: 
     return true;
   }
   if (prior && (state.character?.hp ?? 0) <= (prior.character?.hp ?? 0) && /\bHP total ticked up\b/i.test(text)) {
-    return true;
-  }
-  if (!gained && /\bdecent job\b/i.test(text) && !/\b(?:nail|horseshoe|blade|knife)\b/i.test(held)) {
     return true;
   }
   const waiting = unspentPointsWaiting(state);

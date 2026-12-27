@@ -232,6 +232,11 @@ function quotesSpokenBy(prose: string, who: string): string[] {
   return out;
 }
 
+/** The engine's placeholder reply. It fills a page; it never answers the player. */
+export function isListeningStub(text: string): boolean {
+  return /(?:^|["“'])\s*I am listening\.?\s*(?:["”']|$)/i.test((text ?? '').trim());
+}
+
 function knowledgeLimited(text: string): boolean {
   return /\b(?:does not know|do not know|cannot say|can't say|don't know|not sure|have not|haven't|no established)\b/i.test(text);
 }
@@ -276,7 +281,7 @@ function disclosesLimitedFact(text: string, answer: { boundary?: string; context
 
 function answerRealized(hay: string, answer: { kind: string; fact: string; subject: string; boundary?: string; context?: string; respondent?: string }): boolean {
   const text = hay.replace(/\s+/g, ' ').trim();
-  if (!text) return false;
+  if (!text || isListeningStub(text)) return false;
   if (contradictsSettledFact(text, answer)) return false;
   if (answer.kind === 'open') {
     if (disclosesLimitedFact(text, answer)) return false;

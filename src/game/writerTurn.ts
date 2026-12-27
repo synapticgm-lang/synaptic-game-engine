@@ -14,8 +14,6 @@ import {
   resolveActionIdFromState,
   TABLETOP_BEAT_WORDS,
   proseInventsEmptyCrowd,
-  proseInventsUngroundedCraft,
-  prosePraisesUngroundedCraft,
   proseBreaksMechanicalTruth,
   proseErasesHostiles,
   proseReversesTravel,
@@ -32,7 +30,7 @@ import {
 } from './completedEventPacket';
 import { acceptTokenOrLedgerStory, adjacentSentenceEcho, alreadySaidLines, aliasTagLeak, cleanDanglingConnectorFragment, cleanPlaceEchoes, collapseDoubledSurname, commonNounUsedAsPerson, danglingConnectorFragment, dedupeAdjacentSentenceEcho, dropLowercaseFragments, exactBracketEcho, extractJsonObjects, hasInvalidLedgerRef, isCompleteStoryPage, looksLikeProtocolResidue, looksLikeTokenJson, lowercaseAfterStop, metaGameLeak, missingSpaceAfterStop, npcReplacedPlayerActor, placeEchoLeak, placeNamesOf, placeUsedAsPerson, plainLineFactProblem, realizeEnglishItemNouns, refEnumOf, repairMissingSpaceAfterStop, repeatsSaid, storySentences, stripAliasTags, stripStrayAtWords, unauthorizedForeignScript, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
 import { decodeCompleteWireBeat, readWireBeat } from './tokenBeatSchema';
-import { engineOwnedWriterPage, spokenLinesCoverObligations } from './talkEnvelope';
+import { engineOwnedWriterPage, isListeningStub, spokenLinesCoverObligations } from './talkEnvelope';
 import { recordPublicationTrace, type PublicationSource } from './publicationTrace';
 import { proseClaimsUngroundedWork } from './claimedWork';
 import { debugLogger } from './debugLogger';
@@ -329,7 +327,7 @@ export function validateWriterDraft(prose: string, check: DraftCheck): WriterDra
       severity: 'mandatory',
     });
   }
-  if (prosePraisesUngroundedCraft(check.state, prose) || proseClaimsUngroundedWork(check.state, check.playerInput, prose) || proseInventsUngroundedCraft(check.state, check.playerInput, prose)) {
+  if (proseClaimsUngroundedWork(check.state, check.playerInput, prose)) {
     mapped.push({
       code: 'work',
       slot: 'work',
@@ -383,7 +381,7 @@ export function validateWriterDraft(prose: string, check: DraftCheck): WriterDra
 /** A talk reply cannot credit the player with a feat the record does not hold. */
 function proseCreditsUngroundedFeat(state: GameState, prose: string): boolean {
   const text = (prose ?? '').replace(/\s+/g, ' ').trim();
-  if (!/\byou(?:'ve| have) (?:already )?(?:shown|proved)\b|\byou know how to\b/i.test(text)) return false;
+  if (!/\byou(?:['’]ve| have) (?:already )?(?:shown|proved|proven) (?:that |how |what )?you(?:r|rself|['’]\w+)?\b/i.test(text)) return false;
   if (state.sceneFacts?.lastKill?.turn === state.turn) return false;
   if (state.lastCheckResult?.outcome === 'success') return false;
   if (state.craftAttempt?.succeeded) return false;
@@ -476,9 +474,7 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   if (playerAsksRepeat(check.playerInput)) return [];
   const out: string[] = [];
   if (
-    prosePraisesUngroundedCraft(check.state, text)
-    || proseClaimsUngroundedWork(check.state, check.playerInput, text)
-    || proseInventsUngroundedCraft(check.state, check.playerInput, text)
+    proseClaimsUngroundedWork(check.state, check.playerInput, text)
   ) {
     out.push('Do not invent a forged knife, anvil, or unmade work.');
   }
@@ -624,11 +620,8 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   if (npcAddressesSelf(check.state, text, check.playerInput)) {
     out.push('Voice lock: an NPC cannot address or vouch for themselves.');
   }
-  if (failedSocialAgrees(check, text)) {
-    out.push('Social lock: a failed persuasion cannot become agreement or a vouch.');
-  }
-  if (successfulSocialRefuses(check, text)) {
-    out.push('Social lock: a successful persuasion cannot become a flat refusal.');
+  if (socialRollReversed(check, text)) {
+    out.push('Social lock: the page cannot reverse the settled persuasion roll.');
   }
   if (aliasTagLeak(text) || exactBracketEcho(text)) {
     out.push('Alias lock: a bracketed prompt tag cannot appear in the story.');
@@ -657,7 +650,7 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
   if (uiLabelInDialogue(text)) {
     out.push('Label lock: a choice label cannot stand inside NPC dialogue.');
   }
-  if (proseInventsUngroundedCraft(check.state, check.playerInput, text) || proseClaimsUngroundedWork(check.state, check.playerInput, text)) {
+  if (proseClaimsUngroundedWork(check.state, check.playerInput, text)) {
     out.push('Claimed work is not on the craft record.');
   }
   if (proseInventsEmptyCrowd(check.state, check.playerInput, text)) {
@@ -1060,6 +1053,7 @@ export async function runWriterTurnWithFightRetry(opts: {
   const addressee = (opts.packet.settledTurn?.speech?.addressee ?? '').trim();
   const aliases = addresseeAliases(check.state, addressee);
   let prose = stripWriterMetaLeaks(dropSilenceBesideSpeech((accepted.prose ?? '').replace(/\s+/g, ' ').trim(), addressee, aliases));
+  const firstDraft = prose;
   let issues = validateWriterDraft(prose, { ...check, speech: accepted.speech });
   let mandatory = issues.filter((issue) => issue.mandatory);
   let draftRetry: WriterTurnRetryResult['draftRetry'];
@@ -1112,61 +1106,22 @@ export async function runWriterTurnWithFightRetry(opts: {
     }
   }
 
-  const coherentReply = coherentAddressedReply(check, prose);
-  if (coherentReply && !settledFactsContradicted(check, prose) && storyHasBody(prose)) {
-    const kept = finalizeWriterPage(check.state, prose, check.playerInput);
-    if (storyHasBody(kept) && coherentAddressedReply(check, kept)) {
-      recordPublicationTrace({
-        ...traceBase,
-        stage: 'publish',
-        attempt: 3,
-        publicationSource: 'writer-first-draft',
-        publishedProse: kept,
-        proseBefore: prose,
-        proseAfter: kept,
-      });
-      return {
-        ...accepted,
-        prose: kept,
-        outcome: 'accepted',
-        remaining: writerDraftProblems(kept, check),
-        draftRetry: draftRetry ?? 'painted',
-        fightDraft,
-        fightRetry: accepted.fightRetry,
-      };
-    }
-  }
-  const secondDraft = (prose ?? '').replace(/\s+/g, ' ').trim();
-  if (
-    draftRetry === 'retried'
-    && storyHasBody(secondDraft)
-    && !metaGameLeak(secondDraft)
-    && !looksLikeProtocolResidue(secondDraft)
-    && !settledFactsContradicted(check, secondDraft)
-    && !unseatedSpeakerName(check.state, secondDraft)
-    && addressedReplyPresent(check, secondDraft)
-  ) {
-    const kept = finalizeWriterPage(check.state, secondDraft, check.playerInput);
-    if (storyHasBody(kept) && !metaGameLeak(kept) && !looksLikeProtocolResidue(kept) && !settledFactsContradicted(check, kept) && !unseatedSpeakerName(check.state, kept) && addressedReplyPresent(check, kept)) {
-      recordPublicationTrace({
-        ...traceBase,
-        stage: 'publish',
-        attempt: 3,
-        publicationSource: 'writer-rewrite',
-        publishedProse: kept,
-        proseBefore: secondDraft,
-        proseAfter: kept,
-      });
-      return {
-        ...accepted,
-        prose: kept,
-        outcome: 'accepted',
-        remaining: writerDraftProblems(kept, check),
-        draftRetry,
-        fightDraft,
-        fightRetry: accepted.fightRetry,
-      };
-    }
+  // A soft check never costs the scene. Newest sound draft first; a page with a reply beats one without.
+  const sound = [prose, firstDraft].map((draft) => ({ draft, kept: keptWriterPage(check, draft) })).filter((row) => row.kept);
+  const best = sound.find((row) => pageHasReply(row.kept)) ?? sound[0];
+  if (best) {
+    const { draft, kept } = best;
+    const publicationSource: PublicationSource = draft === firstDraft ? 'writer-first-draft' : 'writer-rewrite';
+    recordPublicationTrace({ ...traceBase, stage: 'publish', attempt: 3, publicationSource, publishedProse: kept, proseBefore: draft, proseAfter: kept });
+    return {
+      ...accepted,
+      prose: kept,
+      outcome: 'accepted',
+      remaining: writerDraftProblems(kept, check),
+      draftRetry: draftRetry ?? 'painted',
+      fightDraft,
+      fightRetry: accepted.fightRetry,
+    };
   }
   const owned = engineOwnedWriterPage(check.state, opts.packet);
   const sealedOwned = owned.trim()
@@ -1265,7 +1220,7 @@ export function finalizeWriterPage(state: GameState, prose: string, playerInput:
     ? engineOwnedWriterPage(sealed, sealed.completedEvent!)
     : prose;
   let next = stripWriterMetaLeaks(tidyWriterPage(sealed, source));
-  next = splitProseSentences(next).filter((sentence) => !hasInvalidLedgerRef(sentence) && !unauthorizedForeignScript(sentence) && !hardTruthSentence(check, sentence) && !npcRepeatsPlayerQuestion(check, sentence)).join(' ');
+  next = splitProseSentences(next).filter((sentence) => !hasInvalidLedgerRef(sentence) && !unauthorizedForeignScript(sentence) && !hardTruthSentence(check, sentence)).join(' ');
   next = splitProseSentences(next).filter((sentence) => !cannedEngineLine(sentence) && !quotedStageDirection(sentence) && !playerQuestionOutsideQuotes(playerInput, sentence) && !bareReadSpeech(playerInput, sentence)).join(' ');
   const addressee = (sealed.completedEvent?.settledTurn?.speech?.addressee ?? '').trim();
   next = dropSilenceBesideSpeech(next, addressee, addresseeAliases(sealed, addressee));
@@ -1414,21 +1369,6 @@ function tidyWriterPage(state: GameState, prose: string): string {
   next = next.replace(/([.!?])(['"”’])\.\s+/g, '$1$2 ');
   next = next.replace(/([”"])\s*,\s*([“"])/g, '$1 $2');
   return next.replace(/\s+/g, ' ').trim();
-}
-
-function npcRepeatsPlayerQuestion(check: DraftCheck, sentence: string): boolean {
-  const input = (check.playerInput ?? '').replace(/\s+/g, ' ').trim();
-  if (!/^(?:talk to|speak to|ask)\b/i.test(input) && !/\?/.test(input)) return false;
-  const asked = input.replace(/^(?:talk to|speak to|ask)\s+/i, '');
-  const name = shortAddressee(check, input);
-  const question = asked.replace(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*`, 'i'), '').replace(/[?.!]+$/g, '').trim();
-  if (question.length < 8) return false;
-  const quotes = [...(sentence ?? '').matchAll(/["“]([^"”]+)["”]/g)].map((match) => match[1] ?? '');
-  // A spoken answer may restate the asked topic. Only a repeated question counts.
-  if (quotes.length) {
-    return quotes.some((quote) => /\?/.test(quote) && quote.toLowerCase().includes(question.toLowerCase()));
-  }
-  return (sentence ?? '').toLowerCase().includes(question.toLowerCase());
 }
 
 function bareReadSpeech(playerInput: string, sentence: string): boolean {
@@ -1608,8 +1548,8 @@ function recoverUsableWriterPage(prose: string, check: DraftCheck): string {
   next = dropTruncatedSentences(next);
   next = dropLowercaseFragments(repairMissingSpaceAfterStop(next));
   next = stripMetaGameSentences(next);
-  if (proseInventsUngroundedCraft(check.state, check.playerInput, next) || proseClaimsUngroundedWork(check.state, check.playerInput, next) || proseCreditsUngroundedFeat(check.state, next)) {
-    next = splitProseSentences(next).filter((sentence) => !proseInventsUngroundedCraft(check.state, check.playerInput, sentence) && !proseClaimsUngroundedWork(check.state, check.playerInput, sentence) && !proseCreditsUngroundedFeat(check.state, sentence)).join(' ');
+  if (proseClaimsUngroundedWork(check.state, check.playerInput, next) || proseCreditsUngroundedFeat(check.state, next)) {
+    next = splitProseSentences(next).filter((sentence) => !proseClaimsUngroundedWork(check.state, check.playerInput, sentence) && !proseCreditsUngroundedFeat(check.state, sentence)).join(' ');
   }
   if (fleeTurnContradicted(check, next)) {
     next = splitProseSentences(next).filter((sentence) => !fleeTurnContradicted(check, sentence)).join(' ');
@@ -1626,8 +1566,7 @@ function recoverUsableWriterPage(prose: string, check: DraftCheck): string {
     if (rawMannerFragment(sentence) || timeOfDayContradicted(check.state, sentence)) return false;
     if (isInternalMemoryNote(sentence)) return false;
     if (npcAddressesSelf(check.state, sentence, check.playerInput)) return false;
-    if (failedSocialAgrees(check, sentence)) return false;
-    if (successfulSocialRefuses(check, sentence)) return false;
+    if (socialRollReversed(check, sentence)) return false;
     return true;
   }).join(' ');
   next = scrubInventedPersonNames(check.state, next);
@@ -1699,12 +1638,11 @@ function settledFactsContradicted(check: DraftCheck, prose: string): boolean {
   if (claimsFailedAcquisition(check.state, text)) return true;
   if (defeatedFoeActsLiving(check.state, text)) return true;
   if (fleeTurnContradicted(check, text)) return true;
-  if (failedSocialAgrees(check, text)) return true;
-  if (successfulSocialRefuses(check, text)) return true;
+  if (socialRollReversed(check, text)) return true;
   if (proseReversesTravel(check.state, text)) return true;
   if (uiLabelInDialogue(text)) return true;
   if (proseCreditsUngroundedFeat(check.state, text)) return true;
-  if (proseInventsUngroundedCraft(check.state, check.playerInput, text) || proseClaimsUngroundedWork(check.state, check.playerInput, text)) return true;
+  if (proseClaimsUngroundedWork(check.state, check.playerInput, text)) return true;
   if (settledAnswerContradicted(check.state, text)) return true;
   return false;
 }
@@ -1747,7 +1685,7 @@ function appendMissingSettledReply(state: GameState, prose: string, playerInput:
   const reply = splitProseSentences(owned).find((sentence) => /["“][^"”]{2,}["”]/.test(sentence)) ?? owned;
   if (prose.includes(reply)) return prose;
   // The listening stub is only for a page with no in-character reply.
-  if (/said,\s*["']I am listening\.["']/i.test(reply) && /["“][^"”]{12,}["”]/.test(prose ?? '')) return prose;
+  if (isListeningStub(reply) && pageHasReply(prose)) return prose;
   void playerInput;
   return `${prose} ${reply}`.replace(/\s+/g, ' ').trim();
 }
@@ -1768,26 +1706,22 @@ function stripWriterMetaLeaks(prose: string): string {
   return kept.join(' ').replace(/\s+/g, ' ').trim();
 }
 
-/** An addressed turn still needs that person's reply. An untargeted call does not. */
-function addressedReplyPresent(check: DraftCheck, prose: string): boolean {
-  const packet = check.state.completedEvent;
-  const who = (packet?.settledTurn?.speech?.addressee ?? '').trim();
-  if (!who || !packet) return true;
-  return spokenLinesCoverObligations(check.speech, packet, prose);
+/** Someone other than the engine stub speaks on this page. Read from the page, so a bargain turn with no settled speech is covered. */
+function pageHasReply(prose: string): boolean {
+  return [...(prose ?? '').matchAll(/["“]([^"”]{4,})["”]/g)].some((row) => !isListeningStub(row[1] ?? ''));
 }
 
-/** A quoted reply from the addressed person, long enough to be speech rather than a stub. */
-function coherentAddressedReply(check: DraftCheck, prose: string): boolean {
-  const who = (check.state.completedEvent?.settledTurn?.speech?.addressee ?? '').trim();
-  if (!who || metaGameLeak(prose)) return false;
-  const escaped = who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const first = who.split(/\s+/)[0] ?? who;
-  const named = new RegExp(`\\b(?:${escaped}|${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})\\b`, 'i');
-  return splitProseSentences(prose).some((sentence) => {
-    if (!named.test(sentence) || !/\b(?:said|asked|answered|replied)\b/i.test(sentence)) return false;
-    const quote = sentence.match(/["“]([^"”]{12,})["”]/)?.[1] ?? '';
-    return !!quote && !/^i am listening\.?$/i.test(quote.trim());
-  });
+/** The finalised draft when it is sound and finalising it did not cost a reply; otherwise empty. */
+function keptWriterPage(check: DraftCheck, draft: string): string {
+  if (!storyHasBody(draft) || settledFactsContradicted(check, draft)) return '';
+  const kept = finalizeWriterPage(check.state, draft, check.playerInput);
+  const packet = check.state.completedEvent;
+  const addressed = !!packet?.settledTurn?.speech?.addressee;
+  if (!storyHasBody(kept) || metaGameLeak(kept) || looksLikeProtocolResidue(kept)) return '';
+  if (settledFactsContradicted(check, kept) || unseatedSpeakerName(check.state, kept)) return '';
+  if (pageHasReply(draft) && !pageHasReply(kept)) return '';
+  if (addressed && !spokenLinesCoverObligations(undefined, packet!, kept)) return '';
+  return kept;
 }
 
 function stripSceneSystemLeaks(state: GameState, prose: string): string {
@@ -1823,13 +1757,11 @@ function hardTruthSentence(check: DraftCheck, sentence: string): boolean {
   if (proseReversesTravel(check.state, sentence)) return true;
   if (proseClaimsUngroundedWork(check.state, check.playerInput, sentence)) return true;
   if (!addressedQuotedReply(check.state, check.playerInput, sentence)) {
-    if (proseInventsUngroundedCraft(check.state, check.playerInput, sentence)) return true;
     if (proseBreaksMechanicalTruth(check.priorState, check.state, sentence)) return true;
   }
   if (defeatedFoeActsLiving(check.state, sentence)) return true;
   if (fleeTurnContradicted(check, sentence)) return true;
-  if (failedSocialAgrees(check, sentence)) return true;
-  if (successfulSocialRefuses(check, sentence)) return true;
+  if (socialRollReversed(check, sentence)) return true;
   if (npcAddressesSelf(check.state, sentence, check.playerInput)) return true;
   if (metaGameLeak(sentence) || isInternalMemoryNote(sentence)) return true;
   if (playerQuestionOutsideQuotes(check.playerInput, sentence)) return true;
@@ -1871,11 +1803,9 @@ function sanitizeHardTruthProse(prose: string, check: DraftCheck): string {
     if (isInternalMemoryNote(sentence)) return false;
     if (npcSpeaksPlayerLine(check.playerInput, sentence)) return false;
     if (npcAddressesSelf(state, sentence, check.playerInput)) return false;
-    if (failedSocialAgrees(check, sentence)) return false;
-    if (successfulSocialRefuses(check, sentence)) return false;
+    if (socialRollReversed(check, sentence)) return false;
     if (metaGameLeak(sentence)) return false;
-    if (proseClaimsUngroundedWork(state, '', sentence)) return false;
-    if (proseInventsUngroundedCraft(state, check.playerInput, sentence)) return false;
+    if (proseClaimsUngroundedWork(state, check.playerInput, sentence)) return false;
     return true;
   }).join(' ');
   next = stripPostMortemHit(state, next);
@@ -2185,74 +2115,38 @@ function questionCores(asked: string): string[] {
   return parts.length ? parts : (folded.length >= 8 ? [folded] : []);
 }
 
-function quoteEchoesQuestion(quote: string, core: string): boolean {
-  const q = foldAsk(quote).replace(/[?.!]+$/g, '');
-  const c = foldAsk(core).replace(/[?.!]+$/g, '');
-  if (q.length < 8 || c.length < 8) return false;
-  // A real answer may share nouns with the question. Only a repeated question counts as an echo.
-  if (q === c) return true;
-  return /\?/.test(quote) && (q.includes(c) || c.includes(q));
+function lineWords(text: string): string[] {
+  return foldAsk(text).replace(/'s\b/g, ' is').replace(/'m\b/g, ' am').replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(Boolean);
 }
 
-function playerSpokenCore(playerInput: string): string {
-  return foldAsk(askedRemainder(playerInput) || playerInput)
-    .replace(/^(?:i |i'm |i am )/, '')
-    .replace(/[?.!]+$/g, '')
-    .trim();
-}
-
-function ngrams(text: string, n: number): string[] {
-  const words = foldAsk(text).replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter((w) => w.length > 1);
-  const out: string[] = [];
-  for (let i = 0; i + n <= words.length; i++) out.push(words.slice(i, i + n).join(' '));
-  return out;
-}
-
-const ECHO_STOP = new Set(['the', 'and', 'for', 'you', 'your', 'that', 'this', 'with', 'from', 'have', 'will', 'just', 'need', 'want', 'what', 'who', 'how', 'are', 'was', 'were', 'been', 'they', 'them', 'then', 'than', 'into', 'onto', 'about']);
-
-function contentWords(text: string): string[] {
-  return foldAsk(text).replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !ECHO_STOP.has(w));
-}
-
-function quoteEchoesPlayerLine(quote: string, playerInput: string): boolean {
-  const q = foldAsk(quote).replace(/[?.!]+$/g, '');
-  const core = playerSpokenCore(playerInput);
-  if (q.length < 12 || core.length < 12) return false;
-  const asked = askedRemainder(playerInput);
-  const isQuestion = /\?/.test(playerInput ?? '')
-    || /^(?:ask|where|what|who|why|how|whether|if)\b/i.test((playerInput ?? '').trim())
-    || /^(?:where|what|who|why|how|whether|if)\b/i.test(asked);
-  // A real answer may restate the asked fact. Only a repeated question counts as an echo.
-  if (isQuestion) {
-    if (q === core) return true;
-    return /\?/.test(quote) && (q.includes(core) || core.includes(q) || q.includes(asked.toLowerCase()));
+/** True when the sentence is the player's own: verbatim, the same question reworded, or their line in the same order. */
+function sentenceEchoesPlayer(sentence: string, playerInput: string): boolean {
+  const line = lineWords(playerInput);
+  const words = lineWords(sentence);
+  if (words.length < 3) return false;
+  if (` ${line.join(' ')} `.includes(` ${words.join(' ')} `)) return true;
+  if (/\?/.test(sentence)) {
+    const shared = words.filter((word) => line.includes(word)).length;
+    return shared >= 3 && shared / words.length >= 0.6;
   }
-  if (core.includes(q) || q.includes(core)) return true;
-  const spoken = foldAsk(playerInput).replace(/[?.!]+$/g, '');
-  if (spoken.length >= 12 && (q.includes(spoken) || spoken.includes(q))) return true;
-  const grams = ngrams(core, 5);
-  if (grams.some((gram) => gram.length >= 16 && q.includes(gram))) return true;
-  const offerGrams = ngrams(contentWords(spoken || core).join(' '), 3);
-  const quoteGrams = new Set(ngrams(contentWords(q).join(' '), 3));
-  const shared = offerGrams.filter((gram) => quoteGrams.has(gram));
-  // An offer or typed statement repeated by the NPC is an echo, including a line that also asks.
-  if (shared.length >= 2) return true;
-  return shared.length >= 1;
+  const content = (row: string[]) => row.filter((word) => word.length > 3 && !word.includes("'"));
+  const said = content(words);
+  const theirs = ` ${content(line).join(' ')} `;
+  return said.some((_, i) => i + 3 <= said.length && 3 / said.length >= 0.6 && theirs.includes(` ${said.slice(i, i + 3).join(' ')} `));
+}
+
+/** An echo adds nothing but more questions. One sentence of the speaker's own makes the quote a reply. */
+function quoteOnlyEchoesPlayer(quote: string, playerInput: string): boolean {
+  const sentences = (quote ?? '').match(/[^.!?]+[.!?]*/g)?.filter((row) => /\w/.test(row)) ?? [];
+  const echoed = sentences.map((sentence) => sentenceEchoesPlayer(sentence, playerInput));
+  return echoed.some(Boolean) && sentences.every((sentence, i) => echoed[i] || /\?/.test(sentence));
 }
 
 function npcSpeaksPlayerLine(playerInput: string, prose: string): boolean {
-  const line = (playerInput ?? '').replace(/\s+/g, ' ').trim();
   const text = prose ?? '';
-  const quotes = [...text.matchAll(/["“]([^"”]+)["”]/g)].map((m) => m[1] ?? '');
-  if (quotes.some((q) => /\b(?:am i|what floor am i|what(?:'s| is) left to (?:clear|beat))\b/i.test(q))) return true;
-  if (quotes.some((q) => quoteEchoesPlayerLine(q, line))) return true;
-  const asked = askedRemainder(line);
-  if (asked.length < 8) return false;
-  const cores = questionCores(asked);
-  if (!cores.length) return false;
-  if (quotes.some((q) => cores.some((core) => quoteEchoesQuestion(q, core)))) return true;
+  if ([...text.matchAll(/["“]([^"”]+)["”]/g)].some((m) => quoteOnlyEchoesPlayer(m[1] ?? '', playerInput))) return true;
   const outside = foldAsk(text.replace(/["“][^"”]*["”]/g, ' '));
-  return cores.some((core) => core.length >= 12 && outside.includes(core));
+  return questionCores(askedRemainder(playerInput)).some((core) => core.length >= 12 && outside.includes(core));
 }
 
 function npcAddressesSelf(state: GameState, prose: string, playerInput: string): boolean {
@@ -2267,7 +2161,7 @@ function npcAddressesSelf(state: GameState, prose: string, playerInput: string):
     if (first.length >= 3 && new RegExp(`\\byou(?:'re|’re| are)\\s+${esc}\\b`, 'i').test(quote)) return true;
   }
   const addressed = (playerInput ?? '').match(/^(?:talk to|speak to|ask|read)\s+(?:the\s+)?(.+)$/i)?.[1]?.trim();
-  if (addressed && /\b(?:i will|i'll)\s+tell\s+(?:her|him)\b/i.test(text)) return true;
+  if (addressed && !/\b(?:with|to|for|about)\s+(?:the\s+)?[A-Z]/.test(addressed) && /\b(?:i will|i['’]ll)\s+tell\s+(?:her|him)\s+(?:that\s+)?you\b/i.test(text)) return true;
   if (/\bvouch\b/i.test(playerInput ?? '') && /\b(?:i'll|i will)\s+vouch\b/i.test(text)) {
     const who = addressedNpcName(playerInput) || addressed || '';
     const target = (playerInput ?? '').match(/\bwith\s+(?:the\s+)?([A-Za-z][\w'’-]*(?:\s+[A-Za-z][\w'’-]*){0,2})/i)?.[1]?.trim() ?? '';
@@ -2290,24 +2184,20 @@ function successfulSocialWon(check: DraftCheck): boolean {
   return /persuasion|deception|intimidation|persuade|convince|social/i.test(social);
 }
 
-function successfulSocialRefuses(check: DraftCheck, prose: string): boolean {
-  const outcome = (check.state.lastCheckResult?.outcome ?? '').toLowerCase();
-  const won = outcome === 'success' || /\bsuccess\b/i.test(check.engineFact ?? '');
-  if (!won) return false;
-  const social = `${check.state.lastCheckResult?.label ?? ''} ${check.playerInput ?? ''} ${check.engineFact ?? ''}`;
-  if (!/persuasion|deception|intimidation|persuade|convince|social|call out/i.test(social)) return false;
-  return /\b(?:you'll need more than|will not|won't|cannot|can't|refuse|pretty appeal|civic duty)\b/i.test(prose ?? '');
-}
+const AGREES = /\b(?:i(?:'ll| will) (?:put in a word|vouch|take|help|stand with you|speak for you)|agreed|(?<!no )deal|very well|you have my (?:support|word)|consider it done|done\b(?=[.!]))/i;
+const REFUSES = /\b(?:will not|won't|cannot|can't|refuse|no deal|not help|no support|you'll need more than|pretty appeal|civic duty)\b/i;
 
-function failedSocialAgrees(check: DraftCheck, prose: string): boolean {
-  const outcome = (check.state.lastCheckResult?.outcome ?? '').toLowerCase();
-  const failed = outcome === 'failure' || /\bcheck failed\b/i.test(check.engineFact ?? '');
-  if (!failed) return false;
-  const social = `${check.state.lastCheckResult?.label ?? ''} ${check.playerInput ?? ''} ${check.engineFact ?? ''}`;
-  if (!/persuasion|deception|intimidation|persuade|convince|social|vouch/i.test(social)) return false;
-  const text = prose ?? '';
-  if (/\b(?:will not|won't|cannot|can't|refuse|not help|no support)\b/i.test(text)) return false;
-  return /\b(?:i'll put in a word|i will put in a word|i'll vouch|i will vouch|i'll take|i will take|agreed|deal|very well|i will help|i'll help|you have my support|i will stand with you|i'll stand with you|you have my word|consider it done|i will speak for you|i'll speak for you)\b/i.test(text);
+/** Contradicts a settled social roll only when the page takes the opposite side and never the settled one. */
+function socialRollReversed(check: DraftCheck, prose: string): boolean {
+  const rolled = (check.state.lastCheckResult?.outcome ?? '').toLowerCase();
+  const fact = check.engineFact ?? '';
+  const social = `${check.state.lastCheckResult?.label ?? ''} ${check.playerInput ?? ''} ${fact}`;
+  if (!/persuasion|deception|intimidation|persuade|convince|social|vouch|call out/i.test(social)) return false;
+  const agrees = AGREES.test(prose ?? '');
+  const refuses = REFUSES.test(prose ?? '');
+  if (rolled === 'success' || /\bsuccess\b/i.test(fact)) return refuses && !agrees;
+  if (rolled === 'failure' || /\bcheck failed\b/i.test(fact)) return agrees && !refuses;
+  return false;
 }
 
 function brokenDialogueQuote(prose: string): boolean {

@@ -2,6 +2,7 @@
  * Claimed work is an attempted premise. Inspection needs an identified object
  * whose provenance is on the craft or inventory record.
  */
+import { splitProseSentences } from './proseSentences';
 import type { GameState } from './types';
 
 export type ClaimedWork = {
@@ -14,17 +15,23 @@ export type ClaimedWork = {
 const CLAIM =
   /\b(?:inspect|assess|examine|praise|show(?:ed|ing)?)\b[\s\S]{0,48}\b(?:(?:finished |forge |crafted )?work|what I (?:made|forged)|forged)\b|\b(?:finished (?:forge )?work|forge work|what I (?:made|forged)|laid out the (?:finished )?work)\b/i;
 
-const PRAISE =
-  /\b(?:clean work|fine work|clean shape|steady hands?|swing (?:of )?the hammer|swing a hammer|hot metal|temper(?:'s| is| a blade)?|hinge is seated|joins hold|praise[sd]?)\b/i;
+/** The things a smith makes. Every craft rule reads this one list. */
+const WORK =
+  '(?:(?:finished|forged|crafted|forge|smith(?:ing)?|metal) ?work|workmanship|handiwork|nails?|horseshoes?|hinges?|blades?|kni(?:fe|ves)|steel)';
 
-const HANDLE =
-  /\b(?:handl(?:ed|es)|held out|held the forged|laid (?:the |out )?work|finished (?:forge )?work|work you showed|what (?:I|they|you) (?:made|forged)|forged)\b/i;
+/** Denied, missing, conditional, or asked-for work is not asserted. The span comes off before any rule reads the sentence. */
+const NOT_ASSERTED = [
+  /\b(?:no|not|never|none|nothing|nobody|cannot|without|unable|nor|\w+n['’]t)\b[^.!?;—]{0,48}\b(?:forged?|crafted|finished|completed|made?|make|laid out|held out|showed|anvil|nails?|horseshoes?|blades?|knife|work|fire|heat|flame|fuel)\b/gi,
+  /\b(?:when|until|once|if|unless|bring|show me|where)\b[^.!?;,—]*/gi,
+];
 
-const CRAFT_DONE =
-  /\b(?:forged|crafted|finished|completed)\b|\b(?:made|makes)\s+(?:a|an|the|one|this)\b/i;
+const WORK_OR_SKILL = new RegExp(`\\b(?:${WORK}|work|forge|hands|skill|feel|touch|craft)\\b`, 'i');
+const SPEAKS_OF_IT = /\b(?:you|your|it|this|that|these|those)\b/i;
+/** The speaker says the work is not there. One such line answers the whole quote. */
+const DENIES_WORK = /\b(?:no|not|never|nothing|without|\w+n['’]t)\b[^.!?;,—]{0,32}\b(?:work|forged?|made|make|anvil|fire|blades?|nails?|here)\b|\bempty\b/i;
 
-const NEGATED_CRAFT =
-  /\b(?:no|not|never|none|nothing|nobody|cannot|can't|unable|without|isn't|wasn't|aren't|weren't|don't|doesn't|didn't|nor)\b[^.!?]{0,48}\b(?:forged|crafted|finished|completed|made|laid out|held out|showed|forge|anvil|nail|horseshoe|blade|knife|work|fire|heat|flame|fuel)\b/i;
+const UNPROMPTED_PRAISE =
+  /\b(?:clean work|fine work|clean shape|steady hands?|swing (?:of )?the hammer|swing a hammer|hot metal|hinge is seated|joins hold|got the touch|decent job|hammer it|vouch for that steel|serviceable blade|clean nail)\b/i;
 
 function craftedName(state: GameState): string {
   const attempt = state.craftAttempt;
@@ -62,43 +69,30 @@ function craftRecordHoldsWork(state: GameState): boolean {
   return !!name && (heldCrafted(state, name) || !!state.craftAttempt?.succeeded || !!state.completedEvent?.playerCrafted);
 }
 
-function craftSentences(prose: string): string[] {
-  return (prose ?? '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+/).map((row) => row.trim()).filter(Boolean);
+function assertedText(sentence: string): string {
+  return NOT_ASSERTED.reduce((text, span) => text.replace(span, ' '), sentence.replace(/\s+/g, ' '));
 }
 
-/** A sentence that refuses the craft, or says the means are missing, is not a success claim. */
-export function sentenceDeniesCraft(sentence: string): boolean {
-  const text = (sentence ?? '').replace(/\s+/g, ' ').trim();
-  if (!text) return false;
-  if (NEGATED_CRAFT.test(text)) return true;
-  if (/\b(?:need|needs|needed|require[sd]?)\b[\s\S]{0,48}\b(?:fire|heat|flame|fuel)\b/i.test(text)) return true;
-  if (/\b(?:no|none|without)\b[\s\S]{0,36}\b(?:fire|heat|flame|fuel)\b/i.test(text)) return true;
-  if (/\b(?:fire|heat|flame)\b[\s\S]{0,28}\b(?:none|nowhere|missing|absent)\b/i.test(text)) return true;
-  if (/\bthere's none\b|\bthere is none\b|\bstayed cold\b/i.test(text)) return true;
-  return false;
-}
-
-/** Affirmative claim that craft succeeded or that unrecorded work was made, shown, or finished. */
-export function sentenceAffirmsCraftSuccess(sentence: string): boolean {
-  const text = (sentence ?? '').replace(/\s+/g, ' ').trim();
-  if (!text) return false;
-  const stripped = text
-    .replace(NEGATED_CRAFT, ' ')
-    .replace(/\b(?:need|needs|needed|require[sd]?)\b[\s\S]{0,48}\b(?:fire|heat|flame|fuel)\b/gi, ' ')
-    .replace(/\b(?:no|none|without)\b[\s\S]{0,36}\b(?:fire|heat|flame|fuel)\b/gi, ' ');
-  return CRAFT_DONE.test(stripped) || PRAISE.test(stripped);
-}
-
-/** Handling or praise of work that the craft record does not hold. Denials and non-claims stay clear. */
+/**
+ * The page may not treat unrecorded work as real.
+ * Any turn: the player is said to have made or displayed smith work, or is praised for it.
+ * A turn that presents unrecorded work: a spoken line about the player's work or skill accepts the premise unless it denies it.
+ */
 export function proseClaimsUngroundedWork(state: GameState, action: string, prose: string): boolean {
   if (craftRecordHoldsWork(state)) return false;
-  const text = (prose ?? '').replace(/\s+/g, ' ').trim();
-  if (!text) return false;
   const claim = resolveClaimedWork(state, action);
-  const sentences = craftSentences(text);
-  const praises = sentences.some((sentence) => !sentenceDeniesCraft(sentence) && PRAISE.test(sentence));
-  const handles = sentences.some((sentence) => sentenceAffirmsCraftSuccess(sentence) || (!sentenceDeniesCraft(sentence) && HANDLE.test(sentence)));
-  if (praises || handles) return true;
-  if (!claim.claimed || claim.available) return false;
-  return sentences.some((sentence) => !sentenceDeniesCraft(sentence) && /\b(?:inspect(?:ed|s)?|assess(?:ed|es)?)\b/i.test(sentence));
+  const presented = claim.claimed && !claim.available;
+  const pc = (state.character?.name ?? 'Jax').trim().split(/\s+/)[0]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const player = `(?:${pc}|you|they|he|she|I)(?:['’](?:d|ve)| had| have)?`;
+  const made = new RegExp(`\\b${player}\\s+(?:\\w+\\s+)?(?:(?:forged(?! ahead| on)|crafted|smithed)\\b|(?:made|finished|completed|shaped|hammered|worked)(?:\\s+(?!and\\b|then\\b|with\\b)[\\w'’-]+){0,4}\\s+${WORK}\\b)`, 'i');
+  const displayed = /\b(?:laid|held|showed|handled|inspected|assessed|turned over)\b[^.!?]{0,48}\b(?:(?:finished|forged|crafted|forge|smith(?:ing)?) ?work|forged(?! ahead| on))\b|\blaid (?:out )?(?:the|his|her|their|your) work\b/i;
+  return splitProseSentences(prose ?? '').some((sentence) => {
+    const text = assertedText(sentence);
+    if (UNPROMPTED_PRAISE.test(text) || made.test(text) || displayed.test(text)) return true;
+    if (!presented) return false;
+    return [...sentence.matchAll(/["“]([^"”]+)["”]/g)].some((row) => {
+      const said = row[1] ?? '';
+      return SPEAKS_OF_IT.test(said) && WORK_OR_SKILL.test(said) && !DENIES_WORK.test(said) && WORK_OR_SKILL.test(assertedText(said));
+    });
+  });
 }
