@@ -51,6 +51,7 @@ import { narratesPcInThirdPerson, pcPov, pcStorySubject } from './narrativePov';
 import { dropsFightRoll } from './engineFactGate';
 import { escRe } from './engineFactPatterns';
 import { splitProseSentences } from './proseSentences';
+import { livingHostileRoster } from './hostileRoster';
 import { staleLocationRepairNote } from './sceneContextTail';
 import { exitRepairFact } from './exitCount';
 import { isNearClone, isSameBeat } from './beatFingerprint';
@@ -1665,11 +1666,17 @@ function settledAnswerContradicted(state: GameState, prose: string): boolean {
   return replies.some((sentence) => !spokenLinesCoverObligations(undefined, packet, sentence));
 }
 
-/** Drop only the sentences that contradict a settled fact. Consistent sentences stay. */
+/**
+ * Drop only the sentences that contradict a settled fact. Consistent sentences stay. Each sentence is judged with
+ * the page kept so far, so a clash between two sentences costs the later one and never the whole page.
+ */
 function dropContradictingSentences(check: DraftCheck, prose: string): string {
   if (!settledFactsContradicted(check, prose)) return prose;
   return splitProseSentences(prose)
-    .filter((sentence) => sentenceStatesSettledFact(check.state, sentence) || !settledFactsContradicted(check, sentence))
+    .reduce<string[]>((kept, sentence) =>
+      sentenceStatesSettledFact(check.state, sentence) || !settledFactsContradicted(check, [...kept, sentence].join(' '))
+        ? [...kept, sentence]
+        : kept, [])
     .join(' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -1720,7 +1727,9 @@ function keptWriterPage(check: DraftCheck, draft: string): string {
   if (!storyHasBody(kept) || metaGameLeak(kept) || looksLikeProtocolResidue(kept)) return '';
   if (settledFactsContradicted(check, kept) || unseatedSpeakerName(check.state, kept)) return '';
   if (pageHasReply(draft) && !pageHasReply(kept)) return '';
-  if (addressed && !spokenLinesCoverObligations(undefined, packet!, kept)) return '';
+  // With nothing settled to say, the engine page only holds the listening stub. A real reply beats it.
+  const nothingSettledToSay = (packet?.settledTurn?.speech?.answers ?? []).every((row) => row.kind === 'open');
+  if (addressed && !spokenLinesCoverObligations(undefined, packet!, kept) && !(nothingSettledToSay && pageHasReply(kept))) return '';
   return kept;
 }
 
@@ -2851,6 +2860,7 @@ export function normalizeCommittedProse(
     check.engineFact,
     presentSpeakersForStrip(check.state),
     quotes,
+    livingHostileRoster(check.state).length > 0,
   );
   if (!playerAsksRepeat(check.playerInput) && !/<[^>]+>/.test(next)) {
     const isEvent = thisTurnsEventCheck(check, refs);

@@ -676,6 +676,7 @@ import {
   travelEngineLines,
   travelOutcome,
 } from './travelJourney';
+import { settledChangeReceipt } from './settledReceipt';
 import {
   hasRealGmStory,
 } from './turnAsk';
@@ -3174,7 +3175,25 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         });
       }
       const settledFact = (preparedEvent.packet?.settledTurn?.fact ?? '').replace(/\.$/, '').trim();
-      const settledPage = !!settledFact && cleanText.includes(settledFact) && /[a-z]/i.test(cleanText);
+      let settledPage = !!settledFact && cleanText.includes(settledFact) && /[a-z]/i.test(cleanText);
+      if (!storyHasBody(cleanText) && !settledPage && !useMud && !authoredBook) {
+        // Try again rolls the turn back, so it is only for a turn that settled nothing.
+        const receipt = settledChangeReceipt(stateAtTurnStart, liveCurrent, cleanText);
+        if (receipt) {
+          cleanText = `${cleanText} ${receipt}`.trim();
+          settledPage = true;
+          recordPublicationTrace({
+            stage: 'resolve-settled-receipt',
+            mode: liveCurrent.engineMode,
+            turn: liveCurrent.turn,
+            playerInput: sanitizedInput,
+            replacementStage: 'resolveTurn',
+            replacementReason: 'settled-turn',
+            publicationSource: 'engine-owned',
+            proseAfter: cleanText,
+          });
+        }
+      }
       if (!storyHasBody(cleanText) && !settledPage && !useMud && !authoredBook) {
         // Brief 06 — writer miss shows honest Try again; no canned last-resort / sealed stitch.
         debugLogger.record('WARN', 'Writer miss — honest Try again (no state advance)', {

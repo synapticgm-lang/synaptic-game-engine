@@ -2657,7 +2657,7 @@ export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: 
     return true;
   }
   const holdsDraught = (state.inventory ?? []).some((item) => /draught|vial|potion/i.test(item.name ?? '') && (item.quantity ?? 1) > 0);
-  if ((draughtNow > 0 || holdsDraught) && /\b(?:was|is|sat) empty\b/i.test(text) && /\b(?:vial|draught|potion|it)\b/i.test(text)) {
+  if ((draughtNow > 0 || holdsDraught) && /\b(?:vial|draught|potion)\b(?:(?!\b(?:and|but|while)\b)[^.!?;,])*(?:[.!?;,]\s+(?:(?:and|but)\s+)?it)?\s(?:was|is|sat) empty\b/i.test(text)) {
     return true;
   }
   if (draughtNow > 0 && /\b(?:no healing draught|found no healing draught|no draught there)\b/i.test(text)) {

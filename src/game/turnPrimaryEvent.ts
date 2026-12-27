@@ -1132,9 +1132,8 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
 
   const fightResult = extras?.engineResult ?? '';
   const lastKill = state.sceneFacts?.lastKill;
-  const foughtThisTurn = (lastKill?.turn === (state.turn ?? 0) && (lastKill.outcome === 'victory' || lastKill.outcome === 'defeat'))
-    || /\b(?:Fight:|VICTORY|DEFEAT)\b/i.test(fightResult);
-  if (foughtThisTurn && (speechStep || /\bparley\b/i.test(action)) && !attack) {
+  const fightEnded = lastKill?.turn === (state.turn ?? 0) && (lastKill.outcome === 'victory' || lastKill.outcome === 'defeat');
+  const fightRecord = (): SettledTurnRecord => {
     const foe = (lastKill?.name
       || extras?.priorState?.activeEncounter?.name
       || state.activeEncounter?.name
@@ -1158,6 +1157,9 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
       verb: 'attacked',
       eventOutcome: won ? 'hit' : 'missed',
     };
+  };
+  if ((fightEnded || /\b(?:Fight:|VICTORY|DEFEAT)\b/i.test(fightResult)) && (speechStep || /\bparley\b/i.test(action)) && !attack) {
+    return fightRecord();
   }
 
   if (attack) {
@@ -1610,6 +1612,9 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
       eventOutcome: 'resolved',
     };
   }
+
+  // A fight that ended this turn is the settled fact, however the player worded the turn.
+  if (fightEnded) return fightRecord();
 
   const levelSlots = progression?.leveled ? formatLevelSlots(progression, sheet) : [];
   const priorClass = extras?.priorState?.character?.classId ?? extras?.priorState?.character?.srd?.classId;

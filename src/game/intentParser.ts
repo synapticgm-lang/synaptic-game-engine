@@ -902,6 +902,69 @@ const TRAILING_SAID_QUOTE = new RegExp(
   'gi',
 );
 
+const NAME_RUN = String.raw`(?:[Tt]he\s+)?[A-Z][\w'’-]*(?:\s+[A-Z][\w'’-]*)*`;
+const PRONOUN = String.raw`(?:[Hh]e|[Ss]he|[Tt]hey|[Yy]ou|I|[Oo]ne of them)`;
+const COMMON_NOUN = String.raw`(?:[Tt]he|[Aa]n?|[Aa]nother|[Oo]ne|[Hh]is|[Hh]er|[Tt]heir)\s+[a-z][\w'’-]*(?:\s+[a-z][\w'’-]*)?`;
+/** The verb shares the subject its clause opened with: "Dara looked up and said". */
+const SHARES_SUBJECT = /\b(?:and|then|but|or|\w+ly)$/;
+const CLAUSE_BREAK = new RegExp(
+  String.raw`[,;:—–]\s*(?:(?:and|but|while|as|then|so)\s+)?|\s+(?:and|but|while|as|when|until)\s+(?=(?:${PRONOUN}|${COMMON_NOUN}|[A-Z][\w'’-]*)\s)`,
+);
+
+const CLOSED_OFF_TAG = new RegExp(String.raw`^${NAME_RUN}\s+(?:${SPEECH_VERB})\.$`);
+
+type KnownPerson = (name: string) => boolean;
+
+/** Who one clause is about: the pronoun or noun it opens with, else a known person in it, else a name in it. */
+function clauseSubject(clause: string, known: KnownPerson): { who: string; sure: boolean } | null {
+  const opening = clause.match(new RegExp(String.raw`^(?:${PRONOUN}|${COMMON_NOUN})(?=\s|$)`))?.[0];
+  if (opening) return { who: opening, sure: true };
+  const names = [...clause.matchAll(new RegExp(String.raw`(?<![\w'’-])${NAME_RUN}`, 'g'))]
+    .map((m) => ({ name: m[0], next: clause.slice(m.index + m[0].length) }))
+    .filter((row) => !/['’]s?$/.test(row.name));
+  const person = names.find((row) => known(row.name));
+  if (person) return { who: person.name, sure: true };
+  // "At the forge", "With a nod": a capital that only opens the sentence is not a name.
+  const named = names.find((row) => !new RegExp(String.raw`^\s+${COMMON_NOUN}`).test(row.next));
+  return named ? { who: named.name, sure: false } : null;
+}
+
+/**
+ * Who owns the verb that `lead` runs up to (one sentence's narration, verb excluded). The words beside the verb
+ * are the speaker only when they are a name, a pronoun, or a noun. Otherwise the subject of the clause is.
+ */
+function subjectBefore(lead: string, known: KnownPerson = () => false): string {
+  const text = lead.replace(/\s+/g, ' ').trim();
+  const beside = text.match(new RegExp(String.raw`(?:^|\s)(${PRONOUN}|${NAME_RUN})$`))?.[1];
+  if (beside) return beside.replace(/^(?:Then|And|But|So)\s+(?=[A-Z])/, '');
+  const noun = text.match(new RegExp(String.raw`(?:^|\s)(${COMMON_NOUN})$`))?.[1];
+  if (noun && !SHARES_SUBJECT.test(noun)) return noun;
+  let named = '';
+  for (const clause of text.split(CLAUSE_BREAK).map((row) => row.trim()).filter(Boolean).reverse()) {
+    const subject = clauseSubject(clause, known);
+    if (subject?.sure) return subject.who;
+    named ||= subject?.who ?? '';
+  }
+  return named || text.split(' ').slice(-3).join(' ');
+}
+
+/** A quote with a said-tag. `leadStart` is where its sentence opens, `verbStart` where the tag's verb does. */
+type TaggedQuote = { who: string; verb: string; quote: string; leadStart: number; verbStart: number; start: number; end: number };
+
+function leadingTags(text: string, known?: KnownPerson): TaggedQuote[] {
+  return [...text.matchAll(NPC_SAID_QUOTE)].map((m) => {
+    const verbStart = m.index + m[0].indexOf(m[2]!, m[1]!.length);
+    const lead = text.slice(0, verbStart).split(/["“”]\s*|[.!?]\s+/).pop() ?? '';
+    return { who: subjectBefore(lead, known), verb: m[2]!, quote: m[5]!, leadStart: verbStart - lead.length, verbStart, start: m.index, end: m.index + m[0].length };
+  });
+}
+
+function trailingTags(text: string, known?: KnownPerson): TaggedQuote[] {
+  return [...text.matchAll(TRAILING_SAID_QUOTE)].map((m) => ({
+    who: subjectBefore(m[4]!, known), verb: m[5]!, quote: m[2]!, leadStart: m.index, verbStart: m.index + m[0].length - m[5]!.length, start: m.index, end: m.index + m[0].length,
+  }));
+}
+
 function foldSpeech(t: string): string {
   // T10S — curly apostrophes / quotes must not block PC-quote reattribution (Silas’s vs Silas's).
   return t
@@ -941,15 +1004,7 @@ export function npcHoldsPcQuote(prose: string, playerInput: string, pcName?: str
   const want = foldSpeech(said);
   const pcFirst = pcFirstOf(pcName);
   const text = (prose ?? '').replace(/\s+/g, ' ');
-  for (const m of text.matchAll(NPC_SAID_QUOTE)) {
-    if (isPcSpeaker(m[1] ?? '', pcFirst)) continue;
-    if (quoteMatchesPcSay(m[5] ?? '', want)) return true;
-  }
-  for (const m of text.matchAll(TRAILING_SAID_QUOTE)) {
-    if (isPcSpeaker(m[4] ?? '', pcFirst)) continue;
-    if (quoteMatchesPcSay(m[2] ?? '', want)) return true;
-  }
-  return false;
+  return [...leadingTags(text), ...trailingTags(text)].some((tag) => !isPcSpeaker(tag.who, pcFirst) && quoteMatchesPcSay(tag.quote, want));
 }
 
 /**
@@ -963,16 +1018,16 @@ export function givePcTheirQuote(prose: string, playerInput: string, pcName?: st
   const pc = (pcName ?? '').trim().split(/\s+/)[0] || 'You';
   const pcFirst = pc.toLowerCase();
   let next = (prose ?? '').replace(/\s+/g, ' ');
-  next = next.replace(NPC_SAID_QUOTE, (full, speaker: string, verb: string, punct: string, open: string, quote: string, close: string) => {
-    if (isPcSpeaker(speaker, pcFirst)) return full;
-    if (!quoteMatchesPcSay(quote, want)) return full;
-    return `${pc} ${verb}${punct ?? ', '}${open}${quote}${close}`;
-  });
-  next = next.replace(TRAILING_SAID_QUOTE, (full, open: string, quote: string, close: string, speaker: string, verb: string) => {
-    if (isPcSpeaker(speaker, pcFirst)) return full;
-    if (!quoteMatchesPcSay(quote, want)) return full;
-    return `${pc} ${verb}, ${open}${quote}${close}`;
-  });
+  const stolen = (tag: TaggedQuote) => !isPcSpeaker(tag.who, pcFirst) && quoteMatchesPcSay(tag.quote, want);
+  for (const tag of leadingTags(next).filter(stolen).reverse()) {
+    // The name beside the verb gives way to the PC. With no name there, the whole tag sentence does.
+    const lead = next.slice(tag.leadStart, tag.verbStart).trimEnd();
+    const from = lead.endsWith(tag.who) ? tag.leadStart + lead.length - tag.who.length : tag.leadStart;
+    next = `${next.slice(0, from)}${pc} ${next.slice(tag.verbStart)}`;
+  }
+  for (const tag of trailingTags(next).filter(stolen).reverse()) {
+    next = `${next.slice(0, tag.start)}${pc} ${tag.verb}, "${tag.quote}"${next.slice(tag.end)}`;
+  }
   // T10AI — writer "said the words" / "spoke the words" swallows the typed line; paint the quote.
   // SRD 5.2.1 Communicating — the speaker's words stay theirs (Wizards of the Coast, CC BY 4.0).
   const wordsShell =
@@ -1034,6 +1089,8 @@ export function stripUnauthorizedNpcSpeech(
   present: Array<string | PresentSpeaker> = [],
   /** Quotes whose speaker the writer typed (token line speaker_tok): those words are judged by that speaker, not a tag word. */
   typed: ReadonlyArray<{ speaker: string; quote: string }> = [],
+  /** Living hostiles face the player this turn. */
+  hostiles = false,
 ): string {
   const text = (prose ?? '').replace(/\s+/g, ' ').trim();
   if (!text) return prose ?? '';
@@ -1076,6 +1133,8 @@ export function stripUnauthorizedNpcSpeech(
     if (isPcSpeaker(speaker, pcFirst)) return false;
     // Seated speaker id: keep (no content echo filter).
     if (isPresent(speaker)) return false;
+    // Hostiles who stopped the player speak for themselves; the page need not name which of them does.
+    if (hostiles && !/[A-Z]/.test(speaker.replace(/^(?:The|An?|One|Another|He|She|They|I)\b/, ''))) return false;
     // A said-tag pronoun is the open slot speaker when that person is here. It is not a second person.
     if (/^(?:he|she|they|one of them)$/i.test(speaker.trim()) && slotWho && isPresent(slotWho)) return false;
     if (emptySceneAbsence) return true;
@@ -1101,42 +1160,32 @@ export function stripUnauthorizedNpcSpeech(
     return false;
   };
 
-  let next = text;
-  next = next.replace(NPC_SAID_QUOTE, (full, speaker: string, _v: string, _s: string, _o: string, quote: string) =>
-    drop(typedSpeakerOf(quote) ?? speaker) ? '' : full,
-  );
-  next = next.replace(TRAILING_SAID_QUOTE, (full, _o: string, quote: string, _c: string, speaker: string) =>
-    drop(typedSpeakerOf(quote) ?? speaker) ? '' : full,
-  );
-  // T10O — after a quote is stripped, collapse double stops and drop empty speech shells
-  // ("Jax … spoke.." / "said what they had come to say" with no remaining quote).
-  next = next.replace(/\s{2,}/g, ' ').replace(/\s+([.,!?])/g, '$1').replace(/([.!?]){2,}/g, '$1').trim();
-  if (!next) return next;
+  const known: KnownPerson = (name) => isPcSpeaker(name, pcFirst) || isPresent(name);
+  // T10O — collapse double stops before the empty speech shells are judged.
+  const next = text.replace(/\s+([.,!?])/g, '$1').replace(/([.!?]){2,}/g, '$1').trim();
   const kept: string[] = [];
   // Brief 94 — an utterance is one unit: a quote-led sentence with no tag right after a kept NPC quote
   // ("…," she said. "Camp past it.") is that speaker's words, kept or removed with them.
   let npcSpeaking = false;
-  for (const raw of splitProseSentences(next)) {
+  for (const raw of joinClosedOffTags(splitProseSentences(next))) {
     let s = raw.trim();
     if (!s) continue;
     const continues: boolean = npcSpeaking;
     npcSpeaking = false;
+    // A line from someone who is not here goes as a whole sentence, never as a cut inside one.
+    const tags = [...leadingTags(s, known), ...trailingTags(s, known)];
+    if (tags.some((tag) => drop(typedSpeakerOf(tag.quote) ?? tag.who))) continue;
     // T10P — invented PC dialogue drops when the player typed no quotes: PC-tagged lines,
     // and orphan quote-led sentences (continuation of invented PC talk).
     // A quote-led sentence cut from a typed quote ("…before. Most of them…") is still that speaker's words.
     const quoted = /["“]/.test(s) ? s.slice(s.search(/["“]/) + 1).split(/["”]/)[0]! : '';
     const typedOwner = typedSpeakerOf(quoted);
     const typedNpc = !!typedOwner && !isPcSpeaker(typedOwner, pcFirst);
-    const npcTagged = [...s.matchAll(NPC_SAID_QUOTE)].some((m) => !isPcSpeaker(m[1] ?? '', pcFirst))
-      || [...s.matchAll(TRAILING_SAID_QUOTE)].some((m) => !isPcSpeaker(m[4] ?? '', pcFirst));
+    const npcTagged = tags.some((tag) => !isPcSpeaker(tag.who, pcFirst));
+    // A line that calls the player by name is said to the player.
+    const saidToPc = pcFirst.length >= 2 && new RegExp(String.raw`,\s*${pcFirst}\s*[,.!?]`, 'i').test(quoted);
     if (!pcSaid && /["“]/.test(s) && !typedNpc) {
-      let invented = false;
-      for (const m of s.matchAll(NPC_SAID_QUOTE)) {
-        if (isPcSpeaker(m[1] ?? '', pcFirst)) invented = true;
-      }
-      for (const m of s.matchAll(TRAILING_SAID_QUOTE)) {
-        if (isPcSpeaker(m[4] ?? '', pcFirst)) invented = true;
-      }
+      let invented = tags.some((tag) => isPcSpeaker(tag.who, pcFirst));
       if (!invented && pcFirst) {
         const lead = new RegExp(
           String.raw`["“][^"”]+["”]\s*,?\s*(?:${pcFirst}|you)\s+(?:${SPEECH_VERB})\b`,
@@ -1148,7 +1197,7 @@ export function stripUnauthorizedNpcSpeech(
         );
         if (lead.test(s) || mid.test(s)) invented = true;
       }
-      if (!invented && /^["“]/.test(s) && !npcTagged && !continues) invented = true;
+      if (!invented && /^["“]/.test(s) && !npcTagged && !continues && !saidToPc) invented = true;
       if (invented) continue;
     }
     if (/["“]/.test(s)) {
@@ -1159,21 +1208,17 @@ export function stripUnauthorizedNpcSpeech(
     // T10S — a person "answered" with no quote claims a reply that isn't on the page.
     // Ambient "the street answered" / "nobody answered" stay. Else → said nothing.
     // T10AF — never leave "said nothing that…" splices: whole-clause rewrite when content follows
-    // "answered", and heal already-spliced "said nothing that/with/about…".
+    // "answered", and heal already-spliced "said nothing that…". "Said nothing about/with" is plain English.
     // T10AL — "answered that look/gaze" is a physical beat (PC or NPC), not empty speech; never
     // rewrite the PC's answered-look into "and Jax said nothing" after a period splice.
     // Pass 37 — a lead-in such as "she answered plainly" stays when the page already shows the quote.
     const pageHasQuotedSpeech = /["“][^"”]{2,}["”]/.test(text);
-    if (/\bsaid nothing\s+(?:that|with|about)\b/i.test(s)) {
+    if (/\bsaid nothing\s+that\b/i.test(s)) {
       if (/\bsaid nothing\s+that\s+(?:look|gaze|stare|glare|nod|shrug|smile|smirk)\b/i.test(s)) {
         // Physical complement left after a bad replace — restore "answered".
         s = s.replace(/\bsaid nothing\s+that\b/gi, 'answered that');
       } else {
-        const who =
-          s.match(
-            /\b([A-Z][\w'-]*(?:\s+[A-Z][\w'-]*){0,2}|he|she|they)\s+said nothing\s+(?:that|with|about)\b/i,
-          )?.[1] ?? null;
-        s = who ? `${who} said nothing.` : 'They said nothing.';
+        s = `${subjectBefore(s.slice(0, s.search(/\bsaid nothing\s+that\b/i)), known) || 'They'} said nothing.`;
       }
     } else if (
       !pageHasQuotedSpeech
@@ -1181,10 +1226,7 @@ export function stripUnauthorizedNpcSpeech(
       && /\b(?:he|she|they|one of them|[A-Z][\w'-]*(?:\s+[A-Z][\w'-]*){0,2})\s+(?:answered|replied)\b/.test(s)
       && !/\b(?:answered|replied)\s+that\s+(?:look|gaze|stare|glare|nod|shrug|smile|smirk)\b/i.test(s)
     ) {
-      const who =
-        s.match(
-          /\b((?:he|she|they|one of them|[A-Z][\w'-]*(?:\s+[A-Z][\w'-]*){0,2}))\s+(?:answered|replied)\b/i,
-        )?.[1] ?? null;
+      const who = subjectBefore(s.slice(0, s.search(/\b(?:answered|replied)\b/i)), known);
       // PC owns their physical "answered that…" — do not mute them into said-nothing.
       if (who && isPcSpeaker(who, pcFirst)) {
         /* keep */
@@ -1215,8 +1257,25 @@ export function stripUnauthorizedNpcSpeech(
       continue;
     }
     kept.push(s);
+    // The next untagged quote belongs to whoever this beat is about, when that is someone here.
+    const subject = clauseSubject(s, known)?.who ?? '';
+    npcSpeaking = !!subject && !isPcSpeaker(subject, pcFirst) && (isPresent(subject) || (hostiles && !drop(subject)));
   }
   return kept.join(' ').replace(/\s{2,}/g, ' ').trim();
+}
+
+/** `"…this." Dara said.` — a tag closed off from its quote is still that quote's tag. */
+function joinClosedOffTags(sentences: string[]): string[] {
+  const out: string[] = [];
+  for (const sentence of sentences) {
+    const last = out[out.length - 1];
+    if (last && /[.!?]["”]$/.test(last) && CLOSED_OFF_TAG.test(sentence)) {
+      out[out.length - 1] = `${last.replace(/\.(["”])$/, ',$1')} ${sentence}`;
+    } else {
+      out.push(sentence);
+    }
+  }
+  return out;
 }
 
 /** Split on then/and/while/?/; but never inside a quoted span (T10F). */
