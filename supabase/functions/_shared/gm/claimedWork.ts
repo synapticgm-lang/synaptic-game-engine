@@ -37,6 +37,8 @@ const PRODUCT =
 const CLAIM =
   /\b(?:inspect|assess|examine|praise|show(?:ed|ing)?)\b[\s\S]{0,48}\b(?:(?:finished |forge |crafted )?work|what I (?:made|forged)|forged)\b|\b(?:finished (?:forge )?work|forge work|what I (?:made|forged)|laid out the (?:finished )?work)\b/i;
 
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 function heldItems(state: GameState): { id: string; name: string }[] {
   return (state.inventory ?? [])
     .filter((item) => (item.quantity ?? 1) > 0 && (item.name ?? '').trim())
@@ -113,7 +115,7 @@ const DENIED_BEFORE =
 /** After the claim only its own verb can deny it: "the blade was never made", not "held the blade, not smiling". */
 const DENIED_AFTER = /\b(?:was|were|is|are|had|did|could|would)\s+(?:not|never|nowhere)\b|n['’]t\b|\b(?:nowhere|missing|absent)\b/i;
 /** Asking for, offering, trying, or claiming a thing narrates the attempt. It does not say the thing exists. */
-const ATTEMPTED = /\b(?:asked|offered to|tried to|wanted|meant to|hoped to|claimed|(?:he|she|they) said (?:he|she|they)|would|could|should|might)\b/i;
+const ATTEMPTED = /\b(?:asked|wanted|claimed|(?:offered|tried|trying|meant|meaning|hoped|hoping|looked|looking|a way|how) (?:to|for)|(?:he|she|they) said (?:he|she|they)|would|could|should|might)\b(?!.*\b(?:and|then) (?:sold|handed|laid|showed|hammered|forged|crafted|made)\b)/i;
 const PRAISES_WORK = /\b(?:pass it on|fine work|clean work|good work|decent job|hours in that|hinge is seated|strike is clean|clean shape|vouch for that steel)\b/i;
 /** Praise of the smith implies work was seen, unless the same speech says there was none. */
 const PRAISES_SMITH = /\b(?:hands for it|feel for iron|come off a forge|steady hands?|hot metal|swing of the hammer|temper a blade|got the touch|(?:saw|watched|seen)\s+you\s+(?:hammer|forge|make|work|temper|quench)\w*)\b/i;
@@ -127,6 +129,7 @@ const CONDITIONAL = /\b(?:when|until|once|if|unless|bring|show me)\b/i;
 const HANDLED_PRODUCT = /\b(?:turned|held(?!\s+out\s+(?:a|one|his|her|their)\s+(?:hand|palm))|showed|handled|laid|sold|hammered|forged|crafted|worked|made|offered)\b[\s\S]{0,40}?\b((?:iron|steel|metal|rough|simple|small|finished)\s+){0,2}(kni(?:fe|ves)|nails?|horseshoes?|hinges?|blades?)\b/i;
 const FINISHED_WORK = /\b(?:laid(?:\s+\w+){0,3}\s+out\s+(?:the\s+)?(?:finished\s+)?(?:forge\s+)?work|finished forge work|finished work|what they had forged|forged steel|forged piece|work you showed)\b/i;
 const WORK_DONE = /\b(?:laid|held(?!\s+out\s+(?:a|one|his|her|their)\s+(?:hand|palm))|showed|handled|inspected|assessed|displayed|turned(?:\s+\w+){0,6}\s+over|sold|bought|forged|crafted|made|repaired|finished|shone|judged)\b/i;
+const MATERIAL = /\b(iron|steel|coal|metal)\b/i;
 const REPAIR_DONE = /\b(?:after|since|with)\s+the repair\b|\bthe repair\s+(?:was\s+)?(?:held|took|finished|done|complete|good|clean|sound|worked)\b/i;
 
 /** One statement at a time, so a denial in one half of a sentence never hides a claim in the other. */
@@ -144,10 +147,14 @@ function claimsLeftStanding(sentence: string): string[] {
   return rows.slice(denied + 1);
 }
 
-function affirms(statement: string, claim: RegExpMatchArray | null, narrated: boolean): boolean {
+/** `about` is the thing claimed. A claim runs from its verb to that thing, so a denial or an attempt between them counts. */
+function affirms(statement: string, claim: RegExpMatchArray | null, narrated: boolean, about = ''): boolean {
   if (!claim) return false;
   const start = claim.index ?? 0;
-  const end = start + claim[0].length;
+  const verbEnd = start + claim[0].length;
+  const lower = statement.toLowerCase();
+  const thing = about && !lower.slice(0, verbEnd).includes(about) ? lower.indexOf(about, verbEnd) : -1;
+  const end = thing < 0 ? verbEnd : thing + about.length;
   if (DENIED_BEFORE.test(statement.slice(0, end))) return false;
   if (!narrated) return true;
   return !DENIED_AFTER.test(statement.slice(end)) && !ATTEMPTED.test(statement.slice(0, end));
@@ -165,6 +172,25 @@ function carriesProduct(state: GameState, product: string): boolean {
     && heldItems(state).some((item) => item.name.toLowerCase().includes('sword'));
 }
 
+/** The raw material the action works on, when nothing carried is made of it. */
+export function uncarriedMaterial(state: GameState, action: string): string {
+  const material = (action ?? '').match(MATERIAL)?.[1]?.toLowerCase() ?? '';
+  return material && !carriesProduct(state, material) ? material : '';
+}
+
+/** The player working a raw material they do not carry. A missing forge does not excuse it; only having none of it does. */
+function handlesUncarriedMaterial(state: GameState, sentence: string): boolean {
+  const pc = escaped((state.character?.name ?? '').trim().split(/\s+/)[0] ?? '');
+  if (!pc) return false;
+  const worked = sentence.match(new RegExp(
+    `\\b${pc}\\s+(?:(?!not\\b|never\\b)[a-z]+\\s+){0,2}?(?:turned|held|raised|lifted|picked|hefted|gripped|heated|hammered|worked|shaped|bent|beat)\\s+(?:up\\s+|out\\s+)?(?:the|a|an|some|his|her|their)\\s+(?:(?!no\\b)[a-z]+\\s+){0,2}?(iron|steel|coal|metal)(?=[.,;:!?]|$|\\s+(?:over|up|down|in|into|on|onto|against|under|to|with|and|but|out|from|at|by|until|while|as)\\b)`,
+  ));
+  const material = worked?.[1] ?? '';
+  return !!material && !carriesProduct(state, material)
+    && !/\bin (?:his|her|their) (?:mind|head|thoughts)\b/i.test(sentence)
+    && !new RegExp(`\\b(?:no|without|any)\\s+(?:[\\w-]+\\s+){0,2}${material}\\b`, 'i').test(sentence);
+}
+
 export function draftContradictsSettledObjects(state: GameState, action: string, prose: string): boolean {
   const object = resolveObjectClaim(state, action);
   const work = workEventOf(state);
@@ -173,7 +199,12 @@ export function draftContradictsSettledObjects(state: GameState, action: string,
   const head = noun.split(/\s+/).pop() ?? noun;
   const crafted = state.craftAttempt?.succeeded === true && state.craftAttempt.source === 'craft';
   const craftedHeld = crafted && heldItems(state).some((item) => namesMatch(item.name, state.craftAttempt?.itemName ?? ''));
-  const narrationClaims = (statement: string): boolean => {
+  // Handling what the player really carries, or empty hands, says nothing about the missing thing.
+  const realThings = heldItems(state).map((item) => item.name).filter((name) => !missingName || !namesMatch(name, missingName)).map(escaped);
+  const handledForReal = new RegExp(`\\b(?:turned|held|showed|handled|laid)\\s+(?:(?:out|up|over|down)\\s+)?(?:(?:the|a|an|his|her|their)\\s+)?(?:${['(?:empty|bare) hands', ...realThings].join('|')})\\b(?:\\s+(?:over|out|up|down))?`, 'gi');
+  const material = !crafted && (!!missingName || !!uncarriedMaterial(state, action));
+  const narrationClaims = (row: string): boolean => {
+    const statement = row.replace(handledForReal, 'had');
     const handled = statement.match(HANDLED_PRODUCT);
     const product = handled?.[0].match(CRAFT_PRODUCT)?.[0] ?? '';
     if (product && !/\bhinges of\b/i.test(statement) && !/\bblade of (?:his|her|their) knife\b/i.test(statement) && !carriesProduct(state, product) && affirms(statement, handled, true)) return true;
@@ -181,11 +212,13 @@ export function draftContradictsSettledObjects(state: GameState, action: string,
     if (!missingName) return false;
     const lower = statement.toLowerCase();
     const namesIt = lower.includes(head) || /\b(?:forge work|displayed work|finished work)\b/i.test(statement);
-    return (namesIt && affirms(statement, statement.match(WORK_DONE), true)) || affirms(statement, statement.match(REPAIR_DONE), true);
+    return (namesIt && affirms(statement, statement.match(WORK_DONE), true, head)) || affirms(statement, statement.match(REPAIR_DONE), true);
   };
   return splitProseSentences(prose ?? '').some((sentence) => {
     if (CONDITIONAL.test(sentence)) return false;
-    if (claimsLeftStanding(sentence.replace(/["“][^"”]*["”]/g, ' ')).some(narrationClaims)) return true;
+    const narrated = sentence.replace(/["“][^"”]*["”]/g, ' ');
+    if (material && handlesUncarriedMaterial(state, narrated)) return true;
+    if (claimsLeftStanding(narrated).some(narrationClaims)) return true;
     if (crafted && object.status !== 'missing') return false;
     return [...sentence.matchAll(/["“]([^"”]+)["”]/g)].some((row) => {
       const said = row[1] ?? '';

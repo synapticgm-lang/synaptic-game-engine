@@ -164,6 +164,7 @@ export function buildTalkEnvelope(
   const beats = packet.infoSheet ? [] : (packet.recentBeats ?? []).slice(-2).map((b) => `- ${clip(b, 220)}`);
   const bystanders = who ? bystandersOf(state, who) : livingCast(state);
   const stance = who ? stanceOf(state, who) : '';
+  const pc = (state.character?.name ?? '').trim();
   const answers = (settled?.speech?.answers ?? []).map((row) => {
     if (row.kind !== 'open') return `${row.respondent}: ${row.fact}`;
     const context = (row.context ?? '').trim();
@@ -178,7 +179,9 @@ export function buildTalkEnvelope(
     `BYSTANDERS: ${bystanders.length ? bystanders.join(', ') : '(none)'}`,
     answers ? `SETTLED ANSWER: ${answers}` : '',
     'addressedNpcMustRespond: true',
-    'spoken answer: the addressee answers in their own words.',
+    who && pc
+      ? `spoken answer: the attempt is ${pc}'s, so "I" and "my" in it mean ${pc}, who has already said it. ${who} answers it in their own words.`
+      : 'spoken answer: the addressee answers in their own words.',
     settled?.outcome === 'refusal' ? 'OUTCOME: refused' : '',
     met ? `ALREADY MET: ${who}` : '',
     told ? `ALREADY TOLD: ${fact}` : fact ? `KNOWN CARD: ${fact}` : '',

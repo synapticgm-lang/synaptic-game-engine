@@ -42,7 +42,9 @@ function lostSpeechIssue(lost: LostSpeech): string {
     : lost.reason === 'count'
       ? 'It states a number the facts do not give. Say it without that number.'
       : lost.reason === 'pc-voice'
-        ? 'It reads as if the player says it. Name who says it, beside the words.'
+        ? lost.speaker
+          ? `It speaks as the player. ${lost.speaker} answers the player, as ${lost.speaker}, in new words.`
+          : 'It reads as if the player says it. Name who says it, beside the words.'
       : lost.speaker
         ? 'Keep what they mean, in plain words, with only the names in the REF ENUM.'
         : 'Set its speaker_tok to the person here who says it, from the REF ENUM.';
@@ -69,7 +71,8 @@ export function candidateIssues(state: GameState, packet: CompletedEventPacket, 
   if (!storyHasBody(text)) issues.push('The draft has no usable scene.');
   if (/\bI am listening\b/i.test(text)) issues.push('A listening stub is not a reply.');
   if (/keep only what the scene already established/i.test(text)) issues.push('A writer instruction is not a scene.');
-  if (/@[A-Za-z]|WRITER_MARKER|I already told/i.test(text)) issues.push('The draft still carries a writer leak.');
+  // "I already told Zora? No." is the writer talking to itself. Inside quote marks the same words are only speech.
+  if (/@[A-Za-z]|WRITER_MARKER/.test(text) || /\bI already told\b[^.!?]*\?/.test(text.replace(/["“][^"”]*["”]/g, ' '))) issues.push('The draft still carries a writer leak.');
   const present = new Set([
     ...peopleHere(state),
     ...livingHostileRoster(state),

@@ -15,6 +15,7 @@ import {
 import { acceptObeyedStoryBody } from './ledgerNounObey';
 import { pcPov } from './narrativePov';
 import { splitProseSentences } from './proseSentences';
+import { speaksAsPlayer } from './speakerVoice';
 import { formatNpcMemoriesForPrompt, presentNpcRecords } from './npcRecords';
 import { isNounAdjunctBefore } from './npcMemory';
 import { currentSceneLedger, weaponsNotInHand } from './infoSheet';
@@ -36,6 +37,8 @@ export interface TokenLine {
   /** The words came with no quote marks and no said-tag: they may be narration written into the speech slot. */
   bare?: boolean;
   written?: string; // the writer's own sentence around the words (said-tag + narration), painted when it passes the line checks
+  /** The words are the player's, put in this speaker's mouth (`speaksAsPlayer`). */
+  asPlayer?: boolean;
 }
 /** One accepted writer speech line: who said it (ledger ref), quote id, and the words. */
 export interface SpokenLine {
@@ -105,6 +108,7 @@ function tidy(text: string): string {
     .replace(/\s{2,}/g, ' ')
     .replace(/\s+([,.;:!?])/g, '$1')
     .replace(/,\s*,/g, ',')
+    .replace(/(?<!\.|\betc)([.!?]),(?=\s|$)/gi, '$1')
     .trim();
 }
 /** True when the span is an empty `[]` slot (unbound item/name), not a filled bracket. */
@@ -229,7 +233,7 @@ function readSpeechLine(line: TokenLine, refs: TokenUseRef[]): TokenLine {
   if (!/[.!?\u2026]$/.test(words)) words += '.';
   return { fn: 'speech', text: words, speaker_tok: speaker, spoken: true, ...(bare ? { bare } : {}), ...(written ? { written: text } : {}) };
 }
-export function tellsSpeechFromOutside(beat: TokenBeat, enumRefs: LedgerRef[], state: GameState): TokenBeat {
+export function tellsSpeechFromOutside(beat: TokenBeat, enumRefs: LedgerRef[], state: GameState, action = ''): TokenBeat {
   const pc = (state.character?.name ?? '').trim().split(/\s+/)[0] ?? '';
   const namesPc = (words: string) => {
     if (pc.length < 2) return false;
@@ -247,7 +251,9 @@ export function tellsSpeechFromOutside(beat: TokenBeat, enumRefs: LedgerRef[], s
     const display = (row?.display ?? '').replace(/^(?:the|a|an)\s+/i, '').trim();
     if (!display) return [];
     const mem = (state.npcMemories ?? []).find((m) => m.npcName?.toLowerCase() === display.toLowerCase());
-    const labels = [display, ...display.split(/\s+/), mem?.sheet?.job, mem?.roleHint];
+    // A trade is called by its last word: a gate keeper is "keeper".
+    const trades = [mem?.sheet?.job, mem?.roleHint].flatMap((trade) => [trade, trade?.split(/\s+/).pop()]);
+    const labels = [display, ...display.split(/\s+/), ...trades];
     return [...new Set(labels.map((l) => String(l ?? '').trim().toLowerCase()).filter((l) => l.length >= 3))];
   };
   // The label as the subject of what follows ("The traveler paused"); "Garth. I keep…" is the speaker naming themselves.
@@ -257,9 +263,21 @@ export function tellsSpeechFromOutside(beat: TokenBeat, enumRefs: LedgerRef[], s
       const next = words.match(new RegExp(`^(?:(?:the|a|an)\\s+)?${escRe(w)}(?:['\u2019]s)?(\\s+\\S)`, 'i'))?.[1];
       return !!next && /\s[a-z]/.test(next);
     });
+  // "Hart" is no sign of who speaks when two Harts are known.
+  const sharedLabel = (label: string, tok: string) => {
+    const own = selfWords(tok)[0];
+    return [...(state.npcMemories ?? []).map((m) => m.npcName), ...enumRefs.map((r) => r.display), state.character?.name]
+      .some((name) => !!name && name.toLowerCase() !== own && name.toLowerCase().split(/\s+/).includes(label));
+  };
   let changed = false;
   const lines = beat.lines.map((line) => {
-    if (!line.spoken || !line.bare || !line.speaker_tok) return line;
+    if (!line.spoken || !line.speaker_tok) return line;
+    const words = line.text.replace(/@t(\d+)\b/gi, (_m, n: string) => beatRowOf(beat, enumRefs)(`t${n}`)?.display ?? '');
+    if (speaksAsPlayer(words, selfWords(line.speaker_tok).filter((label) => !sharedLabel(label, line.speaker_tok!)), action)) {
+      changed = true;
+      return { ...line, asPlayer: true };
+    }
+    if (!line.bare) return line;
     if (!namesPc(line.text) && !opensOnSelf(line.text, line.speaker_tok)) return line;
     changed = true;
     return { fn: 'react' as LineFn, text: line.text };
@@ -1268,6 +1286,7 @@ export function classifyTokenLine(
   /** Talk turns: the addressed NPC who must own the primary speech line. */
   addressedSpeaker?: string
 ): LineVerdict {
+  if (line.asPlayer) return { ok: false, reason: 'pc-voice' };
   if (line.fn === 'speech' && line.text.includes('\\')) return { ok: false, reason: 'speech-shape' };
   // T10R — writer hook that is only `@` / `@tN` is never a book sentence.
   if (isBareTokenStub(line.text)) return { ok: false, reason: 'unbound-tok' };
@@ -2118,7 +2137,7 @@ export function acceptTokenOrLedgerStory(
   for (const cand of candidates) {
     const parsed = parseTokenBeat(cand, packet?.playerAction);
     if (!parsed) continue;
-    const beat = tellsSpeechFromOutside(seatLiveSpeakers(reseatSpeechSpeakers(normalizeBeatRefs(parsed, enumRefs, { thingsOnly: !opts?.lenient }), enumRefs), enumRefs, state, packet), enumRefs, state);
+    const beat = tellsSpeechFromOutside(seatLiveSpeakers(reseatSpeechSpeakers(normalizeBeatRefs(parsed, enumRefs, { thingsOnly: !opts?.lenient }), enumRefs), enumRefs, state, packet), enumRefs, state, packet?.playerAction);
     const addressed = addressedSpeakerOf(packet);
     if (addressed && !primarySpeechMatchesAddressee(beat, enumRefs, addressed)) {
       // A speaker mismatch rejects the draft. Dropping every speech line would make the page easier to accept by losing the reply.

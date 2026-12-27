@@ -3,6 +3,7 @@
  * A typed craft step names the product or held item. The current place owns the forge.
  */
 import type { GameState, Item } from './types.ts';
+import { uncarriedMaterial } from './claimedWork.ts';
 import { addItem } from './inventory.ts';
 import { parsePlayerSteps, sheetContextFromState } from './intentParser.ts';
 
@@ -68,6 +69,7 @@ export function resolveStoryCraftTurn(state: GameState, input: string): StoryCra
 
   const repair = /\b(?:repair|mend|sharpen)\b/i.test(craft.clause ?? input);
   const held = repair ? heldRepairTarget(state, itemName) : undefined;
+  const material = uncarriedMaterial(state, input);
   const atForge = roomHasForge(state);
   const turn = state.turn ?? 0;
 
@@ -76,7 +78,7 @@ export function resolveStoryCraftTurn(state: GameState, input: string): StoryCra
       state,
       itemName,
       `Craft: ${itemName} — not forged (no forge here)`,
-      `No ${itemName} was forged. There is no forge here.`,
+      `No ${itemName} was forged. There is no forge here${material ? `, and ${state.character.name} carries no ${material}` : ''}.`,
     );
   }
   if (repair && !held) {

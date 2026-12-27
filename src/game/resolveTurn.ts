@@ -2238,13 +2238,17 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         debugLogger.record('WARN', `Rate limited — retry ${attempt}/4`, { delayMs });
         setRetryStatus(`Rate limited — retry ${attempt}/4 in ${Math.round(delayMs / 1000)}s…`);
       };
-      const callGmDurable = async (payload: string): Promise<GmResult> => {
+      const callGmDurable = async (payload: string, rewriteRequest?: string): Promise<GmResult> => {
         const gmCall = callGmOverride ?? callGm;
+        // The writer reads the packet, not `payload`, so what a rewrite must fix travels on the packet.
+        const writerState = rewriteRequest
+          ? { ...liveCurrent, completedEvent: { ...(liveCurrent.completedEvent ?? preparedEvent.packet), rewriteRequest } }
+          : liveCurrent;
         // Brief 17 — writerRequest stage: build the typed request once; never send the full save.
         const openingPage = isUnwrittenLiveOpening(liveCurrent);
         const tokenSchema = openingPage ? OPENING_PAGE_JSON_SCHEMA : tokenBeatSchemaFor(liveCurrent);
         const writerRequest = buildWriterRequest(
-          liveCurrent,
+          writerState,
           payload,
           settingsRef.current,
           activeLoreCards,
@@ -2257,7 +2261,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
           }
           try {
             return await gmCall(
-              liveCurrent,
+              writerState,
               payload,
               settingsRef.current,
               activeLoreCards,
@@ -2416,7 +2420,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
           rewrite: async (problem) =>
             withTrainLogJob(
               'rewrite',
-              async () => (await callGmDurable(`${gmPlayerPayload}\n\n${problem}`)).text,
+              async () => (await callGmDurable(`${gmPlayerPayload}\n\n${problem}`, problem)).text,
               { engine_facts: frozenEngineFacts, engine_facts_provenance: 'packet' }
             ),
           repair: (request) =>

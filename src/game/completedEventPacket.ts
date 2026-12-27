@@ -237,6 +237,8 @@ export interface CompletedEventPacket {
    * The edge prints this string. It does not rebuild it (the edge talk module is a stub).
    */
   talkContext?: string;
+  /** Second draft only: what was wrong with the first one. */
+  rewriteRequest?: string;
   /** Locked weather / ground / terrain / gate access for this beat. */
   physicalScene?: string[];
   /** Live HP/MP/SP the writer must not contradict. */
@@ -2467,7 +2469,7 @@ export function formatWriterFacingEvent(
   const answerLine = panelRead
     ? `{"fn":"react","text":"<sentence: what that change meant to ${who} now, as plain words — ${housingClause}>"}`
     : talkedTo && actorTok
-      ? `{"fn":"speech","speaker_tok":"${actorTok}","text":"<the spoken words only for @${actorTok} said now — no said-tag inside the line; speaker_tok is the attribution — not a report of what they said>"}`
+      ? `{"fn":"speech","speaker_tok":"${actorTok}","text":"<what @${actorTok} says back to ${povExample(pov, { second: 'you', third: '{N}', first: 'me' })} now: the spoken words only — no said-tag inside the line; speaker_tok is the attribution — not a report of what they said>"}`
       : `{"fn":"react","text":"<sentence: how ${actorTok ? `@${actorTok} or ` : ''}the room answered>"}`;
   const refsShape = [
     ...(placeTok ? [`{"tok":"${placeTok}","use":"place"}`] : []),
@@ -2528,6 +2530,9 @@ export function formatWriterFacingEvent(
     if (packet.crowdConstraint) lines.push(packet.crowdConstraint);
     if (packet.mechanicalConstraint) lines.push(packet.mechanicalConstraint);
     if (packet.travelConstraint) lines.push(packet.travelConstraint);
+  }
+  if (packet.rewriteRequest) {
+    lines.push('', `REWRITE: your last draft was not used. Write the whole scene again, same facts, with this put right:\n${packet.rewriteRequest}`);
   }
   return lines.join('\n').trim();
 }
