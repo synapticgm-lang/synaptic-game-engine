@@ -37,6 +37,14 @@ export interface TownStreet {
   kind: 'main' | 'lane' | 'alley';
 }
 
+export interface TownPlot {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface TownLayout {
   settlementId: string;
   name: string;
@@ -48,6 +56,8 @@ export interface TownLayout {
   river: Array<[number, number]> | null;
   streets: TownStreet[];
   buildings: TownBuilding[];
+  /** Buildable empty squares. Missing on older saves. */
+  plots?: TownPlot[];
   discovered: boolean;
 }
 
@@ -129,18 +139,18 @@ export function townSeedKey(seed: TownSeed): string {
 export function generateTownLayout(seed: TownSeed): TownLayout {
   const rng = createHashRng(townSeedKey(seed), 'layout');
   const archetype = archetypeOf(seed.kind, seed.biome);
-  const width = archetype === 'city' ? 220 : archetype === 'hamlet' ? 120 : 160;
-  const height = archetype === 'city' ? 180 : archetype === 'hamlet' ? 100 : 140;
+  const width = archetype === 'city' ? 260 : archetype === 'hamlet' ? 150 : 210;
+  const height = archetype === 'city' ? 210 : archetype === 'hamlet' ? 120 : 176;
   const count = buildingCount(archetype);
   const roles = rolesFor(archetype);
   const buildings: TownBuilding[] = [];
   const streets: TownStreet[] = [
-    { id: 'main', points: [[8, height / 2], [width - 8, height / 2]], kind: 'main' },
-    { id: 'cross', points: [[width / 2, 8], [width / 2, height - 8]], kind: 'main' },
+    { id: 'main', points: bowed([[8, height / 2], [width * 0.34, height / 2], [width * 0.66, height / 2], [width - 8, height / 2]], rng, 7), kind: 'main' },
+    { id: 'cross', points: bowed([[width / 2, 8], [width / 2, height * 0.34], [width / 2, height * 0.66], [width / 2, height - 8]], rng, 7), kind: 'main' },
   ];
   if (archetype !== 'hamlet') {
-    streets.push({ id: 'lane-n', points: [[16, height * 0.28], [width - 16, height * 0.28]], kind: 'lane' });
-    streets.push({ id: 'lane-s', points: [[16, height * 0.72], [width - 16, height * 0.72]], kind: 'lane' });
+    streets.push({ id: 'lane-n', points: bowed([[16, height * 0.28], [width * 0.5, height * 0.28], [width - 16, height * 0.28]], rng, 5), kind: 'lane' });
+    streets.push({ id: 'lane-s', points: bowed([[16, height * 0.72], [width * 0.5, height * 0.72], [width - 16, height * 0.72]], rng, 5), kind: 'lane' });
   }
 
   for (let i = 0; i < count; i++) {
@@ -149,14 +159,16 @@ export function generateTownLayout(seed: TownSeed): TownLayout {
     const blueprint = pickBlueprint({ seed: townSeedKey(seed), key: `${role}-${i}`, familyId });
     const rooms = instantiateBlueprint(blueprint);
     const footprint = footprintFromBlueprint(rooms);
-    const scale = 2.4;
+    const scale = 4.2;
     const fw = Math.max(8, footprint.width * scale);
     const fh = Math.max(8, footprint.height * scale);
+    const samples = streetSamples(streets);
     let placed = false;
-    for (let attempt = 0; attempt < 40 && !placed; attempt++) {
-      const x = 10 + rng() * (width - fw - 20);
-      const y = 10 + rng() * (height - fh - 20);
-      if (buildings.some((b) => overlaps(b, x, y, fw, fh))) continue;
+    for (let attempt = 0; attempt < 80 && !placed; attempt++) {
+      const x = 12 + rng() * (width - fw - 24);
+      const y = 12 + rng() * (height - fh - 24);
+      if (buildings.some((b) => overlaps(b, x - 2, y - 2, fw + 4, fh + 4))) continue;
+      if (attempt < 56 && hitsStreet(samples, x, y, fw, fh)) continue;
       buildings.push({
         id: `${seed.settlementId}-b${i}`,
         name: `${role[0]!.toUpperCase()}${role.slice(1)} ${i + 1}`,
@@ -193,6 +205,8 @@ export function generateTownLayout(seed: TownSeed): TownLayout {
         ]
       : null;
 
+  const plots = placeEmptyPlots(seed.settlementId, width, height, buildings, rng, streets);
+
   return {
     settlementId: seed.settlementId,
     name: seed.name,
@@ -204,8 +218,66 @@ export function generateTownLayout(seed: TownSeed): TownLayout {
     river,
     streets,
     buildings,
+    plots,
     discovered: true,
   };
+}
+
+function streetSamples(streets: TownStreet[]): Array<[number, number]> {
+  const pts: Array<[number, number]> = [];
+  for (const street of streets) {
+    for (let i = 0; i < street.points.length - 1; i++) {
+      const [x1, y1] = street.points[i]!;
+      const [x2, y2] = street.points[i + 1]!;
+      for (let t = 0; t <= 1; t += 0.08) pts.push([x1 + (x2 - x1) * t, y1 + (y2 - y1) * t]);
+    }
+  }
+  return pts;
+}
+
+function hitsStreet(samples: Array<[number, number]>, x: number, y: number, w: number, h: number): boolean {
+  const pad = 7;
+  return samples.some(([sx, sy]) => sx > x - pad && sx < x + w + pad && sy > y - pad && sy < y + h + pad);
+}
+
+function bowed(points: Array<[number, number]>, rng: () => number, amp: number): Array<[number, number]> {
+  return points.map(([x, y], i) => {
+    if (i === 0 || i === points.length - 1) return [x, y];
+    return [x + (rng() - 0.5) * amp * 2, y + (rng() - 0.5) * amp * 2];
+  });
+}
+
+function placeEmptyPlots(
+  settlementId: string,
+  width: number,
+  height: number,
+  buildings: TownBuilding[],
+  rng: () => number,
+  streets: TownStreet[] = []
+): TownPlot[] {
+  const plots: TownPlot[] = [];
+  const count = width >= 200 ? 4 : 3;
+  const samples = streetSamples(streets);
+  for (let i = 0; i < count; i++) {
+    const w = 16 + rng() * 6;
+    const h = 13 + rng() * 5;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const x = 12 + rng() * (width - w - 24);
+      const y = 12 + rng() * (height - h - 24);
+      const hitBuilding = buildings.some((b) => overlaps(b, x, y, w, h));
+      const hitPlot = plots.some((p) => !(x + w < p.x || p.x + p.w < x || y + h < p.y || p.y + p.h < y));
+      if (hitBuilding || hitPlot || hitsStreet(samples, x, y, w, h)) continue;
+      plots.push({ id: `${settlementId}-plot-${i}`, x, y, w, h });
+      break;
+    }
+  }
+  return plots;
+}
+
+/** Plots stored on the layout, or a deterministic set for older saves that predate Empty Plots. */
+export function plotsForTown(town: TownLayout): TownPlot[] {
+  if (town.plots?.length) return town.plots;
+  return placeEmptyPlots(town.settlementId, town.width, town.height, town.buildings, createHashRng(town.seed, 'plots'), town.streets);
 }
 
 export function buildingFootprintPolygon(building: TownBuilding): Array<[number, number]> {

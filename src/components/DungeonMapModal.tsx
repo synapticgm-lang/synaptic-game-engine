@@ -29,6 +29,10 @@ import { isGenericMapPlace } from '../game/questPlay';
 import { isInteriorMap, isInteriorPlace, isStreetMap, mapScaleLabel } from '../game/placeAuthority';
 import type { Location3D } from '../game/types';
 import { exteriorDoor, exteriorWalls, isShipPlan, planRoomOf, shipHullOutline, windowMarks } from '../game/floorPlan';
+import type { MapSkinId } from '../game/mapSkin';
+import { fantasyFloorForRoom } from '../data/fantasyMapAssets';
+import { fantasyPropsForRoom } from './maps/InteriorPlanCanvas';
+import { FantasyMapDefs, FantasyStamp, useFantasyMapArt } from './maps/fantasyMapArt';
 
 interface DungeonMapModalProps {
   isOpen: boolean;
@@ -42,6 +46,7 @@ interface DungeonMapModalProps {
   aloneArrival?: boolean;
   /** People the ledger places with the player right now (person symbol on your room). */
   peopleHereCount?: number;
+  skin?: MapSkinId;
   onMoveNode: (nodeId: string) => void;
   onExitDungeon: () => void;
   onEnsureLocalMap?: () => void;
@@ -131,6 +136,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
   combatLocked = false,
   aloneArrival = false,
   peopleHereCount = 0,
+  skin = 'fantasy',
   onMoveNode,
   onExitDungeon,
   onEnsureLocalMap,
@@ -431,6 +437,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
               building={isHallPlan}
               combatLocked={combatLocked}
               symbolCtx={symbolCtx}
+              skin={skin}
             />
           )}
           </div>
@@ -489,6 +496,7 @@ function InteriorFloorPlan({
   building = false,
   combatLocked = false,
   symbolCtx,
+  skin = 'fantasy',
 }: {
   dungeon: ActiveDungeonState;
   currentNodeId: string;
@@ -498,7 +506,10 @@ function InteriorFloorPlan({
   building?: boolean;
   combatLocked?: boolean;
   symbolCtx: MapSymbolContext;
+  skin?: MapSkinId;
 }) {
+  const fantasyPaint = skin === 'fantasy' && building;
+  useFantasyMapArt(fantasyPaint);
   const nodes = nodesOnInteriorFloor(dungeon, viewZ);
   const organic = building;
   const unit = building ? 92 : 84;
@@ -684,6 +695,7 @@ function InteriorFloorPlan({
     <div className="relative" style={{ minWidth: width, minHeight: height }}>
       <svg className="absolute inset-0" width={width} height={height} aria-hidden>
         <defs>
+          {fantasyPaint && <FantasyMapDefs prefix="dungeon-fantasy" floor={42} parchment={220} />}
           <pattern id="sgm-stone-hatch" width="8" height="8" patternUnits="userSpaceOnUse">
             <path d="M0 8 L8 0" stroke="#3a4a4a" strokeWidth="0.6" opacity="0.35" />
           </pattern>
@@ -696,7 +708,8 @@ function InteriorFloorPlan({
           </radialGradient>
         </defs>
         <rect width={width} height={height} fill="#0e1012" opacity="1" />
-        <rect width={width} height={height} fill="url(#sgm-stone-hatch)" opacity="0.2" />
+        {fantasyPaint && <rect width={width} height={height} fill="url(#dungeon-fantasy-parchment)" />}
+        <rect width={width} height={height} fill="url(#sgm-stone-hatch)" opacity={fantasyPaint ? 0 : 0.2} />
         {building && isShipPlan(dungeon.dungeonName) && (
           <polygon
             points={shipHullOutline(floorRooms).map((pt) => `${pad + pt.x * unit},${pad + pt.y * unit}`).join(' ')}
@@ -748,6 +761,35 @@ function InteriorFloorPlan({
                 strokeDasharray={isSecret ? '4 4' : undefined}
                 opacity={1}
               />
+              {fantasyPaint && isVisited && (
+                <rect
+                  x={box.x}
+                  y={box.y}
+                  width={box.w}
+                  height={box.h}
+                  fill={fantasyFloorForRoom(node.name) === 'floor-boards' ? 'url(#dungeon-fantasy-boards)' : 'url(#dungeon-fantasy-flags)'}
+                  pointerEvents="none"
+                />
+              )}
+              {fantasyPaint && isVisited && (
+                <g pointerEvents="none" filter="url(#dungeon-fantasy-cast)">
+                  {fantasyPropsForRoom(node.name).map((id, i) => {
+                    const span = Math.min(box.w, box.h);
+                    const pw = Math.max(28, Math.min(span * 0.34, box.w - 16));
+                    const ph = Math.max(28, Math.min(span * 0.34, box.h - 18));
+                    return (
+                      <FantasyStamp
+                        key={`${node.id}-${id}-${i}`}
+                        id={id}
+                        x={box.x + 10 + (i % 2) * Math.max(pw * 0.92, box.w * 0.38)}
+                        y={box.y + 16 + Math.floor(i / 2) * Math.max(ph * 0.88, box.h * 0.34)}
+                        w={pw}
+                        h={ph}
+                      />
+                    );
+                  })}
+                </g>
+              )}
               {!isVisited && !isSecret && (
                 <rect
                   x={box.x + 2}
@@ -759,8 +801,11 @@ function InteriorFloorPlan({
                   pointerEvents="none"
                 />
               )}
+              {building && roomHasVerticalLink(dungeon, node) && fantasyPaint && isVisited && (
+                <FantasyStamp id="prop-stairs" x={box.x + box.w * 0.52} y={box.y + box.h * 0.38} w={Math.max(28, Math.min(box.w, box.h) * 0.36)} h={Math.max(28, Math.min(box.w, box.h) * 0.36)} />
+              )}
               {building && roomHasVerticalLink(dungeon, node) && (
-                <g pointerEvents="none" opacity={isVisited ? 0.85 : 0.45}>
+                <g pointerEvents="none" opacity={fantasyPaint ? 0 : isVisited ? 0.85 : 0.45}>
                   {[0, 1, 2, 3, 4].map((i) => {
                     const along = box.w >= box.h;
                     const t = 6 + i * 6;
@@ -831,7 +876,11 @@ function InteriorFloorPlan({
             {connectionMarks}
           </g>
         )}
-        <MapCompass x={width - 36} y={36} />
+        {fantasyPaint ? (
+          <FantasyStamp id="ornament-compass" x={width - 78} y={10} w={64} h={64} />
+        ) : (
+          <MapCompass x={width - 36} y={36} />
+        )}
       </svg>
       {nodes.map((node) => {
         const box = roomBox(node);
@@ -867,7 +916,13 @@ function InteriorFloorPlan({
               <>
                 <span
                   className={`sgm-map-poi text-[11px] font-medium leading-tight ${
-                    isCurrent ? 'text-amber-50' : 'text-stone-100'
+                    skin === 'fantasy' && building
+                      ? isCurrent
+                        ? 'text-[#3b2a18]'
+                        : 'text-[#4a3420]'
+                      : isCurrent
+                        ? 'text-amber-50'
+                        : 'text-stone-100'
                   }`}
                 >
                   {node.name}

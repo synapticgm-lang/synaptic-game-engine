@@ -2,6 +2,8 @@ import React from 'react';
 import type { InteriorRoomSpec } from '@/game/mapEngine';
 import { sharedWall, shipHullOutline } from '@/game/floorPlan';
 import { MAP_SKIN_PALETTE, type MapSkinId } from '@/game/mapSkin';
+import { fantasyFloorForRoom, type FantasyMapAssetId } from '@/data/fantasyMapAssets';
+import { FantasyMapDefs, FantasyStamp, useFantasyMapArt } from './fantasyMapArt';
 
 interface Props {
   rooms: InteriorRoomSpec[];
@@ -45,9 +47,23 @@ function doorGap(
   };
 }
 
+export function fantasyPropsForRoom(label: string): FantasyMapAssetId[] {
+  const text = label.toLowerCase();
+  if (/stair|ladder|hatch|lift/.test(text)) return ['prop-stairs'];
+  if (/bed|guest|chamber|quarters|bunk/.test(text)) return ['prop-bed'];
+  if (/forge|smith/.test(text)) return ['prop-forge', 'prop-barrels'];
+  if (/kitchen|hearth/.test(text)) return ['prop-hearth', 'prop-table'];
+  if (/bar|tap|common|tavern|inn/.test(text)) return ['prop-bar', 'prop-table', 'prop-hearth'];
+  if (/shop|counter|store|storage|warehouse/.test(text)) return ['prop-shop', 'prop-barrels'];
+  if (/entry|foyer/.test(text)) return ['prop-barrels'];
+  return ['prop-table'];
+}
+
 /** Aged-ink / CAD interior plan with door swings, stairs, and soft fog of war. */
 export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, ship, floor = 0 }) => {
   const p = MAP_SKIN_PALETTE[skin];
+  const fantasy = skin === 'fantasy';
+  useFantasyMapArt(fantasy);
   const floorRooms = rooms.filter((r) => r.z === floor);
   const pad = 36;
   const unit = 88;
@@ -55,7 +71,7 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
   const maxY = Math.max(...floorRooms.map((r) => r.y + r.h), 1);
   const width = pad * 2 + maxX * unit;
   const height = pad * 2 + maxY * unit;
-  const visited = new Set(visitedIds ?? floorRooms.filter((_, i) => i % 2 === 0).map((r) => r.id));
+  const visited = new Set(visitedIds ?? floorRooms.map((r) => r.id));
   const hull = ship
     ? shipHullOutline(floorRooms.map((r) => ({ x: pad + r.x * unit, y: pad + r.y * unit, w: r.w * unit, h: r.h * unit })))
     : [];
@@ -72,6 +88,7 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
       aria-label="Interior floor plan"
     >
       <defs>
+        {fantasy && <FantasyMapDefs prefix="interior-fantasy" floor={42} parchment={220} />}
         <pattern id={`ink-paper-${skin}`} width="16" height="16" patternUnits="userSpaceOnUse">
           <rect width="16" height="16" fill={inkPaper ? '#e6d3a8' : p.background} />
           <circle cx="3" cy="5" r="0.5" fill={p.muted} opacity="0.2" />
@@ -82,9 +99,14 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
           </clipPath>
         ))}
       </defs>
-      <rect width={width} height={height} fill={`url(#ink-paper-${skin})`} />
+      <rect width={width} height={height} fill={fantasy ? 'url(#interior-fantasy-parchment)' : `url(#ink-paper-${skin})`} />
       {hull.length > 0 && (
-        <polygon points={hull.map((pt) => `${pt.x},${pt.y}`).join(' ')} fill={p.land} stroke={p.ink} strokeWidth={3.4} />
+        <polygon
+          points={hull.map((pt) => `${pt.x},${pt.y}`).join(' ')}
+          fill={fantasy ? '#c4a574' : p.land}
+          stroke={p.ink}
+          strokeWidth={3.4}
+        />
       )}
       {floorRooms.map((r) => {
         const x = pad + r.x * unit;
@@ -92,13 +114,37 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
         const w = r.w * unit;
         const h = r.h * unit;
         const seen = visited.has(r.id);
+        const floorId = fantasyFloorForRoom(r.label);
+        const props = fantasy ? fantasyPropsForRoom(r.label) : [];
         return (
           <g key={r.id} data-room={r.id} data-fog={seen ? 'visited' : 'unvisited'}>
-            <rect x={x} y={y} width={w} height={h} fill={seen ? (inkPaper ? '#f3e6c4' : p.visited) : p.unvisited} opacity={seen ? 1 : 0.78} />
-            <rect x={x} y={y} width={w} height={h} fill="none" stroke={p.wall} strokeWidth={skin === 'scifi' ? 1.8 : 3.6} />
+            {fantasy ? (
+              <rect
+                x={x}
+                y={y}
+                width={w}
+                height={h}
+                fill={floorId === 'floor-boards' ? 'url(#interior-fantasy-boards)' : 'url(#interior-fantasy-flags)'}
+              />
+            ) : (
+              <rect x={x} y={y} width={w} height={h} fill={seen ? (inkPaper ? '#f3e6c4' : p.visited) : p.unvisited} opacity={seen ? 1 : 0.78} />
+            )}
+            {fantasy && seen && (
+              <g clipPath={`url(#room-clip-${skin}-${r.id})`} filter="url(#interior-fantasy-cast)">
+                {props.map((id, i) => {
+                  const span = Math.min(w, h);
+                  const pw = Math.max(28, Math.min(span * 0.34, w - 16));
+                  const ph = Math.max(28, Math.min(span * 0.34, h - 18));
+                  const px = x + 10 + (i % 2) * Math.max(pw * 0.92, w * 0.38);
+                  const py = y + 16 + Math.floor(i / 2) * Math.max(ph * 0.88, h * 0.34);
+                  return <FantasyStamp key={`${r.id}-${id}-${i}`} id={id} x={px} y={py} w={pw} h={ph} />;
+                })}
+              </g>
+            )}
+            <rect x={x} y={y} width={w} height={h} fill="none" stroke={fantasy ? '#3b2a18' : p.wall} strokeWidth={skin === 'scifi' ? 1.8 : fantasy ? 4.2 : 3.6} />
             <rect x={x + 2.4} y={y + 2.4} width={Math.max(0, w - 4.8)} height={Math.max(0, h - 4.8)} fill="none" stroke={p.wallInner} strokeWidth={1.1} />
-            {!seen && <rect x={x} y={y} width={w} height={h} fill={p.fog} />}
-            {/stair|ladder|hatch|lift/i.test(`${r.label} ${r.id}`) && (
+            {!seen && <rect x={x} y={y} width={w} height={h} fill={fantasy ? 'rgba(92, 68, 38, 0.28)' : p.fog} />}
+            {!fantasy && /stair|ladder|hatch|lift/i.test(`${r.label} ${r.id}`) && (
               <g>
                 {[0, 1, 2, 3, 4].map((i) => (
                   <line key={i} x1={x + 5} y1={y + 8 + i * 6} x2={x + w - 5} y2={y + 8 + i * 6} stroke={p.ink} strokeWidth={1.1} />
@@ -110,10 +156,10 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
             )}
             <text
               x={x + w / 2}
-              y={y + h / 2 + 3}
+              y={fantasy ? y + 12 : y + h / 2 + 3}
               textAnchor="middle"
-              fontSize={Math.max(6, Math.min(13, (w - 12) / Math.max(3, r.label.length * 0.58)))}
-              fill={p.label}
+              fontSize={fantasy ? Math.max(12, Math.min(22, Math.min(w, h) / 7)) : Math.max(6, Math.min(13, (w - 12) / Math.max(3, r.label.length * 0.58)))}
+              fill={fantasy ? '#3b2a18' : p.label}
               clipPath={`url(#room-clip-${skin}-${r.id})`}
             >
               {r.label}
@@ -130,7 +176,7 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
           if (!door) return null;
           return (
             <g key={`${r.id}-${tid}`}>
-              <line x1={door.x1} y1={door.y1} x2={door.x2} y2={door.y2} stroke={inkPaper ? '#e6d3a8' : p.background} strokeWidth={5} />
+              <line x1={door.x1} y1={door.y1} x2={door.x2} y2={door.y2} stroke={fantasy ? '#c4a574' : inkPaper ? '#e6d3a8' : p.background} strokeWidth={5} />
               <path d={door.swing} fill="none" stroke={p.ink} strokeWidth={1.2} />
             </g>
           );

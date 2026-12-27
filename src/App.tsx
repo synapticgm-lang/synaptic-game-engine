@@ -660,6 +660,7 @@ export default function App() {
           combatLocked={!!(state.activeEncounter && state.activeEncounter.hp > 0)}
           aloneArrival={isAloneArrivalOpening(state)}
           peopleHereCount={peopleHere(state).length}
+          skin={selectMapSkin({ bibleId: state?.campaignBibleId, outlineId: state?.worldAtlas?.outlineId, engineMode: state?.engineMode })}
           onEnsureLocalMap={game.hydratePlayFromLog}
           onLoadDungeon={(blueprintId, dungeonName, isProcedural, tier, nodeCount) => {
             if (game.loadDungeon) {

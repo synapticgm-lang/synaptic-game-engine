@@ -51,7 +51,7 @@ export const MapPreviewPage: React.FC = () => {
           <WorldMapCanvas layout={fantasyLayout} skin="fantasy" view={{ x: 0, y: 0, k: 1 }} picked={null} onPick={() => undefined} />
         )}
         {kind === 'fantasy-town' && <TownMapCanvas town={town} skin="fantasy" />}
-        {kind === 'fantasy-interior' && <InteriorPlanCanvas rooms={interior} skin="fantasy" />}
+        {kind === 'fantasy-interior' && <InteriorPlanCanvas rooms={interior} skin="fantasy" visitedIds={interior.map((r) => r.id)} />}
         {kind === 'scifi' && (
           <WorldMapCanvas layout={scifiLayout} skin="scifi" view={{ x: 0, y: 0, k: 1 }} picked={null} onPick={() => undefined} />
         )}
