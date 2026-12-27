@@ -1057,7 +1057,15 @@ export async function runWriterTurnWithFightRetry(opts: {
     recordPublicationTrace({ ...traceBase, stage: 'writer-rewrite', attempt: 2, rewriteRequest: problem, rewriteDraft: raw });
     second = render(raw);
     draftRetry = 'retried';
-    decision = decidePublication(check.state, opts.packet, firstProse, (second.prose ?? '').trim(), { first: first.lostSpeech, second: second.lostSpeech });
+    const secondProse = (second.prose ?? '').trim();
+    decision = decidePublication(check.state, opts.packet, firstProse, secondProse, { first: first.lostSpeech, second: second.lostSpeech });
+    recordPublicationTrace({
+      ...traceBase,
+      stage: 'writer-rendered',
+      attempt: 2,
+      renderedDraft: secondProse,
+      ...(decision.status === 'emergency' ? { issues: decision.issues } : {}),
+    });
   }
   const accepted = decision.status === 'publish' ? secondIfRewrite(decision, first, second) : second;
   let prose = decision.status === 'emergency' ? decision.prose : decision.status === 'publish' ? decision.prose : '';

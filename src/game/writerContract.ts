@@ -7,7 +7,13 @@
 
 export type WriterContractKind = 'opening_page' | 'token_prose';
 
-export type WriterContractRef = { tok: string; id: string; klass?: string };
+export type WriterContractRef = {
+  tok: string;
+  id: string;
+  klass?: string;
+  /** Whether this row can own a spoken line. Left unset, the schema does not limit who speaks. */
+  speaks?: boolean;
+};
 
 export type WriterValidateResult = {
   ok: boolean;
@@ -110,6 +116,25 @@ export function tokenProseJsonSchema(enumRefs: WriterContractRef[] = []): Record
         required: ['tok', 'id', 'use'],
       };
 
+  const lineItem = (fns: readonly string[], speaker: Record<string, unknown>) => ({
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      fn: { type: 'string', enum: [...fns] },
+      text: { type: 'string' },
+      speaker_tok: speaker,
+    },
+    required: ['fn', 'text', 'speaker_tok'],
+  });
+  // A spoken line always names a live speaker. With nobody to speak, the turn has no speech lines.
+  const speakers = enumRefs.filter((r) => r.speaks).map((r) => r.tok);
+  const narration = lineItem(LINE_FNS.filter((fn) => fn !== 'speech'), speakerTok);
+  const lineItems = !enumRefs.some((r) => r.speaks !== undefined)
+    ? lineItem(LINE_FNS, speakerTok)
+    : speakers.length
+      ? { anyOf: [narration, lineItem(['speech'], { type: 'string', enum: speakers })] }
+      : narration;
+
   return {
     type: 'object',
     additionalProperties: false,
@@ -117,16 +142,7 @@ export function tokenProseJsonSchema(enumRefs: WriterContractRef[] = []): Record
       refs: { type: 'array', items: refItem },
       lines: {
         type: 'array',
-        items: {
-          type: 'object',
-          additionalProperties: false,
-          properties: {
-            fn: { type: 'string', enum: [...LINE_FNS] },
-            text: { type: 'string' },
-            speaker_tok: speakerTok,
-          },
-          required: ['fn', 'text', 'speaker_tok'],
-        },
+        items: lineItems,
       },
       proposals: {
         type: 'array',

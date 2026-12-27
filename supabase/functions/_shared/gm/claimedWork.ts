@@ -118,6 +118,11 @@ const PRAISES_WORK = /\b(?:pass it on|fine work|clean work|good work|decent job|
 /** Praise of the smith implies work was seen, unless the same speech says there was none. */
 const PRAISES_SMITH = /\b(?:hands for it|feel for iron|come off a forge|steady hands?|hot metal|swing of the hammer|temper a blade|got the touch|(?:saw|watched|seen)\s+you\s+(?:hammer|forge|make|work|temper|quench)\w*)\b/i;
 const SAYS_NO_WORK = /\b(?:nothing|no\s+(?:\w+\s+)?(?:work|forge|fire|piece|kni(?:fe|ves)|nails?|horseshoes?|hinges?|blades?))\b|(?:\b(?:not|never)|n['’]t)\s+(?:\w+\s+){0,2}(?:made|make|forged?|shown?|lit|brought)\b/i;
+/** The sentence itself says no work, material, or fire was there. */
+const DENIES_CRAFT = /\b(?:no|without|never an?|not an?)\s+(?:(?!one\b|doubt\b|word\b|sound\b)[\w-]+\s+){0,2}(?:work|forge|smithy|anvil|bellows|fire|coal|iron|steel|metal|piece|kni(?:fe|ves)|nails?|horseshoes?|hinges?|blades?)\b|\bnothing\s+(?:(?:was|were|had been|got)\s+(?:made|forged|shaped|finished|sold|shown)|came\s+of|to\s+(?:show|sell|inspect|look|see|judge|give|trade|mend|repair))\b|\b(?:made|forged|finished|showed|sold)\s+nothing\b|(?:\b(?:not|never)|n['’]t)\s+(?:\w+\s+){0,2}(?:made|make|forged?|shown?|lit|shaped|finished)\b/i;
+/** Praise lands on the player. What the craft needs in general is advice, not a claim that work was seen. */
+const ABOUT_PLAYER = /\byou(?:rs?|['’](?:ve|re|d))?\b/i;
+const GENERAL_NEED = /\b(?:needs?|takes?|wants?|must|should|could|would|have to|you['’]ll)\b/i;
 const CONDITIONAL = /\b(?:when|until|once|if|unless|bring|show me)\b/i;
 const HANDLED_PRODUCT = /\b(?:turned|held(?!\s+out\s+(?:a|one|his|her|their)\s+(?:hand|palm))|showed|handled|laid|sold|hammered|forged|crafted|worked|made|offered)\b[\s\S]{0,40}?\b((?:iron|steel|metal|rough|simple|small|finished)\s+){0,2}(kni(?:fe|ves)|nails?|horseshoes?|hinges?|blades?)\b/i;
 const FINISHED_WORK = /\b(?:laid(?:\s+\w+){0,3}\s+out\s+(?:the\s+)?(?:finished\s+)?(?:forge\s+)?work|finished forge work|finished work|what they had forged|forged steel|forged piece|work you showed)\b/i;
@@ -130,6 +135,13 @@ function statementsOf(text: string): string[] {
     .split(/\s*[;—–]\s*|,?\s+(?:but|yet)\s+|,\s+(?:and|so|while|then)\s+|\s+and\s+(?=(?:did|could|would|was|were|had|said|he|she|they|it|I|you)\b|[A-Z][a-z])|(?<=[.!?])\s+/)
     .map((row) => row.trim())
     .filter(Boolean);
+}
+
+/** The last word in a sentence stands: a claim that a later part of it denies was never made. */
+function claimsLeftStanding(sentence: string): string[] {
+  const rows = statementsOf(sentence);
+  const denied = rows.map((row) => DENIES_CRAFT.test(row)).lastIndexOf(true);
+  return rows.slice(denied + 1);
 }
 
 function affirms(statement: string, claim: RegExpMatchArray | null, narrated: boolean): boolean {
@@ -173,14 +185,14 @@ export function draftContradictsSettledObjects(state: GameState, action: string,
   };
   return splitProseSentences(prose ?? '').some((sentence) => {
     if (CONDITIONAL.test(sentence)) return false;
-    if (statementsOf(sentence.replace(/["“][^"”]*["”]/g, ' ')).some(narrationClaims)) return true;
+    if (claimsLeftStanding(sentence.replace(/["“][^"”]*["”]/g, ' ')).some(narrationClaims)) return true;
     if (crafted && object.status !== 'missing') return false;
     return [...sentence.matchAll(/["“]([^"”]+)["”]/g)].some((row) => {
       const said = row[1] ?? '';
       const deniesWork = SAYS_NO_WORK.test(said);
       return statementsOf(said).some((statement) =>
         affirms(statement, statement.match(PRAISES_WORK), false)
-        || (!deniesWork && affirms(statement, statement.match(PRAISES_SMITH), false)));
+        || (!deniesWork && ABOUT_PLAYER.test(statement) && !GENERAL_NEED.test(statement) && affirms(statement, statement.match(PRAISES_SMITH), false)));
     });
   });
 }

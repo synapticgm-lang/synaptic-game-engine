@@ -1,6 +1,7 @@
 import type { GameState } from './types';
 import {
   canTakeSpeech,
+  liveSpeakersOf,
   compileRefEnum,
   compileNounAllowlist,
   handedWriterText,
@@ -16,7 +17,6 @@ import { pcPov } from './narrativePov';
 import { splitProseSentences } from './proseSentences';
 import { formatNpcMemoriesForPrompt, presentNpcRecords } from './npcRecords';
 import { isNounAdjunctBefore } from './npcMemory';
-import { peopleHere } from './scenePresence';
 import { currentSceneLedger, weaponsNotInHand } from './infoSheet';
 import { playerAsksRepeat } from './semanticLoopDetector';
 import { systemWindowFieldNames } from './litrpgSystemWindow';
@@ -153,6 +153,11 @@ function isPlayersQuote(text: string, action: string): boolean {
   const spans = [...(text ?? '').matchAll(/["\u201c]([^"\u201d]+)["\u201d]/g)].map((m) => fold(m[1] ?? ''));
   return matches(bare) || spans.some(matches) || npcHoldsPcQuote(text, action, null);
 }
+/** A quote the writer opened and never closed ends with its line. */
+function closeOpenQuote(text: string): string {
+  const open = text.match(/(?:^|[\s(\u2014\u2013-])(["\u201c])(?=\S)[^"\u201c\u201d]*$/)?.[1];
+  return open ? `${text.trimEnd()}${open === '"' ? '"' : '\u201d'}` : text;
+}
 /** `action` is what the player did: the person it names is who a line answers when the writer declared more than one speaker. */
 export function parseTokenBeat(raw: string, action = ''): TokenBeat | null {
   const wire = decodeCompleteWireBeat(raw);
@@ -169,7 +174,8 @@ export function parseTokenBeat(raw: string, action = ''): TokenBeat | null {
     const soleSpeaker = speakers.length === 1 ? speakers[0]!.tok : asked.length === 1 ? asked[0]!.tok : '';
     const soleOther = !speakers.length && others.length === 1 ? others[0]!.tok : '';
     const lines: TokenLine[] = [];
-    for (const { fn, text, speaker_tok: typed } of wire.lines) {
+    for (const { fn, text: raw, speaker_tok: typed } of wire.lines) {
+      const text = closeOpenQuote(raw);
       // 28g/28h — skip echoed prompt placeholders (... @t1 ... or <placeholder>).
       if (/^(?:\.{2,}\s*)?@t\d+\s*(?:\.{2,}|\.)?$/.test(text) || /<[^<>]{2,40}>/.test(text)) continue;
       const prev = lines[lines.length - 1];
@@ -741,6 +747,10 @@ function mixesPcPerson(line: TokenLine, beat: TokenBeat, pcName?: string): boole
  * player's own input holds passes. Read by position in the line, not by speech verbs.
  */
 export function lineVoicesPc(text: string, pcName?: string, playerWords?: string): boolean {
+  return !!pcVoiceIn(text, pcName, playerWords);
+}
+/** 'said': the quote is tied to the PC's own clause. 'beside': it only follows a sentence about the PC, so whose it is stays open. */
+function pcVoiceIn(text: string, pcName?: string, playerWords?: string): 'said' | 'beside' | '' {
   const t = text ?? '';
   const name = (pcName ?? '').trim();
   let pc = '';
@@ -783,11 +793,15 @@ export function lineVoicesPc(text: string, pcName?: string, playerWords?: string
       const words = fold(t.slice(open + 1, close));
       if (!words) continue;
       if (own && own.includes(words)) continue;
-      const before = t.slice(0, open);
+      // The words of an earlier quote are not the clause that leads into this one.
+      const before = t.slice(0, open).replace(QUOTED_RE, (q) => ' '.repeat(q.length));
       const brk = (s: string) => Math.max(s.lastIndexOf('.'), s.lastIndexOf('!'), s.lastIndexOf('?'), s.lastIndexOf(';'));
       let cut = brk(before);
       let clause = before.slice(cut + 1);
-      if (!clause.trim()) { const prev = before.slice(0, cut); cut = brk(prev); clause = prev.slice(cut + 1); }
+      const beside = !clause.trim();
+      if (beside) { const prev = before.slice(0, cut); cut = brk(prev); clause = prev.slice(cut + 1); }
+      // "Jax asked, and Rhea said, …": the last subject before the quote is the one who speaks.
+      clause = clause.split(/\b(?:and|but|while|as|until|then)\s+(?=@t\d|[A-Z]|(?:he|she|they)\b)/).pop() ?? clause;
       let at = 0;
       while (at < clause.length && (clause[at] === ' ' || clause[at] === '\t' || clause[at] === '\n' || clause[at] === '\r')) at++;
       const after = t.slice(close + 1);
@@ -797,10 +811,11 @@ export function lineVoicesPc(text: string, pcName?: string, playerWords?: string
       if (j < after.length && after[j] === ',') j++;
       const spaced = j < after.length && (after[j] === ' ' || after[j] === '\t' || after[j] === '\n' || after[j] === '\r');
       while (j < after.length && (after[j] === ' ' || after[j] === '\t' || after[j] === '\n' || after[j] === '\r')) j++;
-      if (whoAt(clause, at) || (spaced && whoAt(after, j))) return true;
+      if (spaced && whoAt(after, j)) return 'said';
+      if (whoAt(clause, at)) return beside ? 'beside' : 'said';
     }
   }
-  return false;
+  return '';
 }
 /**
  * P-5d — a capitalised name standing where a person stands: right after a comma, semicolon, dash, "and" or "but",
@@ -1823,6 +1838,7 @@ function isPlayersLine(line: TokenLine, beat: TokenBeat, packet: CompletedEventP
   const text = line.written ?? line.text;
   if (isPlayersQuote(text, packet?.playerAction ?? '')) return true;
   if (!pc) return false;
+  if (line.fn !== 'speech') return pcVoiceIn(text, pc) === 'said';
   const tok = (line.speaker_tok ?? '').replace(/^@/, '').toLowerCase();
   const id = beat.refs.find((r) => r.tok.replace(/^@/, '').toLowerCase() === tok)?.id ?? '';
   if (/^(?:pc|player)\b/i.test(id) || refSlug(id.slice(id.indexOf(':') + 1)) === refSlug(pc)) return true;
@@ -1833,9 +1849,7 @@ function isPlayersLine(line: TokenLine, beat: TokenBeat, packet: CompletedEventP
  * A line that names somebody else, or that could be the player's, is left alone and reported by `lostSpeechOf`.
  */
 function seatLiveSpeakers(beat: TokenBeat, enumRefs: LedgerRef[], state: GameState, packet?: CompletedEventPacket): TokenBeat {
-  // The opening card can list people who are elsewhere; only the ones in the room can speak now.
-  const here = new Set(peopleHere(state).map((name) => name.toLowerCase()));
-  const live = enumRefs.filter((r) => canTakeSpeech(r) && (!r.id.startsWith('cast:') || here.has(r.display.toLowerCase())));
+  const live = liveSpeakersOf(state, enumRefs);
   if (!live.length) return beat;
   const refs = [...beat.refs];
   const rowOf = beatRowOf(beat, enumRefs);
@@ -1898,17 +1912,21 @@ function seatLiveSpeakers(beat: TokenBeat, enumRefs: LedgerRef[], state: GameSta
   });
   return { ...beat, refs, lines };
 }
-/** Spoken lines of the draft whose words are not on the page. The player's own words are not a loss. */
+/** Quoted words that are a spoken sentence. A name or a sign in quotes ("the Bell") is not. */
+const SPOKEN_QUOTE = /[.!?,\u2026\u2014-]$/;
+/** Words somebody spoke in the draft, on any kind of line, that are not on the page. The player's own words are not a loss. */
 function lostSpeechOf(beat: TokenBeat, enumRefs: LedgerRef[], packet: CompletedEventPacket | undefined, prose: string, pc: string, reasonOf: (line: TokenLine) => string | undefined): LostSpeech[] {
   const rowOf = beatRowOf(beat, enumRefs);
   const flat = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const page = ` ${flat(prose)} `;
   return beat.lines.flatMap((line): LostSpeech[] => {
-    if (line.fn !== 'speech' || isPlayersLine(line, beat, packet, pc)) return [];
     const painted = (text: string) => text.replace(/@t(\d+)\b/gi, (_m, n: string) => rowOf(`t${n}`)?.display ?? '').replace(/\s+/g, ' ').trim();
     const words = painted(line.text);
     // A tag can sit between two halves of one line ("Well," she said. "Sit."), so each quote is looked for on its own.
-    const quotes = [...(line.written ?? line.text).matchAll(QUOTED_RE)].map((m) => flat(painted(m[1] ?? ''))).filter(Boolean);
+    const quotes = [...(line.written ?? line.text).matchAll(QUOTED_RE)]
+      .filter((m) => line.fn === 'speech' || SPOKEN_QUOTE.test((m[1] ?? '').trim()))
+      .map((m) => flat(painted(m[1] ?? ''))).filter(Boolean);
+    if ((line.fn !== 'speech' && !quotes.length) || isPlayersLine(line, beat, packet, pc)) return [];
     if (!flat(words) || (quotes.length ? quotes : [flat(words)]).every((quote) => page.includes(` ${quote} `))) return [];
     const row = line.speaker_tok ? rowOf(line.speaker_tok) : undefined;
     return [{ words, reason: reasonOf(line) ?? 'unpainted', ...(row && canTakeSpeech(row) ? { speaker: row.display } : {}) }];
@@ -2109,11 +2127,11 @@ export function acceptTokenOrLedgerStory(
     // A parsed beat renders whole when narration misses are scene wording or carried kit.
     // Speech that invents a count, speaker failures, and painted binding failures stay hard.
     const softNarrationMiss = new Set(['count', 'time', 'tense', 'article', 'carried']);
-    const hardMiss = paintedBindFails(beat, enumRefs).length > 0 || beat.lines.some((line) => {
+    const usable = (line: TokenLine) => {
       const verdict = classifyTokenLine(line, beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressed);
-      if (verdict.ok) return false;
-      return line.fn === 'speech' || !softNarrationMiss.has(verdict.reason ?? '');
-    });
+      return verdict.ok || (line.fn !== 'speech' && softNarrationMiss.has(verdict.reason ?? ''));
+    };
+    const hardMiss = paintedBindFails(beat, enumRefs).length > 0 || !beat.lines.every(usable);
     const whole = hardMiss ? '' : realizeEnglishItemNouns(renderTokenBeat(beat, enumRefs, { possessive: beatPcPossessive(beat.lines, state) }));
     if (whole && isCompleteStoryPage(whole) && !isDroughtStubProse(whole) && !/@t\d+\b/.test(whole) && !/\|\d+\|/.test(whole) && !hasInvalidLedgerRef(whole) && !unauthorizedForeignScript(whole, known)) {
       return {
@@ -2143,7 +2161,8 @@ export function acceptTokenOrLedgerStory(
         };
       }
     }
-    const clean = beat.lines.filter((line) => classifyTokenLine(line, beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressedSpeakerOf(packet)).ok);
+    // One bad line never takes a usable neighbour with it: the same misses are soft here as on the whole page.
+    const clean = beat.lines.filter(usable);
     const fns = new Set(clean.map((l) => l.fn));
     const partialOk = opts?.lenient
       ? clean.length >= 1

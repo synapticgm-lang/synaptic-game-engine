@@ -6,7 +6,7 @@
  * Client only: the edge gets the generated JSON, never zod.
  */
 import { z } from 'zod';
-import { compileRefEnum, type CompletedEventPacket, type LedgerRef, type TokenUse, type TokenUseRef } from './completedEventPacket';
+import { compileRefEnum, liveSpeakersOf, type CompletedEventPacket, type LedgerRef, type TokenUse, type TokenUseRef } from './completedEventPacket';
 import type { GameState } from './types';
 import {
   LINE_FNS as WRITER_LINE_FNS,
@@ -111,14 +111,15 @@ export function readWireBeat(json: unknown): { refs: TokenUseRef[]; lines: WireL
 }
 
 /** The strict `json_schema.schema` for this turn — one contract (brief 28 / writerContract). */
-export function tokenBeatJsonSchema(enumRefs: LedgerRef[]): Record<string, unknown> {
+export function tokenBeatJsonSchema(enumRefs: LedgerRef[], speakers?: LedgerRef[]): Record<string, unknown> {
   return writerJsonSchema(
     'token_prose',
-    enumRefs.map((r) => ({ tok: r.tok, id: r.id }))
+    enumRefs.map((r) => ({ tok: r.tok, id: r.id, ...(speakers ? { speaks: speakers.includes(r) } : {}) }))
   );
 }
 
 /** The strict schema for the turn `state` is about to write. */
 export function tokenBeatSchemaFor(state: GameState): Record<string, unknown> {
-  return tokenBeatJsonSchema(refEnumOf(state, state.completedEvent));
+  const enumRefs = refEnumOf(state, state.completedEvent);
+  return tokenBeatJsonSchema(enumRefs, liveSpeakersOf(state, enumRefs));
 }

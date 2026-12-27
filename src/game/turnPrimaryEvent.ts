@@ -146,6 +146,8 @@ export interface SettledTurnRecord {
   speech?: SettledSpeech;
   insight?: SettledInsight;
   progression?: SettledProgression;
+  /** People the player asked to look back on. The page names them. */
+  lookedBackOn?: string[];
   secondary?: { travel?: string; encounter?: string };
 }
 
@@ -846,6 +848,10 @@ function liveInventoryReadout(state: GameState): string {
   return bag.join(', ') || 'nothing carried';
 }
 
+function peopleMet(state: GameState): string[] {
+  return (state.npcMemories ?? []).filter((row) => row.met).map((row) => row.npcName).filter(Boolean).slice(0, 4);
+}
+
 function retrospectiveRecord(state: GameState, actor: string, action: string): string {
   const bag = liveInventoryReadout(state);
   const made = (state.inventory ?? [])
@@ -855,7 +861,7 @@ function retrospectiveRecord(state: GameState, actor: string, action: string): s
   const teacher = (state.npcMemories ?? []).find((row) => /taught|smith|forge/i.test((row.facts ?? []).join(' ')));
   const forge = (state.npcMemories ?? []).flatMap((row) => row.facts ?? []).find((line) => /forge|smithy/i.test(line))
     ?? ((state.places ?? []).find((row) => /forge|smithy/i.test(`${row.name} ${row.description}`))?.name ?? '');
-  const met = (state.npcMemories ?? []).filter((row) => row.met).map((row) => row.npcName).filter(Boolean).slice(0, 4);
+  const met = peopleMet(state);
   const allies = (state.companions ?? []).map((row) => row.name).filter(Boolean);
   const smith = skillLines(state).find((line) => /smith/i.test(line)) ?? 'Blacksmithing rank 0';
   const bits = [
@@ -1351,6 +1357,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     const regardName = action.match(/\bhow\s+([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)\s+regards?\s+me\b/)?.[1]
       ?? namedPersonInAction(state, action)
       ?? '';
+    const lookedBackOn = /\b(?:who|whom|people|everyone|everybody|met|spoken|talked)\b/i.test(action) ? peopleMet(state) : [];
     const presentNamed = !!(regardName && nameHere(state, regardName) && isLivingPresentName(state, regardName));
     const fact = record;
     return {
@@ -1361,6 +1368,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
       fact,
       required: [record],
       pageSlots: [record],
+      ...(lookedBackOn.length ? { lookedBackOn } : {}),
       verb: 'read',
       eventOutcome: 'inspected',
       speech: presentNamed

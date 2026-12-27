@@ -1330,6 +1330,11 @@ export function tokenUseMatchesClass(use: TokenUse, klass: LedgerRefClass): bool
 export function canTakeSpeech(row: LedgerRef): boolean {
   return tokenUseMatchesClass('speaker', row.klass) || row.speaks === true;
 }
+/** The rows whose words can go on this turn's page. The opening card can list people who are elsewhere. */
+export function liveSpeakersOf(state: GameState, enumRefs: LedgerRef[]): LedgerRef[] {
+  const here = new Set(peopleHere(state).map((name) => name.toLowerCase()));
+  return enumRefs.filter((r) => canTakeSpeech(r) && (!r.id.startsWith('cast:') || here.has(r.display.toLowerCase())));
+}
 /**
  * This-turn ref enum. HERE, card CAST, present, companions, lastKill corpse, kit, props.
  * Hall talk matches compileNounAllowlist — leftover invent cannot re-license itself.
@@ -2381,7 +2386,8 @@ export function formatWriterFacingEvent(
     lines.push('SCENE PLAN:');
     for (const fact of packet.scenePlan.facts) lines.push(`- ${fact}`);
     if (packet.scenePlan.object.status === 'missing') lines.push(`OBJECT: ${packet.scenePlan.object.name} is not carried. Do not show, inspect, value, or sell it.`);
-    if (packet.scenePlan.social) lines.push(`SOCIAL: ${packet.scenePlan.social.respondent} ${packet.scenePlan.social.response}.`);
+    // An open answer is not silence: "unresolved" here came back as "she did not answer" beside her own reply.
+    if (packet.scenePlan.social && packet.scenePlan.social.response !== 'unresolved') lines.push(`SOCIAL: ${packet.scenePlan.social.respondent} ${packet.scenePlan.social.response}.`);
   }
   const settled = packet.settledTurn;
   if (settled?.speech?.answers?.length) {
@@ -2419,11 +2425,6 @@ export function formatWriterFacingEvent(
   const whereWas = movingNow
     ? povExample(pov, { second: 'where you walked this turn', third: 'where {N} walked this turn', first: 'where I walked this turn' })
     : povExample(pov, { second: 'where you were', third: 'where {N} was', first: 'where I was' });
-  const whatDid = povExample(pov, {
-    second: 'what you did (only the act the player chose) and what came of it',
-    third: 'what {N} did (only the act the player chose) and what came of it, told close on {him}',
-    first: 'what I did (only the act the player chose) and what came of it',
-  });
   // 29z8 — writers copy the shape. A place line on every turn came back as the same room described
   // again each turn, so once HERE is on the page and nobody moved, the shape opens on what changed.
   const writerBeats = collapseLoiterWriterBeats(packet);
@@ -2444,6 +2445,16 @@ export function formatWriterFacingEvent(
       .sort((a, b) => actText.indexOf(a.display.toLowerCase()) - actText.indexOf(b.display.toLowerCase()))[0]
       ?? personRefs[0];
   const talkedTo = !ownsNarration && (packet.verb === 'spoke' || !!packet.talkTopic) && !!personRef;
+  // On a talk turn what came of it is the reply, and the reply has its own line.
+  const cameOfIt = talkedTo ? '' : ' and what came of it';
+  const lookedBack = packet.settledTurn?.lookedBackOn?.length
+    ? `, naming ${packet.settledTurn.lookedBackOn.join(', ')} as people met so far, in plain memory and never as a record or a list`
+    : '';
+  const whatDid = `${povExample(pov, {
+    second: `what you did (only the act the player chose)${cameOfIt}`,
+    third: `what {N} did (only the act the player chose)${cameOfIt}, told close on {him}`,
+    first: `what I did (only the act the player chose)${cameOfIt}`,
+  })}${lookedBack}`;
   const askedBefore = talkedTo && (packet.talkAsked ?? 0) >= 2;
   // The shape names real REF ENUM rows by their own tokens: the writer binds by tok and code looks up the id.
   const dest = packet.destinationRef;
@@ -2473,7 +2484,10 @@ export function formatWriterFacingEvent(
     ? `{"fn":"action","text":"<sentence: ${didWhat} — the first thing that changed>"},${answerLine},${hookLine}`
     : `{"fn":"place","text":"<sentence: ${whereWas}${placeTok ? `, using @${placeTok}` : ''}>"},{"fn":"action","text":"<sentence: ${didWhat}>"},${answerLine},${hookLine}`;
   if (talkedTo && personRef) {
-    lines.push(`SPEAKER TOKEN: @${personRef.tok} is ${personRef.display}.`);
+    lines.push(`SPEAKER TOKEN: @${personRef.tok} is ${personRef.display}. ${personRef.display} speaks as ${personRef.display}, to ${who}; who ${who} is, what ${who} carries and why ${who} came are not ${personRef.display}'s to claim.`);
+  }
+  if (!enumRefs.some(canTakeSpeech)) {
+    lines.push(`SPEECH: none this turn. Nobody is here to talk to ${who}, and nobody new walks up.`);
   }
   if (packet.firstFightChoices?.length) {
     lines.push(`FIRST FIGHT: ${packet.firstFightChoices.join(' / ')}. These are the only choices this beat.`);

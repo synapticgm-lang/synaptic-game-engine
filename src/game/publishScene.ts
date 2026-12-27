@@ -41,16 +41,31 @@ function lostSpeechIssue(lost: LostSpeech): string {
     ? 'They already said this. Have them say something new.'
     : lost.reason === 'count'
       ? 'It states a number the facts do not give. Say it without that number.'
+      : lost.reason === 'pc-voice'
+        ? 'It reads as if the player says it. Name who says it, beside the words.'
       : lost.speaker
         ? 'Keep what they mean, in plain words, with only the names in the REF ENUM.'
         : 'Set its speaker_tok to the person here who says it, from the REF ENUM.';
   return `${who} was left off the page: "${lost.words}" ${fix}`;
 }
 
-/** Validate a rendered candidate. This never edits the prose. */
+/** Words the reader already read, or that may be the player's own: worth asking for once, never worth losing the page. */
+const LEFT_OUT_SAFELY = new Set(['said-again', 'pc-voice']);
+
+/** What a rewrite could improve on a page that is already whole and true. */
+function worthOneRewrite(packet: CompletedEventPacket, prose: string, lostSpeech: readonly LostSpeech[]): string[] {
+  const page = prose.toLowerCase();
+  const unnamed = (packet.settledTurn?.lookedBackOn ?? []).filter((name) => !page.includes(name.trim().split(/\s+/).pop()!.toLowerCase()));
+  return [
+    ...lostSpeech.filter((row) => LEFT_OUT_SAFELY.has(row.reason)).map(lostSpeechIssue),
+    ...(unnamed.length ? [`The player looked back on the people met so far. The page leaves out ${unnamed.join(', ')}.`] : []),
+  ];
+}
+
+/** What makes a rendered candidate unfit to publish. This never edits the prose. */
 export function candidateIssues(state: GameState, packet: CompletedEventPacket, prose: string, lostSpeech: readonly LostSpeech[] = []): string[] {
   const text = (prose ?? '').replace(/\s+/g, ' ').trim();
-  const issues: string[] = lostSpeech.map(lostSpeechIssue);
+  const issues: string[] = lostSpeech.filter((row) => !LEFT_OUT_SAFELY.has(row.reason)).map(lostSpeechIssue);
   if (!storyHasBody(text)) issues.push('The draft has no usable scene.');
   if (/\bI am listening\b/i.test(text)) issues.push('A listening stub is not a reply.');
   if (/keep only what the scene already established/i.test(text)) issues.push('A writer instruction is not a scene.');
@@ -101,7 +116,7 @@ export function decidePublication(
   lostSpeech: { first?: readonly LostSpeech[]; second?: readonly LostSpeech[] } = {},
 ): PublicationDecision {
   const first = (firstProse ?? '').trim();
-  const firstIssues = candidateIssues(state, packet, first, lostSpeech.first);
+  const firstIssues = [...candidateIssues(state, packet, first, lostSpeech.first), ...worthOneRewrite(packet, first, lostSpeech.first ?? [])];
   if (!firstIssues.length) return { status: 'publish', prose: first, source: 'writer-first-draft' };
   if (secondProse == null) return { status: 'rewrite', issues: firstIssues };
   const second = (secondProse ?? '').trim();
