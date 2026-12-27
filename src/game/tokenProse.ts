@@ -311,7 +311,7 @@ const COUNT_RE = new RegExp(
 );
 /** A count of ways out is the PLACES exit count's to judge, and body parts / paces / "of them" are not world facts. */
 const COUNT_NOT_A_FACT =
-  /^\s+(?:\w+\s+){0,2}?(?:roads?|exits?|ways?|paths?|doors?|doorways?|lanes?|streets?|routes?|gates?|tracks?|trails?|passages?|stairs?)\b|^\s*(?:o'clock|times?|steps?|paces?|breaths?|heartbeats?|fingers?|hands|eyes|arms|feet)\b|^\s+of (?:them|us|you)\b/i;
+  /^\s+(?:\w+\s+){0,2}?(?:roads?|exits?|ways?|paths?|doors?|doorways?|lanes?|streets?|routes?|gates?|tracks?|trails?|passages?|stairs?)\b|^\s*(?:o'clock|times?|steps?|paces?|breaths?|heartbeats?|fingers?|hands|eyes|arms|feet|days?|nights?|weeks?|months?|years?|hours?|minutes?)\b|^\s+of (?:them|us|you)\b/i;
 function countValue(phrase: string): number {
   let total = 0;
   let cur = 0;
@@ -1426,6 +1426,17 @@ export function bindCheckFails(beat: TokenBeat, enumRefs: LedgerRef[]): string[]
   }
   return notes;
 }
+/** Unknown refs that no painted line uses do not cut a structured beat. */
+function paintedBindFails(beat: TokenBeat, enumRefs: LedgerRef[]): string[] {
+  const painted = beat.lines.map((line) => `${line.text ?? ''} ${line.written ?? ''} ${line.speaker_tok ?? ''}`).join('\n');
+  return bindCheckFails(beat, enumRefs).filter((note) => {
+    const key = note.replace(/^unknown:/, '');
+    const ref = beat.refs.find((row) => row.id === key || row.tok === key);
+    if (!ref?.tok) return true;
+    const tok = ref.tok.replace(/^@/, '');
+    return new RegExp(`@?${tok}\\b`).test(painted);
+  });
+}
 const DETERMINER_RE =
   /^(?:the|a|an|this|that|these|those|their|his|her|its|your|my|our|one|each|every|some|any|no)$/i;
 const PREPOSITION_RE =
@@ -1989,7 +2000,28 @@ export function acceptTokenOrLedgerStory(
     const beat = tellsSpeechFromOutside(reseatSpeechSpeakers(normalizeBeatRefs(parsed, enumRefs, { thingsOnly: !opts?.lenient }), enumRefs), enumRefs, state);
     const addressed = addressedSpeakerOf(packet);
     if (addressed && !primarySpeechMatchesAddressee(beat, enumRefs, addressed)) {
-      beat.lines = beat.lines.filter((line) => line.fn !== 'speech');
+      // A speaker mismatch rejects the draft. Dropping every speech line would make the page easier to accept by losing the reply.
+      continue;
+    }
+    // A parsed beat renders whole when narration misses are scene wording or carried kit.
+    // Speech that invents a count, speaker failures, and painted binding failures stay hard.
+    const softNarrationMiss = new Set(['count', 'time', 'tense', 'article', 'carried']);
+    const hardMiss = paintedBindFails(beat, enumRefs).length > 0 || beat.lines.some((line) => {
+      const verdict = classifyTokenLine(line, beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressed);
+      if (verdict.ok) return false;
+      return line.fn === 'speech' || !softNarrationMiss.has(verdict.reason ?? '');
+    });
+    const whole = hardMiss ? '' : realizeEnglishItemNouns(renderTokenBeat(beat, enumRefs, { possessive: beatPcPossessive(beat.lines, state) }));
+    if (whole && isCompleteStoryPage(whole) && !isDroughtStubProse(whole) && !/@t\d+\b/.test(whole) && !/\|\d+\|/.test(whole) && !hasInvalidLedgerRef(whole) && !unauthorizedForeignScript(whole, known)) {
+      return {
+        prose: whole,
+        path: 'json',
+        notes: ['token-json'],
+        refs: beat.refs,
+        speech: spokenLinesOf(beat, enumRefs),
+        quotes: typedQuotesOf(beat, enumRefs),
+        usedLastResort: false,
+      };
     }
     beat.lines = beat.lines.map((l) => (l.written && !classifyTokenLine({ ...l, text: l.written }, beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressed).ok ? { ...l, written: undefined } : l));
     if (isFullyClean(beat, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressedSpeakerOf(packet))) {

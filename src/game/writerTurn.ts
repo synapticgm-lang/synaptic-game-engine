@@ -32,6 +32,8 @@ import { acceptTokenOrLedgerStory, adjacentSentenceEcho, alreadySaidLines, alias
 import { decodeCompleteWireBeat, readWireBeat } from './tokenBeatSchema';
 import { engineOwnedWriterPage, isListeningStub, spokenLinesCoverObligations } from './talkEnvelope';
 import { recordPublicationTrace, type PublicationSource } from './publicationTrace';
+import { decidePublication } from './publishScene';
+import { renderSystemDisplay } from './scenePlan';
 import { proseClaimsUngroundedWork } from './claimedWork';
 import { debugLogger } from './debugLogger';
 import { mintQuoteId } from './sceneBlock';
@@ -1028,7 +1030,6 @@ export async function runWriterTurnWithFightRetry(opts: {
   repair?: (request: GmRepairPayload) => Promise<string>;
 }): Promise<WriterTurnRetryResult> {
   const check = checkWithSearchFound(opts.check);
-  const repairOpts = { packet: opts.packet, check, repair: opts.repair };
   const traceBase = {
     mode: check.state.engineMode,
     turn: check.state.turn,
@@ -1038,117 +1039,63 @@ export async function runWriterTurnWithFightRetry(opts: {
     settled: opts.packet.settledTurn,
   };
   recordPublicationTrace({ ...traceBase, stage: 'writer-raw', attempt: 1, rawDraft: opts.firstRaw });
-  const settleDraft = async (turn: WriterTurnRetryResult, attempt: number): Promise<WriterTurnRetryResult> => {
-    if (!turn.prose?.trim()) {
-      recordPublicationTrace({ ...traceBase, stage: 'writer-rendered', attempt, renderedDraft: '' });
-      return turn;
-    }
-    const repaired = await repairMissingAnswer(await repairRejectedSentences(turn, repairOpts), repairOpts);
-    const draft = (repaired.prose ?? '').replace(/\s+/g, ' ').trim();
-    recordPublicationTrace({ ...traceBase, stage: 'writer-rendered', attempt, renderedDraft: draft });
-    return { ...repaired, prose: draft, firstDraft: draft, remaining: writerDraftProblems(draft, check) };
-  };
-  const firstTurn = await runWriterTurnFightOnly({ ...opts, check });
-  let accepted = await settleDraft(firstTurn, 1);
-  const fightAlreadyRetried = accepted.fightRetry === 'retried' || accepted.fightRetry === 'added';
-  const addressee = (opts.packet.settledTurn?.speech?.addressee ?? '').trim();
-  const aliases = addresseeAliases(check.state, addressee);
-  let prose = stripWriterMetaLeaks(dropSilenceBesideSpeech((accepted.prose ?? '').replace(/\s+/g, ' ').trim(), addressee, aliases));
-  const firstDraft = prose;
-  let issues = validateWriterDraft(prose, { ...check, speech: accepted.speech });
-  let mandatory = issues.filter((issue) => issue.mandatory);
+  const render = (raw: string) => renderWriterDraft(raw, check.state, opts.packet);
+  const first = render(opts.firstRaw);
+  const firstProse = (first.prose ?? '').trim();
+  recordPublicationTrace({ ...traceBase, stage: 'writer-rendered', attempt: 1, renderedDraft: firstProse });
+  let decision = decidePublication(check.state, opts.packet, firstProse);
   let draftRetry: WriterTurnRetryResult['draftRetry'];
-  let fightDraft = accepted.fightDraft;
-  recordPublicationTrace({ ...traceBase, stage: 'writer-validate', attempt: 1, issues, renderedDraft: prose });
-
-  const publishWriter = (turn: WriterTurnRetryResult, draft: string, attempt: number, source: PublicationSource): WriterTurnRetryResult | null => {
-    const sealed = finalizeWriterPage(check.state, draft, check.playerInput);
-    const finalIssues = validateWriterDraft(sealed, { ...check, speech: turn.speech }).filter((issue) => issue.mandatory);
-    const draftPassed = !!draft.trim() && !validateWriterDraft(draft, { ...check, speech: turn.speech }).some((issue) => issue.mandatory);
-    // A draft that already passed stays published. An appended receipt that trips a later check is not a reason to drop the scene.
-    if (!finalIssues.length || draftPassed) {
-      const draftNorm = draft.replace(/\s+/g, ' ').trim();
-      const keptScene = !draftNorm || sealed.includes(draftNorm.slice(0, 32))
-        || draftNorm.split(/(?<=[.!?])\s+/).some((sentence) => sentence.length >= 24 && sealed.includes(sentence.slice(0, 32)));
-      const published = (!finalIssues.length || keptScene) && sealed.trim() ? sealed : draft;
-      recordPublicationTrace({
-        ...traceBase,
-        stage: 'publish',
-        attempt,
-        proseBefore: draft,
-        proseAfter: published,
-        publicationSource: source,
-        publishedProse: published,
-      });
-      return { ...turn, prose: published, outcome: 'accepted', remaining: writerDraftProblems(published, check) };
-    }
-    return null;
-  };
-
-  if (prose && !mandatory.length) {
-    const published = publishWriter(accepted, prose, 1, publicationSourceOf(accepted.path, draftRetry, !!accepted.answerRepair?.repaired));
-    if (published) return published;
-  }
-
-  if (!fightAlreadyRetried) {
-    const problem = mandatory.map((issue) => issue.detail).join('\n') || 'No usable story came back.';
+  let second = first;
+  if (decision.status === 'rewrite') {
+    const problem = decision.issues.join('\n') || 'No usable story came back.';
     let raw = '';
     try { raw = await opts.rewrite(problem); } catch { /* rewrite miss */ }
     recordPublicationTrace({ ...traceBase, stage: 'writer-rewrite', attempt: 2, rewriteRequest: problem, rewriteDraft: raw });
-    fightDraft = raw.trim() ? raw.trim().slice(0, 1200) : fightDraft;
-    accepted = await settleDraft(runWriterTurn({ ...opts, check, firstRaw: raw }), 2);
-    prose = stripWriterMetaLeaks(dropSilenceBesideSpeech((accepted.prose ?? '').replace(/\s+/g, ' ').trim(), addressee, aliases));
-    issues = validateWriterDraft(prose, { ...check, speech: accepted.speech });
-    mandatory = issues.filter((issue) => issue.mandatory);
+    second = render(raw);
     draftRetry = 'retried';
-    if (prose && !mandatory.length) {
-      const published = publishWriter({ ...accepted, draftRetry, fightDraft }, prose, 2, 'writer-rewrite');
-      if (published) return { ...published, draftRetry, fightDraft, fightRetry: accepted.fightRetry };
-    }
+    decision = decidePublication(check.state, opts.packet, firstProse, (second.prose ?? '').trim());
   }
-
-  // A soft check never costs the scene. Newest sound draft first; a page with a reply beats one without.
-  const sound = [prose, firstDraft].map((draft) => ({ draft, kept: keptWriterPage(check, draft) })).filter((row) => row.kept);
-  const best = sound.find((row) => pageHasReply(row.kept)) ?? sound[0];
-  if (best) {
-    const { draft, kept } = best;
-    const publicationSource: PublicationSource = draft === firstDraft ? 'writer-first-draft' : 'writer-rewrite';
-    recordPublicationTrace({ ...traceBase, stage: 'publish', attempt: 3, publicationSource, publishedProse: kept, proseBefore: draft, proseAfter: kept });
-    return {
-      ...accepted,
-      prose: kept,
-      outcome: 'accepted',
-      remaining: writerDraftProblems(kept, check),
-      draftRetry: draftRetry ?? 'painted',
-      fightDraft,
-      fightRetry: accepted.fightRetry,
-    };
+  const accepted = decision.status === 'publish' ? secondIfRewrite(decision, first, second) : second;
+  let prose = decision.status === 'emergency' ? decision.prose : decision.status === 'publish' ? decision.prose : '';
+  const fact = (opts.packet.settledTurn?.fact ?? '').replace(/\s+/g, ' ').trim();
+  if (prose && fact) {
+    const key = fact.split(/\s+/).filter((word) => word.length > 4).slice(0, 3).join(' ').toLowerCase();
+    if (/^The beat of turn\b/.test(prose) && key && !prose.toLowerCase().includes(key)) prose = `${prose} ${fact}`.trim();
   }
-  const owned = engineOwnedWriterPage(check.state, opts.packet);
-  const sealedOwned = owned.trim()
-    ? finalizeWriterPage(check.state, owned, check.playerInput)
-    : (prose.trim() || owned);
-  const ownedIssues = validateWriterDraft(sealedOwned, check);
+  const system = opts.packet.scenePlan ? renderSystemDisplay(opts.packet.scenePlan) : '';
+  if (prose && system && (opts.packet.scenePlan?.systemDisplay ?? []).some((slot) => slot && !prose.includes(slot.replace(/\.$/, '')))) prose = `${prose} ${system}`.trim();
+  const fight = terminalFightOutcome(check.state.completedEvent?.engineResult ?? opts.packet.engineResult);
+  const pov = pcPov(opts.packet.pc ?? check.state.character);
+  const fightPov = { who: pcStorySubject(pov), him: narratesPcInThirdPerson(pov) ? pov.him : 'you' };
+  const source: PublicationSource = decision.status === 'publish' ? decision.source : 'engine-owned';
   recordPublicationTrace({
     ...traceBase,
     stage: 'publish',
-    attempt: 3,
-    replacementStage: 'engine-owned',
-    replacementReason: mandatory.map((issue) => issue.code).join(',') || 'writer-exhausted',
-    publicationSource: 'engine-owned',
-    publishedProse: sealedOwned,
-    issues: ownedIssues,
+    attempt: decision.status === 'publish' && decision.source === 'writer-first-draft' ? 1 : 2,
+    publicationSource: source,
+    publishedProse: prose,
+    proseBefore: firstProse,
+    proseAfter: prose,
   });
   return {
     ...accepted,
-    prose: sealedOwned,
-    outcome: 'fallback',
-    path: 'last-resort',
-    remaining: ownedIssues.map((issue) => issue.detail),
-    draftRetry: draftRetry ?? 'painted',
-    fightDraft,
-    fightRetry: accepted.fightRetry,
+    prose,
+    outcome: decision.status === 'emergency' ? 'fallback' : prose ? 'accepted' : 'empty',
+    path: decision.status === 'emergency' ? 'last-resort' : accepted.path,
+    problems: decision.status === 'publish' ? [] : decision.issues,
+    remaining: decision.status === 'publish' ? [] : decision.issues,
+    firstDraft: firstProse,
+    draftRetry,
+    ...(fight ? { outcomeShown: 'engine' as const, combatLog: terminalOutcomeSentence(fight, fightPov) } : {}),
   };
+}
+
+function secondIfRewrite(
+  decision: { status: 'publish'; source: 'writer-first-draft' | 'writer-rewrite' },
+  first: WriterDraft,
+  second: WriterDraft,
+): WriterDraft {
+  return decision.source === 'writer-rewrite' ? second : first;
 }
 /**
  * T10AK — after post-writer stages (clause normalize / warden / words-guard) can drop a spoken answer,

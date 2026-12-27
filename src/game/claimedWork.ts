@@ -1,9 +1,15 @@
 /**
- * Claimed work is an attempted premise. Inspection needs an identified object
- * whose provenance is on the craft or inventory record.
+ * Claimed objects and work are resolved against inventory and the craft record
+ * before the writer runs. A player's premise is not a world fact.
  */
 import { splitProseSentences } from './proseSentences';
 import type { GameState } from './types';
+
+export type ObjectResolution =
+  | { status: 'available'; itemId: string; name: string }
+  | { status: 'missing'; name: string }
+  | { status: 'ambiguous'; name: string }
+  | { status: 'none' };
 
 export type ClaimedWork = {
   claimed: boolean;
@@ -12,108 +18,143 @@ export type ClaimedWork = {
   reason: string;
 };
 
+export type WorkEvent = {
+  activity: 'craft' | 'repair' | 'labour';
+  outcome: 'blocked' | 'performed' | 'completed';
+  itemName: string;
+  witnessedBy: string[];
+};
+
+const ITEM_ACT =
+  /\b(?:sell|sold|trade|offer|show(?:ed|ing)?|inspect|assess|examine|present|hand(?:ed)?|give|repair|mend|sharpen)\b/i;
+
+const PRODUCT =
+  /\b((?:iron|steel|metal)\s+(?:[\w-]+\s+)?(?:nails?|horseshoes?|hinges?|blades?|kni(?:fe|ves))|kni(?:fe|ves)|nails?|horseshoes?|hinges?|blades?)\b/i;
+
 const CLAIM =
   /\b(?:inspect|assess|examine|praise|show(?:ed|ing)?)\b[\s\S]{0,48}\b(?:(?:finished |forge |crafted )?work|what I (?:made|forged)|forged)\b|\b(?:finished (?:forge )?work|forge work|what I (?:made|forged)|laid out the (?:finished )?work)\b/i;
 
-/** The things a smith makes. Every craft rule reads this one list. */
-const WORK =
-  '(?:(?:finished|forged|crafted|forge|smith(?:ing)?|metal) ?work|workmanship|handiwork|nails?|horseshoes?|hinges?|blades?|kni(?:fe|ves)|steel)';
+function heldItems(state: GameState): { id: string; name: string }[] {
+  return (state.inventory ?? [])
+    .filter((item) => (item.quantity ?? 1) > 0 && (item.name ?? '').trim())
+    .map((item) => ({ id: item.id ?? item.name, name: item.name.trim() }));
+}
 
-/** A smith's product named by its metal. Plain "blade" or "knife" can be the player's own gear. */
-const PRODUCT = '(?:iron|steel|metal)\\s+(?:[\\w-]+\\s+)?(?:nails?|horseshoes?|hinges?|blades?|kni(?:fe|ves))';
-const HANDLED = '\\b(?:laid|held|showed|handled|inspected|assessed|turned over)\\b';
+function namesMatch(held: string, want: string): boolean {
+  const a = held.toLowerCase();
+  const b = want.toLowerCase().replace(/knives/g, 'knife');
+  if (!b) return false;
+  return a === b || a.includes(b) || b.includes(a);
+}
 
-/** Denied, missing, conditional, or asked-for work is not asserted. The span comes off before any rule reads the sentence. */
-const NOT_ASSERTED = [
-  /\b(?:no|not|never|none|nothing|nobody|cannot|without|unable|nor|\w+n['’]t)\b[^.!?;—]{0,48}\b(?:forged?|crafted|finished|completed|made?|make|laid out|held out|showed|anvil|nails?|horseshoes?|blades?|knife|work|fire|heat|flame|fuel)\b/gi,
-  /\b(?:when|until|once|if|unless|bring|show me|where|asked|wanted|hoped|tried)\b[^.!?;,—]*/gi,
-];
-
-const WORK_OR_SKILL = new RegExp(`\\b(?:${WORK}|work|forge|iron|hands|skill|feel|touch|craft)\\b`, 'i');
-const SPEAKS_OF_IT = /\b(?:you|your|it|this|that|these|those)\b/i;
-/** The speaker says the work is not there. One such line answers the whole quote. */
-const DENIES_WORK = /\b(?:no|not|never|nothing|without|\w+n['’]t)\b[^.!?;,—]{0,32}\b(?:work|forged?|made|make|anvil|fire|iron|blades?|nails?|here)\b|\b(?:empty|bare)\b/i;
-/** The speaker does something with the thing shown: "I'd pass it on". Refusing, waiting, or a figure of speech does not count. */
-const TAKES_IT_UP = /\bI\b(?:(?!\b(?:not|never|no|nothing|\w+n['’]t|say|said|heard|when|until|once|if|unless)\b)[^.!?;,—]){0,40}\b(?:it|this|these|those)\b(?![^.!?]*\b(?:when|until|once|if|unless)\b)/i;
-/** Narration that puts the presented thing in the scene: "the displayed work", "turning it in her hands". */
-const PUT_IN_SCENE = /(?<!\bto )\b(?:the|that|this|your|their|\w+['’]s)\s+(?:\w+\s+)?work\b|\b(?:it|this|these|them)\b[^.!?,]{0,16}\bin (?:his|her|their|both|your) hands?\b/i;
-
-const UNPROMPTED_PRAISE =
-  /\b(?:clean work|fine work|clean shape|steady hands?|swing (?:of )?the hammer|swing a hammer|hot metal|hinge is seated|joins hold|got the touch|decent job|hammer it|vouch for that steel|serviceable blade|clean nail)\b/i;
+/** Resolve a named object against what the player actually carries. */
+export function resolveObjectClaim(state: GameState, action: string): ObjectResolution {
+  const text = (action ?? '').replace(/\s+/g, ' ').trim();
+  if (!text || !ITEM_ACT.test(text)) return { status: 'none' };
+  const named = text.match(PRODUCT)?.[1]?.trim()
+    || text.match(/\b(?:the|a|an|my)\s+((?:[\w-]+\s+){0,3}(?:shield|sword|axe|bow|staff|dagger|blade|knife|item|piece|work))\b/i)?.[1]?.trim()
+    || '';
+  const held = heldItems(state);
+  const inventoryHit = held.filter((item) => named && namesMatch(item.name, named));
+  if (inventoryHit.length === 1) return { status: 'available', itemId: inventoryHit[0]!.id, name: inventoryHit[0]!.name };
+  if (inventoryHit.length > 1) return { status: 'ambiguous', name: named };
+  if (named && !/\bwork\b/i.test(named)) return { status: 'missing', name: named };
+  if (CLAIM.test(text)) {
+    const crafted = craftedName(state);
+    const stillHeld = crafted && held.some((item) => namesMatch(item.name, crafted));
+    if (stillHeld) {
+      const row = held.find((item) => namesMatch(item.name, crafted))!;
+      return { status: 'available', itemId: row.id, name: row.name };
+    }
+    return { status: 'missing', name: crafted || 'the claimed work' };
+  }
+  return { status: 'none' };
+}
 
 function craftedName(state: GameState): string {
   const attempt = state.craftAttempt;
   if (attempt?.succeeded && attempt.source === 'craft') return (attempt.itemName ?? '').trim();
-  if (state.completedEvent?.playerCrafted) return (attempt?.itemName ?? 'crafted work').trim();
   return '';
 }
 
-function heldCrafted(state: GameState, name: string): boolean {
-  if (!name) return false;
-  const want = name.toLowerCase();
-  return (state.inventory ?? []).some((item) => (item.name ?? '').toLowerCase().includes(want) && (item.quantity ?? 1) > 0);
-}
-
-/** Resolve a claimed inspection or assessment against the craft record. */
+/** Resolve a claimed inspection, sale, or presentation against inventory and the craft record. */
 export function resolveClaimedWork(state: GameState, action: string): ClaimedWork {
-  const text = (action ?? '').replace(/\s+/g, ' ').trim();
-  if (!text || !CLAIM.test(text)) {
-    return { claimed: false, available: false, objectName: '', reason: '' };
+  const object = resolveObjectClaim(state, action);
+  if (object.status === 'none') return { claimed: false, available: false, objectName: '', reason: '' };
+  if (object.status === 'available') {
+    return { claimed: true, available: true, objectName: object.name, reason: `${object.name} is carried.` };
   }
-  const objectName = craftedName(state);
-  if (objectName && (heldCrafted(state, objectName) || state.craftAttempt?.succeeded)) {
-    return { claimed: true, available: true, objectName, reason: `${objectName} is on the craft record.` };
-  }
+  const name = object.name || 'the claimed work';
   return {
     claimed: true,
     available: false,
-    objectName: '',
-    reason: 'No crafted work is on the record to inspect.',
+    objectName: name,
+    reason: 'No crafted work is on the record. Nothing was shown, inspected, or sold.',
   };
 }
 
-function craftRecordHoldsWork(state: GameState): boolean {
-  const name = craftedName(state);
-  return !!name && (heldCrafted(state, name) || !!state.craftAttempt?.succeeded || !!state.completedEvent?.playerCrafted);
+/** Performed work is separate from a finished product. A failed forge is not labour unless the record says so. */
+export function workEventOf(state: GameState): WorkEvent | undefined {
+  const attempt = state.craftAttempt;
+  if (!attempt || attempt.turn !== (state.turn ?? 0) || attempt.source !== 'craft') return undefined;
+  const itemName = (attempt.itemName ?? 'the piece').trim() || 'the piece';
+  const witnessedBy = (state.sceneFacts?.present ?? []).map((name) => name.trim()).filter(Boolean);
+  if (attempt.succeeded) return { activity: 'craft', outcome: 'completed', itemName, witnessedBy };
+  return { activity: 'craft', outcome: 'blocked', itemName, witnessedBy };
 }
 
-/** A metal product on the page that the player does not carry. The player's own weapon may be "the iron blade". */
-function carries(state: GameState, product: string): boolean {
-  const noun = product.match(/kni(?:fe|ves)|nail|horseshoe|hinge/i)?.[0].toLowerCase().replace('knives', 'knife');
-  return (state.inventory ?? []).some((item) => (noun ? item.name.toLowerCase().includes(noun) : item.itemType === 'weapon'));
+const HANDLED = /\b(?:laid|held|showed|handled|inspected|assessed|displayed|turned(?:\s+\w+){0,6}\s+over|sold|bought)\b/i;
+const CRAFT_PRODUCT = /\b((?:iron|steel|metal)\s+)?(kni(?:fe|ves)|nails?|horseshoes?|hinges?|blades?)\b/i;
+const DENIES = /\b(?:nothing|no work|no forge|not forged|cannot judge|can't judge|can’t judge|empty hands|bare hands|nothing held|nothing here|not lit)\b/i;
+const PRAISE = /\b(?:judge|judgement|judgment|pass it on|fine work|clean work|good work|decent job|honest|hours in that|hands for it|feel for iron|come off a forge|steady hands?|hot metal|hinge is seated|strike is clean|clean shape|swing of the hammer|temper a blade|got the touch|hammer it|vouch for that steel)\b/i;
+const CONDITIONAL = /\b(?:when|until|once|if|unless|bring|show me)\b/i;
+
+/**
+ * Reject a draft that treats a missing object or a failed craft as real.
+ * Denials, conditionals, and carried gear still pass. This check never edits the page.
+ */
+function carriesProduct(state: GameState, product: string): boolean {
+  const want = product.toLowerCase().replace(/knives/g, 'knife');
+  if (heldItems(state).some((item) => namesMatch(item.name, want))) return true;
+  // The starting weapon may be called a blade. A knife is a different object.
+  return /\bblade\b/.test(want) && !/\bknife\b/.test(want)
+    && heldItems(state).some((item) => item.name.toLowerCase().includes('sword'));
 }
 
-function assertedText(sentence: string): string {
-  return NOT_ASSERTED.reduce((text, span) => text.replace(span, ' '), sentence.replace(/\s+/g, ' '));
+export function draftContradictsSettledObjects(state: GameState, action: string, prose: string): boolean {
+  const object = resolveObjectClaim(state, action);
+  const work = workEventOf(state);
+  const missingName = object.status === 'missing' ? object.name : work?.outcome === 'blocked' ? work.itemName : '';
+  const noun = missingName.toLowerCase().replace(/knives/g, 'knife');
+  const head = noun.split(/\s+/).pop() ?? noun;
+  return splitProseSentences(prose ?? '').some((sentence) => {
+    if (DENIES.test(sentence) || CONDITIONAL.test(sentence)) return false;
+    const narrated = sentence.replace(/["“][^"”]*["”]/g, ' ');
+    const handledProduct = narrated.match(/\b(?:turned|held|showed|handled|laid|sold|hammered|forged|crafted|worked|made|offered)\b[\s\S]{0,40}\b((?:iron|steel|metal|rough|simple|small|finished)\s+){0,2}(kni(?:fe|ves)|nails?|horseshoes?|hinges?|blades?)\b/i)?.[0] ?? '';
+    const productNoun = handledProduct.match(CRAFT_PRODUCT)?.[0] ?? '';
+    if (productNoun && !/\bhinges of\b/i.test(narrated) && !/\bblade of (?:his|her|their) knife\b/i.test(narrated) && !carriesProduct(state, productNoun)) return true;
+    const craftedHeld = state.craftAttempt?.succeeded === true && state.craftAttempt.source === 'craft'
+      && heldItems(state).some((item) => namesMatch(item.name, state.craftAttempt?.itemName ?? ''));
+    if (!craftedHeld && /\b(?:laid(?:\s+\w+){0,3}\s+out\s+(?:the\s+)?(?:finished\s+)?(?:forge\s+)?work|finished forge work|finished work|what they had forged|forged steel|forged piece|work you showed)\b/i.test(narrated)) return true;
+    if (missingName) {
+      const namesIt = narrated.toLowerCase().includes(head) || narrated.toLowerCase().includes(noun) || /\b(?:forge work|displayed work|finished work)\b/i.test(narrated);
+      if (namesIt && (HANDLED.test(narrated) || /\b(?:forged|crafted|made|repaired|finished|shone|judged)\b/i.test(narrated))) return true;
+      if (/\bthe repair\b/i.test(narrated)) return true;
+    }
+    const made = state.craftAttempt?.succeeded === true && state.craftAttempt.source === 'craft';
+    if (made && object.status !== 'missing') return false;
+    return [...sentence.matchAll(/["“]([^"”]+)["”]/g)].some((row) => {
+      const said = row[1] ?? '';
+      if (DENIES.test(said) || CONDITIONAL.test(said)) return false;
+      return PRAISE.test(said);
+    });
+  });
 }
 
 /**
- * The page may not treat unrecorded work as real.
- * Any turn: the player is said to have made or displayed smith work, or is praised for it.
- * A turn that presents unrecorded work, or fails to make it: the page accepts the premise when narration puts the thing
- * in the scene, or a spoken line judges it or the player's skill without denying it.
+ * Kept for older callers. Publication no longer uses this as an editing authority.
+ * A page is flagged only when it contradicts a settled missing object or failed craft.
  */
 export function proseClaimsUngroundedWork(state: GameState, action: string, prose: string): boolean {
-  if (craftRecordHoldsWork(state)) return false;
-  const claim = resolveClaimedWork(state, action);
-  const presented = (claim.claimed && !claim.available) || state.completedEvent?.settledTurn?.craft?.succeeded === false;
-  const pc = (state.character?.name ?? 'Jax').trim().split(/\s+/)[0]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const player = `(?:${pc}|you|they|he|she|I)(?:['’](?:d|ve)| had| have)?`;
-  const made = new RegExp(`\\b${player}\\s+(?:\\w+\\s+)?(?:(?:forged(?! ahead| on)|crafted|smithed)\\b|(?:made|finished|completed|shaped|hammered|worked)(?:\\s+(?!and\\b|then\\b|with\\b)[\\w'’-]+){0,4}\\s+${WORK}\\b)`, 'i');
-  const displayed = new RegExp(`${HANDLED}[^.!?]{0,48}\\b(?:(?:finished|forged|crafted|forge|smith(?:ing)?) ?work|forged(?! ahead| on))\\b|\\blaid (?:out )?(?:the|his|her|their|your) work\\b`, 'i');
-  const product = new RegExp(`(?:${HANDLED}(?:\\s+[\\w'’-]+){0,3}\\s+|\\bturned\\b(?=[^.!?]*${PRODUCT}\\s+over\\b)[^.!?]*?)(${PRODUCT})\\b`, 'i');
-  return splitProseSentences(prose ?? '').some((sentence) => {
-    const text = assertedText(sentence);
-    if (UNPROMPTED_PRAISE.test(text) || made.test(text) || displayed.test(text)) return true;
-    const handled = text.match(product)?.[1];
-    if (handled && !carries(state, handled)) return true;
-    if (!presented) return false;
-    const narrated = text.replace(/["“][^"”]*["”]/g, ' ');
-    if (PUT_IN_SCENE.test(narrated) && !DENIES_WORK.test(narrated)) return true;
-    return [...sentence.matchAll(/["“]([^"”]+)["”]/g)].some((row) => {
-      const said = row[1] ?? '';
-      if (DENIES_WORK.test(said)) return false;
-      return TAKES_IT_UP.test(said) || (SPEAKS_OF_IT.test(said) && WORK_OR_SKILL.test(assertedText(said)));
-    });
-  });
+  return draftContradictsSettledObjects(state, action, prose);
 }

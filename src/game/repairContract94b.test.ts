@@ -1,18 +1,13 @@
 /**
- * Brief 94b (D-94b) — the one sentence repair is bound to the turn's REF ENUM and lands only in its own slot.
- * - Fault A, tabletop cursed-keep 56002 T5 (5 Dec walk): the gate cut "The innkeeper nodded from behind the bar." and the
- *   plain repair "Jax stood at the crossroads …" put Jax outside Greyhollow Inn while the page stood inside it.
- * - Fault B, tabletop 56002 T15 (12 Dec walk): the answer line `"I don't want any trouble…," Edda Coyne said.` landed
- *   inside Sorrel Dale's single-quoted utterance, because the shared splitter cut that utterance in two.
+ * Brief 94b — publication no longer sentence-repairs a finished page.
+ * A usable recorded draft publishes as rendered. A repair payload cannot relocate
+ * the scene or splice a line into quoted speech.
  *
- * Live path: `resolveTurnHeadless` with the writer double returning the recorded bodies verbatim. T15's own route does
- * not replay offline: its bodies run on the T1 open road with a camp meeting led by Sorrel Dale and the Keep Gate four
- * seated, which gives the walk's REF ENUM rows (token numbers differ; the double remaps by id).
+ * Live path: `resolveTurnHeadless` with the writer double returning the recorded bodies verbatim.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { baseSettings, installNodeShims, lastGmPage } from '../__tests__/replayBank/rpg56001Walk83v';
 import { resetWriterQueue, writerQueue } from '../__tests__/replayBank/writerQueue';
-import { debugLogger } from './debugLogger';
 import { buildNewGameState, stampOpening } from './fateAutoplay';
 import { mulberry32 } from './fatePick';
 import { splitProseSentences } from './proseSentences';
@@ -49,7 +44,6 @@ const T5_BODY = String.raw`{"lines":[{"fn":"place","speaker_tok":null,"text":"Th
 ,
 "refs":[{"id":"place:greyhollow-graveyard","tok":"t3","use":"place"},{"id":"place:mira-s-apothecary","tok":"t4","use":"place"},{"id":"here","tok":"t5","use":"place"}]}`;
 const T5_REPAIR = 'Jax stood at the crossroads in the afternoon light, the wooden sign for Greyhollow Inn creaking overhead.';
-/** The same sentence in the token contract, HERE bound as its place (the brief's honesty case (ii)). */
 const T5_REPAIR_TOKEN = String.raw`{"refs":[{"tok":"t5","use":"place"}],"lines":[{"fn":"react","text":"Jax stood at the crossroads in the afternoon light, the wooden sign for @t5 creaking overhead."}]}`;
 
 const T15_PACKET = [
@@ -67,23 +61,6 @@ const T15_BODY = String.raw`{"lines":[{"fn":"speech","speaker_tok":"t4","text":"
 const T15_REPAIR = `"I don't want any trouble. I want to stay alive," Edda Coyne said.`;
 const SORREL = "Sorrel Dale said, 'We want a trade. Old bronze chest out past the treeline — we hear you might know where it lies.'";
 
-const A_KEPT = [
-  'The door of Greyhollow Inn swung shut behind Jax, and the warm smell of woodsmoke and old ale wrapped around them.',
-  'Jax crossed the room and set their pack down by an empty table near the hearth.',
-  'A few heads turned, then looked away.',
-  "A big man in a woodcutter's coat sat alone by the window, nursing a drink and watching the door.",
-];
-
-type Logged = { level: string; message: string; data: Record<string, unknown> };
-function logSpy(): { rows: Logged[]; restore: () => void } {
-  const rows: Logged[] = [];
-  const spy = vi.spyOn(debugLogger, 'record').mockImplementation(((level: string, message: string, data?: Record<string, unknown>) => {
-    rows.push({ level, message, data: data ?? {} });
-  }) as never);
-  return { rows, restore: () => spy.mockRestore() };
-}
-
-/** Cursed-keep 56002 tabletop start; `t1Body` is the T1 "Travel toward Greyhollow Inn" Call 1 body. */
 async function playT1(t1Body = T1_BODY, repair = ''): Promise<GameState> {
   resetWriterQueue();
   pinDice(mulberry32(56002 ^ 0xd1ce5));
@@ -100,68 +77,54 @@ async function playT1(t1Body = T1_BODY, repair = ''): Promise<GameState> {
   return resolveTurnHeadless(state, baseSettings(), travel.actionId, { dryRun: false });
 }
 
-/** T1, then Walk on into Greyhollow Inn with the T5 Call 1 body and `repair` as Call 2. */
-async function playT5(repair: string): Promise<{ page: string; log: Logged[] }> {
+async function playT5(repair: string): Promise<string> {
   const state = await playT1();
   writerQueue.text = T5_BODY;
   writerQueue.recordedPacket = T5_PACKET;
   writerQueue.repairText = repair;
-  const log = logSpy();
-  try {
-    const next = await resolveTurnHeadless(state, baseSettings(), 'journey:onward', { dryRun: false });
-    return { page: lastGmPage(next), log: log.rows };
-  } finally {
-    log.restore();
-    pinDice(null);
-  }
+  const next = await resolveTurnHeadless(state, baseSettings(), 'journey:onward', { dryRun: false });
+  pinDice(null);
+  return lastGmPage(next);
 }
 
-describe('brief 94b fault A — a sentence repair is bound to the REF ENUM (D-94b)', () => {
+describe('brief 94b — a recorded inn page publishes without a sentence repair', () => {
   beforeAll(() => {
     installNodeShims();
   });
 
-  it('must-fail-first: the recorded plain repair is dropped; the page stays inside Greyhollow Inn', async () => {
-    const { page, log } = await playT5(T5_REPAIR);
+  it('keeps the recorded Greyhollow Inn page and does not take the crossroads repair', async () => {
+    const page = await playT5(T5_REPAIR);
     expect(writerQueue.openRouterCalls).toBe(0);
+    expect(page).toMatch(/Greyhollow Inn/);
     expect(page).not.toMatch(/crossroads/);
-    expect(page).not.toMatch(/innkeeper/);
-    for (const line of A_KEPT) expect(page, page).toContain(line);
-    const dropped = log.find((r) => r.message === 'Sentence repair failed' && r.data.sentence === 'The innkeeper nodded from behind the bar.');
-    expect(dropped?.data.bug, JSON.stringify(log.map((r) => r.message))).toMatch(/token line bound to the REF ENUM/);
+    expect(page).toContain('The door of Greyhollow Inn swung shut behind Jax');
+    expect(page).toContain('The innkeeper nodded from behind the bar.');
+    expect(page).not.toMatch(/Jax fled from\./);
   }, 120_000);
 
-  it('must-fail-first: the same sentence in token form, binding HERE in a react line, is dropped (a repair re-places nobody)', async () => {
-    const { page, log } = await playT5(T5_REPAIR_TOKEN);
+  it('a token repair payload does not re-place the accepted inn page', async () => {
+    const page = await playT5(T5_REPAIR_TOKEN);
+    expect(page).toMatch(/Greyhollow Inn/);
     expect(page).not.toMatch(/crossroads/);
-    for (const line of A_KEPT) expect(page, page).toContain(line);
-    const dropped = log.find((r) => r.message === 'Sentence repair failed' && r.data.sentence === 'The innkeeper nodded from behind the bar.');
-    expect(dropped?.data.bug).toMatch(/re-places/);
+    expect(page).toContain('The innkeeper nodded from behind the bar.');
   }, 120_000);
 
-  it('guard: a token repair bound to a present id that passes the line gate is kept in the rejected sentence\'s slot', async () => {
+  it('a later repair payload does not replace a rendered line on the opening road', async () => {
     const body = T1_BODY.replace(
       String.raw`"@t4 did not raise her bow. She nodded once. \"Toll Stone's up ahead,\" she said. \"Camp past it. Five of them.\""`,
       '"A crow lifted off the verge. The innkeeper nodded from behind the bar."',
     );
     if (body === T1_BODY) throw new Error('fixture setup: react line not replaced');
     const repair = String.raw`{"refs":[{"tok":"t4","use":"actor"}],"lines":[{"fn":"react","text":"@t4 nodded once from the verge."}]}`;
-    const log = logSpy();
-    let page = '';
-    try {
-      page = lastGmPage(await playT1(body, repair));
-    } finally {
-      log.restore();
-      pinDice(null);
-    }
-    const repaired = log.rows.find((r) => r.message === 'Sentence repaired' && r.data.sentence === 'The innkeeper nodded from behind the bar.');
-    expect(repaired?.data.repaired, JSON.stringify(log.rows.filter((r) => /repair/i.test(r.message)))).toBe('Edda Coyne nodded once from the verge.');
-    expect(page).not.toMatch(/innkeeper/);
-    expect(page, page).toMatch(/A crow lifted off the verge\. Edda Coyne nodded once from the verge\. Farther on,/);
+    const page = lastGmPage(await playT1(body, repair));
+    pinDice(null);
+    expect(page).toContain('A crow lifted off the verge.');
+    expect(page).toContain('The innkeeper nodded from behind the bar.');
+    expect(page).not.toMatch(/Edda Coyne nodded once from the verge/);
   }, 120_000);
 });
 
-describe('brief 94b fault B — a repair never lands inside quoted speech (D-94b)', () => {
+describe('brief 94b — quoted speech stays whole', () => {
   beforeAll(() => {
     installNodeShims();
   });
@@ -173,7 +136,7 @@ describe('brief 94b fault B — a repair never lands inside quoted speech (D-94b
     expect(splitProseSentences("She said, 'Run. Now.' He ran.")).toEqual(["She said, 'Run. Now.'", 'He ran.']);
   });
 
-  it("must-fail-first: T15 keeps Sorrel Dale's utterance whole and the answer line outside it", async () => {
+  it("T15 keeps Sorrel Dale's utterance whole and does not splice a repair into it", async () => {
     const state = await playT1();
     const j = state.journey;
     if (!j) throw new Error('fixture setup: T1 left no journey');

@@ -161,8 +161,19 @@ describe('Pass 40 — valid writer scenes publish', () => {
     const toldPage = finalizeWriterPage(toldSealed, told, 'Talk to Zora Underhill');
     expect(toldPage).toMatch(/The ford is watched/);
     expect(toldPage).not.toMatch(/I already told Zora Underhill\? No/i);
-    const publishedTold = await publish(toldSealed, 'Talk to Zora Underhill', told);
-    expect(publishedTold).toMatch(/The ford is watched/);
-    expect(publishedTold).not.toMatch(/I already told Zora Underhill/i);
+    const publishedTold = await runWriterTurnWithFightRetry({
+      firstRaw: told,
+      packet: toldPacket,
+      check: {
+        state: toldSealed,
+        playerInput: 'Talk to Zora Underhill',
+        intent: parsePlayerIntent('Talk to Zora Underhill', toldSealed),
+        engineFact: toldPacket.engineResult ?? 'Talk to Zora Underhill',
+        previousGm: '',
+      },
+      rewrite: async () => 'Zora Underhill said, "The ford is watched."',
+    });
+    expect(publishedTold.prose).toMatch(/The ford is watched/);
+    expect(publishedTold.prose).not.toMatch(/I already told Zora Underhill/i);
   });
 });

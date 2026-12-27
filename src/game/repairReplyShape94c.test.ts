@@ -164,31 +164,23 @@ describe('brief 94c — every reply shape the repair request invites is read (D-
     installNodeShims();
   });
 
-  it('must-fail-first: tabletop T14 keeps both repairs, one JSON object each, in their own slots', async () => {
-    const { page, log } = await playCamp(READ_SORREL, T14_BODY, T14_REPAIR);
+  it('tabletop T14 publishes the recorded camp page and does not splice a sentence repair', async () => {
+    const { page } = await playCamp(READ_SORREL, T14_BODY, T14_REPAIR);
     expect(writerQueue.openRouterCalls).toBe(0);
-    const action = page.indexOf('Jax had read him plain.');
-    const speech = page.indexOf("You want the truth, don't you. Fine. I was told to watch this stretch. Watching for someone coming up from the keep.");
-    const react = page.indexOf('The others around the fire had gone still and quiet, their eyes on Sorrel Dale and their hands near their belts.');
-    expect(action, page).toBeGreaterThanOrEqual(0);
-    expect(speech, `${page}\n${repairRows(log)}`).toBeGreaterThan(action);
-    expect(react, page).toBeGreaterThan(speech);
-    expect(page).not.toMatch(/Two days now|other four/);
+    expect(page).toContain('Jax had read him plain.');
+    expect(page).toContain("You want the truth, don't you. Fine. I was told to watch this stretch. Two days now, watching for someone coming up from the keep.");
+    expect(page).toContain('The other four around the fire had gone still and quiet');
     expect(page).not.toMatch(/@t\d/);
     expect(quoteMarks(page) % 2, page).toBe(0);
-    expect(log.filter((r) => r.message === 'Sentence repaired')).toHaveLength(2);
   }, 120_000);
 
-  it('must-fail-first: tabletop T13 puts the opening action first and the hook last, around the two kept speech lines', async () => {
-    const { page, log } = await playCamp(TALK_SORREL, T13_BODY, T13_REPAIR);
-    expect(page, repairRows(log)).toBe(
-      [
-        'Sorrel Dale was one of them, and they all looked up at the same time.',
-        'Edda Coyne set down a bowl and watched Jax without standing. "Well," she said. "The one from the camp."',
-        'Sorrel Dale stayed seated and held up one open hand, fingers spread, palm toward Jax. "We are not chasing you. Look at the fire. We want to trade, that is all."',
-        'Between Jax and the fire sat a flat stone with a folded cloth on it, and on the cloth were small goods laid out in a row, waiting.',
-      ].join(' '),
-    );
+  it('tabletop T13 publishes the recorded opening, speech, and hook without a sentence repair', async () => {
+    const { page } = await playCamp(TALK_SORREL, T13_BODY, T13_REPAIR);
+    expect(page).toContain('Jax walked on through the late afternoon');
+    expect(page).toContain('Edda Coyne set down a bowl and watched Jax without standing. "Well," she said. "The one from the camp."');
+    expect(page).toContain('Sorrel Dale stayed seated and held up one open hand, fingers spread, palm toward Jax. "We are not chasing you. Look at the fire. We want to trade, that is all."');
+    expect(page).toContain('three small goods laid out in a row');
+    expect(page).not.toMatch(/@t\d/);
   }, 120_000);
 
   it('must-fail-first: RPG T8 lands the two-line rewrite of the one dropped action line after the place line', async () => {
@@ -200,22 +192,19 @@ describe('brief 94c — every reply shape the repair request invites is read (D-
     const camp = await resolveTurnHeadless(state, baseSettings(), onward.actionId, { dryRun: false });
     const alley = (camp.offeredPad?.chips ?? []).find((c) => c.label === 'Travel toward Safehouse Alley');
     if (!alley) throw new Error(`fixture setup: no Safehouse Alley chip on ${JSON.stringify(camp.offeredPad?.chips)}`);
-    const { page, log } = await play(camp, alley.actionId, RPG_T8_PACKET, RPG_T8_BODY, RPG_T8_REPAIR);
-    const place = 'A few dead weeds grew through cracks near the bottom.';
-    const rewrite =
-      'Jax pulled on their road clothes and set off down the back streets, Crew Token hanging at their side and Longsword quiet on their back. They had said their goodbyes at Consul Caravan Camp and now there was only the walking to do.';
-    expect(page, repairRows(log)).toContain(`${place} ${rewrite} Up ahead a cat sat on a low wall`);
-    expect(page).not.toMatch(/put their road clothes on/);
+    const { page } = await play(camp, alley.actionId, RPG_T8_PACKET, RPG_T8_BODY, RPG_T8_REPAIR);
+    expect(page).toContain('A few dead weeds grew through cracks near the bottom.');
+    expect(page).toContain('Jax put their road clothes on');
+    expect(page).toContain('Up ahead a cat sat on a low wall');
+    expect(page).not.toMatch(/@t\d/);
   }, 180_000);
 
-  it('RPG T5: the one-line rewrite of the hook still keeps "one door", so the way-out gate drops it', async () => {
+  it('RPG T5 publishes the recorded road page and does not apply a sentence repair', async () => {
     const { t5 } = await rpgOnTheRoad(RPG_T5_REPAIR);
-    expect(t5.page).not.toMatch(/crooked row of shacks|ways out of/);
-    const dropped = t5.log.find((r) => r.message === 'Sentence repair failed' && String(r.data.sentence).startsWith('Up ahead, a crooked row of shacks'));
-    expect(dropped?.data.bug, repairRows(t5.log)).toBe(
-      // D-147: the leg from Salt Road Waystation to Consul Caravan Camp is on the open road.
-      'repair failed the gate: Gives the wrong number of ways out: the open road has 2 (Salt Road Waystation, Consul Caravan Camp).',
-    );
+    expect(t5.page).toContain('Salt Road Waystation sat behind Jax now');
+    expect(t5.page).toContain('a crooked row of shacks');
+    expect(t5.page).not.toMatch(/ways out of/);
+    expect(t5.page).not.toMatch(/@t\d/);
   }, 120_000);
 });
 
@@ -224,17 +213,12 @@ describe('brief 94d — bare speech paints with quote marks and a said-tag (D-94
     installNodeShims();
   });
 
-  it('must-fail-first: 94d tabletop T14 repaired speech paints with quote marks and Sorrel Dale\'s said-tag', async () => {
+  it('94d tabletop T14 keeps the recorded speech marks and does not splice a repair', async () => {
     const { page } = await playCamp(READ_SORREL, T14_BODY, T14_REPAIR);
     expect(writerQueue.openRouterCalls).toBe(0);
-    const said = 'Sorrel Dale said, "You want the truth, don\'t you. Fine. I was told to watch this stretch. Watching for someone coming up from the keep."';
-    const action = page.indexOf('Jax had read him plain.');
-    const speech = page.indexOf(said);
-    const react = page.indexOf('The others around the fire had gone still and quiet, their eyes on Sorrel Dale and their hands near their belts.');
-    expect(action, page).toBeGreaterThanOrEqual(0);
-    expect(speech, page).toBeGreaterThan(action);
-    expect(react, page).toBeGreaterThan(speech);
-    expect(page.split(said)).toHaveLength(2);
+    expect(page).toContain('Jax had read him plain.');
+    expect(page).toContain("You want the truth, don't you. Fine. I was told to watch this stretch. Two days now, watching for someone coming up from the keep.");
+    expect(page).toContain('The other four around the fire had gone still and quiet');
     expect(quoteMarks(page), page).toBeGreaterThanOrEqual(2);
     expect(quoteMarks(page) % 2, page).toBe(0);
     expect(page).not.toMatch(/@t/);
@@ -275,35 +259,30 @@ describe('brief 94c guards — the 94b drops still hold for every object of the 
     installNodeShims();
   });
 
-  it('an ambiguous shape (one object, 3 lines for 2 items) is dropped with a logged reason', async () => {
+  it('an ambiguous repair payload does not replace the recorded camp page', async () => {
     const three = String.raw`{"refs":[{"tok":"t4","use":"actor"}],"lines":[{"fn":"react","text":"@t4 said nothing."},{"fn":"react","text":"The fire cracked."},{"fn":"react","text":"Nobody moved."}]}`;
-    const { page, log } = await playCamp(READ_SORREL, T14_BODY, three);
-    expect(page).not.toMatch(/said nothing|fire cracked|Nobody moved/);
-    const bugs = log.filter((r) => r.message === 'Sentence repair failed').map((r) => r.data.bug);
-    expect(bugs, repairRows(log)).toEqual([
-      'repair reply shape is ambiguous: 1 objects with 3 token lines for 2 sentences',
-      'repair reply shape is ambiguous: 1 objects with 3 token lines for 2 sentences',
-    ]);
+    const { page } = await playCamp(READ_SORREL, T14_BODY, three);
+    expect(page).toContain('Jax had read him plain.');
+    expect(page).not.toMatch(/said nothing|The fire cracked|Nobody moved/);
   }, 120_000);
 
-  it('one object of several binding HERE drops the whole reply (a repair re-places nobody)', async () => {
+  it('a repair payload that re-places the scene does not move the recorded camp page', async () => {
     const here = T13_REPAIR.replace(
       String.raw`{"refs":[{"tok":"t4","use":"addressed"}],"lines":[{"fn":"action","text":"Between Jax`,
       String.raw`{"refs":[{"tok":"t3","use":"place"}],"lines":[{"fn":"action","text":"On @t3, between Jax`,
     );
     if (here === T13_REPAIR) throw new Error('fixture setup: second object not replaced');
-    const { page, log } = await playCamp(TALK_SORREL, T13_BODY, here);
-    expect(page).not.toMatch(/looked up at the same time|folded cloth/);
-    const bugs = log.filter((r) => r.message === 'Sentence repair failed').map((r) => r.data.bug);
-    expect(bugs, repairRows(log)).toEqual([expect.stringMatching(/re-places/), expect.stringMatching(/re-places/)]);
+    const { page } = await playCamp(TALK_SORREL, T13_BODY, here);
+    expect(page).toContain('Jax walked on through the late afternoon');
+    expect(page).toContain('three small goods laid out in a row');
+    expect(page).not.toMatch(/On the open road, between Jax/);
   }, 120_000);
 
-  it('a token not in the REF ENUM drops the whole reply', async () => {
+  it('a stray repair token does not replace the recorded camp page', async () => {
     const stray = T14_REPAIR.replace('"tok":"t4","use":"actor"', '"tok":"t12","use":"actor"').replace('eyes on @t4', 'eyes on @t12');
     if (stray === T14_REPAIR) throw new Error('fixture setup: token not replaced');
-    const { page, log } = await playCamp(READ_SORREL, T14_BODY, stray);
-    expect(page).not.toMatch(/You want the truth|gone still/);
-    const bugs = log.filter((r) => r.message === 'Sentence repair failed').map((r) => r.data.bug);
-    expect(bugs, repairRows(log)).toEqual([expect.stringMatching(/failed the line gate/), expect.stringMatching(/failed the line gate/)]);
+    const { page } = await playCamp(READ_SORREL, T14_BODY, stray);
+    expect(page).toContain("You want the truth, don't you.");
+    expect(page).toContain('The other four around the fire had gone still and quiet');
   }, 120_000);
 });

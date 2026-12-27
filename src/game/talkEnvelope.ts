@@ -24,7 +24,7 @@ import { isOpeningCastSpeaker } from './spokenAnswer';
 import { prosePlaceName, UNDERWAY_HERE } from './locationName';
 import { splitProseSentences } from './proseSentences';
 import { livingHostileRoster } from './hostileRoster';
-import { isInternalMemoryNote } from './npcRecords';
+import { buildScenePlan, renderEmergencyScene } from './scenePlan';
 
 type SpokenAnswerLine = { speaker: string; words: string };
 
@@ -347,26 +347,11 @@ export function spokenLinesCoverObligations(
   });
 }
 
-function recordLikeFact(line: string): boolean {
-  return /gave nothing away|regards\s+\w+\s+as\s+|;\s*together\s+\d+\s+coin|\b(?:iron|coal)\s+\d+\b/i.test(line);
-}
-
-function openEngineLine(state: GameState, row: { respondent: string; context?: string }): string {
-  const fact = (state.npcMemories ?? [])
-    .find((mem) => mem.npcName.toLowerCase() === row.respondent.trim().toLowerCase())
-    ?.facts?.map((line) => (line ?? '').replace(/\s+/g, ' ').trim())
-    .find((line) => line && !isInternalMemoryNote(line) && !/^Insight read:/i.test(line) && !/^manner:/i.test(line) && !/^met on the road\.?$/i.test(line) && !recordLikeFact(line));
-  if (fact) return `${row.respondent} said, "${fact.replace(/\.$/, '')}."`;
-  const contextFact = (row.context ?? '')
-    .split(';')
-    .map((part) => part.replace(/\s+/g, ' ').trim())
-    .find((part) => part.length >= 8 && !/^(?:neutral|friendly|unknown|hostile|wary|unfriendly)$/i.test(part) && !recordLikeFact(part) && part.toLowerCase() !== (state.currentLocation ?? '').trim().toLowerCase());
-  if (contextFact) return `${row.respondent} said, "${contextFact.replace(/\.$/, '')}."`;
-  return `${row.respondent} said, "I am listening."`;
-}
-
 /** Engine-owned page used only after writer retries fail closed. */
 export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPacket): string {
+  const plan = packet.scenePlan ?? buildScenePlan(state, packet);
+  const emergency = renderEmergencyScene(plan, packet.settledTurn);
+  if (emergency) return emergency;
   const record = packet.settledTurn;
   const answers = record?.speech?.answers ?? [];
   const place = prosePlaceName(state);
@@ -374,7 +359,7 @@ export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPa
   const slots = [
     ...(record?.pageSlots ?? []),
     ...(record?.required ?? []),
-    ...answers.map((row) => row.kind === 'open' ? openEngineLine(state, row) : row.fact),
+    ...answers.filter((row) => row.kind !== 'open').map((row) => row.fact),
   ].map((row) => row.replace(/\s+/g, ' ').trim()).filter(Boolean);
   if (!slots.length && record?.fact) slots.push(record.fact.replace(/\s+/g, ' ').trim());
   const seen = new Set<string>();
@@ -409,7 +394,8 @@ export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPa
   const answersLeft = record?.speech?.answers ?? [];
   if (answersLeft.length && record?.speech?.addressee) {
     const row = answersLeft[0]!;
-    return row.kind === 'open' ? openEngineLine(state, row) : (row.fact || '').trim();
+    if (row.kind !== 'open' && row.fact) return row.fact.trim();
+    return `${record.speech.addressee} answered ${actor}.`;
   }
   return '';
 }

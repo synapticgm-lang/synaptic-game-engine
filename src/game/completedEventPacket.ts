@@ -14,6 +14,7 @@ import { selectRecentLogForContext } from './sceneContextTail';
 import { parsePlayerIntent, parsePlayerSteps, sheetContextFromState, type IntentKind } from './intentParser';
 import { choosePrimaryTurnEvent, primaryEventOwnsNarration, sealSettledTurn, settledTurnOwnsPacket, type PrimaryTurnEvent, type SettledTurnRecord } from './turnPrimaryEvent';
 import { proseClaimsUngroundedWork, resolveClaimedWork } from './claimedWork';
+import { buildScenePlan } from './scenePlan';
 import { firstFightChoiceSet } from './rules/firstFightGate';
 import { formatInfoSheet } from './infoSheet';
 import { buildFactSheet, formatFactSheetForWriter, inventoryGainedThisTurn, type FactSheet } from './factSheet';
@@ -323,6 +324,8 @@ export interface CompletedEventPacket {
   primaryEvent?: PrimaryTurnEvent;
   /** Settled turn record. Packet, manifest, fact sheet, talk envelope, and page slots read this. */
   settledTurn?: SettledTurnRecord;
+  /** Immutable narration plan sealed with the packet. Publication reads this; it does not rebuild it from prose. */
+  scenePlan?: import('./scenePlan').ScenePlan;
   /** Real place records the writer may name. Never invented from the player line. */
   knownPlaces?: string[];
   /** Exclusive first-fight gate labels, from the same choice set the pad commits. */
@@ -1940,9 +1943,13 @@ export function buildCompletedEventPacket(
     destinationRef,
   };
   // M1 — attach the one FactSheet after the packet fields exist (writer leaf + TurnLog hash).
-  return {
+  const sealedPacket = {
     ...basePacket,
-    factSheet: buildFactSheet(state, basePacket, playerInput),
+    scenePlan: buildScenePlan({ ...state, completedEvent: basePacket }, basePacket),
+  };
+  return {
+    ...sealedPacket,
+    factSheet: buildFactSheet(state, sealedPacket, playerInput),
   };
 }
 
@@ -2362,6 +2369,12 @@ export function formatWriterFacingEvent(
     packet.playerAction ?? '',
   );
   if (claimed.claimed && !packet.playerCrafted) lines.push(`WORK RECORD: ${claimed.reason}`);
+  if (packet.scenePlan) {
+    lines.push('SCENE PLAN:');
+    for (const fact of packet.scenePlan.facts) lines.push(`- ${fact}`);
+    if (packet.scenePlan.object.status === 'missing') lines.push(`OBJECT: ${packet.scenePlan.object.name} is not carried. Do not show, inspect, value, or sell it.`);
+    if (packet.scenePlan.social) lines.push(`SOCIAL: ${packet.scenePlan.social.respondent} ${packet.scenePlan.social.response}.`);
+  }
   const settled = packet.settledTurn;
   if (settled?.speech?.answers?.length) {
     lines.push('SETTLED RESPONSES:');

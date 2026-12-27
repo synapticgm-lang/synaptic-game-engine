@@ -262,6 +262,7 @@ function threatTargetKey(who: string): string {
  * Compound slam+grab+quote used to parse into intimidate|take|talk and re-roll twice.
  */
 function personThreatTarget(step: IntentStep, clause: string, state: GameState): string {
+  if (step.action === 'craft') return '';
   if (step.action === 'deal' && (step.deal?.kind === 'trade' || step.deal?.kind === 'favour')) return '';
   // Opening-offer / present-item take stays inventory take, even when the clause names a blade
   // or the giver (live: Take Brin's contractor's chit, short blade).
@@ -382,7 +383,7 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
     const succeeded = !!attempt?.succeeded;
     const fact = succeeded
       ? `${product} was forged.`
-      : `No ${product} was forged. There is no forge here.`;
+      : (attempt ? `No ${product} was forged.` : `No ${product} was forged. There is no forge here.`);
     return {
       tried,
       done: succeeded,

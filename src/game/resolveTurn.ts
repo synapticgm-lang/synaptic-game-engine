@@ -1570,6 +1570,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
     void persist(optimisticState);
     hydratePlayFromLog({ persist: false });
       let liveCurrent = stateRef.current;
+      let acceptedWriterPage = '';
       let statSpendSettled = false;
       let statSpendFact = '';
       const priorStateForGear: GameState = {
@@ -2472,6 +2473,9 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
             ...(writerTurn.combatLog ? [writerTurn.combatLog] : []),
           ],
         };
+        acceptedWriterPage = (writerTurn.prose ?? '').trim();
+        // Accepted prose is immutable. The fact gate may log, but it does not rewrite a published page.
+        if (!acceptedWriterPage) {
         // Code verdicts decide every span. A model runs only for UNSURE, and only when SGM_UNSURE_FACT_CHECK=on.
         {
           const sheet = writerPacket?.factSheet ?? liveCurrent.completedEvent?.factSheet;
@@ -2538,6 +2542,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
               };
             }
           }
+        }
         }
         if (result.text?.trim()) heldGmText = result.text;
         writerProse = result.text;
@@ -3139,7 +3144,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
           ))
         ) {
           if (!useMud && !authoredBook && preparedEvent.packet?.settledTurn) {
-            cleanText = finalizeWriterPage(liveCurrent, engineOwnedWriterPage(liveCurrent, preparedEvent.packet), sanitizedInput);
+            cleanText = engineOwnedWriterPage(liveCurrent, preparedEvent.packet);
             recordPublicationTrace({
               stage: 'resolve-engine-owned',
               mode: liveCurrent.engineMode,
@@ -4031,6 +4036,9 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         const book = authoredPageText(workingState) || authoredBeat;
         if (book) cleanText = book;
         finalChoices = spineChoiceLabels(ensurePyoaSpine(workingState));
+      }
+      if (acceptedWriterPage && storyHasBody(acceptedWriterPage) && !authoredBook && !mudTurnLive && !/\bYou are dead\./i.test(cleanText)) {
+        cleanText = acceptedWriterPage;
       }
       const gmLogEntryBase: LogEntry = {
         ...gmEntry,

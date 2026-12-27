@@ -78,6 +78,9 @@ export interface SettledCraft {
   succeeded: boolean;
   reason: string;
   facility: 'forge' | 'missing-forge' | 'missing-item' | 'no-room';
+  /** Labour and a finished product are separate. A blocked attempt performed no credited work. */
+  performed: boolean;
+  workOutcome: 'blocked' | 'performed' | 'completed';
 }
 
 export interface SettledObligation {
@@ -673,7 +676,17 @@ function settleConversationAnswers(
       respondent: addressee,
       kind: 'refuses',
       subject,
-      fact: `${addressee} said, "I will not."`,
+      fact: `${addressee} refused.`,
+    }];
+  }
+  const persuaded = !offer && /\b(?:persuade|convince|bargain|vouch)\b/i.test(action) && state.lastCheckResult?.outcome === 'success';
+  if (persuaded) {
+    return [{
+      id: 'a1',
+      respondent: addressee,
+      kind: 'accepts',
+      subject,
+      fact: `${addressee} agreed to ${subject}.`,
     }];
   }
   if (!question && !offer) {
@@ -886,7 +899,7 @@ function craftReceipt(state: GameState, repair = false): SettledCraft | undefine
   if (!attempt) return undefined;
   const product = (attempt.itemName ?? 'the piece').trim() || 'the piece';
   if (attempt.succeeded) {
-    return { product, succeeded: true, reason: `${product} was forged.`, facility: 'forge' };
+    return { product, succeeded: true, reason: `${product} was forged.`, facility: 'forge', performed: true, workOutcome: 'completed' };
   }
   if (!roomHasForge(state)) {
     return {
@@ -894,6 +907,8 @@ function craftReceipt(state: GameState, repair = false): SettledCraft | undefine
       succeeded: false,
       reason: `No ${product} was ${repair ? 'repaired' : 'forged'}. There is no forge here.`,
       facility: 'missing-forge',
+      performed: false,
+      workOutcome: 'blocked',
     };
   }
   const held = (state.inventory ?? []).some((item) => (item.name ?? '').toLowerCase().includes(product.toLowerCase()));
@@ -903,6 +918,8 @@ function craftReceipt(state: GameState, repair = false): SettledCraft | undefine
       succeeded: false,
       reason: `The repair did not happen. Nothing held could be repaired.`,
       facility: 'missing-item',
+      performed: false,
+      workOutcome: 'blocked',
     };
   }
   return {
@@ -910,6 +927,8 @@ function craftReceipt(state: GameState, repair = false): SettledCraft | undefine
     succeeded: false,
     reason: `No ${product} was forged. The bag had no room.`,
     facility: 'no-room',
+    performed: false,
+    workOutcome: 'blocked',
   };
 }
 
@@ -1111,6 +1130,8 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
           ? 'The repair did not happen. Nothing held could be repaired.'
           : `No ${product} was forged.`,
       facility: !roomHasForge(state) ? 'missing-forge' as const : repair ? 'missing-item' as const : 'missing-forge' as const,
+      performed: false,
+      workOutcome: 'blocked' as const,
     };
     const slots = craft.succeeded
       ? [`${craft.product} was forged.`]
@@ -1706,36 +1727,15 @@ function requiredPageParts(record: SettledTurnRecord): string[] {
   return uniquePageSlots([...(readout ? [readout] : []), ...mechanical, ...answers].filter(Boolean));
 }
 
-/** Compose code-owned factual slots into the page. Idempotent. */
+/** Compose code-owned factual slots into the page. Idempotent. System lines stay whole. */
 export function composeSettledPage(state: GameState, prose: string): string {
   const record = state.completedEvent?.settledTurn;
   const text = (prose ?? '').replace(/\s+/g, ' ').trim();
   if (!record) return text;
   const readout = systemReadoutBlock(record);
   let next = text;
-  if (readout) {
-    const stripped = next.replace(readout, ' ').replace(/\s+/g, ' ').trim();
-    const level = record.sheet ? `Level ${record.sheet.level}` : '';
-    const hasBlock = next.includes(readout) || (level && next.includes(level) && /HP \d+\/\d+/.test(next));
-    next = hasBlock && next.includes(level) ? next : `${ledgerLine(readout)} ${stripped}`.replace(/\s+/g, ' ').trim();
-    if (level) {
-      const hits = next.match(new RegExp(level.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) ?? [];
-      if (hits.length > 1) {
-        const first = next.indexOf(level);
-        next = `${next.slice(0, first + level.length)}${next.slice(first + level.length).replace(new RegExp(level.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '')}`.replace(/\s+/g, ' ').trim();
-      }
-    }
-    for (const label of ['MP', 'XP'] as const) {
-      const hit = readout.match(new RegExp(`${label} \\d+\\/\\d+`))?.[0];
-      if (!hit) continue;
-      const esc = hit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      let seen = false;
-      next = next.replace(new RegExp(`${esc}\\.?`, 'g'), (row) => {
-        if (seen) return '';
-        seen = true;
-        return row.endsWith('.') ? row : `${row}.`;
-      }).replace(/\s+/g, ' ').trim();
-    }
+  if (readout && !next.includes(readout)) {
+    next = `${ledgerLine(readout)} ${next}`.replace(/\s+/g, ' ').trim();
   }
   next = next.replace(/\b[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)? does not know\.\s*/g, '').replace(/\s+/g, ' ').trim();
   next = next.replace(/\b(?:reading_people|informant)\b/gi, '').replace(/Manner:\s*\w+\.?/gi, '').replace(/\s+/g, ' ').trim();

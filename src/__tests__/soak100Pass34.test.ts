@@ -425,8 +425,7 @@ describe('Pass 34 writer pipeline — mocked provider, real retry and finalize p
       firstRaw: 'Kellan Hart stayed silent and gave no answer.',
       packet,
       check: draftCheck({ ...hall, completedEvent: packet }, line),
-      rewrite: async () => 'Kellan Hart stayed silent and gave no answer.',
-      repair: async () => 'Kellan Hart said, "I can take a delivery to the mill."',
+      rewrite: async () => 'Kellan Hart said, "I can take a delivery to the mill."',
     });
     expect(done.prose).toMatch(/delivery to the mill/);
     expect(done.path).not.toBe('last-resort');
