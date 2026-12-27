@@ -1,5 +1,6 @@
 import type { GameState } from './types';
 import {
+  canTakeSpeech,
   compileRefEnum,
   compileNounAllowlist,
   handedWriterText,
@@ -15,6 +16,7 @@ import { pcPov } from './narrativePov';
 import { splitProseSentences } from './proseSentences';
 import { formatNpcMemoriesForPrompt, presentNpcRecords } from './npcRecords';
 import { isNounAdjunctBefore } from './npcMemory';
+import { peopleHere } from './scenePresence';
 import { currentSceneLedger, weaponsNotInHand } from './infoSheet';
 import { playerAsksRepeat } from './semanticLoopDetector';
 import { systemWindowFieldNames } from './litrpgSystemWindow';
@@ -49,7 +51,8 @@ export interface TokenBeat {
 }
 export type TokenAcceptPath = 'json' | 'json-partial' | '13c' | 'last-resort';
 /** A line whose plain (untokened) subject speaks: the PC, the one name the writer types without a token. */
-const PC_SPEAKS = /^[A-Z][\w'’-]*\s+(?:spoke|said|asked|called|shouted|told|answered|replied|whispered|demanded)\b/;
+const SAID_VERBS = 'spoke|said|asked|called|shouted|told|answered|replied|whispered|demanded';
+const PC_SPEAKS = new RegExp(`^[A-Z][\\w'’-]*\\s+(?:${SAID_VERBS})\\b`);
 const ROLE_NOUNS = ['chanter', 'vendor', 'guard', 'merchant', 'priest', 'innkeep', 'handler', 'clerk', 'official', 'registrar', 'witness', 'archivist'];
 const ROLE_DESC = '(?:(?!(?:and|or|of|to|in|at|on|by|for|from|with|where|who|that|which|was|were|is|had|has)\\b)[a-z][a-z\'-]*\\s+){0,2}';
 const UNBOUND_ANIMATE = new RegExp(
@@ -141,6 +144,15 @@ export function extractJsonObjects(raw: string): string[] {
   }
   return out;
 }
+/** T10S — the player's own quoted words are never inferred onto the addressed NPC. */
+function isPlayersQuote(text: string, action: string): boolean {
+  const pcQuoted = (extractPlayerQuotedSay(action) ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const fold = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[.,;:!?]+$/g, '');
+  const matches = (q: string) => !!pcQuoted && q.length >= 6 && (pcQuoted === q || pcQuoted.includes(q) || q.includes(pcQuoted));
+  const bare = fold((text ?? '').replace(/^["\u201c]|["\u201d]$/g, ''));
+  const spans = [...(text ?? '').matchAll(/["\u201c]([^"\u201d]+)["\u201d]/g)].map((m) => fold(m[1] ?? ''));
+  return matches(bare) || spans.some(matches) || npcHoldsPcQuote(text, action, null);
+}
 /** `action` is what the player did: the person it names is who a line answers when the writer declared more than one speaker. */
 export function parseTokenBeat(raw: string, action = ''): TokenBeat | null {
   const wire = decodeCompleteWireBeat(raw);
@@ -156,8 +168,6 @@ export function parseTokenBeat(raw: string, action = ''): TokenBeat | null {
     const asked = speakers.filter((r) => `-${refSlug(action)}-`.includes(`-${r.id.split(':').pop()}-`));
     const soleSpeaker = speakers.length === 1 ? speakers[0]!.tok : asked.length === 1 ? asked[0]!.tok : '';
     const soleOther = !speakers.length && others.length === 1 ? others[0]!.tok : '';
-    // T10S — the player's own quoted words are never inferred onto the addressed NPC.
-    const pcQuoted = (extractPlayerQuotedSay(action) ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
     const lines: TokenLine[] = [];
     for (const { fn, text, speaker_tok: typed } of wire.lines) {
       // 28g/28h — skip echoed prompt placeholders (... @t1 ... or <placeholder>).
@@ -165,19 +175,7 @@ export function parseTokenBeat(raw: string, action = ''): TokenBeat | null {
       const prev = lines[lines.length - 1];
       const pcSpoke = !!prev && prev.fn !== 'speech' && PC_SPEAKS.test(prev.text);
       const untagged = fn === 'speech' && !namesDeclaredPerson(text, refs);
-      const foldQ = (s: string) =>
-        s
-          .replace(/\s+/g, ' ')
-          .trim()
-          .toLowerCase()
-          .replace(/[\u2018\u2019]/g, "'")
-          .replace(/[.,;:!?]+$/g, '');
-      const bareSpeech = foldQ((text ?? '').replace(/^["\u201c]|["\u201d]$/g, ''));
-      const quotedSpans = [...(text ?? '').matchAll(/["\u201c]([^"\u201d]+)["\u201d]/g)].map((m) => foldQ(m[1] ?? ''));
-      const matchesPc = (q: string) =>
-        !!pcQuoted && q.length >= 6 && (pcQuoted === q || pcQuoted.includes(q) || q.includes(pcQuoted));
-      const isPcQuote =
-        matchesPc(bareSpeech) || quotedSpans.some(matchesPc) || npcHoldsPcQuote(text, action, null);
+      const isPcQuote = isPlayersQuote(text, action);
       // Untagged PC quote keeps no speaker (PC owns it). Do not hand soleOther / addressed NPC the line.
       const inferred = untagged && !isPcQuote ? soleSpeaker || (pcSpoke ? '' : soleOther) : '';
       // Words that name that person ("that Nell", "Rudd") are about them or to them, not theirs.
@@ -1393,7 +1391,7 @@ export function classifyTokenLine(
     const tok = line.speaker_tok.replace(/^@/, '').toLowerCase();
     const declared = beat.refs.find((r) => r.tok.replace(/^@/, '').toLowerCase() === tok);
     const row = declared ? findEnum(enumRefs, declared.tok, declared.id) : findEnum(enumRefs, tok);
-    if (!row || !tokenUseMatchesClass('speaker', row.klass)) return { ok: false, reason: 'speaker-class' };
+    if (!row || !canTakeSpeech(row)) return { ok: false, reason: 'speaker-class' };
     const bare = (s: string) => s.toLowerCase().replace(/^(?:the|a|an)\s+/, '').replace(/[^a-z0-9' -]+/g, '').trim();
     const first = splitProseSentences(line.text.replace(/@t(\d+)\b/gi, (_m, n: string) => findEnum(enumRefs, `t${n}`)?.display ?? ''))[0] ?? '';
     if (bare(first) && bare(first) === bare(row.display) && !row.id.startsWith('present:')) {
@@ -1820,6 +1818,102 @@ function reseatSpeechSpeakers(beat: TokenBeat, enumRefs: LedgerRef[]): TokenBeat
   });
   return { ...beat, lines };
 }
+/** The player's own words: what they typed, or a line the draft tags to them. The page never needs these. */
+function isPlayersLine(line: TokenLine, beat: TokenBeat, packet: CompletedEventPacket | undefined, pc: string): boolean {
+  const text = line.written ?? line.text;
+  if (isPlayersQuote(text, packet?.playerAction ?? '')) return true;
+  if (!pc) return false;
+  const tok = (line.speaker_tok ?? '').replace(/^@/, '').toLowerCase();
+  const id = beat.refs.find((r) => r.tok.replace(/^@/, '').toLowerCase() === tok)?.id ?? '';
+  if (/^(?:pc|player)\b/i.test(id) || refSlug(id.slice(id.indexOf(':') + 1)) === refSlug(pc)) return true;
+  return new RegExp(`\\b${escRe(pc)}\\s+(?:${SAID_VERBS})\\b`).test(text.replace(QUOTED_RE, ' '));
+}
+/**
+ * The one rule for spoken lines: a line whose speaker did not bind goes to the live person it can only belong to.
+ * A line that names somebody else, or that could be the player's, is left alone and reported by `lostSpeechOf`.
+ */
+function seatLiveSpeakers(beat: TokenBeat, enumRefs: LedgerRef[], state: GameState, packet?: CompletedEventPacket): TokenBeat {
+  // The opening card can list people who are elsewhere; only the ones in the room can speak now.
+  const here = new Set(peopleHere(state).map((name) => name.toLowerCase()));
+  const live = enumRefs.filter((r) => canTakeSpeech(r) && (!r.id.startsWith('cast:') || here.has(r.display.toLowerCase())));
+  if (!live.length) return beat;
+  const refs = [...beat.refs];
+  const rowOf = beatRowOf(beat, enumRefs);
+  // A road leader and the group they lead are one party; the leader speaks for it.
+  const road = state.journey?.encounter;
+  const leader = (road?.name ?? '').trim().toLowerCase();
+  const party = live.some((r) => r.display.toLowerCase() === leader)
+    ? live.filter((r) => r.display.toLowerCase() !== (road?.kind ?? '').toLowerCase())
+    : live;
+  const sole = party.length === 1 ? party[0] : undefined;
+  const addressee = (packet?.settledTurn?.speech?.addressee || addressedSpeakerOf(packet)).trim().toLowerCase();
+  const pc = (state.character?.name ?? '').trim();
+  const stem = (word: string) => word.replace(/(?:es|s)$/, '');
+  const idWords = (id: string) => refSlug(id.slice(id.indexOf(':') + 1)).split('-').filter(Boolean);
+  const byId = (id: string): LedgerRef | undefined => {
+    const want = idWords(id).map(stem);
+    const hits = live.filter((r) => {
+      const have = idWords(r.id).map(stem);
+      return want.length > 0 && (want.every((w) => have.includes(w)) || have.every((w) => want.includes(w)));
+    });
+    return hits.length === 1 ? hits[0] : undefined;
+  };
+  const cast = new Set([...(state.npcMemories ?? []).map((m) => m.npcName), ...(state.companions ?? []).map((c) => c.name)]
+    .map((name) => refSlug(name ?? '')).filter(Boolean));
+  const lines = beat.lines.map((line, i) => {
+    if (line.fn !== 'speech') return line;
+    const tok = (line.speaker_tok ?? '').replace(/^@/, '').toLowerCase();
+    const bound = tok ? rowOf(tok) : undefined;
+    if (bound && canTakeSpeech(bound)) return line;
+    if (isPlayersLine(line, beat, packet, pc)) return line;
+    // A place or thing "saying" its own name is a label, not somebody's words.
+    if (bound && refSlug(line.text) === refSlug(bound.display)) return line;
+    const outside = (line.written ?? line.text).replace(QUOTED_RE, ' ');
+    const prev = beat.lines[i - 1];
+    // Right after "Jax said" the words may be his. An answer to what he asked, or words that name him, are not.
+    if (!tok && prev && prev.fn !== 'speech' && PC_SPEAKS.test(prev.text)) {
+      const answersHim = (/^\S+\s+asked\b/.test(prev.text) && !line.text.includes('?')) || (!!pc && new RegExp(`\\b${escRe(pc)}\\b`).test(line.text));
+      if (!answersHim) return line;
+    }
+    const declared = refs.find((r) => r.tok.replace(/^@/, '').toLowerCase() === tok);
+    const id = declared && !bound ? declared.id.trim() : '';
+    let row = id ? byId(id) : undefined;
+    if (!row && id) {
+      // An id nobody here answers to is somebody else, unless a road party is the only one who could have spoken.
+      if (!sole || (!road && !sole.id.startsWith('encounter:')) || cast.has(idWords(id).join('-'))) return line;
+    }
+    if (!row) {
+      const near = `${prev && prev.fn !== 'speech' ? prev.text : ''} ${outside}`;
+      const named = live.filter((r) => toksInText(near).some((t) => rowOf(t)?.id === r.id) || near.toLowerCase().includes(r.display.toLowerCase()));
+      row = live.find((r) => addressee && r.display.toLowerCase() === addressee) ?? (named.length === 1 ? named[0] : sole);
+    }
+    if (!row) return line;
+    const seat = row;
+    const owner = refs.find((r) => r.tok.replace(/^@/, '').toLowerCase() === seat.tok.toLowerCase());
+    if (owner && findEnum(enumRefs, owner.tok, owner.id)?.id !== seat.id) return line;
+    if (!owner) refs.push({ tok: seat.tok, id: seat.id, use: 'speaker' });
+    const reseat = (text: string) => (tok && !bound ? text.replace(new RegExp(`@${escRe(tok)}\\b`, 'gi'), `@${seat.tok}`) : text);
+    const next: TokenLine = { ...line, text: reseat(line.text), ...(line.written ? { written: reseat(line.written) } : {}), speaker_tok: seat.tok };
+    return next.spoken ? next : readSpeechLine(next, refs);
+  });
+  return { ...beat, refs, lines };
+}
+/** Spoken lines of the draft whose words are not on the page. The player's own words are not a loss. */
+function lostSpeechOf(beat: TokenBeat, enumRefs: LedgerRef[], packet: CompletedEventPacket | undefined, prose: string, pc: string, reasonOf: (line: TokenLine) => string | undefined): LostSpeech[] {
+  const rowOf = beatRowOf(beat, enumRefs);
+  const flat = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const page = ` ${flat(prose)} `;
+  return beat.lines.flatMap((line): LostSpeech[] => {
+    if (line.fn !== 'speech' || isPlayersLine(line, beat, packet, pc)) return [];
+    const painted = (text: string) => text.replace(/@t(\d+)\b/gi, (_m, n: string) => rowOf(`t${n}`)?.display ?? '').replace(/\s+/g, ' ').trim();
+    const words = painted(line.text);
+    // A tag can sit between two halves of one line ("Well," she said. "Sit."), so each quote is looked for on its own.
+    const quotes = [...(line.written ?? line.text).matchAll(QUOTED_RE)].map((m) => flat(painted(m[1] ?? ''))).filter(Boolean);
+    if (!flat(words) || (quotes.length ? quotes : [flat(words)]).every((quote) => page.includes(` ${quote} `))) return [];
+    const row = line.speaker_tok ? rowOf(line.speaker_tok) : undefined;
+    return [{ words, reason: reasonOf(line) ?? 'unpainted', ...(row && canTakeSpeech(row) ? { speaker: row.display } : {}) }];
+  });
+}
 export function salvageTokenJsonProse(raw: string, enumRefs: LedgerRef[]): string {
   const src = raw ?? '';
   const displayByTok = new Map<string, string>();
@@ -1932,6 +2026,8 @@ export function spokenLinesOf(beat: TokenBeat, enumRefs: LedgerRef[]): SpokenLin
   }
   return out;
 }
+/** A line somebody here spoke that did not reach the page, and why. The page is not finished without it. */
+export type LostSpeech = { words: string; reason: string; speaker?: string };
 /** A writer line the line gate dropped: painted, why, and the kept sentence it followed ('' at the start). */
 export type DroppedLine = { sentence: string; reason: string; after: string };
 export function storySentences(prose: string): number {
@@ -1978,6 +2074,8 @@ export function acceptTokenOrLedgerStory(
   quotes?: TypedQuote[];
   /** json-partial only: each line the gate dropped, painted, with its reason and the kept line it followed. */
   dropped?: DroppedLine[];
+  /** Somebody here spoke in the draft and the page does not carry it. */
+  lostSpeech?: LostSpeech[];
   usedLastResort: boolean;
 } {
   const enumRefs = refEnumOf(state, packet);
@@ -1993,11 +2091,16 @@ export function acceptTokenOrLedgerStory(
     ...extractTokenCandidates(raw),
     ...(opts?.alt ? extractTokenCandidates(opts.alt) : []),
   ].filter((s, i, arr) => arr.findIndex((x) => x === s) === i);
+  const lostFrom = (draft: TokenBeat, page: string): { lostSpeech?: LostSpeech[] } => {
+    const lostSpeech = lostSpeechOf(draft, enumRefs, packet, page, pcName ?? '', (line) =>
+      classifyTokenLine(line, draft, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressedSpeakerOf(packet)).reason);
+    return lostSpeech.length ? { lostSpeech } : {};
+  };
   let bestPartial: { lines: TokenLine[]; beat: TokenBeat; full: TokenBeat } | null = null;
   for (const cand of candidates) {
     const parsed = parseTokenBeat(cand, packet?.playerAction);
     if (!parsed) continue;
-    const beat = tellsSpeechFromOutside(reseatSpeechSpeakers(normalizeBeatRefs(parsed, enumRefs, { thingsOnly: !opts?.lenient }), enumRefs), enumRefs, state);
+    const beat = tellsSpeechFromOutside(seatLiveSpeakers(reseatSpeechSpeakers(normalizeBeatRefs(parsed, enumRefs, { thingsOnly: !opts?.lenient }), enumRefs), enumRefs, state, packet), enumRefs, state);
     const addressed = addressedSpeakerOf(packet);
     if (addressed && !primarySpeechMatchesAddressee(beat, enumRefs, addressed)) {
       // A speaker mismatch rejects the draft. Dropping every speech line would make the page easier to accept by losing the reply.
@@ -2020,6 +2123,7 @@ export function acceptTokenOrLedgerStory(
         refs: beat.refs,
         speech: spokenLinesOf(beat, enumRefs),
         quotes: typedQuotesOf(beat, enumRefs),
+        ...lostFrom(beat, whole),
         usedLastResort: false,
       };
     }
@@ -2034,6 +2138,7 @@ export function acceptTokenOrLedgerStory(
           refs: beat.refs,
           speech: spokenLinesOf(beat, enumRefs),
           quotes: typedQuotesOf(beat, enumRefs),
+          ...lostFrom(beat, prose),
           usedLastResort: false,
         };
       }
@@ -2073,7 +2178,7 @@ export function acceptTokenOrLedgerStory(
         && !isDroughtStubProse(whole.prose)
         && storySentences(whole.prose) > storySentences(prose)
       ) {
-        return { prose: whole.prose, path: '13c', notes: [...whole.notes, 'token-salvage'], usedLastResort: false };
+        return { prose: whole.prose, path: '13c', notes: [...whole.notes, 'token-salvage'], ...lostFrom(bestPartial.full, whole.prose), usedLastResort: false };
       }
     }
     if (prose && isCompleteStoryPage(prose) && !isDroughtStubProse(prose) && !/@t\d+\b/.test(prose) && !/\|\d+\|/.test(prose)) {
@@ -2093,6 +2198,7 @@ export function acceptTokenOrLedgerStory(
         speech: spokenLinesOf(bestPartial.beat, enumRefs),
         quotes: typedQuotesOf(bestPartial.beat, enumRefs),
         ...(dropped.length ? { dropped } : {}),
+        ...lostFrom(bestPartial.full, prose),
         usedLastResort: false,
       };
     }

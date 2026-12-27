@@ -24,6 +24,7 @@ import { isOpeningCastSpeaker } from './spokenAnswer';
 import { prosePlaceName, UNDERWAY_HERE } from './locationName';
 import { splitProseSentences } from './proseSentences';
 import { livingHostileRoster } from './hostileRoster';
+import { CONFRONTED_PERSON, namesSomeoneElse } from './intentParser';
 import { buildScenePlan, renderEmergencyScene } from './scenePlan';
 
 type SpokenAnswerLine = { speaker: string; words: string };
@@ -58,13 +59,21 @@ function livingCast(state: GameState): string[] {
 export function addressedCastName(state: GameState, playerInput: string): string {
   const want = (playerInput ?? '').toLowerCase();
   const cast = livingCast(state);
-  const named = cast.find((n) => {
-    const low = n.toLowerCase();
-    return want.includes(low) || want.includes(low.split(/\s+/).pop() ?? '___');
-  });
+  const asked = (playerInput ?? '').match(/\b(?:ask|talk to|speak to)\s+(?:the\s+)?([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)/)?.[1]
+    ?? (playerInput ?? '').match(CONFRONTED_PERSON)?.[1];
+  // A last name inside someone else's full name is that person, not the bystander who shares it.
+  const mentionAt = (name: string): number => {
+    const whole = want.indexOf(name.toLowerCase());
+    if (whole >= 0) return whole;
+    const last = (name.split(/\s+/).pop() ?? '').toLowerCase();
+    return last && !namesSomeoneElse(playerInput ?? '', name) ? want.search(new RegExp(`\\b${last.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`)) : -1;
+  };
+  const named = cast
+    .map((name) => ({ name, at: mentionAt(name) }))
+    .filter((row) => row.at >= 0)
+    .sort((a, b) => a.at - b.at)[0]?.name;
   if (named) return named;
-  const asked = (playerInput ?? '').match(/\b(?:ask|talk to|speak to)\s+(?:the\s+)?([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)/);
-  if (asked?.[1]) return '';
+  if (asked) return '';
   if (cast.length === 1) return cast[0] ?? '';
   return '';
 }

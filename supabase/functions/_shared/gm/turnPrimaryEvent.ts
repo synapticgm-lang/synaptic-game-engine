@@ -4,7 +4,7 @@
  * re-parse the player line or invent a competing event.
  */
 import type { GameState } from './types.ts';
-import { chipActionPlan, parsePlayerSteps, sheetContextFromState, type IntentStep } from './intentParser.ts';
+import { chipActionPlan, CONFRONTED_PERSON, parsePlayerSteps, sheetContextFromState, type IntentStep } from './intentParser.ts';
 import { firstFightChoiceSet } from './rules/firstFightGate.ts';
 import { roomHasForge } from './storyCraft.ts';
 import { isInternalMemoryNote, stripGeneratorTags } from './npcRecords.ts';
@@ -373,9 +373,17 @@ function knownCastNames(state: GameState): string[] {
   return out.sort((a, b) => b.length - a.length);
 }
 
-function namedPersonInAction(state: GameState, action: string): string | null {
+/** The first of these names the player wrote. Of two that start together, the longer one is the person. */
+function firstNamedIn(names: string[], action: string): string | null {
   const hay = (action ?? '').toLowerCase();
-  return knownCastNames(state).find((name) => hay.includes(name.toLowerCase())) ?? null;
+  return names
+    .map((name) => ({ name, at: hay.indexOf(name.toLowerCase()) }))
+    .filter((row) => row.at >= 0)
+    .sort((a, b) => a.at - b.at || b.name.length - a.name.length)[0]?.name ?? null;
+}
+
+function namedPersonInAction(state: GameState, action: string): string | null {
+  return firstNamedIn(knownCastNames(state), action);
 }
 
 function canonicalCastName(state: GameState, raw: string): string | null {
@@ -406,6 +414,13 @@ function speechActAddressee(state: GameState, action: string): string | null {
     if (canon) return canon;
     const cleaned = hit.replace(/^the\s+/i, '').replace(/[?.!,].*$/, '').trim();
     if (/^[A-Z]/.test(cleaned) && cleaned.length >= 3) return cleaned;
+  }
+  // The person a challenge is put to is the one it names first, here or not. Whoever it is about is only a topic.
+  const confronted = text.match(CONFRONTED_PERSON)?.[1]?.replace(/['’]s$/, '').trim();
+  if (confronted) {
+    const canon = canonicalCastName(state, confronted);
+    if (canon) return canon;
+    if (/\s/.test(confronted) && !(state.places ?? []).some((place) => (place.name ?? '').includes(confronted))) return confronted;
   }
   if (/\boffer(?:ed)?\b/i.test(text)) {
     const recipients = [...text.matchAll(/\bto\s+(?:the\s+)?([A-Za-z][\w'’-]+(?:\s+[A-Za-z][\w'’-]+){0,2})\b/gi)];
@@ -441,11 +456,7 @@ function namedAddressee(state: GameState, action: string, step: IntentStep | und
     const leader = (liveRoadEncounter(state)?.name ?? '').trim();
     if (leader && nameHere(state, leader) && isLivingPresentName(state, leader)) return leader;
   }
-  const hay = (action ?? '').toLowerCase();
-  const presentHit = presentNames(state)
-    .slice()
-    .sort((a, b) => b.length - a.length)
-    .find((name) => hay.includes(name.toLowerCase()));
+  const presentHit = firstNamedIn(presentNames(state), action);
   if (presentHit) return presentHit;
   const named = namedPersonInAction(state, action);
   if (named) return named;
@@ -1508,7 +1519,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
       ? [
           villagersOffer
             ? `No villagers are here. Nobody is present to receive the offer${offerTopic}.`
-            : `${named ?? 'The recipient'} is not here. Nobody is present to receive the offer${offerTopic}.`,
+            : `${named ?? 'The recipient'} is not here.${offer ? ` Nobody is present to receive the offer${offerTopic}.` : ''}`,
           ...answerSlots,
         ]
       : [

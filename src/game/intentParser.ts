@@ -626,6 +626,28 @@ function spokenChallengeOrCall(clause: string): boolean {
   return /\b(?:call out|challenge|come out and fight|fight me)\b/i.test(text);
 }
 
+/** The person a challenge, accusation, or hard question is put to: the name right after the verb. */
+export const CONFRONTED_PERSON =
+  /\b(?:[Cc]hallenge|[Cc]onfront|[Pp]ress|[Aa]ccuse|[Qq]uestion|[Ii]nterrogate|[Cc]all(?:\s+out)?)\s+(?:the\s+)?([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){0,2})/;
+
+/** The text puts another first name before this person's last name: "Faye Hart" is not Nessa Hart. */
+export function namesSomeoneElse(text: string, name: string): boolean {
+  const words = name.trim().split(/\s+/);
+  if (words.length < 2) return false;
+  const last = (words[words.length - 1] ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const hit = (text ?? '').match(new RegExp(`\\b([A-Z][a-z'’-]+)\\s+${last}\\b`));
+  // The first word of the line is a verb with a capital ("Ask Hart"), not a first name.
+  return !!hit && (hit.index ?? 0) > 0 && !words.includes(hit[1] ?? '');
+}
+
+function confrontsPerson(clause: string, ctx: IntentSheetContext): boolean {
+  const who = low((clause.match(CONFRONTED_PERSON)?.[1] ?? '').replace(/['’]s$/, '')).trim();
+  if (!who) return false;
+  if ([...ctx.places, ...ctx.items].some((name) => low(name).includes(who))) return false;
+  // A full name is a person even when nobody here has it. One bare word has to be someone known.
+  return /\s/.test(who) || [...ctx.people, ...(ctx.present ?? [])].some((name) => low(name).split(/\s+/).includes(who));
+}
+
 /** Existing System-read phrases, owned here so later stages do not reclassify the line. */
 export function isSystemReadClause(clause: string, ctx: IntentSheetContext = { people: [], places: [], items: [] }): boolean {
   const text = (clause ?? '').replace(/\s+/g, ' ').trim();
@@ -1776,6 +1798,7 @@ function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStep
   // Explicit speech only — never the broad first-person protest heuristic (that ate physical clauses).
   if (clauseHasSpeechMarker(clause)) return 'talk';
   if (executedAttackVerb(clause)) return 'attack';
+  if (confrontsPerson(clause, ctx)) return 'talk';
   for (const rule of RULES) {
     if (rule.kind === 'talk' || rule.kind === 'attack') continue;
     if (rule.re.test(performedActionText(clause) || clause)) {

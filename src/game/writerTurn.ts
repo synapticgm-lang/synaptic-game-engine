@@ -28,7 +28,7 @@ import {
   verbFromActionId,
   type LedgerRef,
 } from './completedEventPacket';
-import { acceptTokenOrLedgerStory, adjacentSentenceEcho, alreadySaidLines, aliasTagLeak, cleanDanglingConnectorFragment, cleanPlaceEchoes, collapseDoubledSurname, commonNounUsedAsPerson, danglingConnectorFragment, dedupeAdjacentSentenceEcho, dropLowercaseFragments, exactBracketEcho, extractJsonObjects, hasInvalidLedgerRef, isCompleteStoryPage, looksLikeProtocolResidue, looksLikeTokenJson, lowercaseAfterStop, metaGameLeak, missingSpaceAfterStop, npcReplacedPlayerActor, placeEchoLeak, placeNamesOf, placeUsedAsPerson, plainLineFactProblem, realizeEnglishItemNouns, refEnumOf, repairMissingSpaceAfterStop, repeatsSaid, storySentences, stripAliasTags, stripStrayAtWords, unauthorizedForeignScript, type DroppedLine, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
+import { acceptTokenOrLedgerStory, adjacentSentenceEcho, alreadySaidLines, aliasTagLeak, cleanDanglingConnectorFragment, cleanPlaceEchoes, collapseDoubledSurname, commonNounUsedAsPerson, danglingConnectorFragment, dedupeAdjacentSentenceEcho, dropLowercaseFragments, exactBracketEcho, extractJsonObjects, hasInvalidLedgerRef, isCompleteStoryPage, looksLikeProtocolResidue, looksLikeTokenJson, lowercaseAfterStop, metaGameLeak, missingSpaceAfterStop, npcReplacedPlayerActor, placeEchoLeak, placeNamesOf, placeUsedAsPerson, plainLineFactProblem, realizeEnglishItemNouns, refEnumOf, repairMissingSpaceAfterStop, repeatsSaid, storySentences, stripAliasTags, stripStrayAtWords, unauthorizedForeignScript, type DroppedLine, type LostSpeech, type SpokenLine, type TokenAcceptPath, type TypedQuote } from './tokenProse';
 import { decodeCompleteWireBeat, readWireBeat } from './tokenBeatSchema';
 import { engineOwnedWriterPage, isListeningStub, spokenLinesCoverObligations } from './talkEnvelope';
 import { recordPublicationTrace, type PublicationSource } from './publicationTrace';
@@ -96,6 +96,8 @@ export type WriterDraft = {
   quotes?: TypedQuote[];
   /** Lines the token line gate dropped; they go into the turn's one repair request. */
   dropped?: DroppedLine[];
+  /** Somebody here spoke in the draft and the page does not carry it: the draft is not finished. */
+  lostSpeech?: LostSpeech[];
   /** Typed side-job proposals from the writer contract (never the main quest). */
   proposals?: WriterQuestProposal[];
 };
@@ -177,6 +179,7 @@ export function renderWriterDraft(raw: string, state: GameState, packet?: Comple
     acceptedProse: acceptedProse.slice(0, 2000),
     speech: accepted.speech ?? [],
     dropped: accepted.dropped ?? [],
+    lostSpeech: accepted.lostSpeech ?? [],
     inputLines: accepted.dropped ? (accepted.speech?.length ?? 0) + accepted.dropped.length : undefined,
   });
   if (!acceptedProse) {
@@ -204,7 +207,7 @@ export function renderWriterDraft(raw: string, state: GameState, packet?: Comple
     return { prose: '', path: accepted.path };
   }
   void opts;
-  const { refs, speech, quotes, dropped } = accepted;
+  const { refs, speech, quotes, dropped, lostSpeech } = accepted;
   const stamped = stampSpeechQuoteIds(speech, state.turn ?? 0);
   const proposals = contract.proposals;
   return {
@@ -214,6 +217,7 @@ export function renderWriterDraft(raw: string, state: GameState, packet?: Comple
     ...(stamped ? { speech: stamped } : {}),
     ...(quotes?.length ? { quotes } : {}),
     ...(dropped ? { dropped } : {}),
+    ...(lostSpeech ? { lostSpeech } : {}),
     ...(proposals?.length ? { proposals } : {}),
   };
 }
@@ -1043,7 +1047,7 @@ export async function runWriterTurnWithFightRetry(opts: {
   const first = render(opts.firstRaw);
   const firstProse = (first.prose ?? '').trim();
   recordPublicationTrace({ ...traceBase, stage: 'writer-rendered', attempt: 1, renderedDraft: firstProse });
-  let decision = decidePublication(check.state, opts.packet, firstProse);
+  let decision = decidePublication(check.state, opts.packet, firstProse, undefined, { first: first.lostSpeech });
   let draftRetry: WriterTurnRetryResult['draftRetry'];
   let second = first;
   if (decision.status === 'rewrite') {
@@ -1053,7 +1057,7 @@ export async function runWriterTurnWithFightRetry(opts: {
     recordPublicationTrace({ ...traceBase, stage: 'writer-rewrite', attempt: 2, rewriteRequest: problem, rewriteDraft: raw });
     second = render(raw);
     draftRetry = 'retried';
-    decision = decidePublication(check.state, opts.packet, firstProse, (second.prose ?? '').trim());
+    decision = decidePublication(check.state, opts.packet, firstProse, (second.prose ?? '').trim(), { first: first.lostSpeech, second: second.lostSpeech });
   }
   const accepted = decision.status === 'publish' ? secondIfRewrite(decision, first, second) : second;
   let prose = decision.status === 'emergency' ? decision.prose : decision.status === 'publish' ? decision.prose : '';

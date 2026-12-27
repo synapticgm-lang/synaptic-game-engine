@@ -11,7 +11,7 @@ import { narratesPcInThirdPerson, pcPov, pcStorySubject, povExample } from './na
 import { cleanPlaceLabel, playerFacingLocation, proseRoomPlace, underwayHereLabel } from './locationName.ts';
 import { isCrowdFillerToken, isSystemWindowLabel, realPresentPeople } from './chromeAuthority.ts';
 import { selectRecentLogForContext } from './sceneContextTail.ts';
-import { parsePlayerIntent, parsePlayerSteps, sheetContextFromState, type IntentKind } from './intentParser.ts';
+import { namesSomeoneElse, parsePlayerIntent, parsePlayerSteps, sheetContextFromState, type IntentKind } from './intentParser.ts';
 import { choosePrimaryTurnEvent, primaryEventOwnsNarration, sealSettledTurn, settledTurnOwnsPacket, type PrimaryTurnEvent, type SettledTurnRecord } from './turnPrimaryEvent.ts';
 import { proseClaimsUngroundedWork, resolveClaimedWork } from './claimedWork.ts';
 import { buildScenePlan } from './scenePlan.ts';
@@ -390,6 +390,8 @@ export interface LedgerRef {
   klass: LedgerRefClass;
   /** How the writer may use this ref, printed on its REF ENUM line. */
   note?: string;
+  /** A live foe known only by its kind ("Hollow Road Captain") that can talk. */
+  speaks?: true;
 }
 export interface TokenUseRef {
   tok: string;
@@ -760,7 +762,7 @@ function matchLedgerNoun(
     const want = t.toLowerCase();
     if (want === low || want.includes(low) || low.includes(want)) return n;
     const last = low.split(/\s+/).pop() ?? '';
-    if (last.length >= 4 && (want === last || want.includes(last))) return n;
+    if (last.length >= 4 && (want === last || (want.includes(last) && !namesSomeoneElse(t, n)))) return n;
   }
   return undefined;
 }
@@ -1324,6 +1326,10 @@ const TOKEN_USES_FOR_CLASS: Record<LedgerRefClass, readonly TokenUse[]> = {
 export function tokenUseMatchesClass(use: TokenUse, klass: LedgerRefClass): boolean {
   return TOKEN_USES_FOR_CLASS[klass].includes(use);
 }
+/** Somebody whose spoken line can go on the page. */
+export function canTakeSpeech(row: LedgerRef): boolean {
+  return tokenUseMatchesClass('speaker', row.klass) || row.speaks === true;
+}
 /**
  * This-turn ref enum. HERE, card CAST, present, companions, lastKill corpse, kit, props.
  * Hall talk matches compileNounAllowlist — leftover invent cannot re-license itself.
@@ -1407,6 +1413,8 @@ export function compileRefEnum(
         display,
         !role && enc.canSpeak ? 'person' : 'creature',
       );
+      const foe = out.find((r) => r.id === `encounter:${slugRefId(encName)}`);
+      if (foe && role && enc.canSpeak) foe.speaks = true;
     }
     const kill = state.sceneFacts?.lastKill;
     if (kill?.name && kill.remains && kill.outcome === 'victory') {
@@ -2425,11 +2433,16 @@ export function formatWriterFacingEvent(
   // no speech line came back as "he answered", and a repeated question came back as a report.
   const enumRefs = packet.refEnum ?? [];
   const addressedName = ((packet.talkContext ?? '').match(/^ADDRESSEE:\s*(.+)$/m)?.[1] ?? packet.target ?? '').trim();
-  const personRef =
-    (addressedName
-      ? enumRefs.find((r) => tokenUseMatchesClass('speaker', r.klass) && r.display.toLowerCase() === addressedName.toLowerCase())
-      : undefined)
-    ?? enumRefs.find((r) => tokenUseMatchesClass('speaker', r.klass));
+  const personRefs = enumRefs.filter((r) => tokenUseMatchesClass('speaker', r.klass));
+  // The settled person, or nobody: the first person on the list is never put in an addressee's place.
+  const settledPerson = /^no named speaker/i.test(addressedName) ? '' : addressedName;
+  const actText = (packet.playerAction ?? '').toLowerCase();
+  const personRef = settledPerson
+    ? personRefs.find((r) => r.display.toLowerCase() === settledPerson.toLowerCase())
+    : personRefs
+      .filter((r) => actText.includes(r.display.toLowerCase()))
+      .sort((a, b) => actText.indexOf(a.display.toLowerCase()) - actText.indexOf(b.display.toLowerCase()))[0]
+      ?? personRefs[0];
   const talkedTo = !ownsNarration && (packet.verb === 'spoke' || !!packet.talkTopic) && !!personRef;
   const askedBefore = talkedTo && (packet.talkAsked ?? 0) >= 2;
   // The shape names real REF ENUM rows by their own tokens: the writer binds by tok and code looks up the id.

@@ -190,7 +190,7 @@ export function prepareWriterInputWithTownsfolk(
   if (spoke && !packet.talkContext) {
     packet = { ...packet, talkContext: buildTalkEnvelope(prepared.state, packet.playerAction, packet) };
   }
-  const addressed = spoke ? addressedCastName(prepared.state, packet.playerAction) : '';
+  const addressed = spoke ? packet.settledTurn?.speech?.addressee || addressedCastName(prepared.state, packet.playerAction) : '';
   let nextState = prepared.state;
   if (addressed && nextState.sceneFacts) {
     nextState = { ...nextState, sceneFacts: { ...nextState.sceneFacts, lastAddressee: addressed } };

@@ -2,7 +2,7 @@
  * One immutable scene plan, built from the sealed turn. The writer realises it.
  * Publication renders accepted units and never edits the accepted page.
  */
-import { resolveObjectClaim, workEventOf, type ObjectResolution, type WorkEvent } from './claimedWork';
+import { MISSING_WORK_FACT, resolveObjectClaim, workEventOf, type ObjectResolution, type WorkEvent } from './claimedWork';
 import { prosePlaceName } from './locationName';
 import { peopleHere } from './scenePresence';
 import type { CompletedEventPacket } from './completedEventPacket';
@@ -106,34 +106,59 @@ function sentence(text: string): string {
   return /[.!?]"?$/.test(clean) ? clean : `${clean}.`;
 }
 
+/** The missing thing, worded by what the player tried to do with it. */
+function missingObjectSentence(plan: ScenePlan, record: SettledTurnRecord | undefined, name: string): string {
+  const attempt = record?.attempted ?? '';
+  const thing = name === 'the claimed work' ? 'finished work' : name;
+  const who = (record?.speech?.addressee ?? '').trim();
+  if (/\b(?:repair|mend|sharpen)\b/i.test(attempt)) return `${plan.actor} had no ${thing} to mend`;
+  if (/\b(?:sell|sold|trade|offer)\b/i.test(attempt)) return `${plan.actor} had nothing like that to sell${who ? `, so ${who} had nothing to buy` : ''}`;
+  if (/\b(?:give|hand)\b/i.test(attempt)) return `${plan.actor} had no ${thing} to give${who ? ` ${who}` : ''}`;
+  return who
+    ? `${plan.actor} had no ${thing} to show ${who}, so there was nothing to look over`
+    : `${plan.actor} had no ${thing} to show`;
+}
+
+/** Why no work came of the attempt, worded once: the record line, the bag, and the forge are one event. */
+function failedWorkSentence(plan: ScenePlan, record: SettledTurnRecord | undefined): string {
+  const craft = record?.craft;
+  if (!craft || craft.succeeded) return '';
+  const product = craft.product.replace(/^(?:the|a|an)\s+/i, '');
+  const repair = /\brepaired\b/i.test(craft.reason);
+  if (craft.facility === 'missing-forge') {
+    if (plan.object.status === 'missing' && !repair) return `${missingObjectSentence(plan, record, plan.object.name)}, and there was no forge here to make any`;
+    const article = repair ? 'the ' : /s$/i.test(product) ? '' : /^[aeiou]/i.test(product) ? 'an ' : 'a ';
+    return `${plan.actor} meant to ${repair ? 'repair' : 'forge'} ${article}${product}, but there was no forge here`;
+  }
+  if (craft.facility === 'no-room') return `${plan.actor} had no room left to carry the ${product}, so it was never forged`;
+  return `${plan.actor} held nothing that could be repaired`;
+}
+
 /**
  * Emergency page used only when the writer errors or both drafts fail.
  * Brief plain prose from settled facts. No memory fragments, no listening stub, no broken quote.
  */
 export function renderEmergencyScene(plan: ScenePlan, record?: SettledTurnRecord): string {
   const lines: string[] = [];
+  const say = (text: string | undefined) => {
+    const line = sentence(text ?? '');
+    if (line && !lines.join(' ').toLowerCase().includes(line.toLowerCase())) lines.push(line);
+  };
   const fact = (record?.fact ?? plan.facts[0] ?? '').trim();
-  if (fact) lines.push(sentence(fact));
-  else lines.push(sentence(`${plan.actor} stayed at ${plan.place}`));
-  if (plan.object.status === 'missing') {
-    lines.push(sentence(`${plan.actor} had nothing of that kind in hand`));
-  }
-  if (plan.work?.outcome === 'blocked') {
-    lines.push(sentence(`The ${plan.work.itemName} was not made`));
-  }
-  if (plan.social?.response === 'concession' && plan.social.concession) {
-    lines.push(sentence(plan.social.concession.replace(/^[^"]*said,\s*"/, '').replace(/"$/, '') || `${plan.social.respondent} agreed`));
-  } else if (plan.social?.response === 'refusal') {
-    lines.push(sentence(`${plan.social.respondent} refused`));
-  } else if (record?.speech?.answers?.length) {
-    for (const answer of record.speech.answers) {
-      if (answer.kind !== 'open' && answer.fact) lines.push(sentence(answer.fact));
-    }
-  } else if (plan.social?.respondent && record?.speech?.addressee) {
-    lines.push(sentence(`${plan.social.respondent} answered`));
-  }
-  const page = [...new Set(lines.filter(Boolean))].join(' ');
-  return page.replace(/\bI am listening\b/gi, '').replace(/\s+/g, ' ').trim();
+  const missing = plan.object.status === 'missing' ? missingObjectSentence(plan, record, plan.object.name) : '';
+  const failed = failedWorkSentence(plan, record);
+  const ownFact = [MISSING_WORK_FACT, record?.craft?.succeeded === false ? record.craft.reason : '', plan.object.status === 'missing' ? `${plan.object.name} is not carried.` : '']
+    .filter(Boolean)
+    .reduce((text, row) => text.replace(row, ' '), fact)
+    .replace(/\s+/g, ' ')
+    .trim();
+  say(failed || missing);
+  say(ownFact);
+  if (!failed && plan.work?.outcome === 'blocked') say(`The ${plan.work.itemName} was not made`);
+  if (plan.social?.response === 'refusal') say(`${plan.social.respondent} refused`);
+  else for (const answer of record?.speech?.answers ?? []) if (answer.kind !== 'open') say(answer.fact);
+  if (!lines.length) say(`${plan.actor} stayed at ${plan.place}`);
+  return lines.join(' ').replace(/\bI am listening\b/gi, '').replace(/\s+/g, ' ').trim();
 }
 
 /** System lines stay a separate display. They are never sliced out of a narrative sentence. */
