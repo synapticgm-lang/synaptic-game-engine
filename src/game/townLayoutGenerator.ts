@@ -223,12 +223,12 @@ export function generateTownLayout(seed: TownSeed): TownLayout {
   const river: Array<[number, number]> | null =
     /\b(river|coast|port|wetland|canal)\b/i.test(`${seed.biome ?? ''} ${seed.kind ?? ''}`)
       ? [
-          [12, height * 0.16],
-          [width * 0.18, height * 0.24],
-          [width * 0.38, height * 0.14],
-          [width * 0.58, height * 0.26],
-          [width * 0.78, height * 0.15],
-          [width - 12, height * 0.22],
+          [12, height * 0.1],
+          [width * 0.18, height * 0.15],
+          [width * 0.38, height * 0.09],
+          [width * 0.58, height * 0.155],
+          [width * 0.78, height * 0.095],
+          [width - 12, height * 0.14],
         ]
       : null;
   const keepout = townKeepout(width, height, streets, river);

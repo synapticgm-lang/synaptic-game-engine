@@ -6,7 +6,7 @@
       "file": "parchment.webp",
       "width": 512,
       "height": 512,
-      "bytes": 25342,
+      "bytes": 26182,
       "kind": "texture"
     },
     "sea": {
@@ -20,7 +20,7 @@
       "file": "grass.webp",
       "width": 512,
       "height": 512,
-      "bytes": 33088,
+      "bytes": 35152,
       "kind": "texture"
     },
     "cobbles": {
@@ -69,7 +69,7 @@
       "file": "prop-bar.webp",
       "width": 512,
       "height": 508,
-      "bytes": 53422,
+      "bytes": 51094,
       "kind": "stamp"
     },
     "prop-barrels": {
@@ -96,8 +96,8 @@
     "prop-hearth": {
       "file": "prop-hearth.webp",
       "width": 512,
-      "height": 320,
-      "bytes": 41242,
+      "height": 142,
+      "bytes": 34036,
       "kind": "stamp"
     },
     "prop-shop": {

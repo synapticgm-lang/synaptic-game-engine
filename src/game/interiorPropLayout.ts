@@ -157,9 +157,10 @@ function againstWall(
   side: WallSide,
   pw: number,
   ph: number,
-  along = 0.5
+  along = 0.5,
+  pad = 6
 ): { x: number; y: number } {
-  const inner = inset(room, 6);
+  const inner = inset(room, pad);
   switch (side) {
     case 'top':
       return { x: inner.x + (inner.w - pw) * along, y: inner.y };
@@ -221,15 +222,37 @@ function inCorner(
   room: { x: number; y: number; w: number; h: number },
   corner: { a: WallSide; b: WallSide },
   pw: number,
-  ph: number
+  ph: number,
+  pad = 6
 ): { x: number; y: number } {
-  const inner = inset(room, 6);
+  const inner = inset(room, pad);
   const left = corner.b === 'left' || corner.a === 'left';
   const top = corner.a === 'top' || corner.b === 'top';
   return {
     x: left ? inner.x : inner.x + inner.w - pw,
     y: top ? inner.y : inner.y + inner.h - ph,
   };
+}
+
+/** True when a door swing hits the solid counter, not the open barkeep pocket. */
+function barHitsDoor(
+  room: { x: number; y: number; w: number; h: number },
+  doors: RoomDoor[],
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  corner: { a: WallSide; b: WallSide }
+): boolean {
+  const left = corner.b === 'left' || corner.a === 'left';
+  const top = corner.a === 'top' || corner.b === 'top';
+  const counter = {
+    x: left ? x + w * 0.42 : x,
+    y: top ? y + h * 0.42 : y,
+    w: w * 0.58,
+    h: h * 0.58,
+  };
+  return overlapsDoor(room, doors, counter.x, counter.y, counter.w, counter.h);
 }
 
 function overlapsDoor(
@@ -272,20 +295,20 @@ export function layoutRoomProps(
     if (id === 'prop-hearth') {
       const ranked = [...SIDES].sort((a, b) => {
         const score = (side: WallSide) =>
-          (wallIsClear(doors, side, 0.2, 0.8) ? 4 : 0) +
-          (exterior[side] ? 3 : 0) +
-          (side === 'top' || side === 'bottom' ? 6 : 0) +
+          (side === 'bottom' ? 20 : side === 'top' ? 8 : 0) +
+          (wallIsClear(doors, side, 0.2, 0.8) ? 2 : 0) +
+          (exterior[side] ? 1 : 0) +
           wallLength(room, side) / Math.max(room.w, room.h);
         return score(b) - score(a);
       });
       let placed = false;
       for (const side of ranked) {
         const alongWall = side === 'left' || side === 'right';
-        const pw = alongWall ? Math.min(span * 0.42, room.w * 0.38) : Math.min(span * 0.62, room.w * 0.55);
-        const ph = alongWall ? Math.min(span * 0.62, room.h * 0.55) : Math.min(span * 0.42, room.h * 0.38);
-        for (const along of [0.5, 0.32, 0.68, 0.22, 0.78]) {
+        const pw = alongWall ? Math.min(span * 0.28, room.w * 0.26) : Math.min(span * 0.62, room.w * 0.55);
+        const ph = alongWall ? Math.min(span * 0.62, room.h * 0.55) : Math.min(span * 0.2, room.h * 0.18);
+        for (const along of [0.5, 0.62, 0.38, 0.74, 0.26, 0.82, 0.18]) {
           if (!wallIsClear(doors, side, along - 0.16, along + 0.16)) continue;
-          const pos = againstWall(room, side, pw, ph, along);
+          const pos = againstWall(room, side, pw, ph, along, -2.4);
           if (hitsLaid(pos.x, pos.y, pw, ph) || overlapsDoor(room, doors, pos.x, pos.y, pw, ph)) continue;
           push(id, pos.x, pos.y, pw, ph, hearthRotation(side));
           placed = true;
@@ -301,26 +324,23 @@ export function layoutRoomProps(
         { a: 'top', b: 'right' },
         { a: 'bottom', b: 'left' },
         { a: 'bottom', b: 'right' },
-      ].sort((p, q) => cornerScore(q, doors, exterior) - cornerScore(p, doors, exterior));
-      const pw = Math.min(span * 0.5, room.w * 0.46);
-      const ph = Math.min(span * 0.5, room.h * 0.46);
+      ];
+      if (id !== 'prop-bar') {
+        corners.sort((p, q) => cornerScore(q, doors, exterior) - cornerScore(p, doors, exterior));
+      }
+      const pw = Math.min(span * 0.46, room.w * 0.42);
+      const ph = Math.min(span * 0.46, room.h * 0.42);
       let seated = false;
       for (const corner of corners) {
-        const base = inCorner(room, corner, pw, ph);
+        const base = inCorner(room, corner, pw, ph, id === 'prop-bar' ? -8 : 6);
         const left = corner.b === 'left';
         const top = corner.a === 'top';
-        const gap = id === 'prop-bar' ? 14 : 0;
-        const pocket = {
-          x: base.x + (left ? gap : -gap),
-          y: base.y + (top ? gap : -gap),
-        };
         const slides =
           id === 'prop-bar'
             ? [
-                pocket,
-                { x: pocket.x + (left ? 10 : -10), y: pocket.y },
-                { x: pocket.x, y: pocket.y + (top ? 10 : -10) },
                 base,
+                { x: base.x + (left ? 10 : -10), y: base.y },
+                { x: base.x, y: base.y + (top ? 10 : -10) },
               ]
             : [
                 base,
@@ -328,7 +348,11 @@ export function layoutRoomProps(
                 { x: base.x, y: base.y + (top ? 18 : -18) },
               ];
         for (const pos of slides) {
-          if (hitsLaid(pos.x, pos.y, pw, ph) || overlapsDoor(room, doors, pos.x, pos.y, pw, ph)) continue;
+          const blocked =
+            id === 'prop-bar'
+              ? barHitsDoor(room, doors, pos.x, pos.y, pw, ph, corner)
+              : overlapsDoor(room, doors, pos.x, pos.y, pw, ph);
+          if (hitsLaid(pos.x, pos.y, pw, ph) || blocked) continue;
           push(id, pos.x, pos.y, pw, ph, id === 'prop-bar' ? counterRotation(corner) : 0);
           seated = true;
           break;
@@ -477,6 +501,42 @@ export function exteriorWallsForRoom(room: InteriorRoomSpec, rooms: InteriorRoom
     if (wall) flags[wall.side] = false;
   }
   return flags;
+}
+
+/** Patron stools sit on the outward faces of a corner bar, opposite the barkeep pocket. */
+export function patronStoolsForBar(bar: LaidProp): Array<{ x: number; y: number; r: number }> {
+  const turn = ((bar.rotate % 360) + 360) % 360;
+  const r = Math.max(3.2, Math.min(bar.w, bar.h) * 0.07);
+  if (turn === 180) {
+    return [
+      { x: bar.x + bar.w * 0.38, y: bar.y + bar.h + r * 1.3, r },
+      { x: bar.x + bar.w * 0.68, y: bar.y + bar.h + r * 1.3, r },
+      { x: bar.x + bar.w + r * 1.3, y: bar.y + bar.h * 0.42, r },
+      { x: bar.x + bar.w + r * 1.3, y: bar.y + bar.h * 0.7, r },
+    ];
+  }
+  if (turn === 270) {
+    return [
+      { x: bar.x - r * 1.3, y: bar.y + bar.h * 0.38, r },
+      { x: bar.x - r * 1.3, y: bar.y + bar.h * 0.68, r },
+      { x: bar.x + bar.w * 0.42, y: bar.y + bar.h + r * 1.3, r },
+      { x: bar.x + bar.w * 0.7, y: bar.y + bar.h + r * 1.3, r },
+    ];
+  }
+  if (turn === 0) {
+    return [
+      { x: bar.x + bar.w * 0.38, y: bar.y - r * 1.3, r },
+      { x: bar.x + bar.w * 0.68, y: bar.y - r * 1.3, r },
+      { x: bar.x - r * 1.3, y: bar.y + bar.h * 0.42, r },
+      { x: bar.x - r * 1.3, y: bar.y + bar.h * 0.7, r },
+    ];
+  }
+  return [
+    { x: bar.x + bar.w + r * 1.3, y: bar.y + bar.h * 0.38, r },
+    { x: bar.x + bar.w + r * 1.3, y: bar.y + bar.h * 0.68, r },
+    { x: bar.x + bar.w * 0.42, y: bar.y - r * 1.3, r },
+    { x: bar.x + bar.w * 0.7, y: bar.y - r * 1.3, r },
+  ];
 }
 
 export function layoutInteriorRoomProps(

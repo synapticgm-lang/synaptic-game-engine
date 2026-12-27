@@ -14,7 +14,8 @@ import {
   type CartPoint,
   type LabelBox,
 } from '@/game/fantasyCartography';
-import { FantasyMapDefs, FantasyStamp, useFantasyMapArt } from './fantasyMapArt';
+import { fantasyMapAssetUrl } from '@/data/fantasyMapAssets';
+import { FantasyMapDefs, FantasyStamp, useFantasyMapArt, useRasterTexture } from './fantasyMapArt';
 
 interface Props {
   layout: WorldMapLayout;
@@ -161,7 +162,7 @@ function worldRiverCourse(
     spine.push({ x: ordered[ordered.length - 1]!.x, y: ordered[ordered.length - 1]!.y + 20 });
   }
   const last = spine[spine.length - 1]!;
-  const mouth = coastMouth(last, ring, 34);
+  const mouth = coastMouth(last, ring, 0);
   const mid = {
     x: last.x + (mouth.x - last.x) * 0.55,
     y: last.y + (mouth.y - last.y) * 0.55,
@@ -174,6 +175,7 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
   const p = MAP_SKIN_PALETTE[skin];
   const fantasy = skin === 'fantasy';
   useFantasyMapArt(fantasy);
+  const parchmentHref = useRasterTexture(fantasyMapAssetUrl('parchment'), layout.width, layout.height, fantasy);
   const regionName = (id: string) => layout.regions.find((r) => r.id === id);
   const coastNodes = [...layout.regions, ...layout.settlements];
   const coast = fantasy ? smoothCoastPath(coastNodes, layout.width, layout.height) : coastPath(layout);
@@ -324,9 +326,21 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
             <filter id="world-fantasy-coast-soft" x="-8%" y="-8%" width="116%" height="116%">
               <feGaussianBlur stdDeviation="9" />
             </filter>
-            <filter id="world-fantasy-fog" x="-30%" y="-30%" width="160%" height="160%">
-              <feGaussianBlur stdDeviation="34" />
+            <filter id="world-fantasy-fog" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="46" />
             </filter>
+            <radialGradient id="world-fantasy-fog-ink" cx="50%" cy="38%" r="74%">
+              <stop offset="0%" stopColor="#2a1e14" stopOpacity="0.62" />
+              <stop offset="42%" stopColor="#3a2a1c" stopOpacity="0.46" />
+              <stop offset="74%" stopColor="#4a3826" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#5c4630" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id="world-fantasy-fog-cloud" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#241910" stopOpacity="0.72" />
+              <stop offset="38%" stopColor="#342618" stopOpacity="0.46" />
+              <stop offset="68%" stopColor="#4a3824" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="#5c4630" stopOpacity="0" />
+            </radialGradient>
             <filter id="world-fantasy-wash" x="-20%" y="-20%" width="140%" height="140%">
               <feGaussianBlur stdDeviation="28" />
             </filter>
@@ -352,7 +366,7 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
               {layout.regions
                 .filter((r) => !r.revealed)
                 .map((r) => (
-                  <ellipse key={`fog-mask-${r.id}`} cx={r.x} cy={r.y} rx={210} ry={168} fill="#fff" />
+                  <ellipse key={`fog-mask-${r.id}`} cx={r.x} cy={r.y} rx={248} ry={196} fill="#fff" />
                 ))}
             </g>
           </mask>
@@ -361,7 +375,7 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
       <rect
         width={layout.width}
         height={layout.height}
-        fill={fantasy ? 'url(#world-fantasy-parchment)' : skin === 'scifi' ? p.background : `url(#parchment-${skin})`}
+        fill={fantasy ? '#d8c49a' : skin === 'scifi' ? p.background : `url(#parchment-${skin})`}
         filter={!fantasy && painted ? `url(#paper-${skin})` : undefined}
       />
       {skin === 'scifi' && (
@@ -387,6 +401,7 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
       <g transform={`translate(${layout.width / 2} ${layout.height / 2}) scale(${view.k}) translate(${-layout.width / 2 + view.x} ${-layout.height / 2 + view.y})`}>
         {fantasy ? (
           <>
+            <image href={parchmentHref} x={0} y={0} width={layout.width} height={layout.height} preserveAspectRatio="none" />
             <rect width={layout.width} height={layout.height} fill="url(#world-fantasy-sea)" />
             <rect width={layout.width} height={layout.height} fill="url(#world-fantasy-depth)" />
             {Array.from({ length: 14 }, (_, i) => (
@@ -408,18 +423,18 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
           <>
             <path d={coast} fill="#9bb6b4" opacity={0.55} filter="url(#world-fantasy-coast-soft)" />
             <path d={coast} fill="none" stroke="#d7c79a" strokeWidth={10} opacity={0.28} />
-            <path d={islandPath(layout.width * 0.16, layout.height * 0.78, 54, 36, 4)} fill="url(#world-fantasy-parchment)" stroke="#3b2a18" strokeWidth={1.6} />
+            <path d={islandPath(layout.width * 0.16, layout.height * 0.78, 54, 36, 4)} fill="#e2d0a4" stroke="#3b2a18" strokeWidth={1.6} />
           </>
         )}
         {coast && (
           <>
-            <path d={coast} fill={fantasy ? 'url(#world-fantasy-parchment)' : p.land} stroke={fantasy ? '#3b2a18' : p.ink} strokeWidth={painted ? (fantasy ? 2.2 : 3.2) : 1.6} />
+            <path d={coast} fill={fantasy ? '#e2d0a4' : p.land} stroke={fantasy ? '#3b2a18' : p.ink} strokeWidth={painted ? (fantasy ? 2.2 : 3.2) : 1.6} />
             {painted && <path d={coast} fill="none" stroke={p.ink} strokeWidth={fantasy ? 8 : 8} opacity={fantasy ? 0.1 : 0.12} />}
           </>
         )}
         {fantasy && coast && (
           <g clipPath={`url(#land-${skin})`}>
-            <rect width={layout.width} height={layout.height} fill="url(#world-fantasy-parchment)" />
+            <image href={parchmentHref} x={0} y={0} width={layout.width} height={layout.height} preserveAspectRatio="none" />
             <ellipse cx={layout.width * 0.5} cy={layout.height * 0.52} rx={layout.width * 0.34} ry={layout.height * 0.3} fill="#c4a066" opacity={0.16} filter="url(#world-fantasy-wash)" />
             {layout.regions.map((r) => {
               const seed = hashId(r.id);
@@ -456,15 +471,38 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
         )}
         {fantasy && layout.regions.some((r) => !r.revealed) && (
           <g clipPath={`url(#land-${skin})`} pointerEvents="none" mask="url(#world-fantasy-fog-mask)">
-            <rect width={layout.width} height={layout.height} fill="#d8c8a4" opacity={0.62} />
-            <rect width={layout.width} height={layout.height} fill="url(#world-fantasy-parchment)" opacity={0.28} />
+            <rect width={layout.width} height={layout.height} fill="url(#world-fantasy-fog-ink)" />
+            {layout.regions
+              .filter((r) => !r.revealed)
+              .flatMap((r, i) => [
+                <ellipse key={`fog-cloud-${r.id}`} cx={r.x} cy={r.y} rx={250} ry={190} fill="url(#world-fantasy-fog-cloud)" />,
+                <ellipse
+                  key={`fog-cloud-b-${r.id}`}
+                  cx={r.x + (i % 2 === 0 ? 46 : -38)}
+                  cy={r.y + (i % 2 === 0 ? -28 : 34)}
+                  rx={168}
+                  ry={124}
+                  fill="url(#world-fantasy-fog-cloud)"
+                  opacity={0.85}
+                />,
+                <ellipse
+                  key={`fog-cloud-c-${r.id}`}
+                  cx={r.x + (i % 2 === 0 ? -52 : 40)}
+                  cy={r.y + 22}
+                  rx={132}
+                  ry={98}
+                  fill="#241910"
+                  opacity={0.28}
+                  filter="url(#world-fantasy-fog)"
+                />,
+              ])}
           </g>
         )}
         {fantasy && riverPts.length >= 2 && (
-          <>
-            <path d={catmullPath(riverPts)} fill="none" stroke="#c4b48a" strokeWidth={14} strokeLinecap="round" opacity={0.55} />
-            <path d={catmullPath(riverPts)} fill="none" stroke="#2f5558" strokeWidth={6.8} strokeLinecap="round" opacity={0.92} />
-          </>
+          <g clipPath={`url(#land-${skin})`}>
+            <path d={catmullPath(riverPts)} fill="none" stroke="#c4b48a" strokeWidth={14} strokeLinecap="butt" opacity={0.55} />
+            <path d={catmullPath(riverPts)} fill="none" stroke="#2f5558" strokeWidth={6.8} strokeLinecap="butt" opacity={0.92} />
+          </g>
         )}
         {fantasy && (
           <FantasyStamp id="stamp-forest" x={layout.width * 0.16 - 28} y={layout.height * 0.78 - 22} w={56} h={42} feather maskId="world-feather-isle" />

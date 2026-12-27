@@ -31,7 +31,7 @@ import type { Location3D } from '../game/types';
 import { exteriorDoor, exteriorWalls, isShipPlan, planRoomOf, shipHullOutline, windowMarks } from '../game/floorPlan';
 import type { MapSkinId } from '../game/mapSkin';
 import { fantasyFloorForRoom, fantasyMapAssetUrl } from '../data/fantasyMapAssets';
-import { layoutInteriorRoomProps, layoutRoomProps, orientedStampBox } from '@/game/interiorPropLayout';
+import { layoutInteriorRoomProps, layoutRoomProps, orientedStampBox, patronStoolsForBar } from '@/game/interiorPropLayout';
 import { FantasyMapDefs, FantasyStamp, useFantasyMapArt } from './maps/fantasyMapArt';
 
 interface DungeonMapModalProps {
@@ -706,6 +706,23 @@ function InteriorFloorPlan({
             <stop offset="0%" stopColor="#0c0e12" stopOpacity="0.2" />
             <stop offset="100%" stopColor="#0c0e12" stopOpacity="0.82" />
           </radialGradient>
+          {fantasyPaint && (
+            <radialGradient id="dungeon-hearth-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#ffb24a" stopOpacity="0.38" />
+              <stop offset="36%" stopColor="#ffb24a" stopOpacity="0.12" />
+              <stop offset="64%" stopColor="#ffb24a" stopOpacity="0" />
+              <stop offset="100%" stopColor="#ffb24a" stopOpacity="0" />
+            </radialGradient>
+          )}
+          {fantasyPaint &&
+            nodes.map((node) => {
+              const box = roomBox(node);
+              return (
+                <clipPath key={`clip-${node.id}`} id={`dungeon-room-clip-${node.id}`}>
+                  <rect x={box.x} y={box.y} width={box.w} height={box.h} />
+                </clipPath>
+              );
+            })}
         </defs>
         <rect width={width} height={height} fill="#0e1012" opacity="1" />
         {fantasyPaint && (
@@ -773,46 +790,72 @@ function InteriorFloorPlan({
                   pointerEvents="none"
                 />
               )}
-              {fantasyPaint && isVisited && (
-                <g pointerEvents="none" filter="url(#dungeon-fantasy-cast)">
-                  {layoutInteriorRoomProps(
-                    {
-                      id: node.id,
-                      label: node.name,
-                      x: node.coordinates?.x ?? 0,
-                      y: node.coordinates?.y ?? 0,
-                      z: viewZ,
-                      w: node.footprint?.w ?? 1,
-                      h: node.footprint?.h ?? 1,
-                      links: node.connections,
-                    },
-                    nodes.map((n) => ({
-                      id: n.id,
-                      label: n.name,
-                      x: n.coordinates?.x ?? 0,
-                      y: n.coordinates?.y ?? 0,
-                      z: viewZ,
-                      w: n.footprint?.w ?? 1,
-                      h: n.footprint?.h ?? 1,
-                      links: n.connections,
-                    })),
-                    box
-                  ).map((prop, i) => {
-                    const draw = orientedStampBox(prop.x, prop.y, prop.w, prop.h, prop.rotate);
-                    return (
-                      <FantasyStamp
-                        key={`${node.id}-${prop.id}-${i}`}
-                        id={prop.id}
-                        x={draw.x}
-                        y={draw.y}
-                        w={draw.w}
-                        h={draw.h}
-                        rotate={prop.rotate}
+              {fantasyPaint && isVisited && (() => {
+                const roomProps = layoutInteriorRoomProps(
+                  {
+                    id: node.id,
+                    label: node.name,
+                    x: node.coordinates?.x ?? 0,
+                    y: node.coordinates?.y ?? 0,
+                    z: viewZ,
+                    w: node.footprint?.w ?? 1,
+                    h: node.footprint?.h ?? 1,
+                    links: node.connections,
+                  },
+                  nodes.map((n) => ({
+                    id: n.id,
+                    label: n.name,
+                    x: n.coordinates?.x ?? 0,
+                    y: n.coordinates?.y ?? 0,
+                    z: viewZ,
+                    w: n.footprint?.w ?? 1,
+                    h: n.footprint?.h ?? 1,
+                    links: n.connections,
+                  })),
+                  box
+                );
+                const hearth = roomProps.find((prop) => prop.id === 'prop-hearth');
+                return (
+                  <g pointerEvents="none" clipPath={`url(#dungeon-room-clip-${node.id})`}>
+                    {hearth && (
+                      <ellipse
+                        cx={hearth.x + hearth.w / 2 + (box.x + box.w / 2 - (hearth.x + hearth.w / 2)) * 0.28}
+                        cy={hearth.y + hearth.h / 2 + (box.y + box.h / 2 - (hearth.y + hearth.h / 2)) * 0.42}
+                        rx={Math.min(box.w, box.h) * 0.15}
+                        ry={Math.min(box.w, box.h) * 0.12}
+                        fill="url(#dungeon-hearth-glow)"
                       />
-                    );
-                  })}
-                </g>
-              )}
+                    )}
+                    <g filter="url(#dungeon-fantasy-cast)">
+                      {roomProps.map((prop, i) => {
+                        const draw = orientedStampBox(prop.x, prop.y, prop.w, prop.h, prop.rotate);
+                        return (
+                          <FantasyStamp
+                            key={`${node.id}-${prop.id}-${i}`}
+                            id={prop.id}
+                            x={draw.x}
+                            y={draw.y}
+                            w={draw.w}
+                            h={draw.h}
+                            rotate={prop.rotate}
+                            stretch={prop.id === 'prop-hearth' || prop.id === 'prop-bar'}
+                          />
+                        );
+                      })}
+                      {roomProps
+                        .filter((prop) => prop.id === 'prop-bar')
+                        .flatMap((bar) => patronStoolsForBar(bar))
+                        .filter((stool) => stool.x > box.x + 6 && stool.x < box.x + box.w - 6 && stool.y > box.y + 6 && stool.y < box.y + box.h - 6)
+                        .map((stool, i) => (
+                          <g key={`${node.id}-stool-${i}`}>
+                            <circle cx={stool.x} cy={stool.y} r={stool.r} fill="#c48a3a" stroke="#5a3414" strokeWidth={0.8} />
+                            <circle cx={stool.x} cy={stool.y} r={stool.r * 0.45} fill="#e0b15a" />
+                          </g>
+                        ))}
+                    </g>
+                  </g>
+                );
+              })()}
               {!isVisited && !isSecret && (
                 <rect
                   x={box.x + 2}

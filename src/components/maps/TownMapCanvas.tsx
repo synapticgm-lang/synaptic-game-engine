@@ -1,9 +1,9 @@
 import React from 'react';
 import { plotsForTown, townBuildingFront, type TownLayout } from '@/game/townLayoutGenerator';
 import { MAP_SKIN_PALETTE, type MapSkinId } from '@/game/mapSkin';
-import { fantasyRoofForRole } from '@/data/fantasyMapAssets';
-import { hash01, pickClearLabel, polylinePath, type LabelBox } from '@/game/fantasyCartography';
-import { FantasyMapDefs, FantasyStamp, useFantasyMapArt } from './fantasyMapArt';
+import { fantasyMapAssetUrl, fantasyRoofForRole } from '@/data/fantasyMapAssets';
+import { catmullRom, hash01, pickClearLabel, polylinePath, type LabelBox } from '@/game/fantasyCartography';
+import { FantasyMapDefs, FantasyStamp, useFantasyMapArt, useRasterTexture } from './fantasyMapArt';
 
 interface Props {
   town: TownLayout;
@@ -36,6 +36,82 @@ function streetPath(points: Array<[number, number]>): string {
   const last = points[points.length - 1]!;
   d += ` T ${last[0]} ${last[1]}`;
   return d;
+}
+
+function curvePoints(points: Array<[number, number]>): Array<{ x: number; y: number }> {
+  return catmullRom(
+    points.map(([x, y]) => ({ x, y })),
+    12,
+    false
+  );
+}
+
+function segmentHit(
+  a1: { x: number; y: number },
+  a2: { x: number; y: number },
+  b1: { x: number; y: number },
+  b2: { x: number; y: number }
+): { x: number; y: number } | null {
+  const den = (a1.x - a2.x) * (b1.y - b2.y) - (a1.y - a2.y) * (b1.x - b2.x);
+  if (Math.abs(den) < 1e-4) return null;
+  const t = ((a1.x - b1.x) * (b1.y - b2.y) - (a1.y - b1.y) * (b1.x - b2.x)) / den;
+  const u = ((a1.x - b1.x) * (a1.y - a2.y) - (a1.y - b1.y) * (a1.x - a2.x)) / den;
+  if (t < 0 || t > 1 || u < 0 || u > 1) return null;
+  return { x: a1.x + t * (a2.x - a1.x), y: a1.y + t * (a2.y - a1.y) };
+}
+
+function riverSide(point: { x: number; y: number }, river: Array<{ x: number; y: number }>): number {
+  let best = 0;
+  let bestD = Infinity;
+  for (let i = 0; i < river.length - 1; i++) {
+    const a = river[i]!;
+    const b = river[i + 1]!;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / len2));
+    const px = a.x + dx * t;
+    const py = a.y + dy * t;
+    const d = Math.hypot(point.x - px, point.y - py);
+    if (d < bestD) {
+      bestD = d;
+      best = dx * (point.y - a.y) - dy * (point.x - a.x);
+    }
+  }
+  return best;
+}
+
+function riverRoadCrossings(
+  streets: TownLayout['streets'],
+  river: Array<[number, number]>
+): Array<{ x: number; y: number; angle: number }> {
+  const riverPts = curvePoints(river);
+  const hits: Array<{ x: number; y: number; angle: number }> = [];
+  for (const street of streets) {
+    const road = curvePoints(street.points);
+    for (let i = 0; i < road.length - 1; i++) {
+      const a1 = road[i]!;
+      const a2 = road[i + 1]!;
+      for (let r = 0; r < riverPts.length - 1; r++) {
+        const b1 = riverPts[r]!;
+        const b2 = riverPts[r + 1]!;
+        const hit = segmentHit(a1, a2, b1, b2);
+        if (!hit) continue;
+        const rdx = a2.x - a1.x;
+        const rdy = a2.y - a1.y;
+        const vdx = b2.x - b1.x;
+        const vdy = b2.y - b1.y;
+        const cross = Math.abs(rdx * vdy - rdy * vdx);
+        const denom = Math.hypot(rdx, rdy) * Math.hypot(vdx, vdy) || 1;
+        if (cross / denom < 0.42) continue;
+        const before = road[Math.max(0, i - 3)]!;
+        const after = road[Math.min(road.length - 1, i + 4)]!;
+        if (riverSide(before, riverPts) * riverSide(after, riverPts) >= 0) continue;
+        hits.push({ x: hit.x, y: hit.y, angle: (Math.atan2(rdy, rdx) * 180) / Math.PI });
+      }
+    }
+  }
+  return hits.filter((hit, i, all) => all.findIndex((other) => Math.hypot(other.x - hit.x, other.y - hit.y) < 12) === i);
 }
 
 function hitsBuilding(town: TownLayout, x: number, y: number, pad = 3): boolean {
@@ -95,6 +171,7 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
   const fantasy = skin === 'fantasy';
   const painted = skin === 'fantasy' || skin === 'gothic';
   useFantasyMapArt(fantasy);
+  const grassHref = useRasterTexture(fantasyMapAssetUrl('grass'), town.width * 4, town.height * 4, fantasy);
   const plots = plotsForTown(town);
   const occupied: LabelBox[] = [
     ...plots.map((plot) => ({ x: plot.x - 3, y: plot.y - 3, w: plot.w + 6, h: plot.h + 6 })),
@@ -102,25 +179,7 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
   ];
   const placedLabels: LabelBox[] = [];
   const riverPath = town.river ? polylinePath(town.river) : '';
-  const riverCrossings = town.river
-    ? town.streets.flatMap((street) => {
-        const hits: Array<{ x: number; y: number }> = [];
-        for (let i = 0; i < street.points.length - 1; i++) {
-          const [x1, y1] = street.points[i]!;
-          const [x2, y2] = street.points[i + 1]!;
-          for (let r = 0; r < town.river!.length - 1; r++) {
-            const [a1, b1] = town.river![r]!;
-            const [a2, b2] = town.river![r + 1]!;
-            const den = (x1 - x2) * (b1 - b2) - (y1 - y2) * (a1 - a2);
-            if (Math.abs(den) < 1e-4) continue;
-            const t = ((x1 - a1) * (b1 - b2) - (y1 - b1) * (a1 - a2)) / den;
-            const u = ((x1 - a1) * (y1 - y2) - (y1 - b1) * (x1 - x2)) / den;
-            if (t >= 0 && t <= 1 && u >= 0 && u <= 1) hits.push({ x: x1 + t * (x2 - x1), y: y1 + t * (y2 - y1) });
-          }
-        }
-        return hits;
-      }).filter((hit, i, all) => all.findIndex((other) => Math.hypot(other.x - hit.x, other.y - hit.y) < 10) === i)
-    : [];
+  const riverCrossings = town.river ? riverRoadCrossings(town.streets, town.river) : [];
   return (
     <svg
       viewBox={`0 0 ${town.width} ${town.height}`}
@@ -151,6 +210,9 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
             <filter id="town-fantasy-soft-road" x="-10%" y="-10%" width="120%" height="120%">
               <feGaussianBlur stdDeviation="1.1" />
             </filter>
+            <filter id="town-fantasy-ground-shade" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="1.8" />
+            </filter>
             <radialGradient id="town-fantasy-vignette" cx="50%" cy="48%" r="70%">
               <stop offset="58%" stopColor="#3b2a18" stopOpacity="0" />
               <stop offset="100%" stopColor="#3b2a18" stopOpacity="0.28" />
@@ -165,8 +227,10 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
           </>
         )}
       </defs>
-      <rect width={town.width} height={town.height} fill={fantasy ? 'url(#town-fantasy-parchment)' : `url(#town-ground-${skin})`} />
-      {fantasy && <rect width={town.width} height={town.height} fill="url(#town-fantasy-grass)" opacity={0.96} />}
+      <rect width={town.width} height={town.height} fill={fantasy ? '#c5b48a' : `url(#town-ground-${skin})`} />
+      {fantasy && (
+        <image href={grassHref} x={0} y={0} width={town.width} height={town.height} preserveAspectRatio="none" opacity={0.96} />
+      )}
       {fantasy &&
         Array.from({ length: 9 }, (_, i) => (
           <ellipse
@@ -227,7 +291,7 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
       })}
       {fantasy &&
         riverCrossings.map((hit, i) => (
-          <g key={`bridge-${i}`}>
+          <g key={`bridge-${i}`} transform={`rotate(${hit.angle} ${hit.x} ${hit.y})`}>
             <rect x={hit.x - 7} y={hit.y - 4.2} width={14} height={8.4} rx={0.6} fill="#8a6238" stroke="#3b2a18" strokeWidth={0.55} />
             <rect x={hit.x - 5.6} y={hit.y - 2.8} width={11.2} height={5.6} fill="#c4a066" />
           </g>
@@ -331,32 +395,22 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
         return (
           <g key={b.id} data-building={b.id} data-blueprint={`${b.blueprint.familyId}:${b.blueprint.variant}`} opacity={ruined ? 0.72 : 1}>
             {fantasy && (
-              <g>
+              <g filter="url(#town-fantasy-ground-shade)">
                 <ellipse
                   cx={b.x + b.footprint.width / 2 + 1.1}
-                  cy={b.y + b.footprint.height / 2 + 1.6}
+                  cy={b.y + b.footprint.height / 2 + 1.8}
                   rx={b.footprint.width * 0.62}
-                  ry={b.footprint.height * 0.58}
+                  ry={b.footprint.height * 0.56}
                   fill="#2a1a0c"
-                  opacity={0.16}
+                  opacity={0.22}
                 />
-                <rect
-                  x={b.x - 3.2}
-                  y={b.y - 3.2}
-                  width={b.footprint.width + 6.4}
-                  height={b.footprint.height + 6.4}
-                  rx={1.4}
-                  fill="#cbb892"
-                  opacity={0.72}
-                />
-                <rect
-                  x={b.x - 3.2}
-                  y={b.y - 3.2}
-                  width={b.footprint.width + 6.4}
-                  height={b.footprint.height + 6.4}
-                  rx={1.4}
-                  fill="url(#town-fantasy-cobbles)"
-                  opacity={0.28}
+                <ellipse
+                  cx={b.x + b.footprint.width / 2}
+                  cy={b.y + b.footprint.height / 2 + 0.4}
+                  rx={b.footprint.width * 0.7}
+                  ry={b.footprint.height * 0.62}
+                  fill="#6d5838"
+                  opacity={0.14}
                 />
                 {front && (
                   <path

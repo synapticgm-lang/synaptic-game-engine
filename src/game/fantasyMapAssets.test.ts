@@ -76,6 +76,36 @@ describe('fantasy map art pack', () => {
     }
     expect(town.river![0]![0]).toBeGreaterThan(6);
     expect(town.river![town.river!.length - 1]![0]).toBeLessThan(town.width - 6);
+    const riverPts = catmullRom(
+      town.river!.map(([x, y]) => ({ x, y })),
+      16,
+      false
+    );
+    const crossings = town.streets.flatMap((street) => {
+      const road = catmullRom(
+        street.points.map(([x, y]) => ({ x, y })),
+        16,
+        false
+      );
+      const hits: Array<{ x: number; y: number }> = [];
+      for (let i = 0; i < road.length - 1; i++) {
+        for (let r = 0; r < riverPts.length - 1; r++) {
+          const a1 = road[i]!;
+          const a2 = road[i + 1]!;
+          const b1 = riverPts[r]!;
+          const b2 = riverPts[r + 1]!;
+          const den = (a1.x - a2.x) * (b1.y - b2.y) - (a1.y - a2.y) * (b1.x - b2.x);
+          if (Math.abs(den) < 1e-4) continue;
+          const t = ((a1.x - b1.x) * (b1.y - b2.y) - (a1.y - b1.y) * (b1.x - b2.x)) / den;
+          const u = ((a1.x - b1.x) * (a1.y - a2.y) - (a1.y - b1.y) * (a1.x - a2.x)) / den;
+          if (t >= 0 && t <= 1 && u >= 0 && u <= 1) hits.push({ x: a1.x + t * (a2.x - a1.x), y: a1.y + t * (a2.y - a1.y) });
+        }
+      }
+      return hits.map((hit) => ({ id: street.id, ...hit }));
+    });
+    const unique = crossings.filter((hit, i, all) => all.findIndex((other) => Math.hypot(other.x - hit.x, other.y - hit.y) < 8) === i);
+    expect(unique).toHaveLength(1);
+    expect(unique[0]!.id).toBe('cross');
   });
 
   it('places hearths on a wall and draws a smooth organic coast', () => {
@@ -94,7 +124,7 @@ describe('fantasy map art pack', () => {
     expect(bottomFire).toBeTruthy();
     expect(bottomFire!.w).toBeGreaterThan(bottomFire!.h);
     expect(bottomFire!.rotate).toBe(180);
-    expect(bottomFire!.y + bottomFire!.h).toBeGreaterThan(140);
+    expect(bottomFire!.y + bottomFire!.h).toBeGreaterThan(158);
     const kitchenFire = layoutRoomProps(
       { x: 0, y: 0, w: 180, h: 160, label: 'Kitchen' },
       [{ side: 'left', t: 0.5 }],
@@ -120,10 +150,10 @@ describe('fantasy map art pack', () => {
     const bar = taproom.find((p) => p.id === 'prop-bar');
     const fire = taproom.find((p) => p.id === 'prop-hearth');
     expect(bar && fire).toBeTruthy();
-    const barCx = bar!.x + bar!.w / 2;
-    const barCy = bar!.y + bar!.h / 2;
-    const barCorner = barCx < 110 && barCy < 100 ? 180 : barCx >= 110 && barCy < 100 ? 270 : barCx >= 110 ? 0 : 90;
-    expect(bar!.rotate).toBe(barCorner);
+    expect(bar!.x).toBeLessThan(24);
+    expect(bar!.y).toBeLessThan(8);
+    expect(bar!.rotate).toBe(180);
+    expect(fire!.y + fire!.h).toBeGreaterThan(198);
     expect(fire!.w).toBeGreaterThan(fire!.h);
     expect([0, 180]).toContain(fire!.rotate);
     expect(fire!.x + fire!.w < bar!.x + 8 || bar!.x + bar!.w < fire!.x + 8 || fire!.y + fire!.h < bar!.y + 8 || bar!.y + bar!.h < fire!.y + 8).toBe(true);

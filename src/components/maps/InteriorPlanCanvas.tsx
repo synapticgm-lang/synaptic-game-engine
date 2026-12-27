@@ -3,7 +3,7 @@ import type { InteriorRoomSpec } from '@/game/mapEngine';
 import { sharedWall, shipHullOutline } from '@/game/floorPlan';
 import { MAP_SKIN_PALETTE, type MapSkinId } from '@/game/mapSkin';
 import { fantasyFloorForRoom, fantasyMapAssetUrl } from '@/data/fantasyMapAssets';
-import { fantasyPropsForRoom, layoutInteriorRoomProps, orientedStampBox } from '@/game/interiorPropLayout';
+import { fantasyPropsForRoom, layoutInteriorRoomProps, orientedStampBox, patronStoolsForBar } from '@/game/interiorPropLayout';
 import { FantasyMapDefs, FantasyStamp, useFantasyMapArt } from './fantasyMapArt';
 
 export { fantasyPropsForRoom };
@@ -84,9 +84,17 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
           <rect width="16" height="16" fill={inkPaper ? '#e6d3a8' : p.background} />
           <circle cx="3" cy="5" r="0.5" fill={p.muted} opacity="0.2" />
         </pattern>
+        {fantasy && (
+          <radialGradient id="interior-hearth-glow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#ffb24a" stopOpacity="0.38" />
+            <stop offset="36%" stopColor="#ffb24a" stopOpacity="0.12" />
+            <stop offset="64%" stopColor="#ffb24a" stopOpacity="0" />
+            <stop offset="100%" stopColor="#ffb24a" stopOpacity="0" />
+          </radialGradient>
+        )}
         {floorRooms.map((r) => (
           <clipPath key={r.id} id={`room-clip-${skin}-${r.id}`}>
-            <rect x={pad + r.x * unit + 4} y={pad + r.y * unit + 4} width={Math.max(0, r.w * unit - 8)} height={Math.max(0, r.h * unit - 8)} />
+            <rect x={pad + r.x * unit} y={pad + r.y * unit} width={r.w * unit} height={r.h * unit} />
           </clipPath>
         ))}
       </defs>
@@ -116,7 +124,18 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
           : Math.max(6, Math.min(13, (w - 12) / Math.max(3, r.label.length * 0.58)));
         const pillW = Math.min(w - 16, Math.max(36, r.label.length * fontSize * 0.56 + 16));
         const pillH = fontSize + 8;
-        const pillY = y + 14;
+        const taproom = /taproom|common room/i.test(r.label);
+        const pillX = taproom ? x + w * 0.78 : x + w / 2;
+        const pillY = taproom ? y + 22 : y + 14;
+        const hearth = props.find((prop) => prop.id === 'prop-hearth');
+        const glow = hearth
+          ? {
+              cx: hearth.x + hearth.w / 2 + (x + w / 2 - (hearth.x + hearth.w / 2)) * 0.28,
+              cy: hearth.y + hearth.h / 2 + (y + h / 2 - (hearth.y + hearth.h / 2)) * 0.42,
+              rx: Math.min(w, h) * 0.15,
+              ry: Math.min(w, h) * 0.12,
+            }
+          : null;
         return (
           <g key={r.id} data-room={r.id} data-fog={seen ? 'visited' : 'unvisited'}>
             {fantasy ? (
@@ -130,15 +149,10 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
             ) : (
               <rect x={x} y={y} width={w} height={h} fill={seen ? (inkPaper ? '#f3e6c4' : p.visited) : p.unvisited} opacity={seen ? 1 : 0.78} />
             )}
-            {fantasy && seen && props.some((prop) => prop.id === 'prop-hearth') && (
-              <ellipse
-                cx={props.find((prop) => prop.id === 'prop-hearth')!.x + props.find((prop) => prop.id === 'prop-hearth')!.w / 2}
-                cy={props.find((prop) => prop.id === 'prop-hearth')!.y + props.find((prop) => prop.id === 'prop-hearth')!.h / 2}
-                rx={Math.min(w, h) * 0.28}
-                ry={Math.min(w, h) * 0.22}
-                fill="#ffb24a"
-                opacity={0.18}
-              />
+            {fantasy && seen && glow && (
+              <g clipPath={`url(#room-clip-${skin}-${r.id})`}>
+                <ellipse cx={glow.cx} cy={glow.cy} rx={glow.rx} ry={glow.ry} fill="url(#interior-hearth-glow)" />
+              </g>
             )}
             {fantasy && seen && (
               <g clipPath={`url(#room-clip-${skin}-${r.id})`} filter="url(#interior-fantasy-cast)">
@@ -153,9 +167,21 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
                       w={draw.w}
                       h={draw.h}
                       rotate={prop.rotate}
+                      stretch={prop.id === 'prop-hearth' || prop.id === 'prop-bar'}
                     />
                   );
                 })}
+                {props
+                  .filter((prop) => prop.id === 'prop-bar')
+                  .flatMap((bar) => patronStoolsForBar(bar))
+                  .filter((stool) => stool.x > x + 6 && stool.x < x + w - 6 && stool.y > y + 6 && stool.y < y + h - 6)
+                  .map((stool, i) => (
+                    <g key={`${r.id}-stool-${i}`}>
+                      <ellipse cx={stool.x + 0.6} cy={stool.y + 0.8} rx={stool.r} ry={stool.r * 0.72} fill="#2a1a0c" opacity={0.28} />
+                      <circle cx={stool.x} cy={stool.y} r={stool.r} fill="#c48a3a" stroke="#5a3414" strokeWidth={0.8} />
+                      <circle cx={stool.x} cy={stool.y} r={stool.r * 0.45} fill="#e0b15a" />
+                    </g>
+                  ))}
               </g>
             )}
             <rect x={x} y={y} width={w} height={h} fill="none" stroke={fantasy ? '#3b2a18' : p.wall} strokeWidth={skin === 'scifi' ? 1.8 : fantasy ? 5.2 : 3.6} />
@@ -174,7 +200,7 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
             {fantasy ? (
               <g>
                 <rect
-                  x={x + w / 2 - pillW / 2}
+                  x={pillX - pillW / 2}
                   y={pillY}
                   width={pillW}
                   height={pillH}
@@ -186,7 +212,7 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
                   strokeWidth={0.8}
                 />
                 <text
-                  x={x + w / 2}
+                  x={pillX}
                   y={pillY + pillH / 2 + fontSize * 0.34}
                   textAnchor="middle"
                   fontSize={fontSize}

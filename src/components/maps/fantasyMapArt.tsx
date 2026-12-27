@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   fantasyMapAssetUrl,
   preloadFantasyMapArt,
@@ -11,6 +11,35 @@ export function useFantasyMapArt(enabled: boolean): void {
   }, [enabled]);
 }
 
+/** Rasterize a texture to the destination size so SVG scaling cannot leave tile seams. */
+export function useRasterTexture(url: string, width: number, height: number, enabled = true): string {
+  const [href, setHref] = useState(url);
+  useEffect(() => {
+    if (!enabled || width < 2 || height < 2) {
+      setHref(url);
+      return;
+    }
+    let dead = false;
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(2, Math.round(width));
+      canvas.height = Math.max(2, Math.round(height));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      if (!dead) setHref(canvas.toDataURL('image/png'));
+    };
+    img.src = url;
+    return () => {
+      dead = true;
+    };
+  }, [url, width, height, enabled]);
+  return href;
+}
+
 export function FantasyStamp({
   id,
   x,
@@ -20,6 +49,7 @@ export function FantasyStamp({
   opacity = 1,
   rotate = 0,
   stretch = false,
+  align,
   blend,
   feather = false,
   maskId,
@@ -32,6 +62,7 @@ export function FantasyStamp({
   opacity?: number;
   rotate?: number;
   stretch?: boolean;
+  align?: string;
   blend?: 'multiply' | 'normal';
   feather?: boolean;
   maskId?: string;
@@ -46,7 +77,7 @@ export function FantasyStamp({
       width={w}
       height={h}
       opacity={opacity}
-      preserveAspectRatio={stretch ? 'none' : 'xMidYMid meet'}
+      preserveAspectRatio={stretch ? 'none' : align ?? 'xMidYMid meet'}
       transform={rotate ? `rotate(${rotate} ${cx} ${cy})` : undefined}
       style={blend ? { mixBlendMode: blend } : undefined}
     />
