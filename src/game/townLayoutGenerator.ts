@@ -145,12 +145,68 @@ export function generateTownLayout(seed: TownSeed): TownLayout {
   const roles = rolesFor(archetype);
   const buildings: TownBuilding[] = [];
   const streets: TownStreet[] = [
-    { id: 'main', points: bowed([[8, height / 2], [width * 0.34, height / 2], [width * 0.66, height / 2], [width - 8, height / 2]], rng, 7), kind: 'main' },
-    { id: 'cross', points: bowed([[width / 2, 8], [width / 2, height * 0.34], [width / 2, height * 0.66], [width / 2, height - 8]], rng, 7), kind: 'main' },
+    {
+      id: 'main',
+      points: bowed(
+        [
+          [8, height * 0.52],
+          [width * 0.22, height * 0.47],
+          [width * 0.5, height * 0.5],
+          [width * 0.76, height * 0.46],
+          [width - 8, height * 0.51],
+        ],
+        rng,
+        9
+      ),
+      kind: 'main',
+    },
+    {
+      id: 'cross',
+      points: bowed(
+        [
+          [width * 0.5, 8],
+          [width * 0.46, height * 0.28],
+          [width * 0.52, height * 0.5],
+          [width * 0.47, height * 0.72],
+          [width * 0.5, height - 8],
+        ],
+        rng,
+        9
+      ),
+      kind: 'main',
+    },
   ];
   if (archetype !== 'hamlet') {
-    streets.push({ id: 'lane-n', points: bowed([[16, height * 0.28], [width * 0.5, height * 0.28], [width - 16, height * 0.28]], rng, 5), kind: 'lane' });
-    streets.push({ id: 'lane-s', points: bowed([[16, height * 0.72], [width * 0.5, height * 0.72], [width - 16, height * 0.72]], rng, 5), kind: 'lane' });
+    streets.push({
+      id: 'lane-n',
+      points: bowed(
+        [
+          [16, height * 0.27],
+          [width * 0.28, height * 0.22],
+          [width * 0.52, height * 0.26],
+          [width * 0.74, height * 0.21],
+          [width - 16, height * 0.28],
+        ],
+        rng,
+        7
+      ),
+      kind: 'lane',
+    });
+    streets.push({
+      id: 'lane-s',
+      points: bowed(
+        [
+          [16, height * 0.73],
+          [width * 0.3, height * 0.77],
+          [width * 0.5, height * 0.72],
+          [width * 0.72, height * 0.78],
+          [width - 16, height * 0.71],
+        ],
+        rng,
+        7
+      ),
+      kind: 'lane',
+    });
   }
 
   for (let i = 0; i < count; i++) {
@@ -159,7 +215,7 @@ export function generateTownLayout(seed: TownSeed): TownLayout {
     const blueprint = pickBlueprint({ seed: townSeedKey(seed), key: `${role}-${i}`, familyId });
     const rooms = instantiateBlueprint(blueprint);
     const footprint = footprintFromBlueprint(rooms);
-    const scale = 4.2;
+    const scale = 5.1;
     const fw = Math.max(8, footprint.width * scale);
     const fh = Math.max(8, footprint.height * scale);
     const samples = streetSamples(streets);
@@ -198,10 +254,12 @@ export function generateTownLayout(seed: TownSeed): TownLayout {
   const river: Array<[number, number]> | null =
     /\b(river|coast|port|wetland|canal)\b/i.test(`${seed.biome ?? ''} ${seed.kind ?? ''}`)
       ? [
-          [0, height * 0.15],
-          [width * 0.35, height * 0.22],
-          [width * 0.7, height * 0.12],
-          [width, height * 0.2],
+          [0, height * 0.16],
+          [width * 0.18, height * 0.24],
+          [width * 0.38, height * 0.14],
+          [width * 0.58, height * 0.26],
+          [width * 0.78, height * 0.15],
+          [width, height * 0.22],
         ]
       : null;
 

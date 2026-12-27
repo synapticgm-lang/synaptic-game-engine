@@ -26,7 +26,7 @@ export const MapPreviewPage: React.FC = () => {
         settlementId: 'preview-town',
         name: 'Greyhollow',
         kind: 'town',
-        biome: 'forest',
+        biome: 'river',
         worldSeed: 'preview-seed',
       }),
     []

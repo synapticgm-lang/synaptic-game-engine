@@ -6,6 +6,8 @@ export const FANTASY_MAP_ASSET_BASE = '/assets/maps/fantasy';
 
 export const FANTASY_MAP_ASSET_IDS = [
   'parchment',
+  'sea',
+  'grass',
   'cobbles',
   'floor-boards',
   'floor-flagstone',

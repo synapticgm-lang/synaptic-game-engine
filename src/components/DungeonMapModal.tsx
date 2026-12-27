@@ -31,7 +31,7 @@ import type { Location3D } from '../game/types';
 import { exteriorDoor, exteriorWalls, isShipPlan, planRoomOf, shipHullOutline, windowMarks } from '../game/floorPlan';
 import type { MapSkinId } from '../game/mapSkin';
 import { fantasyFloorForRoom } from '../data/fantasyMapAssets';
-import { fantasyPropsForRoom } from './maps/InteriorPlanCanvas';
+import { layoutInteriorRoomProps, layoutRoomProps } from '@/game/interiorPropLayout';
 import { FantasyMapDefs, FantasyStamp, useFantasyMapArt } from './maps/fantasyMapArt';
 
 interface DungeonMapModalProps {
@@ -773,21 +773,39 @@ function InteriorFloorPlan({
               )}
               {fantasyPaint && isVisited && (
                 <g pointerEvents="none" filter="url(#dungeon-fantasy-cast)">
-                  {fantasyPropsForRoom(node.name).map((id, i) => {
-                    const span = Math.min(box.w, box.h);
-                    const pw = Math.max(28, Math.min(span * 0.34, box.w - 16));
-                    const ph = Math.max(28, Math.min(span * 0.34, box.h - 18));
-                    return (
-                      <FantasyStamp
-                        key={`${node.id}-${id}-${i}`}
-                        id={id}
-                        x={box.x + 10 + (i % 2) * Math.max(pw * 0.92, box.w * 0.38)}
-                        y={box.y + 16 + Math.floor(i / 2) * Math.max(ph * 0.88, box.h * 0.34)}
-                        w={pw}
-                        h={ph}
-                      />
-                    );
-                  })}
+                  {layoutInteriorRoomProps(
+                    {
+                      id: node.id,
+                      label: node.name,
+                      x: node.coordinates?.x ?? 0,
+                      y: node.coordinates?.y ?? 0,
+                      z: viewZ,
+                      w: node.footprint?.w ?? 1,
+                      h: node.footprint?.h ?? 1,
+                      links: node.connections,
+                    },
+                    nodes.map((n) => ({
+                      id: n.id,
+                      label: n.name,
+                      x: n.coordinates?.x ?? 0,
+                      y: n.coordinates?.y ?? 0,
+                      z: viewZ,
+                      w: n.footprint?.w ?? 1,
+                      h: n.footprint?.h ?? 1,
+                      links: n.connections,
+                    })),
+                    box
+                  ).map((prop, i) => (
+                    <FantasyStamp
+                      key={`${node.id}-${prop.id}-${i}`}
+                      id={prop.id}
+                      x={prop.x}
+                      y={prop.y}
+                      w={prop.w}
+                      h={prop.h}
+                      rotate={prop.rotate}
+                    />
+                  ))}
                 </g>
               )}
               {!isVisited && !isSecret && (
@@ -801,8 +819,16 @@ function InteriorFloorPlan({
                   pointerEvents="none"
                 />
               )}
-              {building && roomHasVerticalLink(dungeon, node) && fantasyPaint && isVisited && (
-                <FantasyStamp id="prop-stairs" x={box.x + box.w * 0.52} y={box.y + box.h * 0.38} w={Math.max(28, Math.min(box.w, box.h) * 0.36)} h={Math.max(28, Math.min(box.w, box.h) * 0.36)} />
+              {building && roomHasVerticalLink(dungeon, node) && fantasyPaint && isVisited && !/stair|ladder|hatch|lift/i.test(node.name) && (
+                <>
+                  {layoutRoomProps(
+                    { ...box, label: 'Stairs' },
+                    [],
+                    { top: true, right: true, bottom: true, left: true }
+                  ).map((prop, i) => (
+                    <FantasyStamp key={`${node.id}-stair-${i}`} id={prop.id} x={prop.x} y={prop.y} w={prop.w} h={prop.h} rotate={prop.rotate} />
+                  ))}
+                </>
               )}
               {building && roomHasVerticalLink(dungeon, node) && (
                 <g pointerEvents="none" opacity={fantasyPaint ? 0 : isVisited ? 0.85 : 0.45}>

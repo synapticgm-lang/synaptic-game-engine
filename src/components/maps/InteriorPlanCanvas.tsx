@@ -2,8 +2,11 @@ import React from 'react';
 import type { InteriorRoomSpec } from '@/game/mapEngine';
 import { sharedWall, shipHullOutline } from '@/game/floorPlan';
 import { MAP_SKIN_PALETTE, type MapSkinId } from '@/game/mapSkin';
-import { fantasyFloorForRoom, type FantasyMapAssetId } from '@/data/fantasyMapAssets';
+import { fantasyFloorForRoom } from '@/data/fantasyMapAssets';
+import { fantasyPropsForRoom, layoutInteriorRoomProps } from '@/game/interiorPropLayout';
 import { FantasyMapDefs, FantasyStamp, useFantasyMapArt } from './fantasyMapArt';
+
+export { fantasyPropsForRoom };
 
 interface Props {
   rooms: InteriorRoomSpec[];
@@ -45,18 +48,6 @@ function doorGap(
     y2: my + gap,
     swing: `M ${mx} ${my - gap} A ${gap} ${gap} 0 0 1 ${mx + gap} ${my}`,
   };
-}
-
-export function fantasyPropsForRoom(label: string): FantasyMapAssetId[] {
-  const text = label.toLowerCase();
-  if (/stair|ladder|hatch|lift/.test(text)) return ['prop-stairs'];
-  if (/bed|guest|chamber|quarters|bunk/.test(text)) return ['prop-bed'];
-  if (/forge|smith/.test(text)) return ['prop-forge', 'prop-barrels'];
-  if (/kitchen|hearth/.test(text)) return ['prop-hearth', 'prop-table'];
-  if (/bar|tap|common|tavern|inn/.test(text)) return ['prop-bar', 'prop-table', 'prop-hearth'];
-  if (/shop|counter|store|storage|warehouse/.test(text)) return ['prop-shop', 'prop-barrels'];
-  if (/entry|foyer/.test(text)) return ['prop-barrels'];
-  return ['prop-table'];
 }
 
 /** Aged-ink / CAD interior plan with door swings, stairs, and soft fog of war. */
@@ -115,7 +106,13 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
         const h = r.h * unit;
         const seen = visited.has(r.id);
         const floorId = fantasyFloorForRoom(r.label);
-        const props = fantasy ? fantasyPropsForRoom(r.label) : [];
+        const props = fantasy && seen ? layoutInteriorRoomProps(r, floorRooms, { x, y, w, h }) : [];
+        const fontSize = fantasy
+          ? Math.max(11, Math.min(18, Math.min(w, h) / 8.4, (w - 28) / Math.max(4, r.label.length * 0.52)))
+          : Math.max(6, Math.min(13, (w - 12) / Math.max(3, r.label.length * 0.58)));
+        const pillW = Math.min(w - 16, Math.max(36, r.label.length * fontSize * 0.56 + 16));
+        const pillH = fontSize + 8;
+        const pillY = y + 14;
         return (
           <g key={r.id} data-room={r.id} data-fog={seen ? 'visited' : 'unvisited'}>
             {fantasy ? (
@@ -129,19 +126,24 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
             ) : (
               <rect x={x} y={y} width={w} height={h} fill={seen ? (inkPaper ? '#f3e6c4' : p.visited) : p.unvisited} opacity={seen ? 1 : 0.78} />
             )}
+            {fantasy && seen && props.some((prop) => prop.id === 'prop-hearth') && (
+              <ellipse
+                cx={props.find((prop) => prop.id === 'prop-hearth')!.x + props.find((prop) => prop.id === 'prop-hearth')!.w / 2}
+                cy={props.find((prop) => prop.id === 'prop-hearth')!.y + props.find((prop) => prop.id === 'prop-hearth')!.h / 2}
+                rx={Math.min(w, h) * 0.28}
+                ry={Math.min(w, h) * 0.22}
+                fill="#ffb24a"
+                opacity={0.18}
+              />
+            )}
             {fantasy && seen && (
               <g clipPath={`url(#room-clip-${skin}-${r.id})`} filter="url(#interior-fantasy-cast)">
-                {props.map((id, i) => {
-                  const span = Math.min(w, h);
-                  const pw = Math.max(28, Math.min(span * 0.34, w - 16));
-                  const ph = Math.max(28, Math.min(span * 0.34, h - 18));
-                  const px = x + 10 + (i % 2) * Math.max(pw * 0.92, w * 0.38);
-                  const py = y + 16 + Math.floor(i / 2) * Math.max(ph * 0.88, h * 0.34);
-                  return <FantasyStamp key={`${r.id}-${id}-${i}`} id={id} x={px} y={py} w={pw} h={ph} />;
-                })}
+                {props.map((prop, i) => (
+                  <FantasyStamp key={`${r.id}-${prop.id}-${i}`} id={prop.id} x={prop.x} y={prop.y} w={prop.w} h={prop.h} rotate={prop.rotate} />
+                ))}
               </g>
             )}
-            <rect x={x} y={y} width={w} height={h} fill="none" stroke={fantasy ? '#3b2a18' : p.wall} strokeWidth={skin === 'scifi' ? 1.8 : fantasy ? 4.2 : 3.6} />
+            <rect x={x} y={y} width={w} height={h} fill="none" stroke={fantasy ? '#3b2a18' : p.wall} strokeWidth={skin === 'scifi' ? 1.8 : fantasy ? 5.2 : 3.6} />
             <rect x={x + 2.4} y={y + 2.4} width={Math.max(0, w - 4.8)} height={Math.max(0, h - 4.8)} fill="none" stroke={p.wallInner} strokeWidth={1.1} />
             {!seen && <rect x={x} y={y} width={w} height={h} fill={fantasy ? 'rgba(92, 68, 38, 0.28)' : p.fog} />}
             {!fantasy && /stair|ladder|hatch|lift/i.test(`${r.label} ${r.id}`) && (
@@ -154,16 +156,45 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
                 </text>
               </g>
             )}
-            <text
-              x={x + w / 2}
-              y={fantasy ? y + 12 : y + h / 2 + 3}
-              textAnchor="middle"
-              fontSize={fantasy ? Math.max(12, Math.min(22, Math.min(w, h) / 7)) : Math.max(6, Math.min(13, (w - 12) / Math.max(3, r.label.length * 0.58)))}
-              fill={fantasy ? '#3b2a18' : p.label}
-              clipPath={`url(#room-clip-${skin}-${r.id})`}
-            >
-              {r.label}
-            </text>
+            {fantasy ? (
+              <g>
+                <rect
+                  x={x + w / 2 - pillW / 2}
+                  y={pillY}
+                  width={pillW}
+                  height={pillH}
+                  rx={pillH / 2}
+                  fill="#efe2c0"
+                  fillOpacity={0.9}
+                  stroke="#6a4a28"
+                  strokeOpacity={0.35}
+                  strokeWidth={0.8}
+                />
+                <text
+                  x={x + w / 2}
+                  y={pillY + pillH / 2 + fontSize * 0.34}
+                  textAnchor="middle"
+                  fontSize={fontSize}
+                  fill="#3b2a18"
+                  stroke="#efe2c0"
+                  strokeWidth={2.4}
+                  paintOrder="stroke"
+                >
+                  {r.label}
+                </text>
+              </g>
+            ) : (
+              <text
+                x={x + w / 2}
+                y={y + h / 2 + 3}
+                textAnchor="middle"
+                fontSize={fontSize}
+                fill={p.label}
+                clipPath={`url(#room-clip-${skin}-${r.id})`}
+              >
+                {r.label}
+              </text>
+            )}
           </g>
         );
       })}

@@ -6,7 +6,21 @@
       "file": "parchment.webp",
       "width": 512,
       "height": 512,
-      "bytes": 5450,
+      "bytes": 25342,
+      "kind": "texture"
+    },
+    "sea": {
+      "file": "sea.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 17530,
+      "kind": "texture"
+    },
+    "grass": {
+      "file": "grass.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 33088,
       "kind": "texture"
     },
     "cobbles": {
@@ -32,9 +46,9 @@
     },
     "stamp-pine-forest": {
       "file": "stamp-pine-forest.webp",
-      "width": 431,
-      "height": 512,
-      "bytes": 108876,
+      "width": 261,
+      "height": 337,
+      "bytes": 41480,
       "kind": "stamp"
     },
     "stamp-hills": {
@@ -183,23 +197,23 @@
       "file": "stamp-mountain.webp",
       "width": 185,
       "height": 86,
-      "bytes": 8676,
+      "bytes": 6726,
       "kind": "stamp",
       "source": "approved-mockup-fantasy-world"
     },
     "stamp-mountain-range": {
       "file": "stamp-mountain-range.webp",
-      "width": 168,
-      "height": 138,
-      "bytes": 14580,
+      "width": 172,
+      "height": 140,
+      "bytes": 10032,
       "kind": "stamp",
       "source": "approved-mockup-fantasy-world"
     },
     "stamp-forest": {
       "file": "stamp-forest.webp",
       "width": 230,
-      "height": 166,
-      "bytes": 12816,
+      "height": 168,
+      "bytes": 12452,
       "kind": "stamp",
       "source": "approved-mockup-fantasy-world"
     },

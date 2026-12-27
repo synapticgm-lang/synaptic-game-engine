@@ -20,6 +20,7 @@ export function FantasyStamp({
   opacity = 1,
   rotate = 0,
   stretch = false,
+  blend,
 }: {
   id: FantasyMapAssetId;
   x: number;
@@ -29,6 +30,7 @@ export function FantasyStamp({
   opacity?: number;
   rotate?: number;
   stretch?: boolean;
+  blend?: 'multiply' | 'normal';
 }) {
   const cx = x + w / 2;
   const cy = y + h / 2;
@@ -42,6 +44,7 @@ export function FantasyStamp({
       opacity={opacity}
       preserveAspectRatio={stretch ? 'none' : 'xMidYMid meet'}
       transform={rotate ? `rotate(${rotate} ${cx} ${cy})` : undefined}
+      style={blend ? { mixBlendMode: blend } : undefined}
     />
   );
 }
@@ -57,9 +60,30 @@ export const FantasyMapDefs: React.FC<{
     <pattern id={`${prefix}-parchment`} width={parchment} height={parchment} patternUnits="userSpaceOnUse">
       <image href={fantasyMapAssetUrl('parchment')} width={parchment} height={parchment} preserveAspectRatio="none" />
     </pattern>
+    <pattern id={`${prefix}-sea`} width={parchment} height={parchment} patternUnits="userSpaceOnUse">
+      <image href={fantasyMapAssetUrl('sea')} width={parchment} height={parchment} preserveAspectRatio="none" />
+    </pattern>
+    <pattern id={`${prefix}-grass`} width={parchment} height={parchment} patternUnits="userSpaceOnUse">
+      <image href={fantasyMapAssetUrl('grass')} width={parchment} height={parchment} preserveAspectRatio="none" />
+    </pattern>
     <pattern id={`${prefix}-cobbles`} width={cobble} height={cobble} patternUnits="userSpaceOnUse">
       <image href={fantasyMapAssetUrl('cobbles')} width={cobble} height={cobble} preserveAspectRatio="none" />
     </pattern>
+    {(
+      [
+        ['roof-house', 18],
+        ['roof-house-alt', 18],
+        ['roof-shop', 18],
+        ['roof-tavern', 20],
+        ['roof-blacksmith', 18],
+        ['roof-temple', 18],
+        ['roof-keep', 20],
+      ] as const
+    ).map(([id, size]) => (
+      <pattern key={id} id={`${prefix}-${id}`} width={size} height={size} patternUnits="userSpaceOnUse">
+        <image href={fantasyMapAssetUrl(id)} width={size} height={size} preserveAspectRatio="xMidYMid slice" />
+      </pattern>
+    ))}
     <pattern id={`${prefix}-boards`} width={floor} height={floor} patternUnits="userSpaceOnUse">
       <image href={fantasyMapAssetUrl('floor-boards')} width={floor} height={floor} preserveAspectRatio="none" />
     </pattern>

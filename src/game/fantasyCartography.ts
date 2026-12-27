@@ -1,0 +1,177 @@
+/** Shared geometry for Fantasy cartography: smooth coasts, curved lanes, and label packing. */
+
+export interface CartPoint {
+  x: number;
+  y: number;
+}
+
+export function hash01(n: number): number {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+export function hashId(id: string): number {
+  let n = 0;
+  for (let i = 0; i < id.length; i++) n = (n * 33 + id.charCodeAt(i)) % 10000;
+  return n;
+}
+
+function catmullPoint(p0: CartPoint, p1: CartPoint, p2: CartPoint, p3: CartPoint, t: number): CartPoint {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return {
+    x: 0.5 * (2 * p1.x + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+    y: 0.5 * (2 * p1.y + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3),
+  };
+}
+
+/** Sample a Catmull-Rom spline. Closed rings wrap; open polylines clamp at the ends. */
+export function catmullRom(points: CartPoint[], samplesPerSeg = 8, closed = false): CartPoint[] {
+  if (points.length === 0) return [];
+  if (points.length === 1) return [{ ...points[0]! }];
+  const pts = closed ? points : [points[0]!, ...points, points[points.length - 1]!];
+  const out: CartPoint[] = [];
+  for (let i = closed ? 0 : 1; i < (closed ? pts.length : pts.length - 2); i++) {
+    const p0 = pts[(i - 1 + pts.length) % pts.length]!;
+    const p1 = pts[i % pts.length]!;
+    const p2 = pts[(i + 1) % pts.length]!;
+    const p3 = pts[(i + 2) % pts.length]!;
+    for (let s = 0; s < samplesPerSeg; s++) out.push(catmullPoint(p0, p1, p2, p3, s / samplesPerSeg));
+  }
+  if (!closed) out.push({ ...points[points.length - 1]! });
+  return out;
+}
+
+/** SVG path of cubic segments through a Catmull-Rom spline. */
+export function catmullPath(points: CartPoint[], closed = false): string {
+  if (points.length === 0) return '';
+  if (points.length === 1) return `M ${points[0]!.x.toFixed(1)} ${points[0]!.y.toFixed(1)}`;
+  const ring = closed ? points : points;
+  const n = ring.length;
+  const at = (i: number) => {
+    if (closed) return ring[(i + n) % n]!;
+    if (i < 0) return ring[0]!;
+    if (i >= n) return ring[n - 1]!;
+    return ring[i]!;
+  };
+  let d = `M ${ring[0]!.x.toFixed(1)} ${ring[0]!.y.toFixed(1)}`;
+  const segs = closed ? n : n - 1;
+  for (let i = 0; i < segs; i++) {
+    const p0 = at(i - 1);
+    const p1 = at(i);
+    const p2 = at(i + 1);
+    const p3 = at(i + 2);
+    const c1x = p1.x + (p2.x - p0.x) / 6;
+    const c1y = p1.y + (p2.y - p0.y) / 6;
+    const c2x = p2.x - (p3.x - p1.x) / 6;
+    const c2y = p2.y - (p3.y - p1.y) / 6;
+    d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  if (closed) d += ' Z';
+  return d;
+}
+
+export function polylinePath(points: Array<[number, number]>, closed = false): string {
+  return catmullPath(
+    points.map(([x, y]) => ({ x, y })),
+    closed
+  );
+}
+
+/**
+ * Organic island coast around the live region/settlement nodes.
+ * Control points are radially sampled, wobbled, then splined — never a 10-gon of straight edges.
+ */
+export function organicCoastPoints(
+  nodes: Array<{ x: number; y: number }>,
+  width: number,
+  height: number,
+  seed = 17
+): CartPoint[] {
+  if (!nodes.length) return [];
+  const cx = nodes.reduce((s, p) => s + p.x, 0) / nodes.length;
+  const cy = nodes.reduce((s, p) => s + p.y, 0) / nodes.length;
+  const pad = 78;
+  const steps = 56;
+  const ring: CartPoint[] = [];
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    let reach = 210;
+    for (const p of nodes) {
+      const dx = p.x - cx;
+      const dy = p.y - cy;
+      const d = Math.hypot(dx, dy) + 128;
+      const pa = Math.atan2(dy, dx);
+      const da = Math.abs(Math.atan2(Math.sin(a - pa), Math.cos(a - pa)));
+      if (da < 1.05) reach = Math.max(reach, d * (1 - da * 0.28));
+    }
+    const wobble =
+      34 * Math.sin(a * 3 + seed * 0.11) +
+      22 * Math.cos(a * 5 + 0.7) +
+      14 * Math.sin(a * 8 + seed * 0.03) +
+      9 * Math.cos(a * 13 + 1.4) +
+      8 * (hash01(seed + i * 3.1) - 0.5);
+    const rx = Math.min(width / 2 - pad, reach + wobble);
+    const ry = Math.min(height / 2 - pad, reach * 0.9 + wobble * 0.85);
+    ring.push({
+      x: Math.max(pad, Math.min(width - pad, cx + Math.cos(a) * rx)),
+      y: Math.max(pad, Math.min(height - pad, cy + Math.sin(a) * ry)),
+    });
+  }
+  return catmullRom(ring, 5, true);
+}
+
+export function organicCoastPath(nodes: Array<{ x: number; y: number }>, width: number, height: number, seed = 17): string {
+  const ring = organicCoastPoints(nodes, width, height, seed);
+  if (!ring.length) return '';
+  return ring.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ') + ' Z';
+}
+
+export function islandPath(cx: number, cy: number, rx: number, ry: number, seed = 3): string {
+  const ring: CartPoint[] = [];
+  for (let i = 0; i < 28; i++) {
+    const a = (i / 28) * Math.PI * 2;
+    const wobble = 1 + 0.12 * Math.sin(a * 3 + seed) + 0.08 * Math.cos(a * 5);
+    ring.push({ x: cx + Math.cos(a) * rx * wobble, y: cy + Math.sin(a) * ry * wobble });
+  }
+  return catmullPath(ring, true);
+}
+
+export interface LabelBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export function boxesOverlap(a: LabelBox, b: LabelBox, pad = 0): boolean {
+  return !(a.x + a.w + pad < b.x || b.x + b.w + pad < a.x || a.y + a.h + pad < b.y || b.y + b.h + pad < a.y);
+}
+
+/** Pick the first candidate label origin that misses occupied boxes. */
+export function pickClearLabel(
+  candidates: Array<{ x: number; y: number }>,
+  size: { w: number; h: number },
+  occupied: LabelBox[]
+): { x: number; y: number } {
+  for (const c of candidates) {
+    const box = { x: c.x - size.w / 2, y: c.y - size.h / 2, w: size.w, h: size.h };
+    if (!occupied.some((o) => boxesOverlap(box, o, 1.2))) return c;
+  }
+  return candidates[0] ?? { x: 0, y: 0 };
+}
+
+export function pointInRing(x: number, y: number, ring: CartPoint[]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i]!;
+    const b = ring[j]!;
+    const hit = a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y + 1e-6) + a.x;
+    if (hit) inside = !inside;
+  }
+  return inside;
+}
+
+export function smoothCoastPath(nodes: Array<{ x: number; y: number }>, width: number, height: number, seed = 17): string {
+  return catmullPath(organicCoastPoints(nodes, width, height, seed), true);
+}

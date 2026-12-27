@@ -229,6 +229,22 @@ def key_against(im: Image.Image, mode: str) -> Image.Image:
         # Compass and corner ink is dark sepia. Sea is cooler and lighter; land is warm tan.
         ink = (lum < 118) & (sat > 0.08) & (rgb[..., 0] + 8 >= rgb[..., 2])
         obj = ink
+    elif mode == "forest":
+        lum = rgb.mean(axis=2)
+        var = ndimage.uniform_filter(lum ** 2, 5) - ndimage.uniform_filter(lum, 5) ** 2
+        parch = (rgb[..., 0] > 155) & (rgb[..., 1] > 115) & (rgb[..., 2] < 150) & (rgb[..., 0] > rgb[..., 2] + 30)
+        ground = (~parch) & (lum > 70) & (lum < 145) & (var < 55) & (rgb[..., 1] < rgb[..., 0] + 8) & (rgb[..., 2] < 80)
+        obj = (~parch) & (~ground) & ((lum < 78) | (var > 40) | ((rgb[..., 1] + 6 >= rgb[..., 0]) & (rgb[..., 1] > rgb[..., 2] + 12) & (lum < 120)))
+        obj |= lum < 42
+        river = (rgb[..., 2] > rgb[..., 1] + 8) & (rgb[..., 2] > rgb[..., 0]) & (lum < 120)
+        obj &= ~river
+    elif mode == "mountain":
+        lum = rgb.mean(axis=2)
+        plate = (lum > 118) & (rgb[..., 0] > 140) & (rgb[..., 0] > rgb[..., 2] + 28)
+        obj = ~plate & (lum < 145)
+        dark = lum < 100
+        near = ndimage.binary_dilation(dark, iterations=4)
+        obj &= near | (lum < 110)
     elif mode == "tree":
         # Round town canopies are darker green than the olive ground.
         lum = rgb.mean(axis=2)
@@ -317,15 +333,17 @@ def main() -> None:
     }
     for key, src in stamps.items():
         art = cutout(src)
+        if key == "stamp-pine-forest":
+            art = clean_pine(art)
         manifest["assets"][key] = {**save_webp(fit(art, 512), f"{key}.webp", 84), "kind": "stamp"}
 
     world = Image.open(MOCK_WORLD).convert("RGB")
     extracted = {
         "ornament-compass": ((1048, 588, 1218, 748), "sea"),
         "ornament-corner": ((22, 22, 158, 158), "sea"),
-        "stamp-mountain": ((455, 105, 640, 205), "parchment"),
-        "stamp-mountain-range": ((700, 85, 900, 225), "parchment"),
-        "stamp-forest": ((470, 230, 700, 400), "parchment"),
+        "stamp-mountain": ((455, 105, 640, 205), "mountain"),
+        "stamp-mountain-range": ((700, 85, 900, 225), "mountain"),
+        "stamp-forest": ((470, 230, 700, 400), "forest"),
         "stamp-town": ((328, 528, 418, 588), "parchment"),
         "stamp-castle": ((705, 318, 825, 400), "parchment"),
         "stamp-tower": ((278, 276, 334, 334), "parchment"),

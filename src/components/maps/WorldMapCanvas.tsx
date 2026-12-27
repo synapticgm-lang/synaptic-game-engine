@@ -1,6 +1,17 @@
 import React from 'react';
 import type { WorldMapLayout } from '@/game/worldMapLayout';
 import { MAP_SKIN_PALETTE, type MapSkinId } from '@/game/mapSkin';
+import {
+  catmullPath,
+  hash01,
+  hashId,
+  islandPath,
+  organicCoastPoints,
+  pickClearLabel,
+  pointInRing,
+  smoothCoastPath,
+  type LabelBox,
+} from '@/game/fantasyCartography';
 import { FantasyMapDefs, FantasyStamp, useFantasyMapArt } from './fantasyMapArt';
 
 interface Props {
@@ -14,12 +25,6 @@ interface Props {
 function hash(n: number): number {
   const x = Math.sin(n * 127.1) * 43758.5453;
   return x - Math.floor(x);
-}
-
-function hashId(id: string): number {
-  let n = 0;
-  for (let i = 0; i < id.length; i++) n = (n * 33 + id.charCodeAt(i)) % 10000;
-  return n;
 }
 
 function coastPath(layout: WorldMapLayout): string {
@@ -85,14 +90,142 @@ function settlementStamp(kind: string): 'stamp-castle' | 'stamp-tower' | 'stamp-
   return 'stamp-town';
 }
 
+function regionBiome(name: string, seed: number): 'mountain' | 'forest' | 'hills' | 'wetland' {
+  const text = name.toLowerCase();
+  if (/ash|caldera|cliff|peak|mountain|ridge|crag/.test(text)) return 'mountain';
+  if (/wood|forest|mist|grove/.test(text)) return 'forest';
+  if (/reed|flat|marsh|wet|fen/.test(text)) return 'wetland';
+  return seed % 3 === 0 ? 'mountain' : seed % 3 === 1 ? 'forest' : 'hills';
+}
+
+function nearAny(x: number, y: number, nodes: Array<{ x: number; y: number }>, r: number): boolean {
+  return nodes.some((n) => Math.hypot(n.x - x, n.y - y) < r);
+}
+
 /** Genre-skinned world cartography. Geometry comes from WorldMapLayout only. */
 export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, onPick }) => {
   const p = MAP_SKIN_PALETTE[skin];
   const fantasy = skin === 'fantasy';
   useFantasyMapArt(fantasy);
   const regionName = (id: string) => layout.regions.find((r) => r.id === id);
-  const coast = coastPath(layout);
+  const coastNodes = [...layout.regions, ...layout.settlements];
+  const coast = fantasy ? smoothCoastPath(coastNodes, layout.width, layout.height) : coastPath(layout);
+  const coastRing = fantasy ? organicCoastPoints(coastNodes, layout.width, layout.height) : [];
   const painted = skin === 'fantasy' || skin === 'gothic';
+  const riverPts = fantasy
+    ? (() => {
+        const ordered = [...layout.regions].sort((a, b) => a.y - b.y || a.x - b.x);
+        if (ordered.length < 2) return ordered;
+        const spine = [ordered[0]!];
+        for (const region of ordered.slice(1)) {
+          const prev = spine[spine.length - 1]!;
+          if (region.y < prev.y + 36) continue;
+          if (Math.abs(region.x - prev.x) > layout.width * 0.28) continue;
+          spine.push(region);
+        }
+        if (spine.length < 3) {
+          return ordered.filter((_, i) => i % 2 === 0).slice(0, 4);
+        }
+        return spine;
+      })()
+    : [];
+  const terrainStamps: Array<{
+    key: string;
+    id: 'stamp-mountain-range' | 'stamp-mountain' | 'stamp-forest' | 'stamp-pine-forest' | 'stamp-hills';
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    opacity: number;
+  }> = [];
+  if (fantasy && coastRing.length) {
+    const pushCluster = (
+      cx: number,
+      cy: number,
+      id: 'stamp-mountain-range' | 'stamp-mountain' | 'stamp-forest' | 'stamp-pine-forest' | 'stamp-hills',
+      count: number,
+      spread: number,
+      w: number,
+      h: number,
+      opacity: number,
+      key: string
+    ) => {
+      for (let i = 0; i < count; i++) {
+        const ang = hash01(cx * 0.13 + cy * 0.07 + i * 2.7) * Math.PI * 2;
+        const dist = i === 0 ? 0 : 18 + hash01(cx + i * 5) * spread;
+        const x = cx + Math.cos(ang) * dist;
+        const y = cy + Math.sin(ang) * dist * 0.72;
+        if (!pointInRing(x, y, coastRing)) continue;
+        if (nearAny(x, y, layout.settlements, 52)) continue;
+        terrainStamps.push({
+          key: `${key}-${i}`,
+          id,
+          x: x - w / 2,
+          y: y - h / 2,
+          w,
+          h,
+          opacity,
+        });
+      }
+    };
+    layout.regions.forEach((region, ri) => {
+      const biome = region.y < layout.height * 0.28 ? 'mountain' : regionBiome(region.name, hashId(region.id));
+      const opacity = region.revealed ? 0.96 : 0.7;
+      if (biome === 'mountain') {
+        pushCluster(region.x, region.y - 18, 'stamp-mountain-range', 3, 54, 210, 148, opacity, `mtn-${ri}`);
+        pushCluster(region.x + 36, region.y + 10, 'stamp-mountain', 2, 40, 168, 92, opacity, `peak-${ri}`);
+      } else if (biome === 'forest') {
+        pushCluster(region.x + 28, region.y + 22, 'stamp-forest', 5, 62, 188, 138, opacity, `wood-${ri}`);
+        pushCluster(region.x - 20, region.y + 48, 'stamp-pine-forest', 2, 36, 92, 118, opacity * 0.92, `pine-${ri}`);
+      } else if (biome === 'wetland') {
+        pushCluster(region.x + 20, region.y + 16, 'stamp-hills', 2, 40, 168, 86, opacity * 0.88, `wet-${ri}`);
+      } else {
+        pushCluster(region.x + 24, region.y + 20, 'stamp-hills', 2, 48, 176, 90, opacity * 0.9, `hil-${ri}`);
+        pushCluster(region.x - 30, region.y + 36, 'stamp-forest', 2, 34, 150, 110, opacity * 0.86, `copse-${ri}`);
+      }
+    });
+    const northY = layout.height * 0.27;
+    for (let i = 0; i < 6; i++) {
+      const x = layout.width * (0.3 + i * 0.08);
+      const y = northY + (hash01(i + 21) - 0.5) * 36;
+      if (!pointInRing(x, y, coastRing) || nearAny(x, y, layout.settlements, 64)) continue;
+      terrainStamps.push({
+        key: `north-${i}`,
+        id: i % 2 === 0 ? 'stamp-mountain-range' : 'stamp-mountain',
+        x: x - 110,
+        y: y - 70,
+        w: i % 2 === 0 ? 230 : 180,
+        h: i % 2 === 0 ? 156 : 100,
+        opacity: 0.94,
+      });
+    }
+    let fill = 0;
+    for (let gy = 150; gy < layout.height - 150; gy += 96) {
+      for (let gx = 150; gx < layout.width - 150; gx += 96) {
+        const x = gx + (hash01(fill + 3) - 0.5) * 36;
+        const y = gy + (hash01(fill + 8) - 0.5) * 36;
+        fill += 1;
+        if (!pointInRing(x, y, coastRing) || nearAny(x, y, layout.settlements, 70)) continue;
+        if (terrainStamps.some((s) => Math.hypot(s.x + s.w / 2 - x, s.y + s.h / 2 - y) < 88)) continue;
+        const forest = hash01(fill) > 0.42;
+        terrainStamps.push({
+          key: `fill-${fill}`,
+          id: forest ? 'stamp-forest' : 'stamp-hills',
+          x: x - (forest ? 86 : 90),
+          y: y - (forest ? 62 : 46),
+          w: forest ? 172 : 180,
+          h: forest ? 126 : 92,
+          opacity: 0.9,
+        });
+      }
+    }
+  }
+  const occupied: LabelBox[] = [
+    ...layout.settlements.map((s) => ({ x: s.x - 58, y: s.y - 52, w: 116, h: 88 })),
+    ...layout.regions.map((r) => ({ x: r.x - 18, y: r.y - 18, w: 36, h: 36 })),
+    ...terrainStamps.map((s) => ({ x: s.x + s.w * 0.18, y: s.y + s.h * 0.18, w: s.w * 0.64, h: s.h * 0.64 })),
+  ];
+  const placedLabels: LabelBox[] = [];
   return (
     <svg
       className="h-full w-full touch-none select-none"
@@ -105,7 +238,7 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
       style={{ background: p.background, fontFamily: p.font }}
     >
       <defs>
-        {fantasy && <FantasyMapDefs prefix="world-fantasy" parchment={280} />}
+        {fantasy && <FantasyMapDefs prefix="world-fantasy" parchment={220} />}
         <pattern id={`parchment-${skin}`} width="22" height="22" patternUnits="userSpaceOnUse">
           <rect width="22" height="22" fill={p.background} />
           <circle cx="4" cy="6" r="0.7" fill={p.muted} opacity="0.28" />
@@ -124,6 +257,31 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
           <stop offset="0%" stopColor={p.fog} stopOpacity="0.05" />
           <stop offset="100%" stopColor={p.fog} stopOpacity="0.55" />
         </radialGradient>
+        {fantasy && (
+          <>
+            <filter id="world-fantasy-coast-soft" x="-8%" y="-8%" width="116%" height="116%">
+              <feGaussianBlur stdDeviation="9" />
+            </filter>
+            <filter id="world-fantasy-fog" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="46" />
+            </filter>
+            <filter id="world-fantasy-wash" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="28" />
+            </filter>
+            <radialGradient id="world-fantasy-vignette" cx="50%" cy="48%" r="68%">
+              <stop offset="55%" stopColor="#3b2a18" stopOpacity="0" />
+              <stop offset="100%" stopColor="#3b2a18" stopOpacity="0.32" />
+            </radialGradient>
+            <radialGradient id="world-fantasy-depth" cx="50%" cy="50%" r="62%">
+              <stop offset="42%" stopColor="#6d8c8e" stopOpacity="0" />
+              <stop offset="100%" stopColor="#3d5c60" stopOpacity="0.38" />
+            </radialGradient>
+            <linearGradient id="world-fantasy-wash-forest" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#6d7a3c" stopOpacity="0.34" />
+              <stop offset="100%" stopColor="#8a7a42" stopOpacity="0.08" />
+            </linearGradient>
+          </>
+        )}
         {coast && <clipPath id={`land-${skin}`}><path d={coast} /></clipPath>}
       </defs>
       <rect
@@ -153,44 +311,91 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
         </g>
       )}
       <g transform={`translate(${layout.width / 2} ${layout.height / 2}) scale(${view.k}) translate(${-layout.width / 2 + view.x} ${-layout.height / 2 + view.y})`}>
-        <rect width={layout.width} height={layout.height} fill={fantasy ? '#7e9a9c' : p.water} opacity={skin === 'scifi' ? 0.45 : fantasy ? 0.9 : 0.72} />
-        {fantasy && (
-          <g opacity={0.38} stroke="#5d7a7c" strokeWidth={1.15} fill="none" pointerEvents="none">
-            {Array.from({ length: 16 }, (_, i) => (
-              <path key={`wave-${i}`} d={`M 30 ${70 + i * 56} Q 180 ${58 + i * 56} 340 ${74 + i * 56} T 970 ${66 + i * 56}`} />
+        {fantasy ? (
+          <>
+            <rect width={layout.width} height={layout.height} fill="url(#world-fantasy-sea)" />
+            <rect width={layout.width} height={layout.height} fill="url(#world-fantasy-depth)" />
+            {Array.from({ length: 14 }, (_, i) => (
+              <path
+                key={`wave-${i}`}
+                d={`M 20 ${70 + i * 64} Q ${layout.width * 0.25} ${58 + i * 64} ${layout.width * 0.5} ${74 + i * 64} T ${layout.width - 20} ${66 + i * 64}`}
+                fill="none"
+                stroke="#3d5c60"
+                strokeWidth={1.1}
+                opacity={0.18}
+              />
             ))}
-          </g>
+          </>
+        ) : (
+          <rect width={layout.width} height={layout.height} fill={p.water} opacity={skin === 'scifi' ? 0.45 : 0.72} />
         )}
         {painted && !fantasy && <rect width={layout.width} height={layout.height} fill={`url(#hatch-${skin})`} opacity={0.55} />}
+        {fantasy && coast && (
+          <>
+            <path d={coast} fill="#9bb6b4" opacity={0.55} filter="url(#world-fantasy-coast-soft)" />
+            <path d={coast} fill="none" stroke="#d7c79a" strokeWidth={10} opacity={0.28} />
+            <path d={islandPath(layout.width * 0.16, layout.height * 0.78, 54, 36, 4)} fill="url(#world-fantasy-parchment)" stroke="#3b2a18" strokeWidth={1.6} />
+          </>
+        )}
         {coast && (
           <>
-            <path d={coast} fill={fantasy ? 'url(#world-fantasy-parchment)' : p.land} stroke={p.ink} strokeWidth={painted ? 3.2 : 1.6} />
-            {painted && <path d={coast} fill="none" stroke={p.ink} strokeWidth={8} opacity="0.12" />}
+            <path d={coast} fill={fantasy ? 'url(#world-fantasy-parchment)' : p.land} stroke={fantasy ? '#3b2a18' : p.ink} strokeWidth={painted ? (fantasy ? 2.2 : 3.2) : 1.6} />
+            {painted && <path d={coast} fill="none" stroke={p.ink} strokeWidth={fantasy ? 8 : 8} opacity={fantasy ? 0.1 : 0.12} />}
           </>
         )}
         {fantasy && coast && (
           <g clipPath={`url(#land-${skin})`}>
+            <rect width={layout.width} height={layout.height} fill="url(#world-fantasy-parchment)" />
+            <ellipse cx={layout.width * 0.5} cy={layout.height * 0.52} rx={layout.width * 0.34} ry={layout.height * 0.3} fill="#c4a066" opacity={0.16} filter="url(#world-fantasy-wash)" />
             {layout.regions.map((r) => {
               const seed = hashId(r.id);
-              const shade = r.revealed ? 1 : 0.5;
-              const kind = seed % 3;
+              const biome = regionBiome(r.name, seed);
+              const wash =
+                biome === 'forest' ? '#5f7034' : biome === 'mountain' ? '#8a6844' : biome === 'wetland' ? '#5d7a66' : '#b89258';
               return (
-                <g key={`terrain-${r.id}`} opacity={shade} pointerEvents="none">
-                  {kind === 0 && <FantasyStamp id="stamp-mountain-range" x={r.x - 92} y={r.y - 70} w={128} h={86} />}
-                  {kind === 1 && <FantasyStamp id="stamp-forest" x={r.x - 20} y={r.y - 18} w={118} h={86} />}
-                  {kind === 2 && <FantasyStamp id="stamp-hills" x={r.x - 70} y={r.y + 8} w={110} h={52} />}
-                  {kind !== 1 && seed % 2 === 0 && <FantasyStamp id="stamp-forest" x={r.x + 18} y={r.y + 6} w={96} h={70} />}
-                </g>
+                <ellipse
+                  key={`wash-${r.id}`}
+                  cx={r.x}
+                  cy={r.y}
+                  rx={280}
+                  ry={220}
+                  fill={wash}
+                  opacity={r.revealed ? 0.34 : 0.16}
+                  filter="url(#world-fantasy-wash)"
+                />
               );
             })}
-            {layout.regions.filter((r) => !r.revealed).map((r) => (
-              <circle key={`fog-land-${r.id}`} cx={r.x} cy={r.y} r={118} fill="#c4a574" opacity={0.38} />
+            {terrainStamps.map((stamp) => (
+              <FantasyStamp key={stamp.key} id={stamp.id} x={stamp.x} y={stamp.y} w={stamp.w} h={stamp.h} blend="multiply" opacity={stamp.opacity} />
             ))}
+            {riverPts.length >= 2 && (
+              <>
+                <path
+                  d={catmullPath(riverPts.map((r, i) => ({ x: r.x + 36 + Math.sin(i * 1.15) * 18, y: r.y + 8 })))}
+                  fill="none"
+                  stroke="#c4b48a"
+                  strokeWidth={14}
+                  strokeLinecap="round"
+                  opacity={0.55}
+                />
+                <path
+                  d={catmullPath(riverPts.map((r, i) => ({ x: r.x + 36 + Math.sin(i * 1.15) * 18, y: r.y + 8 })))}
+                  fill="none"
+                  stroke="#2f5558"
+                  strokeWidth={6.8}
+                  strokeLinecap="round"
+                  opacity={0.92}
+                />
+              </>
+            )}
           </g>
         )}
         {fantasy && (
-          <g pointerEvents="none" opacity={0.9}>
-            <FantasyStamp id="stamp-sea-monster" x={42} y={layout.height - 176} w={132} h={88} />
+          <FantasyStamp id="stamp-forest" x={layout.width * 0.16 - 28} y={layout.height * 0.78 - 22} w={56} h={42} blend="multiply" />
+        )}
+        {fantasy && (
+          <g pointerEvents="none" opacity={0.92}>
+            <FantasyStamp id="stamp-sea-monster" x={48} y={layout.height - 168} w={148} h={98} blend="multiply" />
           </g>
         )}
         {layout.roads.map((r) => {
@@ -204,87 +409,173 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
               key={`${r.from}-${r.to}`}
               d={`M ${a.x} ${a.y} Q ${mx} ${my} ${b.x} ${b.y}`}
               fill="none"
-              stroke={fantasy ? '#5c3a1c' : p.road}
-              strokeWidth={skin === 'scifi' ? 2 : 3.2}
-              strokeDasharray={r.known ? (fantasy ? '9 7' : undefined) : '10 8'}
-              opacity={r.known ? 0.95 : 0.4}
+              stroke={fantasy ? '#6a4220' : p.road}
+              strokeWidth={skin === 'scifi' ? 2 : fantasy ? 2.3 : 3.2}
+              strokeDasharray={r.known ? (fantasy ? '8 7' : undefined) : '10 8'}
+              opacity={r.known ? 0.92 : 0.4}
             />
           );
         })}
-        {layout.regions.map((r, i) => (
-          <g key={r.id} onClick={() => onPick(r.id)} opacity={r.revealed ? 1 : 0.72}>
-            {r.revealed && skin === 'gothic' && mountains(r.x - 46, r.y + 8, p.ink, i + 1)}
-            {r.revealed && skin === 'gothic' && forest(r.x + 42, r.y + 16, p.ink, i + 4)}
-            {r.revealed && skin === 'scifi' && (
-              <circle cx={r.x} cy={r.y} r={54} fill="none" stroke={p.accent} strokeWidth={1} opacity={0.45} />
-            )}
-            {!fantasy && (
-              <circle
-                cx={r.x}
-                cy={r.y}
-                r={r.revealed ? 18 : 14}
-                fill={r.current ? p.accent : p.land}
-                stroke={r.current ? p.accent : p.ink}
-                strokeWidth={r.current ? 3 : 1.4}
-              />
-            )}
-            {fantasy && <circle cx={r.x} cy={r.y} r={22} fill="transparent" />}
-            <text
-              x={r.x}
-              y={r.y - 28}
-              textAnchor="middle"
-              fill={r.revealed ? p.label : p.muted}
-              fontSize={20}
-              fontWeight={600}
-              stroke={fantasy ? '#e7d3a4' : undefined}
-              strokeWidth={fantasy ? 3.2 : 0}
-              paintOrder="stroke"
-            >
-              {r.revealed ? r.name : 'Unknown'}
-            </text>
-            {!r.revealed && !fantasy && <circle cx={r.x} cy={r.y} r={92} fill={`url(#fog-${skin})`} opacity={1} />}
+        {layout.regions.map((r, i) => {
+          const label = r.revealed ? r.name : 'Unknown';
+          const size = { w: Math.max(70, label.length * 11), h: 24 };
+          const at = fantasy
+            ? pickClearLabel(
+                [
+                  { x: r.x, y: r.y - 86 },
+                  { x: r.x, y: r.y + 78 },
+                  { x: r.x - 70, y: r.y - 40 },
+                  { x: r.x + 70, y: r.y - 40 },
+                  { x: r.x, y: r.y + 36 },
+                ].filter((c) => pointInRing(c.x, c.y, coastRing)),
+                size,
+                [...occupied, ...placedLabels]
+              )
+            : { x: r.x, y: r.y - 28 };
+          if (fantasy) placedLabels.push({ x: at.x - size.w / 2, y: at.y - size.h / 2, w: size.w, h: size.h });
+          return (
+            <g key={r.id} onClick={() => onPick(r.id)} opacity={r.revealed ? 1 : 0.82}>
+              {r.revealed && skin === 'gothic' && mountains(r.x - 46, r.y + 8, p.ink, i + 1)}
+              {r.revealed && skin === 'gothic' && forest(r.x + 42, r.y + 16, p.ink, i + 4)}
+              {r.revealed && skin === 'scifi' && (
+                <circle cx={r.x} cy={r.y} r={54} fill="none" stroke={p.accent} strokeWidth={1} opacity={0.45} />
+              )}
+              {!fantasy && (
+                <circle
+                  cx={r.x}
+                  cy={r.y}
+                  r={r.revealed ? 18 : 14}
+                  fill={r.current ? p.accent : p.land}
+                  stroke={r.current ? p.accent : p.ink}
+                  strokeWidth={r.current ? 3 : 1.4}
+                />
+              )}
+              {fantasy && <circle cx={r.x} cy={r.y} r={22} fill="transparent" />}
+              {fantasy && (
+                <rect
+                  x={at.x - size.w / 2}
+                  y={at.y - 18}
+                  width={size.w}
+                  height={24}
+                  rx={5}
+                  fill="#ead7ad"
+                  fillOpacity={0.78}
+                />
+              )}
+              <text
+                x={at.x}
+                y={at.y}
+                textAnchor="middle"
+                fill={r.revealed ? (fantasy ? '#3a2412' : p.label) : p.muted}
+                fontSize={fantasy ? 22 : 20}
+                fontWeight={600}
+                stroke={fantasy ? '#ead7ad' : undefined}
+                strokeWidth={fantasy ? 5 : 0}
+                paintOrder="stroke"
+              >
+                {label}
+              </text>
+              {!r.revealed && !fantasy && <circle cx={r.x} cy={r.y} r={92} fill={`url(#fog-${skin})`} opacity={1} />}
+            </g>
+          );
+        })}
+        {layout.settlements.map((s) => {
+          const size = { w: Math.max(64, s.name.length * 8.4), h: 20 };
+          const at = fantasy
+            ? pickClearLabel(
+                [
+                  { x: s.x, y: s.y + 58 },
+                  { x: s.x, y: s.y - 62 },
+                  { x: s.x + 70, y: s.y + 18 },
+                  { x: s.x - 70, y: s.y + 18 },
+                ].filter((c) => pointInRing(c.x, c.y, coastRing)),
+                size,
+                [...occupied, ...placedLabels]
+              )
+            : { x: s.x, y: s.y + 52 };
+          if (fantasy) placedLabels.push({ x: at.x - size.w / 2, y: at.y - size.h / 2, w: size.w, h: size.h });
+          return (
+            <g key={s.id} onClick={() => onPick(s.id)} data-fog={s.fog} opacity={s.fog === 'visited' ? 1 : 0.78}>
+              <circle cx={s.x} cy={s.y} r={28} fill="transparent" />
+              {fantasy ? (
+                <FantasyStamp id={settlementStamp(s.kind)} x={s.x - 58} y={s.y - 50} w={116} h={84} blend="multiply" />
+              ) : s.kind === 'city' || s.kind === 'fort' ? (
+                <g>
+                  <rect x={s.x - 10} y={s.y - 8} width={20} height={14} fill={s.fog === 'visited' ? p.visited : p.muted} stroke={p.ink} strokeWidth={1.4} />
+                  <polygon points={`${s.x - 12},${s.y - 8} ${s.x},${s.y - 18} ${s.x + 12},${s.y - 8}`} fill={p.road} stroke={p.ink} strokeWidth={1} />
+                </g>
+              ) : (
+                <g>
+                  <rect x={s.x - 7} y={s.y - 5} width={14} height={10} fill={s.fog === 'visited' ? p.visited : p.muted} stroke={p.ink} strokeWidth={1.2} />
+                  <polygon points={`${s.x - 8},${s.y - 5} ${s.x},${s.y - 12} ${s.x + 8},${s.y - 5}`} fill={p.road} opacity={0.85} />
+                </g>
+              )}
+              {fantasy && (
+                <rect
+                  x={at.x - size.w / 2}
+                  y={at.y - 15}
+                  width={size.w}
+                  height={20}
+                  rx={4}
+                  fill="#ead7ad"
+                  fillOpacity={0.82}
+                />
+              )}
+              <text
+                x={at.x}
+                y={at.y}
+                textAnchor="middle"
+                fill={s.fog === 'visited' ? (fantasy ? '#3a2412' : p.label) : p.muted}
+                fontSize={fantasy ? 16 : 15}
+                stroke={fantasy ? '#ead7ad' : undefined}
+                strokeWidth={fantasy ? 4.2 : 0}
+                paintOrder="stroke"
+              >
+                {s.name}
+              </text>
+            </g>
+          );
+        })}
+        {fantasy && layout.regions.some((r) => !r.revealed) && (
+          <g clipPath={`url(#land-${skin})`} pointerEvents="none">
+            {(() => {
+              const hidden = layout.regions.filter((r) => !r.revealed);
+              if (!hidden.length) return null;
+              const cx = hidden.reduce((s, r) => s + r.x, 0) / hidden.length;
+              const cy = hidden.reduce((s, r) => s + r.y, 0) / hidden.length;
+              return (
+                <>
+                  <ellipse cx={cx + 20} cy={cy - 8} rx={250} ry={190} fill="#d8c8a6" opacity={0.42} filter="url(#world-fantasy-fog)" />
+                  {hidden.map((r) => (
+                    <ellipse
+                      key={`fog-mist-${r.id}`}
+                      cx={r.x + 10}
+                      cy={r.y - 6}
+                      rx={168}
+                      ry={132}
+                      fill="#d2c09a"
+                      opacity={0.5}
+                      filter="url(#world-fantasy-fog)"
+                    />
+                  ))}
+                </>
+              );
+            })()}
           </g>
-        ))}
-        {layout.settlements.map((s) => (
-          <g key={s.id} onClick={() => onPick(s.id)} data-fog={s.fog} opacity={s.fog === 'visited' ? 1 : 0.72}>
-            <circle cx={s.x} cy={s.y} r={28} fill="transparent" />
-            {fantasy ? (
-              <FantasyStamp
-                id={settlementStamp(s.kind)}
-                x={s.x - 40}
-                y={s.y - 36}
-                w={80}
-                h={58}
-              />
-            ) : s.kind === 'city' || s.kind === 'fort' ? (
-              <g>
-                <rect x={s.x - 10} y={s.y - 8} width={20} height={14} fill={s.fog === 'visited' ? p.visited : p.muted} stroke={p.ink} strokeWidth={1.4} />
-                <polygon points={`${s.x - 12},${s.y - 8} ${s.x},${s.y - 18} ${s.x + 12},${s.y - 8}`} fill={p.road} stroke={p.ink} strokeWidth={1} />
-              </g>
-            ) : (
-              <g>
-                <rect x={s.x - 7} y={s.y - 5} width={14} height={10} fill={s.fog === 'visited' ? p.visited : p.muted} stroke={p.ink} strokeWidth={1.2} />
-                <polygon points={`${s.x - 8},${s.y - 5} ${s.x},${s.y - 12} ${s.x + 8},${s.y - 5}`} fill={p.road} opacity={0.85} />
-              </g>
-            )}
-            <text
-              x={s.x}
-              y={s.y + 28}
-              textAnchor="middle"
-              fill={s.fog === 'visited' ? p.label : p.muted}
-              fontSize={15}
-              stroke={fantasy ? '#e7d3a4' : undefined}
-              strokeWidth={fantasy ? 3 : 0}
-              paintOrder="stroke"
-            >
-              {s.name}
-            </text>
-          </g>
-        ))}
+        )}
         {layout.marker && (
           <g data-testid="world-map-marker">
-            <circle cx={layout.marker.x} cy={layout.marker.y} r={13} fill="none" stroke={p.accent} strokeWidth={4} />
-            <circle cx={layout.marker.x} cy={layout.marker.y} r={5} fill={p.accent} />
+            {fantasy ? (
+              <>
+                <circle cx={layout.marker.x} cy={layout.marker.y} r={16} fill="#c43424" stroke="#461e10" strokeWidth={1.6} />
+                <circle cx={layout.marker.x} cy={layout.marker.y} r={5.5} fill="#ffe296" />
+              </>
+            ) : (
+              <>
+                <circle cx={layout.marker.x} cy={layout.marker.y} r={13} fill="none" stroke={p.accent} strokeWidth={4} />
+                <circle cx={layout.marker.x} cy={layout.marker.y} r={5} fill={p.accent} />
+              </>
+            )}
           </g>
         )}
         {picked && (() => {
@@ -292,9 +583,32 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
           if (!node) return null;
           return <circle cx={node.x} cy={node.y} r={26} fill="none" stroke={p.accent} strokeWidth={2.4} />;
         })()}
+        {fantasy && coastRing.length > 0 && (
+          <g pointerEvents="none">
+            {coastRing.filter((_, i) => i % 7 === 0).map((p, i) => {
+              const dx = p.x - layout.width / 2;
+              const dy = p.y - layout.height / 2;
+              const len = Math.hypot(dx, dy) || 1;
+              return (
+                <line
+                  key={`hatch-${i}`}
+                  x1={p.x + (dx / len) * 3}
+                  y1={p.y + (dy / len) * 3}
+                  x2={p.x + (dx / len) * (8 + (i % 3) * 2)}
+                  y2={p.y + (dy / len) * (8 + (i % 3) * 2)}
+                  stroke="#2c3c3e"
+                  strokeWidth={0.8}
+                  opacity={0.28}
+                />
+              );
+            })}
+            <path d={coast} fill="none" stroke="#2c1c10" strokeWidth={1.7} opacity={0.9} />
+          </g>
+        )}
       </g>
       {fantasy && (
         <g pointerEvents="none">
+          <rect width={layout.width} height={layout.height} fill="url(#world-fantasy-vignette)" />
           <FantasyStamp id="ornament-corner" x={18} y={18} w={92} h={92} />
           <g transform={`translate(${layout.width} 0) scale(-1 1)`}>
             <FantasyStamp id="ornament-corner" x={18} y={18} w={92} h={92} />
