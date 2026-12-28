@@ -46,6 +46,50 @@ describe('four map builders and saved-state edits', () => {
     const layout = worldMapLayout(again)!;
     expect(layout.coasts?.[0]?.length).toBeGreaterThan(12);
     expect(layout.regions.every((r) => geography.regionAnchors[r.id])).toBe(true);
+    const rings = geography.coasts;
+    const onLand = (x: number, y: number) =>
+      rings.some((ring) => {
+        let inside = false;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+          const a = ring[i]!;
+          const b = ring[j]!;
+          const hit = a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y + 0.00001) + a.x;
+          if (hit) inside = !inside;
+        }
+        return inside;
+      });
+    for (const region of layout.regions) expect(onLand(region.x, region.y)).toBe(true);
+    for (const settlement of layout.settlements) {
+      expect(onLand(settlement.x, settlement.y)).toBe(true);
+      const stampRing = (x: number, y: number) =>
+        rings.findIndex((ring) => {
+          let inside = false;
+          for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+            const a = ring[i]!;
+            const b = ring[j]!;
+            const hit = a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y + 0.00001) + a.x;
+            if (hit) inside = !inside;
+          }
+          return inside;
+        });
+      let shared = -1;
+      for (let gy = 0; gy <= 6; gy++) {
+        for (let gx = 0; gx <= 6; gx++) {
+          const px = settlement.x - 56 + (112 * gx) / 6;
+          const py = settlement.y - 48 + (80 * gy) / 6;
+          const at = stampRing(px, py);
+          expect(at).toBeGreaterThanOrEqual(0);
+          if (shared < 0) shared = at;
+          expect(at).toBe(shared);
+        }
+      }
+    }
+    for (const river of geography.rivers) {
+      const end = river.points[river.points.length - 1]!;
+      const nearShore = rings.some((ring) => ring.some((p) => Math.hypot(p.x - end.x, p.y - end.y) < 30));
+      const nearLake = geography.lakes.some((lake) => lake.some((p) => Math.hypot(p.x - end.x, p.y - end.y) < 30));
+      expect(nearShore || nearLake).toBe(true);
+    }
   }, 30000);
 
   it('does not regenerate saved geography after a pin or road edit', async () => {
@@ -80,6 +124,18 @@ describe('four map builders and saved-state edits', () => {
       expect(Math.max(...streetXs) - Math.min(...streetXs)).toBeGreaterThan(town.width * 0.45);
       expect(Math.max(...streetYs) - Math.min(...streetYs)).toBeGreaterThan(town.height * 0.35);
       expect(town.buildings.length).toBeGreaterThan(3);
+      expect(town.streets.length).toBeGreaterThan(3);
+      const headings = town.streets.flatMap((street) =>
+        street.points.slice(1).map((pt, i) => {
+          const prev = street.points[i]!;
+          return Math.abs(Math.atan2(pt[1] - prev[1], pt[0] - prev[0]));
+        })
+      );
+      const axisAligned = headings.filter((a) => {
+        const deg = ((a * 180) / Math.PI) % 90;
+        return deg < 8 || deg > 82;
+      }).length;
+      expect(axisAligned / Math.max(1, headings.length)).toBeLessThan(0.92);
       for (const building of town.buildings) {
         expect(exteriorMatchesBlueprint(building)).toBe(true);
         const samples = town.streets.flatMap((s) => s.points);

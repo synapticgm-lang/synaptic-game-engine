@@ -141,8 +141,8 @@ export function townSeedKey(seed: TownSeed): string {
 export function generateTownLayout(seed: TownSeed): TownLayout {
   const rng = createHashRng(townSeedKey(seed), 'layout');
   const archetype = archetypeOf(seed.kind, seed.biome);
-  const width = archetype === 'city' ? 260 : archetype === 'hamlet' ? 150 : 210;
-  const height = archetype === 'city' ? 210 : archetype === 'hamlet' ? 120 : 176;
+  const width = archetype === 'city' ? 280 : archetype === 'hamlet' ? 160 : 236;
+  const height = archetype === 'city' ? 224 : archetype === 'hamlet' ? 128 : 196;
   const count = buildingCount(archetype);
   const roles = rolesFor(archetype);
   const buildings: TownBuilding[] = [];
@@ -198,14 +198,19 @@ export function generateTownLayout(seed: TownSeed): TownLayout {
       curveSamples(street.points).some(([sx, sy]) => riverPts.some(([rx, ry]) => Math.hypot(sx - rx, sy - ry) < 8))
     );
     if (!crosses) {
+      const host = streets[0]?.points[Math.floor((streets[0]?.points.length ?? 1) / 2)] ?? [width * 0.5, height * 0.5];
       streets.push({
         id: 'cross',
-        points: [
-          [width * 0.5, 10],
-          [width * 0.5, height * 0.12],
-          [width * 0.5, height * 0.55],
-        ],
-        kind: 'main',
+        points: bowed(
+          [
+            [host[0], host[1]],
+            [width * 0.47, height * 0.3],
+            [width * 0.53, height * 0.12],
+          ],
+          rng,
+          7
+        ),
+        kind: 'lane',
       });
     } else if (!streets.some((s) => s.id === 'cross')) {
       const hit = streets.find((street) =>
@@ -224,8 +229,8 @@ export function generateTownLayout(seed: TownSeed): TownLayout {
     const rooms = instantiateBlueprint(blueprint);
     const footprint = footprintFromBlueprint(rooms);
     const scale = 4.05;
-    const fw = Math.max(8, footprint.width * scale);
-    const fh = Math.max(8, footprint.height * scale);
+    const fw = Math.max(16, footprint.width * scale);
+    const fh = Math.max(14, footprint.height * scale);
     const cityLot = city.lots.find((lot) => {
       if (usedLots.has(lot.id)) return false;
       const x = lot.x + Math.max(0, (lot.w - fw) / 2);
@@ -239,9 +244,9 @@ export function generateTownLayout(seed: TownSeed): TownLayout {
       : placeFrontingLot(fw, fh, width, height, streets, keepout, buildings, rng);
     if (cityLot) usedLots.add(cityLot.id);
     if (!lot && scale > 3.4) {
-      const shrink = 3.6;
-      const sw = Math.max(8, footprint.width * shrink);
-      const sh = Math.max(8, footprint.height * shrink);
+      const shrink = 3.7;
+      const sw = Math.max(14, footprint.width * shrink);
+      const sh = Math.max(12, footprint.height * shrink);
       lot = placeFrontingLot(sw, sh, width, height, streets, keepout, buildings, rng);
       if (lot) {
         buildings.push({
@@ -259,7 +264,25 @@ export function generateTownLayout(seed: TownSeed): TownLayout {
         continue;
       }
     }
-    if (!lot) continue;
+    if (!lot) {
+      const sw = Math.max(14, fw * 0.86);
+      const sh = Math.max(12, fh * 0.86);
+      lot = placeFrontingLot(sw, sh, width, height, streets, keepout, buildings, rng);
+      if (!lot) continue;
+      buildings.push({
+        id: `${seed.settlementId}-b${i}`,
+        name: `${role[0]!.toUpperCase()}${role.slice(1)} ${i + 1}`,
+        role,
+        blueprint,
+        rooms,
+        footprint: { ...footprint, width: sw, height: sh },
+        x: lot.x,
+        y: lot.y,
+        rotation: 0,
+        state: 'intact',
+      });
+      continue;
+    }
     buildings.push({
       id: `${seed.settlementId}-b${i}`,
       name: `${role[0]!.toUpperCase()}${role.slice(1)} ${i + 1}`,
@@ -267,6 +290,45 @@ export function generateTownLayout(seed: TownSeed): TownLayout {
       blueprint,
       rooms,
       footprint: { ...footprint, width: fw, height: fh },
+      x: lot.x,
+      y: lot.y,
+      rotation: 0,
+      state: 'intact',
+    });
+  }
+
+  for (let i = 0; i < count; i++) {
+    const id = `${seed.settlementId}-b${i}`;
+    if (buildings.some((b) => b.id === id)) continue;
+    const role = roles[i % roles.length]!;
+    const familyId = ROLE_FAMILY[role] ?? 'peasant-cottage';
+    const blueprint = pickBlueprint({ seed: townSeedKey(seed), key: `${role}-${i}`, familyId });
+    const rooms = instantiateBlueprint(blueprint);
+    const footprint = footprintFromBlueprint(rooms);
+    const sw = Math.max(14, footprint.width * 3.5);
+    const sh = Math.max(12, footprint.height * 3.5);
+    let lot = placeFrontingLot(sw, sh, width, height, streets, keepout, buildings, rng);
+    if (!lot) {
+      outer: for (let gy = 12; gy <= height - sh - 12; gy += 3) {
+        for (let gx = 12; gx <= width - sw - 12; gx += 3) {
+          if (gx < 10 || gy < 10 || gx + sw > width - 10 || gy + sh > height - 10) continue;
+          if (hitsSamples(keepout.streets, gx, gy, sw, sh, 8)) continue;
+          if (hitsSamples(keepout.river, gx, gy, sw, sh, 10)) continue;
+          if (gx + sw > width - 34 && gy + sh > height - 34) continue;
+          if (buildings.some((b) => overlaps(b, gx - 2, gy - 2, sw + 4, sh + 4))) continue;
+          lot = { x: gx, y: gy };
+          break outer;
+        }
+      }
+    }
+    if (!lot) continue;
+    buildings.push({
+      id,
+      name: `${role[0]!.toUpperCase()}${role.slice(1)} ${i + 1}`,
+      role,
+      blueprint,
+      rooms,
+      footprint: { ...footprint, width: sw, height: sh },
       x: lot.x,
       y: lot.y,
       rotation: 0,

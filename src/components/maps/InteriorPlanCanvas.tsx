@@ -159,7 +159,7 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
         const h = r.h * drawUnit;
         const seen = visited.has(r.id);
         const floorId = building ? fantasyFloorForRoom(r.label) : 'floor-flagstone';
-        const props = fantasy && seen ? layoutInteriorRoomProps(r, floorRooms, { x, y, w, h }) : [];
+        const props = fantasy && seen ? layoutInteriorRoomProps(r, floorRooms, { x, y, w, h }, building) : [];
         const fontSize = fantasy
           ? Math.max(building ? 11 : 8, Math.min(building ? 18 : 13, Math.min(w, h) / 8.4, (w - 16) / Math.max(4, r.label.length * 0.52)))
           : Math.max(6, Math.min(13, (w - 12) / Math.max(3, r.label.length * 0.58)));
@@ -167,7 +167,7 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
         const pillH = fontSize + 8;
         const taproom = /taproom|common room/i.test(r.label);
         const pillX = taproom ? x + w * 0.78 : x + w / 2;
-        const pillY = taproom ? y + 22 : y + 14;
+        const pillY = taproom ? y + 4 : y + 14;
         const hearth = props.find((prop) => prop.id === 'prop-hearth');
         const glow = hearth
           ? {

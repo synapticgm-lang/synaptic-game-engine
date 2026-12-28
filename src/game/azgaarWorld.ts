@@ -164,24 +164,111 @@ function landCells(pack: AzgaarPack, graphW: number, graphH: number): Array<Worl
   return out;
 }
 
+function onLand(coasts: WorldPoint[][], x: number, y: number): boolean {
+  return coasts.some((ring) => ring.length > 2 && pointInRing(ring, x, y));
+}
+
+function stampFitsLand(
+  coasts: WorldPoint[][],
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  inset = 4,
+  ox = -w / 2,
+  oy = -h / 2
+): boolean {
+  if (!coasts.length) return true;
+  if (!onLand(coasts, cx, cy)) return false;
+  const x = cx + ox;
+  const y = cy + oy;
+  let ring = -1;
+  for (let gy = 0; gy <= 6; gy++) {
+    for (let gx = 0; gx <= 6; gx++) {
+      const px = x + inset + ((w - inset * 2) * gx) / 6;
+      const py = y + inset + ((h - inset * 2) * gy) / 6;
+      const at = coasts.findIndex((coast) => coast.length > 2 && pointInRing(coast, px, py));
+      if (at < 0) return false;
+      if (ring < 0) ring = at;
+      else if (at !== ring) return false;
+    }
+  }
+  return ring >= 0;
+}
+
 function nearestLand(
   land: Array<WorldPoint & { i: number }>,
   x: number,
   y: number,
-  used: Set<number>
+  used: Set<number>,
+  coasts: WorldPoint[][] = [],
+  stamp?: { w: number; h: number; ox?: number; oy?: number }
 ): WorldPoint {
-  let best = land[0]!;
-  let bestD = Infinity;
-  for (const cell of land) {
-    if (used.has(cell.i)) continue;
-    const d = (cell.x - x) ** 2 + (cell.y - y) ** 2;
-    if (d < bestD) {
-      bestD = d;
-      best = cell;
+  const fits = (cell: WorldPoint) =>
+    !stamp || stampFitsLand(coasts, cell.x, cell.y, stamp.w, stamp.h, 4, stamp.ox, stamp.oy);
+  const pick = (requireFit: boolean) => {
+    let best: (WorldPoint & { i: number }) | null = null;
+    let bestD = Infinity;
+    for (const cell of land) {
+      if (used.has(cell.i)) continue;
+      if (requireFit && !fits(cell)) continue;
+      const d = (cell.x - x) ** 2 + (cell.y - y) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        best = cell;
+      }
     }
-  }
+    return best;
+  };
+  const best = pick(true) ?? pick(false) ?? land[0]!;
   used.add(best.i);
   return { x: best.x, y: best.y };
+}
+
+function distToRing(p: WorldPoint, ring: WorldPoint[]): number {
+  let best = Infinity;
+  for (const q of ring) {
+    const d = Math.hypot(p.x - q.x, p.y - q.y);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+function nearestOnRings(p: WorldPoint, rings: WorldPoint[][]): WorldPoint | null {
+  let best: WorldPoint | null = null;
+  let bestD = Infinity;
+  for (const ring of rings) {
+    for (const q of ring) {
+      const d = Math.hypot(p.x - q.x, p.y - q.y);
+      if (d < bestD) {
+        bestD = d;
+        best = q;
+      }
+    }
+  }
+  return best;
+}
+
+function reachesWater(p: WorldPoint, coasts: WorldPoint[][], lakes: WorldPoint[][], tol = 24): boolean {
+  if (coasts.some((ring) => distToRing(p, ring) <= tol)) return true;
+  if (lakes.some((ring) => pointInRing(ring, p.x, p.y) || distToRing(p, ring) <= tol)) return true;
+  return false;
+}
+
+function clipRoadToLand(points: WorldPoint[], coasts: WorldPoint[][]): WorldPoint[][] {
+  if (!coasts.length) return points.length >= 2 ? [points] : [];
+  const runs: WorldPoint[][] = [];
+  let run: WorldPoint[] = [];
+  for (const p of points) {
+    if (onLand(coasts, p.x, p.y)) {
+      run.push(p);
+    } else if (run.length) {
+      if (run.length >= 2) runs.push(run);
+      run = [];
+    }
+  }
+  if (run.length >= 2) runs.push(run);
+  return runs;
 }
 
 function extractGeography(
@@ -214,17 +301,15 @@ function extractGeography(
     }
     const raw = (river.points ?? []).map((pt) => project(pt[0], pt[1], graphW, graphH));
     const source = fromCells.length >= 2 ? fromCells : raw;
-    const points = source.filter((p, idx) => {
-      const onLand = !coasts.length || coasts.some((ring) => pointInRing(ring, p.x, p.y));
-      return onLand || idx === source.length - 1;
-    });
-    while (points.length > 2) {
-      const last = points[points.length - 1]!;
-      const onLand = !coasts.length || coasts.some((ring) => pointInRing(ring, last.x, last.y));
-      if (onLand) break;
-      points.pop();
-    }
+    const points = source.filter((p) => !coasts.length || onLand(coasts, p.x, p.y) || reachesWater(p, coasts, lakes, 18));
     if (points.length < 2) continue;
+    const mouth = points[points.length - 1]!;
+    if (!reachesWater(mouth, coasts, lakes, 22)) {
+      const shore = nearestOnRings(mouth, [...coasts, ...lakes]);
+      if (shore) points.push(shore);
+    }
+    const end = points[points.length - 1]!;
+    if (!reachesWater(end, coasts, lakes, 28) && points.length < 8) continue;
     rivers.push({
       id: `river-${river.i}`,
       name: river.name ?? `River ${river.i}`,
@@ -261,14 +346,17 @@ function extractGeography(
   }
   const roads: WorldRoadRecord[] = (pack.routes ?? [])
     .filter((route) => route.group !== 'searoutes' && route.points?.length > 1)
-    .map((route) => ({
-      id: `route-${route.i}`,
-      group: route.group,
-      points: simplify(
+    .flatMap((route) => {
+      const projected = simplify(
         route.points.map((pt) => project(pt[0], pt[1], graphW, graphH)),
         2
-      ),
-    }));
+      );
+      return clipRoadToLand(projected, coasts).map((points, idx) => ({
+        id: idx === 0 ? `route-${route.i}` : `route-${route.i}-${idx}`,
+        group: route.group,
+        points,
+      }));
+    });
   const cells: WorldBiomeCell[] = [];
   for (const i of pack.cells.i) {
     const poly = pack.cells.p[i];
@@ -288,7 +376,9 @@ function extractGeography(
   for (const region of atlas.regions) {
     const ax = PAD + ((region.x ?? 5) / 10) * (MAP - PAD * 2);
     const ay = PAD + ((region.y ?? 5) / 10) * (MAP - PAD * 2);
-    regionAnchors[region.id] = land.length ? nearestLand(land, ax, ay, used) : { x: ax, y: ay };
+    regionAnchors[region.id] = land.length
+      ? nearestLand(land, ax, ay, used, coasts, { w: 56, h: 48 })
+      : { x: ax, y: ay };
   }
   const settlementAnchors: Record<string, WorldPoint> = {};
   const perRegion = new Map<string, number>();
@@ -298,7 +388,9 @@ function extractGeography(
     const anchor = regionAnchors[settlement.regionId] ?? { x: MAP / 2, y: MAP / 2 };
     const angle = n * 1.7;
     const guess = { x: anchor.x + Math.cos(angle) * 28, y: anchor.y + Math.sin(angle) * 28 };
-    settlementAnchors[settlement.id] = land.length ? nearestLand(land, guess.x, guess.y, used) : guess;
+    settlementAnchors[settlement.id] = land.length
+      ? nearestLand(land, guess.x, guess.y, used, coasts, { w: 116, h: 84, ox: -58, oy: -50 })
+      : guess;
   }
   return {
     source: 'azgaar',

@@ -173,10 +173,20 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
   useFantasyMapArt(fantasy);
   const grassHref = useRasterTexture(fantasyMapAssetUrl('grass'), town.width * 4, town.height * 4, fantasy);
   const plots = plotsForTown(town);
+  const streetKeepouts: LabelBox[] = town.streets.flatMap((street) => {
+    const pad = street.kind === 'main' ? 8 : street.kind === 'lane' ? 6.2 : 5;
+    return street.points.map(([x, y]) => ({ x: x - pad, y: y - pad, w: pad * 2, h: pad * 2 }));
+  });
   const occupied: LabelBox[] = [
     ...plots.map((plot) => ({ x: plot.x - 3, y: plot.y - 3, w: plot.w + 6, h: plot.h + 6 })),
     ...town.buildings.map((b) => ({ x: b.x, y: b.y, w: b.footprint.width, h: b.footprint.height })),
+    ...streetKeepouts,
   ];
+  const framePad = 16;
+  const clampLabel = (c: { x: number; y: number }, size: { w: number; h: number }) => ({
+    x: Math.max(framePad + size.w / 2, Math.min(town.width - framePad - size.w / 2, c.x)),
+    y: Math.max(framePad + size.h / 2, Math.min(town.height - framePad - size.h / 2, c.y)),
+  });
   const placedLabels: LabelBox[] = [];
   const riverPath = town.river ? polylinePath(town.river) : '';
   const riverCrossings = town.river ? riverRoadCrossings(town.streets, town.river) : [];
@@ -356,8 +366,8 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
           <circle cx={town.width / 2 + 26.6} cy={town.height / 2 - 5.2} r={1.3} fill="#3b2a18" />
         </g>
       )}
-      {fantasy && !hitsBuilding(town, 16, town.height - 44, 8) && (
-        <FantasyStamp id="prop-garden" x={14} y={town.height - 42} w={28} h={28} opacity={0.92} />
+      {fantasy && !hitsBuilding(town, town.width - 52, town.height - 48, 8) && (
+        <FantasyStamp id="prop-garden" x={town.width - 50} y={town.height - 46} w={22} h={22} opacity={0.7} />
       )}
       {town.buildings.filter((b) => b.state !== 'destroyed').map((b, index) => {
         const ruined = b.state === 'ruin';
@@ -366,30 +376,37 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
         const boxes = footprintBoxes(b);
         const labelSize = { w: Math.max(18, b.name.length * 2.5), h: 6.2 };
         const own = { x: b.x, y: b.y, w: b.footprint.width, h: b.footprint.height };
+        const cx = b.x + b.footprint.width / 2;
+        const cy = b.y + b.footprint.height / 2;
         const labelAt = pickClearLabel(
           [
-            { x: b.x + b.footprint.width / 2, y: b.y + b.footprint.height + 6.6 },
-            { x: b.x + b.footprint.width / 2, y: b.y - 5.8 },
-            { x: b.x - labelSize.w / 2 - 2.4, y: b.y + b.footprint.height / 2 },
-            { x: b.x + b.footprint.width + labelSize.w / 2 + 2.4, y: b.y + b.footprint.height / 2 },
-            { x: b.x + b.footprint.width / 2, y: b.y + b.footprint.height + 12 },
-            { x: b.x + b.footprint.width / 2, y: b.y - 11 },
-            { x: b.x + b.footprint.width / 2, y: Math.max(8, b.y - 5.8) },
-          ].filter(
-            (c) =>
-              c.x - labelSize.w / 2 > 10 &&
-              c.x + labelSize.w / 2 < town.width - 10 &&
-              c.y - labelSize.h / 2 > 10 &&
-              c.y + labelSize.h / 2 < town.height - 10
-          ),
+            { x: cx, y: b.y + b.footprint.height + 6.6 },
+            { x: cx, y: b.y - 5.8 },
+            { x: b.x - labelSize.w / 2 - 2.4, y: cy },
+            { x: b.x + b.footprint.width + labelSize.w / 2 + 2.4, y: cy },
+            { x: cx, y: b.y + b.footprint.height + 12 },
+            { x: cx, y: b.y - 11 },
+            { x: cx, y: Math.max(framePad + 4, b.y - 5.8) },
+            { x: b.x - labelSize.w / 2 - 2.4, y: b.y - 5.8 },
+            { x: b.x + b.footprint.width + labelSize.w / 2 + 2.4, y: b.y - 5.8 },
+          ]
+            .map((c) => clampLabel(c, labelSize))
+            .filter(
+              (c) =>
+                c.x - labelSize.w / 2 >= framePad &&
+                c.x + labelSize.w / 2 <= town.width - framePad &&
+                c.y - labelSize.h / 2 >= framePad &&
+                c.y + labelSize.h / 2 <= town.height - framePad
+            ),
           labelSize,
-          [...occupied.filter((box) => !(box.x === b.x && box.y === b.y)), own, ...placedLabels]
+          [...occupied.filter((box) => !(box.x === b.x && box.y === b.y)), own, ...placedLabels],
+          (c) =>
+            c.x - labelSize.w / 2 >= framePad &&
+            c.x + labelSize.w / 2 <= town.width - framePad &&
+            c.y - labelSize.h / 2 >= framePad &&
+            c.y + labelSize.h / 2 <= town.height - framePad
         );
-        const labelBox = { x: labelAt.x - labelSize.w / 2, y: labelAt.y - labelSize.h / 2, w: labelSize.w, h: labelSize.h };
-        const plotHit = plots.some((plot) => labelBox.x < plot.x + plot.w && labelBox.x + labelBox.w > plot.x && labelBox.y < plot.y + plot.h && labelBox.y + labelBox.h > plot.y);
-        const placedAt = plotHit
-          ? { x: b.x + b.footprint.width / 2, y: Math.max(8, b.y - 6.2) }
-          : labelAt;
+        const placedAt = clampLabel(labelAt, labelSize);
         placedLabels.push({ x: placedAt.x - labelSize.w / 2, y: placedAt.y - labelSize.h / 2, w: labelSize.w, h: labelSize.h });
         const front = fantasy ? townBuildingFront(town, b) : null;
         return (
@@ -426,6 +443,16 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
             )}
             {fantasy ? (
               <g filter="url(#town-fantasy-cast)">
+                <rect
+                  x={b.x}
+                  y={b.y}
+                  width={b.footprint.width}
+                  height={b.footprint.height}
+                  rx={0.6}
+                  fill={roofFill(b.role)}
+                  stroke="#2c1c10"
+                  strokeWidth={0.7}
+                />
                 <g clipPath={`url(#town-roof-${b.id})`}>
                   {boxes.map((box, i) => (
                     <rect key={`fill-${i}`} x={box.x - 0.15} y={box.y - 0.15} width={box.w + 0.3} height={box.h + 0.3} fill={roofFill(b.role)} />

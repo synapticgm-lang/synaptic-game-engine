@@ -2,14 +2,18 @@ import React from 'react';
 import type { WorldMapLayout } from '@/game/worldMapLayout';
 import { MAP_SKIN_PALETTE, type MapSkinId } from '@/game/mapSkin';
 import {
+  boxesOverlap,
   catmullPath,
   coastMouth,
+  coastPathFromRings,
   hash01,
   hashId,
   islandPath,
   organicCoastPoints,
   pickClearLabel,
-  pointInRing,
+  pointInAnyRing,
+  rectOnSameLand,
+  separateLabels,
   smoothCoastPath,
   type CartPoint,
   type LabelBox,
@@ -108,7 +112,7 @@ function nearAny(x: number, y: number, nodes: Array<{ x: number; y: number }>, r
 function labelInsideLand(
   c: { x: number; y: number },
   size: { w: number; h: number },
-  ring: CartPoint[],
+  rings: CartPoint[][],
   map: { width: number; height: number }
 ): boolean {
   const corners: Array<[number, number]> = [
@@ -118,28 +122,57 @@ function labelInsideLand(
     [c.x - size.w / 2, c.y + size.h / 2],
     [c.x + size.w / 2, c.y + size.h / 2],
   ];
+  if (!rectOnSameLand(c.x - size.w / 2, c.y - size.h / 2, size.w, size.h, rings, 1)) return false;
   return corners.every(([x, y]) => {
-    if (!pointInRing(x, y, ring)) return false;
     const dx = x - map.width / 2;
     const dy = y - map.height / 2;
     const len = Math.hypot(dx, dy) || 1;
-    return pointInRing(x + (dx / len) * 28, y + (dy / len) * 28, ring);
+    return pointInAnyRing(x + (dx / len) * 18, y + (dy / len) * 18, rings);
   });
 }
 
-function stampFitsLand(x: number, y: number, w: number, h: number, ring: CartPoint[], inset = 16): boolean {
-  const samples: Array<[number, number]> = [
-    [x + w / 2, y + h / 2],
-    [x + inset, y + inset],
-    [x + w - inset, y + inset],
-    [x + inset, y + h - inset],
-    [x + w - inset, y + h - inset],
-    [x + w / 2, y + inset],
-    [x + w / 2, y + h - inset],
-    [x + inset, y + h / 2],
-    [x + w - inset, y + h / 2],
-  ];
-  return samples.every(([px, py]) => pointInRing(px, py, ring));
+function stampFitsLand(x: number, y: number, w: number, h: number, rings: CartPoint[][], inset = 4): boolean {
+  return rectOnSameLand(x, y, w, h, rings, inset);
+}
+
+function clampMapLabel(
+  at: { x: number; y: number },
+  size: { w: number; h: number },
+  map: { width: number; height: number }
+): { x: number; y: number } {
+  const pad = 36;
+  return {
+    x: Math.max(pad + size.w / 2, Math.min(map.width - pad - size.w / 2, at.x)),
+    y: Math.max(pad + size.h / 2, Math.min(map.height - pad - size.h / 2, at.y)),
+  };
+}
+
+function labelCandidates(
+  points: Array<{ x: number; y: number }>,
+  size: { w: number; h: number },
+  rings: CartPoint[][],
+  map: { width: number; height: number }
+): Array<{ x: number; y: number }> {
+  const clamped = points.map((c) => clampMapLabel(c, size, map));
+  const inland = clamped.filter((c) => labelInsideLand(c, size, rings, map));
+  return inland.length ? inland : clamped;
+}
+
+function roadStaysOnLand(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  mx: number,
+  my: number,
+  rings: CartPoint[][]
+): boolean {
+  if (!rings.length) return true;
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    const x = (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * mx + t * t * b.x;
+    const y = (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * my + t * t * b.y;
+    if (!pointInAnyRing(x, y, rings)) return false;
+  }
+  return true;
 }
 
 function worldRiverCourse(
@@ -178,13 +211,18 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
   const parchmentHref = useRasterTexture(fantasyMapAssetUrl('parchment'), layout.width, layout.height, fantasy);
   const regionName = (id: string) => layout.regions.find((r) => r.id === id);
   const coastNodes = [...layout.regions, ...layout.settlements];
-  const savedCoast = layout.coasts?.[0];
-  const coast = savedCoast?.length
-    ? `${savedCoast.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(' ')} Z`
+  const savedCoasts = (layout.coasts ?? []).filter((ring) => ring.length > 2);
+  const coast = savedCoasts.length
+    ? coastPathFromRings(savedCoasts)
     : fantasy
       ? smoothCoastPath(coastNodes, layout.width, layout.height)
       : coastPath(layout);
-  const coastRing = savedCoast?.length ? savedCoast : fantasy ? organicCoastPoints(coastNodes, layout.width, layout.height) : [];
+  const coastRings = savedCoasts.length
+    ? savedCoasts
+    : fantasy
+      ? [organicCoastPoints(coastNodes, layout.width, layout.height)]
+      : [];
+  const coastRing = coastRings[0] ?? [];
   const painted = skin === 'fantasy' || skin === 'gothic';
   const riverPts = layout.rivers?.[0]?.points?.length
     ? layout.rivers[0]!.points
@@ -219,7 +257,7 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
         const y = cy + Math.sin(ang) * dist * 0.72;
         const sx = x - w / 2;
         const sy = y - h / 2;
-        if (!stampFitsLand(sx, sy, w, h, coastRing, 22)) continue;
+        if (!stampFitsLand(sx, sy, w, h, coastRings, 22)) continue;
         if (nearAny(x, y, layout.settlements, 58)) continue;
         terrainStamps.push({
           key: `${key}-${i}`,
@@ -256,7 +294,7 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
       const h = i % 2 === 0 ? 142 : 92;
       const sx = x - w / 2;
       const sy = y - h / 2;
-      if (!stampFitsLand(sx, sy, w, h, coastRing, 22) || nearAny(x, y, layout.settlements, 64)) continue;
+      if (!stampFitsLand(sx, sy, w, h, coastRings, 22) || nearAny(x, y, layout.settlements, 64)) continue;
       terrainStamps.push({
         key: `north-${i}`,
         id: i % 2 === 0 ? 'stamp-mountain-range' : 'stamp-mountain',
@@ -280,7 +318,7 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
         const h = forest ? 114 : 84;
         const sx = x - w / 2;
         const sy = y - h / 2;
-        if (!stampFitsLand(sx, sy, w, h, coastRing, 22)) continue;
+        if (!stampFitsLand(sx, sy, w, h, coastRings, 22)) continue;
         terrainStamps.push({
           key: `fill-${fill}`,
           id: forest ? 'stamp-forest' : 'stamp-hills',
@@ -299,6 +337,153 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
     ...terrainStamps.map((s) => ({ x: s.x + s.w * 0.18, y: s.y + s.h * 0.18, w: s.w * 0.64, h: s.h * 0.64 })),
   ];
   const placedLabels: LabelBox[] = [];
+  const settlementLabelAt = new Map<string, { x: number; y: number; w: number; h: number }>();
+  const regionLabelAt = new Map<string, { x: number; y: number; w: number; h: number } | null>();
+  if (fantasy) {
+    for (const s of layout.settlements) {
+      const size = { w: Math.max(72, s.name.length * 9.2), h: 24 };
+      const at = clampMapLabel(
+        pickClearLabel(
+          labelCandidates(
+            [
+              { x: s.x + (s.x < layout.width / 2 ? 86 : -86), y: s.y + 16 },
+              { x: s.x, y: s.y + 58 },
+              { x: s.x, y: s.y - 62 },
+              { x: s.x + 78, y: s.y + 18 },
+              { x: s.x - 78, y: s.y + 18 },
+              { x: s.x + 64, y: s.y + 52 },
+              { x: s.x - 64, y: s.y + 52 },
+              { x: s.x + 64, y: s.y - 48 },
+              { x: s.x - 64, y: s.y - 48 },
+              { x: s.x, y: s.y + 82 },
+              { x: s.x, y: s.y - 86 },
+              { x: s.x + (s.x < layout.width / 2 ? 110 : -110), y: s.y - 28 },
+              { x: s.x + (s.x < layout.width / 2 ? 110 : -110), y: s.y + 40 },
+            ],
+            size,
+            coastRings,
+            layout
+          ),
+          size,
+          [...occupied, ...placedLabels]
+        ),
+        size,
+        layout
+      );
+      const box = { x: at.x - size.w / 2, y: at.y - size.h / 2, w: size.w, h: size.h };
+      placedLabels.push(box);
+      settlementLabelAt.set(s.id, { x: at.x, y: at.y, w: size.w, h: size.h });
+    }
+    for (const r of layout.regions.filter((region) => region.revealed)) {
+      const size = { w: Math.max(84, r.name.length * 12.4), h: 28 };
+      const at = clampMapLabel(
+        pickClearLabel(
+          labelCandidates(
+            [
+              { x: r.x, y: r.y - 86 },
+              { x: r.x, y: r.y + 78 },
+              { x: r.x - 70, y: r.y - 40 },
+              { x: r.x + 70, y: r.y - 40 },
+              { x: r.x, y: r.y + 36 },
+              { x: r.x - 96, y: r.y + 52 },
+              { x: r.x + 96, y: r.y + 52 },
+              { x: r.x, y: r.y - 112 },
+              { x: r.x, y: r.y - 48 },
+              { x: layout.width / 2, y: r.y },
+            ],
+            size,
+            coastRings,
+            layout
+          ),
+          size,
+          [...occupied, ...placedLabels]
+        ),
+        size,
+        layout
+      );
+      placedLabels.push({ x: at.x - size.w / 2, y: at.y - size.h / 2, w: size.w, h: size.h });
+      regionLabelAt.set(r.id, { x: at.x, y: at.y, w: size.w, h: size.h });
+    }
+    for (const r of layout.regions.filter((region) => !region.revealed)) {
+      const size = { w: Math.max(84, 'Unknown'.length * 12.4), h: 28 };
+      const candidates = labelCandidates(
+        [
+          { x: r.x, y: r.y - 86 },
+          { x: r.x, y: r.y + 78 },
+          { x: r.x - 70, y: r.y - 40 },
+          { x: r.x + 70, y: r.y - 40 },
+          { x: r.x, y: r.y + 36 },
+          { x: r.x - 96, y: r.y + 52 },
+          { x: r.x + 96, y: r.y + 52 },
+          { x: r.x, y: r.y - 112 },
+        ],
+        size,
+        coastRings,
+        layout
+      ).filter((c) => !coastRings.length || stampFitsLand(c.x - size.w / 2, c.y - size.h / 2, size.w, size.h, coastRings, 2));
+      if (!candidates.length) {
+        regionLabelAt.set(r.id, null);
+        continue;
+      }
+      const at = clampMapLabel(pickClearLabel(candidates, size, [...occupied, ...placedLabels]), size, layout);
+      const box = { x: at.x - size.w / 2, y: at.y - size.h / 2, w: size.w, h: size.h };
+      const hitsOther = placedLabels.some((other) => boxesOverlap(box, other, 8));
+      if (hitsOther || (coastRings.length && !stampFitsLand(at.x - size.w / 2, at.y - size.h / 2, size.w, size.h, coastRings, 2))) {
+        regionLabelAt.set(r.id, null);
+        continue;
+      }
+      placedLabels.push(box);
+      regionLabelAt.set(r.id, { x: at.x, y: at.y, w: size.w, h: size.h });
+    }
+    const separated = separateLabels(placedLabels, { width: layout.width, height: layout.height });
+    let cursor = 0;
+    for (const s of layout.settlements) {
+      const current = settlementLabelAt.get(s.id);
+      const next = separated[cursor++];
+      if (current && next) {
+        const clamped = clampMapLabel(next, current, layout);
+        settlementLabelAt.set(s.id, { ...current, x: clamped.x, y: clamped.y });
+      }
+    }
+    for (const r of layout.regions.filter((region) => region.revealed)) {
+      const current = regionLabelAt.get(r.id);
+      const next = separated[cursor++];
+      if (current && next) {
+        const clamped = clampMapLabel(next, current, layout);
+        regionLabelAt.set(r.id, { ...current, x: clamped.x, y: clamped.y });
+      }
+    }
+    for (const r of layout.regions.filter((region) => !region.revealed)) {
+      const current = regionLabelAt.get(r.id);
+      if (!current) continue;
+      const next = separated[cursor++];
+      if (next) {
+        const clamped = clampMapLabel(next, current, layout);
+        regionLabelAt.set(r.id, { ...current, x: clamped.x, y: clamped.y });
+      }
+    }
+    const kept: LabelBox[] = [];
+    for (const s of layout.settlements) {
+      const current = settlementLabelAt.get(s.id);
+      if (!current) continue;
+      kept.push({ x: current.x - current.w / 2, y: current.y - current.h / 2, w: current.w, h: current.h });
+    }
+    for (const r of layout.regions.filter((region) => region.revealed)) {
+      const current = regionLabelAt.get(r.id);
+      if (!current) continue;
+      kept.push({ x: current.x - current.w / 2, y: current.y - current.h / 2, w: current.w, h: current.h });
+    }
+    for (const r of layout.regions.filter((region) => !region.revealed)) {
+      const current = regionLabelAt.get(r.id);
+      if (!current) continue;
+      const box = { x: current.x - current.w / 2, y: current.y - current.h / 2, w: current.w, h: current.h };
+      if (kept.some((other) => boxesOverlap(box, other, 8))) {
+        regionLabelAt.set(r.id, null);
+        continue;
+      }
+      kept.push(box);
+    }
+  }
   return (
     <svg
       className="h-full w-full touch-none select-none"
@@ -527,6 +712,7 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
             />
           ) : null
         )}
+        <g clipPath={coast ? `url(#land-${skin})` : undefined}>
         {(layout.geoRoads ?? []).slice(0, 18).map((road) =>
           road.points.length >= 2 ? (
             <path
@@ -539,6 +725,7 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
             />
           ) : null
         )}
+        </g>
         {(layout.borders ?? []).slice(0, 40).map((border) =>
           border.points.length >= 2 ? (
             <path
@@ -566,6 +753,7 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
           if (!a || !b) return null;
           const mx = (a.x + b.x) / 2 + (a.y - b.y) * 0.12;
           const my = (a.y + b.y) / 2 + (b.x - a.x) * 0.12;
+          if (fantasy && !roadStaysOnLand(a, b, mx, my, coastRings)) return null;
           return (
             <path
               key={`${r.from}-${r.to}`}
@@ -581,32 +769,8 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
         {layout.regions.map((r, i) => {
           const label = r.revealed ? r.name : 'Unknown';
           const size = { w: Math.max(70, label.length * 11), h: 24 };
-          let at = fantasy
-            ? pickClearLabel(
-                [
-                  { x: r.x, y: r.y - 86 },
-                  { x: r.x, y: r.y + 78 },
-                  { x: r.x - 70, y: r.y - 40 },
-                  { x: r.x + 70, y: r.y - 40 },
-                  { x: r.x, y: r.y + 36 },
-                  { x: r.x - 96, y: r.y + 52 },
-                  { x: r.x + 96, y: r.y + 52 },
-                  { x: r.x, y: r.y - 112 },
-                ].filter((c) => labelInsideLand(c, size, coastRing, layout)),
-                size,
-                [...occupied, ...placedLabels],
-                (c) => labelInsideLand(c, size, coastRing, layout)
-              )
-            : { x: r.x, y: r.y - 28 };
-          if (fantasy) {
-            for (let step = 0; step < 8 && !labelInsideLand(at, size, coastRing, layout); step++) {
-              at = {
-                x: at.x + (layout.width / 2 - at.x) * 0.16,
-                y: at.y + (layout.height / 2 - at.y) * 0.16,
-              };
-            }
-            placedLabels.push({ x: at.x - size.w / 2, y: at.y - size.h / 2, w: size.w, h: size.h });
-          }
+          const planned = fantasy ? regionLabelAt.get(r.id) : { x: r.x, y: r.y - 28, w: size.w, h: size.h };
+          const at = planned ?? { x: r.x, y: r.y - 28 };
           return (
             <g key={r.id} onClick={() => onPick(r.id)} opacity={r.revealed ? 1 : 0.82}>
               {r.revealed && skin === 'gothic' && mountains(r.x - 46, r.y + 8, p.ink, i + 1)}
@@ -625,7 +789,7 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
                 />
               )}
               {fantasy && <circle cx={r.x} cy={r.y} r={22} fill="transparent" />}
-              {fantasy && (
+              {fantasy && planned && (
                 <rect
                   x={at.x - size.w / 2}
                   y={at.y - 18}
@@ -636,6 +800,7 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
                   fillOpacity={0.78}
                 />
               )}
+              {(!fantasy || planned) && (
               <text
                 x={at.x}
                 y={at.y}
@@ -649,51 +814,21 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
               >
                 {label}
               </text>
+              )}
               {!r.revealed && !fantasy && <circle cx={r.x} cy={r.y} r={92} fill={`url(#fog-${skin})`} opacity={1} />}
             </g>
           );
         })}
         {layout.settlements.map((s) => {
           const size = { w: Math.max(64, s.name.length * 8.4), h: 20 };
-          let at = fantasy
-            ? pickClearLabel(
-                [
-                  { x: s.x + (s.x < layout.width / 2 ? 86 : -86), y: s.y + 16 },
-                  { x: s.x, y: s.y + 58 },
-                  { x: s.x, y: s.y - 62 },
-                  { x: s.x + 78, y: s.y + 18 },
-                  { x: s.x - 78, y: s.y + 18 },
-                  { x: s.x + 64, y: s.y + 52 },
-                  { x: s.x - 64, y: s.y + 52 },
-                  { x: s.x + 64, y: s.y - 48 },
-                  { x: s.x - 64, y: s.y - 48 },
-                  { x: s.x, y: s.y + 82 },
-                  { x: s.x, y: s.y - 86 },
-                  { x: s.x + (s.x < layout.width / 2 ? 110 : -110), y: s.y - 28 },
-                  { x: s.x + (s.x < layout.width / 2 ? 110 : -110), y: s.y + 40 },
-                  { x: s.x + (layout.width / 2 - s.x) * 0.22, y: s.y + (layout.height / 2 - s.y) * 0.18 },
-                  { x: layout.width / 2 + (s.x - layout.width / 2) * 0.72, y: s.y },
-                ].filter((c) => labelInsideLand(c, size, coastRing, layout)),
-                size,
-                [...occupied, ...placedLabels],
-                (c) => labelInsideLand(c, size, coastRing, layout)
-              )
-            : { x: s.x, y: s.y + 52 };
-          if (fantasy) {
-            for (let step = 0; step < 10 && !labelInsideLand(at, size, coastRing, layout); step++) {
-              at = {
-                x: at.x + (layout.width / 2 - at.x) * 0.14,
-                y: at.y + (layout.height / 2 - at.y) * 0.14,
-              };
-            }
-            placedLabels.push({ x: at.x - size.w / 2, y: at.y - size.h / 2, w: size.w, h: size.h });
-          }
+          const planned = fantasy ? settlementLabelAt.get(s.id) : null;
+          const at = planned ?? { x: s.x, y: s.y + 52 };
           return (
             <g key={s.id} onClick={() => onPick(s.id)} data-fog={s.fog} opacity={s.fog === 'visited' ? 1 : 0.92}>
               <circle cx={s.x} cy={s.y} r={28} fill="transparent" />
-              {fantasy ? (
+              {fantasy && stampFitsLand(s.x - 58, s.y - 50, 116, 84, coastRings, 2) ? (
                 <FantasyStamp id={settlementStamp(s.kind)} x={s.x - 58} y={s.y - 50} w={116} h={84} blend="multiply" />
-              ) : s.kind === 'city' || s.kind === 'fort' ? (
+              ) : !fantasy && (s.kind === 'city' || s.kind === 'fort') ? (
                 <g>
                   <rect x={s.x - 10} y={s.y - 8} width={20} height={14} fill={s.fog === 'visited' ? p.visited : p.muted} stroke={p.ink} strokeWidth={1.4} />
                   <polygon points={`${s.x - 12},${s.y - 8} ${s.x},${s.y - 18} ${s.x + 12},${s.y - 8}`} fill={p.road} stroke={p.ink} strokeWidth={1} />
@@ -752,7 +887,7 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
         })()}
         {fantasy && coastRing.length > 0 && (
           <g pointerEvents="none">
-            {coastRing.filter((_, i) => i % 7 === 0).map((p, i) => {
+            {coastRings.flatMap((ring) => ring.filter((_, i) => i % 7 === 0)).map((p, i) => {
               const dx = p.x - layout.width / 2;
               const dy = p.y - layout.height / 2;
               const len = Math.hypot(dx, dy) || 1;

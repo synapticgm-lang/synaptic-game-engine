@@ -252,6 +252,45 @@ export function pointInRing(x: number, y: number, ring: CartPoint[]): boolean {
   return inside;
 }
 
+export function pointInAnyRing(x: number, y: number, rings: CartPoint[][]): boolean {
+  return rings.some((ring) => ring.length > 2 && pointInRing(x, y, ring));
+}
+
+export function ringIndexAt(x: number, y: number, rings: CartPoint[][]): number {
+  return rings.findIndex((ring) => ring.length > 2 && pointInRing(x, y, ring));
+}
+
+/** True when every sample of the rect sits on the same land ring. */
+export function rectOnSameLand(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  rings: CartPoint[][],
+  inset = 2
+): boolean {
+  if (!rings.length) return true;
+  let ring = -1;
+  for (let gy = 0; gy <= 6; gy++) {
+    for (let gx = 0; gx <= 6; gx++) {
+      const px = x + inset + ((w - inset * 2) * gx) / 6;
+      const py = y + inset + ((h - inset * 2) * gy) / 6;
+      const at = ringIndexAt(px, py, rings);
+      if (at < 0) return false;
+      if (ring < 0) ring = at;
+      else if (at !== ring) return false;
+    }
+  }
+  return ring >= 0;
+}
+
+export function coastPathFromRings(rings: CartPoint[][]): string {
+  return rings
+    .filter((ring) => ring.length > 2)
+    .map((ring) => `${ring.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(' ')} Z`)
+    .join(' ');
+}
+
 export function smoothCoastPath(nodes: Array<{ x: number; y: number }>, width: number, height: number, seed = 17): string {
   return catmullPath(organicCoastPoints(nodes, width, height, seed), true);
 }

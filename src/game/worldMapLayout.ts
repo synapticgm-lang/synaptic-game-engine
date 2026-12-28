@@ -7,6 +7,7 @@ import type { GameState, PlaceRecord, TravelJourney, WorldAtlasState } from './t
 import { normalizeLocationName } from './worldMapAuthority';
 import { hashSeed } from './seededRng';
 import type { WorldBorderRecord, WorldPoint, WorldRiverRecord, WorldRoadRecord } from './azgaarWorld';
+import { pointInAnyRing, rectOnSameLand } from './fantasyCartography';
 
 export const WORLD_MAP_SIZE = { width: 1000, height: 1000 } as const;
 const RING = 210;
@@ -91,6 +92,78 @@ function regionPositions(atlas: WorldAtlasState, startId: string): Map<string, {
 const visitedKeys = (places: readonly PlaceRecord[]) =>
   new Set(places.filter((p) => p.lastVisitedTurn != null || p.arcStatus === 'visited' || p.arcStatus === 'cleared').map((p) => normalizeLocationName(p.name)));
 
+function stampRectFits(
+  coasts: WorldPoint[][],
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  inset = 4
+): boolean {
+  return rectOnSameLand(x, y, w, h, coasts, inset);
+}
+
+function stampFitsCoasts(
+  coasts: WorldPoint[][],
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  inset = 4,
+  ox = -w / 2,
+  oy = -h / 2
+): boolean {
+  return stampRectFits(coasts, cx + ox, cy + oy, w, h, inset);
+}
+
+function snapPinToLand(
+  coasts: WorldPoint[][],
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  taken: Array<{ x: number; y: number }>,
+  ox = -w / 2,
+  oy = -h / 2,
+  gap = 36
+): { x: number; y: number } {
+  if (!coasts.length) return { x, y };
+  const clear = (px: number, py: number) =>
+    stampFitsCoasts(coasts, px, py, w, h, 2, ox, oy) && taken.every((other) => Math.hypot(other.x - px, other.y - py) > gap);
+  if (clear(x, y)) return { x, y };
+  let best: { x: number; y: number } | null = null;
+  let bestD = Infinity;
+  for (let gy = 48; gy <= WORLD_MAP_SIZE.height - 48; gy += 8) {
+    for (let gx = 48; gx <= WORLD_MAP_SIZE.width - 48; gx += 8) {
+      if (!stampFitsCoasts(coasts, gx, gy, w, h, 2, ox, oy)) continue;
+      if (taken.some((other) => Math.hypot(other.x - gx, other.y - gy) <= gap)) continue;
+      const d = (gx - x) ** 2 + (gy - y) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        best = { x: gx, y: gy };
+      }
+    }
+  }
+  if (best) return best;
+  if (gap > 36) return snapPinToLand(coasts, x, y, w, h, taken, ox, oy, 36);
+  return { x, y };
+}
+
+function clipRoadRuns(points: WorldPoint[], coasts: WorldPoint[][]): WorldPoint[][] {
+  if (!coasts.length) return points.length >= 2 ? [points] : [];
+  const runs: WorldPoint[][] = [];
+  let run: WorldPoint[] = [];
+  for (const p of points) {
+    if (pointInAnyRing(p.x, p.y, coasts)) run.push(p);
+    else if (run.length) {
+      if (run.length >= 2) runs.push(run);
+      run = [];
+    }
+  }
+  if (run.length >= 2) runs.push(run);
+  return runs;
+}
+
 export function worldMapLayout(
   atlas: WorldAtlasState | null | undefined,
   places: readonly PlaceRecord[] = [],
@@ -99,9 +172,18 @@ export function worldMapLayout(
 ): WorldMapLayout | null {
   if (!atlas?.regions?.length) return null;
   // Rooted at the outline's first region, not the player's: the layout must not move as the player travels.
-  const pos = atlas.geography?.regionAnchors
+  const coasts = atlas.geography?.coasts ?? [];
+  const taken: Array<{ x: number; y: number }> = [];
+  const rawPos = atlas.geography?.regionAnchors
     ? new Map(Object.entries(atlas.geography.regionAnchors))
     : regionPositions(atlas, atlas.regions[0]!.id);
+  const pos = new Map<string, { x: number; y: number }>();
+  for (const region of atlas.regions) {
+    const raw = rawPos.get(region.id) ?? { x: WORLD_MAP_SIZE.width / 2, y: WORLD_MAP_SIZE.height / 2 };
+    const snapped = snapPinToLand(coasts, raw.x, raw.y, 56, 48, taken);
+    taken.push(snapped);
+    pos.set(region.id, snapped);
+  }
   const revealed = new Set(atlas.regions.filter((r) => r.revealed).map((r) => r.id));
   const regions: MapRegionNode[] = atlas.regions.map((r) => ({
     id: r.id,
@@ -137,14 +219,20 @@ export function worldMapLayout(
     const a = (2 * Math.PI * i) / n + (hashSeed(s.regionId) % 360) * (Math.PI / 180);
     const names = [s.name, ...(s.aliases ?? [])].map(normalizeLocationName);
     const pinned = atlas.geography?.settlementAnchors?.[s.id];
+    const raw = {
+      x: pinned?.x ?? c.x + Math.cos(a) * SETTLE_R * (n > 1 ? 1 : 0),
+      y: pinned?.y ?? c.y + Math.sin(a) * SETTLE_R * (n > 1 ? 1 : 0),
+    };
+    const snapped = snapPinToLand(coasts, raw.x, raw.y, 116, 84, taken, -58, -50, 72);
+    taken.push(snapped);
     settlements.push({
       id: s.id,
       name: s.name,
       regionId: s.regionId,
       kind: s.kind,
       biome: s.biome,
-      x: Math.round(pinned?.x ?? c.x + Math.cos(a) * SETTLE_R * (n > 1 ? 1 : 0)),
-      y: Math.round(pinned?.y ?? c.y + Math.sin(a) * SETTLE_R * (n > 1 ? 1 : 0)),
+      x: Math.round(snapped.x),
+      y: Math.round(snapped.y),
       fog: names.some((k) => visited.has(k)) ? 'visited' : 'seen',
     });
   }
@@ -168,6 +256,17 @@ export function worldMapLayout(
     const c = here ?? regions.find((r) => r.current);
     if (c) marker = { x: c.x, y: c.y };
   }
+  if (marker && coasts.length && !stampFitsCoasts(coasts, marker.x, marker.y, 28, 28, 4)) {
+    const snapped = snapPinToLand(coasts, marker.x, marker.y, 28, 28, []);
+    marker = { x: Math.round(snapped.x), y: Math.round(snapped.y) };
+  }
+  const geoRoads = (atlas.geography?.roads ?? []).flatMap((road, ri) =>
+    clipRoadRuns(road.points, coasts).map((points, idx) => ({
+      ...road,
+      id: idx === 0 ? road.id : `${road.id}-land-${ri}-${idx}`,
+      points,
+    }))
+  );
   return {
     ...WORLD_MAP_SIZE,
     regions,
@@ -177,7 +276,7 @@ export function worldMapLayout(
     coasts: atlas.geography?.coasts,
     lakes: atlas.geography?.lakes,
     rivers: atlas.geography?.rivers,
-    geoRoads: atlas.geography?.roads,
+    geoRoads,
     borders: atlas.geography?.borders,
   };
 }

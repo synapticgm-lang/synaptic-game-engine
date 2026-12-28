@@ -71,6 +71,12 @@ export function classifyRoomRole(label: string): RoomRole {
   return 'hall';
 }
 
+export function dungeonPropsForRoom(label: string): FantasyMapAssetId[] {
+  const text = label.toLowerCase();
+  if (/\b(store|storage|cellar|crypt|vault|armory|cache)\b/.test(text)) return ['prop-barrels'];
+  return [];
+}
+
 export function fantasyPropsForRoom(label: string): FantasyMapAssetId[] {
   switch (classifyRoomRole(label)) {
     case 'vestibule':
@@ -277,10 +283,11 @@ function overlapsDoor(
 export function layoutRoomProps(
   room: { x: number; y: number; w: number; h: number; label: string },
   doors: RoomDoor[],
-  exterior: Record<WallSide, boolean>
+  exterior: Record<WallSide, boolean>,
+  propIds?: FantasyMapAssetId[]
 ): LaidProp[] {
   const role = classifyRoomRole(room.label);
-  const ids = [...fantasyPropsForRoom(room.label)].sort((a, b) => rankProp(a) - rankProp(b));
+  const ids = [...(propIds ?? fantasyPropsForRoom(room.label))].sort((a, b) => rankProp(a) - rankProp(b));
   if (!ids.length || room.w < 28 || room.h < 28) return [];
   const span = Math.min(room.w, room.h);
   const laid: LaidProp[] = [];
@@ -542,7 +549,13 @@ export function patronStoolsForBar(bar: LaidProp): Array<{ x: number; y: number;
 export function layoutInteriorRoomProps(
   room: InteriorRoomSpec,
   rooms: InteriorRoomSpec[],
-  pixel: { x: number; y: number; w: number; h: number }
+  pixel: { x: number; y: number; w: number; h: number },
+  building = true
 ): LaidProp[] {
-  return layoutRoomProps({ ...pixel, label: room.label }, doorsForRoom(room, rooms), exteriorWallsForRoom(room, rooms));
+  return layoutRoomProps(
+    { ...pixel, label: room.label },
+    doorsForRoom(room, rooms),
+    exteriorWallsForRoom(room, rooms),
+    building ? undefined : dungeonPropsForRoom(room.label)
+  );
 }

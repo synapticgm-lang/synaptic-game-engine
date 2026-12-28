@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FANTASY_MAP_ASSET_IDS, fantasyFloorForRoom, fantasyMapAssetUrl, fantasyRoofForRole } from '../data/fantasyMapAssets';
 import { generateTownLayout, plotsForTown } from './townLayoutGenerator';
-import { fantasyPropsForRoom, layoutRoomProps } from './interiorPropLayout';
+import { dungeonPropsForRoom, fantasyPropsForRoom, layoutInteriorRoomProps, layoutRoomProps } from './interiorPropLayout';
 import { catmullRom, organicCoastPath } from './fantasyCartography';
 
 const root = resolve(__dirname, '../..');
@@ -36,6 +36,16 @@ describe('fantasy map art pack', () => {
     expect(fantasyPropsForRoom('Kitchen')).not.toContain('prop-hearth');
     expect(fantasyPropsForRoom('Smithy Forge')).toContain('prop-forge');
     expect(fantasyPropsForRoom('Kitchen')).not.toContain('prop-shop');
+    expect(dungeonPropsForRoom('Last Daylight')).toEqual([]);
+    expect(dungeonPropsForRoom('Grave Under the Crossing')).toEqual([]);
+    expect(
+      layoutInteriorRoomProps(
+        { id: 'dg-1', label: 'Last Daylight', x: 0, y: 0, z: 0, w: 4, h: 4, links: [] },
+        [],
+        { x: 0, y: 0, w: 180, h: 160 },
+        false
+      )
+    ).toEqual([]);
   });
 
   it('town layouts include buildable Empty Plots', () => {
