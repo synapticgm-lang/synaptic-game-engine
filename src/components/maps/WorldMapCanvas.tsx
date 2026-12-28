@@ -21,7 +21,10 @@ import {
   type LabelBox,
 } from '@/game/fantasyCartography';
 import { fantasyMapAssetUrl } from '@/data/fantasyMapAssets';
+import type { PlayerMapMarker } from '@/game/mapMarkers';
+import { riverCrossings, roadPointFogged, settlementStamp, settlementTier } from '@/game/worldTradeRoads';
 import { FantasyMapDefs, FantasyStamp, useFantasyMapArt, useRasterTexture } from './fantasyMapArt';
+import { MapMarkerLayer } from './MapMarkerLayer';
 
 interface Props {
   layout: WorldMapLayout;
@@ -29,6 +32,10 @@ interface Props {
   view: { x: number; y: number; k: number };
   picked: string | null;
   onPick: (id: string) => void;
+  markers?: PlayerMapMarker[];
+  onMarkerPick?: (id: string) => void;
+  selectedMarkerId?: string | null;
+  onMapClick?: (point: { x: number; y: number }) => void;
 }
 
 function hash(n: number): number {
@@ -127,48 +134,55 @@ function forest(x: number, y: number, ink: string, seed: number) {
   );
 }
 
-function settlementKind(kind: string): 'castle' | 'tower' | 'town' | 'village' {
-  if (/\b(city|fort|keep|castle)\b/i.test(kind)) return 'castle';
-  if (/\b(tower|landmark|ruin)\b/i.test(kind)) return 'tower';
-  if (/\b(town|port|harbor|harbour)\b/i.test(kind)) return 'town';
-  return 'village';
+function cottage(x: number, y: number, w: number, h: number, ink: string, roof = '#b98458') {
+  return (
+    <g>
+      <rect x={x} y={y} width={w} height={h} fill="#e6d3a8" stroke={ink} strokeWidth={0.9} />
+      <polygon points={`${x - 1.2},${y} ${x + w / 2},${y - h * 0.72} ${x + w + 1.2},${y}`} fill={roof} stroke={ink} strokeWidth={0.8} />
+    </g>
+  );
 }
 
 function InkedSettlement({ x, y, kind, ink }: { x: number; y: number; kind: string; ink: string }) {
-  const role = settlementKind(kind);
-  if (role === 'tower') {
+  const tier = settlementTier(kind);
+  if (/\b(landmark|ruin|shore)\b/i.test(kind) && tier === 'site') {
     return (
       <g>
-        <rect x={x - 4} y={y - 12} width={8} height={16} fill="#e6d3a8" stroke={ink} strokeWidth={1.1} />
-        <polygon points={`${x - 6},${y - 12} ${x},${y - 18} ${x + 6},${y - 12}`} fill="#c4a574" stroke={ink} strokeWidth={1} />
-        <rect x={x - 1.4} y={y - 4} width={2.8} height={4} fill={ink} opacity={0.7} />
+        <rect x={x - 4.5} y={y - 13} width={9} height={17} fill="#e6d3a8" stroke={ink} strokeWidth={1.1} />
+        <polygon points={`${x - 6.5},${y - 13} ${x},${y - 20} ${x + 6.5},${y - 13}`} fill="#c4a574" stroke={ink} strokeWidth={1} />
+        <rect x={x - 1.5} y={y - 4} width={3} height={4.2} fill={ink} opacity={0.7} />
       </g>
     );
   }
-  if (role === 'castle') {
+  if (tier === 'city') {
     return (
-      <g>
-        <rect x={x - 11} y={y - 6} width={22} height={12} fill="#e6d3a8" stroke={ink} strokeWidth={1.15} />
-        <rect x={x - 13} y={y - 12} width={6} height={10} fill="#e6d3a8" stroke={ink} strokeWidth={1} />
-        <rect x={x + 7} y={y - 12} width={6} height={10} fill="#e6d3a8" stroke={ink} strokeWidth={1} />
-        <polygon points={`${x - 8},${y - 6} ${x},${y - 13} ${x + 8},${y - 6}`} fill="#c4a574" stroke={ink} strokeWidth={1} />
+      <g data-settlement-tier="city">
+        <path d={`M ${x - 24} ${y + 8} V ${y - 4} H ${x - 20} V ${y - 10} H ${x - 16} V ${y - 4} H ${x + 16} V ${y - 10} H ${x + 20} V ${y - 4} H ${x + 24} V ${y + 8} Z`} fill="#e6d3a8" stroke={ink} strokeWidth={1.2} />
+        <rect x={x - 8} y={y - 8} width={16} height={16} fill="#e6d3a8" stroke={ink} strokeWidth={1.05} />
+        <rect x={x - 4} y={y - 20} width={8} height={14} fill="#e6d3a8" stroke={ink} strokeWidth={1} />
+        <polygon points={`${x - 6},${y - 20} ${x},${y - 28} ${x + 6},${y - 20}`} fill="#a56b45" stroke={ink} strokeWidth={0.95} />
+        <rect x={x - 2} y={y + 1} width={4} height={7} fill={ink} opacity={0.65} />
+        <rect x={x - 18} y={y - 1} width={5} height={6} fill="#c4a574" stroke={ink} strokeWidth={0.7} />
+        <rect x={x + 13} y={y - 1} width={5} height={6} fill="#c4a574" stroke={ink} strokeWidth={0.7} />
       </g>
     );
   }
-  if (role === 'town') {
+  if (tier === 'town') {
     return (
-      <g>
-        <rect x={x - 10} y={y - 3} width={9} height={8} fill="#e6d3a8" stroke={ink} strokeWidth={1} />
-        <polygon points={`${x - 11},${y - 3} ${x - 5.5},${y - 9} ${x},${y - 3}`} fill="#b98458" stroke={ink} strokeWidth={0.9} />
-        <rect x={x + 1} y={y - 5} width={10} height={10} fill="#e6d3a8" stroke={ink} strokeWidth={1} />
-        <polygon points={`${x},${y - 5} ${x + 6},${y - 12} ${x + 12},${y - 5}`} fill="#a56b45" stroke={ink} strokeWidth={0.9} />
+      <g data-settlement-tier="town">
+        {cottage(x - 16, y - 1, 10, 8, ink)}
+        {cottage(x - 4, y - 3, 12, 10, ink, '#a56b45')}
+        {cottage(x + 9, y, 9, 7, ink, '#c4a574')}
+        <rect x={x - 1.4} y={y - 16} width={3.2} height={12} fill="#e6d3a8" stroke={ink} strokeWidth={0.85} />
+        <polygon points={`${x - 3.2},${y - 16} ${x + 0.2},${y - 22} ${x + 3.6},${y - 16}`} fill="#8d5a38" stroke={ink} strokeWidth={0.8} />
       </g>
     );
   }
   return (
-    <g>
-      <rect x={x - 6} y={y - 2} width={12} height={8} fill="#e6d3a8" stroke={ink} strokeWidth={1} />
-      <polygon points={`${x - 7.5},${y - 2} ${x},${y - 9} ${x + 7.5},${y - 2}`} fill="#b98458" stroke={ink} strokeWidth={0.95} />
+    <g data-settlement-tier="hamlet">
+      {cottage(x - 12, y - 1, 9, 7, ink)}
+      {cottage(x - 2, y - 3, 10, 8, ink, '#a56b45')}
+      {cottage(x + 7, y, 8, 6.5, ink, '#c4a574')}
     </g>
   );
 }
@@ -280,7 +294,7 @@ function worldRiverCourse(
 }
 
 /** Genre-skinned world cartography. Geometry comes from WorldMapLayout only. */
-export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, onPick }) => {
+export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, onPick, markers = [], onMarkerPick, selectedMarkerId, onMapClick }) => {
   const p = MAP_SKIN_PALETTE[skin];
   const fantasy = skin === 'fantasy';
   useFantasyMapArt(fantasy);
@@ -325,7 +339,7 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
     const sx = x - w / 2;
     const sy = y - h / 2;
     if (coastRings.length && !stampFitsLand(sx, sy, w, h, coastRings, 10)) return false;
-    if (nearAny(x, y, layout.settlements, 28)) return false;
+    if (layout.settlements.some((s) => Math.hypot(s.x - x, s.y - y) < settlementStamp(s.kind).w * 0.7 + 16)) return false;
     if (terrainIcons.some((icon) => Math.hypot(icon.x - x, icon.y - y) < (icon.w + w) * 0.42)) return false;
     if (riverLines.some((line) => distToPolyline(x, y, line) < Math.max(w, h) * 0.55 + 10)) return false;
     if (lakeRings.some((lake) => pointInAnyRing(x, y, [lake]) || distToPolyline(x, y, lake) < 12)) return false;
@@ -364,7 +378,10 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
     }
   }
   const occupied: LabelBox[] = [
-    ...layout.settlements.map((s) => ({ x: s.x - 16, y: s.y - 18, w: 32, h: 28 })),
+    ...layout.settlements.map((s) => {
+      const stamp = settlementStamp(s.kind);
+      return { x: s.x - stamp.w / 2, y: s.y - stamp.h / 2 - 4, w: stamp.w, h: stamp.h + 4 };
+    }),
     ...layout.regions.map((r) => ({ x: r.x - 18, y: r.y - 18, w: 36, h: 36 })),
     ...terrainIcons.map((icon) => ({ x: icon.x - icon.w / 2, y: icon.y - icon.h / 2, w: icon.w, h: icon.h })),
   ];
@@ -624,7 +641,21 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
           ))}
         </g>
       )}
-      <g transform={`translate(${layout.width / 2} ${layout.height / 2}) scale(${view.k}) translate(${-layout.width / 2 + view.x} ${-layout.height / 2 + view.y})`}>
+      <g
+        transform={`translate(${layout.width / 2} ${layout.height / 2}) scale(${view.k}) translate(${-layout.width / 2 + view.x} ${-layout.height / 2 + view.y})`}
+        onClick={(e) => {
+          if (!onMapClick) return;
+          const g = e.currentTarget;
+          const svg = g.ownerSVGElement;
+          const ctm = g.getScreenCTM();
+          if (!svg || !ctm) return;
+          const pt = svg.createSVGPoint();
+          pt.x = e.clientX;
+          pt.y = e.clientY;
+          const loc = pt.matrixTransform(ctm.inverse());
+          onMapClick({ x: loc.x, y: loc.y });
+        }}
+      >
         {fantasy ? (
           <>
             <image href={parchmentHref} x={0} y={0} width={layout.width} height={layout.height} preserveAspectRatio="none" />
@@ -722,7 +753,7 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
         )}
         {(drawnRivers.length ? drawnRivers : riverPts.length >= 2 ? [{ id: 'river-main', points: riverPts, width: 3.2, name: '' }] : []).map((river) =>
           river.points.length >= 2 ? (
-            <g key={river.id} clipPath={coast ? `url(#land-${skin})` : undefined}>
+            <g key={river.id}>
               <path d={catmullPath(river.points)} fill="none" stroke="#c4b48a" strokeWidth={Math.max(8, river.width * 3.4)} strokeLinecap="round" opacity={0.55} />
               <path d={catmullPath(river.points)} fill="none" stroke="#2f5558" strokeWidth={Math.max(3.2, river.width * 1.6)} strokeLinecap="round" opacity={0.92} />
             </g>
@@ -739,18 +770,54 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
           ) : null
         )}
         <g clipPath={coast ? `url(#land-${skin})` : undefined}>
-        {(layout.geoRoads ?? []).slice(0, 18).map((road) =>
+        {(layout.geoRoads ?? [])
+          .filter((road) => road.group !== 'trade')
+          .slice(0, 10)
+          .map((road) =>
           road.points.length >= 2 ? (
             <path
               key={road.id}
               d={catmullPath(road.points)}
               fill="none"
               stroke={fantasy ? '#6a4220' : p.road}
-              strokeWidth={fantasy ? 1.6 : 2.2}
-              opacity={0.55}
+              strokeWidth={fantasy ? 1.15 : 2.2}
+              opacity={0.28}
             />
           ) : null
         )}
+        {(layout.geoRoads ?? [])
+          .filter((road) => road.group === 'trade')
+          .map((road) => {
+            if (road.points.length < 2) return null;
+            const crossings = riverCrossings(road.points, layout.rivers ?? []);
+            return (
+              <g key={road.id} data-testid="world-trade-road">
+                {road.points.slice(1).map((pt, i) => {
+                  const prev = road.points[i]!;
+                  const mid = { x: (prev.x + pt.x) / 2, y: (prev.y + pt.y) / 2 };
+                  const fogged = roadPointFogged(mid, layout.regions);
+                  return (
+                    <path
+                      key={`${road.id}-${i}`}
+                      d={`M ${prev.x.toFixed(1)} ${prev.y.toFixed(1)} L ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`}
+                      fill="none"
+                      stroke={fantasy ? '#5a3818' : p.road}
+                      strokeWidth={fantasy ? 1.7 : 2.4}
+                      strokeDasharray="5 4"
+                      strokeLinecap="round"
+                      opacity={fogged ? 0.28 : 0.78}
+                    />
+                  );
+                })}
+                {crossings.map((hit, i) => (
+                  <g key={`${road.id}-ford-${i}`} opacity={roadPointFogged(hit, layout.regions) ? 0.3 : 0.9}>
+                    <path d={`M ${hit.x - 4} ${hit.y - 2.2} H ${hit.x + 4} M ${hit.x - 4} ${hit.y + 2.2} H ${hit.x + 4}`} stroke="#3b2a18" strokeWidth={1.1} />
+                    <path d={`M ${hit.x - 3.2} ${hit.y - 2.2} V ${hit.y + 2.2} M ${hit.x + 3.2} ${hit.y - 2.2} V ${hit.y + 2.2}`} stroke="#3b2a18" strokeWidth={0.8} />
+                  </g>
+                ))}
+              </g>
+            );
+          })}
         </g>
         {(layout.borders ?? []).slice(0, 40).map((border) =>
           border.points.length >= 2 ? (
@@ -850,7 +917,7 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
           return (
             <g key={s.id} onClick={() => onPick(s.id)} data-fog={s.fog} opacity={s.fog === 'visited' ? 1 : 0.92}>
               <circle cx={s.x} cy={s.y} r={28} fill="transparent" />
-              {fantasy && stampFitsLand(s.x - 16, s.y - 18, 32, 28, coastRings, 2) ? (
+              {fantasy && stampFitsLand(s.x - settlementStamp(s.kind).w / 2, s.y - settlementStamp(s.kind).h / 2, settlementStamp(s.kind).w, settlementStamp(s.kind).h, coastRings, 2) ? (
                 <InkedSettlement x={s.x} y={s.y} kind={s.kind} ink="#3b2a18" />
               ) : !fantasy && (s.kind === 'city' || s.kind === 'fort') ? (
                 <g>
@@ -889,6 +956,7 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
             </g>
           );
         })}
+        <MapMarkerLayer markers={markers} selectedId={selectedMarkerId} onSelect={onMarkerPick} />
         {layout.marker && (
           <g data-testid="world-map-marker">
             {fantasy ? (

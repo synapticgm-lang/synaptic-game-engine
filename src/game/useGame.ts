@@ -27,7 +27,7 @@ import { createInitialState } from './defaults';
 import type { CampaignArchetype } from './archetypes';
 import { buildArchetypeIntro } from './archetypes';
 import { applySaveRepair, SAVE_REPAIR_TOAST } from './saveMigration';
-import { attachWorldGeography, discoverTownLayout } from './mapMutations';
+import { attachWorldGeography, discoverTownLayout, ensureWorldTradeRoads } from './mapMutations';
 import { ensureWorldGeography } from './azgaarWorld';
 import { CURRENT_SAVE_REPAIR_REVISION, isCombatLocked } from './dungeonMobLedger';
 
@@ -1578,11 +1578,20 @@ export function useGame() {
   });
   const ensureSavedWorldGeography = useCallbackRef(() => {
     const previous = stateRef.current;
-    if (!previous?.worldAtlas || previous.worldAtlas.geography?.coasts?.length) return;
+    if (!previous?.worldAtlas) return;
+    if (previous.worldAtlas.geography?.coasts?.length) {
+      const repaired = ensureWorldTradeRoads(previous);
+      if (repaired !== previous) {
+        stateRef.current = repaired;
+        setState(repaired);
+        void persist(repaired);
+      }
+      return;
+    }
     void ensureWorldGeography(previous.worldAtlas, previous.seed || previous.saveId).then((atlas) => {
       const latest = stateRef.current;
       if (!latest?.worldAtlas || latest.worldAtlas.geography?.coasts?.length) return;
-      const next = attachWorldGeography({ ...latest, worldAtlas: atlas }, atlas.geography!);
+      const next = ensureWorldTradeRoads(attachWorldGeography({ ...latest, worldAtlas: atlas }, atlas.geography!));
       stateRef.current = next;
       setState(next);
       void persist(next);

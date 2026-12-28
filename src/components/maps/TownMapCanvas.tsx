@@ -3,11 +3,18 @@ import { plotsForTown, townBuildingFront, type TownLayout } from '@/game/townLay
 import { MAP_SKIN_PALETTE, type MapSkinId } from '@/game/mapSkin';
 import { fantasyMapAssetUrl } from '@/data/fantasyMapAssets';
 import { catmullRom, hash01, pickClearLabel, polylinePath, type LabelBox } from '@/game/fantasyCartography';
+import type { PlayerMapMarker } from '@/game/mapMarkers';
 import { FantasyMapDefs, FantasyStamp, useFantasyMapArt, useRasterTexture } from './fantasyMapArt';
+import { MapMarkerLayer } from './MapMarkerLayer';
+import { svgMapPoint } from './mapClick';
 
 interface Props {
   town: TownLayout;
   skin: MapSkinId;
+  markers?: PlayerMapMarker[];
+  selectedMarkerId?: string | null;
+  onMarkerPick?: (id: string) => void;
+  onMapClick?: (point: { x: number; y: number }) => void;
 }
 
 function boxScale(b: TownLayout['buildings'][number]) {
@@ -287,7 +294,7 @@ function MeadowTree({ x, y, r, seed }: { x: number; y: number; r: number; seed: 
 }
 
 /** Town map whose building roofs are the blueprint ground-floor footprints. */
-export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
+export const TownMapCanvas: React.FC<Props> = ({ town, skin, markers = [], selectedMarkerId, onMarkerPick, onMapClick }) => {
   const p = MAP_SKIN_PALETTE[skin];
   const fantasy = skin === 'fantasy';
   const painted = skin === 'fantasy' || skin === 'gothic';
@@ -314,6 +321,11 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
   return (
     <svg
       viewBox={`0 0 ${town.width} ${town.height}`}
+      onClick={(e) => {
+        if (!onMapClick) return;
+        const point = svgMapPoint(e.currentTarget, e.clientX, e.clientY);
+        if (point) onMapClick(point);
+      }}
       className="h-full w-full"
       data-testid="town-map-canvas"
       data-skin={skin}
@@ -675,6 +687,7 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
           </g>
         );
       })}
+      <MapMarkerLayer markers={markers} selectedId={selectedMarkerId} onSelect={onMarkerPick} />
       {fantasy && <rect width={town.width} height={town.height} fill="url(#town-fantasy-vignette)" pointerEvents="none" />}
       {fantasy && (
         <g pointerEvents="none">

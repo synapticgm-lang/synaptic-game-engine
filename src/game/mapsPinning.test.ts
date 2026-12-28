@@ -105,6 +105,7 @@ describe('genre skins and old saves', () => {
     const state = createInitialState('Old', 'litrpg');
     delete (state as { townLayouts?: unknown }).townLayouts;
     delete (state as { worldLandmarks?: unknown }).worldLandmarks;
+    delete (state as { mapMarkers?: unknown }).mapMarkers;
     const bible = RAW_CAMPAIGN_BIBLES.find((b) => b.id === 'summoned-pact')!;
     const repaired = applySaveRepair({ ...state, campaignBibleId: bible.id, worldAtlas: undefined });
     expect(repaired.state.worldAtlas?.outlineId).toBe('great-city-hinterland');

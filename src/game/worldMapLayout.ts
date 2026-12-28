@@ -8,6 +8,7 @@ import { normalizeLocationName } from './worldMapAuthority';
 import { hashSeed } from './seededRng';
 import type { WorldBorderRecord, WorldPoint, WorldRiverRecord, WorldRoadRecord } from './azgaarWorld';
 import { pointInAnyRing, rectOnSameLand } from './fantasyCartography';
+import { withTradeRoads } from './worldTradeRoads';
 
 export const WORLD_MAP_SIZE = { width: 1000, height: 1000 } as const;
 const RING = 210;
@@ -260,7 +261,21 @@ export function worldMapLayout(
     const snapped = snapPinToLand(coasts, marker.x, marker.y, 28, 28, []);
     marker = { x: Math.round(snapped.x), y: Math.round(snapped.y) };
   }
-  const geoRoads = (atlas.geography?.roads ?? []).flatMap((road, ri) =>
+  const storedRoads = atlas.geography?.coasts?.length
+    ? withTradeRoads(
+        atlas.geography.roads ?? [],
+        (atlas.settlements ?? []).flatMap((s) => {
+          const placed = settlements.find((node) => node.id === s.id);
+          const anchor = atlas.geography?.settlementAnchors?.[s.id];
+          const x = placed?.x ?? anchor?.x;
+          const y = placed?.y ?? anchor?.y;
+          return typeof x === 'number' && typeof y === 'number' ? [{ id: s.id, kind: s.kind, x, y }] : [];
+        }),
+        atlas.geography.coasts,
+        atlas.geography.lakes ?? []
+      )
+    : (atlas.geography?.roads ?? []);
+  const geoRoads = storedRoads.flatMap((road, ri) =>
     clipRoadRuns(road.points, coasts).map((points, idx) => ({
       ...road,
       id: idx === 0 ? road.id : `${road.id}-land-${ri}-${idx}`,

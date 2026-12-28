@@ -1,7 +1,10 @@
 import React, { useRef, useState } from 'react';
 import type { WorldMapLayout } from '@/game/worldMapLayout';
 import type { MapSkinId } from '@/game/mapSkin';
+import type { GameState } from '@/game/types';
 import { WorldMapCanvas } from './maps/WorldMapCanvas';
+import { MapMarkerToolbar } from './maps/MapMarkerLayer';
+import { usePersistedMapMarkers } from './maps/usePersistedMapMarkers';
 
 interface Props {
   isOpen: boolean;
@@ -10,23 +13,38 @@ interface Props {
   title?: string;
   skin?: MapSkinId;
   onOpenTown?: (settlementId: string) => void;
+  gameState?: GameState | null;
+  onStateChange?: (state: GameState) => void;
 }
 
 /** World map: genre-skinned SVG. Pan with a drag, zoom with the wheel or two fingers. */
-export const WorldMapModal: React.FC<Props> = ({ isOpen, onClose, layout, title, skin = 'fantasy', onOpenTown }) => {
+export const WorldMapModal: React.FC<Props> = ({
+  isOpen,
+  onClose,
+  layout,
+  title,
+  skin = 'fantasy',
+  onOpenTown,
+  gameState,
+  onStateChange,
+}) => {
   const [view, setView] = useState({ x: 0, y: 0, k: 1 });
   const [picked, setPicked] = useState<string | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<number | null>(null);
+  const dragged = useRef(false);
+  const markers = usePersistedMapMarkers(gameState, 'world', 'world', onStateChange);
   if (!isOpen) return null;
   const zoom = (f: number) => setView((v) => ({ ...v, k: Math.min(4, Math.max(0.5, v.k * f)) }));
   const onDown = (e: React.PointerEvent) => {
+    dragged.current = false;
     (e.target as Element).setPointerCapture?.(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
   };
   const onMove = (e: React.PointerEvent) => {
     const prev = pointers.current.get(e.pointerId);
     if (!prev) return;
+    if (Math.hypot(e.clientX - prev.x, e.clientY - prev.y) > 5) dragged.current = true;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.current.size >= 2) {
       const [a, b] = [...pointers.current.values()];
@@ -69,12 +87,33 @@ export const WorldMapModal: React.FC<Props> = ({ isOpen, onClose, layout, title,
               skin={skin}
               view={view}
               picked={picked}
+              markers={markers.markers}
+              selectedMarkerId={markers.selectedId}
+              onMarkerPick={markers.pick}
+              onMapClick={(point) => {
+                if (dragged.current) return;
+                if (markers.placing) markers.placeAt(point);
+              }}
               onPick={(id) => {
+                if (markers.placing || dragged.current) return;
                 setPicked(id);
                 if (layout.settlements.some((s) => s.id === id)) onOpenTown?.(id);
               }}
             />
           </div>
+        )}
+        {gameState && onStateChange && (
+          <MapMarkerToolbar
+            placing={markers.placing}
+            icon={markers.icon}
+            label={markers.label}
+            selected={markers.selected}
+            onTogglePlace={() => markers.setPlacing((v) => !v)}
+            onIcon={markers.setIcon}
+            onLabel={markers.setLabel}
+            onSave={markers.saveSelected}
+            onDelete={markers.deleteSelected}
+          />
         )}
         {pickedNode && (
           <div className="border-t border-slate-800 bg-black/30 px-4 py-2 text-sm text-slate-200">{pickedNode.name}</div>

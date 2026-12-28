@@ -11,6 +11,13 @@ import { InteriorPlanCanvas } from './maps/InteriorPlanCanvas';
 import { generateWorldGeography } from '@/game/azgaarWorld';
 import { dungeonRoomsFromPlan, generateBetterDungeonPlan } from '@/game/betterDungeons';
 import type { WorldAtlasState } from '@/game/types';
+import type { PlayerMapMarker } from '@/game/mapMarkers';
+
+const PREVIEW_MARKERS: PlayerMapMarker[] = [
+  { id: 'preview-flag', level: 'world', scopeId: 'world', x: 500, y: 700, icon: 'flag', label: 'Camp road' },
+  { id: 'preview-skull', level: 'world', scopeId: 'world', x: 300, y: 430, icon: 'skull', label: 'Danger' },
+  { id: 'preview-star', level: 'world', scopeId: 'world', x: 640, y: 640, icon: 'star', label: 'Cache' },
+];
 
 /** Deterministic screenshot surface for genre-adaptive maps. Query: ?mapPreview=fantasy-world|fantasy-town|fantasy-interior|fantasy-dungeon|scifi */
 export const MapPreviewPage: React.FC = () => {
@@ -74,7 +81,7 @@ export const MapPreviewPage: React.FC = () => {
       <div className="border-b border-black/10 px-4 py-2 text-sm uppercase tracking-wide">{kind}</div>
       <div className="min-h-0 flex-1">
         {kind === 'fantasy-world' && (
-          <WorldMapCanvas layout={fantasyLayout} skin="fantasy" view={{ x: 0, y: 0, k: 1 }} picked={null} onPick={() => undefined} />
+          <WorldMapCanvas layout={fantasyLayout} skin="fantasy" view={{ x: 0, y: 0, k: 1 }} picked={null} onPick={() => undefined} markers={PREVIEW_MARKERS} />
         )}
         {kind === 'fantasy-town' && <TownMapCanvas town={town} skin="fantasy" />}
         {kind === 'fantasy-interior' && <InteriorPlanCanvas rooms={interior} skin="fantasy" visitedIds={interior.map((r) => r.id)} />}

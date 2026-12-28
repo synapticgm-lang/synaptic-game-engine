@@ -9,6 +9,14 @@ import { footprintFromBlueprint, instantiateBlueprint, pickBlueprint } from './i
 import type { WorldBorderRecord, WorldGeography, WorldPoint, WorldRoadRecord } from './azgaarWorld';
 import type { InteriorRoomSpec } from './mapEngine';
 import type { ActiveDungeonState } from './mapEngine';
+import {
+  clampMarkerLabel,
+  isPlayerMapMarkerIcon,
+  type PlayerMapMarker,
+  type PlayerMapMarkerIcon,
+} from './mapMarkers';
+import { withTradeRoads } from './worldTradeRoads';
+import { worldMapLayout } from './worldMapLayout';
 
 function townsOf(state: GameState): Record<string, TownLayout> {
   return { ...(state.townLayouts ?? {}) };
@@ -131,6 +139,77 @@ export function removeWorldRoad(state: GameState, roadId: string): GameState {
   const geography = state.worldAtlas?.geography;
   if (!geography) return state;
   return withGeography(state, { ...geography, roads: geography.roads.filter((r) => r.id !== roadId) });
+}
+
+/** Add settlement trade routes when a saved world has none. Existing road edits stay. */
+export function ensureWorldTradeRoads(state: GameState): GameState {
+  const atlas = state.worldAtlas;
+  const geography = atlas?.geography;
+  if (!atlas || !geography?.coasts?.length) return state;
+  const layout = worldMapLayout(atlas, state.places ?? [], state.currentLocation ?? '');
+  const roads = withTradeRoads(
+    geography.roads,
+    (atlas.settlements ?? []).flatMap((s) => {
+      const placed = layout?.settlements.find((node) => node.id === s.id);
+      const anchor = geography.settlementAnchors?.[s.id];
+      const x = placed?.x ?? anchor?.x;
+      const y = placed?.y ?? anchor?.y;
+      return typeof x === 'number' && typeof y === 'number' ? [{ id: s.id, kind: s.kind, x, y }] : [];
+    }),
+    geography.coasts,
+    geography.lakes
+  );
+  if (roads.length === geography.roads.length && roads.every((road, i) => road.id === geography.roads[i]?.id)) return state;
+  return withGeography(state, { ...geography, roads });
+}
+
+function markersOf(state: GameState): PlayerMapMarker[] {
+  return [...(state.mapMarkers ?? [])];
+}
+
+export function addMapMarker(
+  state: GameState,
+  marker: Omit<PlayerMapMarker, 'id'> & { id?: string }
+): GameState {
+  if (!isPlayerMapMarkerIcon(marker.icon)) return state;
+  const next: PlayerMapMarker = {
+    id: marker.id ?? `marker-${marker.level}-${marker.scopeId}-${markersOf(state).length + 1}`,
+    level: marker.level,
+    scopeId: marker.scopeId,
+    x: marker.x,
+    y: marker.y,
+    icon: marker.icon,
+    label: clampMarkerLabel(marker.label),
+    note: clampMarkerLabel(marker.note),
+  };
+  return { ...state, mapMarkers: [...markersOf(state).filter((m) => m.id !== next.id), next] };
+}
+
+export function updateMapMarker(
+  state: GameState,
+  markerId: string,
+  patch: Partial<Pick<PlayerMapMarker, 'x' | 'y' | 'icon' | 'label' | 'note'>>
+): GameState {
+  const markers = markersOf(state);
+  if (!markers.some((m) => m.id === markerId)) return state;
+  return {
+    ...state,
+    mapMarkers: markers.map((marker) => {
+      if (marker.id !== markerId) return marker;
+      const icon: PlayerMapMarkerIcon = patch.icon && isPlayerMapMarkerIcon(patch.icon) ? patch.icon : marker.icon;
+      return {
+        ...marker,
+        ...patch,
+        icon,
+        label: patch.label !== undefined ? clampMarkerLabel(patch.label) : marker.label,
+        note: patch.note !== undefined ? clampMarkerLabel(patch.note) : marker.note,
+      };
+    }),
+  };
+}
+
+export function removeMapMarker(state: GameState, markerId: string): GameState {
+  return { ...state, mapMarkers: markersOf(state).filter((marker) => marker.id !== markerId) };
 }
 
 export function updateWorldBorder(state: GameState, border: WorldBorderRecord): GameState {

@@ -639,6 +639,8 @@ export default function App() {
             game.ensureTownLayout(id);
             setTownMapId(id);
           }}
+          gameState={state}
+          onStateChange={(next) => game.updateGameState(next)}
         />
       </Suspense>
 
@@ -648,6 +650,8 @@ export default function App() {
           onClose={() => setTownMapId(null)}
           town={townMapId && state ? state.townLayouts?.[townMapId] ?? null : null}
           skin={selectMapSkin({ bibleId: state?.campaignBibleId, outlineId: state?.worldAtlas?.outlineId, engineMode: state?.engineMode })}
+          gameState={state}
+          onStateChange={(next) => game.updateGameState(next)}
         />
       </Suspense>
 
@@ -685,6 +689,8 @@ export default function App() {
             }
             setShowMapModal(false);
           }}
+          gameState={state}
+          onStateChange={(next) => game.updateGameState(next)}
         />
       </Suspense>
 

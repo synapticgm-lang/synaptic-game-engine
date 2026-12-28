@@ -32,6 +32,10 @@ import { exteriorDoor, exteriorWalls, isShipPlan, planRoomOf, shipHullOutline, w
 import type { MapSkinId } from '../game/mapSkin';
 import { fantasyFloorForRoom, fantasyMapAssetUrl } from '../data/fantasyMapAssets';
 import { FantasyMapDefs, FantasyStamp, useFantasyMapArt } from './maps/fantasyMapArt';
+import { MapMarkerLayer, MapMarkerToolbar } from './maps/MapMarkerLayer';
+import { usePersistedMapMarkers } from './maps/usePersistedMapMarkers';
+import type { GameState } from '../game/types';
+import type { PlayerMapMarker } from '../game/mapMarkers';
 
 interface DungeonMapModalProps {
   isOpen: boolean;
@@ -56,6 +60,8 @@ interface DungeonMapModalProps {
     tier: number,
     nodeCount: number
   ) => void;
+  gameState?: GameState | null;
+  onStateChange?: (state: GameState) => void;
 }
 
 /** Original player marker — not a licensed minimap icon. */
@@ -140,6 +146,8 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
   onExitDungeon,
   onEnsureLocalMap,
   onLoadDungeon,
+  gameState,
+  onStateChange,
 }) => {
   useEffect(() => {
     if (isOpen) onEnsureLocalMap?.();
@@ -230,6 +238,10 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
     justDragged.current = d.moved;
     drag.current = null;
   };
+
+  const markerLevel = displayDungeon && isInteriorMap(displayDungeon) ? 'interior' : 'dungeon';
+  const markerScope = displayDungeon?.dungeonName ?? 'dungeon';
+  const markers = usePersistedMapMarkers(gameState, markerLevel, markerScope, onStateChange);
 
   if (!isOpen) return null;
 
@@ -396,7 +408,14 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
               justDragged.current = false;
               e.stopPropagation();
               e.preventDefault();
+              return;
             }
+            if (!markers.placing || !contentRef.current) return;
+            const box = contentRef.current.getBoundingClientRect();
+            markers.placeAt({
+              x: (e.clientX - box.left) / view.scale,
+              y: (e.clientY - box.top) / view.scale,
+            });
           }}
           className={`relative flex-1 my-3 h-[55vh] min-h-[360px] overflow-hidden touch-none cursor-grab active:cursor-grabbing rounded-lg sgm-adventure-map-canvas ${
             isStreet ? 'sgm-adventure-map-canvas--zone' : 'sgm-adventure-map-canvas--interior'
@@ -437,10 +456,27 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
               combatLocked={combatLocked}
               symbolCtx={symbolCtx}
               skin={skin}
+              markers={markers.markers}
+              selectedMarkerId={markers.selectedId}
+              onMarkerPick={markers.pick}
             />
           )}
           </div>
         </div>
+
+        {gameState && onStateChange && (
+          <MapMarkerToolbar
+            placing={markers.placing}
+            icon={markers.icon}
+            label={markers.label}
+            selected={markers.selected}
+            onTogglePlace={() => markers.setPlacing((v) => !v)}
+            onIcon={markers.setIcon}
+            onLabel={markers.setLabel}
+            onSave={markers.saveSelected}
+            onDelete={markers.deleteSelected}
+          />
+        )}
 
         <div className="sgm-adventure-map-footer border rounded-lg p-3 text-sm">
           <div className="flex justify-between items-start mb-1">
@@ -496,6 +532,9 @@ function InteriorFloorPlan({
   combatLocked = false,
   symbolCtx,
   skin = 'fantasy',
+  markers = [],
+  selectedMarkerId,
+  onMarkerPick,
 }: {
   dungeon: ActiveDungeonState;
   currentNodeId: string;
@@ -506,6 +545,9 @@ function InteriorFloorPlan({
   combatLocked?: boolean;
   symbolCtx: MapSymbolContext;
   skin?: MapSkinId;
+  markers?: PlayerMapMarker[];
+  selectedMarkerId?: string | null;
+  onMarkerPick?: (id: string) => void;
 }) {
   const fantasyPaint = skin === 'fantasy' && building;
   useFantasyMapArt(fantasyPaint);
@@ -692,7 +734,7 @@ function InteriorFloorPlan({
 
   return (
     <div className="relative" style={{ minWidth: width, minHeight: height }}>
-      <svg className="absolute inset-0" width={width} height={height} aria-hidden>
+      <svg className="absolute inset-0" width={width} height={height} aria-hidden={markers.length === 0}>
         <defs>
           {fantasyPaint && <FantasyMapDefs prefix="dungeon-fantasy" floor={42} parchment={220} />}
           <pattern id="sgm-stone-hatch" width="8" height="8" patternUnits="userSpaceOnUse">
@@ -931,6 +973,9 @@ function InteriorFloorPlan({
           </button>
         );
       })}
+      <svg className="absolute inset-0" width={width} height={height}>
+        <MapMarkerLayer markers={markers} selectedId={selectedMarkerId} onSelect={onMarkerPick} />
+      </svg>
     </div>
   );
 }

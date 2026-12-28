@@ -223,7 +223,36 @@ function leavesLandAhead(p: CartPoint, dx: number, dy: number, coasts: CartPoint
   return !pointInAnyRing(p.x + dx * dist, p.y + dy * dist, coasts);
 }
 
-/** Nudge a river mouth onto the nearest coast or lake without inventing a long new course. */
+function mouthOnShore(p: CartPoint, coasts: CartPoint[][], lakes: CartPoint[][]): boolean {
+  return riverMouthReached(p, coasts, lakes, 2.4) || lakeMouth(p, lakes, 2.4);
+}
+
+function walkTowardShore(
+  points: CartPoint[],
+  target: CartPoint,
+  coasts: CartPoint[][],
+  lakes: CartPoint[][],
+  maxDist: number
+): CartPoint[] | null {
+  const end = points[points.length - 1]!;
+  const gap = Math.hypot(target.x - end.x, target.y - end.y);
+  if (gap <= 0.8) return points;
+  if (gap > maxDist) return null;
+  const course = points.map((p) => ({ ...p }));
+  const steps = Math.max(1, Math.ceil(gap / 3));
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const next = { x: end.x + (target.x - end.x) * t, y: end.y + (target.y - end.y) * t };
+    const onLand = !coasts.length || pointInAnyRing(next.x, next.y, coasts) || mouthOnShore(next, coasts, lakes);
+    if (!onLand && i < steps) return null;
+    course.push(next);
+  }
+  const shore = nearestPointOnRings(course[course.length - 1]!, [...coasts, ...lakes]);
+  if (shore) course[course.length - 1] = shore;
+  return course;
+}
+
+/** Carry a river mouth to the coast or a lake along land, without jumping a bay or inventing a long new course. */
 export function extendRiverToWater(points: CartPoint[], coasts: CartPoint[][], lakes: CartPoint[][]): CartPoint[] {
   if (points.length < 2) return points;
   const shores = [...coasts, ...lakes];
@@ -231,10 +260,18 @@ export function extendRiverToWater(points: CartPoint[], coasts: CartPoint[][], l
   const shore = nearestPointOnRings(end, shores);
   if (!shore) return points;
   const gap = Math.hypot(shore.x - end.x, shore.y - end.y);
-  if (gap <= 0.8) return points;
-  if (riverMouthReached(end, coasts, lakes, 6) || gap <= 36) {
-    return [...points.slice(0, -1), shore];
+  if (gap <= 0.8 && mouthOnShore(end, coasts, lakes)) return points;
+  if (gap <= 0.8) {
+    const inland = points[points.length - 2]!;
+    const dx = end.x - inland.x;
+    const dy = end.y - inland.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const nudged = { x: end.x + (dx / len) * 3.4, y: end.y + (dy / len) * 3.4 };
+    const hit = nearestPointOnRings(nudged, shores) ?? shore;
+    return [...points.slice(0, -1), hit];
   }
+  const alongLand = walkTowardShore(points, shore, coasts, lakes, 72);
+  if (alongLand) return alongLand;
   const prev = points[points.length - 2]!;
   let dx = end.x - prev.x;
   let dy = end.y - prev.y;
@@ -243,15 +280,19 @@ export function extendRiverToWater(points: CartPoint[], coasts: CartPoint[][], l
   dy /= len;
   const course = points.map((p) => ({ ...p }));
   let cursor = { ...end };
-  for (let step = 0; step < 9; step++) {
-    cursor = { x: cursor.x + dx * 4, y: cursor.y + dy * 4 };
-    course.push(cursor);
-    if (riverMouthReached(cursor, coasts, lakes, 5) || lakeMouth(cursor, lakes, 5) || leavesLandAhead(cursor, dx, dy, coasts, 4)) {
+  for (let step = 0; step < 24; step++) {
+    cursor = { x: cursor.x + dx * 3, y: cursor.y + dy * 3 };
+    const leftLand = coasts.length > 0 && !pointInAnyRing(cursor.x, cursor.y, coasts);
+    if (mouthOnShore(cursor, coasts, lakes) || lakeMouth(cursor, lakes, 4) || leftLand || leavesLandAhead(cursor, dx, dy, coasts, 3)) {
       const hit = nearestPointOnRings(cursor, shores);
-      if (hit && Math.hypot(hit.x - cursor.x, hit.y - cursor.y) <= 16) return [...course.slice(0, -1), hit];
+      if (hit && Math.hypot(hit.x - cursor.x, hit.y - cursor.y) <= 18) return [...course, hit];
+      course.push(cursor);
       return course;
     }
+    if (!coasts.length || pointInAnyRing(cursor.x, cursor.y, coasts)) course.push(cursor);
+    else break;
   }
+  if (gap <= 36) return [...points.slice(0, -1), shore];
   return points;
 }
 

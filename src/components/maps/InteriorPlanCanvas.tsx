@@ -3,7 +3,10 @@ import type { InteriorRoomSpec } from '@/game/mapEngine';
 import { sharedWall, shipHullOutline } from '@/game/floorPlan';
 import { MAP_SKIN_PALETTE, type MapSkinId } from '@/game/mapSkin';
 import { fantasyFloorForRoom, fantasyMapAssetUrl } from '@/data/fantasyMapAssets';
+import type { PlayerMapMarker } from '@/game/mapMarkers';
 import { FantasyMapDefs, useFantasyMapArt } from './fantasyMapArt';
+import { MapMarkerLayer } from './MapMarkerLayer';
+import { svgMapPoint } from './mapClick';
 
 interface Props {
   rooms: InteriorRoomSpec[];
@@ -14,6 +17,10 @@ interface Props {
   /** False for dungeon plans: stone flagstones, corridors, doors, secret doors, fog. */
   building?: boolean;
   corridors?: Array<{ id: string; x: number; y: number; w: number; h: number }>;
+  markers?: PlayerMapMarker[];
+  selectedMarkerId?: string | null;
+  onMarkerPick?: (id: string) => void;
+  onMapClick?: (point: { x: number; y: number }) => void;
 }
 
 function doorGap(
@@ -107,6 +114,10 @@ export const InteriorPlanCanvas: React.FC<Props> = ({
   floor = 0,
   building = true,
   corridors = [],
+  markers = [],
+  selectedMarkerId,
+  onMarkerPick,
+  onMapClick,
 }) => {
   const p = MAP_SKIN_PALETTE[skin];
   const fantasy = skin === 'fantasy';
@@ -133,6 +144,11 @@ export const InteriorPlanCanvas: React.FC<Props> = ({
     <svg
       viewBox={`0 0 ${width} ${height}`}
       className="h-full w-full"
+      onClick={(e) => {
+        if (!onMapClick) return;
+        const point = svgMapPoint(e.currentTarget, e.clientX, e.clientY);
+        if (point) onMapClick(point);
+      }}
       data-testid="interior-plan-canvas"
       data-skin={skin}
       style={{ background: inkPaper ? '#e6d3a8' : p.background, fontFamily: p.font }}
@@ -338,6 +354,7 @@ export const InteriorPlanCanvas: React.FC<Props> = ({
           );
         })
       )}
+      <MapMarkerLayer markers={markers} selectedId={selectedMarkerId} onSelect={onMarkerPick} />
     </svg>
   );
 };

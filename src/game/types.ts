@@ -4,6 +4,7 @@ import type { ActiveDungeonState } from './mapEngine';
 import type { ComicTextAnchor } from '../types/comicScript';
 import type { TownLayout } from './townLayoutGenerator';
 import type { WorldGeography } from './azgaarWorld';
+import type { PlayerMapMarker } from './mapMarkers';
 
 /** XP-D1 OPEN5 — creature kind on a wilds stock slot (same unions as creatureTables). */
 export type WildsCreatureKind = 'beast' | 'humanoid' | 'undead' | 'monster';
@@ -1419,6 +1420,8 @@ export interface GameState {
   townLayouts?: Record<string, TownLayout>;
   /** Player- or story-added world landmarks. Absent on old saves. */
   worldLandmarks?: WorldLandmarkRecord[];
+  /** Player-placed markers on world, town, interior, and dungeon maps. Absent on old saves. */
+  mapMarkers?: PlayerMapMarker[];
   /** Capped live legends. Speech never appends to this list. */
   legends?: LegendRecord[];
   /** Rumours that left the live list. Their places stay in the world. */
