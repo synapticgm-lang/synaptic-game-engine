@@ -1320,7 +1320,28 @@ function sealAct(state: GameState, action: string, extras?: SealTurnExtras): Set
       eventOutcome: won ? 'hit' : 'missed',
     };
   };
-  if ((fightEnded || /\b(?:Fight:|VICTORY|DEFEAT)\b/i.test(fightResult)) && (speechStep || /\bparley\b/i.test(action)) && !attack) {
+  if (/\bparley\b/i.test(action) && !attack) {
+    const foe = (extras?.priorState?.activeEncounter?.name || state.activeEncounter?.name || 'the hostile').trim();
+    const fought = fightEnded || /\b(?:Fight:|VICTORY|DEFEAT)\b/i.test(fightResult);
+    const stoodDown = !fought && !state.activeEncounter;
+    const fight = fought ? fightRecord() : null;
+    const fact = stoodDown
+      ? `${actor} parleyed with ${foe}. ${foe} accepted terms and stood down.`
+      : `${actor} tried to parley with ${foe}. The parley failed, and the fight continued.${fight ? ` ${fight.fact}` : ''}`;
+    return {
+      ...(fight ?? base),
+      kind: 'talk',
+      targets: [foe],
+      attempted: action,
+      outcome: stoodDown ? 'success' : 'failure',
+      fact,
+      required: [fact],
+      pageSlots: [fact],
+      verb: 'spoke',
+      eventOutcome: stoodDown ? 'resolved' : 'blocked',
+    };
+  }
+  if ((fightEnded || /\b(?:Fight:|VICTORY|DEFEAT)\b/i.test(fightResult)) && speechStep && !attack) {
     return fightRecord();
   }
 

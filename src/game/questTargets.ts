@@ -18,6 +18,7 @@ import { peopleHere } from './chipLegality';
 import { isGiverName } from './questGiver';
 import { hubsForBibleId, matchHub } from './outdoorHubs';
 import { parsePlayerIntent, WAIT_INTENT_LABEL, type IntentKind } from './intentParser';
+import { resolveCarriedItem } from './itemResolver';
 import { generatedStepAction } from './questGenerator';
 import { questBlueprint } from '../data/quests/questLibrary';
 import { QUEST_STRATEGIES } from './writerContract';
@@ -25,6 +26,8 @@ import { clauseToThirdPerson } from './writerCueLines';
 import { asksAboutSomethingElse, deedActionSatisfied, isCarryStep, isEnterStep, questStepNeedsDeed, sharesSubject } from './questDeed';
 import { soughtPhrase } from './placeSeek';
 import { isSrdFoe } from './questFoe';
+
+const HANDS_OVER = /^(?:hand|give|deliver|return)\b.+\b(?:to|at|over)\b/i;
 
 export { questStepNeedsDeed };
 
@@ -209,6 +212,34 @@ function carriedThere(state: GameState, steps: QuestObjective[], idx: number): b
 }
 
 /** A Defeat stage ticks only when the engine recorded that foe's live-combat victory. A miss with no enemy does not. */
+const QUEST_LOAD = /\b(?:packages?|parcels?|bundles?|medallions?|proof|invitation)\b/i;
+
+/** The carried load a handover moves. "It" means the one quest load in the bag. */
+function carriedQuestLoad(state: GameState, action: string, step: QuestObjective) {
+  const named = resolveCarriedItem(state.inventory, action) ?? resolveCarriedItem(state.inventory, step.description ?? '');
+  if (named) return named;
+  if (!/\b(?:hand|give|deliver|return)\b/i.test(action)) return null;
+  const loads = (state.inventory ?? []).filter((item) => (item.quantity ?? 1) > 0 && QUEST_LOAD.test(item.name ?? ''));
+  return loads.length === 1 ? loads[0]! : null;
+}
+
+/** A successful handover moves the carried load out of the bag. Credit waits on that transfer. */
+function transferQuestLoad(state: GameState, action: string, step: QuestObjective): GameState | null {
+  const item = carriedQuestLoad(state, action, step);
+  // A quest load the bag never held can still be handed over. A carried load must leave the bag.
+  if (!item) return state;
+  const recipient = (step.target?.name ?? '').trim().toLowerCase();
+  const here = peopleHere(state).map((name) => name.toLowerCase());
+  const met = !recipient || here.some((name) => name === recipient || name.includes(recipient) || recipient.includes(name));
+  if (!met && targetSpot(state, step) !== true) return null;
+  const inventory = (state.inventory ?? []).flatMap((row) => {
+    if (row.id !== item.id && row.name !== item.name) return [row];
+    const left = (row.quantity ?? 1) - 1;
+    return left > 0 ? [{ ...row, quantity: left }] : [];
+  });
+  return { ...state, inventory };
+}
+
 function defeatRecorded(state: GameState, step: QuestObjective): boolean {
   const kill = state.sceneFacts?.lastKill;
   if (!kill?.name || kill.outcome !== 'victory') return false;
@@ -238,6 +269,7 @@ export function findQuestTargets(
   const leftBehind = hereBefore && hereBefore !== state.currentLocation ? { ...state, currentLocation: hereBefore } : null;
   const atSpot = (o: QuestObjective) =>
     targetSpot(state, o) === true || (!!leftBehind && isEnterStep(o.description) && targetSpot(leftBehind, o) === true);
+  let working = state;
   const quests = (state.quests ?? []).map((q) => {
     if (q.status !== 'active') return q;
     let hit = false;
@@ -246,17 +278,24 @@ export function findQuestTargets(
     let current = steps.findIndex((o) => !o.completed && !o.optional);
     const talk = isTalkAction(action);
     const objectives = steps.map((o, idx) => {
-      const carried = !o.completed && idx === current && carriedThere(state, steps, idx);
+      const carried = !o.completed && idx === current && carriedThere(working, steps, idx);
       if (o.completed || !o.target) return o;
-      const won = wonThisTurn(state, o);
+      const won = wonThisTurn(working, o);
       // The recorded fight is its own proof of where it was won.
       if (!carried && !won && !atSpot(o)) return o;
       if (!carried && !won && (failed || !actionMatchesObjective(o, action))) return o;
+      // Entering counts only when the turn actually moved: a journey started, or HERE changed.
+      if (isEnterStep(o.description) && !working.journey && !(hereBefore && hereBefore !== working.currentLocation)) return o;
       // With no place to tie it down, a deed counts only in its turn, and on the floor it names.
       if ((won || !o.target.place) && o.target.kind !== 'person' && ((idx !== current && !o.optional) || !onNamedFloor(state, o))) return o;
-      if (defeatStageOpen(state, o.description) && !defeatRecorded(state, o)) return o;
+      if (defeatStageOpen(working, o.description) && !defeatRecorded(working, o)) return o;
       if (stepActionOf(q, o, idx) !== null && idx !== current && !o.optional) return o;
       if (talk && o.target?.kind === 'person' && stepActionOf(q, o, idx) === 'other') return o;
+      if (HANDS_OVER.test((o.description ?? '').trim())) {
+        const moved = transferQuestLoad(working, action, o);
+        if (!moved) return o;
+        working = moved;
+      }
       hit = true;
       // One won fight can take the step it survived and the foe it beat. Any other act takes one step.
       if ((won || carried) && idx === current) current = steps.findIndex((next, i) => i > idx && !next.completed && !next.optional);
@@ -265,11 +304,11 @@ export function findQuestTargets(
       const deed = `${d.charAt(0).toLowerCase()}${d.slice(1)}`;
       facts.push(`You ${deed}`);
       cues.push(clauseToThirdPerson(deed, actor));
-      return { ...o, completed: true, target: { ...o.target!, foundTurn: state.turn ?? 0 } };
+      return { ...o, completed: true, target: { ...o.target!, foundTurn: working.turn ?? 0 } };
     });
     if (!hit) return q;
     const done = objectives.every((o) => o.completed || o.optional);
     return { ...q, objectives, ...(done ? { status: 'completed' as const } : {}) };
   });
-  return receipts.length ? { state: { ...state, quests }, receipts, facts, cues } : { state, receipts, facts, cues };
+  return receipts.length ? { state: { ...working, quests }, receipts, facts, cues } : { state: working, receipts, facts, cues };
 }

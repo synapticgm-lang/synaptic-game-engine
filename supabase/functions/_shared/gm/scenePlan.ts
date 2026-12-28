@@ -85,6 +85,14 @@ export function buildScenePlan(state: GameState, packet: CompletedEventPacket): 
   const systemDisplay = (record?.kind === 'system-read' || record?.kind === 'stat-spend' || record?.kind === 'stat-refuse')
     ? [...(record.pageSlots ?? [])]
     : [];
+  if (record?.progression?.leveled) systemDisplay.push(`${actor} reached level ${record.progression.level}.`);
+  for (const row of record?.required ?? []) {
+    if (/\b(?:quest|reached level|entered|handed|step)\b/i.test(row) && !systemDisplay.includes(row)) systemDisplay.push(row);
+  }
+  for (const name of packet.loot ?? []) {
+    const line = `${actor} gained ${name}.`;
+    if (!systemDisplay.includes(line)) systemDisplay.push(line);
+  }
   if (systemDisplay.length) beats.push({ id: 'system', kind: 'system', required: true, fact: systemDisplay.join(' ') });
   return {
     eventId: `${record?.actionId ?? packet.actionId ?? 'turn'}:${state.turn ?? 0}`,

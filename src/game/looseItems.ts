@@ -9,7 +9,7 @@ import { isOpenContainerAction, isSearchTargetEmpty, normalizeSearchTarget, reco
 import { matchesLastKillName } from './combatAuthority';
 import { exitPlaceNames } from './placeNames';
 import { prosePlaceName } from './locationName';
-import { soughtPlaceFact } from './placeSeek';
+import { soughtPhrase, soughtPlaceFact } from './placeSeek';
 import { addCoins, gainLootMoney, lootMoneyFound, lootMoneyText } from './rules/coins';
 import { isRewardBoxOpenLine } from './rules/achievements';
 import { parsePlayerIntent } from './intentParser';
@@ -344,7 +344,8 @@ function searchOutsideDungeon(
   const exits = state.activeEncounter ? null : checkExits(state, text);
   if (exits) return { ...exits, state: clearSearchFound(exits.state) };
   const opensContainer = isOpenContainerAction(text);
-  if (state.activeEncounter || (!opensContainer && !SEARCH_VERB.test(text))) {
+  const parsedSearch = parsePlayerIntent(text, state).kind === 'search';
+  if (state.activeEncounter || (!opensContainer && !SEARCH_VERB.test(text) && !parsedSearch)) {
     return { state: clearSearchFound(state), receipts: [] };
   }
   // Brief 51 — Search aimed at another ledger place does not invent loot HERE.
@@ -378,6 +379,14 @@ function searchOutsideDungeon(
   // SRD 5.2.1 Ability Checks (WotC, CC BY 4.0): the DM calls for an ability check when a character
   // attempts something other than an attack that has a chance of failure; Investigation covers
   // searching for clues and making deductions.
+  // A named search looks for that thing. It does not roll unrelated loot into the bag.
+  const sought = soughtPhrase(text);
+  if (!container && sought && !/^(?:here|around|the area|anything|something)\b/i.test(sought)) {
+    return {
+      state: stampSearchFound({ ...state, sceneFacts: facts }, [], true),
+      receipts: [`Search: you searched for ${sought} and found nothing.`],
+    };
+  }
   if (state.engineMode === 'dnd' && !container) {
     const intent = parsePlayerIntent(text, state);
     const prior = state.lastCheckResult;

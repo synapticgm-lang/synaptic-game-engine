@@ -2,7 +2,7 @@
  * Single publication decision. A valid rendered draft is published unchanged.
  * One rewrite is allowed. Only a failed draft and a failed rewrite use the emergency page.
  */
-import { bagIssue, missingObjectIssue, resolveObjectClaim } from './claimedWork';
+import { resolveObjectClaim } from './claimedWork';
 import { renderEmergencyScene, renderSystemDisplay, type ScenePlan } from './scenePlan';
 import { mechanicalFault } from './completedEventPacket';
 import { livingHostileRoster } from './hostileRoster';
@@ -60,9 +60,7 @@ const LEFT_OUT_SAFELY = new Set(['said-again', 'pc-voice']);
 function worthOneRewrite(state: GameState, packet: CompletedEventPacket, prose: string, lostSpeech: readonly LostSpeech[]): string[] {
   const page = prose.toLowerCase();
   const unnamed = (packet.settledTurn?.lookedBackOn ?? []).filter((name) => !page.includes(name.trim().split(/\s+/).pop()!.toLowerCase()));
-  const bag = bagIssue(state, prose, packet.loot ?? []);
   return [
-    ...(bag ? [bag] : []),
     ...lostSpeech.filter((row) => LEFT_OUT_SAFELY.has(row.reason)).map(lostSpeechIssue),
     ...(unnamed.length ? [`The player looked back on the people met so far. The page leaves out ${unnamed.join(', ')}.`] : []),
   ];
@@ -91,10 +89,8 @@ export function candidateIssues(state: GameState, packet: CompletedEventPacket, 
       break;
     }
   }
-  const missing = missingObjectIssue(state, packet.playerAction ?? '', text);
-  if (missing) issues.push(missing);
   const fault = mechanicalFault(undefined, state, text);
-  if (fault && fault !== missing) issues.push(fault);
+  if (fault) issues.push(fault);
   const addressee = (packet.settledTurn?.speech?.addressee ?? '').trim();
   const askedRaw = (packet.playerAction ?? '').replace(new RegExp(`^ask\\s+${addressee.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+`, 'i'), '');
   const asked = askedRaw.replace(/[?.!]+$/g, '').trim().toLowerCase();

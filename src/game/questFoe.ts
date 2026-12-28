@@ -124,3 +124,26 @@ export function startQuestFoeFromInput(state: GameState, input: string): { state
   if (!open?.here) return null;
   return { state: { ...state, activeEncounter: questFoeEncounter(state, open.foe) }, receipts: [], fightInput: `Attack ${open.foe}` };
 }
+
+/** Arriving where the open fight step's foe stands makes that foe present. The fight starts from that presence. */
+export function engageQuestFoeHere(state: GameState): { state: GameState; fact: string } | null {
+  if (!state.openingEstablishment?.complete || state.activeEncounter || state.sceneFacts?.pendingEncounter) return null;
+  for (const quest of state.quests ?? []) {
+    if (quest.status !== 'active') continue;
+    const open = (quest.objectives ?? []).filter((o) => !o.completed && !o.optional);
+    const step = open.find((o) => foeOf(o.description)) ?? null;
+    const current = open[0];
+    const foe = step ? foeOf(step.description) : null;
+    if (!step || !foe || !current) continue;
+    if (current !== step && !/\bsurvive\b/i.test(current.description ?? '')) continue;
+    const fightable = state.engineMode === 'dnd' ? !!srdRow(foe.name) : state.engineMode === 'litrpg' && /^(?:defeat|kill|slay)$/.test(foe.verb);
+    if (!fightable) continue;
+    const ground = foeGround(state, quest, step, foe.name);
+    if (!ground.here) continue;
+    return {
+      state: { ...state, activeEncounter: questFoeEncounter(state, foe.name) },
+      fact: `The ${foe.name} is here.`,
+    };
+  }
+  return null;
+}

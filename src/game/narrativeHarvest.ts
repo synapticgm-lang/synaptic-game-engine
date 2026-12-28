@@ -294,7 +294,11 @@ export function harvestNarrativePeople(
     
     // Skip if this string is actually a map settlement (already canonical)
     if (isLegalMapPlace(next, name) && looksLikeGeographyInvent(name)) continue;
-    
+    // Prose may mention a registered person. It cannot seat someone who was not already here.
+    const alreadyHere = [...present].some((row) => row.toLowerCase() === name.toLowerCase())
+      || companionsKeep.has(name.toLowerCase());
+    if (!alreadyHere) continue;
+
     lorebook = ensureNpcLore(lorebook, name, turn, !!resolveNpcRecord({ ...next, npcMemories }, name));
     if (!people.some((p) => p.toLowerCase() === name.toLowerCase())) people.push(name);
     present.add(name);

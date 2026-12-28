@@ -2625,8 +2625,10 @@ function throughGate(state: GameState, input: string, here: string | null) {
   const hubs = hubsForBibleId(state.campaignBibleId);
   const gate = here ? matchHub(hubs, here) : null;
   if (!inward || !gate || !GATE_HUB.test(gate.name) || staysPut(input)) return null;
-  const into = tidy(inward[1] ?? '').toLowerCase();
-  if (into && !gate.name.toLowerCase().includes(into) && !/^(?:gates?|doors?|entrance|it|there)\b/.test(into)) return null;
+  const into = tidy((inward[1] ?? '').replace(/\b(?:through|via|by|showing|with|and)\b[\s\S]*$/i, '')).toLowerCase();
+  const gateName = gate.name.toLowerCase();
+  const namesTheGate = !into || /^(?:gates?|doors?|entrance|it|there)\b/.test(into) || gateName.includes(into) || into.split(/\s+/).some((word) => word.length >= 4 && gateName.includes(word));
+  if (!namesTheGate) return null;
   const past = hubs.filter((hub) => hub.id !== gate.id && hub.linkedQuestIds?.some((id) => gate.linkedQuestIds?.includes(id)));
   return past.length === 1 ? past[0]! : null;
 }

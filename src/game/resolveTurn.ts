@@ -157,14 +157,12 @@ import {
   currentDungeonNode,
 } from './dungeonSeed';
 import {
-  settleParleyAfterProse,
-} from './encounterTerminalFsm';
-import {
   engineResultFact,
 } from './engineResult';
 import {
   maybeEnterInteriorDungeon,
 } from './enterInterior';
+import { engageQuestFoeHere } from './questFoe';
 import {
   classifyTurnFailure,
   gmProxyTimeoutMsForState,
@@ -1994,6 +1992,11 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         liveCurrent = applyPresentTrimOnTravel(liveCurrent, leftPlace, liveCurrent.currentLocation);
         // q50-MAP2 — arrival at a place with no record (or seed stub without exits).
         liveCurrent = ensurePlaceOnMap(liveCurrent, liveCurrent.currentLocation, leftPlace);
+        const foeHere = engageQuestFoeHere(liveCurrent);
+        if (foeHere) {
+          liveCurrent = foeHere.state;
+          pendingArcStatusReceipts = [...pendingArcStatusReceipts, foeHere.fact];
+        }
       }
       // 28i — dungeon card turn (live parity with the harness).
       const dungeonTurn = dyingTurn
@@ -3123,8 +3126,10 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
         // 28l — writer turns reach this only on a total outage (the writer turn already revised any
         // reprint / stub / unasked fight close); MUD receipt turns keep the old stub guard.
         // Brief 06 — no outageSpokenLine / fight last-resort fill; empty reaches Try again.
+        const reprinted = cleanText.replace(/\s+/g, ' ').trim() === lastGmRow.replace(/\s+/g, ' ').trim() && !!cleanText.trim();
         if (
           !storyHasBody(cleanText)
+          || reprinted
           || (useMud && (
             isDroughtStubProse(cleanText)
             || isLastGmReprint(cleanText, lastGmRow)
@@ -3288,28 +3293,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
             };
           }
         }
-        {
-          // Batch F — parley success must ledger-resolve from diegetic cues (not free-clear).
-          const settled = settleParleyAfterProse(workingState, cleanText, sanitizedInput);
-          workingState = settled.state;
-          if (settled.xpAward && settled.xpAward.amount > 0 && !blockedPaint) {
-            const leveled = applyCharacterXpGain(workingState.character, settled.xpAward.amount);
-            workingState = {
-              ...workingState,
-              character: leveled.character,
-              systemLog: [
-                ...(workingState.systemLog ?? []),
-                ...settled.receipts,
-                `XP Gained: ${settled.xpAward.amount} (${settled.xpAward.reason})`,
-              ],
-            };
-          } else if (settled.receipts.length) {
-            workingState = {
-              ...workingState,
-              systemLog: [...(workingState.systemLog ?? []), ...settled.receipts],
-            };
-          }
-        }
+        // Parley is settled by the engine before the writer. Published prose cannot clear or keep the encounter.
         cleanText = words.step('scrubOfficialPlaceholder', cleanText, scrubOfficialPlaceholder(cleanText, workingState));
         cleanText = words.step('scrubInventedGeography', cleanText, scrubInventedGeography(cleanText, workingState));
         const harvested = harvestNarrativePeople(workingState, cleanText, nextTurn, writerBound);
@@ -3395,7 +3379,7 @@ In <system-log>, only emit LitRPG/RPG progression lines when something actually 
       let updatedQuests = syncQuestsFromPlay(
         eventsToQuestUpdates(events, workingState.quests ?? [], nextTurn),
         mergedSystemLog,
-        `${sanitizedInput}\n${cleanText}\n${mergedSystemLog.join('\n')}\n${workingState.currentLocation ?? ''}\n${(workingState.sceneFacts?.present ?? []).join(' ')}`,
+        `${sanitizedInput}\n${mergedSystemLog.join('\n')}\n${workingState.currentLocation ?? ''}\n${(workingState.sceneFacts?.present ?? []).join(' ')}`,
         { locked: questsLockedDuringOpening(liveCurrent) }
       );
       updatedQuests = applyBiomeSaneQuestSites(workingState, updatedQuests);

@@ -209,7 +209,9 @@ describe('Pass 46 — entering is a deed', () => {
   });
 
   it.each(['Enter the Spire', 'I walk into the Spire'])('"%s" does', (act) => {
-    expect(applyTabletopQuestTurn(plaza(), act).receipts.join(' ')).toContain('Enter the Spire');
+    expect(applyTabletopQuestTurn(plaza(), act).receipts.join(' ')).not.toContain('Enter the Spire');
+    const entered = { ...plaza(), currentLocation: 'Floor 1 Antechamber' };
+    expect(applyTabletopQuestTurn(entered, act, 'Spire Gate Plaza').receipts.join(' ')).toContain('Enter the Spire');
     expect(deedActionSatisfied('Enter the Spire', act)).toBe(true);
   });
 });

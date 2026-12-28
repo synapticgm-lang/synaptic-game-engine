@@ -22,6 +22,7 @@ import { hubsForBibleId, matchHub, withSourcePlaceKinds } from './outdoorHubs';
 import { withStatePlaceGround } from './placeGround';
 import { foldLegacyDiscoveredLocations, markPlaceKnown } from './places';
 import { syncActiveTitle } from './rules/titles';
+import { sanitizePhantomCast } from './castSanitize';
 
 function seedDefeatedFoes(state: GameState): GameState {
   if ((state.defeatedFoes ?? []).length) return state;
@@ -323,6 +324,16 @@ export function applySaveRepair(state: GameState): SaveRepairResult {
       state: townsfolkFlags,
       dirty: true,
       notes: [...result.notes, 'townsfolkPlaces moved onto place records'],
+    };
+  }
+  const phantoms = sanitizePhantomCast(result.state);
+  if (phantoms.changed) {
+    result = {
+      ...result,
+      state: phantoms.state,
+      dirty: true,
+      notes: [...result.notes, `unverified cast removed from play: ${phantoms.removed.join(', ')}`],
+      severity: 'semantic',
     };
   }
   const errors = applyErrorRepairs(result.state);

@@ -1854,12 +1854,16 @@ function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStep
     return 'take';
   }
   if (/\btake\s+stock\b/i.test(clause)) return ctx.engineMode === 'litrpg' ? 'system_read' : 'status_read';
+  // "Take a long rest" is rest. The leading take is not picking up an object.
+  if (/\b(?:long|short)\s+rest\b|\btake\s+(?:a\s+)?(?:long\s+|short\s+)?rest\b|\brest\s+for\s+the\s+night\b|\b(?:sleep|make camp|bed down)\b/i.test(clause)) return 'rest';
   if (/\bcheck(?:s|ed|ing)?\s+(?:myself|my(?:self)?|wounds|injuries|what)\b/i.test(clause)) return 'inspect';
   if (/\bpoint me (?:at|to)\b/i.test(clause)) return 'ask_about';
   // Asking to be taken on for work is talk. A living person is not a loot target.
   if (/\b(?:apprentice|apprenticeship|hire me|work for|take me on)\b/i.test(clause)) return 'talk';
   if (/\btake\b|\bpick\s+up\b|\bgrab\b/i.test(clause)) return 'take';
   if (/\bparley\b|\btalk\s+(?:it|them)\s+down\b|\bnegotiate\b/i.test(clause)) return 'persuade';
+  // Looking for stairs or a passage is a search. "Passage" is not a fare unless the line is about paying.
+  if (SEEK_VERB.test(clause) && !pickFromPool(soughtPhrase(clause), [...(ctx.present ?? []), ...ctx.people])) return 'search';
   // Haggle / fare speech without an explicit buy verb still counts as persuade→barter upstream.
   if (isCommercialStakeSpeech(clause, ctx) && !/\b(?:where|what|who|why|how)\b/i.test(clause)) {
     return 'persuade';
