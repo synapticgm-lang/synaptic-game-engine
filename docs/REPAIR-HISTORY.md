@@ -70,7 +70,7 @@ Sources: `git log`, `/cursor/stores/bot/astra-universal-cleanup-review.md`, `/cu
 - Fixed / deleted: step credit tied to its own act, title-piece cast blocks, aimed attacks, and travel-only journey legs.
 - Outcome: Pass 50 finished 900 turns and still failed. Long rests parsed as loot. Iron and Funny were minted. Spire entry credited without the live move. A handover completed while blocked. Level-ups stayed off the page. LitRPG T112 reprinted T111.
 
-### Repair #50 — 2026-12-28 — pending
+### Repair #50 — 2026-12-28 — `31ad05af`
 - Broke / returned: Pass 50 NO-GO on `ec8a2cae`. Several modules still decided what happened. `vignetteLock` minted people from prose. The take check beat rest. Quest credit did not require the settled deed. Publication could reprint the previous page. Level-ups and quest steps were not guaranteed on the page.
 - Fixed / deleted: deleted `extractCastFromProse` and prose prop minting. Harvest no longer seats a person who was not already here. Save repair strips unverified cast and keeps generated people. Rest, named search, flee, and parley stay on the ordered-step plan. Enter credit requires movement. Handover transfers the carried load. Arrival on Floor 1 engages the Floor Warden. Post-prose parley settlement and prose quest haystack were removed. `bagIssue` no longer decides publication. An exact reprint is not published. Level-up, quest, and loot lines go on the engine readout.
 - Outcome: prose no longer mints cast. Long rest stays rest. Spire entry needs the move, and Floor 1 arrival engages the Floor Warden. A carried handover transfers before credit. Level-ups and quest lines sit on the engine readout. An exact reprint is not published.
