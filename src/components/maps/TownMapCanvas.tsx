@@ -268,11 +268,11 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
         />
       )}
       {fantasy && (
-        <ellipse cx={town.width / 2} cy={town.height / 2} rx={town.width * 0.12} ry={town.height * 0.11} fill="url(#town-fantasy-cobbles)" opacity={0.95} />
+        <ellipse cx={town.width / 2} cy={town.height / 2} rx={town.width * 0.07} ry={town.height * 0.065} fill="url(#town-fantasy-cobbles)" opacity={0.95} />
       )}
       {town.streets.map((s) => {
         const d = fantasy ? polylinePath(s.points) : streetPath(s.points);
-        const width = s.kind === 'main' ? (fantasy ? 8.2 : 9) : fantasy ? 5.4 : 5;
+        const width = s.kind === 'main' ? (fantasy ? 10.4 : 9) : fantasy ? 7.2 : 5;
         return (
           <g key={s.id}>
             {fantasy && <path d={d} fill="none" stroke="#cbb892" strokeWidth={width + 3.4} strokeLinecap="butt" strokeLinejoin="round" opacity={0.5} filter="url(#town-fantasy-soft-road)" />}

@@ -15,6 +15,7 @@ import {
   type GroundFootprint,
 } from './interiorLayoutLibrary';
 import type { InteriorRoomSpec } from './mapEngine';
+import { planCitygenTown } from './citygenTown';
 
 export type TownBuildingState = 'intact' | 'ruin' | 'restored' | 'destroyed';
 export type TownArchetype = 'hamlet' | 'village' | 'town' | 'city' | 'port' | 'keep';
@@ -145,70 +146,30 @@ export function generateTownLayout(seed: TownSeed): TownLayout {
   const count = buildingCount(archetype);
   const roles = rolesFor(archetype);
   const buildings: TownBuilding[] = [];
-  const streets: TownStreet[] = [
-    {
-      id: 'main',
-      points: bowed(
-        [
-          [8, height * 0.52],
-          [width * 0.22, height * 0.47],
-          [width * 0.5, height * 0.5],
-          [width * 0.76, height * 0.46],
-          [width - 8, height * 0.51],
-        ],
-        rng,
-        9
-      ),
-      kind: 'main',
-    },
-    {
-      id: 'cross',
-      points: bowed(
-        [
-          [width * 0.5, 8],
-          [width * 0.46, height * 0.28],
-          [width * 0.52, height * 0.5],
-          [width * 0.47, height * 0.72],
-          [width * 0.5, height - 8],
-        ],
-        rng,
-        9
-      ),
-      kind: 'main',
-    },
-  ];
-  if (archetype !== 'hamlet') {
-    streets.push({
-      id: 'lane-n',
-      points: bowed(
-        [
-          [16, height * 0.27],
-          [width * 0.28, height * 0.22],
-          [width * 0.52, height * 0.26],
-          [width * 0.74, height * 0.21],
-          [width - 16, height * 0.28],
-        ],
-        rng,
-        7
-      ),
-      kind: 'lane',
-    });
-    streets.push({
-      id: 'lane-s',
-      points: bowed(
-        [
-          [16, height * 0.73],
-          [width * 0.3, height * 0.77],
-          [width * 0.5, height * 0.72],
-          [width * 0.72, height * 0.78],
-          [width - 16, height * 0.71],
-        ],
-        rng,
-        7
-      ),
-      kind: 'lane',
-    });
-  }
+  const city = planCitygenTown({
+    seed: townSeedKey(seed),
+    archetype,
+    biome: seed.biome,
+    width,
+    height,
+  });
+  const streets: TownStreet[] = city.streets.length
+    ? city.streets
+    : [
+        {
+          id: 'main',
+          points: bowed(
+            [
+              [8, height * 0.52],
+              [width * 0.5, height * 0.5],
+              [width - 8, height * 0.51],
+            ],
+            rng,
+            9
+          ),
+          kind: 'main',
+        },
+      ];
 
   const walls: Array<[number, number]> | null =
     archetype === 'city' || archetype === 'keep' || archetype === 'town'
@@ -231,7 +192,30 @@ export function generateTownLayout(seed: TownSeed): TownLayout {
           [width - 12, height * 0.14],
         ]
       : null;
+  if (river) {
+    const riverPts = curveSamples(river);
+    const crosses = streets.some((street) =>
+      curveSamples(street.points).some(([sx, sy]) => riverPts.some(([rx, ry]) => Math.hypot(sx - rx, sy - ry) < 8))
+    );
+    if (!crosses) {
+      streets.push({
+        id: 'cross',
+        points: [
+          [width * 0.5, 10],
+          [width * 0.5, height * 0.12],
+          [width * 0.5, height * 0.55],
+        ],
+        kind: 'main',
+      });
+    } else if (!streets.some((s) => s.id === 'cross')) {
+      const hit = streets.find((street) =>
+        curveSamples(street.points).some(([sx, sy]) => riverPts.some(([rx, ry]) => Math.hypot(sx - rx, sy - ry) < 8))
+      );
+      if (hit) hit.id = 'cross';
+    }
+  }
   const keepout = townKeepout(width, height, streets, river);
+  const usedLots = new Set<string>();
 
   for (let i = 0; i < count; i++) {
     const role = roles[i % roles.length]!;
@@ -242,7 +226,18 @@ export function generateTownLayout(seed: TownSeed): TownLayout {
     const scale = 4.05;
     const fw = Math.max(8, footprint.width * scale);
     const fh = Math.max(8, footprint.height * scale);
-    let lot = placeFrontingLot(fw, fh, width, height, streets, keepout, buildings, rng);
+    const cityLot = city.lots.find((lot) => {
+      if (usedLots.has(lot.id)) return false;
+      const x = lot.x + Math.max(0, (lot.w - fw) / 2);
+      const y = lot.y + Math.max(0, (lot.h - fh) / 2);
+      if (hitsTownKeepout(keepout, x, y, fw, fh)) return false;
+      if (buildings.some((b) => overlaps(b, x, y, fw, fh))) return false;
+      return true;
+    });
+    let lot = cityLot
+      ? { x: cityLot.x + Math.max(0, (cityLot.w - fw) / 2), y: cityLot.y + Math.max(0, (cityLot.h - fh) / 2) }
+      : placeFrontingLot(fw, fh, width, height, streets, keepout, buildings, rng);
+    if (cityLot) usedLots.add(cityLot.id);
     if (!lot && scale > 3.4) {
       const shrink = 3.6;
       const sw = Math.max(8, footprint.width * shrink);

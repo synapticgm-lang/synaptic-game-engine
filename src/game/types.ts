@@ -3,6 +3,7 @@ import type { AccessibilitySettings } from './accessibility';
 import type { ActiveDungeonState } from './mapEngine';
 import type { ComicTextAnchor } from '../types/comicScript';
 import type { TownLayout } from './townLayoutGenerator';
+import type { WorldGeography } from './azgaarWorld';
 
 /** XP-D1 OPEN5 — creature kind on a wilds stock slot (same unions as creatureTables). */
 export type WildsCreatureKind = 'beast' | 'humanoid' | 'undead' | 'monster';
@@ -1781,6 +1782,8 @@ export interface WorldAtlasState {
   /** Fixed towns/cities/shores — AI must not invent new ones. */
   settlements?: WorldAtlasSettlement[];
   transform?: string;
+  /** Azgaar geography generated once and then edited in place. Missing on older saves until first attach. */
+  geography?: WorldGeography;
 }
 
 export interface WorldLandmarkRecord {

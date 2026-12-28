@@ -386,7 +386,10 @@ export default function App() {
         onOpenQuestLog={() => {
           setShowQuestLog(true);
         }}
-        onOpenWorldMap={state.worldAtlas ? () => setShowWorldMap(true) : undefined}
+        onOpenWorldMap={state.worldAtlas ? () => {
+          game.ensureSavedWorldGeography();
+          setShowWorldMap(true);
+        } : undefined}
         onOpenCharacter={() => {
           setCharacterInitialTab('character');
           game.setShowCharacterWindow(true);

@@ -178,10 +178,19 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
   const parchmentHref = useRasterTexture(fantasyMapAssetUrl('parchment'), layout.width, layout.height, fantasy);
   const regionName = (id: string) => layout.regions.find((r) => r.id === id);
   const coastNodes = [...layout.regions, ...layout.settlements];
-  const coast = fantasy ? smoothCoastPath(coastNodes, layout.width, layout.height) : coastPath(layout);
-  const coastRing = fantasy ? organicCoastPoints(coastNodes, layout.width, layout.height) : [];
+  const savedCoast = layout.coasts?.[0];
+  const coast = savedCoast?.length
+    ? `${savedCoast.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(' ')} Z`
+    : fantasy
+      ? smoothCoastPath(coastNodes, layout.width, layout.height)
+      : coastPath(layout);
+  const coastRing = savedCoast?.length ? savedCoast : fantasy ? organicCoastPoints(coastNodes, layout.width, layout.height) : [];
   const painted = skin === 'fantasy' || skin === 'gothic';
-  const riverPts = fantasy ? worldRiverCourse(layout.regions, coastRing, layout.width, layout.height) : [];
+  const riverPts = layout.rivers?.[0]?.points?.length
+    ? layout.rivers[0]!.points
+    : fantasy
+      ? worldRiverCourse(layout.regions, coastRing, layout.width, layout.height)
+      : [];
   const terrainStamps: Array<{
     key: string;
     id: 'stamp-mountain-range' | 'stamp-mountain' | 'stamp-forest' | 'stamp-pine-forest' | 'stamp-hills';
@@ -423,6 +432,8 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
           <>
             <path d={coast} fill="#9bb6b4" opacity={0.55} filter="url(#world-fantasy-coast-soft)" />
             <path d={coast} fill="none" stroke="#d7c79a" strokeWidth={10} opacity={0.28} />
+            <path d={coast} fill="none" stroke="#7ea0a4" strokeWidth={1.4} strokeDasharray="5 7" opacity={0.55} />
+            <path d={coast} fill="none" stroke="#c5d5d2" strokeWidth={0.8} strokeDasharray="2 9" opacity={0.4} transform="translate(3 2)" />
             <path d={islandPath(layout.width * 0.16, layout.height * 0.78, 54, 36, 4)} fill="#e2d0a4" stroke="#3b2a18" strokeWidth={1.6} />
           </>
         )}
@@ -498,11 +509,48 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
               ])}
           </g>
         )}
-        {fantasy && riverPts.length >= 2 && (
-          <g clipPath={`url(#land-${skin})`}>
-            <path d={catmullPath(riverPts)} fill="none" stroke="#c4b48a" strokeWidth={14} strokeLinecap="butt" opacity={0.55} />
-            <path d={catmullPath(riverPts)} fill="none" stroke="#2f5558" strokeWidth={6.8} strokeLinecap="butt" opacity={0.92} />
-          </g>
+        {(layout.rivers?.length ? layout.rivers : riverPts.length >= 2 ? [{ id: 'river-main', points: riverPts, width: 3.2, name: '' }] : []).map((river) =>
+          river.points.length >= 2 ? (
+            <g key={river.id} clipPath={`url(#land-${skin})`}>
+              <path d={catmullPath(river.points)} fill="none" stroke="#c4b48a" strokeWidth={Math.max(8, river.width * 3.4)} strokeLinecap="butt" opacity={0.55} />
+              <path d={catmullPath(river.points)} fill="none" stroke="#2f5558" strokeWidth={Math.max(3.2, river.width * 1.6)} strokeLinecap="butt" opacity={0.92} />
+            </g>
+          ) : null
+        )}
+        {(layout.lakes ?? []).map((lake, i) =>
+          lake.length > 2 ? (
+            <path
+              key={`lake-${i}`}
+              d={`${lake.map((p, n) => `${n === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')} Z`}
+              fill="#6f8f90"
+              opacity={0.7}
+            />
+          ) : null
+        )}
+        {(layout.geoRoads ?? []).slice(0, 18).map((road) =>
+          road.points.length >= 2 ? (
+            <path
+              key={road.id}
+              d={catmullPath(road.points)}
+              fill="none"
+              stroke={fantasy ? '#6a4220' : p.road}
+              strokeWidth={fantasy ? 1.6 : 2.2}
+              opacity={0.55}
+            />
+          ) : null
+        )}
+        {(layout.borders ?? []).slice(0, 40).map((border) =>
+          border.points.length >= 2 ? (
+            <path
+              key={border.id}
+              d={catmullPath(border.points)}
+              fill="none"
+              stroke={fantasy ? '#5a3a22' : p.ink}
+              strokeWidth={1.1}
+              strokeDasharray="4 5"
+              opacity={0.45}
+            />
+          ) : null
         )}
         {fantasy && (
           <FantasyStamp id="stamp-forest" x={layout.width * 0.16 - 28} y={layout.height * 0.78 - 22} w={56} h={42} feather maskId="world-feather-isle" />

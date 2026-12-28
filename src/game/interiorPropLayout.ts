@@ -82,9 +82,9 @@ export function fantasyPropsForRoom(label: string): FantasyMapAssetId[] {
     case 'hearth':
       return ['prop-hearth'];
     case 'taproom':
-      return ['prop-hearth', 'prop-bar', 'prop-table'];
+      return ['prop-bar', 'prop-table'];
     case 'kitchen':
-      return ['prop-hearth', 'prop-table'];
+      return ['prop-table'];
     case 'shop':
       return ['prop-shop', 'prop-barrels'];
     case 'store':

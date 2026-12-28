@@ -27,7 +27,8 @@ import { createInitialState } from './defaults';
 import type { CampaignArchetype } from './archetypes';
 import { buildArchetypeIntro } from './archetypes';
 import { applySaveRepair, SAVE_REPAIR_TOAST } from './saveMigration';
-import { discoverTownLayout } from './mapMutations';
+import { attachWorldGeography, discoverTownLayout } from './mapMutations';
+import { ensureWorldGeography } from './azgaarWorld';
 import { CURRENT_SAVE_REPAIR_REVISION, isCombatLocked } from './dungeonMobLedger';
 
 import { isDungeonCard, parkDungeonCard, previewDungeonCard } from './dungeonCard';
@@ -1574,6 +1575,18 @@ export function useGame() {
     stateRef.current = next;
     setState(next);
     void persist(next);
+  });
+  const ensureSavedWorldGeography = useCallbackRef(() => {
+    const previous = stateRef.current;
+    if (!previous?.worldAtlas || previous.worldAtlas.geography?.coasts?.length) return;
+    void ensureWorldGeography(previous.worldAtlas, previous.seed || previous.saveId).then((atlas) => {
+      const latest = stateRef.current;
+      if (!latest?.worldAtlas || latest.worldAtlas.geography?.coasts?.length) return;
+      const next = attachWorldGeography({ ...latest, worldAtlas: atlas }, atlas.geography!);
+      stateRef.current = next;
+      setState(next);
+      void persist(next);
+    });
   });
   const moveDungeonNode = useCallbackRef((targetNodeId: string) => {
     const previous = stateRef.current;
@@ -3176,7 +3189,7 @@ export function useGame() {
       void persist(named);
       addToast(`Loaded campaign rails: ${bible.title}`, 'info');
     },
-    loadDungeon, ensureLocalMap, ensureTownLayout, hydratePlayFromLog, moveDungeonNode, exitDungeon,
+    loadDungeon, ensureLocalMap, ensureTownLayout, ensureSavedWorldGeography, hydratePlayFromLog, moveDungeonNode, exitDungeon,
     handleGuestSignIn: async () => {
       addToast('Sign in with Google to play.', 'info');
       setBootPhase('auth');

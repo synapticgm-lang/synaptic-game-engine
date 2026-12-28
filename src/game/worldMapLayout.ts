@@ -6,6 +6,7 @@
 import type { GameState, PlaceRecord, TravelJourney, WorldAtlasState } from './types';
 import { normalizeLocationName } from './worldMapAuthority';
 import { hashSeed } from './seededRng';
+import type { WorldBorderRecord, WorldPoint, WorldRiverRecord, WorldRoadRecord } from './azgaarWorld';
 
 export const WORLD_MAP_SIZE = { width: 1000, height: 1000 } as const;
 const RING = 210;
@@ -31,6 +32,11 @@ export interface WorldMapLayout {
   settlements: MapSettlementNode[];
   roads: MapRoad[];
   marker: { x: number; y: number } | null;
+  coasts?: WorldPoint[][];
+  lakes?: WorldPoint[][];
+  rivers?: WorldRiverRecord[];
+  geoRoads?: WorldRoadRecord[];
+  borders?: WorldBorderRecord[];
 }
 
 const GRID_PAD = 90;
@@ -93,7 +99,9 @@ export function worldMapLayout(
 ): WorldMapLayout | null {
   if (!atlas?.regions?.length) return null;
   // Rooted at the outline's first region, not the player's: the layout must not move as the player travels.
-  const pos = regionPositions(atlas, atlas.regions[0]!.id);
+  const pos = atlas.geography?.regionAnchors
+    ? new Map(Object.entries(atlas.geography.regionAnchors))
+    : regionPositions(atlas, atlas.regions[0]!.id);
   const revealed = new Set(atlas.regions.filter((r) => r.revealed).map((r) => r.id));
   const regions: MapRegionNode[] = atlas.regions.map((r) => ({
     id: r.id,
@@ -128,14 +136,15 @@ export function worldMapLayout(
     const n = perRegion.get(s.regionId) ?? 1;
     const a = (2 * Math.PI * i) / n + (hashSeed(s.regionId) % 360) * (Math.PI / 180);
     const names = [s.name, ...(s.aliases ?? [])].map(normalizeLocationName);
+    const pinned = atlas.geography?.settlementAnchors?.[s.id];
     settlements.push({
       id: s.id,
       name: s.name,
       regionId: s.regionId,
       kind: s.kind,
       biome: s.biome,
-      x: Math.round(c.x + Math.cos(a) * SETTLE_R * (n > 1 ? 1 : 0)),
-      y: Math.round(c.y + Math.sin(a) * SETTLE_R * (n > 1 ? 1 : 0)),
+      x: Math.round(pinned?.x ?? c.x + Math.cos(a) * SETTLE_R * (n > 1 ? 1 : 0)),
+      y: Math.round(pinned?.y ?? c.y + Math.sin(a) * SETTLE_R * (n > 1 ? 1 : 0)),
       fog: names.some((k) => visited.has(k)) ? 'visited' : 'seen',
     });
   }
@@ -159,7 +168,18 @@ export function worldMapLayout(
     const c = here ?? regions.find((r) => r.current);
     if (c) marker = { x: c.x, y: c.y };
   }
-  return { ...WORLD_MAP_SIZE, regions, settlements, roads, marker };
+  return {
+    ...WORLD_MAP_SIZE,
+    regions,
+    settlements,
+    roads,
+    marker,
+    coasts: atlas.geography?.coasts,
+    lakes: atlas.geography?.lakes,
+    rivers: atlas.geography?.rivers,
+    geoRoads: atlas.geography?.roads,
+    borders: atlas.geography?.borders,
+  };
 }
 
 /** The layout for a game state (atlas, place records, where the player is, the journey). */

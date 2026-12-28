@@ -23,6 +23,7 @@ import {
   type InteriorRoomSpec,
 } from './mapEngine';
 import { createHashRng } from './seededRng';
+import { generateBetterDungeonPlan } from './betterDungeons';
 import { INSIDE_TEMPLATES, VEHICLE_TEMPLATES, PREMADE_INTERIOR_TEMPLATES } from './placeTemplates';
 import { alignFloorStack, attachBeside, nearWall, packFloorRooms } from './floorPlan';
 
@@ -173,10 +174,37 @@ export function generateInterior(opts: GenerateInteriorOptions): GeneratedInteri
   const poolFor = (): InteriorTemplate[] => {
     const fixed = interiorTemplates(opts.kind);
     if (opts.kind !== 'dungeon') return fixed;
-    // Engine decides the size of each procedural floor (5–8 rooms) from the existing shape generator.
     const size = 5 + Math.floor(rng() * 4);
-    const shape = rng() < 0.7 ? 'grid' : 'web';
-    return [...fixed, fromBlueprint(generateProceduralBlueprint(shape, opts.key, size, 0), ['dungeon'], ['any', 'mine', 'sewer', 'engine', 'cave', shape])];
+    const plan = generateBetterDungeonPlan(opts.seed, opts.key, size);
+    const rooms: TemplateRoom[] = plan.rooms
+      .filter((r) => !r.isSecret)
+      .map((r) => ({
+        id: r.id,
+        role: r.entry ? 'entry' : 'room',
+        label: r.label,
+        x: r.x,
+        y: r.y,
+        w: r.w,
+        h: r.h,
+        z: 0,
+      }));
+    const links: Array<[string, string]> = [];
+    for (const room of plan.rooms.filter((r) => !r.isSecret)) {
+      for (const other of room.links) {
+        if (room.id < other && plan.rooms.some((r) => r.id === other && !r.isSecret)) links.push([room.id, other]);
+      }
+    }
+    return [
+      ...fixed,
+      {
+        id: `better-dungeons-${opts.key}-${size}`,
+        kinds: ['dungeon'],
+        tags: ['any', 'mine', 'sewer', 'engine', 'cave', 'crypt'],
+        rooms,
+        links,
+        source: 'better-dungeons v6',
+      },
+    ];
   };
 
   const rooms: GeneratedRoom[] = [];

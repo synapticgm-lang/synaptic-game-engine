@@ -1,4 +1,4 @@
-import type { GameState, WorldAtlasSettlement, WorldLandmarkRecord } from './types';
+import type { GameState, WorldAtlasSettlement, WorldAtlasState, WorldLandmarkRecord } from './types';
 import {
   generateTownLayout,
   type TownBuilding,
@@ -6,6 +6,9 @@ import {
   type TownLayout,
 } from './townLayoutGenerator';
 import { footprintFromBlueprint, instantiateBlueprint, pickBlueprint } from './interiorLayoutLibrary';
+import type { WorldBorderRecord, WorldGeography, WorldPoint, WorldRoadRecord } from './azgaarWorld';
+import type { InteriorRoomSpec } from './mapEngine';
+import type { ActiveDungeonState } from './mapEngine';
 
 function townsOf(state: GameState): Record<string, TownLayout> {
   return { ...(state.townLayouts ?? {}) };
@@ -103,4 +106,99 @@ export function removeWorldLandmark(state: GameState, landmarkId: string): GameS
     ? { ...state.worldAtlas, settlements: (state.worldAtlas.settlements ?? []).filter((s) => s.id !== landmarkId) }
     : state.worldAtlas;
   return { ...state, worldLandmarks: landmarks, worldAtlas: atlas };
+}
+
+function withGeography(state: GameState, geography: WorldGeography): GameState {
+  if (!state.worldAtlas) return state;
+  return { ...state, worldAtlas: { ...state.worldAtlas, geography } };
+}
+
+/** Saved geography is edited in place. A world that already has geography is never regenerated. */
+export function attachWorldGeography(state: GameState, geography: WorldGeography): GameState {
+  if (!state.worldAtlas) return state;
+  if (state.worldAtlas.geography?.coasts?.length) return state;
+  return withGeography(state, geography);
+}
+
+export function updateWorldRoad(state: GameState, road: WorldRoadRecord): GameState {
+  const geography = state.worldAtlas?.geography;
+  if (!geography) return state;
+  const roads = [...geography.roads.filter((r) => r.id !== road.id), road];
+  return withGeography(state, { ...geography, roads });
+}
+
+export function removeWorldRoad(state: GameState, roadId: string): GameState {
+  const geography = state.worldAtlas?.geography;
+  if (!geography) return state;
+  return withGeography(state, { ...geography, roads: geography.roads.filter((r) => r.id !== roadId) });
+}
+
+export function updateWorldBorder(state: GameState, border: WorldBorderRecord): GameState {
+  const geography = state.worldAtlas?.geography;
+  if (!geography) return state;
+  const borders = [...geography.borders.filter((b) => b.id !== border.id), border];
+  return withGeography(state, { ...geography, borders });
+}
+
+export function moveWorldPin(state: GameState, settlementId: string, point: WorldPoint): GameState {
+  const geography = state.worldAtlas?.geography;
+  if (!geography) return state;
+  return withGeography(state, {
+    ...geography,
+    settlementAnchors: { ...geography.settlementAnchors, [settlementId]: point },
+  });
+}
+
+export function revealWorldFog(atlas: WorldAtlasState, regionId: string): WorldAtlasState {
+  return {
+    ...atlas,
+    regions: atlas.regions.map((r) => (r.id === regionId || r.connections.includes(regionId) ? { ...r, revealed: true } : r)),
+  };
+}
+
+export function restoreTownBuilding(state: GameState, settlementId: string, buildingId: string): GameState {
+  return updateTownBuildingState(state, settlementId, buildingId, 'restored');
+}
+
+export function destroyTownBuilding(state: GameState, settlementId: string, buildingId: string): GameState {
+  return updateTownBuildingState(state, settlementId, buildingId, 'destroyed');
+}
+
+function editRooms(rooms: InteriorRoomSpec[], roomId: string, open: boolean): InteriorRoomSpec[] {
+  return rooms.map((room) => {
+    if (room.id !== roomId) return room;
+    if (open) return { ...room, isSecret: false, edgeKinds: undefined };
+    return { ...room, isSecret: true };
+  });
+}
+
+export function openInteriorRoom(state: GameState, settlementId: string, buildingId: string, roomId: string): GameState {
+  const town = state.townLayouts?.[settlementId];
+  if (!town) return state;
+  const buildings = town.buildings.map((b) => (b.id === buildingId ? { ...b, rooms: editRooms(b.rooms, roomId, true) } : b));
+  return { ...state, townLayouts: { ...townsOf(state), [settlementId]: { ...town, buildings } } };
+}
+
+export function collapseInteriorRoom(state: GameState, settlementId: string, buildingId: string, roomId: string): GameState {
+  const town = state.townLayouts?.[settlementId];
+  if (!town) return state;
+  const buildings = town.buildings.map((b) => (b.id === buildingId ? { ...b, rooms: editRooms(b.rooms, roomId, false) } : b));
+  return { ...state, townLayouts: { ...townsOf(state), [settlementId]: { ...town, buildings } } };
+}
+
+export function openDungeonRoom(dungeon: ActiveDungeonState, roomId: string): ActiveDungeonState {
+  return {
+    ...dungeon,
+    nodes: dungeon.nodes.map((n) => (n.id === roomId ? { ...n, isSecret: false, tags: (n.tags ?? []).filter((t) => t !== 'collapsed') } : n)),
+    visitedNodeIds: dungeon.visitedNodeIds.includes(roomId) ? dungeon.visitedNodeIds : [...dungeon.visitedNodeIds, roomId],
+  };
+}
+
+export function collapseDungeonRoom(dungeon: ActiveDungeonState, roomId: string): ActiveDungeonState {
+  return {
+    ...dungeon,
+    nodes: dungeon.nodes.map((n) =>
+      n.id === roomId ? { ...n, tags: [...new Set([...(n.tags ?? []), 'collapsed'])], connections: [] } : n
+    ),
+  };
 }

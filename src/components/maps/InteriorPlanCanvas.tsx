@@ -14,6 +14,9 @@ interface Props {
   visitedIds?: string[];
   ship?: boolean;
   floor?: number;
+  /** False for dungeon plans: stone flagstones, corridors, doors, secret doors, fog. */
+  building?: boolean;
+  corridors?: Array<{ id: string; x: number; y: number; w: number; h: number }>;
 }
 
 function doorGap(
@@ -51,17 +54,18 @@ function doorGap(
 }
 
 /** Aged-ink / CAD interior plan with door swings, stairs, and soft fog of war. */
-export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, ship, floor = 0 }) => {
+export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, ship, floor = 0, building = true, corridors = [] }) => {
   const p = MAP_SKIN_PALETTE[skin];
   const fantasy = skin === 'fantasy';
   useFantasyMapArt(fantasy);
   const floorRooms = rooms.filter((r) => r.z === floor);
   const pad = 36;
   const unit = 88;
-  const maxX = Math.max(...floorRooms.map((r) => r.x + r.w), 1);
-  const maxY = Math.max(...floorRooms.map((r) => r.y + r.h), 1);
-  const width = pad * 2 + maxX * unit;
-  const height = pad * 2 + maxY * unit;
+  const maxX = Math.max(...floorRooms.map((r) => r.x + r.w), ...corridors.map((c) => c.x + c.w), 1);
+  const maxY = Math.max(...floorRooms.map((r) => r.y + r.h), ...corridors.map((c) => c.y + c.h), 1);
+  const drawUnit = building ? unit : Math.max(10, Math.min(unit, 720 / Math.max(maxX, maxY)));
+  const width = pad * 2 + maxX * drawUnit;
+  const height = pad * 2 + maxY * drawUnit;
   const visited = new Set(visitedIds ?? floorRooms.map((r) => r.id));
   const hull = ship
     ? shipHullOutline(floorRooms.map((r) => ({ x: pad + r.x * unit, y: pad + r.y * unit, w: r.w * unit, h: r.h * unit })))
@@ -94,7 +98,7 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
         )}
         {floorRooms.map((r) => (
           <clipPath key={r.id} id={`room-clip-${skin}-${r.id}`}>
-            <rect x={pad + r.x * unit} y={pad + r.y * unit} width={r.w * unit} height={r.h * unit} />
+            <rect x={pad + r.x * drawUnit} y={pad + r.y * drawUnit} width={r.w * drawUnit} height={r.h * drawUnit} />
           </clipPath>
         ))}
       </defs>
@@ -111,16 +115,53 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
           strokeWidth={3.4}
         />
       )}
+      {!building &&
+        corridors.map((hall) => (
+          <rect
+            key={`${hall.id}-fill`}
+            x={pad + hall.x * drawUnit}
+            y={pad + hall.y * drawUnit}
+            width={hall.w * drawUnit + 0.6}
+            height={hall.h * drawUnit + 0.6}
+            fill={fantasy ? 'url(#interior-fantasy-flags)' : p.land}
+          />
+        ))}
+      {!building &&
+        corridors.flatMap((hall) => {
+          const x = pad + hall.x * drawUnit;
+          const y = pad + hall.y * drawUnit;
+          const w = hall.w * drawUnit;
+          const h = hall.h * drawUnit;
+          const touches = (dx: number, dy: number) =>
+            corridors.some((other) => other.id !== hall.id && other.x === hall.x + dx && other.y === hall.y + dy) ||
+            floorRooms.some((room) => hall.x + dx >= room.x && hall.x + dx < room.x + room.w && hall.y + dy >= room.y && hall.y + dy < room.y + room.h);
+          const edges: Array<[number, number, number, number]> = [];
+          if (!touches(0, -1)) edges.push([x, y, x + w, y]);
+          if (!touches(0, 1)) edges.push([x, y + h, x + w, y + h]);
+          if (!touches(-1, 0)) edges.push([x, y, x, y + h]);
+          if (!touches(1, 0)) edges.push([x + w, y, x + w, y + h]);
+          return edges.map((edge, i) => (
+            <line
+              key={`${hall.id}-edge-${i}`}
+              x1={edge[0]}
+              y1={edge[1]}
+              x2={edge[2]}
+              y2={edge[3]}
+              stroke={fantasy ? '#3b2a18' : p.wall}
+              strokeWidth={fantasy ? 3.2 : 2}
+            />
+          ));
+        })}
       {floorRooms.map((r) => {
-        const x = pad + r.x * unit;
-        const y = pad + r.y * unit;
-        const w = r.w * unit;
-        const h = r.h * unit;
+        const x = pad + r.x * drawUnit;
+        const y = pad + r.y * drawUnit;
+        const w = r.w * drawUnit;
+        const h = r.h * drawUnit;
         const seen = visited.has(r.id);
-        const floorId = fantasyFloorForRoom(r.label);
+        const floorId = building ? fantasyFloorForRoom(r.label) : 'floor-flagstone';
         const props = fantasy && seen ? layoutInteriorRoomProps(r, floorRooms, { x, y, w, h }) : [];
         const fontSize = fantasy
-          ? Math.max(11, Math.min(18, Math.min(w, h) / 8.4, (w - 28) / Math.max(4, r.label.length * 0.52)))
+          ? Math.max(building ? 11 : 8, Math.min(building ? 18 : 13, Math.min(w, h) / 8.4, (w - 16) / Math.max(4, r.label.length * 0.52)))
           : Math.max(6, Math.min(13, (w - 12) / Math.max(3, r.label.length * 0.58)));
         const pillW = Math.min(w - 16, Math.max(36, r.label.length * fontSize * 0.56 + 16));
         const pillH = fontSize + 8;
@@ -144,7 +185,7 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
                 y={y}
                 width={w}
                 height={h}
-                fill={floorId === 'floor-boards' ? 'url(#interior-fantasy-boards)' : 'url(#interior-fantasy-flags)'}
+                fill={!building || floorId !== 'floor-boards' ? 'url(#interior-fantasy-flags)' : 'url(#interior-fantasy-boards)'}
               />
             ) : (
               <rect x={x} y={y} width={w} height={h} fill={seen ? (inkPaper ? '#f3e6c4' : p.visited) : p.unvisited} opacity={seen ? 1 : 0.78} />
@@ -186,7 +227,7 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
             )}
             <rect x={x} y={y} width={w} height={h} fill="none" stroke={fantasy ? '#3b2a18' : p.wall} strokeWidth={skin === 'scifi' ? 1.8 : fantasy ? 5.2 : 3.6} />
             <rect x={x + 2.4} y={y + 2.4} width={Math.max(0, w - 4.8)} height={Math.max(0, h - 4.8)} fill="none" stroke={p.wallInner} strokeWidth={1.1} />
-            {!seen && <rect x={x} y={y} width={w} height={h} fill={fantasy ? 'rgba(92, 68, 38, 0.28)' : p.fog} />}
+            {!seen && <rect x={x} y={y} width={w} height={h} fill={fantasy ? (building ? 'rgba(92, 68, 38, 0.28)' : 'rgba(42, 28, 14, 0.62)') : p.fog} />}
             {!fantasy && /stair|ladder|hatch|lift/i.test(`${r.label} ${r.id}`) && (
               <g>
                 {[0, 1, 2, 3, 4].map((i) => (
@@ -197,7 +238,7 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
                 </text>
               </g>
             )}
-            {fantasy ? (
+            {fantasy && (seen || building) ? (
               <g>
                 <rect
                   x={pillX - pillW / 2}
@@ -221,10 +262,10 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
                   strokeWidth={2.4}
                   paintOrder="stroke"
                 >
-                  {r.label}
+                  {r.isSecret && !seen ? 'Hidden Chamber' : r.label}
                 </text>
               </g>
-            ) : (
+            ) : !fantasy ? (
               <text
                 x={x + w / 2}
                 y={y + h / 2 + 3}
@@ -235,21 +276,47 @@ export const InteriorPlanCanvas: React.FC<Props> = ({ rooms, skin, visitedIds, s
               >
                 {r.label}
               </text>
-            )}
+            ) : null}
           </g>
         );
       })}
+      {!building &&
+        corridors.flatMap((hall) =>
+          floorRooms.flatMap((room) => {
+            const beside =
+              (hall.x >= room.x && hall.x < room.x + room.w && (hall.y === room.y - 1 || hall.y === room.y + room.h)) ||
+              (hall.y >= room.y && hall.y < room.y + room.h && (hall.x === room.x - 1 || hall.x === room.x + room.w));
+            if (!beside) return [];
+            const secret = !!room.isSecret;
+            const cx = pad + (hall.x + 0.5) * drawUnit;
+            const cy = pad + (hall.y + 0.5) * drawUnit;
+            return [
+              <rect
+                key={`${hall.id}-${room.id}-door`}
+                x={cx - 3.2}
+                y={cy - 3.2}
+                width={6.4}
+                height={6.4}
+                fill="#c4a574"
+                stroke={secret ? '#6a4a28' : '#3b2a18'}
+                strokeWidth={secret ? 1.6 : 1}
+                strokeDasharray={secret ? '2 2' : undefined}
+              />,
+            ];
+          })
+        )}
       {floorRooms.flatMap((r) =>
         r.links.map((tid) => {
           if (r.id > tid) return null;
           const t = floorRooms.find((o) => o.id === tid);
           if (!t) return null;
-          const door = doorGap(r, t, pad, unit);
+          const door = doorGap(r, t, pad, drawUnit);
           if (!door) return null;
+          const secret = r.edgeKinds?.[tid] === 'secret' || t.edgeKinds?.[r.id] === 'secret' || r.isSecret || t.isSecret;
           return (
             <g key={`${r.id}-${tid}`}>
-              <line x1={door.x1} y1={door.y1} x2={door.x2} y2={door.y2} stroke={fantasy ? '#c4a574' : inkPaper ? '#e6d3a8' : p.background} strokeWidth={5} />
-              <path d={door.swing} fill="none" stroke={p.ink} strokeWidth={1.2} />
+              <line x1={door.x1} y1={door.y1} x2={door.x2} y2={door.y2} stroke={fantasy ? '#c4a574' : inkPaper ? '#e6d3a8' : p.background} strokeWidth={secret ? 7 : 5} />
+              <path d={door.swing} fill="none" stroke={secret ? '#6a4a28' : p.ink} strokeWidth={secret ? 1.8 : 1.2} strokeDasharray={secret ? '3 3' : undefined} />
             </g>
           );
         })

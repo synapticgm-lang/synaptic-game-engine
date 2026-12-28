@@ -14,6 +14,7 @@ import { createHashRng } from './seededRng';
 import { dungeonTitle } from './places';
 import { insideTemplateFor, placeTemplateById, vesselTemplateForName } from './placeTemplates';
 import { familyForPlace, instantiateBlueprint, pickBlueprint } from './interiorLayoutLibrary';
+import { generateFloorplanInterior } from './floorplanFallback';
 import { alignFloorStack, attachBeside, floorPlanIssues, packFloorRooms, planRoomOf } from './floorPlan';
 
 export type MobRole = 'trash' | 'elite' | 'miniBoss' | 'boss';
@@ -1264,7 +1265,14 @@ function pickInteriorLayout(seed: string, place: string, rooms: string[] = [], v
   const premade = premadeFamily
     ? instantiateBlueprint(pickBlueprint({ seed: seed || 'interior', key: place || 'place', familyId: premadeFamily.id }))
     : undefined;
-  const inside = vessel ?? classic ?? premade;
+  const customBuilding =
+    /\b(house|hall|office|shop|counting|custom|residence|apartment|townhouse)\b/i.test(place) &&
+    !/\b(ruin|damaged|alone|somewhere|damage)\b/i.test(place);
+  const custom =
+    !vessel && !classic && !premade && !isDamagedPlace(place) && customBuilding
+      ? generateFloorplanInterior(seed || 'interior', place || 'building')
+      : undefined;
+  const inside = vessel ?? classic ?? premade ?? custom;
   const layouts = inside
     ? [inside]
     : scale === 'shed' ? SHED_LAYOUTS : scale === 'grand' ? GRAND_LAYOUTS : RUIN_LAYOUTS;
