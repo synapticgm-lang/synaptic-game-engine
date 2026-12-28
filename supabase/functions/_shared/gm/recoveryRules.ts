@@ -89,6 +89,20 @@ export function restAttemptBlockedReason(state: GameState, input: string): strin
   return restBlockedReason(state);
 }
 
+/**
+ * Why this rest did not happen, including a rest the place allows but that restores nothing.
+ * The typed receipt and the settled rest both read this, so a refused rest is never logged done.
+ */
+export function restRefusalReason(state: GameState, input: string): string | null {
+  const blocked = restAttemptBlockedReason(state, input);
+  if (blocked) return blocked;
+  if (journeyCampLine(input) && state.journey && isJourneyUnderway(state)) return null;
+  if (!(tabletopRestKind(input) || REST_RE.test(input ?? ''))) return null;
+  const settled = applyRestHeal(state, input);
+  if (!settled.blocked) return null;
+  return (settled.receipt || settled.fact || 'The rest could not restore anything here.').trim();
+}
+
 /** Rest / wait at a named hub with no live or pending fight and no open dungeon. */
 export function isSafeHubRest(state: GameState, input: string): boolean {
   if (!REST_RE.test(input ?? '')) return false;

@@ -1,5 +1,7 @@
 /** q72 — SCENE block + per-place visit log. Budget: SCENE <=200 tok; scene part <=300. */
 import { isSystemWindowLabel } from './chromeAuthority';
+import { propsHere } from './sceneFacts';
+import { UNDERWAY_HERE } from './locationName';
 import { presentNpcRecords, sheetMemoryLine } from './npcRecords';
 import { exitPlaceNames } from './placeNames';
 import { playerCommittedTravel } from './travelAuthority';
@@ -272,12 +274,17 @@ export function formatSceneBlock(state: GameState): string {
     creatures.push(rec.notes[0] ? `${rec.name} (${rec.notes[0]})` : rec.name);
   }
   const items: string[] = [];
-  for (const p of (state.sceneFacts?.props ?? []).slice(0, CAP)) {
+  const here = (state.currentLocation ?? '').trim().toLowerCase();
+  const onRoad = here === UNDERWAY_HERE.toLowerCase();
+  for (const p of propsHere(state).slice(0, CAP)) {
     if (state.systemHousing && isSystemWindowLabel(p)) continue;
     items.push(p);
   }
   for (const rec of Object.values(state.entityRecords ?? {})) {
     if (rec.kind !== 'item' || items.length >= CAP) continue;
+    if (onRoad) continue;
+    if (rec.place && here && rec.place.toLowerCase() !== here) continue;
+    if ((state.places ?? []).some((place) => (place.name ?? '').trim().toLowerCase() === rec.name.toLowerCase() && place.name.trim().toLowerCase() !== here)) continue;
     if ((state.inventory ?? []).some((i) => (i.name ?? '').toLowerCase() === rec.name.toLowerCase())) continue;
     if (items.some((i) => i.toLowerCase().startsWith(rec.name.toLowerCase()))) continue;
     items.push(rec.notes[0] ? `${rec.name} (${rec.notes[0]})` : rec.name);
@@ -415,7 +422,7 @@ export function mentionFromScene(state: GameState): string[] {
   const push = (n: string) => { const t = n.replace(WS, ' ').trim(); if (t && !names.some((x) => x.toLowerCase() === t.toLowerCase())) names.push(t); };
   push(state.currentLocation ?? '');
   for (const p of people(state)) push(p.name);
-  for (const p of state.sceneFacts?.props ?? []) {
+  for (const p of propsHere(state)) {
     if (state.systemHousing && isSystemWindowLabel(p)) continue;
     push(p);
   }

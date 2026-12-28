@@ -2073,7 +2073,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
       pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...nudge.receipts];
       stateRef.current = liveCurrent;
       // M3 — same turn spine as Fate (read → resolve with economy → commit → FactSheet/TurnLog via packet).
-      const spine = runTurnSpine(liveCurrent, sanitizedInput);
+      const spine = runTurnSpine(liveCurrent, sanitizedInput, stateAtTurnStart);
       liveCurrent = spine.state;
       {
         const spendLine = statSpendFromInput(liveCurrent, typedAction)

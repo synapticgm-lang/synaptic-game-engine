@@ -454,6 +454,15 @@ export function resolveRoundFight(
   if (res.inspirationSpent) receipts.push('Heroic Inspiration: spent');
   if (res.pcHp !== pc.hp) receipts.push(hpLine(pc.hp, res.pcHp));
   const facts = [...lead, ...relabel(combatFacts(res.events, pc.name), setup.labels)];
+  // A foe that drops the PC before the PC's turn leaves no swing. The writer must hear that.
+  if ((res.outcome === 'down' || res.outcome === 'dead') && !res.events.some((event) => event.k === 'attack' && event.pc)) {
+    const acted = res.events.some((event) =>
+      event.k === 'cast'
+      || (event.k === 'act' && event.pc && event.action !== 'skip')
+      || (event.k === 'heal' && event.who === pc.name),
+    );
+    facts.push(acted ? 'You did not get an attack.' : 'You did not get an attack. You were dropped before you could act.');
+  }
   if (opts.pre === 'flee') facts.unshift(`You tried to break away from ${enc.name} and failed; ${enc.name} forced the fight.`);
   if (opts.pre === 'parley') facts.unshift(`You tried to talk ${enc.name} down and failed; ${enc.name} forced the fight.`);
 

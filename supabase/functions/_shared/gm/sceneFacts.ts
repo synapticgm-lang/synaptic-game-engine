@@ -14,9 +14,53 @@ import { applyCardCrowdToFacts, buildSnapshotGist } from './openingPointerCard.t
 import { applyFollowersToHereSpot, hereSpotAt, hereSpotOccupants } from './hereSpot.ts';
 import { presenceFactsPatch } from './presentAuthority.ts';
 import { isJourneyUnderway } from './travelJourney.ts';
+import { UNDERWAY_HERE } from './locationName.ts';
+import { isSystemWindowLabel } from './chromeAuthority.ts';
 import { lockOpeningPhysicalFacts, preservePhysicalFacts } from './scenePhysical.ts';
 import { proseSaysEmpty } from './chipRules.ts';
 import { mentionsName } from './scenePresence.ts';
+
+function propLabel(prop: string | { label?: string }): string {
+  return (typeof prop === 'string' ? prop : prop.label ?? '').trim();
+}
+
+/**
+ * Props and landmark names belong to the settled place that holds them.
+ * A road leg carries none of the place just left, and a prop that names another place is not here.
+ */
+export function propsHere(state: GameState): string[] {
+  const props = state.sceneFacts?.props ?? [];
+  const here = (state.currentLocation ?? '').trim();
+  const hereKey = here.toLowerCase();
+  const onRoad = isJourneyUnderway(state) || hereKey === UNDERWAY_HERE.toLowerCase();
+  if (onRoad) return props.filter((prop) => isSystemWindowLabel(prop));
+  const owner = (state.sceneFacts?.propsPlace ?? '').trim().toLowerCase();
+  if (owner && hereKey && owner !== hereKey) return props.filter((prop) => isSystemWindowLabel(prop));
+  const places = state.places ?? [];
+  const current = places.find((place) => (place.name ?? '').trim().toLowerCase() === hereKey);
+  const currentProps = new Set(
+    [...(current?.props ?? []), ...(current?.roomProps ?? [])].map(propLabel).filter(Boolean).map((label) => label.toLowerCase()),
+  );
+  const foreignNames = new Set(
+    places.map((place) => (place.name ?? '').trim().toLowerCase()).filter((name) => name && name !== hereKey),
+  );
+  const foreignProps = new Set(
+    places
+      .filter((place) => (place.name ?? '').trim().toLowerCase() !== hereKey)
+      .flatMap((place) => [...(place.props ?? []), ...(place.roomProps ?? [])])
+      .map(propLabel)
+      .filter(Boolean)
+      .map((label) => label.toLowerCase()),
+  );
+  return props.filter((prop) => {
+    if (isSystemWindowLabel(prop)) return true;
+    const key = prop.trim().toLowerCase();
+    if (!key) return false;
+    if (foreignNames.has(key)) return false;
+    if (foreignProps.has(key) && !currentProps.has(key)) return false;
+    return true;
+  });
+}
 
 /** Arrival/presence crowd words — not the empty-room claim (that is proseSaysEmpty / placeSaysEmpty). */
 const CROWD =

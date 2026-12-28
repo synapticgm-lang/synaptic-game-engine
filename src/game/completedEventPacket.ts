@@ -36,7 +36,7 @@ import { isJourneyUnderway, isRoadLabel, isTripHere, journeyVerbForActionId, mee
 import { hasWriterCueChrome } from './writerCueLines';
 import { peopleHere } from './scenePresence';
 import { isBookForbiddenLedgerLine } from './ledgerToProse';
-import { emptySceneFacts } from './sceneFacts';
+import { emptySceneFacts, propsHere } from './sceneFacts';
 import { formatPhysicalSceneFacts, travelAwayFromBarredGateFact } from './scenePhysical';
 import { isExplorableDungeon, isInteriorMap } from './placeAuthority';
 import {
@@ -749,14 +749,6 @@ function corpseHere(state: GameState, kill: { place?: string; turn?: number } | 
   return true;
 }
 
-/** Props belong to the place that holds them. A prop from another place is not in this scene. */
-function propsHere(state: GameState): string[] {
-  const props = state.sceneFacts?.props ?? [];
-  const owner = (state.sceneFacts?.propsPlace ?? '').trim().toLowerCase();
-  const here = (state.currentLocation ?? '').trim().toLowerCase();
-  if (owner && here && owner !== here) return props.filter((prop) => isSystemWindowLabel(prop));
-  return props;
-}
 function livingLedgerPeople(state: GameState): string[] {
   const kill = state.sceneFacts?.lastKill;
   return realPresentPeople(state.sceneFacts?.present ?? []).filter((n) => !matchesLastKillName(n, kill));
@@ -2564,7 +2556,9 @@ function roomHasForgeTool(state: GameState): boolean {
     place?.description,
     place?.kind,
     ...propsHere(state),
-    ...(state.locationSheet?.interactables ?? []).map((row) => row.name ?? ''),
+    ...(((state.locationSheet?.name ?? '').trim().toLowerCase() === (state.currentLocation ?? '').trim().toLowerCase()
+      ? state.locationSheet?.interactables
+      : []) ?? []).map((row) => row.name ?? ''),
   ];
   return ROOM_FORGE.test(bits.filter(Boolean).join(' '));
 }
