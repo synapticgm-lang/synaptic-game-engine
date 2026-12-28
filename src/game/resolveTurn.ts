@@ -132,7 +132,7 @@ import {
   type LedgerRef,
   type TokenUseRef,
 } from './completedEventPacket';
-import { isTypedSystemRead } from './turnPrimaryEvent';
+import { isTypedSystemRead, sealSettledTurn } from './turnPrimaryEvent';
 import {
   postFilterGmOutput,
 } from './contentPostFilter';
@@ -2014,6 +2014,14 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         : applyTabletopQuestTurn(liveCurrent, sanitizedInput, hereAtTurnStart, check.skippedRoll ? undefined : check.record?.outcome);
       liveCurrent = tabletopTurn.state;
       pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...tabletopTurn.receipts];
+      // Arrival can finish the entry step. The foe for the next step is engaged after that credit.
+      if (!dyingTurn && liveCurrent.currentLocation && liveCurrent.currentLocation !== hereAtTurnStart) {
+        const foeHere = engageQuestFoeHere(liveCurrent);
+        if (foeHere) {
+          liveCurrent = foeHere.state;
+          pendingArcStatusReceipts = [...pendingArcStatusReceipts, foeHere.fact];
+        }
+      }
       // tt-build-chipcheck: a picked shop chip runs buyItem/sellItem; its receipt is the writer's fact.
       const shopTurn = dyingTurn ? null : resolveShopChip(liveCurrent, sanitizedInput);
       if (shopTurn) {
@@ -2066,6 +2074,29 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         const line = spine.receipts[i]!;
         if (line && !pendingArcStatusReceipts.includes(line)) pendingArcStatusReceipts.push(line);
       }
+      // A blocked deed leaves quests and the bag as they were. Credit waits until the act can settle.
+      let questFacts = tabletopTurn.facts;
+      let questCues = tabletopTurn.cues;
+      const deed = sealSettledTurn(liveCurrent, sanitizedInput, {
+        priorState: stateAtTurnStart,
+        questSteps: questCues,
+        engineResult: [...(tabletopTurn.facts ?? []), ...(spine.engineResult ? [spine.engineResult] : [])].join(' '),
+      });
+      if (deed.eventOutcome === 'blocked') {
+        const questsMoved = JSON.stringify(liveCurrent.quests ?? []) !== JSON.stringify(stateAtTurnStart.quests ?? []);
+        const bagMoved = JSON.stringify((liveCurrent.inventory ?? []).map((item) => [item.id, item.name, item.quantity ?? 1]))
+          !== JSON.stringify((stateAtTurnStart.inventory ?? []).map((item) => [item.id, item.name, item.quantity ?? 1]));
+        if (questsMoved || bagMoved) {
+          liveCurrent = {
+            ...liveCurrent,
+            quests: stateAtTurnStart.quests,
+            inventory: stateAtTurnStart.inventory,
+          };
+          pendingArcStatusReceipts = pendingArcStatusReceipts.filter((line) => !/^Quest stage:/i.test(line));
+          questFacts = undefined;
+          questCues = undefined;
+        }
+      }
       // 28g — the engine's resolved result for this action is a required fact for the writer and the warden.
       const engineFact = statSpendFact || engineResultFact([
         ...(systemsArc?.systemReceipts ?? []),
@@ -2074,7 +2105,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         ...originReceipts,
         ...dungeonTurn.receipts,
         ...storyTurn.receipts,
-        ...(tabletopTurn.facts ?? []),
+        ...(questFacts ?? []),
         ...(shopTurn?.facts ?? []),
         ...(questOfferTurn?.receipts ?? []),
         ...nudge.receipts,
@@ -2123,7 +2154,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         engineResult: engineFact,
         readerStepResults: readerStepResults.length ? readerStepResults : undefined,
         questCues: questOfferTurn?.cues,
-        questSteps: tabletopTurn.cues,
+        questSteps: questCues,
         travel: travelOutcome(travelCommit, hereBeforeMove, liveCurrent),
         reader: readerFlags(settingsRef.current),
         priorState: priorStateForGear,

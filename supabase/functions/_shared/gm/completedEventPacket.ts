@@ -733,6 +733,12 @@ function isIntentRemainderNoun(raw: string): boolean {
   if (/\bdirect question\b/i.test(t)) return true;
   return false;
 }
+/** A corpse belongs to the place where the fight ended. */
+function corpseHere(state: GameState, kill: { place?: string } | null | undefined): boolean {
+  const place = (kill?.place ?? '').trim().toLowerCase();
+  if (!place) return true;
+  return place === (state.currentLocation ?? '').trim().toLowerCase();
+}
 function livingLedgerPeople(state: GameState): string[] {
   const kill = state.sceneFacts?.lastKill;
   return realPresentPeople(state.sceneFacts?.present ?? []).filter((n) => !matchesLastKillName(n, kill));
@@ -746,7 +752,7 @@ function matchLedgerNoun(
   if (!t || isIntentRemainderNoun(t)) return undefined;
   const kill = state.sceneFacts?.lastKill;
   const corpse =
-    kill?.name && kill.outcome === 'victory' && kill.remains ? kill.name : undefined;
+    kill?.name && kill.outcome === 'victory' && kill.remains && corpseHere(state, kill) ? kill.name : undefined;
   const pool = [
     ...livingLedgerPeople(state),
     state.activeEncounter?.name?.trim(),
@@ -813,7 +819,7 @@ function extractTarget(input: string, state: GameState): string | undefined {
   const enc = state.activeEncounter?.name?.trim();
   if (enc && (verb === 'attacked' || verb === 'parleyed' || verb === 'fled')) return enc;
   const kill = state.sceneFacts?.lastKill;
-  if (kill?.name && allowCorpse && verb !== 'spoke') return kill.name;
+  if (kill?.name && allowCorpse && verb !== 'spoke' && corpseHere(state, kill)) return kill.name;
   if (verb === 'spoke') {
     const here = livingLedgerPeople(state);
     // Nameless ask with one person here only; plural CAST must come from a bound chip.
@@ -1260,7 +1266,7 @@ export function compileNounAllowlist(
   const retired = state.openingEstablishment?.instance?.retiredNames;
   const kill = state.sceneFacts?.lastKill;
   // A corpse that still remains may be named. A beaten foe who is no longer the corpse stays off the list.
-  const corpseName = kill?.outcome === 'victory' && kill.remains
+  const corpseName = kill?.outcome === 'victory' && kill.remains && corpseHere(state, kill)
     ? (kill.name ?? '').trim().toLowerCase()
     : '';
   const fallen = [
@@ -1419,7 +1425,7 @@ export function compileRefEnum(
       if (foe && role && enc.canSpeak) foe.speaks = true;
     }
     const kill = state.sceneFacts?.lastKill;
-    if (kill?.name && kill.remains && kill.outcome === 'victory') {
+    if (kill?.name && kill.remains && kill.outcome === 'victory' && corpseHere(state, kill)) {
       add(`corpse:${slugRefId(kill.name)}`, kill.name, 'corpse');
     }
     // Tabletop: worn kit is a ref only on a turn that uses it, so the writer has no kit list to paste.
@@ -1760,6 +1766,7 @@ export function buildCompletedEventPacket(
     || settledTurn.kind === 'talk'
     || settledTurn.kind === 'ask'
     || settledTurn.kind === 'offer'
+    || (settledTurn.kind === 'other' && /\b(?:hand|give|deliver|return)\b/i.test(settledTurn.attempted ?? ''))
     || (settledTurn.kind === 'attack' && settledTurn.outcome !== 'success');
   const resolvedOutcome: EventOutcome = verb
     ? resolveOutcome(state, verb, action, extras?.travel)
@@ -1866,7 +1873,7 @@ export function buildCompletedEventPacket(
       .filter(Boolean),
     gates: gateFactLines(state),
     location,
-    lastKill: justKilled || (kill?.remains && kill.outcome === 'victory') ? kill : undefined,
+    lastKill: (justKilled || (kill?.remains && kill.outcome === 'victory')) && corpseHere(state, kill) ? kill : undefined,
     justKilled,
     combatLive: !!enc && !justKilled,
     mood: state.sceneFacts?.tension && state.sceneFacts.tension !== 'unknown' ? state.sceneFacts.tension : undefined,

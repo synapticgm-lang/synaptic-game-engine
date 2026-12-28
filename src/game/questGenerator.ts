@@ -218,7 +218,8 @@ function generateSideQuest(state: GameState, seed: SideQuestSeed): {
     const trouble = troubles[stratIndex % troubles.length]!;
     const turning = turningPts[stratIndex % turningPts.length]!;
     hookText = `${trouble.text}; turning point: ${turning.text}`;
-    foe = trouble.text;
+    // Datasworn trouble titles are LitRPG bounty names. Story RPG steps use the place, not that title.
+    foe = mode === 'litrpg' ? trouble.text : (away || place || 'the road');
     if (mode === 'litrpg') {
       name = `System bounty: ${trouble.text}`;
       const xp = 40;

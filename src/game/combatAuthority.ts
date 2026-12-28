@@ -34,6 +34,8 @@ export type LastKill = {
   remains: boolean;
   /** s82 Root B — the body was searched; the fight already paid its drop. */
   looted?: boolean;
+  /** The place the body lies. A later road does not inherit it. */
+  place?: string;
 };
 
 const BEAST_NAME =
@@ -223,7 +225,7 @@ export function attachLastKill(state: GameState, kill: LastKill): GameState {
     if (matchesLastKillName(p, kill)) next = unseat(next, p, 'engine');
   }
   return applyPresenceFacts(next, {
-    lastKill: kill,
+    lastKill: { ...kill, place: kill.place ?? state.currentLocation },
     tension: kill.outcome === 'victory' ? 'tense' : next.sceneFacts?.tension,
   });
 }

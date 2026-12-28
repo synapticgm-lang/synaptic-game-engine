@@ -335,7 +335,10 @@ function factLines(state: GameState, turns: { player: LogEntry; gm: LogEntry }[]
     // "Bell-Warden escape" read as the foe leaving. Escape and defeat are both the player's.
     const pc = state.character?.name?.trim() || 'the player';
     const ended = { victory: `${kill.name} killed`, defeat: `${pc} lost the fight with ${kill.name}`, escape: `${pc} fled from ${kill.name}` };
-    facts.push({ turn: kill.turn, text: ended[kill.outcome] ?? `${kill.name} ended` });
+    const killPlace = (kill.place ?? '').trim();
+    const elsewhere = !!killPlace && killPlace.toLowerCase() !== (state.currentLocation ?? '').trim().toLowerCase();
+    const text = ended[kill.outcome] ?? `${kill.name} ended`;
+    facts.push({ turn: kill.turn, text: elsewhere ? `${text} at ${killPlace}` : text });
   }
   const prevPlace = norm(state.previousLocationSheet?.name);
   const herePlace = norm(state.currentLocation);

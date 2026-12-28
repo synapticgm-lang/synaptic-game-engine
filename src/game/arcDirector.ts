@@ -813,7 +813,10 @@ export function runArcDirectorBeforeGm(
   let rested = false;
   {
     const rest = applyRestHeal(working, playerInput);
-    if (rest.receipt) {
+    if (rest.blocked && rest.receipt) {
+      systemReceipts.push(rest.receipt);
+      mandates.push(`ENGINE RESULT (required fact — state it plainly): ${rest.fact ?? rest.receipt}`);
+    } else if (rest.receipt) {
       rested = true;
       working = rest.state;
       if (rest.dieLine) systemReceipts.push(rest.dieLine);

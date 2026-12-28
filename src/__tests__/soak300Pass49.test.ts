@@ -109,7 +109,8 @@ describe('Pass 49 item 1 — a quest step is credited only for its own act, and 
     expect(mine(await play(there(), 'I look around.'), 'wager')).toBe('110');
     const given = await play(there(), 'I hand over the package.');
     expect(mine(given, 'wager')).toBe('111');
-    expect(settledOf(given).fact).toMatch(/Jax handed it over at Stone Doors of the Side Chapel/);
+    expect(settledOf(given).fact).toMatch(/handed it over/i);
+    expect(settledOf(given).eventOutcome).not.toBe('blocked');
   });
 
   it.each([
@@ -134,8 +135,12 @@ describe('Pass 49 item 1 — a quest step is credited only for its own act, and 
   it('LitRPG T112: entering the Spire moves the player through its gate, and only then is it credited', async () => {
     const next = await play(plaza({ quests: [ascent(0)] }), 'I enter the Spire.');
     expect(next.journey?.to).toBe('Floor 1 Antechamber');
-    expect(mine(next, 'ascent')).toBe('1000');
-    expect(settledOf(next).fact).toMatch(/set out toward Floor 1 Antechamber.*Jax entered the Spire/);
+    expect(mine(next, 'ascent')).toBe('0000');
+    expect(settledOf(next).fact).toMatch(/set out toward Floor 1 Antechamber/);
+    expect(settledOf(next).fact).not.toMatch(/entered the Spire/);
+    const arrived = await play(next, 'Walk on');
+    expect(arrived.currentLocation).toBe('Floor 1 Antechamber');
+    expect(mine(arrived, 'ascent')).toBe('1000');
   });
 
   it('a topic is only the step when it shares something with it', () => {

@@ -228,10 +228,11 @@ function transferQuestLoad(state: GameState, action: string, step: QuestObjectiv
   const item = carriedQuestLoad(state, action, step);
   // A quest load the bag never held can still be handed over. A carried load must leave the bag.
   if (!item) return state;
-  const recipient = (step.target?.name ?? '').trim().toLowerCase();
+  const recipient = (step.target?.kind === 'person' ? step.target.name : step.people?.[0] ?? '').trim().toLowerCase();
   const here = peopleHere(state).map((name) => name.toLowerCase());
   const met = !recipient || here.some((name) => name === recipient || name.includes(recipient) || recipient.includes(name));
-  if (!met && targetSpot(state, step) !== true) return null;
+  // A handover needs the receiver here and the player at the step. Standing near the door is not enough.
+  if (!met || targetSpot(state, step) !== true) return null;
   const inventory = (state.inventory ?? []).flatMap((row) => {
     if (row.id !== item.id && row.name !== item.name) return [row];
     const left = (row.quantity ?? 1) - 1;
@@ -263,12 +264,14 @@ export function findQuestTargets(
   const cues: string[] = [];
   const actor = (state.character?.name ?? '').trim() || 'The player';
   if (!action) return { state, receipts, facts, cues };
-  // A failed check cannot advance a quest stage. What the engine recorded (a fight won, a load brought in) still counts.
+  // A failed or blocked act cannot advance a quest stage. What the engine recorded (a fight won, a load brought in) still counts.
   const failed = actFailed || state.lastCheckResult?.outcome === 'failure' || state.lastCheckResult?.outcome === 'fail';
   // Going in is done from the place just left: the player walked through its gate, and HERE is now the far side.
   const leftBehind = hereBefore && hereBefore !== state.currentLocation ? { ...state, currentLocation: hereBefore } : null;
+  const arrivedIn = (o: QuestObjective) =>
+    isEnterStep(o.description) && !state.journey && !!hereBefore && hereBefore !== state.currentLocation && !/\broad\b/i.test(state.currentLocation ?? '');
   const atSpot = (o: QuestObjective) =>
-    targetSpot(state, o) === true || (!!leftBehind && isEnterStep(o.description) && targetSpot(leftBehind, o) === true);
+    arrivedIn(o) || targetSpot(state, o) === true || (!!leftBehind && isEnterStep(o.description) && targetSpot(leftBehind, o) === true);
   let working = state;
   const quests = (state.quests ?? []).map((q) => {
     if (q.status !== 'active') return q;
@@ -283,9 +286,9 @@ export function findQuestTargets(
       const won = wonThisTurn(working, o);
       // The recorded fight is its own proof of where it was won.
       if (!carried && !won && !atSpot(o)) return o;
-      if (!carried && !won && (failed || !actionMatchesObjective(o, action))) return o;
-      // Entering counts only when the turn actually moved: a journey started, or HERE changed.
-      if (isEnterStep(o.description) && !working.journey && !(hereBefore && hereBefore !== working.currentLocation)) return o;
+      if (!carried && !won && !arrivedIn(o) && (failed || !actionMatchesObjective(o, action))) return o;
+      // Entering counts only on arrival. Setting out, or standing on the road, is not being inside.
+      if (isEnterStep(o.description) && !arrivedIn(o)) return o;
       // With no place to tie it down, a deed counts only in its turn, and on the floor it names.
       if ((won || !o.target.place) && o.target.kind !== 'person' && ((idx !== current && !o.optional) || !onNamedFloor(state, o))) return o;
       if (defeatStageOpen(working, o.description) && !defeatRecorded(working, o)) return o;
@@ -302,8 +305,11 @@ export function findQuestTargets(
       receipts.push(`Quest stage: ${q.name} — ${stepChip(o) ?? o.description}`);
       const d = o.description.trim();
       const deed = `${d.charAt(0).toLowerCase()}${d.slice(1)}`;
-      facts.push(`You ${deed}`);
-      cues.push(clauseToThirdPerson(deed, actor));
+      const fact = `You ${deed}`;
+      const cue = clauseToThirdPerson(deed, actor);
+      // Two quests can close on the same deed. The page says that deed once.
+      if (!facts.includes(fact)) facts.push(fact);
+      if (!cues.includes(cue)) cues.push(cue);
       return { ...o, completed: true, target: { ...o.target!, foundTurn: working.turn ?? 0 } };
     });
     if (!hit) return q;

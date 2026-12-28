@@ -232,7 +232,9 @@ export function mergeSceneFacts(prev: SceneFacts | undefined, next: SceneFacts):
     crowd,
     noise: next.noise !== 'unknown' ? next.noise : prev.noise,
     present,
-    props: Array.from(new Set([...prevProps, ...nextProps])),
+    props: prev.propsPlace && next.propsPlace && prev.propsPlace !== next.propsPlace
+      ? [...nextProps]
+      : Array.from(new Set([...prevProps, ...nextProps])),
     lastBeat: next.lastBeat || prev.lastBeat,
     updatedTurn: next.updatedTurn,
     timeOfDay: next.timeOfDay !== 'unknown' ? next.timeOfDay : prev.timeOfDay,

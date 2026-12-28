@@ -338,7 +338,7 @@ function settleFoePresence(
   }
   if (outcome === 'victory') {
     next = applyPresenceFacts(next, {
-      lastKill: { name, outcome: 'victory' as const, turn: state.turn, remains: true },
+      lastKill: { name, outcome: 'victory' as const, turn: state.turn, remains: true, place: state.currentLocation },
       tension: 'tense',
     });
     const beaten = [...(next.defeatedFoes ?? [])];

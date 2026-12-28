@@ -1,6 +1,6 @@
 import type { GameEvent } from './parser';
 import type { GameState, Item, Rarity } from './types';
-import { addItem, canAddItem } from './inventory';
+import { addItem, canAddItem, stackUnequippedDuplicates } from './inventory';
 import { carryLine, fitCarry } from './rules/encumbrance';
 import { carriedCoinLb } from './rules/coins';
 import { deriveTabletopSheet } from './tabletop/characterBuild';
@@ -144,7 +144,7 @@ export function applyStructuralEvents(
           notes.push(result.reason ?? 'Could not add item');
           continue;
         }
-        next = { ...next, inventory: [...next.inventory, item] };
+        next = { ...next, inventory: stackUnequippedDuplicates([...(next.inventory ?? []), item]) };
       } else {
         next = result.state;
       }

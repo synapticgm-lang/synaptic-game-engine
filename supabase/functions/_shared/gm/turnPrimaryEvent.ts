@@ -469,7 +469,7 @@ function speechActAddressee(state: GameState, action: string): string | null {
   return null;
 }
 
-function namedAddressee(state: GameState, action: string, step: IntentStep | undefined): string | null {
+function namedAddressee(state: GameState, action: string, step: IntentStep | undefined, priorFoe?: string | null): string | null {
   const chip = action.match(/^person:(.+):(talk|ask|insight|read|skill|press|agenda)$/i);
   if (chip?.[1]) {
     const id = chip[1].toLowerCase();
@@ -488,6 +488,11 @@ function namedAddressee(state: GameState, action: string, step: IntentStep | und
   }
   const spoken = speechActAddressee(state, action);
   if (spoken) return spoken;
+  // A de-escalation that names nobody is aimed at the hostile here, not at a bystander or the last person spoken to.
+  if (/\b(?:persuade|parley|stand down|talk (?:it|them) down)\b/i.test(action) && !firstNamedIn(presentNames(state), action)) {
+    const foe = (state.activeEncounter?.name ?? priorFoe ?? state.sceneFacts?.pendingEncounter?.name ?? hostileNames(state)[0] ?? '').trim();
+    if (foe) return foe;
+  }
   const meetingTalk = (action ?? '').match(/^journey:meeting:[^:]+:(?:talk|ask|parley)\b/i);
   if (meetingTalk) {
     const leader = (liveRoadEncounter(state)?.name ?? '').trim();
@@ -799,7 +804,10 @@ function settleConversationAnswers(
       fact: `${addressee} said, "${spokenAs(addressee, known)}."`,
     }];
   }
-  return [openResponse(state, addressee, subject, npcLacksAskedFact(state, addressee, action) || question ? subject : undefined)];
+  const open = openResponse(state, addressee, subject, npcLacksAskedFact(state, addressee, action) || question ? subject : undefined);
+  // An open answer still has to be sayable. The emergency page cannot drop a blank reply,
+  // and the reply does not repeat the player's question.
+  return [{ ...open, fact: `${addressee} answers.` }];
 }
 
 function inventoryNamesGained(before: GameState | undefined, after: GameState): string[] {
@@ -1050,6 +1058,8 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
   if (record.kind === 'use-item' && record.outcome === 'failure' && extras?.questSteps?.length) {
     return { ...record, kind: 'other', targets: [], outcome: 'success', reason: undefined, fact: credited.join(' '), required: credited, pageSlots: [], verb: 'acted', eventOutcome: 'resolved' };
   }
+  // A blocked or failed act keeps no quest credit on the page.
+  if (record.outcome === 'failure' || record.outcome === 'refusal' || record.eventOutcome === 'blocked') return record;
   return {
     ...record,
     fact: [record.fact ?? '', ...credited].filter(Boolean).join(' '),
@@ -1454,6 +1464,28 @@ function sealAct(state: GameState, action: string, extras?: SealTurnExtras): Set
       ? (state.inventory ?? []).find((row) => row.id === consumed.id)?.quantity ?? 0
       : 0;
     const regained = consumed && isHealingItem(consumed) ? hp - (extras?.priorState?.character?.hp ?? hp) : 0;
+    const restRefused = kind === 'rest' && /\b(?:cannot rest|not safe enough to rest|could not restore)\b/i.test(extras?.engineResult ?? '');
+    const restChanged = kind === 'rest' && !!extras?.priorState && (
+      (extras.priorState.character?.hp ?? hp) !== hp
+      || (extras.priorState.worldHour ?? null) !== (state.worldHour ?? null)
+      || (extras.priorState.worldDay ?? null) !== (state.worldDay ?? null)
+    );
+    if (kind === 'rest' && (restRefused || (extras?.priorState && !restChanged && hp < maxHp))) {
+      const reason = (extras?.engineResult ?? '').match(/[^.]*\b(?:cannot rest|not safe enough to rest|could not restore)[^.]*\.?/i)?.[0]?.trim()
+        || `${actor} could not rest. HP stays ${hp}/${maxHp}.`;
+      return {
+        ...base,
+        kind,
+        targets: [],
+        outcome: 'failure',
+        reason,
+        fact: reason,
+        required: [reason],
+        pageSlots: [reason],
+        verb: 'waited',
+        eventOutcome: 'blocked',
+      };
+    }
     const fact = kind === 'rest'
       ? `${actor} rested. HP ${hp}/${maxHp}.`
       : consumed
@@ -1654,7 +1686,8 @@ function sealAct(state: GameState, action: string, extras?: SealTurnExtras): Set
   }
 
   const commercialPersuade = speechStep?.action === 'persuade' && /\b(?:haggle|barter|bargain|price|passage|fare)\b/i.test(action);
-  const bargainNamed = commercialPersuade ? namedAddressee(state, action, speechStep) : null;
+  const priorFoe = extras?.priorState?.activeEncounter?.name ?? null;
+  const bargainNamed = commercialPersuade ? namedAddressee(state, action, speechStep, priorFoe) : null;
   const bargainPresent = !!(
     bargainNamed
     && bargainNamed.trim().toLowerCase() !== actor.toLowerCase()
@@ -1662,7 +1695,7 @@ function sealAct(state: GameState, action: string, extras?: SealTurnExtras): Set
     && isLivingPresentName(state, bargainNamed)
   );
   if ((offer || speechStep) && (!commercialPersuade || bargainPresent)) {
-    const namedRaw = namedAddressee(state, action, speechStep);
+    const namedRaw = namedAddressee(state, action, speechStep, priorFoe);
     const named = namedRaw && namedRaw.trim().toLowerCase() !== actor.toLowerCase() ? namedRaw : null;
     const untargetedCall = !named && !offer && speechStep?.action === 'talk';
     const listeners = speakersHere(state);
@@ -1846,6 +1879,33 @@ function sealAct(state: GameState, action: string, extras?: SealTurnExtras): Set
       pageSlots: [fact],
       verb: 'fled',
       eventOutcome: 'resolved',
+    };
+  }
+
+  // A handover is its own deed. It succeeds only when the load left the bag; otherwise it is blocked and nothing moves.
+  if (/\bhand(?:s|ed|ing)?\b.+\bover\b|\b(?:give|deliver|return)\b.+\b(?:package|parcel|medallion|proof|invitation|goods|it)\b/i.test(action)) {
+    const before = extras?.priorState?.inventory ?? [];
+    const after = state.inventory ?? [];
+    const left = before.some((item) => {
+      const now = after.find((row) => row.id === item.id || row.name === item.name);
+      return (now?.quantity ?? 0) < (item.quantity ?? 1);
+    });
+    const credited = (extras?.questSteps ?? []).some((row) => /\bhand/i.test(row));
+    const done = left || credited;
+    const fact = done
+      ? ''
+      : `${actor} could not hand it over. The handover is blocked.`;
+    return {
+      ...base,
+      kind: 'other',
+      targets: [],
+      outcome: done ? 'success' : 'failure',
+      reason: done ? undefined : fact,
+      fact: fact || undefined,
+      required: fact ? [fact] : [],
+      pageSlots: fact ? [fact] : [],
+      verb: done ? 'used' : 'waited',
+      eventOutcome: done ? 'resolved' : 'blocked',
     };
   }
 

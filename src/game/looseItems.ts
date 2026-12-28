@@ -16,6 +16,7 @@ import { parsePlayerIntent } from './intentParser';
 import { runPlayerCheck } from './checkMath';
 import { hubsForBibleId } from './outdoorHubs';
 import { emptySceneFacts } from './sceneFacts';
+import { stackUnequippedDuplicates } from './inventory';
 
 /**
  * Brief 51 / 59 — one kit id for Search finds: stamped on searchFound and stored
@@ -184,7 +185,7 @@ export function pickUpLooseItem(state: GameState, labelOrId: string): { state: G
 
   const next = updateNodeLooseItems(state, (items) => items.filter((l) => l.id !== hit.id));
   return {
-    state: { ...next, inventory: [...(next.inventory ?? []), restored] },
+    state: { ...next, inventory: stackUnequippedDuplicates([...(next.inventory ?? []), restored]) },
     item: restored,
   };
 }

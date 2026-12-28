@@ -715,7 +715,7 @@ export function isLeaveSceneAction(action: string | undefined): boolean {
   return a
     .split(/(?<=[.!?])\s*/)
     .map((s) => s.trim())
-    .some((s) => s && LEAVE_MOVE.test(s) && !LEAVE_QUESTION.test(s) && !/\b(?:before|if|when)\s+(?:i|you|we)\s+leave\b/i.test(s));
+    .some((s) => s && LEAVE_MOVE.test(s) && !LEAVE_QUESTION.test(s) && !/\b(?:before|if|when)\s+(?:i|you|we)\s+leave\b/i.test(s) && !/\bexit\b.+\b(?:register|report|ask|talk|speak)\b/i.test(s));
 }
 
 /**

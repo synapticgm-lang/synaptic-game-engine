@@ -166,10 +166,12 @@ describe('Pass 50 stage 3 — quest credit follows the settled event', () => {
     expect(entered.turn).toBe(101);
     expect(entered.journey?.to).toBe('Floor 1 Antechamber');
     expect(entered.currentLocation).not.toBe(PLAZA);
-    expect(mine(entered, 'ascent')).toBe('1000');
+    expect(mine(entered, 'ascent')).toBe('0000');
     expect(pageOf(entered)).not.toBe(pageOf(before));
+    expect(pageOf(entered)).not.toMatch(/entered the Spire/i);
     const arrived = await play(entered, 'Walk on');
     expect(arrived.currentLocation).toBe('Floor 1 Antechamber');
+    expect(mine(arrived, 'ascent')).toBe('1000');
     expect(arrived.activeEncounter?.name).toBe('Floor Warden');
   });
 
@@ -219,7 +221,9 @@ describe('Pass 50 stages 4 and 5 — one record, and the page shows what settled
       character: { ...plaza().character, name: 'Jax', level: 1, xp: 149, xpToNext: 150, hp: 31, maxHp: 31 },
       quests: [ascent(0)],
     });
-    const next = await play(near, 'I enter the Spire.');
+    const setOut = await play(near, 'I enter the Spire.');
+    expect(setOut.character.level).toBe(1);
+    const next = await play(setOut, 'Walk on');
     expect(next.character.level).toBe(2);
     expect(next.completedEvent?.scenePlan?.systemDisplay?.join(' ')).toMatch(/reached level 2/);
     expect(pageOf(next)).toMatch(/reached level 2/);

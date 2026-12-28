@@ -78,7 +78,7 @@ export function buildScenePlan(state: GameState, packet: CompletedEventPacket): 
       kind: 'speech',
       speakerId: speakerId(record.speech.addressee),
       required: true,
-      fact: record.speech.answers?.find((row) => row.kind !== 'open')?.fact ?? `${record.speech.addressee} answers.`,
+      fact: record.speech.answers?.find((row) => row.fact)?.fact || `${record.speech.addressee} answers.`,
     });
   }
   if (record?.fact) beats.push({ id: 'outcome', kind: 'outcome', required: true, fact: record.fact });
@@ -164,7 +164,7 @@ export function renderEmergencyScene(plan: ScenePlan, record?: SettledTurnRecord
   say(ownFact);
   if (!failed && plan.work?.outcome === 'blocked') say(`The ${plan.work.itemName} was not made`);
   if (plan.social?.response === 'refusal') say(`${plan.social.respondent} refused`);
-  else for (const answer of record?.speech?.answers ?? []) if (answer.kind !== 'open') say(answer.fact);
+  else for (const answer of record?.speech?.answers ?? []) say(answer.fact || (answer.respondent ? `${answer.respondent} answers.` : ''));
   if (!lines.length) say(`${plan.actor} ${record?.secondary?.travel ? 'came to' : 'stayed at'} ${plan.place}`);
   return lines.join(' ').replace(/\bI am listening\b/gi, '').replace(/\s+/g, ' ').trim();
 }

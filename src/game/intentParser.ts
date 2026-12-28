@@ -1839,6 +1839,8 @@ function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStep
   if (/\bask\s+(?:about|regarding)\b|\bask\s+\w[\w\s'-]{0,30}\s+about\b/i.test(clause)) return 'ask_about';
   // Chip family: Press your standing with <NPC> → persuade (one pattern, not per-chip).
   if (/\bpress\s+(?:your\s+)?standing\s+with\b/i.test(clause)) return 'persuade';
+  // Pressing people for a name or an answer is a question, not a swing and not a march.
+  if (/\bpress\b/i.test(clause) && /\b(?:for|about)\b/i.test(clause) && !/\bpress\s+deeper\b/i.test(clause)) return 'ask_about';
   if (/\bpersuade\b|\bconvince\b/i.test(clause)) return 'persuade';
   if (/\bintimidate\b|\bthreaten\b/i.test(clause)) return 'intimidate';
   if (/\bdeceive\b|\blie\s+to\b|\bbluff\b/i.test(clause)) return 'deceive';
@@ -1855,11 +1857,15 @@ function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStep
   }
   if (/\btake\s+stock\b/i.test(clause)) return ctx.engineMode === 'litrpg' ? 'system_read' : 'status_read';
   // "Take a long rest" is rest. The leading take is not picking up an object.
-  if (/\b(?:long|short)\s+rest\b|\btake\s+(?:a\s+)?(?:long\s+|short\s+)?rest\b|\brest\s+for\s+the\s+night\b|\b(?:sleep|make camp|bed down)\b/i.test(clause)) return 'rest';
+  if (/\b(?:long|short|brief)\s+rest\b|\btake\s+(?:a\s+)?(?:long\s+|short\s+|brief\s+)?rest\b|\brest\s+for\s+the\s+night\b|\b(?:sleep|make camp|bed down)\b/i.test(clause)) return 'rest';
   if (/\bcheck(?:s|ed|ing)?\s+(?:myself|my(?:self)?|wounds|injuries|what)\b/i.test(clause)) return 'inspect';
   if (/\bpoint me (?:at|to)\b/i.test(clause)) return 'ask_about';
   // Asking to be taken on for work is talk. A living person is not a loot target.
   if (/\b(?:apprentice|apprenticeship|hire me|work for|take me on)\b/i.test(clause)) return 'talk';
+  // Searching, scrapping, or taking is that act. A later "use" in the same line does not wear or spend a carried item.
+  if (/\b(?:search|scrap|look for|take|pick\s+up|grab)\b/i.test(clause) && !/\b(?:equip|wield|wear|put on)\b/i.test(clause)) {
+    return /\b(?:search|scrap|look for)\b/i.test(clause) ? 'search' : 'take';
+  }
   if (/\btake\b|\bpick\s+up\b|\bgrab\b/i.test(clause)) return 'take';
   if (/\bparley\b|\btalk\s+(?:it|them)\s+down\b|\bnegotiate\b/i.test(clause)) return 'persuade';
   // Looking for stairs or a passage is a search. "Passage" is not a fare unless the line is about paying.
