@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FANTASY_MAP_ASSET_IDS, fantasyFloorForRoom, fantasyMapAssetUrl, fantasyRoofForRole } from '../data/fantasyMapAssets';
 import { generateTownLayout, plotsForTown } from './townLayoutGenerator';
-import { dungeonPropsForRoom, fantasyPropsForRoom, layoutInteriorRoomProps, layoutRoomProps } from './interiorPropLayout';
+import { dungeonPropsForRoom, layoutInteriorRoomProps, layoutRoomProps } from './interiorPropLayout';
 import { catmullRom, organicCoastPath } from './fantasyCartography';
 
 const root = resolve(__dirname, '../..');
@@ -27,15 +27,8 @@ describe('fantasy map art pack', () => {
     expect(fantasyRoofForRole('temple')).toBe('roof-temple');
     expect(fantasyFloorForRoom('Common Room')).toBe('floor-boards');
     expect(fantasyFloorForRoom('Kitchen')).toBe('floor-flagstone');
-    expect(fantasyPropsForRoom('Guest Room')).toContain('prop-bed');
-    expect(fantasyPropsForRoom('Stair')).toContain('prop-stairs');
-    expect(fantasyPropsForRoom('Tavern Door')).toEqual([]);
-    expect(fantasyPropsForRoom('Cellar Trapdoor')).toContain('prop-barrels');
-    expect(fantasyPropsForRoom('Cellar Trapdoor')).not.toContain('prop-table');
-    expect(fantasyPropsForRoom('Kitchen')).toEqual(['prop-table']);
-    expect(fantasyPropsForRoom('Kitchen')).not.toContain('prop-hearth');
-    expect(fantasyPropsForRoom('Smithy Forge')).toContain('prop-forge');
-    expect(fantasyPropsForRoom('Kitchen')).not.toContain('prop-shop');
+    expect(fantasyFloorForRoom('Taproom')).toBe('floor-boards');
+    expect(fantasyFloorForRoom('Kitchen')).toBe('floor-flagstone');
     expect(dungeonPropsForRoom('Last Daylight')).toEqual([]);
     expect(dungeonPropsForRoom('Grave Under the Crossing')).toEqual([]);
     expect(
@@ -46,6 +39,12 @@ describe('fantasy map art pack', () => {
         false
       )
     ).toEqual([]);
+    const interiorSrc = readFileSync(resolve(root, 'src/components/maps/InteriorPlanCanvas.tsx'), 'utf8');
+    const modalSrc = readFileSync(resolve(root, 'src/components/DungeonMapModal.tsx'), 'utf8');
+    expect(interiorSrc).not.toMatch(/layoutInteriorRoomProps|prop-table|prop-bar|prop-bed|prop-hearth|prop-stairs|FantasyStamp/);
+    expect(modalSrc).not.toMatch(/layoutInteriorRoomProps|layoutRoomProps|prop-table|prop-bar|prop-bed|prop-hearth|prop-stairs/);
+    expect(interiorSrc).toContain('interior-fantasy-boards');
+    expect(interiorSrc).toContain('rgba(42, 28, 14, 0.62)');
   });
 
   it('town layouts include buildable Empty Plots', () => {

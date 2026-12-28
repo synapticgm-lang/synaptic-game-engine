@@ -31,7 +31,6 @@ import type { Location3D } from '../game/types';
 import { exteriorDoor, exteriorWalls, isShipPlan, planRoomOf, shipHullOutline, windowMarks } from '../game/floorPlan';
 import type { MapSkinId } from '../game/mapSkin';
 import { fantasyFloorForRoom, fantasyMapAssetUrl } from '../data/fantasyMapAssets';
-import { layoutInteriorRoomProps, layoutRoomProps, orientedStampBox, patronStoolsForBar } from '@/game/interiorPropLayout';
 import { FantasyMapDefs, FantasyStamp, useFantasyMapArt } from './maps/fantasyMapArt';
 
 interface DungeonMapModalProps {
@@ -706,23 +705,6 @@ function InteriorFloorPlan({
             <stop offset="0%" stopColor="#0c0e12" stopOpacity="0.2" />
             <stop offset="100%" stopColor="#0c0e12" stopOpacity="0.82" />
           </radialGradient>
-          {fantasyPaint && (
-            <radialGradient id="dungeon-hearth-glow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#ffb24a" stopOpacity="0.38" />
-              <stop offset="36%" stopColor="#ffb24a" stopOpacity="0.12" />
-              <stop offset="64%" stopColor="#ffb24a" stopOpacity="0" />
-              <stop offset="100%" stopColor="#ffb24a" stopOpacity="0" />
-            </radialGradient>
-          )}
-          {fantasyPaint &&
-            nodes.map((node) => {
-              const box = roomBox(node);
-              return (
-                <clipPath key={`clip-${node.id}`} id={`dungeon-room-clip-${node.id}`}>
-                  <rect x={box.x} y={box.y} width={box.w} height={box.h} />
-                </clipPath>
-              );
-            })}
         </defs>
         <rect width={width} height={height} fill="#0e1012" opacity="1" />
         {fantasyPaint && (
@@ -775,12 +757,12 @@ function InteriorFloorPlan({
                       : 'sgm-map-room--unvisited'
                 }
                 fill={isCurrent ? '#4a5a3a' : isVisited ? '#2a3428' : isSecret ? '#0a0c0e' : '#0e1214'}
-                stroke={isCurrent ? '#8a9a6a' : isVisited ? '#4a6a4a' : isSecret ? '#3a4a4a' : '#5a6a7a'}
-                strokeWidth={isCurrent ? 2.5 : isVisited ? 2.0 : 1.5}
+                stroke={fantasyPaint ? '#3b2a18' : isCurrent ? '#8a9a6a' : isVisited ? '#4a6a4a' : isSecret ? '#3a4a4a' : '#5a6a7a'}
+                strokeWidth={fantasyPaint ? 5.2 : isCurrent ? 2.5 : isVisited ? 2.0 : 1.5}
                 strokeDasharray={isSecret ? '4 4' : undefined}
                 opacity={1}
               />
-              {fantasyPaint && isVisited && (
+              {fantasyPaint && (
                 <rect
                   x={box.x}
                   y={box.y}
@@ -790,72 +772,6 @@ function InteriorFloorPlan({
                   pointerEvents="none"
                 />
               )}
-              {fantasyPaint && isVisited && (() => {
-                const roomProps = layoutInteriorRoomProps(
-                  {
-                    id: node.id,
-                    label: node.name,
-                    x: node.coordinates?.x ?? 0,
-                    y: node.coordinates?.y ?? 0,
-                    z: viewZ,
-                    w: node.footprint?.w ?? 1,
-                    h: node.footprint?.h ?? 1,
-                    links: node.connections,
-                  },
-                  nodes.map((n) => ({
-                    id: n.id,
-                    label: n.name,
-                    x: n.coordinates?.x ?? 0,
-                    y: n.coordinates?.y ?? 0,
-                    z: viewZ,
-                    w: n.footprint?.w ?? 1,
-                    h: n.footprint?.h ?? 1,
-                    links: n.connections,
-                  })),
-                  box
-                );
-                const hearth = roomProps.find((prop) => prop.id === 'prop-hearth');
-                return (
-                  <g pointerEvents="none" clipPath={`url(#dungeon-room-clip-${node.id})`}>
-                    {hearth && (
-                      <ellipse
-                        cx={hearth.x + hearth.w / 2 + (box.x + box.w / 2 - (hearth.x + hearth.w / 2)) * 0.28}
-                        cy={hearth.y + hearth.h / 2 + (box.y + box.h / 2 - (hearth.y + hearth.h / 2)) * 0.42}
-                        rx={Math.min(box.w, box.h) * 0.15}
-                        ry={Math.min(box.w, box.h) * 0.12}
-                        fill="url(#dungeon-hearth-glow)"
-                      />
-                    )}
-                    <g filter="url(#dungeon-fantasy-cast)">
-                      {roomProps.map((prop, i) => {
-                        const draw = orientedStampBox(prop.x, prop.y, prop.w, prop.h, prop.rotate);
-                        return (
-                          <FantasyStamp
-                            key={`${node.id}-${prop.id}-${i}`}
-                            id={prop.id}
-                            x={draw.x}
-                            y={draw.y}
-                            w={draw.w}
-                            h={draw.h}
-                            rotate={prop.rotate}
-                            stretch={prop.id === 'prop-hearth' || prop.id === 'prop-bar'}
-                          />
-                        );
-                      })}
-                      {roomProps
-                        .filter((prop) => prop.id === 'prop-bar')
-                        .flatMap((bar) => patronStoolsForBar(bar))
-                        .filter((stool) => stool.x > box.x + 6 && stool.x < box.x + box.w - 6 && stool.y > box.y + 6 && stool.y < box.y + box.h - 6)
-                        .map((stool, i) => (
-                          <g key={`${node.id}-stool-${i}`}>
-                            <circle cx={stool.x} cy={stool.y} r={stool.r} fill="#c48a3a" stroke="#5a3414" strokeWidth={0.8} />
-                            <circle cx={stool.x} cy={stool.y} r={stool.r * 0.45} fill="#e0b15a" />
-                          </g>
-                        ))}
-                    </g>
-                  </g>
-                );
-              })()}
               {!isVisited && !isSecret && (
                 <rect
                   x={box.x + 2}
@@ -863,32 +779,27 @@ function InteriorFloorPlan({
                   width={Math.max(0, box.w - 4)}
                   height={Math.max(0, box.h - 4)}
                   rx={Math.max(0, cornerR - 2)}
-                  fill="rgba(42, 36, 28, 0.38)"
+                  fill={fantasyPaint ? 'rgba(42, 28, 14, 0.62)' : 'rgba(42, 36, 28, 0.38)'}
                   pointerEvents="none"
                 />
               )}
-              {building && roomHasVerticalLink(dungeon, node) && fantasyPaint && isVisited && !/stair|ladder|hatch|lift/i.test(node.name) && (
-                <>
-                  {layoutRoomProps(
-                    { ...box, label: 'Stairs' },
-                    [],
-                    { top: true, right: true, bottom: true, left: true }
-                  ).map((prop, i) => (
-                    <FantasyStamp key={`${node.id}-stair-${i}`} id={prop.id} x={prop.x} y={prop.y} w={prop.w} h={prop.h} rotate={prop.rotate} />
-                  ))}
-                </>
-              )}
               {building && roomHasVerticalLink(dungeon, node) && (
-                <g pointerEvents="none" opacity={fantasyPaint ? 0 : isVisited ? 0.85 : 0.45}>
-                  {[0, 1, 2, 3, 4].map((i) => {
-                    const along = box.w >= box.h;
-                    const t = 6 + i * 6;
-                    return along ? (
-                      <line key={i} x1={box.x + box.w - t} y1={box.y + 5} x2={box.x + box.w - t} y2={box.y + box.h - 5} stroke="#b8a77f" strokeWidth={1.2} />
-                    ) : (
-                      <line key={i} x1={box.x + 5} y1={box.y + box.h - t} x2={box.x + box.w - 5} y2={box.y + box.h - t} stroke="#b8a77f" strokeWidth={1.2} />
+                <g pointerEvents="none" opacity={isVisited ? 0.9 : 0.45}>
+                  {(() => {
+                    const sw = Math.min(34, Math.max(18, box.w * 0.28));
+                    const sh = Math.min(26, Math.max(16, box.h * 0.24));
+                    const sx = box.x + 10;
+                    const sy = box.y + box.h - sh - 10;
+                    const ink = fantasyPaint ? '#3b2a18' : '#b8a77f';
+                    return (
+                      <>
+                        <rect x={sx} y={sy} width={sw} height={sh} fill="none" stroke={ink} strokeWidth={1.2} />
+                        {[1, 2, 3, 4].map((i) => (
+                          <line key={i} x1={sx + 2} y1={sy + (sh * i) / 5} x2={sx + sw - 2} y2={sy + (sh * i) / 5} stroke={ink} strokeWidth={1.1} />
+                        ))}
+                      </>
                     );
-                  })}
+                  })()}
                 </g>
               )}
             </g>
@@ -899,7 +810,7 @@ function InteriorFloorPlan({
             {outerWalls.map((w, i) => {
               const p1 = toPx(w.x1, w.y1);
               const p2 = toPx(w.x2, w.y2);
-              return <line key={`ow-${i}`} x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke="#c9b98f" strokeWidth={5} strokeLinecap="square" />;
+              return <line key={`ow-${i}`} x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={fantasyPaint ? '#3b2a18' : '#c9b98f'} strokeWidth={fantasyPaint ? 5.2 : 5} strokeLinecap="square" />;
             })}
             {windows.map((w, i) => {
               const c = toPx(w.cx, w.cy);
@@ -991,9 +902,7 @@ function InteriorFloorPlan({
                 <span
                   className={`sgm-map-poi text-[11px] font-medium leading-tight ${
                     skin === 'fantasy' && building
-                      ? isCurrent
-                        ? 'text-[#3b2a18]'
-                        : 'text-[#4a3420]'
+                      ? 'rounded-full bg-[#efe2c0]/90 px-2 py-0.5 text-[#3b2a18]'
                       : isCurrent
                         ? 'text-amber-50'
                         : 'text-stone-100'
