@@ -1,0 +1,542 @@
+{
+ "academy-hall": [
+  [
+   {
+    "id": "entry",
+    "label": "Entrance Foyer",
+    "x": 1.0,
+    "y": 2.0,
+    "z": 0,
+    "w": 2.0,
+    "h": 1.5,
+    "links": [
+     "hall",
+     "stairs"
+    ],
+    "entry": true
+   },
+   {
+    "id": "hall",
+    "label": "Main Corridor",
+    "x": 1.5,
+    "y": 0.5,
+    "z": 0,
+    "w": 1.0,
+    "h": 1.5,
+    "links": [
+     "entry",
+     "lecture_a",
+     "lecture_b"
+    ]
+   },
+   {
+    "id": "lecture_a",
+    "label": "Lecture Theatre A",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 1.5,
+    "h": 1.5,
+    "links": [
+     "hall"
+    ]
+   },
+   {
+    "id": "lecture_b",
+    "label": "Lecture Theatre B",
+    "x": 2.5,
+    "y": 0.0,
+    "z": 0,
+    "w": 1.5,
+    "h": 1.5,
+    "links": [
+     "hall"
+    ]
+   },
+   {
+    "id": "stairs",
+    "label": "Stairwell",
+    "x": 3.0,
+    "y": 2.5,
+    "z": 0,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "entry",
+     "upper_stairs",
+     "cellar_stairs"
+    ],
+    "edgeKinds": {
+     "upper_stairs": "stairs",
+     "cellar_stairs": "stairs"
+    }
+   },
+   {
+    "id": "upper_stairs",
+    "label": "Stairwell",
+    "x": 3.0,
+    "y": 2.5,
+    "z": 1,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "stairs",
+     "upper_hall"
+    ],
+    "edgeKinds": {
+     "stairs": "stairs"
+    }
+   },
+   {
+    "id": "upper_hall",
+    "label": "Upper Corridor",
+    "x": 1.5,
+    "y": 0.5,
+    "z": 1,
+    "w": 1.0,
+    "h": 2.0,
+    "links": [
+     "upper_stairs",
+     "lab_a",
+     "office"
+    ]
+   },
+   {
+    "id": "lab_a",
+    "label": "Alchemy Lab",
+    "x": 0.0,
+    "y": 0.5,
+    "z": 1,
+    "w": 1.5,
+    "h": 1.5,
+    "links": [
+     "upper_hall"
+    ]
+   },
+   {
+    "id": "office",
+    "label": "Professor Office",
+    "x": 2.5,
+    "y": 0.5,
+    "z": 1,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "upper_hall"
+    ]
+   },
+   {
+    "id": "cellar_stairs",
+    "label": "Stairwell",
+    "x": 3.0,
+    "y": 2.5,
+    "z": -1,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "stairs",
+     "cellar"
+    ],
+    "edgeKinds": {
+     "stairs": "stairs"
+    }
+   },
+   {
+    "id": "cellar",
+    "label": "Storage Cellar",
+    "x": 1.5,
+    "y": 1.5,
+    "z": -1,
+    "w": 1.5,
+    "h": 1.5,
+    "links": [
+     "cellar_stairs",
+     "vault"
+    ],
+    "edgeKinds": {
+     "vault": "secret"
+    }
+   },
+   {
+    "id": "vault",
+    "label": "Hidden Archive",
+    "x": 0.0,
+    "y": 1.5,
+    "z": -1,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "cellar"
+    ],
+    "isSecret": true,
+    "edgeKinds": {
+     "cellar": "secret"
+    }
+   }
+  ],
+  [
+   {
+    "id": "entry",
+    "label": "Library Atrium",
+    "x": 2.0,
+    "y": 3.0,
+    "z": 0,
+    "w": 1.5,
+    "h": 1.0,
+    "links": [
+     "reading_room",
+     "desk"
+    ],
+    "entry": true
+   },
+   {
+    "id": "desk",
+    "label": "Librarian Desk",
+    "x": 3.5,
+    "y": 2.5,
+    "z": 0,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "entry",
+     "stairs"
+    ]
+   },
+   {
+    "id": "reading_room",
+    "label": "Main Reading Room",
+    "x": 1.0,
+    "y": 1.0,
+    "z": 0,
+    "w": 2.5,
+    "h": 2.0,
+    "links": [
+     "entry",
+     "stacks"
+    ]
+   },
+   {
+    "id": "stacks",
+    "label": "Open Stacks",
+    "x": 0.0,
+    "y": 1.0,
+    "z": 0,
+    "w": 1.0,
+    "h": 2.0,
+    "links": [
+     "reading_room"
+    ]
+   },
+   {
+    "id": "stairs",
+    "label": "Staircase",
+    "x": 4.0,
+    "y": 1.0,
+    "z": 0,
+    "w": 0.5,
+    "h": 1.5,
+    "links": [
+     "desk",
+     "upper_stairs",
+     "lower_stairs"
+    ],
+    "edgeKinds": {
+     "upper_stairs": "stairs",
+     "lower_stairs": "stairs"
+    }
+   },
+   {
+    "id": "upper_stairs",
+    "label": "Staircase",
+    "x": 4.0,
+    "y": 1.0,
+    "z": 1,
+    "w": 0.5,
+    "h": 1.5,
+    "links": [
+     "stairs",
+     "balcony"
+    ],
+    "edgeKinds": {
+     "stairs": "stairs"
+    }
+   },
+   {
+    "id": "balcony",
+    "label": "Upper Balcony",
+    "x": 1.5,
+    "y": 1.0,
+    "z": 1,
+    "w": 2.5,
+    "h": 1.0,
+    "links": [
+     "upper_stairs",
+     "study_a",
+     "study_b"
+    ]
+   },
+   {
+    "id": "study_a",
+    "label": "Private Study",
+    "x": 0.5,
+    "y": 0.5,
+    "z": 1,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "balcony"
+    ]
+   },
+   {
+    "id": "study_b",
+    "label": "Group Study",
+    "x": 1.5,
+    "y": 0.0,
+    "z": 1,
+    "w": 1.5,
+    "h": 1.0,
+    "links": [
+     "balcony"
+    ]
+   },
+   {
+    "id": "lower_stairs",
+    "label": "Staircase",
+    "x": 4.0,
+    "y": 1.0,
+    "z": -1,
+    "w": 0.5,
+    "h": 1.5,
+    "links": [
+     "stairs",
+     "restricted"
+    ],
+    "edgeKinds": {
+     "stairs": "stairs"
+    }
+   },
+   {
+    "id": "restricted",
+    "label": "Restricted Stacks",
+    "x": 1.5,
+    "y": 1.0,
+    "z": -1,
+    "w": 2.5,
+    "h": 2.0,
+    "links": [
+     "lower_stairs",
+     "forbidden"
+    ],
+    "edgeKinds": {
+     "forbidden": "secret"
+    }
+   },
+   {
+    "id": "forbidden",
+    "label": "Forbidden Vault",
+    "x": 0.0,
+    "y": 1.0,
+    "z": -1,
+    "w": 1.5,
+    "h": 1.5,
+    "links": [
+     "restricted"
+    ],
+    "isSecret": true,
+    "edgeKinds": {
+     "restricted": "secret"
+    }
+   }
+  ],
+  [
+   {
+    "id": "entry",
+    "label": "Tower Base",
+    "x": 1.5,
+    "y": 3.0,
+    "z": 0,
+    "w": 1.5,
+    "h": 1.0,
+    "links": [
+     "common_room"
+    ],
+    "entry": true
+   },
+   {
+    "id": "common_room",
+    "label": "House Common",
+    "x": 1.0,
+    "y": 1.0,
+    "z": 0,
+    "w": 2.5,
+    "h": 2.0,
+    "links": [
+     "entry",
+     "stairs"
+    ]
+   },
+   {
+    "id": "stairs",
+    "label": "Spiral Stairs",
+    "x": 1.5,
+    "y": 0.0,
+    "z": 0,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "common_room",
+     "f1_stairs",
+     "dungeon_stairs"
+    ],
+    "edgeKinds": {
+     "f1_stairs": "stairs",
+     "dungeon_stairs": "stairs"
+    }
+   },
+   {
+    "id": "f1_stairs",
+    "label": "Spiral Stairs",
+    "x": 1.5,
+    "y": 0.0,
+    "z": 1,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "stairs",
+     "f2_stairs",
+     "dorm_hall"
+    ],
+    "edgeKinds": {
+     "stairs": "stairs",
+     "f2_stairs": "stairs"
+    }
+   },
+   {
+    "id": "dorm_hall",
+    "label": "Dormitory Hall",
+    "x": 1.0,
+    "y": 1.0,
+    "z": 1,
+    "w": 2.5,
+    "h": 1.0,
+    "links": [
+     "f1_stairs",
+     "boys_dorm",
+     "girls_dorm"
+    ]
+   },
+   {
+    "id": "boys_dorm",
+    "label": "Boys Dormitory",
+    "x": 0.0,
+    "y": 2.0,
+    "z": 1,
+    "w": 1.5,
+    "h": 1.5,
+    "links": [
+     "dorm_hall"
+    ]
+   },
+   {
+    "id": "girls_dorm",
+    "label": "Girls Dormitory",
+    "x": 2.0,
+    "y": 2.0,
+    "z": 1,
+    "w": 1.5,
+    "h": 1.5,
+    "links": [
+     "dorm_hall"
+    ]
+   },
+   {
+    "id": "f2_stairs",
+    "label": "Spiral Stairs",
+    "x": 1.5,
+    "y": 0.0,
+    "z": 2,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "f1_stairs",
+     "head_study"
+    ],
+    "edgeKinds": {
+     "f1_stairs": "stairs"
+    }
+   },
+   {
+    "id": "head_study",
+    "label": "Headmaster Study",
+    "x": 1.0,
+    "y": 1.0,
+    "z": 2,
+    "w": 2.0,
+    "h": 2.0,
+    "links": [
+     "f2_stairs",
+     "roof"
+    ],
+    "edgeKinds": {
+     "roof": "damaged"
+    }
+   },
+   {
+    "id": "roof",
+    "label": "Damaged Balcony",
+    "x": 1.5,
+    "y": 3.0,
+    "z": 2,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "head_study"
+    ],
+    "edgeKinds": {
+     "head_study": "damaged"
+    }
+   },
+   {
+    "id": "dungeon_stairs",
+    "label": "Spiral Stairs",
+    "x": 1.5,
+    "y": 0.0,
+    "z": -1,
+    "w": 1.0,
+    "h": 1.0,
+    "links": [
+     "stairs",
+     "dungeon_hall"
+    ],
+    "edgeKinds": {
+     "stairs": "stairs"
+    }
+   },
+   {
+    "id": "dungeon_hall",
+    "label": "Dungeon Corridor",
+    "x": 1.0,
+    "y": 1.0,
+    "z": -1,
+    "w": 2.0,
+    "h": 1.0,
+    "links": [
+     "dungeon_stairs",
+     "potions"
+    ]
+   },
+   {
+    "id": "potions",
+    "label": "Potions Lab",
+    "x": 1.0,
+    "y": 2.0,
+    "z": -1,
+    "w": 2.0,
+    "h": 2.0,
+    "links": [
+     "dungeon_hall"
+    ]
+   }
+  ]
+ ]
+}

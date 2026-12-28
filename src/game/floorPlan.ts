@@ -27,6 +27,34 @@ function boxesOverlap(a: PlanBox, b: PlanBox): boolean {
 }
 
 /** Where two rooms meet on one wall, or null when they don't touch along a door-wide run. */
+/** Curved hull outline for a ship deck: bow pinch, stern transom, never a house rectangle. */
+export function shipHullOutline(rooms: PlanBox[]): Array<{ x: number; y: number }> {
+  if (!rooms.length) return [];
+  const minX = Math.min(...rooms.map((r) => r.x));
+  const minY = Math.min(...rooms.map((r) => r.y));
+  const maxX = Math.max(...rooms.map((r) => r.x + r.w));
+  const maxY = Math.max(...rooms.map((r) => r.y + r.h));
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const rx = (maxX - minX) / 2;
+  const ry = (maxY - minY) / 2;
+  const pts: Array<{ x: number; y: number }> = [];
+  const steps = 28;
+  for (let i = 0; i <= steps; i++) {
+    const t = (i / steps) * Math.PI * 2;
+    const pinch = 0.55 + 0.45 * Math.cos(t);
+    const x = cx + Math.cos(t) * rx * (0.72 + 0.28 * Math.abs(Math.cos(t)));
+    const y = cy + Math.sin(t) * ry * pinch;
+    pts.push({ x, y });
+  }
+  return pts;
+}
+
+export function isShipPlan(placeOrTags: string | string[] | undefined): boolean {
+  const blob = Array.isArray(placeOrTags) ? placeOrTags.join(' ') : (placeOrTags ?? '');
+  return /\b(ship|boat|galleon|frigate|sloop|barge|vessel|deck|hull)\b/i.test(blob);
+}
+
 export function sharedWall(a: PlanBox, b: PlanBox, tol = EPS): WallSegment | null {
   const yRun = span(a.y, a.y + a.h, b.y, b.y + b.h);
   if (yRun >= MIN_SHARED) {

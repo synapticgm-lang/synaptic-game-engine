@@ -3,6 +3,9 @@ import type { CampaignBible } from '@/data/campaigns/types';
 import type { GameState, WorldAtlasState } from './types';
 import { attachSettlementsToAtlas } from './worldMapAuthority';
 import { seedWorldLegends } from './legends';
+import { resolveOutlineForBible } from './worldMapPick';
+import { WORLD_MAP_PINS } from '@/data/worldMapTweaks';
+import { discoverTownLayout } from './mapMutations';
 
 export function instantiateWorldAtlas(outline: WorldOutlineDef): WorldAtlasState {
   const base: WorldAtlasState = {
@@ -17,6 +20,8 @@ export function instantiateWorldAtlas(outline: WorldOutlineDef): WorldAtlasState
       connections: [...r.connections],
       tags: r.tags ? [...r.tags] : undefined,
       revealed: r.id === outline.startingRegionId,
+      x: r.x,
+      y: r.y,
     })),
   };
   return attachSettlementsToAtlas(base, outline);
@@ -25,16 +30,27 @@ export function instantiateWorldAtlas(outline: WorldOutlineDef): WorldAtlasState
 /**
  * Seed atlas at New Game. LitRPG / DnD / RPG always get a premade world map (29e).
  * PYOA stays closed unless a bible pins an outline.
+ * A save that already has an atlas keeps it.
  */
 export function seedWorldAtlas(
   state: GameState,
   bible?: CampaignBible | null
 ): GameState {
+  if (state.worldAtlas?.regions?.length) {
+    return state.worldAtlas.settlements?.length ? state : seedWorldLegends(state);
+  }
+  const pin = bible?.id ? WORLD_MAP_PINS[bible.id] : undefined;
   const pinned =
-    bible && 'worldOutlineId' in bible
-      ? (bible.worldOutlineId as string | null | undefined)
-      : undefined;
-  const outline = pickWorldOutline(state.engineMode, state.seed || state.saveId, pinned);
+    pin?.outlineId === null
+      ? null
+      : pin?.outlineId && pin.outlineId !== 'premise'
+        ? pin.outlineId
+        : bible && 'worldOutlineId' in bible
+          ? (bible.worldOutlineId as string | null | undefined)
+          : undefined;
+  const outline =
+    resolveOutlineForBible(state.engineMode, state.seed || state.saveId, bible ?? null) ??
+    pickWorldOutline(state.engineMode, state.seed || state.saveId, pinned, bible?.id);
   if (!outline) {
     return { ...state, worldAtlas: null };
   }
@@ -81,8 +97,8 @@ export function maybeRevealFromLocation(
   );
   if (settlement) {
     const next = revealWorldRegion(state.worldAtlas, settlement.regionId);
-    if (next === state.worldAtlas) return state;
-    return { ...state, worldAtlas: next ?? null };
+    const revealed = next === state.worldAtlas ? state : { ...state, worldAtlas: next ?? null };
+    return discoverTownLayout(revealed, settlement.id);
   }
   const hit = state.worldAtlas.regions.find(
     (r) => loc.includes(r.name.toLowerCase()) || r.name.toLowerCase().includes(loc)

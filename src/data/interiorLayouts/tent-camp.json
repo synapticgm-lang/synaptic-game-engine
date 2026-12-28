@@ -1,0 +1,305 @@
+{
+ "tent-camp": [
+  [
+   {
+    "id": "muster_ground",
+    "label": "Muster Ground",
+    "x": 10.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 20.0,
+    "entry": true,
+    "links": [
+     "command_tent",
+     "supply_tent",
+     "mess_tent",
+     "barracks_tent_1",
+     "barracks_tent_2"
+    ]
+   },
+   {
+    "id": "command_tent",
+    "label": "Command Tent",
+    "x": 10.0,
+    "y": 30.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "muster_ground",
+     "officers_tent"
+    ]
+   },
+   {
+    "id": "supply_tent",
+    "label": "Supply Tent",
+    "x": 20.0,
+    "y": 30.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "muster_ground"
+    ]
+   },
+   {
+    "id": "mess_tent",
+    "label": "Mess Tent",
+    "x": 30.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "muster_ground",
+     "latrine"
+    ]
+   },
+   {
+    "id": "officers_tent",
+    "label": "Officer's Tent",
+    "x": 0.0,
+    "y": 30.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "command_tent"
+    ]
+   },
+   {
+    "id": "barracks_tent_1",
+    "label": "Barracks Tent 1",
+    "x": 0.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "muster_ground"
+    ]
+   },
+   {
+    "id": "barracks_tent_2",
+    "label": "Barracks Tent 2",
+    "x": 0.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "muster_ground"
+    ]
+   },
+   {
+    "id": "latrine",
+    "label": "Latrine",
+    "x": 30.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "mess_tent"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "central_fire",
+    "label": "Central Fire",
+    "x": 10.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "entry": true,
+    "links": [
+     "elder_yurt",
+     "healing_tent",
+     "hunter_tent",
+     "weaver_tent"
+    ]
+   },
+   {
+    "id": "elder_yurt",
+    "label": "Elder Yurt",
+    "x": 10.0,
+    "y": 25.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "central_fire"
+    ]
+   },
+   {
+    "id": "healing_tent",
+    "label": "Healing Tent",
+    "x": 25.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "central_fire",
+     "beast_pen"
+    ]
+   },
+   {
+    "id": "hunter_tent",
+    "label": "Hunter Tent",
+    "x": 0.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "central_fire"
+    ]
+   },
+   {
+    "id": "weaver_tent",
+    "label": "Weaver Tent",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "central_fire"
+    ]
+   },
+   {
+    "id": "beast_pen",
+    "label": "Beast Pen",
+    "x": 25.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "healing_tent"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "shadowed_clearing",
+    "label": "Shadowed Clearing",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "entry": true,
+    "links": [
+     "outer_tents"
+    ]
+   },
+   {
+    "id": "outer_tents",
+    "label": "Outer Tents",
+    "x": 15.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "shadowed_clearing",
+     "ritual_fire"
+    ]
+   },
+   {
+    "id": "ritual_fire",
+    "label": "Ritual Fire",
+    "x": 30.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "outer_tents",
+     "altar_tent",
+     "prisoner_cage"
+    ]
+   },
+   {
+    "id": "altar_tent",
+    "label": "Altar Tent",
+    "x": 50.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "ritual_fire",
+     "high_priest_pavilion"
+    ]
+   },
+   {
+    "id": "prisoner_cage",
+    "label": "Prisoner Cage",
+    "x": 30.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "ritual_fire"
+    ]
+   },
+   {
+    "id": "high_priest_pavilion",
+    "label": "High Priest Pavilion",
+    "x": 50.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "altar_tent",
+     "secret_cellar_hatch"
+    ],
+    "edgeKinds": {
+     "secret_cellar_hatch": "secret"
+    }
+   },
+   {
+    "id": "secret_cellar_hatch",
+    "label": "Secret Cellar Hatch",
+    "x": 65.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "high_priest_pavilion",
+     "dug_out_cellar"
+    ],
+    "edgeKinds": {
+     "high_priest_pavilion": "secret",
+     "dug_out_cellar": "stairs"
+    }
+   },
+   {
+    "id": "dug_out_cellar",
+    "label": "Dug Out Cellar",
+    "x": 65.0,
+    "y": 15.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "isSecret": true,
+    "links": [
+     "secret_cellar_hatch"
+    ],
+    "edgeKinds": {
+     "secret_cellar_hatch": "stairs"
+    }
+   }
+  ]
+ ]
+}

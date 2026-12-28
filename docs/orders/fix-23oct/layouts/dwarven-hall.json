@@ -1,0 +1,583 @@
+{
+ "dwarven-hall": [
+  [
+   {
+    "id": "great_hall",
+    "label": "Great Hall",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 6,
+    "h": 4,
+    "entry": true,
+    "links": [
+     "armory",
+     "forge_south",
+     "kitchen"
+    ],
+    "edgeKinds": {
+     "armory": "door",
+     "forge_south": "door",
+     "kitchen": "door"
+    }
+   },
+   {
+    "id": "armory",
+    "label": "Armory",
+    "x": 6,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "great_hall",
+     "barracks"
+    ],
+    "edgeKinds": {
+     "great_hall": "door",
+     "barracks": "door"
+    }
+   },
+   {
+    "id": "barracks",
+    "label": "Barracks",
+    "x": 9,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "armory"
+    ],
+    "edgeKinds": {
+     "armory": "door"
+    }
+   },
+   {
+    "id": "forge_south",
+    "label": "South Forge",
+    "x": 0,
+    "y": 4,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "great_hall",
+     "central_forge"
+    ],
+    "edgeKinds": {
+     "great_hall": "door",
+     "central_forge": "door"
+    }
+   },
+   {
+    "id": "central_forge",
+    "label": "Central Forge",
+    "x": 4,
+    "y": 4,
+    "z": 0,
+    "w": 5,
+    "h": 4,
+    "links": [
+     "forge_south",
+     "forge_north"
+    ],
+    "edgeKinds": {
+     "forge_south": "door",
+     "forge_north": "door"
+    }
+   },
+   {
+    "id": "forge_north",
+    "label": "North Forge",
+    "x": 9,
+    "y": 4,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "central_forge",
+     "workshop"
+    ],
+    "edgeKinds": {
+     "central_forge": "door",
+     "workshop": "door"
+    }
+   },
+   {
+    "id": "workshop",
+    "label": "Workshop",
+    "x": 9,
+    "y": 7,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "forge_north",
+     "storage"
+    ],
+    "edgeKinds": {
+     "forge_north": "door",
+     "storage": "door"
+    }
+   },
+   {
+    "id": "storage",
+    "label": "Storage",
+    "x": 13,
+    "y": 7,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "workshop"
+    ],
+    "edgeKinds": {
+     "workshop": "door"
+    }
+   },
+   {
+    "id": "kitchen",
+    "label": "Kitchen",
+    "x": -4,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "great_hall",
+     "pantry"
+    ],
+    "edgeKinds": {
+     "great_hall": "door",
+     "pantry": "door"
+    }
+   },
+   {
+    "id": "pantry",
+    "label": "Pantry",
+    "x": -4,
+    "y": 3,
+    "z": 0,
+    "w": 4,
+    "h": 2,
+    "links": [
+     "kitchen"
+    ],
+    "edgeKinds": {
+     "kitchen": "door"
+    }
+   }
+  ],
+  [
+   {
+    "id": "upper_entry",
+    "label": "Upper Entry Hall",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 4,
+    "entry": true,
+    "links": [
+     "upper_stairs_1",
+     "guard_post_a"
+    ],
+    "edgeKinds": {
+     "upper_stairs_1": "door",
+     "guard_post_a": "door"
+    }
+   },
+   {
+    "id": "guard_post_a",
+    "label": "Guard Post A",
+    "x": 4,
+    "y": 0,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "upper_entry",
+     "upper_barracks"
+    ],
+    "edgeKinds": {
+     "upper_entry": "door",
+     "upper_barracks": "door"
+    }
+   },
+   {
+    "id": "upper_barracks",
+    "label": "Upper Barracks",
+    "x": 6,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "guard_post_a"
+    ],
+    "edgeKinds": {
+     "guard_post_a": "door"
+    }
+   },
+   {
+    "id": "upper_stairs_1",
+    "label": "Upper Stairs",
+    "x": 0,
+    "y": 4,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "upper_entry",
+     "mid_stairs_1"
+    ],
+    "edgeKinds": {
+     "upper_entry": "door",
+     "mid_stairs_1": "stairs"
+    }
+   },
+   {
+    "id": "mid_vestibule",
+    "label": "Mid Vestibule",
+    "x": 0,
+    "y": 4,
+    "z": -1,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "mid_stairs_1",
+     "mid_hall"
+    ],
+    "edgeKinds": {
+     "mid_hall": "door"
+    }
+   },
+   {
+    "id": "mid_stairs_1",
+    "label": "Mid Stairs",
+    "x": 2,
+    "y": 4,
+    "z": -1,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "upper_stairs_1",
+     "mid_vestibule",
+     "lower_stairs_1"
+    ],
+    "edgeKinds": {
+     "upper_stairs_1": "stairs",
+     "lower_stairs_1": "stairs"
+    }
+   },
+   {
+    "id": "mid_hall",
+    "label": "Mid Hall",
+    "x": 4,
+    "y": 4,
+    "z": -1,
+    "w": 5,
+    "h": 4,
+    "links": [
+     "mid_vestibule",
+     "treasury_entrance",
+     "archive_entrance"
+    ],
+    "edgeKinds": {
+     "mid_vestibule": "door",
+     "treasury_entrance": "door",
+     "archive_entrance": "door"
+    }
+   },
+   {
+    "id": "treasury_entrance",
+    "label": "Treasury Entrance",
+    "x": 9,
+    "y": 4,
+    "z": -1,
+    "w": 3,
+    "h": 2,
+    "links": [
+     "mid_hall",
+     "treasury"
+    ],
+    "edgeKinds": {
+     "mid_hall": "door",
+     "treasury": "locked"
+    }
+   },
+   {
+    "id": "treasury",
+    "label": "Treasury",
+    "x": 12,
+    "y": 4,
+    "z": -1,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "treasury_entrance"
+    ],
+    "edgeKinds": {
+     "treasury_entrance": "locked"
+    }
+   },
+   {
+    "id": "archive_entrance",
+    "label": "Archive Entrance",
+    "x": 9,
+    "y": 6,
+    "z": -1,
+    "w": 3,
+    "h": 2,
+    "links": [
+     "mid_hall",
+     "archives"
+    ],
+    "edgeKinds": {
+     "mid_hall": "door",
+     "archives": "door"
+    }
+   },
+   {
+    "id": "archives",
+    "label": "Archives",
+    "x": 12,
+    "y": 7,
+    "z": -1,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "archive_entrance"
+    ],
+    "edgeKinds": {
+     "archive_entrance": "door"
+    }
+   },
+   {
+    "id": "lower_vestibule",
+    "label": "Lower Vestibule",
+    "x": 2,
+    "y": 4,
+    "z": -2,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "lower_stairs_1",
+     "lower_mines_entry"
+    ],
+    "edgeKinds": {
+     "lower_mines_entry": "door"
+    }
+   },
+   {
+    "id": "lower_stairs_1",
+    "label": "Lower Stairs",
+    "x": 4,
+    "y": 4,
+    "z": -2,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "mid_stairs_1",
+     "lower_vestibule"
+    ],
+    "edgeKinds": {
+     "mid_stairs_1": "stairs"
+    }
+   },
+   {
+    "id": "lower_mines_entry",
+    "label": "Mine Entrance",
+    "x": 6,
+    "y": 4,
+    "z": -2,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "lower_vestibule"
+    ],
+    "edgeKinds": {
+     "lower_vestibule": "door"
+    }
+   }
+  ],
+  [
+   {
+    "id": "main_entrance",
+    "label": "Main Entrance",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "entry": true,
+    "links": [
+     "collapsed_hall_entry"
+    ],
+    "edgeKinds": {
+     "collapsed_hall_entry": "door"
+    }
+   },
+   {
+    "id": "collapsed_hall_entry",
+    "label": "Collapsed Hall Entry",
+    "x": 4,
+    "y": 0,
+    "z": 0,
+    "w": 5,
+    "h": 4,
+    "links": [
+     "main_entrance",
+     "damaged_corridor",
+     "ruined_quarters"
+    ],
+    "edgeKinds": {
+     "main_entrance": "door",
+     "damaged_corridor": "damaged",
+     "ruined_quarters": "door"
+    }
+   },
+   {
+    "id": "damaged_corridor",
+    "label": "Damaged Corridor",
+    "x": 9,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "collapsed_hall_entry",
+     "broken_mine_gallery"
+    ],
+    "edgeKinds": {
+     "collapsed_hall_entry": "damaged",
+     "broken_mine_gallery": "damaged"
+    }
+   },
+   {
+    "id": "broken_mine_gallery",
+    "label": "Broken Mine Gallery",
+    "x": 12,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "damaged_corridor",
+     "collapsed_library"
+    ],
+    "edgeKinds": {
+     "damaged_corridor": "damaged",
+     "collapsed_library": "damaged"
+    }
+   },
+   {
+    "id": "ruined_quarters",
+    "label": "Ruined Quarters",
+    "x": 4,
+    "y": 4,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "secret_passage_entrance",
+     "collapsed_hall_entry"
+    ],
+    "edgeKinds": {
+     "secret_passage_entrance": "secret",
+     "collapsed_hall_entry": "door"
+    }
+   },
+   {
+    "id": "secret_passage_entrance",
+    "label": "Secret Passage Entrance",
+    "x": 3,
+    "y": 4,
+    "z": 0,
+    "w": 1,
+    "h": 1,
+    "links": [
+     "ruined_quarters",
+     "secret_passage_1",
+     "collapsed_library"
+    ],
+    "edgeKinds": {
+     "ruined_quarters": "secret",
+     "secret_passage_1": "secret",
+     "collapsed_library": "secret"
+    },
+    "isSecret": true
+   },
+   {
+    "id": "secret_passage_1",
+    "label": "Secret Passage 1",
+    "x": 3,
+    "y": 5,
+    "z": 0,
+    "w": 1,
+    "h": 2,
+    "links": [
+     "secret_passage_entrance",
+     "hidden_treasury_door"
+    ],
+    "edgeKinds": {
+     "secret_passage_entrance": "secret",
+     "hidden_treasury_door": "secret"
+    },
+    "isSecret": true
+   },
+   {
+    "id": "hidden_treasury_door",
+    "label": "Hidden Treasury Door",
+    "x": 3,
+    "y": 7,
+    "z": 0,
+    "w": 1,
+    "h": 1,
+    "links": [
+     "secret_passage_1",
+     "hidden_treasury"
+    ],
+    "edgeKinds": {
+     "secret_passage_1": "secret",
+     "hidden_treasury": "locked"
+    },
+    "isSecret": true
+   },
+   {
+    "id": "hidden_treasury",
+    "label": "Hidden Treasury",
+    "x": 0,
+    "y": 7,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "hidden_treasury_door"
+    ],
+    "edgeKinds": {
+     "hidden_treasury_door": "locked"
+    },
+    "isSecret": true
+   },
+   {
+    "id": "collapsed_library",
+    "label": "Collapsed Library",
+    "x": 16,
+    "y": 3,
+    "z": 0,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "secret_passage_entrance",
+     "broken_mine_gallery"
+    ],
+    "edgeKinds": {
+     "secret_passage_entrance": "secret",
+     "broken_mine_gallery": "damaged"
+    }
+   }
+  ]
+ ]
+}

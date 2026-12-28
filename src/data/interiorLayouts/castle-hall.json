@@ -1,0 +1,336 @@
+{
+ "castle-hall": [
+  [
+   {
+    "id": "great_doors",
+    "label": "Great Doors",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "the_great_hall"
+    ]
+   },
+   {
+    "id": "the_great_hall",
+    "label": "The Great Hall",
+    "x": 0.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 30.0,
+    "links": [
+     "great_doors",
+     "high_table",
+     "hearth",
+     "kitchens"
+    ]
+   },
+   {
+    "id": "high_table",
+    "label": "High Table",
+    "x": 0.0,
+    "y": 35.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 10.0,
+    "links": [
+     "the_great_hall"
+    ]
+   },
+   {
+    "id": "hearth",
+    "label": "Hearth",
+    "x": 20.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "the_great_hall"
+    ]
+   },
+   {
+    "id": "kitchens",
+    "label": "Kitchens",
+    "x": -15.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "the_great_hall",
+     "pantry",
+     "cellar_stairs"
+    ]
+   },
+   {
+    "id": "pantry",
+    "label": "Pantry",
+    "x": -15.0,
+    "y": 30.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "kitchens"
+    ]
+   },
+   {
+    "id": "cellar_stairs",
+    "label": "Cellar Stairs",
+    "x": -20.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "kitchens",
+     "storeroom"
+    ],
+    "edgeKinds": {
+     "storeroom": "stairs"
+    }
+   },
+   {
+    "id": "storeroom",
+    "label": "Storeroom",
+    "x": -20.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "cellar_stairs"
+    ],
+    "edgeKinds": {
+     "cellar_stairs": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "ward_entry",
+    "label": "Ward Entry",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "throne_room"
+    ]
+   },
+   {
+    "id": "throne_room",
+    "label": "Throne Room",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "ward_entry",
+     "antechamber",
+     "treasury_stairs"
+    ]
+   },
+   {
+    "id": "antechamber",
+    "label": "Antechamber",
+    "x": 10.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "throne_room",
+     "solar_stairs"
+    ]
+   },
+   {
+    "id": "solar_stairs",
+    "label": "Solar Stairs",
+    "x": 20.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "antechamber",
+     "lords_solar"
+    ],
+    "edgeKinds": {
+     "lords_solar": "stairs"
+    }
+   },
+   {
+    "id": "lords_solar",
+    "label": "Lord's Solar",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "solar_stairs"
+    ],
+    "edgeKinds": {
+     "solar_stairs": "stairs"
+    }
+   },
+   {
+    "id": "treasury_stairs",
+    "label": "Treasury Stairs",
+    "x": 30.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "throne_room",
+     "treasury"
+    ],
+    "edgeKinds": {
+     "treasury": "stairs"
+    }
+   },
+   {
+    "id": "treasury",
+    "label": "Treasury",
+    "x": 30.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "treasury_stairs"
+    ],
+    "edgeKinds": {
+     "treasury_stairs": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "barracks_entrance",
+    "label": "Barracks Entrance",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "mess_hall"
+    ]
+   },
+   {
+    "id": "mess_hall",
+    "label": "Mess Hall",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "barracks_entrance",
+     "guard_room",
+     "dungeon_stairs"
+    ]
+   },
+   {
+    "id": "guard_room",
+    "label": "Guard Room",
+    "x": 5.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "mess_hall",
+     "armory"
+    ]
+   },
+   {
+    "id": "armory",
+    "label": "Armory",
+    "x": 15.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "guard_room",
+     "tower_stairs"
+    ]
+   },
+   {
+    "id": "tower_stairs",
+    "label": "Tower Stairs",
+    "x": 25.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "armory",
+     "tower_watch"
+    ],
+    "edgeKinds": {
+     "tower_watch": "stairs"
+    }
+   },
+   {
+    "id": "tower_watch",
+    "label": "Tower Watch",
+    "x": 20.0,
+    "y": 10.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "tower_stairs"
+    ],
+    "edgeKinds": {
+     "tower_stairs": "stairs"
+    }
+   },
+   {
+    "id": "dungeon_stairs",
+    "label": "Dungeon Stairs",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "mess_hall",
+     "holding_cells"
+    ],
+    "edgeKinds": {
+     "holding_cells": "stairs"
+    }
+   },
+   {
+    "id": "holding_cells",
+    "label": "Holding Cells",
+    "x": 20.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "dungeon_stairs"
+    ],
+    "edgeKinds": {
+     "dungeon_stairs": "stairs"
+    }
+   }
+  ]
+ ]
+}

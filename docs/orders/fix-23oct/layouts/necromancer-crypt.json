@@ -1,0 +1,449 @@
+{
+ "necromancer-crypt": [
+  [
+   {
+    "id": "crypt_entrance",
+    "label": "Crypt Entrance",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "dusty_hall"
+    ],
+    "entry": true
+   },
+   {
+    "id": "dusty_hall",
+    "label": "Dusty Hallway",
+    "x": 3,
+    "y": 0,
+    "z": 0,
+    "w": 2,
+    "h": 3,
+    "links": [
+     "crypt_entrance",
+     "ossuary_west",
+     "guarded_chamber"
+    ],
+    "edgeKinds": {
+     "ossuary_west": "damaged"
+    }
+   },
+   {
+    "id": "ossuary_west",
+    "label": "Western Ossuary",
+    "x": 5,
+    "y": -1,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "dusty_hall",
+     "ossuary_east"
+    ],
+    "edgeKinds": {
+     "dusty_hall": "damaged"
+    }
+   },
+   {
+    "id": "ossuary_east",
+    "label": "Eastern Ossuary",
+    "x": 8,
+    "y": -1,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "ossuary_west",
+     "sarcophagus_room"
+    ]
+   },
+   {
+    "id": "guarded_chamber",
+    "label": "Guarded Chamber",
+    "x": 3,
+    "y": 3,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "dusty_hall",
+     "ritual_room"
+    ],
+    "edgeKinds": {
+     "ritual_room": "door"
+    }
+   },
+   {
+    "id": "ritual_room",
+    "label": "Ritual Room",
+    "x": 6,
+    "y": 3,
+    "z": 0,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "guarded_chamber",
+     "bone_pit"
+    ],
+    "edgeKinds": {
+     "guarded_chamber": "door"
+    }
+   },
+   {
+    "id": "bone_pit",
+    "label": "Bone Pit",
+    "x": 10,
+    "y": 4,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "ritual_room"
+    ]
+   },
+   {
+    "id": "sarcophagus_room",
+    "label": "Sarcophagus Room",
+    "x": 11,
+    "y": -1,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "ossuary_east"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "crypt_entry",
+    "label": "Crypt Entry",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 2,
+    "links": [
+     "catacomb_hall_a",
+     "desecrated_shrine_stairs"
+    ],
+    "entry": true
+   },
+   {
+    "id": "catacomb_hall_a",
+    "label": "Catacomb Hall A",
+    "x": 3,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 2,
+    "links": [
+     "crypt_entry",
+     "catacomb_hall_b",
+     "collapsed_section"
+    ]
+   },
+   {
+    "id": "catacomb_hall_b",
+    "label": "Catacomb Hall B",
+    "x": 7,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 2,
+    "links": [
+     "catacomb_hall_a",
+     "crypt_of_sorrow"
+    ]
+   },
+   {
+    "id": "collapsed_section",
+    "label": "Collapsed Section",
+    "x": 3,
+    "y": 2,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "catacomb_hall_a",
+     "hidden_passageway"
+    ],
+    "edgeKinds": {
+     "hidden_passageway": "secret"
+    }
+   },
+   {
+    "id": "hidden_passageway",
+    "label": "Hidden Passageway",
+    "x": 6,
+    "y": 3,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "collapsed_section"
+    ],
+    "isSecret": true,
+    "edgeKinds": {
+     "collapsed_section": "secret"
+    }
+   },
+   {
+    "id": "crypt_of_sorrow",
+    "label": "Crypt of Sorrow",
+    "x": 10,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "catacomb_hall_b"
+    ]
+   },
+   {
+    "id": "desecrated_shrine_stairs",
+    "label": "Desecrated Shrine",
+    "x": 0,
+    "y": 2,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "crypt_entry",
+     "lower_landing_stairs"
+    ],
+    "edgeKinds": {
+     "lower_landing_stairs": "stairs"
+    }
+   },
+   {
+    "id": "lower_landing_stairs",
+    "label": "Lower Landing",
+    "x": 0,
+    "y": 2,
+    "z": -1,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "desecrated_shrine_stairs",
+     "subterranean_vault",
+     "guard_post"
+    ],
+    "edgeKinds": {
+     "desecrated_shrine_stairs": "stairs"
+    }
+   },
+   {
+    "id": "subterranean_vault",
+    "label": "Subterranean Vault",
+    "x": 3,
+    "y": 2,
+    "z": -1,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "lower_landing_stairs",
+     "torture_chamber"
+    ]
+   },
+   {
+    "id": "torture_chamber",
+    "label": "Torture Chamber",
+    "x": 7,
+    "y": 2,
+    "z": -1,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "subterranean_vault"
+    ]
+   },
+   {
+    "id": "guard_post",
+    "label": "Guard Post",
+    "x": 0,
+    "y": 5,
+    "z": -1,
+    "w": 3,
+    "h": 2,
+    "links": [
+     "lower_landing_stairs",
+     "dark_tunnels"
+    ]
+   },
+   {
+    "id": "dark_tunnels",
+    "label": "Dark Tunnels",
+    "x": 3,
+    "y": 5,
+    "z": -1,
+    "w": 4,
+    "h": 2,
+    "links": [
+     "guard_post"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "sealed_entrance",
+    "label": "Sealed Entrance",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 2,
+    "links": [
+     "forgotten_antechamber"
+    ],
+    "entry": true
+   },
+   {
+    "id": "forgotten_antechamber",
+    "label": "Forgotten Antechamber",
+    "x": 3,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 2,
+    "links": [
+     "sealed_entrance",
+     "hidden_passage_a",
+     "guarded_door_room"
+    ]
+   },
+   {
+    "id": "hidden_passage_a",
+    "label": "Hidden Passage A",
+    "x": 7,
+    "y": 0,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "forgotten_antechamber",
+     "phylactery_chamber_secret_a"
+    ],
+    "isSecret": true,
+    "edgeKinds": {
+     "phylactery_chamber_secret_a": "secret"
+    }
+   },
+   {
+    "id": "guarded_door_room",
+    "label": "Guarded Door Room",
+    "x": 3,
+    "y": 2,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "forgotten_antechamber",
+     "locked_corridor"
+    ],
+    "edgeKinds": {
+     "locked_corridor": "locked"
+    }
+   },
+   {
+    "id": "locked_corridor",
+    "label": "Locked Corridor",
+    "x": 6,
+    "y": 2,
+    "z": 0,
+    "w": 2,
+    "h": 3,
+    "links": [
+     "guarded_door_room",
+     "inner_sanctum_door"
+    ],
+    "edgeKinds": {
+     "guarded_door_room": "locked"
+    }
+   },
+   {
+    "id": "inner_sanctum_door",
+    "label": "Inner Sanctum Entry",
+    "x": 8,
+    "y": 2,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "locked_corridor",
+     "phylactery_chamber_main"
+    ],
+    "edgeKinds": {
+     "phylactery_chamber_main": "door"
+    }
+   },
+   {
+    "id": "phylactery_chamber_main",
+    "label": "Phylactery Chamber",
+    "x": 11,
+    "y": 2,
+    "z": 0,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "inner_sanctum_door",
+     "phylactery_chamber_secret_a",
+     "phylactery_chamber_secret_b",
+     "outer_edge_ward"
+    ],
+    "edgeKinds": {
+     "inner_sanctum_door": "door",
+     "outer_edge_ward": "locked"
+    }
+   },
+   {
+    "id": "phylactery_chamber_secret_a",
+    "label": "Secret Alcove A",
+    "x": 9,
+    "y": -2,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "hidden_passage_a",
+     "phylactery_chamber_main"
+    ],
+    "isSecret": true,
+    "edgeKinds": {
+     "hidden_passage_a": "secret"
+    }
+   },
+   {
+    "id": "phylactery_chamber_secret_b",
+    "label": "Secret Alcove B",
+    "x": 11,
+    "y": -2,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "phylactery_chamber_main"
+    ],
+    "isSecret": true
+   },
+   {
+    "id": "outer_edge_ward",
+    "label": "Outer Edge Ward",
+    "x": 15,
+    "y": 2,
+    "z": 0,
+    "w": 2,
+    "h": 4,
+    "links": [
+     "phylactery_chamber_main"
+    ],
+    "edgeKinds": {
+     "phylactery_chamber_main": "locked"
+    }
+   }
+  ]
+ ]
+}

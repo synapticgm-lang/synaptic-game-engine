@@ -1,0 +1,261 @@
+{
+  "skin": "fantasy",
+  "base": "/assets/maps/fantasy",
+  "assets": {
+    "parchment": {
+      "file": "parchment.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 26182,
+      "kind": "texture"
+    },
+    "sea": {
+      "file": "sea.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 17530,
+      "kind": "texture"
+    },
+    "grass": {
+      "file": "grass.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 35152,
+      "kind": "texture"
+    },
+    "cobbles": {
+      "file": "cobbles.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 49172,
+      "kind": "texture"
+    },
+    "floor-boards": {
+      "file": "floor-boards.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 20126,
+      "kind": "texture"
+    },
+    "floor-flagstone": {
+      "file": "floor-flagstone.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 50428,
+      "kind": "texture"
+    },
+    "stamp-pine-forest": {
+      "file": "stamp-pine-forest.webp",
+      "width": 261,
+      "height": 337,
+      "bytes": 41480,
+      "kind": "stamp"
+    },
+    "stamp-hills": {
+      "file": "stamp-hills.webp",
+      "width": 512,
+      "height": 241,
+      "bytes": 42870,
+      "kind": "stamp"
+    },
+    "stamp-sea-monster": {
+      "file": "stamp-sea-monster.webp",
+      "width": 512,
+      "height": 340,
+      "bytes": 69846,
+      "kind": "stamp"
+    },
+    "prop-bar": {
+      "file": "prop-bar.webp",
+      "width": 512,
+      "height": 508,
+      "bytes": 51094,
+      "kind": "stamp"
+    },
+    "prop-barrels": {
+      "file": "prop-barrels.webp",
+      "width": 512,
+      "height": 482,
+      "bytes": 76374,
+      "kind": "stamp"
+    },
+    "prop-bed": {
+      "file": "prop-bed.webp",
+      "width": 284,
+      "height": 512,
+      "bytes": 55254,
+      "kind": "stamp"
+    },
+    "prop-forge": {
+      "file": "prop-forge.webp",
+      "width": 512,
+      "height": 385,
+      "bytes": 52382,
+      "kind": "stamp"
+    },
+    "prop-hearth": {
+      "file": "prop-hearth.webp",
+      "width": 512,
+      "height": 142,
+      "bytes": 34036,
+      "kind": "stamp"
+    },
+    "prop-shop": {
+      "file": "prop-shop.webp",
+      "width": 512,
+      "height": 431,
+      "bytes": 69678,
+      "kind": "stamp"
+    },
+    "prop-stairs": {
+      "file": "prop-stairs.webp",
+      "width": 499,
+      "height": 512,
+      "bytes": 74186,
+      "kind": "stamp"
+    },
+    "prop-table": {
+      "file": "prop-table.webp",
+      "width": 512,
+      "height": 466,
+      "bytes": 64868,
+      "kind": "stamp"
+    },
+    "prop-garden": {
+      "file": "prop-garden.webp",
+      "width": 462,
+      "height": 512,
+      "bytes": 94326,
+      "kind": "stamp"
+    },
+    "roof-tavern": {
+      "file": "roof-tavern.webp",
+      "width": 343,
+      "height": 512,
+      "bytes": 58276,
+      "kind": "stamp"
+    },
+    "roof-blacksmith": {
+      "file": "roof-blacksmith.webp",
+      "width": 435,
+      "height": 512,
+      "bytes": 49894,
+      "kind": "stamp"
+    },
+    "roof-house": {
+      "file": "roof-house.webp",
+      "width": 512,
+      "height": 322,
+      "bytes": 48956,
+      "kind": "stamp"
+    },
+    "roof-house-alt": {
+      "file": "roof-house-alt.webp",
+      "width": 512,
+      "height": 314,
+      "bytes": 42554,
+      "kind": "stamp"
+    },
+    "roof-shop": {
+      "file": "roof-shop.webp",
+      "width": 512,
+      "height": 468,
+      "bytes": 62166,
+      "kind": "stamp"
+    },
+    "roof-temple": {
+      "file": "roof-temple.webp",
+      "width": 337,
+      "height": 512,
+      "bytes": 51556,
+      "kind": "stamp"
+    },
+    "roof-keep": {
+      "file": "roof-keep.webp",
+      "width": 360,
+      "height": 512,
+      "bytes": 47856,
+      "kind": "stamp"
+    },
+    "ornament-compass": {
+      "file": "ornament-compass.webp",
+      "width": 107,
+      "height": 106,
+      "bytes": 9312,
+      "kind": "stamp",
+      "source": "approved-mockup-fantasy-world"
+    },
+    "ornament-corner": {
+      "file": "ornament-corner.webp",
+      "width": 117,
+      "height": 81,
+      "bytes": 4958,
+      "kind": "stamp",
+      "source": "approved-mockup-fantasy-world"
+    },
+    "stamp-mountain": {
+      "file": "stamp-mountain.webp",
+      "width": 185,
+      "height": 86,
+      "bytes": 6726,
+      "kind": "stamp",
+      "source": "approved-mockup-fantasy-world"
+    },
+    "stamp-mountain-range": {
+      "file": "stamp-mountain-range.webp",
+      "width": 172,
+      "height": 140,
+      "bytes": 10032,
+      "kind": "stamp",
+      "source": "approved-mockup-fantasy-world"
+    },
+    "stamp-forest": {
+      "file": "stamp-forest.webp",
+      "width": 230,
+      "height": 168,
+      "bytes": 12452,
+      "kind": "stamp",
+      "source": "approved-mockup-fantasy-world"
+    },
+    "stamp-town": {
+      "file": "stamp-town.webp",
+      "width": 90,
+      "height": 48,
+      "bytes": 3704,
+      "kind": "stamp",
+      "source": "approved-mockup-fantasy-world"
+    },
+    "stamp-castle": {
+      "file": "stamp-castle.webp",
+      "width": 107,
+      "height": 82,
+      "bytes": 5162,
+      "kind": "stamp",
+      "source": "approved-mockup-fantasy-world"
+    },
+    "stamp-tower": {
+      "file": "stamp-tower.webp",
+      "width": 32,
+      "height": 54,
+      "bytes": 1388,
+      "kind": "stamp",
+      "source": "approved-mockup-fantasy-world"
+    },
+    "prop-tree": {
+      "file": "prop-tree.webp",
+      "width": 45,
+      "height": 44,
+      "bytes": 1100,
+      "kind": "stamp",
+      "source": "approved-mockup-fantasy-town"
+    },
+    "prop-well": {
+      "file": "prop-well.webp",
+      "width": 82,
+      "height": 76,
+      "bytes": 3706,
+      "kind": "stamp",
+      "source": "approved-mockup-fantasy-town"
+    }
+  }
+}

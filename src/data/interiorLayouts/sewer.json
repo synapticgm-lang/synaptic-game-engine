@@ -1,0 +1,433 @@
+{
+ "sewer": [
+  [
+   {
+    "id": "tunnel_a",
+    "label": "Maintenance Tunnel A",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 1,
+    "links": [
+     "tunnel_b"
+    ],
+    "entry": true
+   },
+   {
+    "id": "tunnel_b",
+    "label": "Maintenance Tunnel B",
+    "x": 3,
+    "y": 0,
+    "z": 0,
+    "w": 2,
+    "h": 1,
+    "links": [
+     "tunnel_a",
+     "chamber_1"
+    ],
+    "edgeKinds": {
+     "chamber_1": "damaged"
+    }
+   },
+   {
+    "id": "chamber_1",
+    "label": "Small Chamber",
+    "x": 5,
+    "y": 0,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "tunnel_b",
+     "passageway_1"
+    ],
+    "edgeKinds": {
+     "tunnel_b": "damaged"
+    }
+   },
+   {
+    "id": "passageway_1",
+    "label": "Narrow Passageway",
+    "x": 7,
+    "y": 1,
+    "z": 0,
+    "w": 2,
+    "h": 1,
+    "links": [
+     "chamber_1",
+     "access_duct"
+    ]
+   },
+   {
+    "id": "access_duct",
+    "label": "Service Duct",
+    "x": 9,
+    "y": 1,
+    "z": 0,
+    "w": 1,
+    "h": 1,
+    "links": [
+     "passageway_1",
+     "drainage_pipe"
+    ]
+   },
+   {
+    "id": "drainage_pipe",
+    "label": "Large Drainage Pipe",
+    "x": 10,
+    "y": 1,
+    "z": 0,
+    "w": 3,
+    "h": 1,
+    "links": [
+     "access_duct",
+     "tunnel_c"
+    ]
+   },
+   {
+    "id": "tunnel_c",
+    "label": "Maintenance Tunnel C",
+    "x": 13,
+    "y": 1,
+    "z": 0,
+    "w": 2,
+    "h": 1,
+    "links": [
+     "drainage_pipe",
+     "control_room_1"
+    ]
+   },
+   {
+    "id": "control_room_1",
+    "label": "Control Room A",
+    "x": 15,
+    "y": 0,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "tunnel_c"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "lower_junction",
+    "label": "Lower Junction",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "lower_passage",
+     "stairs_up_a"
+    ],
+    "entry": true
+   },
+   {
+    "id": "lower_passage",
+    "label": "Lower Passage",
+    "x": 3,
+    "y": 1,
+    "z": 0,
+    "w": 2,
+    "h": 1,
+    "links": [
+     "lower_junction",
+     "pump_room"
+    ]
+   },
+   {
+    "id": "pump_room",
+    "label": "Pump Room",
+    "x": 5,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 2,
+    "links": [
+     "lower_passage",
+     "storage_room_lower"
+    ]
+   },
+   {
+    "id": "storage_room_lower",
+    "label": "Lower Storage",
+    "x": 8,
+    "y": 0,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "pump_room"
+    ]
+   },
+   {
+    "id": "stairs_up_a",
+    "label": "Stairs Up A",
+    "x": 1,
+    "y": 3,
+    "z": 0,
+    "w": 1,
+    "h": 1,
+    "links": [
+     "lower_junction",
+     "mid_landing"
+    ],
+    "edgeKinds": {
+     "mid_landing": "stairs"
+    }
+   },
+   {
+    "id": "mid_landing",
+    "label": "Mid-Level Landing",
+    "x": 1,
+    "y": 3,
+    "z": 1,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "stairs_up_a",
+     "mid_passage",
+     "stairs_up_b"
+    ],
+    "edgeKinds": {
+     "stairs_up_a": "stairs"
+    }
+   },
+   {
+    "id": "mid_passage",
+    "label": "Mid-Level Passage",
+    "x": 3,
+    "y": 3,
+    "z": 1,
+    "w": 2,
+    "h": 1,
+    "links": [
+     "mid_landing",
+     "filtration_room"
+    ]
+   },
+   {
+    "id": "filtration_room",
+    "label": "Filtration Room",
+    "x": 5,
+    "y": 3,
+    "z": 1,
+    "w": 3,
+    "h": 2,
+    "links": [
+     "mid_passage"
+    ]
+   },
+   {
+    "id": "stairs_up_b",
+    "label": "Stairs Up B",
+    "x": 2,
+    "y": 5,
+    "z": 1,
+    "w": 1,
+    "h": 1,
+    "links": [
+     "mid_landing",
+     "upper_platform"
+    ],
+    "edgeKinds": {
+     "upper_platform": "stairs"
+    }
+   },
+   {
+    "id": "upper_platform",
+    "label": "Upper Platform",
+    "x": 2,
+    "y": 5,
+    "z": 2,
+    "w": 3,
+    "h": 2,
+    "links": [
+     "stairs_up_b",
+     "upper_control"
+    ],
+    "edgeKinds": {
+     "stairs_up_b": "stairs"
+    }
+   },
+   {
+    "id": "upper_control",
+    "label": "Upper Control Room",
+    "x": 5,
+    "y": 5,
+    "z": 2,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "upper_platform"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "sewer_entrance",
+    "label": "Grating Entrance",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 2,
+    "h": 1,
+    "links": [
+     "main_tunnel_a"
+    ],
+    "entry": true
+   },
+   {
+    "id": "main_tunnel_a",
+    "label": "Main Sewer Tunnel",
+    "x": 2,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 1,
+    "links": [
+     "sewer_entrance",
+     "hidden_door_entry",
+     "main_tunnel_b"
+    ],
+    "edgeKinds": {
+     "hidden_door_entry": "secret"
+    }
+   },
+   {
+    "id": "hidden_door_entry",
+    "label": "Fake Wall Segment",
+    "x": 5,
+    "y": 0,
+    "z": 0,
+    "w": 1,
+    "h": 1,
+    "links": [
+     "main_tunnel_a",
+     "thieves_den_entry"
+    ],
+    "isSecret": true,
+    "edgeKinds": {
+     "thieves_den_entry": "secret",
+     "main_tunnel_a": "secret"
+    }
+   },
+   {
+    "id": "thieves_den_entry",
+    "label": "Thieves' Den Entry",
+    "x": 6,
+    "y": 0,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "hidden_door_entry",
+     "common_area",
+     "escape_tunnel_a"
+    ],
+    "edgeKinds": {
+     "hidden_door_entry": "secret"
+    }
+   },
+   {
+    "id": "common_area",
+    "label": "Common Area",
+    "x": 8,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "thieves_den_entry",
+     "sleeping_quarters",
+     "armory"
+    ]
+   },
+   {
+    "id": "sleeping_quarters",
+    "label": "Sleeping Quarters",
+    "x": 11,
+    "y": 0,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "common_area"
+    ]
+   },
+   {
+    "id": "armory",
+    "label": "Armory",
+    "x": 8,
+    "y": 3,
+    "z": 0,
+    "w": 2,
+    "h": 1,
+    "links": [
+     "common_area",
+     "locked_vault_door"
+    ],
+    "edgeKinds": {
+     "locked_vault_door": "locked"
+    }
+   },
+   {
+    "id": "locked_vault_door",
+    "label": "Reinforced Vault Door",
+    "x": 10,
+    "y": 3,
+    "z": 0,
+    "w": 1,
+    "h": 1,
+    "links": [
+     "armory",
+     "treasure_vault"
+    ],
+    "edgeKinds": {
+     "armory": "locked"
+    }
+   },
+   {
+    "id": "treasure_vault",
+    "label": "Treasure Vault",
+    "x": 11,
+    "y": 3,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "locked_vault_door"
+    ]
+   },
+   {
+    "id": "escape_tunnel_a",
+    "label": "Escape Tunnel A",
+    "x": 0,
+    "y": 1,
+    "z": 0,
+    "w": 2,
+    "h": 1,
+    "links": [
+     "thieves_den_entry"
+    ],
+    "isSecret": true
+   },
+   {
+    "id": "main_tunnel_b",
+    "label": "Main Sewer Tunnel B",
+    "x": 2,
+    "y": 1,
+    "z": 0,
+    "w": 3,
+    "h": 1,
+    "links": [
+     "main_tunnel_a"
+    ]
+   }
+  ]
+ ]
+}

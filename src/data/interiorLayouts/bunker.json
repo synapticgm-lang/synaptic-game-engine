@@ -1,0 +1,324 @@
+{
+ "bunker": [
+  [
+   {
+    "id": "blast_doors",
+    "label": "Blast Doors",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "decontamination"
+    ]
+   },
+   {
+    "id": "decontamination",
+    "label": "Decontamination",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "blast_doors",
+     "central_command"
+    ]
+   },
+   {
+    "id": "central_command",
+    "label": "Central Command",
+    "x": 20.0,
+    "y": -10.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 30.0,
+    "links": [
+     "decontamination",
+     "barracks",
+     "mess_hall",
+     "armory",
+     "reactor_stairs"
+    ],
+    "edgeKinds": {
+     "armory": "locked"
+    }
+   },
+   {
+    "id": "barracks",
+    "label": "Barracks",
+    "x": 20.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "central_command"
+    ]
+   },
+   {
+    "id": "mess_hall",
+    "label": "Mess Hall",
+    "x": 40.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "central_command"
+    ]
+   },
+   {
+    "id": "armory",
+    "label": "Armory",
+    "x": 40.0,
+    "y": -10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "central_command"
+    ],
+    "edgeKinds": {
+     "central_command": "locked"
+    }
+   },
+   {
+    "id": "reactor_stairs",
+    "label": "Reactor Stairs",
+    "x": 20.0,
+    "y": -20.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 10.0,
+    "links": [
+     "central_command",
+     "reactor_core"
+    ],
+    "edgeKinds": {
+     "reactor_core": "stairs"
+    }
+   },
+   {
+    "id": "reactor_core",
+    "label": "Reactor Core",
+    "x": 20.0,
+    "y": -20.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "reactor_stairs"
+    ],
+    "edgeKinds": {
+     "reactor_stairs": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "hatch_entrance",
+    "label": "Hatch Entrance",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "ladder_shaft_down"
+    ],
+    "edgeKinds": {
+     "ladder_shaft_down": "stairs"
+    }
+   },
+   {
+    "id": "ladder_shaft_down",
+    "label": "Ladder Shaft",
+    "x": 0.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "hatch_entrance",
+     "living_quarters"
+    ],
+    "edgeKinds": {
+     "hatch_entrance": "stairs"
+    }
+   },
+   {
+    "id": "living_quarters",
+    "label": "Living Quarters",
+    "x": 5.0,
+    "y": -5.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "ladder_shaft_down",
+     "pantry_store",
+     "hydroponics",
+     "water_filtration"
+    ]
+   },
+   {
+    "id": "pantry_store",
+    "label": "Pantry Store",
+    "x": 20.0,
+    "y": -5.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "living_quarters"
+    ]
+   },
+   {
+    "id": "hydroponics",
+    "label": "Hydroponics",
+    "x": 5.0,
+    "y": 10.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "living_quarters"
+    ]
+   },
+   {
+    "id": "water_filtration",
+    "label": "Water Filtration",
+    "x": 5.0,
+    "y": -15.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "living_quarters"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "caved_in_entrance",
+    "label": "Caved-In Entrance",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "collapsed_tunnel"
+    ]
+   },
+   {
+    "id": "collapsed_tunnel",
+    "label": "Collapsed Tunnel",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 5.0,
+    "links": [
+     "caved_in_entrance",
+     "elevator_shaft_top"
+    ]
+   },
+   {
+    "id": "elevator_shaft_top",
+    "label": "Elevator Shaft Top",
+    "x": 25.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "collapsed_tunnel",
+     "elevator_shaft_bottom"
+    ],
+    "edgeKinds": {
+     "elevator_shaft_bottom": "stairs"
+    }
+   },
+   {
+    "id": "elevator_shaft_bottom",
+    "label": "Elevator Shaft Bottom",
+    "x": 25.0,
+    "y": 0.0,
+    "z": -2,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "elevator_shaft_top",
+     "sublevel_lab"
+    ],
+    "edgeKinds": {
+     "elevator_shaft_top": "stairs"
+    }
+   },
+   {
+    "id": "sublevel_lab",
+    "label": "Sublevel Lab",
+    "x": 30.0,
+    "y": -5.0,
+    "z": -2,
+    "w": 20.0,
+    "h": 15.0,
+    "links": [
+     "elevator_shaft_bottom",
+     "containment_cells",
+     "specimen_storage"
+    ]
+   },
+   {
+    "id": "containment_cells",
+    "label": "Containment Cells",
+    "x": 50.0,
+    "y": -5.0,
+    "z": -2,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "sublevel_lab"
+    ]
+   },
+   {
+    "id": "specimen_storage",
+    "label": "Specimen Storage",
+    "x": 30.0,
+    "y": 10.0,
+    "z": -2,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "sublevel_lab",
+     "hidden_archive"
+    ],
+    "edgeKinds": {
+     "hidden_archive": "secret"
+    }
+   },
+   {
+    "id": "hidden_archive",
+    "label": "Hidden Archive",
+    "x": 40.0,
+    "y": 10.0,
+    "z": -2,
+    "w": 10.0,
+    "h": 10.0,
+    "isSecret": true,
+    "links": [
+     "specimen_storage"
+    ],
+    "edgeKinds": {
+     "specimen_storage": "secret"
+    }
+   }
+  ]
+ ]
+}

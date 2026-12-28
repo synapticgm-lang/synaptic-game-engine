@@ -1,0 +1,328 @@
+{
+ "hospital": [
+  [
+   {
+    "id": "ambulance_bay",
+    "label": "Ambulance Bay",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "er_triage"
+    ]
+   },
+   {
+    "id": "er_triage",
+    "label": "ER Triage",
+    "x": 15.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "ambulance_bay",
+     "waiting_area",
+     "trauma_room",
+     "main_corridor"
+    ]
+   },
+   {
+    "id": "waiting_area",
+    "label": "Waiting Area",
+    "x": 15.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "er_triage"
+    ]
+   },
+   {
+    "id": "trauma_room",
+    "label": "Trauma Room",
+    "x": 15.0,
+    "y": -10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "er_triage"
+    ]
+   },
+   {
+    "id": "main_corridor",
+    "label": "Main Corridor",
+    "x": 25.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 5.0,
+    "links": [
+     "er_triage",
+     "mri_room",
+     "cafeteria",
+     "icu_ward"
+    ]
+   },
+   {
+    "id": "mri_room",
+    "label": "MRI Room",
+    "x": 30.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "main_corridor"
+    ]
+   },
+   {
+    "id": "cafeteria",
+    "label": "Cafeteria",
+    "x": 45.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "main_corridor"
+    ]
+   },
+   {
+    "id": "icu_ward",
+    "label": "ICU Ward",
+    "x": 25.0,
+    "y": -15.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "main_corridor"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "main_lobby",
+    "label": "Main Lobby",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 15.0,
+    "entry": true,
+    "links": [
+     "pharmacy",
+     "elevator_bank_1"
+    ]
+   },
+   {
+    "id": "pharmacy",
+    "label": "Pharmacy",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "main_lobby"
+    ]
+   },
+   {
+    "id": "elevator_bank_1",
+    "label": "Elevator Bank",
+    "x": 10.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "main_lobby",
+     "elevator_bank_2"
+    ],
+    "edgeKinds": {
+     "elevator_bank_2": "stairs"
+    }
+   },
+   {
+    "id": "elevator_bank_2",
+    "label": "Elevator Bank 2F",
+    "x": 10.0,
+    "y": 15.0,
+    "z": 1,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "elevator_bank_1",
+     "surgery_hall"
+    ],
+    "edgeKinds": {
+     "elevator_bank_1": "stairs"
+    }
+   },
+   {
+    "id": "surgery_hall",
+    "label": "Surgery Hall",
+    "x": 0.0,
+    "y": 20.0,
+    "z": 1,
+    "w": 20.0,
+    "h": 5.0,
+    "links": [
+     "elevator_bank_2",
+     "operating_room_a",
+     "recovery_room"
+    ]
+   },
+   {
+    "id": "operating_room_a",
+    "label": "Operating Room A",
+    "x": 0.0,
+    "y": 25.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "surgery_hall"
+    ]
+   },
+   {
+    "id": "recovery_room",
+    "label": "Recovery Room",
+    "x": 10.0,
+    "y": 25.0,
+    "z": 1,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "surgery_hall"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "front_desk",
+    "label": "Front Desk",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "records_room",
+     "secure_ward_doors"
+    ],
+    "edgeKinds": {
+     "secure_ward_doors": "locked"
+    }
+   },
+   {
+    "id": "records_room",
+    "label": "Records Room",
+    "x": -10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "front_desk"
+    ]
+   },
+   {
+    "id": "secure_ward_doors",
+    "label": "Secure Ward Doors",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "front_desk",
+     "secure_corridor"
+    ],
+    "edgeKinds": {
+     "front_desk": "locked",
+     "secure_corridor": "locked"
+    }
+   },
+   {
+    "id": "secure_corridor",
+    "label": "Secure Corridor",
+    "x": 15.0,
+    "y": -5.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 15.0,
+    "links": [
+     "secure_ward_doors",
+     "padded_cell",
+     "electroshock_room",
+     "basement_stairs"
+    ],
+    "edgeKinds": {
+     "secure_ward_doors": "locked"
+    }
+   },
+   {
+    "id": "padded_cell",
+    "label": "Padded Cell",
+    "x": 15.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "secure_corridor"
+    ]
+   },
+   {
+    "id": "electroshock_room",
+    "label": "Electroshock Room",
+    "x": 25.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "secure_corridor"
+    ]
+   },
+   {
+    "id": "basement_stairs",
+    "label": "Basement Stairs",
+    "x": 35.0,
+    "y": -5.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "secure_corridor",
+     "morgue"
+    ],
+    "edgeKinds": {
+     "morgue": "stairs"
+    }
+   },
+   {
+    "id": "morgue",
+    "label": "Morgue",
+    "x": 35.0,
+    "y": -5.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "basement_stairs"
+    ],
+    "edgeKinds": {
+     "basement_stairs": "stairs"
+    }
+   }
+  ]
+ ]
+}

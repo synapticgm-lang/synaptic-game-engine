@@ -1,0 +1,624 @@
+{
+ "sky-island-manor": [
+  [
+   {
+    "id": "grand_hall",
+    "label": "Grand Hall",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 6,
+    "h": 4,
+    "links": [
+     "dining_room",
+     "master_bed",
+     "library",
+     "east_gallery"
+    ],
+    "entry": true,
+    "edgeKinds": {
+     "dining_room": "door",
+     "master_bed": "door",
+     "library": "door"
+    }
+   },
+   {
+    "id": "dining_room",
+    "label": "Dining Room",
+    "x": 6,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "grand_hall",
+     "kitchen"
+    ],
+    "edgeKinds": {
+     "grand_hall": "door",
+     "kitchen": "door"
+    }
+   },
+   {
+    "id": "kitchen",
+    "label": "Kitchen",
+    "x": 10,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "dining_room"
+    ],
+    "edgeKinds": {
+     "dining_room": "door"
+    }
+   },
+   {
+    "id": "master_bed",
+    "label": "Master Bedroom",
+    "x": 0,
+    "y": 4,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "grand_hall",
+     "private_balcony"
+    ],
+    "edgeKinds": {
+     "grand_hall": "door",
+     "private_balcony": "door"
+    }
+   },
+   {
+    "id": "private_balcony",
+    "label": "Private Balcony",
+    "x": 4,
+    "y": 4,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "master_bed"
+    ],
+    "edgeKinds": {
+     "master_bed": "door"
+    }
+   },
+   {
+    "id": "library",
+    "label": "Library",
+    "x": 0,
+    "y": 7,
+    "z": 0,
+    "w": 5,
+    "h": 3,
+    "links": [
+     "grand_hall",
+     "study"
+    ],
+    "edgeKinds": {
+     "grand_hall": "door",
+     "study": "door"
+    }
+   },
+   {
+    "id": "study",
+    "label": "Study",
+    "x": 5,
+    "y": 7,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "library",
+     "storage"
+    ],
+    "edgeKinds": {
+     "library": "door",
+     "storage": "door"
+    }
+   },
+   {
+    "id": "guest_room",
+    "label": "Guest Room",
+    "x": 7,
+    "y": 4,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "east_gallery"
+    ],
+    "edgeKinds": {
+     "east_gallery": "door"
+    }
+   },
+   {
+    "id": "east_gallery",
+    "label": "East Gallery",
+    "x": 6,
+    "y": 3,
+    "z": 0,
+    "w": 2,
+    "h": 1,
+    "links": [
+     "grand_hall",
+     "guest_room"
+    ],
+    "edgeKinds": {
+     "guest_room": "door"
+    }
+   },
+   {
+    "id": "storage",
+    "label": "Storage",
+    "x": 8,
+    "y": 7,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "servants_quarters",
+     "study"
+    ],
+    "edgeKinds": {
+     "servants_quarters": "door",
+     "study": "door"
+    }
+   },
+   {
+    "id": "servants_quarters",
+    "label": "Servants Quarters",
+    "x": 10,
+    "y": 7,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "storage"
+    ],
+    "edgeKinds": {
+     "storage": "door"
+    }
+   }
+  ],
+  [
+   {
+    "id": "docking_platform",
+    "label": "Docking Platform",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 5,
+    "h": 3,
+    "links": [
+     "lower_vestibule"
+    ],
+    "entry": true,
+    "edgeKinds": {
+     "lower_vestibule": "door"
+    }
+   },
+   {
+    "id": "lower_vestibule",
+    "label": "Lower Vestibule",
+    "x": 5,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "docking_platform",
+     "spiral_stairs_lower"
+    ],
+    "edgeKinds": {
+     "docking_platform": "door"
+    }
+   },
+   {
+    "id": "spiral_stairs_lower",
+    "label": "Spiral Stairs Lower",
+    "x": 8,
+    "y": 0,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "lower_vestibule",
+     "main_hall"
+    ],
+    "edgeKinds": {
+     "main_hall": "stairs"
+    }
+   },
+   {
+    "id": "main_hall",
+    "label": "Main Hall",
+    "x": 0,
+    "y": 0,
+    "z": 1,
+    "w": 7,
+    "h": 5,
+    "links": [
+     "spiral_stairs_lower",
+     "parlor",
+     "kitchen",
+     "upper_stairs",
+     "gallery"
+    ],
+    "edgeKinds": {
+     "spiral_stairs_lower": "stairs",
+     "parlor": "door",
+     "kitchen": "door",
+     "gallery": "door"
+    }
+   },
+   {
+    "id": "parlor",
+    "label": "Parlor",
+    "x": 7,
+    "y": 0,
+    "z": 1,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "main_hall",
+     "balcony"
+    ],
+    "edgeKinds": {
+     "main_hall": "door",
+     "balcony": "door"
+    }
+   },
+   {
+    "id": "balcony",
+    "label": "Balcony L1",
+    "x": 11,
+    "y": 0,
+    "z": 1,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "parlor"
+    ],
+    "edgeKinds": {
+     "parlor": "door"
+    }
+   },
+   {
+    "id": "kitchen",
+    "label": "Kitchen (L2)",
+    "x": 7,
+    "y": 3,
+    "z": 1,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "main_hall",
+     "pantry"
+    ],
+    "edgeKinds": {
+     "main_hall": "door",
+     "pantry": "door"
+    }
+   },
+   {
+    "id": "pantry",
+    "label": "Pantry",
+    "x": 11,
+    "y": 3,
+    "z": 1,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "kitchen"
+    ],
+    "edgeKinds": {
+     "kitchen": "door"
+    }
+   },
+   {
+    "id": "upper_stairs",
+    "label": "Upper Stairs",
+    "x": 0,
+    "y": 5,
+    "z": 1,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "main_hall",
+     "master_suite"
+    ],
+    "edgeKinds": {
+     "master_suite": "stairs"
+    }
+   },
+   {
+    "id": "master_suite",
+    "label": "Master Suite",
+    "x": 0,
+    "y": 0,
+    "z": 2,
+    "w": 6,
+    "h": 4,
+    "links": [
+     "upper_stairs",
+     "observatory_door"
+    ],
+    "edgeKinds": {
+     "upper_stairs": "stairs",
+     "observatory_door": "door"
+    }
+   },
+   {
+    "id": "observatory_door",
+    "label": "Observatory Antechamber",
+    "x": 6,
+    "y": 0,
+    "z": 2,
+    "w": 3,
+    "h": 2,
+    "links": [
+     "master_suite",
+     "observatory"
+    ],
+    "edgeKinds": {
+     "master_suite": "door",
+     "observatory": "door"
+    }
+   },
+   {
+    "id": "observatory",
+    "label": "Observatory",
+    "x": 9,
+    "y": 0,
+    "z": 2,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "observatory_door"
+    ],
+    "edgeKinds": {
+     "observatory_door": "door"
+    }
+   },
+   {
+    "id": "gallery",
+    "label": "Gallery",
+    "x": 2,
+    "y": 5,
+    "z": 1,
+    "w": 5,
+    "h": 3,
+    "links": [
+     "main_hall",
+     "guest_quarters"
+    ],
+    "edgeKinds": {
+     "main_hall": "door",
+     "guest_quarters": "door"
+    }
+   },
+   {
+    "id": "guest_quarters",
+    "label": "Guest Quarters",
+    "x": 7,
+    "y": 6,
+    "z": 1,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "gallery"
+    ],
+    "edgeKinds": {
+     "gallery": "door"
+    }
+   }
+  ],
+  [
+   {
+    "id": "crumbling_entry",
+    "label": "Crumbling Entry",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 5,
+    "h": 4,
+    "links": [
+     "ruined_courtyard",
+     "damaged_stairs"
+    ],
+    "entry": true,
+    "edgeKinds": {
+     "ruined_courtyard": "damaged"
+    }
+   },
+   {
+    "id": "ruined_courtyard",
+    "label": "Ruined Courtyard",
+    "x": 5,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "crumbling_entry"
+    ],
+    "edgeKinds": {
+     "crumbling_entry": "damaged"
+    }
+   },
+   {
+    "id": "damaged_stairs",
+    "label": "Damaged Stairs",
+    "x": 0,
+    "y": 4,
+    "z": 0,
+    "w": 3,
+    "h": 2,
+    "links": [
+     "crumbling_entry",
+     "upper_landing_crumble"
+    ],
+    "edgeKinds": {
+     "upper_landing_crumble": "stairs"
+    }
+   },
+   {
+    "id": "upper_landing_crumble",
+    "label": "Upper Landing",
+    "x": 0,
+    "y": 0,
+    "z": 1,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "damaged_stairs",
+     "master_bed_crumble",
+     "collapsed_balcony_edge",
+     "old_library"
+    ],
+    "edgeKinds": {
+     "damaged_stairs": "stairs",
+     "master_bed_crumble": "door",
+     "collapsed_balcony_edge": "damaged",
+     "old_library": "door"
+    }
+   },
+   {
+    "id": "master_bed_crumble",
+    "label": "Master Bedroom",
+    "x": 4,
+    "y": 0,
+    "z": 1,
+    "w": 5,
+    "h": 4,
+    "links": [
+     "upper_landing_crumble",
+     "hidden_passage"
+    ],
+    "edgeKinds": {
+     "upper_landing_crumble": "door",
+     "hidden_passage": "secret"
+    }
+   },
+   {
+    "id": "collapsed_balcony_edge",
+    "label": "Collapsed Balcony Edge",
+    "x": 0,
+    "y": 3,
+    "z": 1,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "upper_landing_crumble"
+    ],
+    "edgeKinds": {
+     "upper_landing_crumble": "damaged"
+    }
+   },
+   {
+    "id": "hidden_passage",
+    "label": "Hidden Passage",
+    "x": 9,
+    "y": 1,
+    "z": 1,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "master_bed_crumble",
+     "secret_vault"
+    ],
+    "isSecret": true,
+    "edgeKinds": {
+     "master_bed_crumble": "secret",
+     "secret_vault": "locked"
+    }
+   },
+   {
+    "id": "secret_vault",
+    "label": "Secret Vault",
+    "x": 11,
+    "y": 1,
+    "z": 1,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "hidden_passage"
+    ],
+    "isSecret": true,
+    "edgeKinds": {
+     "hidden_passage": "locked"
+    }
+   },
+   {
+    "id": "armory",
+    "label": "Armory",
+    "x": 6,
+    "y": 4,
+    "z": 1,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "old_library",
+     "overgrown_garden"
+    ],
+    "edgeKinds": {
+     "old_library": "locked",
+     "overgrown_garden": "door"
+    }
+   },
+   {
+    "id": "old_library",
+    "label": "Old Library",
+    "x": 3,
+    "y": 5,
+    "z": 1,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "upper_landing_crumble",
+     "armory"
+    ],
+    "edgeKinds": {
+     "upper_landing_crumble": "door",
+     "armory": "locked"
+    }
+   },
+   {
+    "id": "overgrown_garden",
+    "label": "Overgrown Garden",
+    "x": 9,
+    "y": 4,
+    "z": 1,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "edge_of_island",
+     "armory"
+    ],
+    "edgeKinds": {
+     "edge_of_island": "damaged",
+     "armory": "door"
+    }
+   },
+   {
+    "id": "edge_of_island",
+    "label": "Edge of Island",
+    "x": 13,
+    "y": 4,
+    "z": 1,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "overgrown_garden"
+    ],
+    "edgeKinds": {
+     "overgrown_garden": "damaged"
+    }
+   }
+  ]
+ ]
+}

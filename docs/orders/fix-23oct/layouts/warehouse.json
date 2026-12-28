@@ -1,0 +1,319 @@
+{
+ "warehouse": [
+  [
+   {
+    "id": "loading_bay",
+    "label": "Loading Bay",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "main_floor"
+    ]
+   },
+   {
+    "id": "main_floor",
+    "label": "Main Floor",
+    "x": 0.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 30.0,
+    "h": 20.0,
+    "links": [
+     "loading_bay",
+     "sorting_area",
+     "break_room",
+     "office_stairs"
+    ]
+   },
+   {
+    "id": "sorting_area",
+    "label": "Sorting Area",
+    "x": 30.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 20.0,
+    "links": [
+     "main_floor",
+     "secure_cage"
+    ],
+    "edgeKinds": {
+     "secure_cage": "locked"
+    }
+   },
+   {
+    "id": "secure_cage",
+    "label": "Secure Cage",
+    "x": 45.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "sorting_area"
+    ],
+    "edgeKinds": {
+     "sorting_area": "locked"
+    }
+   },
+   {
+    "id": "break_room",
+    "label": "Break Room",
+    "x": -10.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "main_floor"
+    ]
+   },
+   {
+    "id": "office_stairs",
+    "label": "Office Stairs",
+    "x": 0.0,
+    "y": 30.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "main_floor",
+     "overseer_office"
+    ],
+    "edgeKinds": {
+     "overseer_office": "stairs"
+    }
+   },
+   {
+    "id": "overseer_office",
+    "label": "Overseer Office",
+    "x": 0.0,
+    "y": 10.0,
+    "z": 1,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "office_stairs"
+    ],
+    "edgeKinds": {
+     "office_stairs": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "front_office",
+    "label": "Front Office",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "dusty_storage"
+    ]
+   },
+   {
+    "id": "dusty_storage",
+    "label": "Dusty Storage",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 15.0,
+    "links": [
+     "front_office",
+     "hidden_panel"
+    ],
+    "edgeKinds": {
+     "hidden_panel": "secret"
+    }
+   },
+   {
+    "id": "hidden_panel",
+    "label": "Hidden Panel",
+    "x": 30.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "dusty_storage",
+     "smugglers_den"
+    ],
+    "edgeKinds": {
+     "dusty_storage": "secret",
+     "smugglers_den": "secret"
+    }
+   },
+   {
+    "id": "smugglers_den",
+    "label": "Smugglers Den",
+    "x": 35.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "isSecret": true,
+    "links": [
+     "hidden_panel",
+     "contraband_vault",
+     "tunnel_stairs"
+    ],
+    "edgeKinds": {
+     "hidden_panel": "secret"
+    }
+   },
+   {
+    "id": "contraband_vault",
+    "label": "Contraband Vault",
+    "x": 50.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "isSecret": true,
+    "links": [
+     "smugglers_den"
+    ]
+   },
+   {
+    "id": "tunnel_stairs",
+    "label": "Tunnel Stairs",
+    "x": 35.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "smugglers_den",
+     "escape_tunnel"
+    ],
+    "edgeKinds": {
+     "escape_tunnel": "stairs"
+    }
+   },
+   {
+    "id": "escape_tunnel",
+    "label": "Escape Tunnel",
+    "x": 35.0,
+    "y": 15.0,
+    "z": -1,
+    "w": 20.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "tunnel_stairs"
+    ],
+    "edgeKinds": {
+     "tunnel_stairs": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "shipping_doors",
+    "label": "Shipping Doors",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "cold_storage"
+    ]
+   },
+   {
+    "id": "cold_storage",
+    "label": "Cold Storage",
+    "x": 0.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "shipping_doors",
+     "deep_freeze",
+     "generator_room",
+     "catwalk_stairs"
+    ]
+   },
+   {
+    "id": "deep_freeze",
+    "label": "Deep Freeze",
+    "x": 20.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "cold_storage"
+    ]
+   },
+   {
+    "id": "generator_room",
+    "label": "Generator Room",
+    "x": -10.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "cold_storage"
+    ]
+   },
+   {
+    "id": "catwalk_stairs",
+    "label": "Catwalk Stairs",
+    "x": 0.0,
+    "y": 25.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "cold_storage",
+     "observation_catwalk"
+    ],
+    "edgeKinds": {
+     "observation_catwalk": "stairs"
+    }
+   },
+   {
+    "id": "observation_catwalk",
+    "label": "Observation Catwalk",
+    "x": 0.0,
+    "y": 5.0,
+    "z": 1,
+    "w": 20.0,
+    "h": 5.0,
+    "links": [
+     "catwalk_stairs",
+     "manager_booth"
+    ],
+    "edgeKinds": {
+     "catwalk_stairs": "stairs"
+    }
+   },
+   {
+    "id": "manager_booth",
+    "label": "Manager Booth",
+    "x": 20.0,
+    "y": 5.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "observation_catwalk"
+    ]
+   }
+  ]
+ ]
+}

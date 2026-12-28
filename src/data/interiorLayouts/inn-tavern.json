@@ -1,0 +1,350 @@
+{
+ "inn-tavern": [
+  [
+   {
+    "id": "tavern_door",
+    "label": "Tavern Door",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "taproom"
+    ]
+   },
+   {
+    "id": "taproom",
+    "label": "Taproom",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "tavern_door",
+     "kitchen",
+     "cellar_trapdoor",
+     "stairs_up"
+    ]
+   },
+   {
+    "id": "kitchen",
+    "label": "Kitchen",
+    "x": 20.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "taproom"
+    ]
+   },
+   {
+    "id": "cellar_trapdoor",
+    "label": "Cellar Trapdoor",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "taproom",
+     "beer_cellar"
+    ],
+    "edgeKinds": {
+     "beer_cellar": "stairs"
+    }
+   },
+   {
+    "id": "beer_cellar",
+    "label": "Beer Cellar",
+    "x": 15.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "cellar_trapdoor"
+    ],
+    "edgeKinds": {
+     "cellar_trapdoor": "stairs"
+    }
+   },
+   {
+    "id": "stairs_up",
+    "label": "Stairs Up",
+    "x": 5.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "taproom",
+     "hallway"
+    ],
+    "edgeKinds": {
+     "hallway": "stairs"
+    }
+   },
+   {
+    "id": "hallway",
+    "label": "Hallway",
+    "x": 5.0,
+    "y": 15.0,
+    "z": 1,
+    "w": 15.0,
+    "h": 5.0,
+    "links": [
+     "stairs_up",
+     "common_room",
+     "private_room"
+    ],
+    "edgeKinds": {
+     "stairs_up": "stairs"
+    }
+   },
+   {
+    "id": "common_room",
+    "label": "Common Room",
+    "x": 5.0,
+    "y": 20.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "hallway"
+    ]
+   },
+   {
+    "id": "private_room",
+    "label": "Private Room",
+    "x": 15.0,
+    "y": 20.0,
+    "z": 1,
+    "w": 5.0,
+    "h": 10.0,
+    "links": [
+     "hallway"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "alley_entrance",
+    "label": "Alley Entrance",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "seedy_bar"
+    ]
+   },
+   {
+    "id": "seedy_bar",
+    "label": "Seedy Bar",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "alley_entrance",
+     "back_room",
+     "innkeeper_office"
+    ]
+   },
+   {
+    "id": "back_room",
+    "label": "Back Room",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "seedy_bar",
+     "hidden_stairs"
+    ],
+    "edgeKinds": {
+     "hidden_stairs": "secret"
+    }
+   },
+   {
+    "id": "hidden_stairs",
+    "label": "Hidden Stairs",
+    "x": 25.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "back_room",
+     "smugglers_den"
+    ],
+    "edgeKinds": {
+     "back_room": "secret",
+     "smugglers_den": "stairs"
+    }
+   },
+   {
+    "id": "smugglers_den",
+    "label": "Smugglers Den",
+    "x": 20.0,
+    "y": 10.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 10.0,
+    "isSecret": true,
+    "links": [
+     "hidden_stairs",
+     "escape_tunnel"
+    ],
+    "edgeKinds": {
+     "hidden_stairs": "stairs"
+    }
+   },
+   {
+    "id": "escape_tunnel",
+    "label": "Escape Tunnel",
+    "x": 35.0,
+    "y": 10.0,
+    "z": -1,
+    "w": 20.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "smugglers_den"
+    ]
+   },
+   {
+    "id": "innkeeper_office",
+    "label": "Innkeeper Office",
+    "x": 5.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "seedy_bar"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "grand_foyer",
+    "label": "Grand Foyer",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "lounge",
+     "dining_hall",
+     "grand_stairs"
+    ]
+   },
+   {
+    "id": "lounge",
+    "label": "Lounge",
+    "x": -15.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "grand_foyer"
+    ]
+   },
+   {
+    "id": "dining_hall",
+    "label": "Dining Hall",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "grand_foyer",
+     "kitchen"
+    ]
+   },
+   {
+    "id": "kitchen",
+    "label": "Kitchen",
+    "x": 10.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "dining_hall"
+    ]
+   },
+   {
+    "id": "grand_stairs",
+    "label": "Grand Stairs",
+    "x": 0.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 5.0,
+    "links": [
+     "grand_foyer",
+     "upper_foyer"
+    ],
+    "edgeKinds": {
+     "upper_foyer": "stairs"
+    }
+   },
+   {
+    "id": "upper_foyer",
+    "label": "Upper Foyer",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "grand_stairs",
+     "vip_suite",
+     "guest_wing"
+    ],
+    "edgeKinds": {
+     "grand_stairs": "stairs"
+    }
+   },
+   {
+    "id": "vip_suite",
+    "label": "VIP Suite",
+    "x": -15.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "upper_foyer"
+    ]
+   },
+   {
+    "id": "guest_wing",
+    "label": "Guest Wing",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "upper_foyer"
+    ]
+   }
+  ]
+ ]
+}

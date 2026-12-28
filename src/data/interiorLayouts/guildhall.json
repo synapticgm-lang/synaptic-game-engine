@@ -1,0 +1,371 @@
+{
+ "guildhall": [
+  [
+   {
+    "id": "grand_entrance",
+    "label": "Grand Entrance",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "reception_hall"
+    ]
+   },
+   {
+    "id": "reception_hall",
+    "label": "Reception Hall",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "grand_entrance",
+     "meeting_room",
+     "crafting_floor",
+     "stairs_up"
+    ]
+   },
+   {
+    "id": "meeting_room",
+    "label": "Meeting Room",
+    "x": 10.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "reception_hall",
+     "archives"
+    ]
+   },
+   {
+    "id": "archives",
+    "label": "Archives",
+    "x": 20.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "meeting_room"
+    ]
+   },
+   {
+    "id": "crafting_floor",
+    "label": "Crafting Floor",
+    "x": 30.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "reception_hall",
+     "supply_closet"
+    ]
+   },
+   {
+    "id": "supply_closet",
+    "label": "Supply Closet",
+    "x": 50.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "crafting_floor"
+    ]
+   },
+   {
+    "id": "stairs_up",
+    "label": "Stairs Up",
+    "x": 10.0,
+    "y": -10.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 10.0,
+    "links": [
+     "reception_hall",
+     "upper_gallery"
+    ],
+    "edgeKinds": {
+     "upper_gallery": "stairs"
+    }
+   },
+   {
+    "id": "upper_gallery",
+    "label": "Upper Gallery",
+    "x": 10.0,
+    "y": -10.0,
+    "z": 1,
+    "w": 20.0,
+    "h": 10.0,
+    "links": [
+     "stairs_up",
+     "guildmaster_office"
+    ],
+    "edgeKinds": {
+     "stairs_up": "stairs"
+    }
+   },
+   {
+    "id": "guildmaster_office",
+    "label": "Guildmaster Office",
+    "x": 30.0,
+    "y": -10.0,
+    "z": 1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "upper_gallery"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "sewer_grate",
+    "label": "Sewer Grate",
+    "x": 0.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "tunnels"
+    ]
+   },
+   {
+    "id": "tunnels",
+    "label": "Tunnels",
+    "x": 5.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 20.0,
+    "h": 5.0,
+    "links": [
+     "sewer_grate",
+     "smugglers_bay",
+     "hidden_stairs_up"
+    ]
+   },
+   {
+    "id": "smugglers_bay",
+    "label": "Smugglers Bay",
+    "x": 25.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "tunnels",
+     "vault_door"
+    ]
+   },
+   {
+    "id": "vault_door",
+    "label": "Vault Door",
+    "x": 40.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "smugglers_bay",
+     "secret_vault"
+    ],
+    "edgeKinds": {
+     "secret_vault": "locked"
+    }
+   },
+   {
+    "id": "secret_vault",
+    "label": "Secret Vault",
+    "x": 45.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "isSecret": true,
+    "links": [
+     "vault_door"
+    ],
+    "edgeKinds": {
+     "vault_door": "locked"
+    }
+   },
+   {
+    "id": "hidden_stairs_up",
+    "label": "Hidden Stairs Up",
+    "x": 5.0,
+    "y": 5.0,
+    "z": -1,
+    "w": 5.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "tunnels",
+     "front_tavern"
+    ],
+    "edgeKinds": {
+     "front_tavern": "stairs"
+    }
+   },
+   {
+    "id": "front_tavern",
+    "label": "Front Tavern",
+    "x": 5.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "hidden_stairs_up",
+     "training_room"
+    ],
+    "edgeKinds": {
+     "hidden_stairs_up": "stairs"
+    }
+   },
+   {
+    "id": "training_room",
+    "label": "Training Room",
+    "x": 20.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "front_tavern",
+     "shadow_sanctum"
+    ]
+   },
+   {
+    "id": "shadow_sanctum",
+    "label": "Shadow Sanctum",
+    "x": 20.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "training_room"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "courtyard_gates",
+    "label": "Courtyard Gates",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "bounty_board_hall"
+    ]
+   },
+   {
+    "id": "bounty_board_hall",
+    "label": "Bounty Board Hall",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "courtyard_gates",
+     "tavern_area",
+     "sparing_ring",
+     "basement_stairs"
+    ]
+   },
+   {
+    "id": "tavern_area",
+    "label": "Tavern Area",
+    "x": 10.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "bounty_board_hall",
+     "kitchens"
+    ]
+   },
+   {
+    "id": "kitchens",
+    "label": "Kitchens",
+    "x": 25.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "tavern_area"
+    ]
+   },
+   {
+    "id": "sparing_ring",
+    "label": "Sparring Ring",
+    "x": 30.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "bounty_board_hall",
+     "armory"
+    ]
+   },
+   {
+    "id": "armory",
+    "label": "Armory",
+    "x": 45.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "sparing_ring"
+    ]
+   },
+   {
+    "id": "basement_stairs",
+    "label": "Basement Stairs",
+    "x": 10.0,
+    "y": -10.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 10.0,
+    "links": [
+     "bounty_board_hall",
+     "jail_cells"
+    ],
+    "edgeKinds": {
+     "jail_cells": "stairs"
+    }
+   },
+   {
+    "id": "jail_cells",
+    "label": "Jail Cells",
+    "x": 10.0,
+    "y": -10.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "basement_stairs"
+    ],
+    "edgeKinds": {
+     "basement_stairs": "stairs"
+    }
+   }
+  ]
+ ]
+}

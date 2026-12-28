@@ -7,6 +7,8 @@
  * Code owns the id, label, interior names and reuse list. Who and where stay empty for the writer.
  */
 import type { InteriorRoomSpec } from './mapEngine';
+import { INTERIOR_LAYOUT_FAMILIES } from '@/data/interiorLayouts';
+import { instantiateBlueprint } from './interiorLayoutLibrary';
 
 export type PlaceTemplateKind = 'inside' | 'shape' | 'vehicle';
 
@@ -421,10 +423,31 @@ export const VEHICLE_TEMPLATES: PlaceTemplate[] = [
   template('veh-boat-rowboat', 'vehicle', 'A rowboat', ['Benches'], ['rowboat', 'dinghy', 'skiff', 'boat'], [[0, 0, 1.4, 0.7]]),
 ];
 
+const VEHICLE_FAMILIES = new Set(['large-ship', 'train', 'station-starship']);
+const DUNGEON_FAMILIES = new Set(['mine', 'sewer', 'necromancer-crypt', 'cave-dwelling', 'dragon-lair', 'dwarven-hall']);
+
+/** 42 premade families (129 variants). Variant 0 is the registered template layout; generators pick other variants by seed. */
+export const PREMADE_INTERIOR_TEMPLATES: PlaceTemplate[] = INTERIOR_LAYOUT_FAMILIES.map((family) => {
+  const layout = instantiateBlueprint({ familyId: family.id, variant: 0, transform: 'none' });
+  const kind: PlaceTemplateKind = VEHICLE_FAMILIES.has(family.id) ? 'vehicle' : 'inside';
+  const reuse = [family.id, family.id.replace(/-/g, ' '), ...(DUNGEON_FAMILIES.has(family.id) ? ['dungeon', family.id] : [])];
+  return {
+    id: `premade-${family.id}`,
+    kind,
+    label: family.id.replace(/-/g, ' '),
+    interiorNames: layout.slice(0, 4).map((r) => r.label),
+    reuse,
+    who: '',
+    where: '',
+    layout,
+    keepsRoomsWhenRuined: DUNGEON_FAMILIES.has(family.id),
+  };
+});
+
 export const PLACE_TEMPLATES: PlaceTemplate[] = [...INSIDE_TEMPLATES, ...SHAPE_TEMPLATES, ...VEHICLE_TEMPLATES];
 
 export function placeTemplateById(id: string): PlaceTemplate | undefined {
-  return PLACE_TEMPLATES.find((t) => t.id === id);
+  return PLACE_TEMPLATES.find((t) => t.id === id) ?? PREMADE_INTERIOR_TEMPLATES.find((t) => t.id === id);
 }
 
 function reuseMatch(list: PlaceTemplate[], text: string): PlaceTemplate | null {

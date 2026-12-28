@@ -1,0 +1,241 @@
+{
+ "future-hab-pod": [
+  [
+   {
+    "id": "pod_airlock",
+    "label": "Pod Airlock",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 4.0,
+    "h": 4.0,
+    "entry": true,
+    "links": [
+     "main_living_module"
+    ]
+   },
+   {
+    "id": "main_living_module",
+    "label": "Main Living Module",
+    "x": 4.0,
+    "y": -2.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 8.0,
+    "links": [
+     "pod_airlock",
+     "sleep_tube",
+     "san_unit",
+     "food_prep",
+     "storage_locker"
+    ]
+   },
+   {
+    "id": "sleep_tube",
+    "label": "Sleep Tube",
+    "x": 14.0,
+    "y": -2.0,
+    "z": 0,
+    "w": 4.0,
+    "h": 4.0,
+    "links": [
+     "main_living_module"
+    ]
+   },
+   {
+    "id": "san_unit",
+    "label": "Sanitation Unit",
+    "x": 14.0,
+    "y": 2.0,
+    "z": 0,
+    "w": 4.0,
+    "h": 4.0,
+    "links": [
+     "main_living_module"
+    ]
+   },
+   {
+    "id": "food_prep",
+    "label": "Food Prep Station",
+    "x": 4.0,
+    "y": 6.0,
+    "z": 0,
+    "w": 6.0,
+    "h": 4.0,
+    "links": [
+     "main_living_module"
+    ]
+   },
+   {
+    "id": "storage_locker",
+    "label": "Storage Locker",
+    "x": 18.0,
+    "y": -2.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "main_living_module"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "exec_entry",
+    "label": "Executive Entry",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "panoramic_lounge"
+    ]
+   },
+   {
+    "id": "panoramic_lounge",
+    "label": "Panoramic Lounge",
+    "x": 5.0,
+    "y": -5.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "exec_entry",
+     "smart_kitchen",
+     "study_alcove",
+     "master_suite"
+    ]
+   },
+   {
+    "id": "smart_kitchen",
+    "label": "Smart Kitchen",
+    "x": 5.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 5.0,
+    "links": [
+     "panoramic_lounge"
+    ]
+   },
+   {
+    "id": "study_alcove",
+    "label": "Study Alcove",
+    "x": 20.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "panoramic_lounge"
+    ]
+   },
+   {
+    "id": "master_suite",
+    "label": "Master Suite",
+    "x": 20.0,
+    "y": -10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 15.0,
+    "links": [
+     "panoramic_lounge",
+     "spa_bathroom"
+    ]
+   },
+   {
+    "id": "spa_bathroom",
+    "label": "Spa Bathroom",
+    "x": 30.0,
+    "y": -10.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 10.0,
+    "links": [
+     "master_suite"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "central_hub",
+    "label": "Central Hub",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 8.0,
+    "h": 8.0,
+    "entry": true,
+    "links": [
+     "common_area"
+    ]
+   },
+   {
+    "id": "common_area",
+    "label": "Common Area",
+    "x": 8.0,
+    "y": -4.0,
+    "z": 0,
+    "w": 12.0,
+    "h": 16.0,
+    "links": [
+     "central_hub",
+     "parent_pod",
+     "child_pod_1",
+     "child_pod_2",
+     "bio_recycler"
+    ]
+   },
+   {
+    "id": "parent_pod",
+    "label": "Parent Pod",
+    "x": 20.0,
+    "y": -4.0,
+    "z": 0,
+    "w": 8.0,
+    "h": 8.0,
+    "links": [
+     "common_area"
+    ]
+   },
+   {
+    "id": "child_pod_1",
+    "label": "Child Pod 1",
+    "x": 8.0,
+    "y": 12.0,
+    "z": 0,
+    "w": 6.0,
+    "h": 6.0,
+    "links": [
+     "common_area"
+    ]
+   },
+   {
+    "id": "child_pod_2",
+    "label": "Child Pod 2",
+    "x": 14.0,
+    "y": 12.0,
+    "z": 0,
+    "w": 6.0,
+    "h": 6.0,
+    "links": [
+     "common_area"
+    ]
+   },
+   {
+    "id": "bio_recycler",
+    "label": "Bio-Recycler",
+    "x": 20.0,
+    "y": 6.0,
+    "z": 0,
+    "w": 6.0,
+    "h": 6.0,
+    "links": [
+     "common_area"
+    ]
+   }
+  ]
+ ]
+}

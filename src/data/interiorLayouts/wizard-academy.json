@@ -1,0 +1,621 @@
+{
+ "wizard-academy": [
+  [
+   {
+    "id": "entry_hall",
+    "label": "Grand Entry Hall",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "reception",
+     "west_corridor"
+    ],
+    "entry": true,
+    "edgeKinds": {
+     "reception": "door"
+    }
+   },
+   {
+    "id": "reception",
+    "label": "Reception",
+    "x": 4,
+    "y": 0,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "entry_hall",
+     "east_corridor"
+    ],
+    "edgeKinds": {
+     "entry_hall": "door"
+    }
+   },
+   {
+    "id": "west_corridor",
+    "label": "West Corridor",
+    "x": 0,
+    "y": 3,
+    "z": 0,
+    "w": 2,
+    "h": 5,
+    "links": [
+     "entry_hall",
+     "basic_magic_class",
+     "dorm_hall_w",
+     "common_room"
+    ],
+    "edgeKinds": {
+     "basic_magic_class": "door"
+    }
+   },
+   {
+    "id": "east_corridor",
+    "label": "East Corridor",
+    "x": 6,
+    "y": 0,
+    "z": 0,
+    "w": 2,
+    "h": 5,
+    "links": [
+     "reception",
+     "potions_class",
+     "dorm_hall_e",
+     "dining_hall"
+    ],
+    "edgeKinds": {
+     "potions_class": "door"
+    }
+   },
+   {
+    "id": "basic_magic_class",
+    "label": "Basic Magic Classroom",
+    "x": 2,
+    "y": 4,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "west_corridor"
+    ],
+    "edgeKinds": {
+     "west_corridor": "door"
+    }
+   },
+   {
+    "id": "potions_class",
+    "label": "Potions Classroom",
+    "x": 8,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "east_corridor"
+    ],
+    "edgeKinds": {
+     "east_corridor": "door"
+    }
+   },
+   {
+    "id": "common_room",
+    "label": "Student Common Room",
+    "x": 2,
+    "y": 7,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "west_corridor",
+     "dorm_hall_w"
+    ]
+   },
+   {
+    "id": "dining_hall",
+    "label": "Dining Hall",
+    "x": 6,
+    "y": 5,
+    "z": 0,
+    "w": 4,
+    "h": 5,
+    "links": [
+     "east_corridor",
+     "kitchen"
+    ],
+    "edgeKinds": {
+     "kitchen": "door"
+    }
+   },
+   {
+    "id": "kitchen",
+    "label": "Kitchen",
+    "x": 10,
+    "y": 6,
+    "z": 0,
+    "w": 2,
+    "h": 3,
+    "links": [
+     "dining_hall"
+    ],
+    "edgeKinds": {
+     "dining_hall": "door"
+    }
+   },
+   {
+    "id": "dorm_hall_w",
+    "label": "West Dorm Hall",
+    "x": 0,
+    "y": 8,
+    "z": 0,
+    "w": 2,
+    "h": 5,
+    "links": [
+     "west_corridor",
+     "common_room",
+     "dorm_room_1",
+     "dorm_room_2"
+    ],
+    "edgeKinds": {
+     "dorm_room_1": "door",
+     "dorm_room_2": "door"
+    }
+   },
+   {
+    "id": "dorm_hall_e",
+    "label": "East Dorm Hall",
+    "x": 12,
+    "y": 5,
+    "z": 0,
+    "w": 2,
+    "h": 5,
+    "links": [
+     "east_corridor",
+     "dorm_room_3"
+    ],
+    "edgeKinds": {
+     "dorm_room_3": "door"
+    }
+   },
+   {
+    "id": "dorm_room_1",
+    "label": "Dorm Room 1",
+    "x": 2,
+    "y": 10,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "dorm_hall_w"
+    ],
+    "edgeKinds": {
+     "dorm_hall_w": "door"
+    }
+   },
+   {
+    "id": "dorm_room_2",
+    "label": "Dorm Room 2",
+    "x": 0,
+    "y": 13,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "dorm_hall_w"
+    ],
+    "edgeKinds": {
+     "dorm_hall_w": "door"
+    }
+   },
+   {
+    "id": "dorm_room_3",
+    "label": "Dorm Room 3",
+    "x": 10,
+    "y": 10,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "dorm_hall_e"
+    ],
+    "edgeKinds": {
+     "dorm_hall_e": "door"
+    }
+   }
+  ],
+  [
+   {
+    "id": "grand_entry",
+    "label": "Grand Entry (L1)",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "main_stairwell"
+    ],
+    "entry": true
+   },
+   {
+    "id": "main_stairwell",
+    "label": "Main Stairwell (L1-L2)",
+    "x": 4,
+    "y": 0,
+    "z": 0,
+    "w": 2,
+    "h": 3,
+    "links": [
+     "grand_entry",
+     "stair_landing"
+    ],
+    "edgeKinds": {
+     "stair_landing": "stairs"
+    }
+   },
+   {
+    "id": "stair_landing",
+    "label": "Stair Landing (L2)",
+    "x": 4,
+    "y": 0,
+    "z": 1,
+    "w": 2,
+    "h": 3,
+    "links": [
+     "main_stairwell",
+     "central_library",
+     "alchemy_lab"
+    ],
+    "edgeKinds": {
+     "main_stairwell": "stairs",
+     "alchemy_lab": "door"
+    }
+   },
+   {
+    "id": "central_library",
+    "label": "Central Library (L2)",
+    "x": 0,
+    "y": 0,
+    "z": 1,
+    "w": 4,
+    "h": 8,
+    "links": [
+     "stair_landing",
+     "library_annex",
+     "occult_section"
+    ],
+    "edgeKinds": {
+     "library_annex": "door",
+     "occult_section": "locked"
+    }
+   },
+   {
+    "id": "library_annex",
+    "label": "Library Annex (L2)",
+    "x": 0,
+    "y": 8,
+    "z": 1,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "central_library"
+    ],
+    "edgeKinds": {
+     "central_library": "door"
+    }
+   },
+   {
+    "id": "alchemy_lab",
+    "label": "Alchemy Lab (L2)",
+    "x": 6,
+    "y": 0,
+    "z": 1,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "stair_landing",
+     "prep_room"
+    ],
+    "edgeKinds": {
+     "stair_landing": "door",
+     "prep_room": "door"
+    }
+   },
+   {
+    "id": "prep_room",
+    "label": "Prep Room (L2)",
+    "x": 10,
+    "y": 1,
+    "z": 1,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "alchemy_lab"
+    ],
+    "edgeKinds": {
+     "alchemy_lab": "door"
+    }
+   },
+   {
+    "id": "occult_section",
+    "label": "Occult Section (L2)",
+    "x": 4,
+    "y": 3,
+    "z": 1,
+    "w": 2,
+    "h": 4,
+    "links": [
+     "central_library",
+     "restricted_archives"
+    ],
+    "edgeKinds": {
+     "central_library": "locked",
+     "restricted_archives": "secret"
+    }
+   },
+   {
+    "id": "restricted_archives",
+    "label": "Restricted Archives (L2)",
+    "x": 6,
+    "y": 4,
+    "z": 1,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "occult_section",
+     "astronomy_tower"
+    ],
+    "isSecret": true,
+    "edgeKinds": {
+     "occult_section": "secret",
+     "astronomy_tower": "door"
+    }
+   },
+   {
+    "id": "astronomy_tower",
+    "label": "Astronomy Tower Access (L2)",
+    "x": 8,
+    "y": 7,
+    "z": 1,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "stair_to_tower",
+     "restricted_archives"
+    ],
+    "edgeKinds": {
+     "restricted_archives": "door"
+    }
+   },
+   {
+    "id": "stair_to_tower",
+    "label": "Stairs to Tower (L2-L3)",
+    "x": 10,
+    "y": 7,
+    "z": 1,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "astronomy_tower",
+     "observatory"
+    ],
+    "edgeKinds": {
+     "observatory": "stairs"
+    }
+   },
+   {
+    "id": "observatory",
+    "label": "Observatory (L3)",
+    "x": 8,
+    "y": 7,
+    "z": 2,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "stair_to_tower"
+    ],
+    "edgeKinds": {
+     "stair_to_tower": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "outer_gate",
+    "label": "Outer Gate",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 2,
+    "links": [
+     "forbidden_courtyard"
+    ],
+    "entry": true
+   },
+   {
+    "id": "forbidden_courtyard",
+    "label": "Forbidden Courtyard",
+    "x": 3,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "outer_gate",
+     "unmarked_door",
+     "broken_wall"
+    ],
+    "edgeKinds": {
+     "unmarked_door": "locked",
+     "broken_wall": "damaged"
+    }
+   },
+   {
+    "id": "unmarked_door",
+    "label": "Unmarked Door",
+    "x": 7,
+    "y": 1,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "forbidden_courtyard",
+     "dark_entry_hall"
+    ],
+    "edgeKinds": {
+     "forbidden_courtyard": "locked",
+     "dark_entry_hall": "door"
+    }
+   },
+   {
+    "id": "dark_entry_hall",
+    "label": "Dark Entry Hall",
+    "x": 9,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "unmarked_door",
+     "flickering_passage"
+    ],
+    "edgeKinds": {
+     "unmarked_door": "door"
+    }
+   },
+   {
+    "id": "flickering_passage",
+    "label": "Flickering Passage",
+    "x": 9,
+    "y": 3,
+    "z": 0,
+    "w": 2,
+    "h": 4,
+    "links": [
+     "dark_entry_hall",
+     "cursed_library",
+     "collapsed_archway"
+    ],
+    "edgeKinds": {
+     "cursed_library": "locked",
+     "collapsed_archway": "damaged"
+    }
+   },
+   {
+    "id": "collapsed_archway",
+    "label": "Collapsed Archway",
+    "x": 11,
+    "y": 4,
+    "z": 0,
+    "w": 3,
+    "h": 2,
+    "links": [
+     "flickering_passage",
+     "sunken_vault"
+    ],
+    "edgeKinds": {
+     "flickering_passage": "damaged"
+    }
+   },
+   {
+    "id": "sunken_vault",
+    "label": "Sunken Vault",
+    "x": 14,
+    "y": 3,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "collapsed_archway"
+    ],
+    "isSecret": true
+   },
+   {
+    "id": "cursed_library",
+    "label": "Cursed Library",
+    "x": 5,
+    "y": 4,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "flickering_passage",
+     "hidden_chamber"
+    ],
+    "edgeKinds": {
+     "flickering_passage": "locked",
+     "hidden_chamber": "secret"
+    }
+   },
+   {
+    "id": "hidden_chamber",
+    "label": "Hidden Chamber",
+    "x": 5,
+    "y": 7,
+    "z": 0,
+    "w": 3,
+    "h": 2,
+    "links": [
+     "cursed_library"
+    ],
+    "isSecret": true,
+    "edgeKinds": {
+     "cursed_library": "secret"
+    }
+   },
+   {
+    "id": "broken_wall",
+    "label": "Broken Wall Section",
+    "x": 0,
+    "y": 4,
+    "z": 0,
+    "w": 3,
+    "h": 2,
+    "links": [
+     "forbidden_courtyard",
+     "underground_passage"
+    ],
+    "edgeKinds": {
+     "forbidden_courtyard": "damaged",
+     "underground_passage": "stairs"
+    }
+   },
+   {
+    "id": "underground_passage",
+    "label": "Underground Passage",
+    "x": 0,
+    "y": 6,
+    "z": -1,
+    "w": 2,
+    "h": 4,
+    "links": [
+     "broken_wall",
+     "ritual_chamber"
+    ],
+    "edgeKinds": {
+     "broken_wall": "stairs",
+     "ritual_chamber": "secret"
+    }
+   },
+   {
+    "id": "ritual_chamber",
+    "label": "Ritual Chamber",
+    "x": 2,
+    "y": 6,
+    "z": -1,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "underground_passage"
+    ],
+    "isSecret": true,
+    "edgeKinds": {
+     "underground_passage": "secret"
+    }
+   }
+  ]
+ ]
+}

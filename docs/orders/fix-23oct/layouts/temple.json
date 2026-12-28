@@ -1,0 +1,308 @@
+{
+ "temple": [
+  [
+   {
+    "id": "temple_steps",
+    "label": "Temple Steps",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "narthex"
+    ]
+   },
+   {
+    "id": "narthex",
+    "label": "Narthex",
+    "x": 0.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "temple_steps",
+     "nave"
+    ]
+   },
+   {
+    "id": "nave",
+    "label": "Nave",
+    "x": 0.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 20.0,
+    "links": [
+     "narthex",
+     "sanctuary"
+    ]
+   },
+   {
+    "id": "sanctuary",
+    "label": "Sanctuary",
+    "x": 0.0,
+    "y": 35.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "nave",
+     "high_altar",
+     "vestry"
+    ]
+   },
+   {
+    "id": "high_altar",
+    "label": "High Altar",
+    "x": 0.0,
+    "y": 45.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "sanctuary",
+     "reliquary"
+    ],
+    "edgeKinds": {
+     "reliquary": "locked"
+    }
+   },
+   {
+    "id": "reliquary",
+    "label": "Reliquary",
+    "x": 10.0,
+    "y": 45.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "high_altar"
+    ],
+    "edgeKinds": {
+     "high_altar": "locked"
+    }
+   },
+   {
+    "id": "vestry",
+    "label": "Vestry",
+    "x": 10.0,
+    "y": 35.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "sanctuary"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "ruined_shrine",
+    "label": "Ruined Shrine",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "entry": true,
+    "links": [
+     "hidden_trapdoor"
+    ],
+    "edgeKinds": {
+     "hidden_trapdoor": "secret"
+    }
+   },
+   {
+    "id": "hidden_trapdoor",
+    "label": "Hidden Trapdoor",
+    "x": 15.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "ruined_shrine",
+     "cult_stairs"
+    ],
+    "edgeKinds": {
+     "ruined_shrine": "secret",
+     "cult_stairs": "stairs"
+    }
+   },
+   {
+    "id": "cult_stairs",
+    "label": "Cult Stairs",
+    "x": 15.0,
+    "y": 5.0,
+    "z": -1,
+    "w": 5.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "hidden_trapdoor",
+     "blood_altar"
+    ],
+    "edgeKinds": {
+     "hidden_trapdoor": "stairs"
+    }
+   },
+   {
+    "id": "blood_altar",
+    "label": "Blood Altar",
+    "x": 20.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 15.0,
+    "isSecret": true,
+    "links": [
+     "cult_stairs",
+     "sacrificial_pit",
+     "prison_cells",
+     "treasury"
+    ]
+   },
+   {
+    "id": "sacrificial_pit",
+    "label": "Sacrificial Pit",
+    "x": 35.0,
+    "y": 5.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "isSecret": true,
+    "links": [
+     "blood_altar"
+    ]
+   },
+   {
+    "id": "prison_cells",
+    "label": "Prison Cells",
+    "x": 20.0,
+    "y": 15.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 10.0,
+    "isSecret": true,
+    "links": [
+     "blood_altar"
+    ]
+   },
+   {
+    "id": "treasury",
+    "label": "Treasury",
+    "x": 5.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 15.0,
+    "isSecret": true,
+    "links": [
+     "blood_altar"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "courtyard_gate",
+    "label": "Courtyard Gate",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "zen_garden"
+    ]
+   },
+   {
+    "id": "zen_garden",
+    "label": "Zen Garden",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "courtyard_gate",
+     "meditation_hall"
+    ]
+   },
+   {
+    "id": "meditation_hall",
+    "label": "Meditation Hall",
+    "x": 5.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 15.0,
+    "links": [
+     "zen_garden",
+     "shrine_room",
+     "library",
+     "bell_tower_base"
+    ]
+   },
+   {
+    "id": "shrine_room",
+    "label": "Shrine Room",
+    "x": 25.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "meditation_hall"
+    ]
+   },
+   {
+    "id": "library",
+    "label": "Library",
+    "x": -10.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "meditation_hall"
+    ]
+   },
+   {
+    "id": "bell_tower_base",
+    "label": "Bell Tower Base",
+    "x": 10.0,
+    "y": 35.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "meditation_hall",
+     "bell_tower_top"
+    ],
+    "edgeKinds": {
+     "bell_tower_top": "stairs"
+    }
+   },
+   {
+    "id": "bell_tower_top",
+    "label": "Bell Tower Top",
+    "x": 10.0,
+    "y": 35.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "bell_tower_base"
+    ],
+    "edgeKinds": {
+     "bell_tower_base": "stairs"
+    }
+   }
+  ]
+ ]
+}

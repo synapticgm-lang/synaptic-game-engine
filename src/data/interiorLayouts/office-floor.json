@@ -1,0 +1,254 @@
+{
+ "office-floor": [
+  [
+   {
+    "id": "elevator_lobby",
+    "label": "Elevator Lobby",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 5,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "reception"
+    ]
+   },
+   {
+    "id": "reception",
+    "label": "Reception",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 5,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "elevator_lobby",
+     "open_plan",
+     "conference_room"
+    ]
+   },
+   {
+    "id": "open_plan",
+    "label": "Open Plan Office",
+    "x": 25.0,
+    "y": 0.0,
+    "z": 5,
+    "w": 20.0,
+    "h": 20.0,
+    "links": [
+     "reception",
+     "break_room",
+     "corner_office"
+    ]
+   },
+   {
+    "id": "conference_room",
+    "label": "Conference Room",
+    "x": 10.0,
+    "y": 10.0,
+    "z": 5,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "reception"
+    ]
+   },
+   {
+    "id": "break_room",
+    "label": "Break Room",
+    "x": 45.0,
+    "y": 0.0,
+    "z": 5,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "open_plan"
+    ]
+   },
+   {
+    "id": "corner_office",
+    "label": "Corner Office",
+    "x": 45.0,
+    "y": 10.0,
+    "z": 5,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "open_plan"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "lift_lobby",
+    "label": "Lift Lobby",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 3,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "dim_hallway"
+    ]
+   },
+   {
+    "id": "dim_hallway",
+    "label": "Dim Hallway",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 3,
+    "w": 20.0,
+    "h": 5.0,
+    "links": [
+     "lift_lobby",
+     "cramped_cubicles",
+     "manager_office",
+     "server_room"
+    ]
+   },
+   {
+    "id": "cramped_cubicles",
+    "label": "Cramped Cubicles",
+    "x": 5.0,
+    "y": 5.0,
+    "z": 3,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "dim_hallway"
+    ]
+   },
+   {
+    "id": "server_room",
+    "label": "Server Room",
+    "x": 20.0,
+    "y": 5.0,
+    "z": 3,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "dim_hallway"
+    ]
+   },
+   {
+    "id": "manager_office",
+    "label": "Manager Office",
+    "x": 25.0,
+    "y": -10.0,
+    "z": 3,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "dim_hallway",
+     "hidden_safe_room"
+    ],
+    "edgeKinds": {
+     "hidden_safe_room": "secret"
+    }
+   },
+   {
+    "id": "hidden_safe_room",
+    "label": "Hidden Safe Room",
+    "x": 35.0,
+    "y": -10.0,
+    "z": 3,
+    "w": 5.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "manager_office"
+    ],
+    "edgeKinds": {
+     "manager_office": "secret"
+    }
+   }
+  ],
+  [
+   {
+    "id": "secure_doors",
+    "label": "Secure Doors",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 12,
+    "w": 5.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "tech_lobby"
+    ]
+   },
+   {
+    "id": "tech_lobby",
+    "label": "Tech Lobby",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 12,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "secure_doors",
+     "lab_1",
+     "lab_2",
+     "clean_room"
+    ],
+    "edgeKinds": {
+     "clean_room": "locked"
+    }
+   },
+   {
+    "id": "lab_1",
+    "label": "R&D Lab 1",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 12,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "tech_lobby"
+    ]
+   },
+   {
+    "id": "lab_2",
+    "label": "R&D Lab 2",
+    "x": 5.0,
+    "y": 15.0,
+    "z": 12,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "tech_lobby"
+    ]
+   },
+   {
+    "id": "clean_room",
+    "label": "Clean Room",
+    "x": 20.0,
+    "y": 15.0,
+    "z": 12,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "tech_lobby",
+     "quarantine_zone"
+    ],
+    "edgeKinds": {
+     "tech_lobby": "locked"
+    }
+   },
+   {
+    "id": "quarantine_zone",
+    "label": "Quarantine Zone",
+    "x": 30.0,
+    "y": 15.0,
+    "z": 12,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "clean_room"
+    ]
+   }
+  ]
+ ]
+}

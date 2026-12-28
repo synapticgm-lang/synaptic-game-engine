@@ -24,6 +24,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      '@azgaar': fileURLToPath(new URL('./src/vendor/azgaar', import.meta.url)),
     },
   },
   optimizeDeps: {

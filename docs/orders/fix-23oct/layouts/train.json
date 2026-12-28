@@ -1,0 +1,426 @@
+{
+ "train": [
+  [
+   {
+    "id": "loco_cab",
+    "label": "Locomotive Cab",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "pass_corridor_1"
+    ],
+    "entry": true
+   },
+   {
+    "id": "pass_corridor_1",
+    "label": "Passenger Corridor",
+    "x": 3,
+    "y": 0,
+    "z": 0,
+    "w": 6,
+    "h": 2,
+    "links": [
+     "loco_cab",
+     "compartment_a",
+     "compartment_b",
+     "pass_corridor_2"
+    ],
+    "edgeKinds": {
+     "compartment_a": "door",
+     "compartment_b": "door"
+    }
+   },
+   {
+    "id": "compartment_a",
+    "label": "Compartment A",
+    "x": 4,
+    "y": 2,
+    "z": 0,
+    "w": 3,
+    "h": 2,
+    "links": [
+     "pass_corridor_1"
+    ],
+    "edgeKinds": {
+     "pass_corridor_1": "door"
+    }
+   },
+   {
+    "id": "compartment_b",
+    "label": "Compartment B",
+    "x": 7,
+    "y": 2,
+    "z": 0,
+    "w": 3,
+    "h": 2,
+    "links": [
+     "pass_corridor_1"
+    ],
+    "edgeKinds": {
+     "pass_corridor_1": "door"
+    }
+   },
+   {
+    "id": "pass_corridor_2",
+    "label": "Passenger Corridor",
+    "x": 9,
+    "y": 0,
+    "z": 0,
+    "w": 6,
+    "h": 2,
+    "links": [
+     "pass_corridor_1",
+     "compartment_c",
+     "dining_car"
+    ],
+    "edgeKinds": {
+     "compartment_c": "door"
+    }
+   },
+   {
+    "id": "compartment_c",
+    "label": "Compartment C",
+    "x": 10,
+    "y": 2,
+    "z": 0,
+    "w": 3,
+    "h": 2,
+    "links": [
+     "pass_corridor_2"
+    ],
+    "edgeKinds": {
+     "pass_corridor_2": "door"
+    }
+   },
+   {
+    "id": "dining_car",
+    "label": "Dining Car",
+    "x": 15,
+    "y": 0,
+    "z": 0,
+    "w": 5,
+    "h": 4,
+    "links": [
+     "pass_corridor_2",
+     "kitchen"
+    ],
+    "edgeKinds": {
+     "kitchen": "door"
+    }
+   },
+   {
+    "id": "kitchen",
+    "label": "Kitchen",
+    "x": 20,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "dining_car",
+     "baggage_van"
+    ],
+    "edgeKinds": {
+     "dining_car": "door",
+     "baggage_van": "door"
+    }
+   },
+   {
+    "id": "baggage_van",
+    "label": "Baggage Van",
+    "x": 23,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 3,
+    "links": [
+     "kitchen"
+    ],
+    "edgeKinds": {
+     "kitchen": "door"
+    }
+   }
+  ],
+  [
+   {
+    "id": "loco_engine",
+    "label": "Engine Room",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "front_cargo",
+     "control_room"
+    ],
+    "entry": true,
+    "edgeKinds": {
+     "control_room": "door"
+    }
+   },
+   {
+    "id": "control_room",
+    "label": "Control Room",
+    "x": 4,
+    "y": 0,
+    "z": 0,
+    "w": 3,
+    "h": 3,
+    "links": [
+     "loco_engine",
+     "front_cargo"
+    ],
+    "edgeKinds": {
+     "loco_engine": "door",
+     "front_cargo": "door"
+    }
+   },
+   {
+    "id": "front_cargo",
+    "label": "Front Cargo Hold",
+    "x": 7,
+    "y": 0,
+    "z": 0,
+    "w": 6,
+    "h": 4,
+    "links": [
+     "loco_engine",
+     "control_room",
+     "upper_deck_access"
+    ],
+    "edgeKinds": {
+     "control_room": "door"
+    }
+   },
+   {
+    "id": "upper_deck_access",
+    "label": "Upper Deck Access",
+    "x": 13,
+    "y": 0,
+    "z": 0,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "front_cargo",
+     "upper_storage"
+    ],
+    "edgeKinds": {
+     "upper_storage": "stairs"
+    }
+   },
+   {
+    "id": "upper_storage",
+    "label": "Upper Storage",
+    "x": 13,
+    "y": 0,
+    "z": 1,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "upper_deck_access",
+     "roof_platform"
+    ],
+    "edgeKinds": {
+     "upper_deck_access": "stairs"
+    }
+   },
+   {
+    "id": "roof_platform",
+    "label": "Roof Platform",
+    "x": 17,
+    "y": 0,
+    "z": 1,
+    "w": 5,
+    "h": 3,
+    "links": [
+     "upper_storage",
+     "rear_cargo_hatch"
+    ]
+   },
+   {
+    "id": "rear_cargo_hatch",
+    "label": "Rear Cargo Hatch",
+    "x": 22,
+    "y": 0,
+    "z": 1,
+    "w": 2,
+    "h": 2,
+    "links": [
+     "roof_platform",
+     "rear_cargo"
+    ],
+    "edgeKinds": {
+     "rear_cargo": "stairs"
+    }
+   },
+   {
+    "id": "rear_cargo",
+    "label": "Rear Cargo Hold",
+    "x": 24,
+    "y": 0,
+    "z": 0,
+    "w": 6,
+    "h": 4,
+    "links": [
+     "rear_cargo_hatch",
+     "generator_room"
+    ],
+    "edgeKinds": {
+     "rear_cargo_hatch": "stairs"
+    }
+   },
+   {
+    "id": "generator_room",
+    "label": "Generator Room",
+    "x": 30,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "rear_cargo"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "wrecked_loco",
+    "label": "Wrecked Locomotive",
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 4,
+    "h": 4,
+    "links": [
+     "broken_pass_1"
+    ],
+    "entry": true,
+    "edgeKinds": {
+     "broken_pass_1": "damaged"
+    }
+   },
+   {
+    "id": "broken_pass_1",
+    "label": "Damaged Passenger Car",
+    "x": 4,
+    "y": 0,
+    "z": 0,
+    "w": 6,
+    "h": 4,
+    "links": [
+     "wrecked_loco",
+     "collapsed_aisle",
+     "secret_comp_access"
+    ],
+    "edgeKinds": {
+     "wrecked_loco": "damaged",
+     "secret_comp_access": "secret",
+     "collapsed_aisle": "damaged"
+    }
+   },
+   {
+    "id": "collapsed_aisle",
+    "label": "Collapsed Aisle",
+    "x": 10,
+    "y": 0,
+    "z": 0,
+    "w": 5,
+    "h": 3,
+    "links": [
+     "broken_pass_1",
+     "partially_submerged"
+    ],
+    "edgeKinds": {
+     "broken_pass_1": "damaged",
+     "partially_submerged": "damaged"
+    }
+   },
+   {
+    "id": "secret_comp_access",
+    "label": "Secret Compartment Access",
+    "x": 8,
+    "y": 4,
+    "z": 0,
+    "w": 2,
+    "h": 1,
+    "links": [
+     "broken_pass_1",
+     "secret_compartment"
+    ],
+    "edgeKinds": {
+     "broken_pass_1": "secret",
+     "secret_compartment": "secret"
+    }
+   },
+   {
+    "id": "secret_compartment",
+    "label": "Secret Compartment",
+    "x": 10,
+    "y": 4,
+    "z": 0,
+    "w": 3,
+    "h": 2,
+    "links": [
+     "secret_comp_access"
+    ],
+    "isSecret": true,
+    "edgeKinds": {
+     "secret_comp_access": "secret"
+    }
+   },
+   {
+    "id": "partially_submerged",
+    "label": "Partially Submerged Car",
+    "x": 15,
+    "y": 0,
+    "z": -1,
+    "w": 7,
+    "h": 5,
+    "links": [
+     "collapsed_aisle",
+     "end_car"
+    ],
+    "edgeKinds": {
+     "collapsed_aisle": "damaged",
+     "end_car": "damaged"
+    }
+   },
+   {
+    "id": "end_car",
+    "label": "End Car",
+    "x": 22,
+    "y": 0,
+    "z": -1,
+    "w": 5,
+    "h": 4,
+    "links": [
+     "partially_submerged",
+     "locked_exit"
+    ],
+    "edgeKinds": {
+     "partially_submerged": "damaged",
+     "locked_exit": "locked"
+    }
+   },
+   {
+    "id": "locked_exit",
+    "label": "Locked Exit",
+    "x": 27,
+    "y": 0,
+    "z": -1,
+    "w": 1,
+    "h": 2,
+    "links": [
+     "end_car"
+    ],
+    "edgeKinds": {
+     "end_car": "locked"
+    }
+   }
+  ]
+ ]
+}

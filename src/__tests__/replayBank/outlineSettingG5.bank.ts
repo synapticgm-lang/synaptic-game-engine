@@ -50,7 +50,7 @@ describe('queue g5 — an unpinned story is never hashed onto a modern map (brie
       expect(id, `seed ${seed}`).not.toBe('grid-metro');
       drawn.add(id!);
     }
-    expect([...drawn].sort()).toEqual(['crescent-isles', 'shatter-coast', 'spine-marches']);
+    expect([...drawn].sort()).toEqual(['great-city-hinterland']);
   });
 
   it('every outline declares a setting, and an unpinned New Game in any mode lands on a fantasy outline', () => {

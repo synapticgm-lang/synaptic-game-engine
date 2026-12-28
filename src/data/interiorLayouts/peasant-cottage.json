@@ -1,0 +1,319 @@
+{
+ "peasant-cottage": [
+  [
+   {
+    "id": "porch",
+    "label": "Porch",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "living_area"
+    ]
+   },
+   {
+    "id": "living_area",
+    "label": "Living Area",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "porch",
+     "hearth_room",
+     "pantry",
+     "cellar_stairs"
+    ]
+   },
+   {
+    "id": "hearth_room",
+    "label": "Hearth Room",
+    "x": 5.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "living_area",
+     "ladder_up"
+    ]
+   },
+   {
+    "id": "pantry",
+    "label": "Pantry",
+    "x": 15.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "living_area"
+    ]
+   },
+   {
+    "id": "ladder_up",
+    "label": "Ladder Up",
+    "x": 15.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "hearth_room",
+     "loft_bedroom"
+    ],
+    "edgeKinds": {
+     "loft_bedroom": "stairs"
+    }
+   },
+   {
+    "id": "loft_bedroom",
+    "label": "Loft Bedroom",
+    "x": 10.0,
+    "y": 10.0,
+    "z": 1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "ladder_up"
+    ],
+    "edgeKinds": {
+     "ladder_up": "stairs"
+    }
+   },
+   {
+    "id": "cellar_stairs",
+    "label": "Cellar Stairs",
+    "x": 15.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "living_area",
+     "root_cellar"
+    ],
+    "edgeKinds": {
+     "root_cellar": "stairs"
+    }
+   },
+   {
+    "id": "root_cellar",
+    "label": "Root Cellar",
+    "x": 10.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "cellar_stairs"
+    ],
+    "edgeKinds": {
+     "cellar_stairs": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "mud_room",
+    "label": "Mud Room",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "main_room"
+    ]
+   },
+   {
+    "id": "main_room",
+    "label": "Main Room",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 10.0,
+    "links": [
+     "mud_room",
+     "kitchen_area",
+     "bedroom",
+     "animal_pen"
+    ]
+   },
+   {
+    "id": "kitchen_area",
+    "label": "Kitchen Area",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "main_room",
+     "storage_shed"
+    ]
+   },
+   {
+    "id": "bedroom",
+    "label": "Bedroom",
+    "x": 5.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "main_room",
+     "hidden_cache"
+    ],
+    "edgeKinds": {
+     "hidden_cache": "secret"
+    }
+   },
+   {
+    "id": "storage_shed",
+    "label": "Storage Shed",
+    "x": 30.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 10.0,
+    "links": [
+     "kitchen_area"
+    ]
+   },
+   {
+    "id": "hidden_cache",
+    "label": "Hidden Cache",
+    "x": 5.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "bedroom"
+    ],
+    "edgeKinds": {
+     "bedroom": "secret"
+    }
+   },
+   {
+    "id": "animal_pen",
+    "label": "Animal Pen",
+    "x": 20.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "main_room"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "front_yard",
+    "label": "Front Yard",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "front_room"
+    ]
+   },
+   {
+    "id": "front_room",
+    "label": "Front Room",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "front_yard",
+     "back_room",
+     "wash_room"
+    ]
+   },
+   {
+    "id": "back_room",
+    "label": "Back Room",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "front_room"
+    ]
+   },
+   {
+    "id": "wash_room",
+    "label": "Wash Room",
+    "x": 10.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 10.0,
+    "links": [
+     "front_room",
+     "well_house"
+    ]
+   },
+   {
+    "id": "well_house",
+    "label": "Well House",
+    "x": 15.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "wash_room",
+     "well_shaft"
+    ],
+    "edgeKinds": {
+     "well_shaft": "stairs"
+    }
+   },
+   {
+    "id": "well_shaft",
+    "label": "Well Shaft",
+    "x": 15.0,
+    "y": 10.0,
+    "z": -1,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "well_house",
+     "hidden_cavern"
+    ],
+    "edgeKinds": {
+     "well_house": "stairs"
+    }
+   },
+   {
+    "id": "hidden_cavern",
+    "label": "Hidden Cavern",
+    "x": 20.0,
+    "y": 10.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 15.0,
+    "isSecret": true,
+    "links": [
+     "well_shaft"
+    ]
+   }
+  ]
+ ]
+}

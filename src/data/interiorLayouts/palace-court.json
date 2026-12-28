@@ -1,0 +1,299 @@
+{
+ "palace-court": [
+  [
+   {
+    "id": "grand_entry",
+    "label": "Grand Entry",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "entry": true,
+    "links": [
+     "reception"
+    ]
+   },
+   {
+    "id": "reception",
+    "label": "Reception",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "grand_entry",
+     "throne_room",
+     "grand_stairs"
+    ]
+   },
+   {
+    "id": "throne_room",
+    "label": "Throne Room",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "reception",
+     "secret_treasury"
+    ],
+    "edgeKinds": {
+     "secret_treasury": "secret"
+    }
+   },
+   {
+    "id": "secret_treasury",
+    "label": "Secret Treasury",
+    "x": 35.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "isSecret": true,
+    "links": [
+     "throne_room"
+    ],
+    "edgeKinds": {
+     "throne_room": "secret"
+    }
+   },
+   {
+    "id": "grand_stairs",
+    "label": "Grand Stairs",
+    "x": 10.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "reception",
+     "royal_chambers"
+    ],
+    "edgeKinds": {
+     "royal_chambers": "stairs"
+    }
+   },
+   {
+    "id": "royal_chambers",
+    "label": "Royal Chambers",
+    "x": 10.0,
+    "y": 0.0,
+    "z": 1,
+    "w": 20.0,
+    "h": 10.0,
+    "links": [
+     "grand_stairs"
+    ],
+    "edgeKinds": {
+     "grand_stairs": "stairs"
+    }
+   }
+  ],
+  [
+   {
+    "id": "royal_gardens",
+    "label": "Royal Gardens",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 20.0,
+    "entry": true,
+    "links": [
+     "banquet_hall"
+    ]
+   },
+   {
+    "id": "banquet_hall",
+    "label": "Banquet Hall",
+    "x": 20.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 15.0,
+    "links": [
+     "royal_gardens",
+     "palace_kitchen",
+     "guard_room"
+    ]
+   },
+   {
+    "id": "palace_kitchen",
+    "label": "Palace Kitchen",
+    "x": 20.0,
+    "y": 15.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "banquet_hall"
+    ]
+   },
+   {
+    "id": "guard_room",
+    "label": "Guard Room",
+    "x": 40.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "banquet_hall",
+     "dungeon_stairs"
+    ]
+   },
+   {
+    "id": "dungeon_stairs",
+    "label": "Dungeon Stairs",
+    "x": 40.0,
+    "y": 10.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "guard_room",
+     "dungeon"
+    ],
+    "edgeKinds": {
+     "dungeon": "stairs"
+    }
+   },
+   {
+    "id": "dungeon",
+    "label": "Dungeon",
+    "x": 30.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "dungeon_stairs",
+     "torture_chamber"
+    ],
+    "edgeKinds": {
+     "dungeon_stairs": "stairs"
+    }
+   },
+   {
+    "id": "torture_chamber",
+    "label": "Torture Chamber",
+    "x": 45.0,
+    "y": 0.0,
+    "z": -1,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "dungeon"
+    ]
+   }
+  ],
+  [
+   {
+    "id": "side_gate",
+    "label": "Side Gate",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "entry": true,
+    "links": [
+     "servant_hallway"
+    ]
+   },
+   {
+    "id": "servant_hallway",
+    "label": "Servant Hallway",
+    "x": 5.0,
+    "y": 0.0,
+    "z": 0,
+    "w": 20.0,
+    "h": 5.0,
+    "links": [
+     "side_gate",
+     "servant_quarters",
+     "great_library"
+    ]
+   },
+   {
+    "id": "servant_quarters",
+    "label": "Servant Quarters",
+    "x": 5.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 10.0,
+    "h": 10.0,
+    "links": [
+     "servant_hallway"
+    ]
+   },
+   {
+    "id": "great_library",
+    "label": "Great Library",
+    "x": 15.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "servant_hallway",
+     "secret_archive",
+     "observatory_stairs"
+    ],
+    "edgeKinds": {
+     "secret_archive": "secret"
+    }
+   },
+   {
+    "id": "secret_archive",
+    "label": "Secret Archive",
+    "x": 30.0,
+    "y": 5.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 10.0,
+    "isSecret": true,
+    "links": [
+     "great_library"
+    ],
+    "edgeKinds": {
+     "great_library": "secret"
+    }
+   },
+   {
+    "id": "observatory_stairs",
+    "label": "Observatory Stairs",
+    "x": 20.0,
+    "y": 20.0,
+    "z": 0,
+    "w": 5.0,
+    "h": 5.0,
+    "links": [
+     "great_library",
+     "observatory"
+    ],
+    "edgeKinds": {
+     "observatory": "stairs"
+    }
+   },
+   {
+    "id": "observatory",
+    "label": "Observatory",
+    "x": 10.0,
+    "y": 10.0,
+    "z": 1,
+    "w": 15.0,
+    "h": 15.0,
+    "links": [
+     "observatory_stairs"
+    ],
+    "edgeKinds": {
+     "observatory_stairs": "stairs"
+    }
+   }
+  ]
+ ]
+}

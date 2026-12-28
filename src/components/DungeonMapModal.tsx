@@ -28,7 +28,14 @@ import type { InteriorEdgeKind } from '../game/mapEngine';
 import { isGenericMapPlace } from '../game/questPlay';
 import { isInteriorMap, isInteriorPlace, isStreetMap, mapScaleLabel } from '../game/placeAuthority';
 import type { Location3D } from '../game/types';
-import { exteriorDoor, exteriorWalls, planRoomOf, windowMarks } from '../game/floorPlan';
+import { exteriorDoor, exteriorWalls, isShipPlan, planRoomOf, shipHullOutline, windowMarks } from '../game/floorPlan';
+import type { MapSkinId } from '../game/mapSkin';
+import { fantasyFloorForRoom, fantasyMapAssetUrl } from '../data/fantasyMapAssets';
+import { FantasyMapDefs, FantasyStamp, useFantasyMapArt } from './maps/fantasyMapArt';
+import { MapMarkerLayer, MapMarkerToolbar } from './maps/MapMarkerLayer';
+import { usePersistedMapMarkers } from './maps/usePersistedMapMarkers';
+import type { GameState } from '../game/types';
+import type { PlayerMapMarker } from '../game/mapMarkers';
 
 interface DungeonMapModalProps {
   isOpen: boolean;
@@ -42,6 +49,7 @@ interface DungeonMapModalProps {
   aloneArrival?: boolean;
   /** People the ledger places with the player right now (person symbol on your room). */
   peopleHereCount?: number;
+  skin?: MapSkinId;
   onMoveNode: (nodeId: string) => void;
   onExitDungeon: () => void;
   onEnsureLocalMap?: () => void;
@@ -52,6 +60,8 @@ interface DungeonMapModalProps {
     tier: number,
     nodeCount: number
   ) => void;
+  gameState?: GameState | null;
+  onStateChange?: (state: GameState) => void;
 }
 
 /** Original player marker — not a licensed minimap icon. */
@@ -131,10 +141,13 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
   combatLocked = false,
   aloneArrival = false,
   peopleHereCount = 0,
+  skin = 'fantasy',
   onMoveNode,
   onExitDungeon,
   onEnsureLocalMap,
   onLoadDungeon,
+  gameState,
+  onStateChange,
 }) => {
   useEffect(() => {
     if (isOpen) onEnsureLocalMap?.();
@@ -225,6 +238,10 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
     justDragged.current = d.moved;
     drag.current = null;
   };
+
+  const markerLevel = displayDungeon && isInteriorMap(displayDungeon) ? 'interior' : 'dungeon';
+  const markerScope = displayDungeon?.dungeonName ?? 'dungeon';
+  const markers = usePersistedMapMarkers(gameState, markerLevel, markerScope, onStateChange);
 
   if (!isOpen) return null;
 
@@ -391,7 +408,14 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
               justDragged.current = false;
               e.stopPropagation();
               e.preventDefault();
+              return;
             }
+            if (!markers.placing || !contentRef.current) return;
+            const box = contentRef.current.getBoundingClientRect();
+            markers.placeAt({
+              x: (e.clientX - box.left) / view.scale,
+              y: (e.clientY - box.top) / view.scale,
+            });
           }}
           className={`relative flex-1 my-3 h-[55vh] min-h-[360px] overflow-hidden touch-none cursor-grab active:cursor-grabbing rounded-lg sgm-adventure-map-canvas ${
             isStreet ? 'sgm-adventure-map-canvas--zone' : 'sgm-adventure-map-canvas--interior'
@@ -431,10 +455,28 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
               building={isHallPlan}
               combatLocked={combatLocked}
               symbolCtx={symbolCtx}
+              skin={skin}
+              markers={markers.markers}
+              selectedMarkerId={markers.selectedId}
+              onMarkerPick={markers.pick}
             />
           )}
           </div>
         </div>
+
+        {gameState && onStateChange && (
+          <MapMarkerToolbar
+            placing={markers.placing}
+            icon={markers.icon}
+            label={markers.label}
+            selected={markers.selected}
+            onTogglePlace={() => markers.setPlacing((v) => !v)}
+            onIcon={markers.setIcon}
+            onLabel={markers.setLabel}
+            onSave={markers.saveSelected}
+            onDelete={markers.deleteSelected}
+          />
+        )}
 
         <div className="sgm-adventure-map-footer border rounded-lg p-3 text-sm">
           <div className="flex justify-between items-start mb-1">
@@ -489,6 +531,10 @@ function InteriorFloorPlan({
   building = false,
   combatLocked = false,
   symbolCtx,
+  skin = 'fantasy',
+  markers = [],
+  selectedMarkerId,
+  onMarkerPick,
 }: {
   dungeon: ActiveDungeonState;
   currentNodeId: string;
@@ -498,7 +544,13 @@ function InteriorFloorPlan({
   building?: boolean;
   combatLocked?: boolean;
   symbolCtx: MapSymbolContext;
+  skin?: MapSkinId;
+  markers?: PlayerMapMarker[];
+  selectedMarkerId?: string | null;
+  onMarkerPick?: (id: string) => void;
 }) {
+  const fantasyPaint = skin === 'fantasy' && building;
+  useFantasyMapArt(fantasyPaint);
   const nodes = nodesOnInteriorFloor(dungeon, viewZ);
   const organic = building;
   const unit = building ? 92 : 84;
@@ -682,8 +734,9 @@ function InteriorFloorPlan({
 
   return (
     <div className="relative" style={{ minWidth: width, minHeight: height }}>
-      <svg className="absolute inset-0" width={width} height={height} aria-hidden>
+      <svg className="absolute inset-0" width={width} height={height} aria-hidden={markers.length === 0}>
         <defs>
+          {fantasyPaint && <FantasyMapDefs prefix="dungeon-fantasy" floor={42} parchment={220} />}
           <pattern id="sgm-stone-hatch" width="8" height="8" patternUnits="userSpaceOnUse">
             <path d="M0 8 L8 0" stroke="#3a4a4a" strokeWidth="0.6" opacity="0.35" />
           </pattern>
@@ -696,7 +749,18 @@ function InteriorFloorPlan({
           </radialGradient>
         </defs>
         <rect width={width} height={height} fill="#0e1012" opacity="1" />
-        <rect width={width} height={height} fill="url(#sgm-stone-hatch)" opacity="0.2" />
+        {fantasyPaint && (
+          <image href={fantasyMapAssetUrl('parchment')} x={0} y={0} width={width} height={height} preserveAspectRatio="none" />
+        )}
+        <rect width={width} height={height} fill="url(#sgm-stone-hatch)" opacity={fantasyPaint ? 0 : 0.2} />
+        {building && isShipPlan(dungeon.dungeonName) && (
+          <polygon
+            points={shipHullOutline(floorRooms).map((pt) => `${pad + pt.x * unit},${pad + pt.y * unit}`).join(' ')}
+            fill="none"
+            stroke="#c4b08a"
+            strokeWidth={3}
+          />
+        )}
         {!building && connectionMarks}
         {nodes.map((node) => {
           const box = roomBox(node);
@@ -735,11 +799,21 @@ function InteriorFloorPlan({
                       : 'sgm-map-room--unvisited'
                 }
                 fill={isCurrent ? '#4a5a3a' : isVisited ? '#2a3428' : isSecret ? '#0a0c0e' : '#0e1214'}
-                stroke={isCurrent ? '#8a9a6a' : isVisited ? '#4a6a4a' : isSecret ? '#3a4a4a' : '#5a6a7a'}
-                strokeWidth={isCurrent ? 2.5 : isVisited ? 2.0 : 1.5}
+                stroke={fantasyPaint ? '#3b2a18' : isCurrent ? '#8a9a6a' : isVisited ? '#4a6a4a' : isSecret ? '#3a4a4a' : '#5a6a7a'}
+                strokeWidth={fantasyPaint ? 5.2 : isCurrent ? 2.5 : isVisited ? 2.0 : 1.5}
                 strokeDasharray={isSecret ? '4 4' : undefined}
                 opacity={1}
               />
+              {fantasyPaint && (
+                <rect
+                  x={box.x}
+                  y={box.y}
+                  width={box.w}
+                  height={box.h}
+                  fill={fantasyFloorForRoom(node.name) === 'floor-boards' ? 'url(#dungeon-fantasy-boards)' : 'url(#dungeon-fantasy-flags)'}
+                  pointerEvents="none"
+                />
+              )}
               {!isVisited && !isSecret && (
                 <rect
                   x={box.x + 2}
@@ -747,21 +821,27 @@ function InteriorFloorPlan({
                   width={Math.max(0, box.w - 4)}
                   height={Math.max(0, box.h - 4)}
                   rx={Math.max(0, cornerR - 2)}
-                  fill="rgba(8, 10, 12, 0.92)"
+                  fill={fantasyPaint ? 'rgba(42, 28, 14, 0.62)' : 'rgba(42, 36, 28, 0.38)'}
                   pointerEvents="none"
                 />
               )}
               {building && roomHasVerticalLink(dungeon, node) && (
-                <g pointerEvents="none" opacity={isVisited ? 0.85 : 0.45}>
-                  {[0, 1, 2, 3, 4].map((i) => {
-                    const along = box.w >= box.h;
-                    const t = 6 + i * 6;
-                    return along ? (
-                      <line key={i} x1={box.x + box.w - t} y1={box.y + 5} x2={box.x + box.w - t} y2={box.y + box.h - 5} stroke="#b8a77f" strokeWidth={1.2} />
-                    ) : (
-                      <line key={i} x1={box.x + 5} y1={box.y + box.h - t} x2={box.x + box.w - 5} y2={box.y + box.h - t} stroke="#b8a77f" strokeWidth={1.2} />
+                <g pointerEvents="none" opacity={isVisited ? 0.9 : 0.45}>
+                  {(() => {
+                    const sw = Math.min(34, Math.max(18, box.w * 0.28));
+                    const sh = Math.min(26, Math.max(16, box.h * 0.24));
+                    const sx = box.x + 10;
+                    const sy = box.y + box.h - sh - 10;
+                    const ink = fantasyPaint ? '#3b2a18' : '#b8a77f';
+                    return (
+                      <>
+                        <rect x={sx} y={sy} width={sw} height={sh} fill="none" stroke={ink} strokeWidth={1.2} />
+                        {[1, 2, 3, 4].map((i) => (
+                          <line key={i} x1={sx + 2} y1={sy + (sh * i) / 5} x2={sx + sw - 2} y2={sy + (sh * i) / 5} stroke={ink} strokeWidth={1.1} />
+                        ))}
+                      </>
                     );
-                  })}
+                  })()}
                 </g>
               )}
             </g>
@@ -772,7 +852,7 @@ function InteriorFloorPlan({
             {outerWalls.map((w, i) => {
               const p1 = toPx(w.x1, w.y1);
               const p2 = toPx(w.x2, w.y2);
-              return <line key={`ow-${i}`} x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke="#c9b98f" strokeWidth={5} strokeLinecap="square" />;
+              return <line key={`ow-${i}`} x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={fantasyPaint ? '#3b2a18' : '#c9b98f'} strokeWidth={fantasyPaint ? 5.2 : 5} strokeLinecap="square" />;
             })}
             {windows.map((w, i) => {
               const c = toPx(w.cx, w.cy);
@@ -823,7 +903,11 @@ function InteriorFloorPlan({
             {connectionMarks}
           </g>
         )}
-        <MapCompass x={width - 36} y={36} />
+        {fantasyPaint ? (
+          <FantasyStamp id="ornament-compass" x={width - 78} y={10} w={64} h={64} />
+        ) : (
+          <MapCompass x={width - 36} y={36} />
+        )}
       </svg>
       {nodes.map((node) => {
         const box = roomBox(node);
@@ -859,7 +943,11 @@ function InteriorFloorPlan({
               <>
                 <span
                   className={`sgm-map-poi text-[11px] font-medium leading-tight ${
-                    isCurrent ? 'text-amber-50' : 'text-stone-100'
+                    skin === 'fantasy' && building
+                      ? 'rounded-full bg-[#efe2c0]/90 px-2 py-0.5 text-[#3b2a18]'
+                      : isCurrent
+                        ? 'text-amber-50'
+                        : 'text-stone-100'
                   }`}
                 >
                   {node.name}
@@ -885,6 +973,9 @@ function InteriorFloorPlan({
           </button>
         );
       })}
+      <svg className="absolute inset-0" width={width} height={height}>
+        <MapMarkerLayer markers={markers} selectedId={selectedMarkerId} onSelect={onMarkerPick} />
+      </svg>
     </div>
   );
 }
