@@ -277,6 +277,11 @@ export function addItem(state: GameState, item: Item): { state: GameState; ok: b
   };
 }
 
+/** The bag name without a leading rarity word, so "Jerkin" and a second "Jerkin" are one stack. */
+function stackName(item: Item): string {
+  return (item.name ?? '').trim().toLowerCase().replace(/^(?:common|uncommon|rare|epic|legendary)\s+/, '');
+}
+
 /** Collapse duplicate unequipped names into one stacked row. */
 export function stackUnequippedDuplicates(inventory: Item[]): Item[] {
   const out: Item[] = [];
@@ -295,10 +300,10 @@ export function stackUnequippedDuplicates(inventory: Item[]): Item[] {
 /** Same unequipped name stacks as one row (`Longsword x2`) instead of a second bare copy. */
 function stackDuplicateItem(inventory: Item[], item: Item): Item[] | null {
   if (item.equipped) return null;
-  const name = (item.name ?? '').trim().toLowerCase();
+  const name = stackName(item);
   if (!name) return null;
   const index = inventory.findIndex((row) => {
-    if (row.equipped || (row.name ?? '').trim().toLowerCase() !== name) return false;
+    if (row.equipped || stackName(row) !== name) return false;
     const rarityA = (row.rarity ?? '').trim();
     const rarityB = (item.rarity ?? '').trim();
     if (rarityA && rarityB && rarityA !== rarityB) return false;

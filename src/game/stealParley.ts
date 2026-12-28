@@ -388,7 +388,8 @@ export function rollParleyCheck(
   const block = enc ? statBlockForEncounter(enc) : null;
   let dc = Math.max(15, block?.scores.INT ?? 15);
 
-  const who = step?.addressee?.trim() || enc?.name || extractWatcher(text, step, state);
+  // A live fight is talked to the foe who is here, not to whoever was last addressed.
+  const who = enc?.name?.trim() || step?.addressee?.trim() || extractWatcher(text, step, state);
   const mem = findMemory(state, who);
   const shift = mem ? socialShift(state, ensurePersona(state, mem)) : 0;
   if (shift !== 0) dc = Math.max(1, dc + shift);

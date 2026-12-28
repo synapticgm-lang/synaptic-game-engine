@@ -20,6 +20,8 @@ import { stockForMerchant } from './shopStock';
 import { sheetRumours } from './legends';
 import { personaMannerLine } from './npcPersona';
 import { parsePlayerSteps, sheetContextFromState } from './intentParser';
+import { placeBoundNameHere, propsHere } from './sceneFacts';
+import { stackUnequippedDuplicates } from './inventory';
 
 /** One person here, for the writer: display name + manner only. */
 export interface FactSheetPerson {
@@ -225,7 +227,7 @@ export function carryingForSheet(names: string[], gainedThisTurn: readonly strin
 }
 
 function gearOf(state: GameState, gainedThisTurn: readonly string[] = []): FactSheetGear {
-  const kit = writerFacts(state);
+  const kit = writerFacts({ ...state, inventory: stackUnequippedDuplicates(state.inventory ?? []) });
   const worn = kit.carried.filter((i) => i.equipped).map((i) => i.name);
   const carrying = kit.carried.filter((i) => !i.equipped).map((i) => {
     const qty = i.quantity ?? 1;
@@ -298,10 +300,10 @@ function filedPropLabels(props: PlaceProp[] | undefined): string[] {
 function placeFeatures(state: GameState, packet: CompletedEventPacket): string[] {
   const filed = filedPropLabels(state.activeDungeon
     ? state.activeDungeon.nodes.find((n) => n.id === state.activeDungeon?.currentNodeId)?.roomProps ?? state.sceneFacts?.roomProps
-    : state.sceneFacts?.roomProps);
+    : state.sceneFacts?.roomProps).filter((label) => placeBoundNameHere(state, label));
   const raw = [
-    ...(filed.length ? filed : (state.sceneFacts?.props ?? []).slice(0, 6)),
-    ...(packet.focusNoun ? [packet.focusNoun] : []),
+    ...(filed.length ? filed : propsHere(state).slice(0, 6)),
+    ...(packet.focusNoun && placeBoundNameHere(state, packet.focusNoun) ? [packet.focusNoun] : []),
   ];
   return raw
     .map(norm)

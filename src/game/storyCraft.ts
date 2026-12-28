@@ -21,9 +21,12 @@ export function roomHasForge(state: GameState): boolean {
 
 function heldRepairTarget(state: GameState, product: string): Item | undefined {
   const held = state.inventory ?? [];
-  const want = product.toLowerCase();
+  const want = product.toLowerCase().replace(/^(?:of|on)\s+(?:the\s+)?/, '').trim();
   return held.find((item) => (item.name ?? '').toLowerCase() === want)
-    ?? held.find((item) => (item.name ?? '').toLowerCase().includes(want) && want.length >= 3);
+    ?? held.find((item) => {
+      const name = (item.name ?? '').toLowerCase();
+      return want.length >= 3 && (name.includes(want) || want.includes(name));
+    });
 }
 
 function bumpSmithing(state: GameState): GameState {

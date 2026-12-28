@@ -36,7 +36,7 @@ import { isJourneyUnderway, isRoadLabel, isTripHere, journeyVerbForActionId, mee
 import { hasWriterCueChrome } from './writerCueLines.ts';
 import { peopleHere } from './scenePresence.ts';
 import { isBookForbiddenLedgerLine } from './ledgerToProse.ts';
-import { emptySceneFacts, propsHere } from './sceneFacts.ts';
+import { emptySceneFacts, placeBoundNameHere, propsHere } from './sceneFacts.ts';
 import { formatPhysicalSceneFacts, travelAwayFromBarredGateFact } from './scenePhysical.ts';
 import { isExplorableDungeon, isInteriorMap } from './placeAuthority.ts';
 import {
@@ -2558,7 +2558,7 @@ function roomHasForgeTool(state: GameState): boolean {
     ...propsHere(state),
     ...(((state.locationSheet?.name ?? '').trim().toLowerCase() === (state.currentLocation ?? '').trim().toLowerCase()
       ? state.locationSheet?.interactables
-      : []) ?? []).map((row) => row.name ?? ''),
+      : []) ?? []).map((row) => row.name ?? '').filter((name) => placeBoundNameHere(state, name)),
   ];
   return ROOM_FORGE.test(bits.filter(Boolean).join(' '));
 }

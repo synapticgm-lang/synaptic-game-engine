@@ -967,7 +967,14 @@ function craftReceipt(state: GameState, repair = false): SettledCraft | undefine
   if (!attempt) return undefined;
   const product = (attempt.itemName ?? 'the piece').trim() || 'the piece';
   if (attempt.succeeded) {
-    return { product, succeeded: true, reason: `${product} was forged.`, facility: 'forge', performed: true, workOutcome: 'completed' };
+    return {
+      product,
+      succeeded: true,
+      reason: repair ? `The ${product} was repaired.` : `${product} was forged.`,
+      facility: 'forge',
+      performed: true,
+      workOutcome: 'completed',
+    };
   }
   if (!roomHasForge(state)) {
     return {
@@ -1311,7 +1318,7 @@ function sealAct(state: GameState, action: string, extras?: SealTurnExtras): Set
       workOutcome: 'blocked' as const,
     };
     const slots = craft.succeeded
-      ? [`${craft.product} was forged.`]
+      ? [repair ? `The ${craft.product} was repaired.` : `${craft.product} was forged.`]
       : [craft.reason];
     return {
       ...base,

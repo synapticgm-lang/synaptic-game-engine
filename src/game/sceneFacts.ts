@@ -13,7 +13,7 @@ import { matchHub, hubsForBibleId } from './outdoorHubs';
 import { applyCardCrowdToFacts, buildSnapshotGist } from './openingPointerCard';
 import { applyFollowersToHereSpot, hereSpotAt, hereSpotOccupants } from './hereSpot';
 import { presenceFactsPatch } from './presentAuthority';
-import { isJourneyUnderway } from './travelJourney';
+import { isJourneyUnderway, isRoadLabel } from './travelJourney';
 import { UNDERWAY_HERE } from './locationName';
 import { isSystemWindowLabel } from './chromeAuthority';
 import { lockOpeningPhysicalFacts, preservePhysicalFacts } from './scenePhysical';
@@ -24,42 +24,44 @@ function propLabel(prop: string | { label?: string }): string {
   return (typeof prop === 'string' ? prop : prop.label ?? '').trim();
 }
 
+/** Articles do not make a different place. "The Stone Doors…" is the same landmark as "Stone Doors…". */
+function placeKey(name: string): string {
+  return name.trim().toLowerCase().replace(/^(?:the|a|an)\s+/, '');
+}
+
+function onRoadLeg(state: GameState): boolean {
+  const here = (state.currentLocation ?? '').trim();
+  return isJourneyUnderway(state) || here.toLowerCase() === UNDERWAY_HERE.toLowerCase() || isRoadLabel(here);
+}
+
+/** A name that belongs to another place is not a feature of the place the player is in. */
+export function placeBoundNameHere(state: GameState, name: string): boolean {
+  const key = placeKey(name);
+  if (!key) return false;
+  if (isSystemWindowLabel(name)) return true;
+  if (onRoadLeg(state)) return false;
+  const here = placeKey(state.currentLocation ?? '');
+  const owner = placeKey(state.sceneFacts?.propsPlace ?? '');
+  if (owner && here && owner !== here) return false;
+  const places = state.places ?? [];
+  for (const place of places) {
+    const placeName = placeKey(place.name ?? '');
+    if (!placeName || placeName === here) continue;
+    // A name that is, or contains, another place stays with that place even if it was copied onto this one.
+    if (key === placeName || (placeName.length >= 8 && key.includes(placeName))) return false;
+    const parked = [...(place.props ?? []), ...(place.roomProps ?? [])].map(propLabel).filter(Boolean).map(placeKey);
+    if (parked.includes(key) && placeKey(state.currentLocation ?? '') !== placeName) return false;
+  }
+  return true;
+}
+
 /**
  * Props and landmark names belong to the settled place that holds them.
  * A road leg carries none of the place just left, and a prop that names another place is not here.
+ * The article on a landmark does not make it a different name.
  */
 export function propsHere(state: GameState): string[] {
-  const props = state.sceneFacts?.props ?? [];
-  const here = (state.currentLocation ?? '').trim();
-  const hereKey = here.toLowerCase();
-  const onRoad = isJourneyUnderway(state) || hereKey === UNDERWAY_HERE.toLowerCase();
-  if (onRoad) return props.filter((prop) => isSystemWindowLabel(prop));
-  const owner = (state.sceneFacts?.propsPlace ?? '').trim().toLowerCase();
-  if (owner && hereKey && owner !== hereKey) return props.filter((prop) => isSystemWindowLabel(prop));
-  const places = state.places ?? [];
-  const current = places.find((place) => (place.name ?? '').trim().toLowerCase() === hereKey);
-  const currentProps = new Set(
-    [...(current?.props ?? []), ...(current?.roomProps ?? [])].map(propLabel).filter(Boolean).map((label) => label.toLowerCase()),
-  );
-  const foreignNames = new Set(
-    places.map((place) => (place.name ?? '').trim().toLowerCase()).filter((name) => name && name !== hereKey),
-  );
-  const foreignProps = new Set(
-    places
-      .filter((place) => (place.name ?? '').trim().toLowerCase() !== hereKey)
-      .flatMap((place) => [...(place.props ?? []), ...(place.roomProps ?? [])])
-      .map(propLabel)
-      .filter(Boolean)
-      .map((label) => label.toLowerCase()),
-  );
-  return props.filter((prop) => {
-    if (isSystemWindowLabel(prop)) return true;
-    const key = prop.trim().toLowerCase();
-    if (!key) return false;
-    if (foreignNames.has(key)) return false;
-    if (foreignProps.has(key) && !currentProps.has(key)) return false;
-    return true;
-  });
+  return (state.sceneFacts?.props ?? []).filter((prop) => isSystemWindowLabel(prop) || placeBoundNameHere(state, prop));
 }
 
 /** Arrival/presence crowd words — not the empty-room claim (that is proseSaysEmpty / placeSaysEmpty). */

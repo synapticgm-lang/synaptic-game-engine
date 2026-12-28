@@ -151,7 +151,12 @@ describe('Pass 48 item 3 — a knockout moves the player once, everywhere', () =
 
   it.each(['litrpg', 'rpg'] as const)('%s: wakes at the hub with the trip over, and stays there', async (mode) => {
     const start = withHp(road(mode, { activeEncounter: thugs, lastSafeHub: 'Spire Gate Plaza', gold: 40 } as never), 3);
-    const woke = await play(start, 'Attack the thugs');
+    let woke = start;
+    // One attack is one round. Keep attacking until the knockout ends the trip.
+    for (let i = 0; i < 16; i++) {
+      woke = await play(woke, 'Attack the thugs');
+      if ((woke.journey ?? null) == null && woke.currentLocation === 'Spire Gate Plaza') break;
+    }
     expect(woke.currentLocation).toBe('Spire Gate Plaza');
     expect(woke.journey ?? null).toBeNull();
     expect(settledOf(woke).fact).toMatch(/^Jax lost the fight against thugs\. .*Jax woke later at Spire Gate Plaza/);

@@ -26,8 +26,10 @@ import { clauseToThirdPerson } from './writerCueLines';
 import { asksAboutSomethingElse, deedActionSatisfied, isCarryStep, isEnterStep, questStepNeedsDeed, sharesSubject } from './questDeed';
 import { soughtPhrase } from './placeSeek';
 import { isSrdFoe } from './questFoe';
+import { addItem } from './inventory';
 
 const HANDS_OVER = /^(?:hand|give|deliver|return)\b.+\b(?:to|at|over)\b/i;
+const TAKES_FROM = /^(?:take|collect|receive|accept|get|fetch|pick up)\b.+\bfrom\b/i;
 
 export { questStepNeedsDeed };
 
@@ -223,6 +225,22 @@ function carriedQuestLoad(state: GameState, action: string, step: QuestObjective
   return loads.length === 1 ? loads[0]! : null;
 }
 
+/** The load a take-from step hands the player, named by the step. */
+function receiveQuestLoad(state: GameState, step: QuestObjective): GameState {
+  const named = (step.description ?? '').replace(/^(?:take|collect|receive|accept|get|fetch|pick up)\s+(?:the\s+)?/i, '').replace(/\s+from\b.*$/i, '').trim();
+  const name = named || 'package';
+  const held = (state.inventory ?? []).some((item) => (item.name ?? '').toLowerCase().includes(name.toLowerCase()) || name.toLowerCase().includes((item.name ?? '').toLowerCase()));
+  if (held) return state;
+  const added = addItem(state, {
+    id: `quest-load-${(step.id ?? name).toLowerCase().replace(/\s+/g, '-')}`,
+    name: name.replace(/^\w/, (ch) => ch.toUpperCase()),
+    rarity: 'Common',
+    quantity: 1,
+    description: 'Quest load.',
+  });
+  return added.ok ? added.state : state;
+}
+
 /** A successful handover moves the carried load out of the bag. Credit waits on that transfer. */
 function transferQuestLoad(state: GameState, action: string, step: QuestObjective): GameState | null {
   const item = carriedQuestLoad(state, action, step);
@@ -298,6 +316,10 @@ export function findQuestTargets(
         const moved = transferQuestLoad(working, action, o);
         if (!moved) return o;
         working = moved;
+      }
+      // Taking the load from the person who holds it puts it in the bag. Credit without the item is not the hand-over.
+      if (TAKES_FROM.test((o.description ?? '').trim())) {
+        working = receiveQuestLoad(working, o);
       }
       hit = true;
       // One won fight can take the step it survived and the foe it beat. Any other act takes one step.

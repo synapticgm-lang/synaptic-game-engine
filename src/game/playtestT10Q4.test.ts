@@ -47,6 +47,7 @@ function rpg(over: Partial<GameState> = {}): GameState {
     activeEncounter: foe(),
     sceneFacts: { ...emptySceneFacts(206), present: ['the thugs'], crowdCount: 3 },
     openingEstablishment: { pending: [], answers: { name: 'Jax' }, complete: true, sceneWritten: true },
+    combatResolveMode: 'auto',
     ...over,
   } as GameState;
 }
@@ -63,6 +64,7 @@ function litrpg(over: Partial<GameState> = {}): GameState {
     activeEncounter: foe({ name: 'Pact-Hunter Skirmisher', count: 1, hp: 18, maxHp: 18 }),
     sceneFacts: { ...emptySceneFacts(40), present: ['Pact-Hunter Skirmisher'], crowdCount: 1 },
     openingEstablishment: { pending: [], answers: { name: 'Jax' }, complete: true, sceneWritten: true },
+    combatResolveMode: 'auto',
     ...over,
   } as GameState;
 }

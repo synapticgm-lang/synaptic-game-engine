@@ -128,11 +128,18 @@ describe('brief 93b — a failed road-meeting Talk keeps the meeting open (D-93a
     const refused = (await playPinned(await meetingOnStretch(), TALK, 0.01)).state;
     expect(refused.journey?.encounter?.talkRefused).toBe(true);
     pinDice(mulberry32(93));
-    const fought = await resolveTurnHeadless(refused, baseSettings(), chipWhere(refused, (c) => c.actionId === FACE), { dryRun: false });
+    let fought = refused;
+    for (let i = 0; i < 12; i++) {
+      const face = (fought.offeredPad?.chips ?? []).find((c) => c.actionId === FACE)?.label ?? 'Face the thugs';
+      fought = await resolveTurnHeadless(fought, baseSettings(), face, { dryRun: false });
+      if (fought.log.flatMap((e) => e.systemLog ?? []).some((r) => /^Fight: (VICTORY|DEFEAT) vs the thugs/.test(r))) break;
+    }
     pinDice(null);
     const log = fought.log.flatMap((e) => e.systemLog ?? []);
     expect(log.some((r) => /^Fight: (VICTORY|DEFEAT) vs the thugs/.test(r))).toBe(true);
-    expect(fought.journey?.encounter?.engaged || fought.journey?.encounter?.lost).toBe(true);
+    // A win leaves the meeting closed on the road. A loss can end the trip and send the player back.
+    const meeting = fought.journey?.encounter;
+    expect(!meeting || meeting.engaged || meeting.lost).toBe(true);
     expect((fought.offeredPad?.chips ?? []).map((c) => c.actionId)).not.toContain(TALK);
   });
 
@@ -140,7 +147,15 @@ describe('brief 93b — a failed road-meeting Talk keeps the meeting open (D-93a
     const before = await meetingOnStretch({ kind: 'undead', name: undefined, want: undefined });
     const slip = 'journey:meeting:undead:slip';
     expect(before.offeredPad!.chips!.map((c) => c.actionId)).toContain(slip);
-    const { state } = await playPinned(before, slip, 0.01);
+    let { state } = await playPinned(before, slip, 0.01);
+    expect(state.log.flatMap((e) => e.systemLog ?? [])).toContain('Fight: the restless dead forces the fight');
+    for (let i = 0; i < 16; i++) {
+      if (state.log.flatMap((e) => e.systemLog ?? []).some((r) => /^Fight: (VICTORY|DEFEAT) vs the restless dead/.test(r))) break;
+      const attack = (state.offeredPad?.chips ?? []).find((c) => /attack/i.test(c.actionId) || /^Press the attack$/i.test(c.label))?.label ?? 'Press the attack';
+      pinDice(mulberry32(93));
+      state = await resolveTurnHeadless(state, baseSettings(), attack, { dryRun: false });
+      pinDice(null);
+    }
     const log = state.log.flatMap((e) => e.systemLog ?? []);
     expect(log).toContain('Fight: the restless dead forces the fight');
     expect(log.some((r) => /^Fight: (VICTORY|DEFEAT) vs the restless dead/.test(r))).toBe(true);

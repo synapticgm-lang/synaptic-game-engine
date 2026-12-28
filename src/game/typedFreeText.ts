@@ -329,6 +329,10 @@ function personThreatTarget(step: IntentStep, clause: string, state: GameState):
 
 function resolveOneStep(state: GameState, step: IntentStep, fullText: string, prior?: GameState): StepOut {
   const clause = (step.clause ?? fullText).trim() || fullText;
+  // The receipt names the foe the parley is with. A leftover addressee is not the target.
+  if (state.activeEncounter?.name && looksLikeParley(clause, step)) {
+    step = { ...step, addressee: state.activeEncounter.name };
+  }
   const tried = describeIntentStep(step) || clause.slice(0, 80);
   const slot = slotOfStep(step);
   const hostile = hostileParleyContext(state);
@@ -378,7 +382,9 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string, pr
   // Runs before hostile-only parley so a collar grab is not a soft social shrug with no grapple.
   // Use fullText so a split intimidate clause still sees grab/collar on the same typed line.
   const threatTarget = personThreatTarget(step, clause, state);
-  if (threatTarget) {
+  const grabWords = /\b(grab|collar|grapple|pin|throat|blade|dagger|drag|haul|seize)\b/i.test(clause);
+  // A live fight's parley is the parley, even when the line was read as intimidation. A grab stays a grab.
+  if (threatTarget && !(hostile && looksLikeParley(clause, step) && !grabWords)) {
     const threat = resolvePersonThreatAttempt(state, fullText, {
       ...step,
       action: 'intimidate',
@@ -421,9 +427,12 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string, pr
       : undefined;
     const product = (attempt?.itemName ?? step.target ?? 'the piece').trim() || 'the piece';
     const succeeded = !!attempt?.succeeded;
+    const repair = /\b(?:repair|mend|sharpen)\b/i.test(clause);
     const fact = succeeded
-      ? `${product} was forged.`
-      : (attempt ? `No ${product} was forged.` : `No ${product} was forged. There is no forge here.`);
+      ? (repair ? `The ${product} was repaired.` : `${product} was forged.`)
+      : (attempt
+        ? (repair ? `The repair of the ${product} did not happen.` : `No ${product} was forged.`)
+        : `No ${product} was forged. There is no forge here.`);
     return {
       tried,
       done: succeeded,
@@ -491,7 +500,7 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string, pr
   // Live fight: mechanical clause goes through the existing round resolver (engine rolls).
   // Incomplete SRD sheet → still never reject; speech stays speech, acts stay acts (T10P —
   // do not force Face/attack chips into empty speech stubs that invent "spoke the warning").
-  if (state.activeEncounter || state.roundCombat) {
+  if (state.activeEncounter) {
     const canRound =
       !!state.character?.srd?.speciesId && !!state.character?.srd?.classId;
     if (!canRound) {
@@ -671,6 +680,8 @@ export function resolveTypedFreeText(state: GameState, input: string, prior?: Ga
   const journeyStep =
     journeyMoveId
     || isJourneyStepLine(raw)
+    // Travel on is settled by the journey, including the leg that arrives. The spine must not re-read it as an unplaced move.
+    || !!journeyChip
     || (
       !!j
       && isJourneyUnderway(engaged)
@@ -694,7 +705,7 @@ export function resolveTypedFreeText(state: GameState, input: string, prior?: Ga
   const intentRead = parsePlayerSteps(raw, ctx);
   const stepResults: StepResolution[] = [];
   let lastAddressee = ctx.lastAddressee ?? null;
-  const inFight = !!(engaged.activeEncounter || engaged.roundCombat);
+  const inFight = !!engaged.activeEncounter;
   let economy = freshEconomy();
   const bonusOk = bonusActionGranted(engaged);
   let live = engaged;

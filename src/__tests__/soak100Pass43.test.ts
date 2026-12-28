@@ -70,7 +70,16 @@ describe('Pass 43 — a settled turn always publishes', () => {
     setActiveSubscriptionTier('free');
     writerQueue.text = page;
     const start = road(55);
-    const next = await resolveTurnHeadless(start, createDefaultSettings(), line, { dryRun: false, typed: true }) as GameState;
+    let next = start;
+    // Turn-by-turn combat takes one round per Face. Keep facing until the fight ends.
+    const fight = /^Face the thugs$/i.test(line);
+    for (let i = 0; i < (fight ? 12 : 1); i++) {
+      const action = fight && i > 0
+        ? ((next.offeredPad?.chips ?? []).find((c) => /attack/i.test(c.actionId) || /press the attack/i.test(c.label))?.label ?? 'Press the attack')
+        : line;
+      next = await resolveTurnHeadless(next, createDefaultSettings(), action, { dryRun: false, typed: true }) as GameState;
+      if (!fight || !next.activeEncounter) break;
+    }
     return { start, next, gm: [...(next.log ?? [])].reverse().find((row) => row.role === 'gm')?.content ?? '' };
   }
 
@@ -82,7 +91,8 @@ describe('Pass 43 — a settled turn always publishes', () => {
     expect(gm).toMatch(kept);
     expect(gm).not.toMatch(/didn't answer/);
     expect(next.choices).not.toContain('Try again');
-    expect(next.turn).toBe(56);
+    expect(next.turn).toBeGreaterThan(start.turn);
+    expect(next.activeEncounter ?? null).toBeNull();
     expect(next.character.xp).toBeGreaterThan(start.character.xp);
     expect(next.inventory.length).toBeGreaterThan(start.inventory.length);
   }, 60_000);

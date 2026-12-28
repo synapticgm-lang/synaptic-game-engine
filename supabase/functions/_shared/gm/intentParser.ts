@@ -826,6 +826,7 @@ function craftNounPhrase(raw: string): string | null {
     .replace(/[?.!,].*$/, '')
     .replace(/\s+(?:from|at|for|with)\s+.*$/i, '')
     .replace(/\s+or\s+.*$/i, '')
+    .replace(/^(?:of|on)\s+(?:(?:a|an|the)\s+)?/i, '')
     .replace(/^(?:a|an|the)\s+/i, '')
     .trim();
   if (!product || /^(?:i|we|you)\b/i.test(product)) return null;

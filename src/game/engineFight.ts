@@ -395,6 +395,8 @@ export function resolveEngineFight(state: GameState, playerInput: string): Engin
       noTerminal: true,
     };
   }
+  // A fight that already ended cannot keep its rounds. Clear them before this turn reads combat.
+  if (!state.activeEncounter && state.roundCombat) state = { ...state, roundCombat: null };
   const roundMode = usesRoundCombat(state);
   // SRD 5.2.1 Death Saving Throws (WotC, CC BY 4.0): whenever you start your turn with 0 Hit
   // Points you make a death saving throw. Tabletop round-combat path only (usesRoundCombat =
@@ -506,7 +508,8 @@ export function resolveEngineFight(state: GameState, playerInput: string): Engin
         : `${enc.name} accepted terms and stood down.`;
       return { state: next, receipts, facts: `${FACTS_HEAD} ${what}` };
     }
-    if (meetingMove === 'parley' && !roundMode) {
+    // A failed road Talk leaves the meeting open. Turn-by-turn combat does not turn that refusal into a fight.
+    if (meetingMove === 'parley') {
       receipts.push(`Parley failed: ${enc.name} would not take terms`);
       return {
         state: refuseRoadTalk(state),
@@ -515,7 +518,7 @@ export function resolveEngineFight(state: GameState, playerInput: string): Engin
         noTerminal: true,
       };
     }
-    if (!roundMode) receipts.push(`Fight: ${enc.name} forces the fight`);
+    if (flee || parley) receipts.push(`Fight: ${enc.name} forces the fight`);
   }
 
   if (roundMode) {

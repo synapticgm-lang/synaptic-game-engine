@@ -195,7 +195,11 @@ export function tickEncounterTerminal(
   }
 ): TickEncounterResult {
   const enc0 = state.activeEncounter;
-  if (!enc0) return { state, receipts: [], forcedTerminal: false };
+  if (!enc0) {
+    // Rounds cannot outlive the encounter. An attack with nobody to hit must not keep the fight open.
+    if (state.roundCombat) return { state: { ...state, roundCombat: null }, receipts: [], forcedTerminal: false };
+    return { state, receipts: [], forcedTerminal: false };
+  }
 
   let enc = initEncounterTerminal(enc0, state);
   const receipts: string[] = [];
@@ -388,6 +392,8 @@ function commitClear(
     state: {
       ...clearedState,
       activeEncounter: null,
+      // Any end of the encounter ends the rounds. A leftover roundCombat kept the player in a fight with no foe.
+      roundCombat: null,
       arcDirector: {
         ...state.arcDirector,
         encounterClearedReceipts: [...prior, receipt].slice(-12),

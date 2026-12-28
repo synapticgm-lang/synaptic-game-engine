@@ -794,6 +794,8 @@ export function runArcDirectorBeforeGm(
       systemReceipts.push(...stale.receipts);
     }
   }
+  // Rounds belong to a live encounter. An attack with no foe must not leave the player locked in combat.
+  if (!working.activeEncounter && working.roundCombat) working = { ...working, roundCombat: null };
 
   // XP-D1 OPEN5 — a level-up (this fight or an earlier turn) lights up bag gear: one System line per item.
   {
