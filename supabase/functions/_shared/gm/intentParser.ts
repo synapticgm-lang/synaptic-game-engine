@@ -1774,7 +1774,7 @@ function isCommercialStakeSpeech(clause: string, ctx?: IntentSheetContext): bool
   );
 }
 
-const ATTACK_OBJECT = /\b(?:attack|strike|slash|stab|shoot|fight|hit|melee|swing|grapple|shove|punch|wrestle|hunt|kill|slay|defeat)(?:s|ing)?\s+(?:(?:\w+\s+){0,4}?at\s+|against\s+|with\s+(?:my|the|an?)\s+(?:\w+\s+){1,3}?(?:at|against)\s+)?(.+)$/i;
+const ATTACK_OBJECT = /\b(?:attack|strike|slash|stab|shoot|fight|hit|melee|swing|grapple|shove|punch|wrestle|hunt|kill|slay|defeat|confront)(?:s|ing)?\s+(?:(?:\w+\s+){0,4}?at\s+|against\s+|with\s+(?:my|the|an?)\s+(?:\w+\s+){1,3}?(?:at|against)\s+)?(.+)$/i;
 const LOOK_OBJECT = /\b(?:look(?:ing)?\s+(?:closely\s+)?(?:at|over|toward|towards)|examin(?:e|ing)|inspect(?:ing)?|study(?:ing)?|search(?:ing)?|scan(?:ning)?|observ(?:e|ing)|watch(?:ing)?)\s+(.+)$/i;
 const OBJECT_ENDS = /[,.;:!?]|\b(?:near|nearby|beside|by|with|before|after|behind|alongside|at|in|on|from|while|and|then|for|to|around|outside|inside|under|next|using|as|until|so|who|that|which)\b/i;
 
@@ -1878,7 +1878,15 @@ function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStep
   // Explicit speech only — never the broad first-person protest heuristic (that ate physical clauses).
   if (clauseHasSpeechMarker(clause)) return 'talk';
   if (executedAttackVerb(clause)) return 'attack';
-  if (confrontsPerson(clause, ctx)) return 'talk';
+  if (confrontsPerson(clause, ctx)) {
+    const who = low((clause.match(CONFRONTED_PERSON)?.[1] ?? '').replace(/['’]s$/, '')).trim();
+    const hostile = (ctx.hostiles ?? []).some((name) => {
+      const n = low(name);
+      return !!who && (n === who || n.includes(who) || who.includes(n));
+    });
+    // Confronting a living hostile is the fight. Confronting a person who is not hostile stays talk.
+    return hostile ? 'attack' : 'talk';
+  }
   const performed = performedActionText(clause) || clause;
   // Looking for a person is watching for them. Looking for anything else is a search.
   if (SEEK_VERB.test(performed) && !pickFromPool(soughtPhrase(performed), [...(ctx.present ?? []), ...ctx.people])) return 'search';

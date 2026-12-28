@@ -70,6 +70,23 @@ function knownPersonBucket(state: GameState, name: string): RoundSpeechRole | nu
  * A spell or a carried item is not a person. An explicit attack or bargain object the engine
  * cannot place is still a target: it must not fall through onto a different live actor.
  */
+/** A generic name for the foe already in this fight, not a person who is absent. */
+function liveFoeReferent(spoken: string): boolean {
+  const t = spoken.trim().toLowerCase().replace(/^(?:the|a|an)\s+/, '');
+  if (!t) return false;
+  if (/^(?:enemy|foe|opponent|threat)(?:\s+i(?:'m| am) fighting)?$/.test(t)) return true;
+  return /\bi(?:'m| am) fighting\b/.test(t);
+}
+
+function liveFoeName(state: GameState): string | null {
+  const foes = state.roundCombat?.foes ?? [];
+  for (let i = 0; i < foes.length; i++) {
+    if (foes[i]!.hp > 0 && foes[i]!.name.trim()) return foes[i]!.name.trim();
+  }
+  const enc = state.activeEncounter?.name?.trim();
+  return enc || null;
+}
+
 /** Object of an attack or bargain. "with a dagger" is a weapon, not a person. No name means no explicit target. */
 function grammaticalObject(line: string, kind: 'attack' | 'bargain'): string | null {
   if (kind === 'attack') {
@@ -126,6 +143,10 @@ function aimedPerson(state: GameState, line: string): { name: string; role: Roun
   if (!name && (step.action === 'attack' || step.action === 'persuade' || step.action === 'intimidate' || step.action === 'deceive')) {
     const spoken = grammaticalObject(line, step.action === 'attack' ? 'attack' : 'bargain');
     if (spoken && !ctx.items.some((item) => sameEntity(item, spoken))) {
+      if (liveFoeReferent(spoken)) {
+        const foe = liveFoeName(state);
+        if (foe) return { name: foe, role: 'foe' };
+      }
       const role = knownPersonBucket(state, spoken);
       return { name: spoken, role: role ?? 'none' };
     }

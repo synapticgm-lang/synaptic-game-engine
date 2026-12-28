@@ -8,7 +8,7 @@ import type { EngineMode, GameState } from './types';
 import { difficultyFromStrictness } from './difficultyRules';
 import { hubsForBibleId, matchHub } from './outdoorHubs';
 import { isExplorableDungeon } from './placeAuthority';
-import { advanceClock, wakeToNewDay, worldClock } from './travelJourney';
+import { advanceClock, isJourneyUnderway, wakeToNewDay, worldClock } from './travelJourney';
 import { deriveTabletopSheet, sheetSpellcasting, tabletopHitDie } from './tabletop/characterBuild';
 import { arcaneRecovery, isPactCaster } from './rules/spells';
 import { restoreFeatures } from './rules/classFeatures';
@@ -72,6 +72,21 @@ export function restBlockedReason(state: GameState): string | null {
   if (isHublessSettlementRestPlace(state)) return null;
   if (state.engineMode === 'litrpg' || state.engineMode === 'rpg') return null;
   return 'This place is not safe enough to rest.';
+}
+
+/** Make camp on an open road is the journey's own rest, not a hub rest. */
+export function journeyCampLine(input: string): boolean {
+  const t = (input ?? '').trim();
+  return /^journey:camp$/i.test(t) || /^(?:make|pitch|set up) camp\b/i.test(t);
+}
+
+/** Why this rest attempt cannot happen, or null when the rest may proceed. */
+export function restAttemptBlockedReason(state: GameState, input: string): string | null {
+  if (journeyCampLine(input) && state.journey && isJourneyUnderway(state) && !state.activeEncounter && !state.roundCombat) {
+    return null;
+  }
+  if (!(tabletopRestKind(input) || REST_RE.test(input ?? ''))) return null;
+  return restBlockedReason(state);
 }
 
 /** Rest / wait at a named hub with no live or pending fight and no open dungeon. */
@@ -386,6 +401,10 @@ function srdRest(state: GameState, kind: 'long' | 'short'): RestHeal {
  * OPEN7 addendum: LitRPG / Story RPG also accept a short outdoor rest (fraction heal, never a hub long rest).
  */
 export function applyRestHeal(state: GameState, input: string): RestHeal {
+  // Road camp is settled by the journey. A hub-rest refusal here would mark a healed camp as blocked.
+  if (journeyCampLine(input) && state.journey && isJourneyUnderway(state)) {
+    return { state, receipt: null };
+  }
   // OPEN9 — LitRPG / Story RPG short Rest chip (meal + clock) wins over SRD hub short rest.
   // Long-rest wording ("Rest for the night", sleep, …) still takes SRD long rest so Weakened clears (q65).
   if (

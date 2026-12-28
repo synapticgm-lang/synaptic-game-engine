@@ -1129,6 +1129,8 @@ export interface GameState {
   tabletopCreation?: TabletopCreationState;
   /** Shared rules engine: a turn-based fight in progress (one player choice per round). */
   roundCombat?: RoundCombatState | null;
+  /** Copied from Settings at the start of each turn. `auto` settles the fight at once; unset and `full` stay round by round. */
+  combatResolveMode?: 'full' | 'auto';
   /** Shared rules engine: the PC is at 0 HP and making death saves. */
   deathSaves?: DeathSaveState | null;
   /** House rules and pillar sliders the engine reads, copied from Settings at the start of each turn. */

@@ -6,7 +6,7 @@ import type { RoundAction } from '../rules/roundCombat';
 import { spellInInput } from '../rules/spells';
 
 const FLEE = /\b(flee|run(?: away| for it)?|escape|retreat|withdraw|bolt)\b/i;
-const ATTACK = /\b(attack|fight|strike|engage|slash|stab|shoot|punch|swing|hit|thrust|cut|charge|lash out|loose an arrow)\b/i;
+const ATTACK = /\b(attack|fight|strike|engage|slash|stab|shoot|punch|swing|hit|thrust|cut|charge|lash out|loose an arrow|confront)\b/i;
 
 /** The round action a chip or typed line asks for. */
 export function classifyRoundAction(input: string): RoundAction {

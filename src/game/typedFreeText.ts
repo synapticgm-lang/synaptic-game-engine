@@ -52,7 +52,7 @@ import { listenersOnEmptyText, peopleHere } from './scenePresence';
 import { resolveNpcRecord } from './npcRecords';
 import { travelEngineChip } from './rules/travelDay';
 import { isJourneyStepLine, isJourneyUnderway, journeyVerbForActionId } from './travelJourney';
-import { restBlockedReason } from './recoveryRules';
+import { restAttemptBlockedReason, restBlockedReason } from './recoveryRules';
 
 function isPersonInsightLabel(clause: string): boolean {
   return /^read\s+\S/i.test((clause ?? '').trim());
@@ -292,8 +292,17 @@ function personThreatTarget(step: IntentStep, clause: string, state: GameState):
   }
   const threatTarget = step.addressee?.trim() || step.target?.trim() || '';
   if (!threatTarget) return '';
+  // A name such as "Hired Blade" is not a drawn blade. Threat words count only outside the named person.
+  const named = [threatTarget, state.activeEncounter?.name ?? '', ...(state.roundCombat?.foes ?? []).map((foe) => foe.name)]
+    .map((name) => name.trim())
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length);
+  let threatText = clause;
+  for (let i = 0; i < named.length; i++) {
+    threatText = threatText.replace(new RegExp(named[i]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), ' ');
+  }
   const grabThreat =
-    /\b(grab|collar|grapple|pin|throat|blade|dagger|drag|haul|seize)\b/i.test(clause)
+    /\b(grab|collar|grapple|pin|throat|blade|dagger|drag|haul|seize)\b/i.test(threatText)
     || (step.action === 'take' && isNonLootableTakeTarget(threatTarget || step.target, state));
   if (
     grabThreat
@@ -456,6 +465,14 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
       economySlot: slot,
       state: next,
     };
+  }
+
+  // A rest that cannot happen is not done, including a rest typed while a fight is underway.
+  if (step.action === 'rest') {
+    const refused = restAttemptBlockedReason(state, clause) ?? restBlockedReason(state);
+    if (refused) {
+      return { tried, done: false, reason: refused, engineResult: refused, economySlot: slot };
+    }
   }
 
   // Live fight: mechanical clause goes through the existing round resolver (engine rolls).

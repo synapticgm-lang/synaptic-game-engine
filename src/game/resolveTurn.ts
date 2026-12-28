@@ -617,6 +617,7 @@ import {
 } from './tabletop/creationFlow';
 import {
   isDying,
+  usesRoundCombat,
 } from './tabletop/roundFight';
 import {
   applyTabletopQuestTurn,
@@ -1576,6 +1577,10 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
       };
       if (!liveCurrent) return;
       liveCurrent = withHouseRules(liveCurrent, settingsRef.current);
+      liveCurrent = {
+        ...liveCurrent,
+        combatResolveMode: settingsRef.current.combatResolveMode === 'auto' ? 'auto' : 'full',
+      };
       const questsAtTurnStart = liveCurrent.quests ?? [];
       const hereAtTurnStart = liveCurrent.currentLocation ?? '';
       const stateAtTurnStart = liveCurrent;
@@ -1728,7 +1733,10 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
       const inspirationTurn = resolveInspirationReroll(liveCurrent, sanitizedInput);
       if (inspirationTurn) liveCurrent = inspirationTurn.state;
       // VR1-a: same CheckSpec for typed actions as for chips (checkForAction → runPlayerCheck record).
-      const actionCheckSpec = inspirationTurn ? null : checkForAction(liveCurrent, intentForMandate, sanitizedInput);
+      const roundOwnsAttack = usesRoundCombat(liveCurrent)
+        && !!(liveCurrent.roundCombat || liveCurrent.activeEncounter)
+        && (intentForMandate.kind === 'attack' || /\b(?:attack|confront)\b/i.test(sanitizedInput));
+      const actionCheckSpec = inspirationTurn || roundOwnsAttack ? null : checkForAction(liveCurrent, intentForMandate, sanitizedInput);
       const check = inspirationTurn
         ? ({
             d20: liveCurrent.lastCheckResult?.kept ?? 0,
@@ -1747,7 +1755,23 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
             record: liveCurrent.lastCheckResult,
             displayLine: inspirationTurn.receipts[0] ?? '',
           })
-        : runPlayerCheck(liveCurrent, intentForMandate, sanitizedInput);
+        : roundOwnsAttack
+          ? ({
+              d20: 0,
+              modifier: 0,
+              totalScore: 0,
+              margin: 0,
+              dc: 0,
+              isSuccess: true,
+              isCriticalSuccess: false,
+              isCriticalFailure: false,
+              label: 'Attack',
+              attr: 'STR' as const,
+              codeResolutionText: '',
+              narrativeOutcomeLabel: 'SUCCESS' as const,
+              skippedRoll: true,
+            })
+          : runPlayerCheck(liveCurrent, intentForMandate, sanitizedInput);
       // The stamp is this turn's roll. A turn with no roll clears the last one, so an old failure decides nothing now.
       if (!inspirationTurn) liveCurrent = stampLastCheckResult(liveCurrent, check.record);
       const d20Roll = check.d20;

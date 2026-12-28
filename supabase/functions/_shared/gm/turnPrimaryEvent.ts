@@ -1491,13 +1491,18 @@ function sealAct(state: GameState, action: string, extras?: SealTurnExtras): Set
       : 0;
     const regained = consumed && isHealingItem(consumed) ? hp - (extras?.priorState?.character?.hp ?? hp) : 0;
     const restRefused = kind === 'rest' && /\b(?:cannot rest|not safe enough to rest|could not restore)\b/i.test(extras?.engineResult ?? '');
+    const campBroken = kind === 'rest' && /\b(?:camp broken|there was no rest|rest is broken)\b/i.test(extras?.engineResult ?? '');
+    const restHealed = kind === 'rest' && !!extras?.priorState && hp > (extras.priorState.character?.hp ?? hp);
     const restChanged = kind === 'rest' && !!extras?.priorState && (
       (extras.priorState.character?.hp ?? hp) !== hp
       || (extras.priorState.worldHour ?? null) !== (state.worldHour ?? null)
       || (extras.priorState.worldDay ?? null) !== (state.worldDay ?? null)
     );
-    if (kind === 'rest' && (restRefused || (extras?.priorState && !restChanged && hp < maxHp))) {
-      const reason = (extras?.engineResult ?? '').match(/[^.]*\b(?:cannot rest|not safe enough to rest|could not restore)[^.]*\.?/i)?.[0]?.trim()
+    // A camp or rest that restored HP is the settled rest, even if an earlier place check refused it.
+    if (kind === 'rest' && !(restHealed && !campBroken) && (campBroken || restRefused || (extras?.priorState && !restChanged && hp < maxHp))) {
+      const reason = (campBroken
+        ? (extras?.engineResult ?? '').match(/[^.]*\b(?:camp broken|there was no rest|rest is broken)[^.]*\.?/i)?.[0]?.trim()
+        : (extras?.engineResult ?? '').match(/[^.]*\b(?:cannot rest|not safe enough to rest|could not restore)[^.]*\.?/i)?.[0]?.trim())
         || `${actor} could not rest. HP stays ${hp}/${maxHp}.`;
       return {
         ...base,

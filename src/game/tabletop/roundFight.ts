@@ -65,8 +65,9 @@ const DYING_HEAD = 'ENGINE OUTCOME (facts — narrate exactly this once; you are
 const DYING_UNCONSCIOUS = 'You lie unconscious on the ground and cannot move, speak or act.';
 const DYING_STABLE_LINE = 'stable, still down';
 
-/** A built tabletop character fights round by round. */
-export function usesRoundCombat(state: Pick<GameState, 'engineMode' | 'character'>): boolean {
+/** A built tabletop character fights round by round unless the player chose instant fights. */
+export function usesRoundCombat(state: Pick<GameState, 'engineMode' | 'character'> & { combatResolveMode?: 'full' | 'auto' }): boolean {
+  if (state.combatResolveMode === 'auto') return false;
   return state.engineMode === 'dnd' && !!state.character?.srd;
 }
 
