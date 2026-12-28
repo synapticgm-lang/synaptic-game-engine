@@ -52,6 +52,7 @@ import { listenersOnEmptyText, peopleHere } from './scenePresence';
 import { resolveNpcRecord } from './npcRecords';
 import { travelEngineChip } from './rules/travelDay';
 import { isJourneyStepLine, isJourneyUnderway, journeyVerbForActionId } from './travelJourney';
+import { restBlockedReason } from './recoveryRules';
 
 function isPersonInsightLabel(clause: string): boolean {
   return /^read\s+\S/i.test((clause ?? '').trim());
@@ -519,6 +520,13 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
   }
 
   const intent = intentFromStep(step);
+  // A rest that cannot happen is not done. The receipt names the refusal, never "done: rest".
+  if (intent.kind === 'rest') {
+    const refused = restBlockedReason(state);
+    if (refused) {
+      return { tried, done: false, reason: refused, engineResult: refused, economySlot: slot };
+    }
+  }
   // Tabletop rolls from the SRD sheet. LitRPG and story RPG roll from attributes when there is no sheet.
   const canRoll = (!!state.character?.srd?.speciesId && !!state.character?.srd?.classId)
     || (state.engineMode !== 'dnd' && !!state.character?.attributes);

@@ -148,6 +148,12 @@ export type EventOutcome =
   /** Brief 54 — origin / Quick start committed a background; not a no-op. */
   | 'chose';
 
+const PACKET_OUTCOMES: readonly EventOutcome[] = [
+  'killed', 'bloodied', 'hit', 'missed', 'fled', 'caught', 'spoke', 'arrived', 'set out', 'left',
+  'inspected', 'looted', 'waited', 'used', 'spawned', 'defeated', 'fight opened', 'blocked',
+  'slipped away', 'resolved', 'chose',
+];
+
 /** Brief 55 — which packet invariant failed (typed; never prose-matched). */
 export type PacketInvariantCheck =
   | 'missing-action-id'
@@ -734,10 +740,22 @@ function isIntentRemainderNoun(raw: string): boolean {
   return false;
 }
 /** A corpse belongs to the place where the fight ended. */
-function corpseHere(state: GameState, kill: { place?: string } | null | undefined): boolean {
+function corpseHere(state: GameState, kill: { place?: string; turn?: number } | null | undefined): boolean {
+  const here = (state.currentLocation ?? '').trim().toLowerCase();
   const place = (kill?.place ?? '').trim().toLowerCase();
-  if (!place) return true;
-  return place === (state.currentLocation ?? '').trim().toLowerCase();
+  if (place) return place === here;
+  const left = (state.previousLocationSheet?.name ?? '').trim().toLowerCase();
+  if (left && here && left !== here) return false;
+  return true;
+}
+
+/** Props belong to the place that holds them. A prop from another place is not in this scene. */
+function propsHere(state: GameState): string[] {
+  const props = state.sceneFacts?.props ?? [];
+  const owner = (state.sceneFacts?.propsPlace ?? '').trim().toLowerCase();
+  const here = (state.currentLocation ?? '').trim().toLowerCase();
+  if (owner && here && owner !== here) return props.filter((prop) => isSystemWindowLabel(prop));
+  return props;
 }
 function livingLedgerPeople(state: GameState): string[] {
   const kill = state.sceneFacts?.lastKill;
@@ -952,7 +970,7 @@ export function targetIdExistsInState(state: GameState, rawId: string): boolean 
     if ((state.inventory ?? []).some((it) => it.id === id || it.id === rest || (it.name ?? '') === rest)) {
       return true;
     }
-    const props = state.sceneFacts?.props ?? [];
+    const props = propsHere(state);
     if (props.some((p) => p === rest || p.toLowerCase() === rest.toLowerCase())) return true;
     const here = (state.currentLocation ?? '').trim();
     if (rest.startsWith('place:')) {
@@ -1465,7 +1483,7 @@ export function compileRefEnum(
     const p = prop.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/^(?:the|a|an)\s+/, '').trim();
     return p ? owned.find((o) => o.name === p || o.name.endsWith(` ${p}`)) : undefined;
   };
-  for (const prop of state.sceneFacts?.props ?? []) {
+  for (const prop of propsHere(state)) {
     const own = ownedProp(prop);
     if (own?.worn) continue;
     if (own) add(`kit:${slugRefId(prop)}`, prop, 'carried', 'carried, not worn');
@@ -1695,7 +1713,7 @@ export function nextLoiterStreaks(
 function ledgerFocusNoun(state: GameState): string {
   const empty = (state.sceneFacts?.searchedEmpty ?? []).find((s) => (s ?? '').trim().length > 2);
   if (empty) return empty.trim();
-  const prop = (state.sceneFacts?.props ?? []).find(
+  const prop = propsHere(state).find(
     (s) => (s ?? '').trim().length > 2 && !/^(here|room|air|dust|light)$/i.test(s.trim())
   );
   if (prop) return prop.trim();
@@ -1730,6 +1748,12 @@ export function buildCompletedEventPacket(
 ): CompletedEventPacket {
   const riteOffer = openingRiteWriterOffer(state);
   state = stateForRiteWriter(state);
+  if (state.sceneFacts) {
+    const kept = propsHere(state);
+    if (kept.length !== (state.sceneFacts.props ?? []).length) {
+      state = { ...state, sceneFacts: { ...state.sceneFacts, props: kept } };
+    }
+  }
   const action = lastPlayerAction(state, playerInput);
   const chipId = resolveActionIdFromState(state, action);
   const typedId = !chipId && extras?.typed && action.trim() ? typedLineActionId(state, action) : null;
@@ -1754,33 +1778,19 @@ export function buildCompletedEventPacket(
     && !state.activeEncounter;
   // Brief 55 — only resolve when the verb is in the union; invalid packets fail loudly before the writer.
   const settledOutcome = settledTurn.eventOutcome;
-  const settledOwnsOutcome = primaryEventOwnsNarration(settledTurn.kind)
-    || settledTurn.kind === 'rest'
-    || settledTurn.kind === 'heal'
-    || settledTurn.kind === 'use-item'
-    || settledTurn.kind === 'observe'
-    || settledTurn.kind === 'status-read'
-    || settledTurn.kind === 'insight'
-    || settledTurn.kind === 'buy'
-    || settledTurn.kind === 'mediate'
-    || settledTurn.kind === 'talk'
-    || settledTurn.kind === 'ask'
-    || settledTurn.kind === 'offer'
-    || (settledTurn.kind === 'other' && /\b(?:hand|give|deliver|return)\b/i.test(settledTurn.attempted ?? ''))
-    || (settledTurn.kind === 'attack' && settledTurn.outcome !== 'success');
+  const settledPacketOutcome = (PACKET_OUTCOMES as readonly string[]).includes(settledOutcome)
+    ? settledOutcome as EventOutcome
+    : null;
   const resolvedOutcome: EventOutcome = verb
     ? resolveOutcome(state, verb, action, extras?.travel)
-    : 'blocked';
+    : (settledPacketOutcome ?? 'blocked');
   // An unresolved `other` that owns the packet must not turn a no-op travel receipt into a successful use.
   const noopOther = settledTurn.kind === 'other'
     && extras?.travel?.outcome === 'unchanged'
     && resolvedOutcome === 'used';
-  const outcome: EventOutcome = settledOwnsOutcome
-    && (settledOutcome === 'spoke' || settledOutcome === 'inspected' || settledOutcome === 'used' || settledOutcome === 'blocked' || settledOutcome === 'fled' || settledOutcome === 'resolved' || settledOutcome === 'missed' || settledOutcome === 'waited')
-    ? settledOutcome
-    : noopOther
-      ? 'blocked'
-      : resolvedOutcome;
+  // Quest credit and the writer read this one settled outcome. A missing verb does not turn a settled act into a block.
+  const outcome: EventOutcome = settledPacketOutcome
+    ?? (noopOther ? 'blocked' : resolvedOutcome);
   const witnesses = presentNpcRecords(state)
     .map((r) => r.npcName)
     .filter((n) => !matchesLastKillName(n, kill) && !/\bwitness who knows the lead\b/i.test(n));
@@ -2553,7 +2563,7 @@ function roomHasForgeTool(state: GameState): boolean {
     state.currentLocation,
     place?.description,
     place?.kind,
-    ...(state.sceneFacts?.props ?? []),
+    ...propsHere(state),
     ...(state.locationSheet?.interactables ?? []).map((row) => row.name ?? ''),
   ];
   return ROOM_FORGE.test(bits.filter(Boolean).join(' '));

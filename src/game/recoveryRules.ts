@@ -7,6 +7,7 @@
 import type { EngineMode, GameState } from './types';
 import { difficultyFromStrictness } from './difficultyRules';
 import { hubsForBibleId, matchHub } from './outdoorHubs';
+import { isExplorableDungeon } from './placeAuthority';
 import { advanceClock, wakeToNewDay, worldClock } from './travelJourney';
 import { deriveTabletopSheet, sheetSpellcasting, tabletopHitDie } from './tabletop/characterBuild';
 import { arcaneRecovery, isPactCaster } from './rules/spells';
@@ -66,7 +67,7 @@ export function restBlockedReason(state: GameState): string | null {
   if (state.activeEncounter || state.sceneFacts?.pendingEncounter || state.roundCombat) {
     return 'You cannot rest while a fight is underway.';
   }
-  if (state.activeDungeon) return 'You cannot rest while the dungeon is still open.';
+  if (isExplorableDungeon(state.activeDungeon)) return 'You cannot rest while the dungeon is still open.';
   if (matchHub(hubsForBibleId(state.campaignBibleId), state.currentLocation)) return null;
   if (isHublessSettlementRestPlace(state)) return null;
   if (state.engineMode === 'litrpg' || state.engineMode === 'rpg') return null;
@@ -76,7 +77,7 @@ export function restBlockedReason(state: GameState): string | null {
 /** Rest / wait at a named hub with no live or pending fight and no open dungeon. */
 export function isSafeHubRest(state: GameState, input: string): boolean {
   if (!REST_RE.test(input ?? '')) return false;
-  if (state.activeEncounter || state.sceneFacts?.pendingEncounter || state.activeDungeon) return false;
+  if (state.activeEncounter || state.sceneFacts?.pendingEncounter || isExplorableDungeon(state.activeDungeon)) return false;
   if (matchHub(hubsForBibleId(state.campaignBibleId), state.currentLocation)) return true;
   // FOURSLOT4 — hubless tabletop settlements still allow SRD short rest (Rest never offered → Travel loop).
   return isHublessSettlementRestPlace(state);

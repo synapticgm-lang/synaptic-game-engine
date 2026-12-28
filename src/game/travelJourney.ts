@@ -2833,7 +2833,8 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
       || (!offeredJourneyPick && WALK_ON.test(input))
       || (!offeredJourneyPick && targetsDest)
       || (!offeredJourneyPick && chip === 'travel on')
-      || (!offeredJourneyPick && chip === 'push on');
+      || (!offeredJourneyPick && chip === 'push on')
+      || (!offeredJourneyPick && /\b(?:force|push|clear|break)\b.{0,32}\b(?:path|way|through|forward|ahead)\b/i.test(input));
     if ((pickedJourneyChip?.journeyKind === 'camp' || (!offeredJourneyPick && chip === 'camp')) && !laneBlocked(j.encounter)) return makeCamp(state, j);
     const pickedJob = pickedJourneyChip?.journeyKind === 'job' ? pickedJourneyChip.job ?? null : null;
     if (pickedJob) return takeJob(state, j, pickedJob);

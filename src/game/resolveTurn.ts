@@ -2081,6 +2081,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         priorState: stateAtTurnStart,
         questSteps: questCues,
         engineResult: [...(tabletopTurn.facts ?? []), ...(spine.engineResult ? [spine.engineResult] : [])].join(' '),
+        travel: travelOutcome(travelCommit, hereBeforeMove, liveCurrent),
       });
       if (deed.eventOutcome === 'blocked') {
         const questsMoved = JSON.stringify(liveCurrent.quests ?? []) !== JSON.stringify(stateAtTurnStart.quests ?? []);

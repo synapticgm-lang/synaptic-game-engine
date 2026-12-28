@@ -17,6 +17,7 @@ import { prosePlaceName } from '../locationName';
 import { advanceClock } from '../travelJourney';
 import { hubsForBibleId, matchHub } from '../outdoorHubs';
 import { isHublessSettlementRestPlace } from '../recoveryRules';
+import { isExplorableDungeon } from '../placeAuthority';
 import { isWeakened, recoveryConfig } from './recoveryConfig';
 
 export type DeathCause = 'danger' | 'self';
@@ -78,7 +79,7 @@ export function lifelineFor(mode: EngineMode | undefined): string | undefined {
 
 /** Named hub with no live/pending fight and no open dungeon — same place gate as isSafeHubRest. */
 export function isSafeHubPlace(state: GameState): boolean {
-  if (state.activeEncounter || state.sceneFacts?.pendingEncounter || state.activeDungeon) return false;
+  if (state.activeEncounter || state.sceneFacts?.pendingEncounter || isExplorableDungeon(state.activeDungeon)) return false;
   if (matchHub(hubsForBibleId(state.campaignBibleId), state.currentLocation)) return true;
   // FOURSLOT4 — hubless settlement places share the Rest gate (isSafeHubRest).
   return isHublessSettlementRestPlace(state);

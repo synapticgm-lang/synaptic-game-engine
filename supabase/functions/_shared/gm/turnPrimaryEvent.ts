@@ -172,6 +172,12 @@ export interface SealTurnExtras {
   questCues?: string[];
   /** The quest steps this turn's action took, told as past events. */
   questSteps?: string[];
+  /** The travel engine's commit this turn. The settled outcome follows it. */
+  travel?: {
+    arrived: boolean;
+    underway: boolean;
+    outcome?: 'set out' | 'arrived' | 'fight opened' | 'blocked' | 'unchanged' | 'slipped away';
+  };
 }
 
 /** Bringing or showing someone a thing puts it to them, and they answer it like any other talk. */
@@ -1046,20 +1052,40 @@ function questStepsTaken(state: GameState, extras: SealTurnExtras | undefined, a
 
 /** Seal the turn, then add what the ledger credited to it: a quest step taken or a level gained, whatever the act was. */
 export function sealSettledTurn(state: GameState, action: string, extras?: SealTurnExtras): SettledTurnRecord {
-  const record = sealAct(state, action, extras);
-  const told = [record.fact ?? '', ...(record.required ?? [])].join(' ').toLowerCase();
+  const sealed = sealAct(state, action, extras);
+  const told = [sealed.fact ?? '', ...(sealed.required ?? [])].join(' ').toLowerCase();
   const credited = [
-    ...questStepsTaken(state, extras, record.actor),
-    ...(record.progression?.leveled ? [`${record.actor} reached level ${record.progression.level}.`] : []),
+    ...questStepsTaken(state, extras, sealed.actor),
+    ...(sealed.progression?.leveled ? [`${sealed.actor} reached level ${sealed.progression.level}.`] : []),
   ].map((row) => (/[.!?]$/.test(row) ? row : `${row}.`))
     .filter((row) => !told.includes(row.slice(0, -1).toLowerCase()) && !(/ reached level /.test(row) && /\blevel \d+\b/.test(told)));
-  if (!credited.length) return record;
   // The act was the step's own deed ("use the clean goblet to replace it"), so no loose item had to be used up for it.
-  if (record.kind === 'use-item' && record.outcome === 'failure' && extras?.questSteps?.length) {
-    return { ...record, kind: 'other', targets: [], outcome: 'success', reason: undefined, fact: credited.join(' '), required: credited, pageSlots: [], verb: 'acted', eventOutcome: 'resolved' };
-  }
+  const deed = sealed.kind === 'use-item' && sealed.outcome === 'failure' && extras?.questSteps?.length
+    ? { ...sealed, kind: 'other' as const, targets: [], outcome: 'success' as const, reason: undefined, fact: credited.join(' '), required: credited, pageSlots: [], verb: 'acted', eventOutcome: 'resolved' }
+    : sealed;
   // A blocked or failed act keeps no quest credit on the page.
-  if (record.outcome === 'failure' || record.outcome === 'refusal' || record.eventOutcome === 'blocked') return record;
+  if (deed.outcome === 'failure' || deed.outcome === 'refusal' || deed.eventOutcome === 'blocked') return deed;
+  // Travel, a refused path, a road fight, and a slip past the meeting are this turn's settled outcome.
+  const leg = extras?.travel;
+  const traveled = leg?.outcome === 'blocked'
+    ? { ...deed, kind: 'travel' as const, outcome: 'failure' as const, reason: deed.reason ?? 'The way is blocked.', eventOutcome: 'blocked' }
+    : leg?.arrived || leg?.outcome === 'arrived'
+      ? { ...deed, kind: deed.kind === 'other' ? 'travel' as const : deed.kind, verb: deed.kind === 'other' ? 'traveled' : deed.verb, eventOutcome: 'arrived' }
+      : leg?.underway || leg?.outcome === 'set out'
+        ? { ...deed, kind: deed.kind === 'other' ? 'travel' as const : deed.kind, verb: deed.kind === 'other' ? 'traveled' : deed.verb, eventOutcome: 'set out' }
+        : leg?.outcome === 'fight opened' || leg?.outcome === 'slipped away'
+          ? { ...deed, eventOutcome: leg.outcome }
+          : deed;
+  if (traveled.eventOutcome === 'blocked') return traveled;
+  // A move that changed where the player stands is the settled outcome, including a turn back.
+  const from = (extras?.priorState?.currentLocation ?? '').trim();
+  const to = (state.currentLocation ?? '').trim();
+  const moved = from && to && from !== to && (traveled.eventOutcome === 'resolved' || traveled.kind === 'other' || traveled.kind === 'travel');
+  const underway = !!state.journey && (state.journey.legsDone ?? 0) < (state.journey.legsTotal ?? 0);
+  const record = moved
+    ? { ...traveled, kind: traveled.kind === 'other' ? 'travel' as const : traveled.kind, verb: traveled.kind === 'other' ? 'traveled' : traveled.verb, eventOutcome: underway ? 'set out' : 'arrived' }
+    : traveled;
+  if (!credited.length || deed !== sealed) return record;
   return {
     ...record,
     fact: [record.fact ?? '', ...credited].filter(Boolean).join(' '),
@@ -1246,7 +1272,7 @@ function sealAct(state: GameState, action: string, extras?: SealTurnExtras): Set
       required: [fact],
       pageSlots: [],
       verb: 'traveled',
-      eventOutcome: setOut ? 'resolved' : 'arrived',
+      eventOutcome: setOut ? 'set out' : 'arrived',
     };
   }
 
@@ -1327,7 +1353,7 @@ function sealAct(state: GameState, action: string, extras?: SealTurnExtras): Set
       required: [fact],
       pageSlots: [fact],
       verb: 'attacked',
-      eventOutcome: won ? 'hit' : 'missed',
+      eventOutcome: won ? 'killed' : lost ? 'defeated' : 'hit',
     };
   };
   if (/\bparley\b/i.test(action) && !attack) {
@@ -1419,7 +1445,7 @@ function sealAct(state: GameState, action: string, extras?: SealTurnExtras): Set
     outcome: 'success',
     fact,
     verb: 'attacked',
-    eventOutcome: 'hit',
+    eventOutcome: killThisTurn ? 'killed' : 'hit',
     required: [],
     pageSlots: [],
   };
@@ -1863,7 +1889,7 @@ function sealAct(state: GameState, action: string, extras?: SealTurnExtras): Set
         required: [fact],
         pageSlots: [fact],
         verb: won ? 'attacked' : 'fled',
-        eventOutcome: won ? 'hit' : 'blocked',
+        eventOutcome: won ? 'killed' : 'blocked',
       };
     }
     const fact = foe
@@ -1878,7 +1904,7 @@ function sealAct(state: GameState, action: string, extras?: SealTurnExtras): Set
       required: [fact],
       pageSlots: [fact],
       verb: 'fled',
-      eventOutcome: 'resolved',
+      eventOutcome: 'fled',
     };
   }
 

@@ -381,7 +381,7 @@ function searchOutsideDungeon(
   // attempts something other than an attack that has a chance of failure; Investigation covers
   // searching for clues and making deductions.
   // A named search looks for that thing. It does not roll unrelated loot into the bag.
-  const sought = soughtPhrase(text);
+  const sought = soughtPhrase(text) || (/\bscrap/i.test(text) ? text.replace(/^.*?\bscrap(?:ping)?\b(?:\s+(?:for|through|in|around))?\s*/i, '').trim() || 'scrap' : '');
   if (!container && sought && !/^(?:here|around|the area|anything|something)\b/i.test(sought)) {
     return {
       state: stampSearchFound({ ...state, sceneFacts: facts }, [], true),
