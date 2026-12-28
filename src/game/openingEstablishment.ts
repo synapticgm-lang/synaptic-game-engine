@@ -45,6 +45,7 @@ import { classifyRoundAction } from './tabletop/roundActionClass';
 import { pickPcGivenName } from './pcNamePicker';
 import { isNameAskStep, openingRiteOwnChips, pinOpeningRiteChip } from './openingRite';
 import { splitProseSentences } from './proseSentences';
+import { isTitlePiece } from './neverCast';
 import {
   isLitrpgSystemStatusAffordance,
   isPlaceSearchAffordance,
@@ -1405,6 +1406,7 @@ export function openingCastNames(state: GameState): string[] {
   const firstLast = hay.match(/\b[A-Z][a-z'-]+[ \t]+[A-Z][a-z'-]+\b/g) ?? [];
   for (const n of firstLast) {
     if (/^(Who is|Why this|Opening offer|If you|Location:)/i.test(n)) continue;
+    if (isTitlePiece(n, state)) continue;
     push(n);
   }
   return out;

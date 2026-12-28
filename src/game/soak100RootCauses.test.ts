@@ -318,6 +318,9 @@ describe('6 — a lost fight is narrated, resources spend, and the road ends', (
     );
     let loiter = again.state;
     for (let i = 0; i < 8 && loiter.journey; i++) loiter = commitTravel(loiter, 'Look around').state;
+    // Pass 49: looking around passes time, but only a travel act takes the last leg.
+    expect(loiter.journey?.to).toMatch(/Floor 1 Antechamber/);
+    for (let i = 0; i < 6 && loiter.journey; i++) loiter = commitTravel(loiter, 'Walk on').state;
     expect(loiter.journey ?? null).toBeNull();
     expect(loiter.currentLocation).toMatch(/Floor 1 Antechamber/);
   });

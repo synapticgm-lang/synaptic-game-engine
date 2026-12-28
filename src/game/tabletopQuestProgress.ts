@@ -25,7 +25,7 @@ import { atPlace, findQuestTargets, placeQuestTarget, targetSpot } from './quest
 import { deriveOpeningJournal, isOpeningJournalQuestId } from './liveOpening';
 import { resolveActionIdFromState, resolveOfferedChipFromState } from './completedEventPacket';
 import { parsePlayerIntent, WAIT_INTENT_LABEL } from './intentParser';
-import { applyQuestRouteOutcome, openRouteView } from './questRoutes';
+import { applyQuestRouteOutcome, openRouteView, placeIdForStep } from './questRoutes';
 import { withMemoryPresentFlag } from './presentAuthority';
 
 export type TabletopQuestTurn = {
@@ -145,12 +145,13 @@ export function tabletopStepAnchor(
   const people = o.people?.length ? o.people : person ? [person] : [];
   if (kind === 'talk' && people.length) return { kind, place: null, people };
   const named = tabletopStepPlace(state, o.description);
-  const goes = named ?? (o.place && o.place !== quest.location ? o.place : null);
+  const own = placeIdForStep(o);
+  const goes = named ?? (own && own !== quest.location ? own : null);
   if (kind === 'move' && goes) return { kind, place: goes, people };
   const single = (quest.objectives ?? []).length === 1 || kind === 'move' ? quest.location ?? null : null;
   return {
     kind: 'look',
-    place: o.place ?? named ?? single,
+    place: own ?? named ?? single,
     people,
     ...(o.room ? { room: o.room } : {}),
   };
@@ -263,9 +264,9 @@ export function applyTabletopQuestTurn(
   if (!usesTargetTicks(placed) || !placed.openingEstablishment?.complete || placed.activeEncounter) {
     return { state: placed, receipts: [] };
   }
-  if (rolled === 'failure' || placed.lastCheckResult?.outcome === 'failure') {
-    return { state: placed, receipts: [] };
-  }
+  // A failed act takes no step of its own. What the engine recorded this turn still counts.
+  const failed = rolled === 'failure' || placed.lastCheckResult?.outcome === 'failure'
+    || (placed.craftAttempt?.turn === (placed.turn ?? 0) && placed.craftAttempt.succeeded === false);
   let forFind = placed;
   if (placed.engineMode === 'dnd') {
     const quest = playOpen(placed);
@@ -275,7 +276,7 @@ export function applyTabletopQuestTurn(
   // T10I: person/study/contact route chips complete via the route — writer fact is the ask/chip,
   // never the place-step essay ("You check the mud…") that findQuestTargets used to attach.
   // Story RPG has already settled its routes this turn (applyStoryRpgTurn).
-  const route = placed.engineMode === 'rpg' ? null : openRouteView(forFind, playerInput)?.routeByLabel ?? null;
+  const route = placed.engineMode === 'rpg' || failed ? null : openRouteView(forFind, playerInput)?.routeByLabel ?? null;
   if (
     route
     && (route.kind === 'person' || route.kind === 'study' || route.kind === 'contact' || route.kind === 'system')
@@ -284,8 +285,8 @@ export function applyTabletopQuestTurn(
     const opening = applyOpeningJournalSteps(hit.state, playerInput, input);
     return { state: opening.state, receipts: [...hit.receipts, ...opening.receipts] };
   }
-  const found = findQuestTargets(withoutOpeningJournalTargets(forFind), playerInput);
-  const opening = applyOpeningJournalSteps(found.state, playerInput, input);
+  const found = findQuestTargets(withoutOpeningJournalTargets(forFind), playerInput, failed, hereBefore);
+  const opening = failed ? { state: found.state, receipts: [] } : applyOpeningJournalSteps(found.state, playerInput, input);
   return {
     state: opening.state,
     receipts: [...found.receipts, ...opening.receipts],

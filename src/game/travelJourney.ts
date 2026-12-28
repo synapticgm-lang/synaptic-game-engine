@@ -79,6 +79,7 @@ import { blockWithinXp, statBlockForEncounter } from './rules/srdMonsters';
 import { encounterXpBudget, foesWithinBudget } from './xpRules';
 import {
   hasWholeHubPhrase,
+  hubAliasLabels,
   hubsForBibleId,
   isLeaveSceneAction,
   matchHub,
@@ -86,6 +87,7 @@ import {
   resolveLeaveSceneDestination,
 } from './outdoorHubs';
 import { dungeonRoomPlace, isPlaceOpenForExit, resolvePlace } from './places';
+import { typedDestination, staysPut } from './placeSeek';
 import { fuzzyTypedPhrase } from './typedNameMatch';
 import { findSettlement } from './worldMapAuthority';
 import { groundOfPlace } from './placeGround';
@@ -2480,11 +2482,7 @@ function withQuietRoadCast(commit: TravelCommit): TravelCommit {
  * (placeRegistry ↔ travelJourney cycle).
  */
 function storyPlaceTravelDest(state: GameState, input: string, here: string): string | null {
-  const name = input
-    .match(TYPED_DESTINATION)?.[1]
-    ?.replace(/[.!?]+$/, '')
-    .replace(/,\s*but\b.*$/i, '')
-    .trim();
+  const name = typedPlaceName(state, input);
   if (!name) return null;
   const hereKey = here.toLowerCase();
   if (name.toLowerCase() === hereKey) return null;
@@ -2501,9 +2499,12 @@ function storyPlaceTravelDest(state: GameState, input: string, here: string): st
 /** A typed move that names exactly one of HERE's recorded exits, whatever verb phrase it uses (D-113). */
 function typedExitNamed(state: GameState, input: string, here: string): string | null {
   if (parsePlayerIntent(input, state).kind !== 'move') return null;
+  // A destination given by name is the whole name: "Saddle Camp" is not the exit also called "the camp".
+  const said = typedPlaceName(state, input);
   const named = (resolvePlace(state.places, here)?.exits ?? []).filter((e) => {
     const rec = resolvePlace(state.places, e);
-    return [e, ...(rec?.aliases ?? [])].some((n) => hasWholeHubPhrase(input, n));
+    return [e, ...(rec?.aliases ?? [])].some((n) =>
+      hasWholeHubPhrase(input, n) && (!said || hasWholeHubPhrase(n, said) || tidy(n).replace(/^the\s+/i, '').includes(' ')));
   });
   return named.length === 1 ? named[0]!.trim() : null;
 }
@@ -2537,7 +2538,7 @@ function leaveDestination(state: GameState, here: string): string | null {
 /**
  * T10AG — free text while underway spends a STEP_HOURS slice of the current leg (SRD 5.2.1 Travel
  * Pace / exploration time). Accumulated slices that reach hoursPerLeg complete the leg via stepAlong;
- * the PC is not teleported: arrival still needs legsDone ≥ legsTotal.
+ * the PC is not teleported: the last leg is only ever walked by a travel act.
  * Look/Wait/inspect/read stay still-ahead (bounce rest + drought park must not count as a move).
  * An offered chip is judged by its typed verb, not its label (the status chip's label is the housing's).
  */
@@ -2569,10 +2570,11 @@ function stillAheadOnRoad(
 
 function spendExplorationOnRoad(state: GameState, j: TravelJourney): TravelCommit {
   const spent = (j.legHoursSpent ?? 0) + STEP_HOURS;
-  if (spent + 1e-9 >= j.hoursPerLeg) {
+  // Time passes on the way, but only a travel act takes the last step in.
+  if (spent + 1e-9 >= j.hoursPerLeg && j.legsDone + 1 < j.legsTotal) {
     return stepAlong(state, { ...j, legHoursSpent: 0 });
   }
-  const journey: TravelJourney = { ...j, legHoursSpent: spent };
+  const journey: TravelJourney = { ...j, legHoursSpent: Math.min(spent, j.hoursPerLeg) };
   const clock = advanceClock({ ...state, currentLocation: UNDERWAY_HERE, journey }, STEP_HOURS);
   const slot = timeOfDayForHour(currentHour(clock.state));
   return {
@@ -2593,18 +2595,40 @@ export function commitTravel(state: GameState, raw: string): TravelCommit {
   return withQuietRoadCast(withBeat(commitTravelStep(state, raw)));
 }
 
-const TYPED_DESTINATION =
-  /\b(?:travel(?:ing)?|go(?:ing)?|head(?:ing)?|walk(?:ing)?|move|return)\s+(?:back\s+)?(?:to|toward|towards|into|for)\s+(?:the\s+)?(.+)$/i;
+/** The place a typed trip names, without the reason for going there. */
+function typedPlaceName(state: Pick<GameState, 'campaignBibleId' | 'places'>, input: string): string | null {
+  const hubs = hubsForBibleId(state.campaignBibleId);
+  return typedDestination(input, [
+    ...(state.places ?? []).flatMap((p) => [p.name, ...(p.aliases ?? [])]),
+    ...hubs.flatMap((h) => [h.name, ...hubAliasLabels(h)]),
+  ]);
+}
 
-/** A named hub, forgiving a typo in a typed destination ("travel to Lowmarkt"). */
-function typedHub(input: string, bibleId: string | undefined | null) {
-  const hub = parseTravelDestination(input, bibleId);
-  if (hub) return hub;
-  const name = input.match(TYPED_DESTINATION)?.[1]?.replace(/[.!?]+$/, '').trim();
-  if (!name) return null;
-  const hubs = hubsForBibleId(bibleId);
+/** A named hub, forgiving a typo in a typed destination ("travel to Lowmarkt"). A recorded place's own name is that place. */
+function typedHub(input: string, state: Pick<GameState, 'campaignBibleId' | 'places'>) {
+  const hubs = hubsForBibleId(state.campaignBibleId);
+  const name = typedPlaceName(state, input);
+  const exact = name ? matchHub(hubs, name) : null;
+  if (exact || (name && resolvePlace(state.places, name))) return exact;
+  const hub = parseTravelDestination(input, state.campaignBibleId);
+  if (hub || !name) return hub;
   const hit = fuzzyTypedPhrase(name, hubs.map((h) => h.name));
   return hit ? hubs.find((h) => h.name === hit) ?? null : null;
+}
+
+const GOES_THROUGH = /\b(?:enter|(?:go|walk|step|head|pass|climb)(?:\s+back)?\s+(?:in|into|inside|through))\b\s*(?:the\s+)?([\w'’ -]*)/i;
+const GATE_HUB = /\b(?:gate|gates|door|doors|entrance|threshold|portal)\b/i;
+
+/** Standing at a gate, entering what it opens on is a move to the place past it: the other place its quest is linked to. */
+function throughGate(state: GameState, input: string, here: string | null) {
+  const inward = input.match(GOES_THROUGH);
+  const hubs = hubsForBibleId(state.campaignBibleId);
+  const gate = here ? matchHub(hubs, here) : null;
+  if (!inward || !gate || !GATE_HUB.test(gate.name) || staysPut(input)) return null;
+  const into = tidy(inward[1] ?? '').toLowerCase();
+  if (into && !gate.name.toLowerCase().includes(into) && !/^(?:gates?|doors?|entrance|it|there)\b/.test(into)) return null;
+  const past = hubs.filter((hub) => hub.id !== gate.id && hub.linkedQuestIds?.some((id) => gate.linkedQuestIds?.includes(id)));
+  return past.length === 1 ? past[0]! : null;
 }
 
 /**
@@ -2652,7 +2676,9 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
     // q74-GATE — pay / name / typed ask clears or fails the lane block before Walk-on blocked.
     const passage = resolveRoadPassage(state, input, pickedJourneyChip?.approach, offeredJourneyPick);
     if (passage) return passage;
-    const named = offeredJourneyPick ? null : typedHub(input, state.campaignBibleId);
+    // Asking about a place, or looking toward it, is not walking to it.
+    const free = !offeredJourneyPick && !staysPut(input);
+    const named = free ? typedHub(input, state) : null;
     const namedTo = named && named.name.toLowerCase() === j.to.toLowerCase();
     const namedFrom = named && named.name.toLowerCase() === j.from.toLowerCase();
     const chip = offeredJourneyPick ? null : travelEngineChip(input);
@@ -2790,12 +2816,12 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
     const targetsOrigin =
       idTargetsOrigin
       || !!namedFrom
-      || (!offeredJourneyPick && !clickId && actionNamesPlace(input, j.from))
-      || (!offeredJourneyPick && !clickId && !!origin && actionNamesPlace(input, origin));
+      || (free && !clickId && actionNamesPlace(input, j.from))
+      || (free && !clickId && !!origin && actionNamesPlace(input, origin));
     const targetsDest =
       idTargetsDest
       || !!namedTo
-      || (!offeredJourneyPick && !clickId && actionNamesPlace(input, j.to));
+      || (free && !clickId && actionNamesPlace(input, j.to));
     // Free-text leave only — never treat exit:Dest:travel action ids as leave-scene.
     if ((!offeredJourneyPick && TURN_BACK.test(input)) || targetsOrigin || (!offeredJourneyPick && !clickId && isLeaveSceneAction(input))) {
       return turnBackAlong(state, j);
@@ -2949,7 +2975,7 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
   const clickId = parseTravelActionId(input);
   const idDest = clickId?.kind === 'to' ? clickId.dest : null;
   const hubs = hubsForBibleId(nestFixed.campaignBibleId);
-  const typed = idDest ? null : typedHub(input, nestFixed.campaignBibleId);
+  const typed = idDest ? null : throughGate(nestFixed, input, here) ?? typedHub(input, nestFixed);
   const namedExit = !idDest && !typed && here && !parkedOnRoad ? typedExitNamed(nestFixed, input, here) : null;
   const hub = idDest ? matchHub(hubs, idDest) : typed ?? (namedExit ? matchHub(hubs, namedExit) : null);
   // FORDCAMP sibling — hubless story-place exits (Village Moot from Overgrown Station) are on the
@@ -2958,14 +2984,7 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
     ? storyPlaceTravelDest(nestFixed, input, here) ?? namedExit
     : null;
   // OPEN9 — typed dest label even when storyPlaceTravelDest nulls same-place (so already-here answers).
-  const typedDestLabel =
-    idDest
-    ?? input
-      .match(TYPED_DESTINATION)?.[1]
-      ?.replace(/[.!?]+$/, '')
-      .replace(/,\s*but\b.*$/i, '')
-      .trim()
-    ?? null;
+  const typedDestLabel = idDest ?? typedPlaceName(nestFixed, input);
   const spot =
     !hub && !placeDest && !idDest && here && !parkedOnRoad
       ? withinPlaceSpot(input, nestFixed.sceneFacts?.lastBeat ?? '')

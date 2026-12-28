@@ -6,6 +6,7 @@
  */
 import type { GameState, NpcMemory, NpcStance } from './types';
 import { stanceActionKind } from './npcMemory';
+import { actAim } from './intentParser';
 import { presentNpcRecords } from './npcRecords';
 import { dungeonCaptiveStillHeld } from './dungeonRescue';
 
@@ -112,7 +113,7 @@ export function stanceEventFromAction(
   if (!act) return null;
   // Offering help is talk; the stance moves on the turn the help is actually done.
   if (act === 'kind' && OFFER_ONLY.test(playerInput)) return null;
-  const target = stanceTarget(state, playerInput);
+  const target = stanceTarget(state, act === 'harm' ? actAim(playerInput).words : playerInput);
   if (!target) return null;
   const kind: StanceEventKind | null =
     act === 'free'

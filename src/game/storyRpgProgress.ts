@@ -41,6 +41,7 @@ import type { BibleId } from './pyoaTypes';
 import { applyQuestRouteOutcome, openRouteView, placeIdForStep } from './questRoutes';
 import { questStepNeedsDeed } from './questDeed';
 import { resolveStoryCraftTurn } from './storyCraft';
+import { actAim } from './intentParser';
 
 export type StoryRpgTurn = {
   state: GameState;
@@ -104,8 +105,10 @@ const DISPOSITION_WORD: Record<NpcMemory['disposition'], string> = {
 /** The named person this line is aimed at: named in the line, else the one person here. */
 function stanceTarget(state: GameState, action: string): string | null {
   const present = presentNpcNames(state);
-  const low = action.toLowerCase();
-  return present.find((n) => low.includes(n.toLowerCase())) ?? (present.length === 1 ? present[0] : null);
+  const aim = actAim(action);
+  const low = aim.words.toLowerCase();
+  const named = present.find((n) => low.includes(n.toLowerCase()) || (!aim.guess && n.toLowerCase().split(/\s+/).includes(low)));
+  return named ?? (aim.guess && present.length === 1 ? present[0]! : null);
 }
 
 const chipKey = (s: string) => s.replace(/\s+/g, ' ').replace(/[.!?]+$/, '').trim().toLowerCase();
@@ -325,7 +328,7 @@ export function applyStoryRpgTurn(state: GameState, playerInput: string, opts: {
   const contact = contactFromInput(next, action);
   if (contact) {
     const open = openMainStep(next)!;
-    if (questStepNeedsDeed(open.step.description)) {
+    if (questStepNeedsDeed(open.step)) {
       return { state: next, receipts };
     }
     const ticked = tickNextStep(next.quests ?? [], open.quest.id)!;

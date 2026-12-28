@@ -190,19 +190,20 @@ const RAW_OR_MADE = 'iron|steel|coal|metal|kni(?:fe|ves)|nails?|horseshoes?|hing
  * The player with a thing in hand that they do not carry: the raw material, or the finished piece.
  * A missing forge does not excuse it; only having none of it does.
  */
-function handlesUncarried(state: GameState, sentence: string): boolean {
+function handledUncarried(state: GameState, sentence: string): string | null {
   const pc = escaped((state.character?.name ?? '').trim().split(/\s+/)[0] ?? '');
-  if (!pc) return false;
+  if (!pc) return null;
   const handled = sentence.match(new RegExp(
     `\\b${pc}\\s+(?:(?:(?!not\\b|never\\b)[a-z]+\\s+){0,2}?(?:${IN_HAND})|[^A-Z.;]*?(?:,|\\b(?:stood|sat|knelt|waited))\\s+(?:still\\s+)?(?:${IN_HAND_STILL}))\\s+(?:up\\s+|out\\s+)?(?:the|a|an|some|his|her|their)\\s+(?:(?!no\\b)[a-z]+\\s+){0,2}?(${RAW_OR_MADE})(?=[.,;:!?]|$|\\s+(?:over|up|down|in|into|on|onto|against|under|to|with|and|but|out|from|at|by|until|while|as)\\b)`,
   ));
   const thing = handled?.[1] ?? '';
   return !!thing && !carriesProduct(state, thing)
     && !/\bin (?:his|her|their) (?:mind|head|thoughts)\b/i.test(sentence)
-    && !new RegExp(`\\b(?:no|without|any)\\s+(?:[\\w-]+\\s+){0,2}${thing}\\b`, 'i').test(sentence);
+    && !new RegExp(`\\b(?:no|without|any)\\s+(?:[\\w-]+\\s+){0,2}${thing}\\b`, 'i').test(sentence) ? thing : null;
 }
 
-export function draftContradictsSettledObjects(state: GameState, action: string, prose: string): boolean {
+/** The missing object, or the work never done, that a draft treats as real, by the name the draft gives it. */
+export function contradictedObject(state: GameState, action: string, prose: string): string | null {
   const object = resolveObjectClaim(state, action);
   const work = workEventOf(state);
   const missingName = object.status === 'missing' ? object.name : work?.outcome === 'blocked' ? work.itemName : '';
@@ -214,31 +215,82 @@ export function draftContradictsSettledObjects(state: GameState, action: string,
   const realThings = heldItems(state).map((item) => item.name).filter((name) => !missingName || !namesMatch(name, missingName)).map(escaped);
   const handledForReal = new RegExp(`\\b(?:turned|held|showed|handled|laid)\\s+(?:(?:out|up|over|down)\\s+)?(?:(?:the|a|an|his|her|their)\\s+)?(?:${['(?:empty|bare) hands', ...realThings].join('|')})\\b(?:\\s+(?:over|out|up|down))?`, 'gi');
   const material = !crafted && (!!missingName || !!uncarriedMaterial(state, action));
-  const narrationClaims = (row: string): boolean => {
+  const claimedInNarration = (row: string): string | null => {
     const statement = row.replace(handledForReal, 'had');
     const handled = statement.match(HANDLED_PRODUCT);
     const product = handled?.[0].match(CRAFT_PRODUCT)?.[0] ?? '';
-    if (product && !/\bhinges of\b/i.test(statement) && !/\bblade of (?:his|her|their) knife\b/i.test(statement) && !carriesProduct(state, product) && affirms(statement, handled, true)) return true;
-    if (!craftedHeld && affirms(statement, statement.match(FINISHED_WORK), true)) return true;
-    if (!missingName) return false;
+    if (product && !/\bhinges of\b/i.test(statement) && !/\bblade of (?:his|her|their) knife\b/i.test(statement) && !carriesProduct(state, product) && affirms(statement, handled, true)) return product;
+    if (!craftedHeld && affirms(statement, statement.match(FINISHED_WORK), true)) return missingName || 'finished work';
+    if (!missingName) return null;
     const lower = statement.toLowerCase();
     const namesIt = lower.includes(head) || /\b(?:forge work|displayed work|finished work)\b/i.test(statement);
-    return (namesIt && affirms(statement, statement.match(WORK_DONE), true, head)) || affirms(statement, statement.match(REPAIR_DONE), true);
+    return (namesIt && affirms(statement, statement.match(WORK_DONE), true, head)) || affirms(statement, statement.match(REPAIR_DONE), true) ? missingName : null;
   };
-  return splitProseSentences(prose ?? '').some((sentence) => {
-    if (CONDITIONAL.test(sentence)) return false;
+  for (const sentence of splitProseSentences(prose ?? '')) {
+    if (CONDITIONAL.test(sentence)) continue;
     const narrated = sentence.replace(/["“][^"”]*["”]/g, ' ');
-    if (material && handlesUncarried(state, narrated)) return true;
-    if (claimsLeftStanding(narrated).some(narrationClaims)) return true;
-    if (crafted && object.status !== 'missing') return false;
-    return [...sentence.matchAll(/["“]([^"”]+)["”]/g)].some((row) => {
+    const inHand = material ? handledUncarried(state, narrated) : null;
+    if (inHand) return inHand;
+    const claimed = claimsLeftStanding(narrated).map(claimedInNarration).find(Boolean);
+    if (claimed) return claimed;
+    if (crafted && object.status !== 'missing') continue;
+    const praised = [...sentence.matchAll(/["“]([^"”]+)["”]/g)].some((row) => {
       const said = row[1] ?? '';
       const deniesWork = SAYS_NO_WORK.test(said);
       return statementsOf(said).some((statement) =>
         affirms(statement, statement.match(PRAISES_WORK), false)
         || (!deniesWork && ABOUT_PLAYER.test(statement) && !GENERAL_NEED.test(statement) && affirms(statement, statement.match(PRAISES_SMITH), false)));
     });
-  });
+    if (praised) return missingName || 'finished work';
+  }
+  return null;
+}
+
+export function draftContradictsSettledObjects(state: GameState, action: string, prose: string): boolean {
+  return contradictedObject(state, action, prose) !== null;
+}
+
+/** The rewrite reason for a draft that treats a missing thing as real. It names the thing, so the writer knows what to take out. */
+export function missingObjectIssue(state: GameState, action: string, prose: string): string | null {
+  const name = contradictedObject(state, action, prose);
+  if (!name) return null;
+  const who = (state.character?.name ?? '').trim() || 'The player';
+  return `The draft treats "${name}" as real. ${who} does not have "${name}", and none was made or repaired. Take it out of the scene.`;
+}
+
+const STOWED_IN = String.raw`\s+(?:(?:in|into|inside|under|beneath|to)\s+(?:his|her|their|the)\s+(?:[a-z]+\s+)?(?:pack|bag|satchel|coat|cloak|jacket|pocket|pouch|belt|sleeve|shirt|tunic)|out\s+of\s+sight)`;
+const NOT_HAPPENING = /\b(?:not|never|no|nothing|without|almost|nearly|tried to|failed to|could|would|should|might|if|unless|until|as if|as though)\b|n['’]t\b/i;
+
+/**
+ * The page moves a thing in or out of the player's bag, and the ledger did not: "tucked the goblet into their coat",
+ * "picked up a jerkin", "the jerkin was gone", or a carried thing in someone else's hands.
+ */
+export function bagIssue(state: GameState, prose: string, gained: readonly string[]): string | null {
+  const who = (state.character?.name ?? '').trim();
+  const first = who.split(/\s+/)[0] ?? '';
+  if (!first) return null;
+  const pc = escaped(first);
+  const held = heldItems(state).map((item) => item.name);
+  const holds = (thing: string) => held.find((name) => namesMatch(name, thing) || name.toLowerCase().split(/\s+/).pop() === thing.toLowerCase().split(/\s+/).pop());
+  const got = (thing: string) => gained.some((name) => namesMatch(name, thing));
+  const thingWords = String.raw`((?:[a-z][\w'’-]*\s+){0,2}?[a-z][\w'’-]*)`;
+  const stowed = new RegExp(`\\b${pc}\\b[^.;!?]*?\\b(?:tucked|slipped|stuffed|stowed|packed|put|pushed|shoved|slid)\\s+(?:the|an?)\\s+${thingWords}${STOWED_IN}`, 'i');
+  const pickedUp = new RegExp(`\\b${pc}\\b[^.;!?]*?\\b(?:picked\\s+up|pocketed|scooped\\s+up|took\\s+up)\\s+an?\\s+${thingWords}(?=[.,;!?]|\\s+(?:and|from|off|that|which|by|at|in|on|out)\\b|$)`, 'i');
+  for (const sentence of splitProseSentences(prose ?? '')) {
+    const told = sentence.replace(/["“][^"”]*["”]/g, ' ');
+    if (NOT_HAPPENING.test(told)) continue;
+    const stow = told.match(stowed)?.[1];
+    if (stow && !holds(stow) && !got(stow)) return `The draft puts "${stow}" in ${who}'s keeping. The bag did not change this turn. Leave it where it is.`;
+    const pick = told.match(pickedUp)?.[1];
+    if (pick && holds(pick) && !got(pick)) return `The draft gives ${who} another "${pick}". The bag did not change this turn.`;
+    for (const name of held) {
+      const thing = escaped(name);
+      const gone = new RegExp(`\\b(?:the|${pc}['’]s|his|her|their)\\s+${thing}\\b\\s+(?:was|were|had)\\s+(?:gone|missing|vanished|disappeared|been\\s+(?:taken|stolen|lost))\\b`, 'i');
+      const elsewhere = new RegExp(`\\b(?!${pc}\\b)[A-Z][\\w'’-]+\\s+(?:[a-z]+\\s+)?(?:turned|turning|held|holding|pocketed|weighed|weighing)\\s+(?:over\\s+)?${pc}['’]s\\s+${thing}\\b`);
+      if (gone.test(told) || elsewhere.test(told)) return `${who} still carries the ${name}. The draft puts it somewhere else.`;
+    }
+  }
+  return null;
 }
 
 /**

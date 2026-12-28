@@ -83,6 +83,7 @@ import {
 } from './wildlifeActions';
 import { ensureWildsReady } from './wilds';
 import { levelUpGearNotices } from './gearEquip';
+import { startQuestFoeFromInput } from './questFoe';
 import { parkedThreatHere, pendingThreatHere, syncPlaceThreat } from './placeThreats';
 import { commitTravel, isJourneyUnderway } from './travelJourney';
 import { applyGraphExitTravel } from './mapEngine';
@@ -755,6 +756,7 @@ export function runArcDirectorBeforeGm(
     ?? startCraftFromInput(working, playerInput)
     ?? startBrewFromInput(working, playerInput)
     ?? startGatherFromInput(working, playerInput)
+    ?? startQuestFoeFromInput(working, playerInput)
     ?? startHuntFromInput(working, playerInput);
   if (hunt) {
     working = hunt.state;

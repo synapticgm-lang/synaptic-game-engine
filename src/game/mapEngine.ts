@@ -12,6 +12,7 @@ import {
 import { isAtmospherePlaceName, isDummyStreetNodeName, isGenericMapPlace, isInteriorRoomName } from './questPlay';
 import { createHashRng } from './seededRng';
 import { dungeonTitle } from './places';
+import { staysPut } from './placeSeek';
 import { insideTemplateFor, placeTemplateById, vesselTemplateForName } from './placeTemplates';
 import { alignFloorStack, attachBeside, floorPlanIssues, packFloorRooms, planRoomOf } from './floorPlan';
 
@@ -1506,6 +1507,7 @@ export function matchGraphExitPad(
     if (label.toLowerCase() === act.toLowerCase()) {
       return { nodeId: dest.id, name: dest.name };
     }
+    if (staysPut(act)) continue;
     const destRe = e.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     if (new RegExp(`\\b(?:to|toward)\\s+${destRe}\\b`, 'i').test(act)) {
       return { nodeId: dest.id, name: dest.name };

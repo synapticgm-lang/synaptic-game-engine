@@ -6,6 +6,7 @@ import { NPC_ROLE_REGISTRY } from './npcRoleRegistry';
 import type { SpokenLine } from './tokenProse';
 import { mintQuoteId } from './sceneBlock';
 import { canHarvestAsNamedPerson } from './entityRegistry';
+import { actAim } from './intentParser';
 import { authoredTopicsFor, merchantStockFactFor, roleVoiceFactFor } from './manusTopicBanks';
 import { shelfOfferLine } from './shopStock';
 import { pickDataswornCharacterSeed } from './dataswornCharacterSeeds';
@@ -285,7 +286,7 @@ function treatmentLabel(action: string): 'kind' | 'hard' | 'curious' | 'walkaway
   return null;
 }
 
-function findTargetNpc(memories: NpcMemory[], action: string, presentNames: string[]): NpcMemory | undefined {
+function findTargetNpc(memories: NpcMemory[], action: string, presentNames: string[], guess = true): NpcMemory | undefined {
   const hay = action.toLowerCase();
   const pool = memories.length
     ? memories
@@ -315,7 +316,7 @@ function findTargetNpc(memories: NpcMemory[], action: string, presentNames: stri
       };
     }
   }
-  const present = presentNames[0]?.toLowerCase();
+  const present = guess ? presentNames[0]?.toLowerCase() : undefined;
   if (present) return pool.find((m) => m.npcName.toLowerCase() === present);
   return undefined;
 }
@@ -331,7 +332,8 @@ export function recordNpcTreatmentFromAction(
 ): NpcMemory[] {
   const treatment = treatmentLabel(playerAction);
   if (!treatment) return memories;
-  const target = findTargetNpc(memories, playerAction, presentNames);
+  const aim = treatment === 'hard' ? actAim(playerAction) : { words: playerAction, guess: true };
+  const target = findTargetNpc(memories, aim.words, presentNames, aim.guess);
   if (!target) return memories;
 
   const note =

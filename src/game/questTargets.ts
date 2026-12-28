@@ -22,7 +22,9 @@ import { generatedStepAction } from './questGenerator';
 import { questBlueprint } from '../data/quests/questLibrary';
 import { QUEST_STRATEGIES } from './writerContract';
 import { clauseToThirdPerson } from './writerCueLines';
-import { deedActionSatisfied, questStepNeedsDeed } from './questDeed';
+import { asksAboutSomethingElse, deedActionSatisfied, isCarryStep, isEnterStep, questStepNeedsDeed, sharesSubject } from './questDeed';
+import { soughtPhrase } from './placeSeek';
+import { isSrdFoe } from './questFoe';
 
 export { questStepNeedsDeed };
 
@@ -54,19 +56,6 @@ const words = (s: string) => ` ${chipKey(s).replace(/[^a-z0-9' ]+/g, ' ')} `;
 /** Intent classes that find or inspect a placed thing (search / look / examine / investigate). */
 const FIND_KINDS: ReadonlySet<IntentKind> = new Set(['search', 'observe']);
 
-function deedActionMatches(description: string, action: string): boolean {
-  const text = `${description} ${action}`.toLowerCase();
-  if (/\b(?:defeat|kill|slay|warden|boss)\b/i.test(description)) {
-    return /\b(?:attack|fight|defeat|strike|kill|slay)\b/i.test(action);
-  }
-  if (/\b(?:exit|register)\b/i.test(description)) {
-    return /\b(?:exit|leave|register|travel|go to|walk to)\b/i.test(action);
-  }
-  if (/\b(?:switch|swap|goblet|distract)\b/i.test(description)) {
-    return /\b(?:switch|swap|distract|goblet)\b/i.test(action);
-  }
-  return /\b(?:defeat|exit|switch|swap)\b/i.test(text);
-}
 /** Intent classes that meet a person. */
 const MEET_KINDS: ReadonlySet<IntentKind> = new Set(['talk']);
 
@@ -167,16 +156,30 @@ export function actionMatchesObjective(step: QuestObjective, action: string): bo
         .trim()
         .split(' ')
         .some((w) => w.length >= 4 && said.includes(` ${w} `)));
-  if (t.kind === 'person') return named && (MEET_KINDS.has(intent.kind) || !!t.place);
+  const about = [step.description, step.object, t.name];
+  if (MEET_KINDS.has(intent.kind) && asksAboutSomethingElse(action, about)) return false;
+  if (questStepNeedsDeed(step.description)) {
+    return deedActionSatisfied(step.description, action) && (t.kind !== 'person' || named || !namesAPerson(action));
+  }
+  const ownVerb = (step.description ?? '').trim().split(/\s+/)[0] ?? '';
+  const doesStep = ownVerb.length >= 3 && said.includes(words(ownVerb));
+  if (t.kind === 'person') return named && (MEET_KINDS.has(intent.kind) || doesStep);
   // Item / find: naming the object, or a find/inspect class action at the spot (spot is the caller's gate).
-  // Talk/ask never completes a find step by itself (person routes use applyQuestRouteOutcome).
-  if (MEET_KINDS.has(intent.kind)) return false;
+  // Talk never completes a find step by itself (person routes use applyQuestRouteOutcome), except a step that is learnt.
+  if (MEET_KINDS.has(intent.kind)) return LEARNS.test(step.description ?? '') && named;
   const genericSearch = /^search(?: the area)?$/i.test((action ?? '').trim());
   if (genericSearch) return false;
-  if (questStepNeedsDeed(step.description)) return deedActionSatisfied(step.description, action);
   if (/^(?:look inward|read the system(?: trail)?)$/i.test((action ?? '').trim())) return false;
-  return named || (FIND_KINDS.has(intent.kind) && intent.label !== WAIT_INTENT_LABEL);
+  if (!doesStep && OTHER_WORK.has(intent.label) || (!doesStep && intent.kind === 'attack')) return false;
+  const sought = soughtPhrase(action);
+  const elsewhere = !!sought && !about.some((text) => !!text && sharesSubject(sought, text));
+  return named || (FIND_KINDS.has(intent.kind) && intent.label !== WAIT_INTENT_LABEL && !elsewhere);
 }
+
+const LEARNS = /^(?:learn|find out|discover)\b/i;
+/** Work of its own. Naming the step's thing while doing it is not taking the step. */
+const OTHER_WORK: ReadonlySet<string> = new Set(['craft', 'buy', 'heal', 'rest', 'stat_spend', 'insight', 'system_read', 'status_read']);
+const namesAPerson = (action: string) => /\b(?:to|with|tell|inform|ask|give|hand|show|bring)\s+(?:the\s+)?[A-Z][\w'’-]+/.test(action);
 
 /** A step that names a floor is taken on that floor. */
 function onNamedFloor(state: GameState, step: QuestObjective): boolean {
@@ -188,11 +191,21 @@ function onNamedFloor(state: GameState, step: QuestObjective): boolean {
 function wonThisTurn(state: GameState, step: QuestObjective): boolean {
   const kill = state.sceneFacts?.lastKill;
   if (kill?.outcome !== 'victory' || kill.turn !== (state.turn ?? 0)) return false;
-  return /\bsurvive\b/i.test(step.description ?? '') || (defeatStageOpen(step.description) && defeatRecorded(state, step));
+  return /\bsurvive\b/i.test(step.description ?? '') || (defeatStageOpen(state, step.description) && defeatRecorded(state, step));
 }
 
-function defeatStageOpen(description: string): boolean {
-  return /\b(?:defeat|kill|slay|warden|boss)\b/i.test(description ?? '');
+/** A step a won fight takes: beating a foe, or facing one that has a body to fight. */
+function defeatStageOpen(state: GameState, description: string): boolean {
+  const text = description ?? '';
+  return /\b(?:defeat|kill|slay|warden|boss)\b/i.test(text)
+    || (state.engineMode === 'dnd' && /^(?:confront|face|challenge)\b/i.test(text) && isSrdFoe(text));
+}
+
+/** A load is carried past its danger once the player stands where it goes. */
+function carriedThere(state: GameState, steps: QuestObjective[], idx: number): boolean {
+  if (!isCarryStep(steps[idx]?.description ?? '')) return false;
+  const goes = steps[idx + 1]?.target?.place;
+  return !!goes && atPlace(state, goes);
 }
 
 /** A Defeat stage ticks only when the engine recorded that foe's live-combat victory. A miss with no enemy does not. */
@@ -209,7 +222,9 @@ function defeatRecorded(state: GameState, step: QuestObjective): boolean {
 /** The engine's find / meet this turn: every active quest's open step whose target the player takes at its spot. */
 export function findQuestTargets(
   state: GameState,
-  playerInput: string
+  playerInput: string,
+  actFailed = false,
+  hereBefore?: string,
 ): { state: GameState; receipts: string[]; facts: string[]; cues: string[] } {
   const action = (playerInput ?? '').replace(/\s+/g, ' ').trim();
   const receipts: string[] = [];
@@ -217,26 +232,34 @@ export function findQuestTargets(
   const cues: string[] = [];
   const actor = (state.character?.name ?? '').trim() || 'The player';
   if (!action) return { state, receipts, facts, cues };
-  // A failed check cannot advance a quest stage.
-  if (state.lastCheckResult?.outcome === 'failure' || state.lastCheckResult?.outcome === 'fail') {
-    return { state, receipts, facts, cues };
-  }
+  // A failed check cannot advance a quest stage. What the engine recorded (a fight won, a load brought in) still counts.
+  const failed = actFailed || state.lastCheckResult?.outcome === 'failure' || state.lastCheckResult?.outcome === 'fail';
+  // Going in is done from the place just left: the player walked through its gate, and HERE is now the far side.
+  const leftBehind = hereBefore && hereBefore !== state.currentLocation ? { ...state, currentLocation: hereBefore } : null;
+  const atSpot = (o: QuestObjective) =>
+    targetSpot(state, o) === true || (!!leftBehind && isEnterStep(o.description) && targetSpot(leftBehind, o) === true);
   const quests = (state.quests ?? []).map((q) => {
     if (q.status !== 'active') return q;
     let hit = false;
     const steps = q.objectives ?? [];
     // D-143: a step completes only on the action that matches it, and only when it is the quest's current step.
-    const current = steps.findIndex((o) => !o.completed && !o.optional);
+    let current = steps.findIndex((o) => !o.completed && !o.optional);
     const talk = isTalkAction(action);
     const objectives = steps.map((o, idx) => {
-      if (o.completed || targetSpot(state, o) !== true) return o;
-      if (!wonThisTurn(state, o) && !actionMatchesObjective(o, action)) return o;
+      const carried = !o.completed && idx === current && carriedThere(state, steps, idx);
+      if (o.completed || !o.target) return o;
+      const won = wonThisTurn(state, o);
+      // The recorded fight is its own proof of where it was won.
+      if (!carried && !won && !atSpot(o)) return o;
+      if (!carried && !won && (failed || !actionMatchesObjective(o, action))) return o;
       // With no place to tie it down, a deed counts only in its turn, and on the floor it names.
-      if (!o.target?.place && o.target?.kind !== 'person' && ((idx !== current && !o.optional) || !onNamedFloor(state, o))) return o;
-      if (defeatStageOpen(o.description) && !defeatRecorded(state, o)) return o;
+      if ((won || !o.target.place) && o.target.kind !== 'person' && ((idx !== current && !o.optional) || !onNamedFloor(state, o))) return o;
+      if (defeatStageOpen(state, o.description) && !defeatRecorded(state, o)) return o;
       if (stepActionOf(q, o, idx) !== null && idx !== current && !o.optional) return o;
       if (talk && o.target?.kind === 'person' && stepActionOf(q, o, idx) === 'other') return o;
       hit = true;
+      // One won fight can take the step it survived and the foe it beat. Any other act takes one step.
+      if ((won || carried) && idx === current) current = steps.findIndex((next, i) => i > idx && !next.completed && !next.optional);
       receipts.push(`Quest stage: ${q.name} — ${stepChip(o) ?? o.description}`);
       const d = o.description.trim();
       const deed = `${d.charAt(0).toLowerCase()}${d.slice(1)}`;

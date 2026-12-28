@@ -2,7 +2,7 @@
  * Single publication decision. A valid rendered draft is published unchanged.
  * One rewrite is allowed. Only a failed draft and a failed rewrite use the emergency page.
  */
-import { draftContradictsSettledObjects, resolveObjectClaim } from './claimedWork';
+import { bagIssue, missingObjectIssue, resolveObjectClaim } from './claimedWork';
 import { renderEmergencyScene, renderSystemDisplay, type ScenePlan } from './scenePlan';
 import { mechanicalFault } from './completedEventPacket';
 import { livingHostileRoster } from './hostileRoster';
@@ -57,10 +57,12 @@ function lostSpeechIssue(lost: LostSpeech): string {
 const LEFT_OUT_SAFELY = new Set(['said-again', 'pc-voice']);
 
 /** What a rewrite could improve on a page that is already whole and true. */
-function worthOneRewrite(packet: CompletedEventPacket, prose: string, lostSpeech: readonly LostSpeech[]): string[] {
+function worthOneRewrite(state: GameState, packet: CompletedEventPacket, prose: string, lostSpeech: readonly LostSpeech[]): string[] {
   const page = prose.toLowerCase();
   const unnamed = (packet.settledTurn?.lookedBackOn ?? []).filter((name) => !page.includes(name.trim().split(/\s+/).pop()!.toLowerCase()));
+  const bag = bagIssue(state, prose, packet.loot ?? []);
   return [
+    ...(bag ? [bag] : []),
     ...lostSpeech.filter((row) => LEFT_OUT_SAFELY.has(row.reason)).map(lostSpeechIssue),
     ...(unnamed.length ? [`The player looked back on the people met so far. The page leaves out ${unnamed.join(', ')}.`] : []),
   ];
@@ -89,11 +91,10 @@ export function candidateIssues(state: GameState, packet: CompletedEventPacket, 
       break;
     }
   }
-  if (draftContradictsSettledObjects(state, packet.playerAction ?? '', text)) {
-    issues.push('The draft treats a missing object or a failed craft as real.');
-  }
+  const missing = missingObjectIssue(state, packet.playerAction ?? '', text);
+  if (missing) issues.push(missing);
   const fault = mechanicalFault(undefined, state, text);
-  if (fault) issues.push(fault);
+  if (fault && fault !== missing) issues.push(fault);
   const addressee = (packet.settledTurn?.speech?.addressee ?? '').trim();
   const askedRaw = (packet.playerAction ?? '').replace(new RegExp(`^ask\\s+${addressee.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+`, 'i'), '');
   const asked = askedRaw.replace(/[?.!]+$/g, '').trim().toLowerCase();
@@ -120,7 +121,7 @@ export function decidePublication(
   lostSpeech: { first?: readonly LostSpeech[]; second?: readonly LostSpeech[] } = {},
 ): PublicationDecision {
   const first = (firstProse ?? '').trim();
-  const firstIssues = [...candidateIssues(state, packet, first, lostSpeech.first), ...worthOneRewrite(packet, first, lostSpeech.first ?? [])];
+  const firstIssues = [...candidateIssues(state, packet, first, lostSpeech.first), ...worthOneRewrite(state, packet, first, lostSpeech.first ?? [])];
   if (!firstIssues.length) return { status: 'publish', prose: first, source: 'writer-first-draft' };
   if (secondProse == null) return { status: 'rewrite', issues: firstIssues };
   const second = (secondProse ?? '').trim();

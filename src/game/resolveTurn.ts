@@ -149,7 +149,6 @@ import {
 } from './dungeonLifecycle';
 import {
   markDefeatedMobAtCurrentNode,
-  isCombatLocked,
   DUNGEON_NEUTRALIZED_MILESTONE,
 } from './dungeonMobLedger';
 import {
@@ -1721,29 +1720,6 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
           : grounded.intent.kind !== 'other'
             ? grounded.intent
             : parsePlayerIntent(sanitizedInput, liveCurrent);
-      if (
-        isCombatLocked(liveCurrent)
-        && intentForMandate.kind === 'move'
-        && !/\b(flee|run away|retreat|escape|back away)\b/i.test(sanitizedInput)
-      ) {
-        const snap = snapshotRef.current;
-        if (snap) {
-          stateRef.current = snap;
-          setState(snap);
-          void persist(snap);
-        }
-        snapshotRef.current = null;
-        setCanRewind(false);
-        refundSpentTextTurn();
-        keepSentLineOnFail(sanitizedInput || lastInputRef.current || input);
-        resetTurnUi();
-        addToast('Combat in progress — fight, flee, or talk before moving.', 'error');
-        turnInFlightRef.current = false;
-        setBusy(false);
-        if (loadingTimer !== undefined) clearTimeout(loadingTimer);
-        setShowLoadingOverlay(false);
-        return;
-      }
       const accuseBible = getCampaignBibleById(liveCurrent.campaignBibleId ?? '');
       const accusedState = applyAccusationFromInput(liveCurrent, sanitizedInput, accuseBible);
       if (accusedState !== liveCurrent) {

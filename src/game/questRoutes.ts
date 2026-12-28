@@ -17,7 +17,7 @@ import { mentionsName, peopleHere } from './scenePresence';
 import { isSearchTargetEmpty, normalizeSearchTarget } from './searchContinuity';
 import { storyChipTargetsAreReal } from './completedEventPacket';
 import { systemStatusChip } from './systemHousing';
-import { deedActionSatisfied, questStepNeedsDeed } from './questDeed';
+import { asksAboutSomethingElse, questStepNeedsDeed } from './questDeed';
 
 const PERSON: ReadonlySet<QuestRouteKind> = new Set(['person', 'contact', 'standing']);
 const PLACE_OBJ: ReadonlySet<QuestRouteKind> = new Set(['place', 'object']);
@@ -316,7 +316,7 @@ export function openRouteView(state: GameState, actionLabel?: string): OpenRoute
     }
   }
   // T10AA — bound person chip / agenda ask naming that speaker still hits the person route.
-  if (want && !routeByLabel && /^ask\b/.test(want)) {
+  if (want && !routeByLabel && /^ask\b/.test(want) && !asksAboutSomethingElse(want, [step.description, step.object, quest.name, quest.description, ...leads])) {
     for (let i = 0; i < routes.length; i++) {
       const r = routes[i]!;
       if (r.revealed || r.failed || r.kind !== 'person') continue;

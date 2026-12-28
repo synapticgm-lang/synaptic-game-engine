@@ -28,6 +28,7 @@ import { createHashRng, turnRng } from './seededRng';
 import { encountersForMode, type EncounterSeed } from '@/data/encounters';
 import { hubsForBibleId, matchHub } from './outdoorHubs';
 import { placeIdFromName } from './places';
+import { staysPut } from './placeSeek';
 import { INTERIOR_MAP_BLUEPRINT, milestoneAreaOpts, tierToAreaLevel } from './placeAuthority';
 import { chestProfileForGrade, rollLoot } from './lootTableRegistry';
 import { gainLootMoney, lootMoneyText } from './rules/coins';
@@ -1024,7 +1025,7 @@ export function advanceDungeonCard(
     return { state: parkDungeonCard(next, { toSite: true }), receipts };
   }
 
-  if (NEXT_RE.test(input) || node.connections.some((id) => {
+  if (NEXT_RE.test(input) || !staysPut(input) && node.connections.some((id) => {
     const n = d.nodes.find((x) => x.id === id);
     return !!n && new RegExp(`\\b${n.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(input);
   })) {

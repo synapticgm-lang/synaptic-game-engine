@@ -4,11 +4,12 @@
  * re-parse the player line or invent a competing event.
  */
 import type { GameState } from './types.ts';
-import { chipActionPlan, CONFRONTED_PERSON, parsePlayerSteps, sheetContextFromState, type IntentStep } from './intentParser.ts';
+import { attackObject, chipActionPlan, CONFRONTED_PERSON, parsePlayerSteps, sheetContextFromState, type IntentStep } from './intentParser.ts';
 import { firstFightChoiceSet } from './rules/firstFightGate.ts';
 import { roomHasForge } from './storyCraft.ts';
 import { isInternalMemoryNote, stripGeneratorTags } from './npcRecords.ts';
 import { hubsForBibleId } from './outdoorHubs.ts';
+import { questFoeElsewhere } from './questFoe.ts';
 import { peopleHere } from './scenePresence.ts';
 import { prosePlaceName, roadInWords, UNDERWAY_HERE, underwayHereLabel } from './locationName.ts';
 import { isRoadLabel } from './travelJourney.ts';
@@ -22,6 +23,7 @@ import { matchesRegisteredLocationNeedle } from './neverCast.ts';
 import { isRewardBox } from './rules/rewardBox.ts';
 import { foeCanSpeak } from './rules/srdMonsters.ts';
 import { soughtPlaceFact } from './placeSeek.ts';
+import { clauseToThirdPerson } from './writerCueLines.ts';
 
 export type PrimaryTurnEventKind =
   | 'system-read'
@@ -228,8 +230,8 @@ function skillLabel(id: string): string {
 
 function skillLines(state: GameState): string[] {
   const named = (state.character?.namedSkills ?? [])
-    .filter((row) => (row.rank ?? row.level ?? 0) > 0)
-    .map((row) => `${skillLabel(row.id)} rank ${row.rank ?? row.level ?? 0}`);
+    .filter((row) => (row.level ?? row.rank ?? 0) > 0)
+    .map((row) => `${skillLabel(row.id)} rank ${row.level ?? row.rank ?? 0}`);
   const ranks = state.character?.skills ?? {};
   const fromMap = Object.entries(ranks)
     .filter(([, rank]) => (rank ?? 0) > 0)
@@ -939,13 +941,6 @@ function hostileNames(state: GameState): string[] {
   return livingHostileRoster(state);
 }
 
-function namedAttackTarget(action: string): string | null {
-  const match = (action ?? '').match(/\b(?:attack|strike|hit|swing(?:\s+at)?|fight)\s+(?:the\s+)?(.+)$/i);
-  const raw = (match?.[1] ?? '').replace(/[.!?]+$/, '').trim();
-  if (!raw || /^(?:nearest foe|them|him|her|it|foe|enemy)$/i.test(raw)) return null;
-  return raw;
-}
-
 function persuasionFailed(state: GameState, action: string): boolean {
   const check = state.lastCheckResult;
   if (!check || check.outcome !== 'failure') return false;
@@ -1028,8 +1023,42 @@ function progressionOf(state: GameState, extras?: SealTurnExtras): SettledProgre
   };
 }
 
-/** Seal the turn from resolver receipts and the already-parsed steps. */
+/** Quest steps the ledger closed this turn, told as what the player did. Nothing the engine credits stays off the page. */
+function questStepsTaken(state: GameState, extras: SealTurnExtras | undefined, actor: string): string[] {
+  const told = (extras?.questSteps ?? []).map((row) => row.trim()).filter(Boolean);
+  const before = extras?.priorState?.quests;
+  if (!before || told.length) return told;
+  return (state.quests ?? []).flatMap((quest) => {
+    const was = before.find((row) => row.id === quest.id);
+    return !was ? [] : (quest.objectives ?? [])
+      .filter((step) => step.completed && !step.openingBeat && was.objectives?.some((row) => row.id === step.id && !row.completed))
+      .map((step) => clauseToThirdPerson(`${step.description.charAt(0).toLowerCase()}${step.description.slice(1)}`, actor));
+  });
+}
+
+/** Seal the turn, then add what the ledger credited to it: a quest step taken or a level gained, whatever the act was. */
 export function sealSettledTurn(state: GameState, action: string, extras?: SealTurnExtras): SettledTurnRecord {
+  const record = sealAct(state, action, extras);
+  const told = [record.fact ?? '', ...(record.required ?? [])].join(' ').toLowerCase();
+  const credited = [
+    ...questStepsTaken(state, extras, record.actor),
+    ...(record.progression?.leveled ? [`${record.actor} reached level ${record.progression.level}.`] : []),
+  ].map((row) => (/[.!?]$/.test(row) ? row : `${row}.`))
+    .filter((row) => !told.includes(row.slice(0, -1).toLowerCase()) && !(/ reached level /.test(row) && /\blevel \d+\b/.test(told)));
+  if (!credited.length) return record;
+  // The act was the step's own deed ("use the clean goblet to replace it"), so no loose item had to be used up for it.
+  if (record.kind === 'use-item' && record.outcome === 'failure' && extras?.questSteps?.length) {
+    return { ...record, kind: 'other', targets: [], outcome: 'success', reason: undefined, fact: credited.join(' '), required: credited, pageSlots: [], verb: 'acted', eventOutcome: 'resolved' };
+  }
+  return {
+    ...record,
+    fact: [record.fact ?? '', ...credited].filter(Boolean).join(' '),
+    required: [...(record.required ?? []), ...credited],
+  };
+}
+
+/** The act itself, from resolver receipts and the already-parsed steps. */
+function sealAct(state: GameState, action: string, extras?: SealTurnExtras): SettledTurnRecord {
   const steps = governingSteps(state, action, extras?.actionId);
   const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
   const sheet = sheetFromState(state);
@@ -1112,7 +1141,23 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     };
   }
 
-  const ascent = /\bclimb\b/i.test(action) && !/\blook back\b/i.test(action);
+  const foeElsewhere = questFoeElsewhere(extras?.priorState ?? state, action);
+  if (foeElsewhere && !travel) {
+    return {
+      ...base,
+      kind: attack ? 'attack' : 'observe',
+      targets: [],
+      outcome: 'failure',
+      reason: foeElsewhere,
+      fact: foeElsewhere,
+      required: [foeElsewhere],
+      pageSlots: [],
+      verb: attack ? 'attacked' : 'inspected',
+      eventOutcome: attack ? 'missed' : 'inspected',
+    };
+  }
+
+  const ascent = /\bclimb\b(?=[^.;]*\b(?:floors?|spire|stairs?|stairway|tower|up|higher)\b)/i.test(action) && !/\blook back\b/i.test(action);
   if (ascent) {
     const fact = `${actor} climbed toward the next floor, ready for the Floor Warden.`;
     return {
@@ -1152,11 +1197,30 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     const rawDest = planned && journeyTo && planned.toLowerCase() !== journeyTo.toLowerCase() && !journeyTo.toLowerCase().includes(planned.toLowerCase())
       ? planned
       : (journeyTo || planned);
-    const dest = rawDest && rawDest.toLowerCase() !== UNDERWAY_HERE.toLowerCase() && !isRoadLabel(rawDest)
+    const namedDest = rawDest && rawDest.toLowerCase() !== UNDERWAY_HERE.toLowerCase() && !isRoadLabel(rawDest)
       ? rawDest
       : namedTravelDestination(state, (state.journey?.to ?? '').trim())
         || namedTravelDestination(state, (state.journey?.from ?? state.journey?.origin ?? '').trim());
-    const setOut = !!state.journey && (state.journey.legsDone ?? 0) < (state.journey.legsTotal ?? 0) && (!planned || planned.toLowerCase() === journeyTo.toLowerCase());
+    const stayed = tripNotMade(state, extras?.priorState, action, planned, actor);
+    if (stayed) {
+      return {
+        ...base,
+        actionId: base.actionId.startsWith('typed:') ? 'typed:move' : base.actionId,
+        kind: 'travel',
+        targets: [],
+        outcome: 'failure',
+        reason: stayed,
+        fact: stayed,
+        required: [stayed],
+        pageSlots: [],
+        verb: 'traveled',
+        eventOutcome: 'blocked',
+      };
+    }
+    // The road the engine put the player on this turn is the trip, whatever the line called the place.
+    const newRoad = !!journeyTo && !!extras?.priorState && extras.priorState.journey?.to !== state.journey?.to;
+    const setOut = newRoad || (!!state.journey && (state.journey.legsDone ?? 0) < (state.journey.legsTotal ?? 0) && (!planned || planned.toLowerCase() === journeyTo.toLowerCase()));
+    const dest = newRoad ? journeyTo : namedDest;
     const fact = dest
       ? (setOut
         ? `${actor} set out toward ${dest}.`
@@ -1277,7 +1341,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
         eventOutcome: 'missed',
       };
     }
-    const named = namedAttackTarget(action);
+    const named = attackObject(steps.find((step) => step.action === 'attack')?.clause ?? action);
     const namedHere = named && nameHere(state, named) ? presentNames(state).find((row) => row.toLowerCase() === named.toLowerCase() || row.toLowerCase().includes(named.toLowerCase()) || named.toLowerCase().includes(row.toLowerCase())) ?? named : named;
     const friendlyNamed = !!namedHere && !isHostileName(state, namedHere) && (isCompanionName(state, namedHere) || nameHere(state, namedHere));
     const hostiles = hostileNames(state);
@@ -1531,6 +1595,22 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
         pageSlots: [fact],
         verb: 'inspected',
         eventOutcome: 'blocked',
+      };
+    }
+    const away = placeLookedAt(state, action);
+    if (away) {
+      const fact = `${actor} looked for ${away} from ${prosePlaceName(state)}. ${away.charAt(0).toUpperCase()}${away.slice(1)} is not here.`;
+      return {
+        ...base,
+        kind: 'observe',
+        targets: [],
+        outcome: 'failure',
+        reason: fact,
+        fact,
+        required: [fact],
+        pageSlots: [],
+        verb: 'inspected',
+        eventOutcome: 'inspected',
       };
     }
     const foes = hostileNames(state);
@@ -1936,6 +2016,42 @@ export function composeSettledPage(state: GameState, prose: string): string {
 function writerNarratesInsight(text: string, target: string): boolean {
   if (!target || !new RegExp(`\\b${target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text)) return false;
   return /\b(?:studied|watched|kept|shoulders|door|hands|pause|looked|observed|read|glanced|tell|notice|saw)\b/i.test(text);
+}
+
+/** The known place, or the place an open quest step is taken at, that this look is aimed at while the player stands elsewhere. */
+function placeLookedAt(state: GameState, action: string): string | null {
+  if (state.journey) return null;
+  const said = action.toLowerCase();
+  const here = `${state.currentLocation ?? ''} ${prosePlaceName(state)}`.toLowerCase();
+  const steps = (state.quests ?? []).filter((quest) => quest.status === 'active').flatMap((quest) => quest.objectives ?? []);
+  const names = [
+    ...(state.places ?? []).map((row) => row.name),
+    ...hubsForBibleId(state.campaignBibleId).map((row) => row.name),
+    ...steps.map((step) => step.target?.place ?? step.place ?? step.placeId ?? ''),
+  ];
+  return names.find((name) => (name ?? '').trim().length >= 4 && said.includes(name.toLowerCase()) && !here.includes(name.toLowerCase())) ?? null;
+}
+
+const SETS_OUT = /\b(?:travel|journey|ride|march|set\s+(?:out|off)|make\s+my\s+way|return)\b/i;
+
+/** A move that left the player where they stood, and why. Null when they moved, or only crossed the room. */
+function tripNotMade(state: GameState, prior: GameState | undefined, action: string, dest: string, actor: string): string | null {
+  const here = prosePlaceName(state);
+  const foe = state.activeEncounter && (state.activeEncounter.hp ?? 0) > 0 ? state.activeEncounter.name : '';
+  const moved = !prior
+    || prior.currentLocation !== state.currentLocation
+    || (!!state.journey && (state.journey.to !== prior.journey?.to || state.journey.legsDone !== prior.journey?.legsDone || (state.journey.legHoursSpent ?? 0) !== (prior.journey?.legHoursSpent ?? 0)))
+    || (prior.sceneFacts?.hereSpot?.spot ?? '') !== (state.sceneFacts?.hereSpot?.spot ?? '');
+  if (moved) return null;
+  if (foe) return `${foe} blocks the way. ${actor} is still at ${here}.`;
+  if (!dest || state.journey) return null;
+  if (dest.toLowerCase() === here.toLowerCase()) return `${actor} is already at ${here}.`;
+  return SETS_OUT.test(action) || isKnownPlace(state, dest) || /^[A-Z]/.test(dest) ? `${actor} did not reach ${dest}. ${actor} is still at ${here}.` : null;
+}
+
+function isKnownPlace(state: GameState, name: string): boolean {
+  const key = name.toLowerCase();
+  return [...(state.places ?? []), ...hubsForBibleId(state.campaignBibleId)].some((row) => (row.name ?? '').toLowerCase() === key);
 }
 
 function namedTravelDestination(state: GameState, raw: string): string {

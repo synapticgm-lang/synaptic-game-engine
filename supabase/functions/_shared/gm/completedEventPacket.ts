@@ -13,7 +13,7 @@ import { isCrowdFillerToken, isSystemWindowLabel, realPresentPeople } from './ch
 import { selectRecentLogForContext } from './sceneContextTail.ts';
 import { namesSomeoneElse, parsePlayerIntent, parsePlayerSteps, sheetContextFromState, type IntentKind } from './intentParser.ts';
 import { choosePrimaryTurnEvent, primaryEventOwnsNarration, sealSettledTurn, settledTurnOwnsPacket, type PrimaryTurnEvent, type SettledTurnRecord } from './turnPrimaryEvent.ts';
-import { proseClaimsUngroundedWork, resolveClaimedWork } from './claimedWork.ts';
+import { missingObjectIssue, proseClaimsUngroundedWork, resolveClaimedWork } from './claimedWork.ts';
 import { buildScenePlan } from './scenePlan.ts';
 import { firstFightChoiceSet } from './rules/firstFightGate.ts';
 import { formatInfoSheet } from './infoSheet.ts';
@@ -2670,7 +2670,8 @@ export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: 
 export function mechanicalFault(prior: GameState | undefined, state: GameState, prose: string): string | null {
   const text = prose ?? '';
   const gained = prior ? inventoryGained(prior, state) : !!state.completedEvent?.itemsAdded;
-  if (!gained && proseClaimsUngroundedWork(state, state.completedEvent?.playerAction ?? '', text)) return 'The draft shows made or repaired work, or a thing in hand, that the player does not have.';
+  const missing = gained ? null : missingObjectIssue(state, state.completedEvent?.playerAction ?? '', text);
+  if (missing) return missing;
   const buyFailed = state.completedEvent?.settledTurn?.kind === 'buy' && state.completedEvent.settledTurn.outcome !== 'success';
   if (buyFailed && /\b(?:set|laid|placed|handed|bought|paid)\b/i.test(unquotedNarration(text)) && /\b(?:iron|coal|crate|goods)\b/i.test(unquotedNarration(text))) {
     return 'The purchase did not happen. No coin was paid and no goods changed hands.';
@@ -2893,6 +2894,8 @@ export function polishStoryJoins(state: GameState, prose: string): string {
     if (!known) return role;
     return role.startsWith('T') ? known : known.charAt(0).toLowerCase() + known.slice(1);
   });
+  // A name filled in before a surname the draft had also written: "Hobb Rowan Rowan".
+  next = next.replace(/\b([A-Z][a-z]+)\s+\1\b/g, (all, name: string) => (knownCastSurnames(state).has(name.toLowerCase()) ? name : all));
   next = next.replace(/\bSomeone in need said,/g, 'A person nearby said,');
   next = next.replace(/\.,\s+/g, '. ');
   // T35 leaked `.'. ` — an extra stop after a closed quote. Never swap the quote and the stop.

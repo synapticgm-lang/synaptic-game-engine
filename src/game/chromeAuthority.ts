@@ -292,7 +292,7 @@ const FUNCTION_WORD_PERSON = new Set([
   'we', 'us', 'our', 'ours', 'they', 'them', 'their', 'theirs', 'it', 'its',
   'this', 'that', 'these', 'those', 'a', 'an', 'the', 'and', 'or', 'but', 'nor', 'so', 'if',
   'because', 'as', 'of', 'to', 'for', 'from', 'by', 'with', 'at', 'in', 'on', 'into', 'onto',
-  'about', 'than', 'too', 'very', 'not', 'no', 'yes',
+  'about', 'than', 'too', 'very', 'not', 'no', 'yes', 'aye', 'nay',
 ]);
 
 /** True when the bare token is a function word, pronoun, determiner, quantifier, or closed-class adverb. */

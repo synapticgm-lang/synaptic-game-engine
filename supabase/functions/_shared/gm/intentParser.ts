@@ -14,7 +14,8 @@ import { isJourneyUnderway } from './travelJourney.ts';
 import { splitProseSentences } from './proseSentences.ts';
 import { livingHostileRoster } from './hostileRoster.ts';
 import { resolveCarriedConsumable, resolveCarriedItem } from './itemResolver.ts';
-import { SEEK_VERB, soughtPhrase } from './placeSeek.ts';
+import { SEEK_VERB, opensByTravelling, soughtPhrase, typedDestination } from './placeSeek.ts';
+import { hubsForBibleId } from './outdoorHubs.ts';
 
 /** Local copy so the edge intent parser does not pull the ability-point module graph. */
 function looksLikeStatSpendLine(input: string): boolean {
@@ -485,6 +486,9 @@ export interface IntentSheetContext {
   /** Named people actually here this beat (scene present ∪ live encounter). Speech reactions only open for these. */
   present?: string[];
   places: string[];
+  /** Every place the player can name as a destination: `places` and the campaign's own map. */
+  destinations?: string[];
+  here?: string | null;
   items: string[];
   lastAddressee?: string | null;
   engineMode?: string | null;
@@ -597,6 +601,8 @@ export function sheetContextFromState(state?: GameState | null): IntentSheetCont
     people: uniq(people),
     present: uniq(present),
     places: uniq(places),
+    destinations: uniq([...places, ...hubsForBibleId(state.campaignBibleId).map((hub) => hub.name)]),
+    here: state.currentLocation ?? null,
     items: uniq(items),
     lastAddressee: state.sceneFacts?.lastAddressee ?? null,
     engineMode: state.engineMode ?? null,
@@ -1729,6 +1735,8 @@ function extractTopic(clause: string): string | null {
 }
 
 function extractDestination(clause: string, ctx: IntentSheetContext): string | null {
+  const going = typedDestination(clause, ctx.destinations ?? ctx.places);
+  if (going) return going;
   const toward = clause.match(
     /\b(?:to|toward|towards|into)\s+(?:the\s+)?(.+?)(?=\s*,\s*ready\b|[.!?]|$)/i
   );
@@ -1766,6 +1774,44 @@ function isCommercialStakeSpeech(clause: string, ctx?: IntentSheetContext): bool
   );
 }
 
+const ATTACK_OBJECT = /\b(?:attack|strike|slash|stab|shoot|fight|hit|melee|swing|grapple|shove|punch|wrestle|hunt|kill|slay|defeat)(?:s|ing)?\s+(?:(?:\w+\s+){0,4}?at\s+|against\s+|with\s+(?:my|the|an?)\s+(?:\w+\s+){1,3}?(?:at|against)\s+)?(.+)$/i;
+const LOOK_OBJECT = /\b(?:look(?:ing)?\s+(?:closely\s+)?(?:at|over|toward|towards)|examin(?:e|ing)|inspect(?:ing)?|study(?:ing)?|search(?:ing)?|scan(?:ning)?|observ(?:e|ing)|watch(?:ing)?)\s+(.+)$/i;
+const OBJECT_ENDS = /[,.;:!?]|\b(?:near|nearby|beside|by|with|before|after|behind|alongside|at|in|on|from|while|and|then|for|to|around|outside|inside|under|next|using|as|until|so|who|that|which)\b/i;
+
+function objectAfter(clause: string, verb: RegExp): string | null {
+  const phrase = (clause ?? '').replace(/\s+/g, ' ').trim().match(verb)?.[1] ?? '';
+  const end = phrase.search(OBJECT_ENDS);
+  const object = (end >= 0 ? phrase.slice(0, end) : phrase).replace(/^(?:the|an?|that|this)\s+/i, '').trim();
+  return !object || /^(?:them|him|her|it|back|foe|enemy|nearest foe)$/i.test(object) ? null : object;
+}
+
+/** Who or what an attack is aimed at: the words right after its verb. Someone standing near it is not the target. */
+export function attackObject(clause: string): string | null {
+  return objectAfter(clause, ATTACK_OBJECT);
+}
+
+const ATTACKS = /\b(?:attack|strike|slash|stab|shoot|fight|melee|punch|kill|slay|defeat)(?:s|ing)?\b/i;
+const AT_THEM = /\b(?:attack|strike|slash|stab|shoot|fight|hit|punch|kill|slay|defeat)(?:s|ing)?\s+(?:at\s+)?(?:him|her|them)\b/i;
+
+/**
+ * The words that say who a line is done to. For an attack, only what it is aimed at, and with no name or pronoun
+ * the blow is meant for a foe: nobody standing here may be guessed as its target.
+ */
+export function actAim(line: string): { words: string; guess: boolean } {
+  const object = attackObject(line);
+  if (object) return { words: object, guess: false };
+  const guess = !ATTACKS.test(line) || AT_THEM.test(line);
+  return { words: guess ? line : '', guess };
+}
+
+/** The words a physical act is done to. The rest of the clause only says where it stands. */
+function actObject(action: IntentStepAction, clause: string): string {
+  const object = action === 'attack' ? attackObject(clause)
+    : action === 'observe' || action === 'search' || action === 'inspect' ? objectAfter(clause, LOOK_OBJECT)
+      : null;
+  return object ?? clause;
+}
+
 function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStepAction {
   if (looksLikeStatSpendLine(clause)) return 'stat_spend';
   if (/\b(?:push|go|press)\s+deeper\b/i.test(clause) && !executedAttackVerb(clause)) return 'move';
@@ -1777,6 +1823,7 @@ function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStep
   }
   if (isRetrospectiveRead(clause) || /\btake\s+stock\b/i.test(clause)) return ctx.engineMode === 'litrpg' && /\btake\s+stock\b/i.test(clause) ? 'system_read' : 'status_read';
   if (personInsightTarget(clause, ctx) || (/^read\s+[A-Z]/i.test(clause) && !/\bread\s+(?:the|a|an)\b/i.test(clause))) return 'insight';
+  if (opensByTravelling(clause, ctx.destinations ?? ctx.places, ctx.here, [...ctx.people, ...(ctx.present ?? [])])) return 'move';
   if (/\bmediate\b/i.test(clause)) return 'mediate';
   if (isReadinessOnly(clause) && /\b(?:climb|go|head|move|walk)\b/i.test(clause)) return 'move';
   if (isWeaponDrawPrep(clause)) return 'attack';
@@ -1887,7 +1934,7 @@ export function parsePlayerSteps(
     const roster = [...new Set([...(listenPool ?? []), ...(ctx.people ?? [])])].filter(Boolean);
     let peopleHit = speechLike
       ? speechAddressee(clause, listenPool ?? [], roster.length ? roster : (listenPool ?? []))
-      : pickFromPool(clause, roster.length ? roster : listenPool);
+      : pickFromPool(actObject(action, clause), roster.length ? roster : listenPool);
     // Possessive body-grab ("grab his collar") inherits the person named earlier in this message.
     if (
       !peopleHit
