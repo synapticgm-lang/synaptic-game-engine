@@ -1,7 +1,7 @@
 import React from 'react';
 import { plotsForTown, townBuildingFront, type TownLayout } from '@/game/townLayoutGenerator';
 import { MAP_SKIN_PALETTE, type MapSkinId } from '@/game/mapSkin';
-import { fantasyMapAssetUrl, fantasyRoofForRole } from '@/data/fantasyMapAssets';
+import { fantasyMapAssetUrl } from '@/data/fantasyMapAssets';
 import { catmullRom, hash01, pickClearLabel, polylinePath, type LabelBox } from '@/game/fantasyCartography';
 import { FantasyMapDefs, FantasyStamp, useFantasyMapArt, useRasterTexture } from './fantasyMapArt';
 
@@ -120,6 +120,137 @@ function hitsBuilding(town: TownLayout, x: number, y: number, pad = 3): boolean 
   );
 }
 
+function hitsRoad(town: TownLayout, x: number, y: number, pad: number): boolean {
+  return town.streets.some((street) => {
+    const road = curvePoints(street.points);
+    const width = street.kind === 'main' ? 10.4 : 7.2;
+    return distToTownLine(x, y, road) < width / 2 + pad;
+  });
+}
+
+function distToTownLine(x: number, y: number, points: Array<{ x: number; y: number }>): number {
+  if (!points.length) return Infinity;
+  let best = Infinity;
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i]!;
+    const b = points[i + 1]!;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / len2));
+    best = Math.min(best, Math.hypot(x - (a.x + dx * t), y - (a.y + dy * t)));
+  }
+  return best;
+}
+
+function hitsRiver(town: TownLayout, x: number, y: number, pad: number): boolean {
+  if (!town.river?.length) return false;
+  return distToTownLine(x, y, curvePoints(town.river)) < 8 + pad;
+}
+
+function hitsPlot(
+  plots: Array<{ x: number; y: number; w: number; h: number }>,
+  x: number,
+  y: number,
+  pad: number
+): boolean {
+  return plots.some((plot) => x > plot.x - pad && x < plot.x + plot.w + pad && y > plot.y - pad && y < plot.y + plot.h + pad);
+}
+
+function hitsBridge(
+  crossings: Array<{ x: number; y: number }>,
+  x: number,
+  y: number,
+  pad: number
+): boolean {
+  return crossings.some((hit) => Math.hypot(hit.x - x, hit.y - y) < 10 + pad);
+}
+
+function propBlocked(
+  town: TownLayout,
+  plots: Array<{ x: number; y: number; w: number; h: number }>,
+  crossings: Array<{ x: number; y: number }>,
+  x: number,
+  y: number,
+  pad: number
+): boolean {
+  return (
+    hitsBuilding(town, x, y, pad) ||
+    hitsRoad(town, x, y, pad) ||
+    hitsRiver(town, x, y, pad) ||
+    hitsPlot(plots, x, y, pad) ||
+    hitsBridge(crossings, x, y, pad)
+  );
+}
+
+function townJunctions(town: TownLayout): Array<{ x: number; y: number; w: number }> {
+  const hits: Array<{ x: number; y: number; w: number }> = [];
+  for (let i = 0; i < town.streets.length; i++) {
+    const a = town.streets[i]!;
+    const aPts = curvePoints(a.points);
+    for (let j = i + 1; j < town.streets.length; j++) {
+      const b = town.streets[j]!;
+      const bPts = curvePoints(b.points);
+      const width = Math.max(streetWidth(a.kind, true), streetWidth(b.kind, true));
+      for (const p of aPts) {
+        if (distToTownLine(p.x, p.y, bPts) < 3.4) hits.push({ x: p.x, y: p.y, w: width });
+      }
+      for (const p of bPts) {
+        if (distToTownLine(p.x, p.y, aPts) < 3.4) hits.push({ x: p.x, y: p.y, w: width });
+      }
+    }
+  }
+  return hits.filter((hit, i, all) => all.findIndex((other) => Math.hypot(other.x - hit.x, other.y - hit.y) < 8) === i);
+}
+
+function streetWidth(kind: TownLayout['streets'][number]['kind'], fantasy: boolean): number {
+  if (kind === 'main') return fantasy ? 10.4 : 9;
+  return fantasy ? 7.2 : 5;
+}
+
+function roofTone(role: string): { tile: string; shade: string; ridge: string } {
+  const key = role.toLowerCase();
+  if (/\b(inn|tavern)\b/.test(key)) return { tile: '#b56a45', shade: '#8d4e32', ridge: '#3b2a18' };
+  if (/\b(shop|guild)\b/.test(key)) return { tile: '#c07a52', shade: '#8f5436', ridge: '#3b2a18' };
+  if (/\b(smith|smithy|forge)\b/.test(key)) return { tile: '#8a7460', shade: '#5e4c3c', ridge: '#2c1c10' };
+  if (/\b(temple|chapel|shrine)\b/.test(key)) return { tile: '#b7a57a', shade: '#8a7a58', ridge: '#3b2a18' };
+  if (/\b(keep|manor|hall|castle)\b/.test(key)) return { tile: '#c2b48a', shade: '#8f8160', ridge: '#3b2a18' };
+  if (/\b(cottage|hut)\b/.test(key)) return { tile: '#c4a46a', shade: '#9a7a42', ridge: '#3b2a18' };
+  return { tile: '#c9a45c', shade: '#9a7840', ridge: '#3b2a18' };
+}
+
+function InkedRoof({
+  box,
+  role,
+}: {
+  box: { x: number; y: number; w: number; h: number };
+  role: string;
+}) {
+  const tone = roofTone(role);
+  const horiz = box.w >= box.h;
+  const ridge = horiz
+    ? { x1: box.x + box.w * 0.12, y1: box.y + box.h * 0.5, x2: box.x + box.w * 0.88, y2: box.y + box.h * 0.5 }
+    : { x1: box.x + box.w * 0.5, y1: box.y + box.h * 0.12, x2: box.x + box.w * 0.5, y2: box.y + box.h * 0.88 };
+  return (
+    <g>
+      <rect x={box.x} y={box.y} width={box.w} height={box.h} fill={tone.tile} />
+      {horiz ? (
+        <>
+          <polygon points={`${box.x},${box.y} ${box.x + box.w},${box.y} ${box.x + box.w},${box.y + box.h * 0.5} ${box.x},${box.y + box.h * 0.5}`} fill={tone.shade} opacity={0.38} />
+          <polygon points={`${box.x},${box.y + box.h * 0.5} ${box.x + box.w},${box.y + box.h * 0.5} ${box.x + box.w},${box.y + box.h} ${box.x},${box.y + box.h}`} fill="#f0e0b8" opacity={0.16} />
+        </>
+      ) : (
+        <>
+          <polygon points={`${box.x},${box.y} ${box.x + box.w * 0.5},${box.y} ${box.x + box.w * 0.5},${box.y + box.h} ${box.x},${box.y + box.h}`} fill={tone.shade} opacity={0.38} />
+          <polygon points={`${box.x + box.w * 0.5},${box.y} ${box.x + box.w},${box.y} ${box.x + box.w},${box.y + box.h} ${box.x + box.w * 0.5},${box.y + box.h}`} fill="#f0e0b8" opacity={0.16} />
+        </>
+      )}
+      <line x1={ridge.x1} y1={ridge.y1} x2={ridge.x2} y2={ridge.y2} stroke={tone.ridge} strokeWidth={0.7} />
+      <rect x={box.x} y={box.y} width={box.w} height={box.h} fill="none" stroke="#2c1c10" strokeWidth={0.85} />
+    </g>
+  );
+}
+
 function footprintBoxes(b: TownLayout['buildings'][number]) {
   const { sx, sy } = boxScale(b);
   return b.footprint.boxes.map((box) => ({
@@ -128,16 +259,6 @@ function footprintBoxes(b: TownLayout['buildings'][number]) {
     w: box.w * sx,
     h: box.h * sy,
   }));
-}
-
-function roofFill(role: string): string {
-  const key = role.toLowerCase();
-  if (/\b(inn|tavern)\b/.test(key)) return '#8d4e32';
-  if (/\b(shop|guild)\b/.test(key)) return '#a85a38';
-  if (/\b(smith|smithy|forge)\b/.test(key)) return '#6e5340';
-  if (/\b(temple|chapel|shrine)\b/.test(key)) return '#8a7a58';
-  if (/\b(keep|manor|hall|castle)\b/.test(key)) return '#9a8a68';
-  return '#c4a05a';
 }
 
 function MeadowTree({ x, y, r, seed }: { x: number; y: number; r: number; seed: number }) {
@@ -227,13 +348,6 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
               <stop offset="58%" stopColor="#3b2a18" stopOpacity="0" />
               <stop offset="100%" stopColor="#3b2a18" stopOpacity="0.28" />
             </radialGradient>
-            {town.buildings.map((b) => (
-              <clipPath key={`roof-clip-${b.id}`} id={`town-roof-${b.id}`}>
-                {footprintBoxes(b).map((box, i) => (
-                  <rect key={i} x={box.x} y={box.y} width={box.w} height={box.h} />
-                ))}
-              </clipPath>
-            ))}
           </>
         )}
       </defs>
@@ -280,25 +394,73 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
       {fantasy && (
         <ellipse cx={town.width / 2} cy={town.height / 2} rx={town.width * 0.07} ry={town.height * 0.065} fill="url(#town-fantasy-cobbles)" opacity={0.95} />
       )}
-      {town.streets.map((s) => {
-        const d = fantasy ? polylinePath(s.points) : streetPath(s.points);
-        const width = s.kind === 'main' ? (fantasy ? 10.4 : 9) : fantasy ? 7.2 : 5;
+      {(() => {
+        const streetDraws = town.streets.map((s) => ({
+          id: s.id,
+          d: fantasy ? polylinePath(s.points) : streetPath(s.points),
+          width: streetWidth(s.kind, fantasy),
+        }));
+        const junctions = fantasy ? townJunctions(town) : [];
         return (
-          <g key={s.id}>
-            {fantasy && <path d={d} fill="none" stroke="#cbb892" strokeWidth={width + 3.4} strokeLinecap="butt" strokeLinejoin="round" opacity={0.5} filter="url(#town-fantasy-soft-road)" />}
-            <path d={d} fill="none" stroke={fantasy ? '#7a6544' : painted ? `url(#cobble-${skin})` : p.road} strokeWidth={width + 1.3} strokeLinecap="butt" strokeLinejoin="round" />
-            <path
-              d={d}
-              fill="none"
-              stroke={fantasy ? 'url(#town-fantasy-cobbles)' : p.road}
-              strokeWidth={width}
-              strokeLinecap="butt"
-              strokeLinejoin="round"
-              opacity={fantasy ? 1 : 0.85}
-            />
+          <g>
+            {streetDraws.map((s) => (
+              <g key={`road-border-${s.id}`}>
+                {fantasy && (
+                  <path
+                    d={s.d}
+                    fill="none"
+                    stroke="#cbb892"
+                    strokeWidth={s.width + 3.4}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    opacity={0.5}
+                    filter="url(#town-fantasy-soft-road)"
+                  />
+                )}
+                <path
+                  d={s.d}
+                  fill="none"
+                  stroke={fantasy ? '#7a6544' : painted ? `url(#cobble-${skin})` : p.road}
+                  strokeWidth={s.width + 1.3}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </g>
+            ))}
+            {junctions.map((hit, i) => (
+              <circle
+                key={`junc-border-${i}`}
+                cx={hit.x}
+                cy={hit.y}
+                r={(hit.w + 1.3) / 2}
+                fill={fantasy ? '#7a6544' : p.road}
+              />
+            ))}
+            {streetDraws.map((s) => (
+              <path
+                key={`road-fill-${s.id}`}
+                d={s.d}
+                fill="none"
+                stroke={fantasy ? 'url(#town-fantasy-cobbles)' : p.road}
+                strokeWidth={s.width}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                opacity={fantasy ? 1 : 0.85}
+              />
+            ))}
+            {junctions.map((hit, i) => (
+              <circle
+                key={`junc-fill-${i}`}
+                cx={hit.x}
+                cy={hit.y}
+                r={hit.w / 2}
+                fill={fantasy ? 'url(#town-fantasy-cobbles)' : p.road}
+                opacity={fantasy ? 1 : 0.85}
+              />
+            ))}
           </g>
         );
-      })}
+      })()}
       {fantasy &&
         riverCrossings.map((hit, i) => (
           <g key={`bridge-${i}`} transform={`rotate(${hit.angle} ${hit.x} ${hit.y})`}>
@@ -346,19 +508,22 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
         Array.from({ length: 46 }, (_, i) => {
           const x = 10 + hash01(i + 3) * (town.width - 24);
           const y = 10 + hash01(i + 11) * (town.height - 24);
-          if (hitsBuilding(town, x, y, 7)) return null;
-          if (plots.some((plot) => x > plot.x - 3 && x < plot.x + plot.w + 3 && y > plot.y - 3 && y < plot.y + plot.h + 3)) return null;
           const r = 3.4 + hash01(i) * 2.6;
+          if (propBlocked(town, plots, riverCrossings, x, y, r + 1.4)) return null;
           return <MeadowTree key={`tree-${i}`} x={x} y={y} r={r} seed={i + 20} />;
         })}
-      {fantasy && !hitsBuilding(town, town.width / 2 - 8, town.height / 2 - 8, 10) && (
+      {fantasy && !propBlocked(town, plots, riverCrossings, town.width / 2, town.height / 2, 10) && (
         <g filter="url(#town-fantasy-cast)">
           <FantasyStamp id="prop-well" x={town.width / 2 - 8} y={town.height / 2 - 8} w={16} h={16} />
         </g>
       )}
-      {fantasy && <FantasyStamp id="prop-barrels" x={town.width / 2 + 14} y={town.height / 2 + 7} w={9} h={8} />}
-      {fantasy && <FantasyStamp id="prop-barrels" x={town.width / 2 - 24} y={town.height / 2 + 10} w={8} h={7} />}
-      {fantasy && (
+      {fantasy && !propBlocked(town, plots, riverCrossings, town.width / 2 + 18, town.height / 2 + 11, 6) && (
+        <FantasyStamp id="prop-barrels" x={town.width / 2 + 14} y={town.height / 2 + 7} w={9} h={8} />
+      )}
+      {fantasy && !propBlocked(town, plots, riverCrossings, town.width / 2 - 20, town.height / 2 + 13, 6) && (
+        <FantasyStamp id="prop-barrels" x={town.width / 2 - 24} y={town.height / 2 + 10} w={8} h={7} />
+      )}
+      {fantasy && !propBlocked(town, plots, riverCrossings, town.width / 2 + 23, town.height / 2 - 8, 8) && (
         <g opacity={0.92}>
           <rect x={town.width / 2 + 18} y={town.height / 2 - 12} width={11} height={6.2} rx={0.6} fill="#9a6238" stroke="#3b2a18" strokeWidth={0.35} />
           <rect x={town.width / 2 + 19.2} y={town.height / 2 - 11.2} width={8.6} height={4.4} fill="#c4a066" />
@@ -366,29 +531,27 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
           <circle cx={town.width / 2 + 26.6} cy={town.height / 2 - 5.2} r={1.3} fill="#3b2a18" />
         </g>
       )}
-      {fantasy && !hitsBuilding(town, town.width - 52, town.height - 48, 8) && (
+      {fantasy && !propBlocked(town, plots, riverCrossings, town.width - 39, town.height - 35, 12) && (
         <FantasyStamp id="prop-garden" x={town.width - 50} y={town.height - 46} w={22} h={22} opacity={0.7} />
       )}
-      {town.buildings.filter((b) => b.state !== 'destroyed').map((b, index) => {
+      {town.buildings.filter((b) => b.state !== 'destroyed').map((b) => {
         const ruined = b.state === 'ruin';
         const { sx, sy } = boxScale(b);
-        const roof = fantasyRoofForRole(b.role, index);
         const boxes = footprintBoxes(b);
         const labelSize = { w: Math.max(18, b.name.length * 2.5), h: 6.2 };
-        const own = { x: b.x, y: b.y, w: b.footprint.width, h: b.footprint.height };
         const cx = b.x + b.footprint.width / 2;
         const cy = b.y + b.footprint.height / 2;
         const labelAt = pickClearLabel(
           [
-            { x: cx, y: b.y + b.footprint.height + 6.6 },
-            { x: cx, y: b.y - 5.8 },
-            { x: b.x - labelSize.w / 2 - 2.4, y: cy },
-            { x: b.x + b.footprint.width + labelSize.w / 2 + 2.4, y: cy },
-            { x: cx, y: b.y + b.footprint.height + 12 },
-            { x: cx, y: b.y - 11 },
-            { x: cx, y: Math.max(framePad + 4, b.y - 5.8) },
-            { x: b.x - labelSize.w / 2 - 2.4, y: b.y - 5.8 },
-            { x: b.x + b.footprint.width + labelSize.w / 2 + 2.4, y: b.y - 5.8 },
+            { x: cx, y: cy },
+            { x: cx, y: b.y + b.footprint.height + 5.4 },
+            { x: cx, y: b.y - 4.6 },
+            { x: b.x - labelSize.w / 2 - 1.8, y: cy },
+            { x: b.x + b.footprint.width + labelSize.w / 2 + 1.8, y: cy },
+            { x: cx, y: b.y + b.footprint.height + 9.2 },
+            { x: cx, y: b.y - 8.4 },
+            { x: b.x - labelSize.w / 2 - 1.8, y: b.y - 4.6 },
+            { x: b.x + b.footprint.width + labelSize.w / 2 + 1.8, y: b.y - 4.6 },
           ]
             .map((c) => clampLabel(c, labelSize))
             .filter(
@@ -399,12 +562,13 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
                 c.y + labelSize.h / 2 <= town.height - framePad
             ),
           labelSize,
-          [...occupied.filter((box) => !(box.x === b.x && box.y === b.y)), own, ...placedLabels],
+          [...occupied.filter((box) => !(box.x === b.x && box.y === b.y)), ...placedLabels],
           (c) =>
             c.x - labelSize.w / 2 >= framePad &&
             c.x + labelSize.w / 2 <= town.width - framePad &&
             c.y - labelSize.h / 2 >= framePad &&
-            c.y + labelSize.h / 2 <= town.height - framePad
+            c.y + labelSize.h / 2 <= town.height - framePad,
+          18
         );
         const placedAt = clampLabel(labelAt, labelSize);
         placedLabels.push({ x: placedAt.x - labelSize.w / 2, y: placedAt.y - labelSize.h / 2, w: labelSize.w, h: labelSize.h });
@@ -443,56 +607,8 @@ export const TownMapCanvas: React.FC<Props> = ({ town, skin }) => {
             )}
             {fantasy ? (
               <g filter="url(#town-fantasy-cast)">
-                <rect
-                  x={b.x}
-                  y={b.y}
-                  width={b.footprint.width}
-                  height={b.footprint.height}
-                  rx={0.6}
-                  fill={roofFill(b.role)}
-                  stroke="#2c1c10"
-                  strokeWidth={0.7}
-                />
-                <g clipPath={`url(#town-roof-${b.id})`}>
-                  {boxes.map((box, i) => (
-                    <rect key={`fill-${i}`} x={box.x - 0.15} y={box.y - 0.15} width={box.w + 0.3} height={box.h + 0.3} fill={roofFill(b.role)} />
-                  ))}
-                  <FantasyStamp
-                    id={roof}
-                    x={b.x - b.footprint.width * 0.08}
-                    y={b.y - b.footprint.height * 0.08}
-                    w={b.footprint.width * 1.16}
-                    h={b.footprint.height * 1.16}
-                    stretch
-                  />
-                  {(() => {
-                    const main = boxes.reduce((best, box) => (box.w * box.h > best.w * best.h ? box : best), boxes[0]!);
-                    const horiz = main.w >= main.h;
-                    return (
-                      <line
-                        x1={horiz ? b.x + b.footprint.width * 0.16 : b.x + b.footprint.width * 0.5}
-                        y1={horiz ? b.y + b.footprint.height * 0.5 : b.y + b.footprint.height * 0.16}
-                        x2={horiz ? b.x + b.footprint.width * 0.84 : b.x + b.footprint.width * 0.5}
-                        y2={horiz ? b.y + b.footprint.height * 0.5 : b.y + b.footprint.height * 0.84}
-                        stroke="#4a2e14"
-                        strokeWidth={0.48}
-                        opacity={0.5}
-                      />
-                    );
-                  })()}
-                </g>
                 {boxes.map((box, i) => (
-                  <rect
-                    key={`eave-${i}`}
-                    x={box.x}
-                    y={box.y}
-                    width={box.w}
-                    height={box.h}
-                    fill="none"
-                    stroke="#2c1c10"
-                    strokeWidth={0.7}
-                    opacity={0.88}
-                  />
+                  <InkedRoof key={`roof-${i}`} box={box} role={b.role} />
                 ))}
               </g>
             ) : (

@@ -219,11 +219,17 @@ export const InteriorPlanCanvas: React.FC<Props> = ({
         const w = r.w * drawUnit;
         const h = r.h * drawUnit;
         const seen = visited.has(r.id);
+        const narrow = w < 110 || h < 46;
+        const inset = narrow ? 16 : 18;
         const fontSize = fantasy
-          ? Math.max(building ? 11 : 8, Math.min(building ? 18 : 13, Math.min(w, h) / 8.4, (w - 16) / Math.max(4, r.label.length * 0.52)))
+          ? Math.max(
+              building ? (narrow ? 8 : 11) : 8,
+              Math.min(building ? (narrow ? 12 : 18) : 13, Math.min(w, h) / (narrow ? 11.4 : 8.4), (w - inset - 4) / Math.max(4, r.label.length * 0.54))
+            )
           : Math.max(6, Math.min(13, (w - 12) / Math.max(3, r.label.length * 0.58)));
-        const pillW = Math.min(w - 16, Math.max(36, r.label.length * fontSize * 0.56 + 16));
-        const pillH = fontSize + 8;
+        const pillPad = narrow ? 8 : 16;
+        const pillW = Math.min(w - inset, Math.max(narrow ? 26 : 36, r.label.length * fontSize * 0.54 + pillPad));
+        const pillH = fontSize + (narrow ? 4 : 8);
         const pillX = x + w / 2;
         const pillY = y + h / 2 - pillH / 2;
         const stairs = building && roomHasStairMark(r, rooms);

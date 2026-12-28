@@ -4,6 +4,7 @@
  * regenerate the map from the seed.
  */
 import type { WorldAtlasState } from './types';
+import { distToPolyline, extendRiverToWater, riverMouthReached } from './fantasyCartography';
 
 export interface WorldPoint {
   x: number;
@@ -225,33 +226,9 @@ function nearestLand(
   return { x: best.x, y: best.y };
 }
 
-function distToRing(p: WorldPoint, ring: WorldPoint[]): number {
-  let best = Infinity;
-  for (const q of ring) {
-    const d = Math.hypot(p.x - q.x, p.y - q.y);
-    if (d < best) best = d;
-  }
-  return best;
-}
-
-function nearestOnRings(p: WorldPoint, rings: WorldPoint[][]): WorldPoint | null {
-  let best: WorldPoint | null = null;
-  let bestD = Infinity;
-  for (const ring of rings) {
-    for (const q of ring) {
-      const d = Math.hypot(p.x - q.x, p.y - q.y);
-      if (d < bestD) {
-        bestD = d;
-        best = q;
-      }
-    }
-  }
-  return best;
-}
-
 function reachesWater(p: WorldPoint, coasts: WorldPoint[][], lakes: WorldPoint[][], tol = 24): boolean {
-  if (coasts.some((ring) => distToRing(p, ring) <= tol)) return true;
-  if (lakes.some((ring) => pointInRing(ring, p.x, p.y) || distToRing(p, ring) <= tol)) return true;
+  if (coasts.some((ring) => distToPolyline(p.x, p.y, ring) <= tol)) return true;
+  if (lakes.some((ring) => pointInRing(ring, p.x, p.y) || distToPolyline(p.x, p.y, ring) <= tol)) return true;
   return false;
 }
 
@@ -303,17 +280,14 @@ function extractGeography(
     const source = fromCells.length >= 2 ? fromCells : raw;
     const points = source.filter((p) => !coasts.length || onLand(coasts, p.x, p.y) || reachesWater(p, coasts, lakes, 18));
     if (points.length < 2) continue;
-    const mouth = points[points.length - 1]!;
-    if (!reachesWater(mouth, coasts, lakes, 22)) {
-      const shore = nearestOnRings(mouth, [...coasts, ...lakes]);
-      if (shore) points.push(shore);
-    }
-    const end = points[points.length - 1]!;
-    if (!reachesWater(end, coasts, lakes, 28) && points.length < 8) continue;
+    const traced = extendRiverToWater(points, coasts, lakes);
+    const simplified = extendRiverToWater(simplify(traced, traced.length > 40 ? 2 : 1), coasts, lakes);
+    const end = simplified[simplified.length - 1]!;
+    if (!reachesWater(end, coasts, lakes, 28)) continue;
     rivers.push({
       id: `river-${river.i}`,
       name: river.name ?? `River ${river.i}`,
-      points: simplify(points, points.length > 40 ? 2 : 1),
+      points: simplified,
       width: Math.max(1.4, Math.min(7, river.width ?? 2.2)),
     });
   }

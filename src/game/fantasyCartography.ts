@@ -148,6 +148,113 @@ export function boxesOverlap(a: LabelBox, b: LabelBox, pad = 0): boolean {
   return !(a.x + a.w + pad < b.x || b.x + b.w + pad < a.x || a.y + a.h + pad < b.y || b.y + b.h + pad < a.y);
 }
 
+export function distToPolyline(x: number, y: number, points: CartPoint[]): number {
+  if (!points.length) return Infinity;
+  if (points.length === 1) return Math.hypot(x - points[0]!.x, y - points[0]!.y);
+  let best = Infinity;
+  const last = points.length - 1;
+  const closed = points.length > 2 && Math.hypot(points[0]!.x - points[last]!.x, points[0]!.y - points[last]!.y) > 0.4;
+  const segs = closed ? points.length : last;
+  for (let i = 0; i < segs; i++) {
+    const a = points[i]!;
+    const b = points[(i + 1) % points.length]!;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / len2));
+    best = Math.min(best, Math.hypot(x - (a.x + dx * t), y - (a.y + dy * t)));
+  }
+  return best;
+}
+
+export function nearestOnRings(p: CartPoint, rings: CartPoint[][]): CartPoint | null {
+  return nearestPointOnRings(p, rings);
+}
+
+function nearestPointOnSegment(p: CartPoint, a: CartPoint, b: CartPoint): CartPoint {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
+  return { x: a.x + dx * t, y: a.y + dy * t };
+}
+
+export function nearestPointOnRings(p: CartPoint, rings: CartPoint[][]): CartPoint | null {
+  let best: CartPoint | null = null;
+  let bestD = Infinity;
+  for (const ring of rings) {
+    if (ring.length === 1) {
+      const d = Math.hypot(p.x - ring[0]!.x, p.y - ring[0]!.y);
+      if (d < bestD) {
+        bestD = d;
+        best = { ...ring[0]! };
+      }
+      continue;
+    }
+    for (let i = 0; i < ring.length; i++) {
+      const hit = nearestPointOnSegment(p, ring[i]!, ring[(i + 1) % ring.length]!);
+      const d = Math.hypot(p.x - hit.x, p.y - hit.y);
+      if (d < bestD) {
+        bestD = d;
+        best = hit;
+      }
+    }
+  }
+  return best;
+}
+
+export function riverMouthReached(
+  p: CartPoint,
+  coasts: CartPoint[][],
+  lakes: CartPoint[][],
+  tol = 5
+): boolean {
+  if (coasts.some((ring) => distToPolyline(p.x, p.y, ring) <= tol)) return true;
+  if (lakes.some((ring) => pointInAnyRing(p.x, p.y, [ring]) || distToPolyline(p.x, p.y, ring) <= tol)) return true;
+  return false;
+}
+
+function lakeMouth(p: CartPoint, lakes: CartPoint[][], tol = 5): boolean {
+  return lakes.some((ring) => pointInAnyRing(p.x, p.y, [ring]) || distToPolyline(p.x, p.y, ring) <= tol);
+}
+
+function leavesLandAhead(p: CartPoint, dx: number, dy: number, coasts: CartPoint[][], dist = 6): boolean {
+  if (!coasts.length) return false;
+  return !pointInAnyRing(p.x + dx * dist, p.y + dy * dist, coasts);
+}
+
+/** Nudge a river mouth onto the nearest coast or lake without inventing a long new course. */
+export function extendRiverToWater(points: CartPoint[], coasts: CartPoint[][], lakes: CartPoint[][]): CartPoint[] {
+  if (points.length < 2) return points;
+  const shores = [...coasts, ...lakes];
+  const end = points[points.length - 1]!;
+  const shore = nearestPointOnRings(end, shores);
+  if (!shore) return points;
+  const gap = Math.hypot(shore.x - end.x, shore.y - end.y);
+  if (gap <= 0.8) return points;
+  if (riverMouthReached(end, coasts, lakes, 6) || gap <= 36) {
+    return [...points.slice(0, -1), shore];
+  }
+  const prev = points[points.length - 2]!;
+  let dx = end.x - prev.x;
+  let dy = end.y - prev.y;
+  const len = Math.hypot(dx, dy) || 1;
+  dx /= len;
+  dy /= len;
+  const course = points.map((p) => ({ ...p }));
+  let cursor = { ...end };
+  for (let step = 0; step < 9; step++) {
+    cursor = { x: cursor.x + dx * 4, y: cursor.y + dy * 4 };
+    course.push(cursor);
+    if (riverMouthReached(cursor, coasts, lakes, 5) || lakeMouth(cursor, lakes, 5) || leavesLandAhead(cursor, dx, dy, coasts, 4)) {
+      const hit = nearestPointOnRings(cursor, shores);
+      if (hit && Math.hypot(hit.x - cursor.x, hit.y - cursor.y) <= 16) return [...course.slice(0, -1), hit];
+      return course;
+    }
+  }
+  return points;
+}
+
 function labelFits(c: { x: number; y: number }, size: { w: number; h: number }, occupied: LabelBox[]): boolean {
   const box = { x: c.x - size.w / 2, y: c.y - size.h / 2, w: size.w, h: size.h };
   return !occupied.some((o) => boxesOverlap(box, o, 2.4));
@@ -158,14 +265,15 @@ export function pickClearLabel(
   candidates: Array<{ x: number; y: number }>,
   size: { w: number; h: number },
   occupied: LabelBox[],
-  accept?: (c: { x: number; y: number }) => boolean
+  accept?: (c: { x: number; y: number }) => boolean,
+  maxRadius = 120
 ): { x: number; y: number } {
   const allowed = (c: { x: number; y: number }) => !accept || accept(c);
   for (const c of candidates) {
     if (allowed(c) && labelFits(c, size, occupied)) return c;
   }
   const origin = candidates.find(allowed) ?? candidates[0] ?? { x: 0, y: 0 };
-  for (let radius = 14; radius <= 120; radius += 10) {
+  for (let radius = 14; radius <= maxRadius; radius += 10) {
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2;
       const c = { x: origin.x + Math.cos(a) * radius, y: origin.y + Math.sin(a) * radius * 0.82 };

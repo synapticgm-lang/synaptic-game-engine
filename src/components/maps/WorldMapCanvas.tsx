@@ -6,6 +6,8 @@ import {
   catmullPath,
   coastMouth,
   coastPathFromRings,
+  distToPolyline,
+  extendRiverToWater,
   hash01,
   hashId,
   islandPath,
@@ -60,30 +62,64 @@ function coastPath(layout: WorldMapLayout): string {
 
 function mountains(x: number, y: number, ink: string, seed: number) {
   const peaks = [0, 1, 2].map((i) => {
-    const ox = (i - 1) * 16;
-    const h = 16 + hash(seed + i) * 10;
-    return `${x + ox},${y - h} ${x + ox - 12},${y + 8} ${x + ox + 12},${y + 8}`;
+    const ox = (i - 1) * 11;
+    const h = 12 + hash(seed + i) * 7;
+    return { ox, h, pts: `${x + ox},${y - h} ${x + ox - 8},${y + 5} ${x + ox + 8},${y + 5}` };
   });
   return (
-    <g opacity={0.9}>
-      {peaks.map((pts, i) => (
-        <polygon key={i} points={pts} fill="none" stroke={ink} strokeWidth={1.3} />
+    <g opacity={0.92}>
+      {peaks.map((peak, i) => (
+        <g key={i}>
+          <polygon points={peak.pts} fill="#d8c49a" fillOpacity={0.35} stroke={ink} strokeWidth={1.05} />
+          <path
+            d={`M ${x + peak.ox - 3} ${y + 2} L ${x + peak.ox} ${y - peak.h + 3} M ${x + peak.ox + 1} ${y - 1} L ${x + peak.ox + 4} ${y + 3}`}
+            fill="none"
+            stroke={ink}
+            strokeWidth={0.55}
+            opacity={0.7}
+          />
+        </g>
       ))}
-      <path d={`M ${x - 8} ${y - 6} L ${x - 2} ${y - 14} L ${x + 2} ${y - 8}`} fill="none" stroke={ink} strokeWidth={0.8} />
+    </g>
+  );
+}
+
+function hills(x: number, y: number, ink: string, seed: number) {
+  return (
+    <g opacity={0.88}>
+      {[0, 1, 2].map((i) => {
+        const ox = (i - 1) * 9;
+        const h = 5 + hash(seed + i) * 3;
+        return (
+          <path
+            key={i}
+            d={`M ${x + ox - 8} ${y + 3} Q ${x + ox} ${y - h} ${x + ox + 8} ${y + 3}`}
+            fill="none"
+            stroke={ink}
+            strokeWidth={1}
+          />
+        );
+      })}
     </g>
   );
 }
 
 function forest(x: number, y: number, ink: string, seed: number) {
   return (
-    <g opacity={0.85}>
-      {[0, 1, 2, 3, 4].map((i) => {
-        const ox = (hash(seed + i) - 0.5) * 28;
-        const oy = (hash(seed + i + 9) - 0.5) * 16;
+    <g opacity={0.9}>
+      {[0, 1, 2, 3].map((i) => {
+        const ox = (hash(seed + i) - 0.5) * 16;
+        const oy = (hash(seed + i + 9) - 0.5) * 10;
         return (
           <g key={i}>
-            <polygon points={`${x + ox},${y + oy - 9} ${x + ox - 6},${y + oy + 4} ${x + ox + 6},${y + oy + 4}`} fill="none" stroke={ink} strokeWidth={1} />
-            <line x1={x + ox} y1={y + oy + 4} x2={x + ox} y2={y + oy + 8} stroke={ink} strokeWidth={1} />
+            <polygon
+              points={`${x + ox},${y + oy - 6} ${x + ox - 4},${y + oy + 2} ${x + ox + 4},${y + oy + 2}`}
+              fill="#cbb98a"
+              fillOpacity={0.45}
+              stroke={ink}
+              strokeWidth={0.85}
+            />
+            <line x1={x + ox} y1={y + oy + 2} x2={x + ox} y2={y + oy + 5} stroke={ink} strokeWidth={0.8} />
           </g>
         );
       })}
@@ -91,10 +127,50 @@ function forest(x: number, y: number, ink: string, seed: number) {
   );
 }
 
-function settlementStamp(kind: string): 'stamp-castle' | 'stamp-tower' | 'stamp-town' {
-  if (/\b(city|fort|keep|castle)\b/i.test(kind)) return 'stamp-castle';
-  if (/\b(tower|landmark|ruin)\b/i.test(kind)) return 'stamp-tower';
-  return 'stamp-town';
+function settlementKind(kind: string): 'castle' | 'tower' | 'town' | 'village' {
+  if (/\b(city|fort|keep|castle)\b/i.test(kind)) return 'castle';
+  if (/\b(tower|landmark|ruin)\b/i.test(kind)) return 'tower';
+  if (/\b(town|port|harbor|harbour)\b/i.test(kind)) return 'town';
+  return 'village';
+}
+
+function InkedSettlement({ x, y, kind, ink }: { x: number; y: number; kind: string; ink: string }) {
+  const role = settlementKind(kind);
+  if (role === 'tower') {
+    return (
+      <g>
+        <rect x={x - 4} y={y - 12} width={8} height={16} fill="#e6d3a8" stroke={ink} strokeWidth={1.1} />
+        <polygon points={`${x - 6},${y - 12} ${x},${y - 18} ${x + 6},${y - 12}`} fill="#c4a574" stroke={ink} strokeWidth={1} />
+        <rect x={x - 1.4} y={y - 4} width={2.8} height={4} fill={ink} opacity={0.7} />
+      </g>
+    );
+  }
+  if (role === 'castle') {
+    return (
+      <g>
+        <rect x={x - 11} y={y - 6} width={22} height={12} fill="#e6d3a8" stroke={ink} strokeWidth={1.15} />
+        <rect x={x - 13} y={y - 12} width={6} height={10} fill="#e6d3a8" stroke={ink} strokeWidth={1} />
+        <rect x={x + 7} y={y - 12} width={6} height={10} fill="#e6d3a8" stroke={ink} strokeWidth={1} />
+        <polygon points={`${x - 8},${y - 6} ${x},${y - 13} ${x + 8},${y - 6}`} fill="#c4a574" stroke={ink} strokeWidth={1} />
+      </g>
+    );
+  }
+  if (role === 'town') {
+    return (
+      <g>
+        <rect x={x - 10} y={y - 3} width={9} height={8} fill="#e6d3a8" stroke={ink} strokeWidth={1} />
+        <polygon points={`${x - 11},${y - 3} ${x - 5.5},${y - 9} ${x},${y - 3}`} fill="#b98458" stroke={ink} strokeWidth={0.9} />
+        <rect x={x + 1} y={y - 5} width={10} height={10} fill="#e6d3a8" stroke={ink} strokeWidth={1} />
+        <polygon points={`${x},${y - 5} ${x + 6},${y - 12} ${x + 12},${y - 5}`} fill="#a56b45" stroke={ink} strokeWidth={0.9} />
+      </g>
+    );
+  }
+  return (
+    <g>
+      <rect x={x - 6} y={y - 2} width={12} height={8} fill="#e6d3a8" stroke={ink} strokeWidth={1} />
+      <polygon points={`${x - 7.5},${y - 2} ${x},${y - 9} ${x + 7.5},${y - 2}`} fill="#b98458" stroke={ink} strokeWidth={0.95} />
+    </g>
+  );
 }
 
 function regionBiome(name: string, seed: number): 'mountain' | 'forest' | 'hills' | 'wetland' {
@@ -229,112 +305,68 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
     : fantasy
       ? worldRiverCourse(layout.regions, coastRing, layout.width, layout.height)
       : [];
-  const terrainStamps: Array<{
+  const drawnRivers = (layout.rivers ?? []).map((river) => {
+    if (river.points.length < 2) return river;
+    return { ...river, points: extendRiverToWater(river.points, coastRings, layout.lakes ?? []) };
+  });
+  const riverLines = drawnRivers.map((river) => river.points);
+  const lakeRings = layout.lakes ?? [];
+  const terrainIcons: Array<{
     key: string;
-    id: 'stamp-mountain-range' | 'stamp-mountain' | 'stamp-forest' | 'stamp-pine-forest' | 'stamp-hills';
+    kind: 'mountain' | 'hills' | 'forest';
     x: number;
     y: number;
     w: number;
     h: number;
+    seed: number;
     opacity: number;
   }> = [];
+  const iconFits = (x: number, y: number, w: number, h: number) => {
+    const sx = x - w / 2;
+    const sy = y - h / 2;
+    if (coastRings.length && !stampFitsLand(sx, sy, w, h, coastRings, 10)) return false;
+    if (nearAny(x, y, layout.settlements, 28)) return false;
+    if (terrainIcons.some((icon) => Math.hypot(icon.x - x, icon.y - y) < (icon.w + w) * 0.42)) return false;
+    if (riverLines.some((line) => distToPolyline(x, y, line) < Math.max(w, h) * 0.55 + 10)) return false;
+    if (lakeRings.some((lake) => pointInAnyRing(x, y, [lake]) || distToPolyline(x, y, lake) < 12)) return false;
+    if (coastRings.some((ring) => distToPolyline(x, y, ring) < 16)) return false;
+    return true;
+  };
   if (fantasy && coastRing.length) {
-    const pushCluster = (
-      cx: number,
-      cy: number,
-      id: 'stamp-mountain-range' | 'stamp-mountain' | 'stamp-forest' | 'stamp-pine-forest' | 'stamp-hills',
-      count: number,
-      spread: number,
-      w: number,
-      h: number,
-      opacity: number,
-      key: string
-    ) => {
-      for (let i = 0; i < count; i++) {
-        const ang = hash01(cx * 0.13 + cy * 0.07 + i * 2.7) * Math.PI * 2;
-        const dist = i === 0 ? 0 : 18 + hash01(cx + i * 5) * spread;
-        const x = cx + Math.cos(ang) * dist;
-        const y = cy + Math.sin(ang) * dist * 0.72;
-        const sx = x - w / 2;
-        const sy = y - h / 2;
-        if (!stampFitsLand(sx, sy, w, h, coastRings, 22)) continue;
-        if (nearAny(x, y, layout.settlements, 58)) continue;
-        terrainStamps.push({
-          key: `${key}-${i}`,
-          id,
-          x: sx,
-          y: sy,
-          w,
-          h,
-          opacity,
-        });
-      }
+    const pushIcon = (x: number, y: number, kind: 'mountain' | 'hills' | 'forest', seed: number, opacity: number, key: string) => {
+      const w = kind === 'mountain' ? 34 : kind === 'forest' ? 26 : 28;
+      const h = kind === 'mountain' ? 24 : kind === 'forest' ? 20 : 14;
+      if (!iconFits(x, y, w, h)) return;
+      terrainIcons.push({ key, kind, x, y, w, h, seed, opacity });
     };
     layout.regions.forEach((region, ri) => {
       const biome = region.y < layout.height * 0.28 ? 'mountain' : regionBiome(region.name, hashId(region.id));
-      const opacity = region.revealed ? 0.96 : 0.7;
-      if (biome === 'mountain') {
-        pushCluster(region.x, region.y - 18, 'stamp-mountain-range', 3, 54, 210, 148, opacity, `mtn-${ri}`);
-        pushCluster(region.x + 36, region.y + 10, 'stamp-mountain', 2, 40, 168, 92, opacity, `peak-${ri}`);
-      } else if (biome === 'forest') {
-        pushCluster(region.x + 28, region.y + 22, 'stamp-forest', 5, 62, 188, 138, opacity, `wood-${ri}`);
-        pushCluster(region.x - 20, region.y + 48, 'stamp-pine-forest', 2, 36, 92, 118, opacity * 0.92, `pine-${ri}`);
-      } else if (biome === 'wetland') {
-        pushCluster(region.x + 20, region.y + 16, 'stamp-hills', 2, 40, 168, 86, opacity * 0.88, `wet-${ri}`);
-      } else {
-        pushCluster(region.x + 24, region.y + 20, 'stamp-hills', 2, 48, 176, 90, opacity * 0.9, `hil-${ri}`);
-        pushCluster(region.x - 30, region.y + 36, 'stamp-forest', 2, 34, 150, 110, opacity * 0.86, `copse-${ri}`);
-      }
+      const opacity = region.revealed ? 0.94 : 0.62;
+      const kind = biome === 'mountain' ? 'mountain' : biome === 'forest' ? 'forest' : 'hills';
+      pushIcon(region.x + 18, region.y - 16, kind, ri + 3, opacity, `biome-${ri}`);
+      pushIcon(region.x - 22, region.y + 14, kind === 'mountain' ? 'hills' : kind, ri + 11, opacity * 0.92, `biome-b-${ri}`);
+      if (biome === 'hills') pushIcon(region.x + 26, region.y + 22, 'forest', ri + 19, opacity * 0.88, `copse-${ri}`);
     });
     const northY = layout.height * 0.27;
-    for (let i = 0; i < 6; i++) {
-      const x = layout.width * (0.3 + i * 0.08);
-      const y = northY + (hash01(i + 21) - 0.5) * 36;
-      const w = i % 2 === 0 ? 210 : 168;
-      const h = i % 2 === 0 ? 142 : 92;
-      const sx = x - w / 2;
-      const sy = y - h / 2;
-      if (!stampFitsLand(sx, sy, w, h, coastRings, 22) || nearAny(x, y, layout.settlements, 64)) continue;
-      terrainStamps.push({
-        key: `north-${i}`,
-        id: i % 2 === 0 ? 'stamp-mountain-range' : 'stamp-mountain',
-        x: sx,
-        y: sy,
-        w,
-        h,
-        opacity: 0.94,
-      });
+    for (let i = 0; i < 7; i++) {
+      const x = layout.width * (0.3 + i * 0.07);
+      const y = northY + (hash01(i + 21) - 0.5) * 28;
+      pushIcon(x, y, 'mountain', i + 21, 0.92, `north-${i}`);
     }
     let fill = 0;
-    for (let gy = 150; gy < layout.height - 150; gy += 96) {
-      for (let gx = 150; gx < layout.width - 150; gx += 96) {
-        const x = gx + (hash01(fill + 3) - 0.5) * 36;
-        const y = gy + (hash01(fill + 8) - 0.5) * 36;
+    for (let gy = 150; gy < layout.height - 150; gy += 72) {
+      for (let gx = 150; gx < layout.width - 150; gx += 72) {
+        const x = gx + (hash01(fill + 3) - 0.5) * 22;
+        const y = gy + (hash01(fill + 8) - 0.5) * 22;
         fill += 1;
-        if (nearAny(x, y, layout.settlements, 70)) continue;
-        if (terrainStamps.some((s) => Math.hypot(s.x + s.w / 2 - x, s.y + s.h / 2 - y) < 88)) continue;
-        const forest = hash01(fill) > 0.42;
-        const w = forest ? 156 : 164;
-        const h = forest ? 114 : 84;
-        const sx = x - w / 2;
-        const sy = y - h / 2;
-        if (!stampFitsLand(sx, sy, w, h, coastRings, 22)) continue;
-        terrainStamps.push({
-          key: `fill-${fill}`,
-          id: forest ? 'stamp-forest' : 'stamp-hills',
-          x: sx,
-          y: sy,
-          w,
-          h,
-          opacity: 0.9,
-        });
+        pushIcon(x, y, hash01(fill) > 0.45 ? 'forest' : 'hills', fill + 40, 0.86, `fill-${fill}`);
       }
     }
   }
   const occupied: LabelBox[] = [
-    ...layout.settlements.map((s) => ({ x: s.x - 58, y: s.y - 52, w: 116, h: 88 })),
+    ...layout.settlements.map((s) => ({ x: s.x - 16, y: s.y - 18, w: 32, h: 28 })),
     ...layout.regions.map((r) => ({ x: r.x - 18, y: r.y - 18, w: 36, h: 36 })),
-    ...terrainStamps.map((s) => ({ x: s.x + s.w * 0.18, y: s.y + s.h * 0.18, w: s.w * 0.64, h: s.h * 0.64 })),
+    ...terrainIcons.map((icon) => ({ x: icon.x - icon.w / 2, y: icon.y - icon.h / 2, w: icon.w, h: icon.h })),
   ];
   const placedLabels: LabelBox[] = [];
   const settlementLabelAt = new Map<string, { x: number; y: number; w: number; h: number }>();
@@ -346,11 +378,11 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
         pickClearLabel(
           labelCandidates(
             [
-              { x: s.x + (s.x < layout.width / 2 ? 86 : -86), y: s.y + 16 },
-              { x: s.x, y: s.y + 58 },
-              { x: s.x, y: s.y - 62 },
-              { x: s.x + 78, y: s.y + 18 },
-              { x: s.x - 78, y: s.y + 18 },
+              { x: s.x + (s.x < layout.width / 2 ? 42 : -42), y: s.y + 16 },
+              { x: s.x, y: s.y + 28 },
+              { x: s.x, y: s.y - 30 },
+              { x: s.x + 40, y: s.y + 18 },
+              { x: s.x - 40, y: s.y + 18 },
               { x: s.x + 64, y: s.y + 52 },
               { x: s.x - 64, y: s.y + 52 },
               { x: s.x + 64, y: s.y - 48 },
@@ -650,18 +682,12 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
                 />
               );
             })}
-            {terrainStamps.map((stamp) => (
-              <FantasyStamp
-                key={stamp.key}
-                id={stamp.id}
-                x={stamp.x}
-                y={stamp.y}
-                w={stamp.w}
-                h={stamp.h}
-                opacity={stamp.opacity}
-                feather
-                maskId={`world-feather-${stamp.key}`}
-              />
+            {terrainIcons.map((icon) => (
+              <g key={icon.key} opacity={icon.opacity}>
+                {icon.kind === 'mountain' && mountains(icon.x, icon.y, '#3b2a18', icon.seed)}
+                {icon.kind === 'hills' && hills(icon.x, icon.y, '#3b2a18', icon.seed)}
+                {icon.kind === 'forest' && forest(icon.x, icon.y, '#3b2a18', icon.seed)}
+              </g>
             ))}
           </g>
         )}
@@ -694,11 +720,11 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
               ])}
           </g>
         )}
-        {(layout.rivers?.length ? layout.rivers : riverPts.length >= 2 ? [{ id: 'river-main', points: riverPts, width: 3.2, name: '' }] : []).map((river) =>
+        {(drawnRivers.length ? drawnRivers : riverPts.length >= 2 ? [{ id: 'river-main', points: riverPts, width: 3.2, name: '' }] : []).map((river) =>
           river.points.length >= 2 ? (
-            <g key={river.id} clipPath={`url(#land-${skin})`}>
-              <path d={catmullPath(river.points)} fill="none" stroke="#c4b48a" strokeWidth={Math.max(8, river.width * 3.4)} strokeLinecap="butt" opacity={0.55} />
-              <path d={catmullPath(river.points)} fill="none" stroke="#2f5558" strokeWidth={Math.max(3.2, river.width * 1.6)} strokeLinecap="butt" opacity={0.92} />
+            <g key={river.id} clipPath={coast ? `url(#land-${skin})` : undefined}>
+              <path d={catmullPath(river.points)} fill="none" stroke="#c4b48a" strokeWidth={Math.max(8, river.width * 3.4)} strokeLinecap="round" opacity={0.55} />
+              <path d={catmullPath(river.points)} fill="none" stroke="#2f5558" strokeWidth={Math.max(3.2, river.width * 1.6)} strokeLinecap="round" opacity={0.92} />
             </g>
           ) : null
         )}
@@ -739,9 +765,7 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
             />
           ) : null
         )}
-        {fantasy && (
-          <FantasyStamp id="stamp-forest" x={layout.width * 0.16 - 28} y={layout.height * 0.78 - 22} w={56} h={42} feather maskId="world-feather-isle" />
-        )}
+        {fantasy && forest(layout.width * 0.16, layout.height * 0.78, '#3b2a18', 7)}
         {fantasy && (
           <g pointerEvents="none" opacity={0.92}>
             <FantasyStamp id="stamp-sea-monster" x={48} y={layout.height - 168} w={148} h={98} blend="multiply" />
@@ -826,8 +850,8 @@ export const WorldMapCanvas: React.FC<Props> = ({ layout, skin, view, picked, on
           return (
             <g key={s.id} onClick={() => onPick(s.id)} data-fog={s.fog} opacity={s.fog === 'visited' ? 1 : 0.92}>
               <circle cx={s.x} cy={s.y} r={28} fill="transparent" />
-              {fantasy && stampFitsLand(s.x - 58, s.y - 50, 116, 84, coastRings, 2) ? (
-                <FantasyStamp id={settlementStamp(s.kind)} x={s.x - 58} y={s.y - 50} w={116} h={84} blend="multiply" />
+              {fantasy && stampFitsLand(s.x - 16, s.y - 18, 32, 28, coastRings, 2) ? (
+                <InkedSettlement x={s.x} y={s.y} kind={s.kind} ink="#3b2a18" />
               ) : !fantasy && (s.kind === 'city' || s.kind === 'fort') ? (
                 <g>
                   <rect x={s.x - 10} y={s.y - 8} width={20} height={14} fill={s.fog === 'visited' ? p.visited : p.muted} stroke={p.ink} strokeWidth={1.4} />
