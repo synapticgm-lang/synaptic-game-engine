@@ -422,7 +422,10 @@ export function applyPresentTrimOnTravel(
   const behindSame =
     (state.sceneFacts?.leftBehind ?? []).length === dropped.length
     && dropped.every((p, i) => p === (state.sceneFacts?.leftBehind ?? [])[i]);
-  const killSame = !clearCorpse || !state.sceneFacts?.lastKill;
+  const kill = state.sceneFacts?.lastKill;
+  // The fight lost this turn is what moved the player here. It leaves no body behind, and the page still has to tell it.
+  const keptKill = kill?.outcome === 'defeat' && kill.turn === state.turn ? kill : undefined;
+  const killSame = !clearCorpse || !kill || kill === keptKill;
   const pendingSame = !clearCorpse || !state.sceneFacts?.pendingEncounter;
   // A move leaves the old place's crowd, noise, mood and beat behind; the new place's scale comes from the place.
   const moodReset = sameLoc
@@ -456,7 +459,7 @@ export function applyPresentTrimOnTravel(
     ...(moodReset ?? {}),
     ...(clearCorpse
       ? {
-          lastKill: undefined,
+          lastKill: keptKill,
           pendingEncounter: undefined,
           pendingSpawnPreface: undefined,
         }

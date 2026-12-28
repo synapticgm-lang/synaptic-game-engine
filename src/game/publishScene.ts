@@ -4,7 +4,7 @@
  */
 import { draftContradictsSettledObjects, resolveObjectClaim } from './claimedWork';
 import { renderEmergencyScene, renderSystemDisplay, type ScenePlan } from './scenePlan';
-import { proseBreaksMechanicalTruth } from './completedEventPacket';
+import { mechanicalFault } from './completedEventPacket';
 import { livingHostileRoster } from './hostileRoster';
 import { peopleHere } from './scenePresence';
 import { storyHasBody } from './turnAsk';
@@ -45,6 +45,8 @@ function lostSpeechIssue(lost: LostSpeech): string {
         ? lost.speaker
           ? `It speaks as the player. ${lost.speaker} answers the player, as ${lost.speaker}, in new words.`
           : 'It reads as if the player says it. Name who says it, beside the words.'
+      : lost.name
+        ? `"${lost.name}" is not a name in this scene. Say the same thing without it.`
       : lost.speaker
         ? 'Keep what they mean, in plain words, with only the names in the REF ENUM.'
         : 'Set its speaker_tok to the person here who says it, from the REF ENUM.';
@@ -90,9 +92,8 @@ export function candidateIssues(state: GameState, packet: CompletedEventPacket, 
   if (draftContradictsSettledObjects(state, packet.playerAction ?? '', text)) {
     issues.push('The draft treats a missing object or a failed craft as real.');
   }
-  if (proseBreaksMechanicalTruth(undefined, state, text)) {
-    issues.push('The draft contradicts a settled mechanical fact.');
-  }
+  const fault = mechanicalFault(undefined, state, text);
+  if (fault) issues.push(fault);
   const addressee = (packet.settledTurn?.speech?.addressee ?? '').trim();
   const askedRaw = (packet.playerAction ?? '').replace(new RegExp(`^ask\\s+${addressee.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+`, 'i'), '');
   const asked = askedRaw.replace(/[?.!]+$/g, '').trim().toLowerCase();

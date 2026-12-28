@@ -299,6 +299,10 @@ export function extractTokenCandidates(raw: string): string[] {
   return [body];
 }
 export function lineHasMidSentenceCapital(text: string): boolean {
+  return !!midSentenceCapital(text);
+}
+/** The first capitalised word that does not open a sentence or a quote. */
+function midSentenceCapital(text: string): string | null {
   const stripped = (text ?? '').replace(TOK_RE, '·');
   let sentenceStart = true;
   const parts = stripped.split(/(\s+)/);
@@ -312,11 +316,11 @@ export function lineHasMidSentenceCapital(text: string): boolean {
     // The pronoun "I" ("What I want", "I'm") is grammar in any spoken line, never an invented name.
     const pronounI = /^I(?:['\u2019](?:m|ll|ve|d))?$/.test(bare);
     if (!sentenceStart && !opensQuote && !pronounI && /^[A-Z][A-Za-z''-]*$/.test(bare)) {
-      return true;
+      return bare;
     }
     sentenceStart = /[.!?]["')\]]*$/.test(part);
   }
-  return false;
+  return null;
 }
 const NUM_WORDS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -844,18 +848,18 @@ function pcVoiceIn(text: string, pcName?: string, playerWords?: string): 'said' 
 const NAMED_PERSON = /(?<=(?:[,;]|[\u2013\u2014]|\b(?:and|but))\s+)([A-Z][a-z'\u2019-]+(?:\s+[A-Z][a-z'\u2019-]+)?)(?=\s+[a-z])/g;
 const nameWords = (n: string) => n.split(/[\s\u2013\u2014-]+/).map((w) => w.replace(/['\u2019]s$/, '')).filter((w) => w.length >= 3 && /^[A-Z]/.test(w));
 /** Named people a line introduces; a name sharing a word with a known person's name clashes and is left out. */
-export function namedPersonCandidates(text: string, knownNames: readonly string[]): { names: string[]; clash: boolean } {
+export function namedPersonCandidates(text: string, knownNames: readonly string[]): { names: string[]; clash: boolean; clashing?: string } {
   const known = new Set(knownNames.flatMap(nameWords));
   const full = new Set(knownNames.map((n) => n.toLowerCase()));
   const names: string[] = [];
-  let clash = false;
+  let clashing: string | undefined;
   for (const m of (text ?? '').matchAll(NAMED_PERSON)) {
     const name = m[1]!;
     if (name === 'I' || full.has(name.toLowerCase())) continue;
-    if (nameWords(name).some((w) => known.has(w))) clash = true;
+    if (nameWords(name).some((w) => known.has(w))) clashing ??= name;
     else names.push(name);
   }
-  return { names: [...new Set(names)], clash };
+  return { names: [...new Set(names)], clash: !!clashing, ...(clashing ? { clashing } : {}) };
 }
 /** P-5d — named people a line introduces that no known name holds, to register as cast. */
 export function introducedNamedPeople(text: string, knownNames: readonly string[]): string[] {
@@ -866,6 +870,10 @@ export function introducedNamedPeople(text: string, knownNames: readonly string[
  * writer may introduce one and it joins the cast (`registerWriterIntroductions`).
  */
 function lineNameReason(text: string, enumRefs: LedgerRef[], knownNames: string[]): 'capital' | null {
+  return unhandedNameIn(text, enumRefs, knownNames) ? 'capital' : null;
+}
+/** The name in a line that the scene never handed the writer. */
+function unhandedNameIn(text: string, enumRefs: LedgerRef[], knownNames: string[]): string | null {
   // 28g — names the ledger already knows (REF ENUM, places, exits, the player) are not inventions.
   // A handed name typed with the other apostrophe ("Summons' Price" for "Summons’ Price") is the same name.
   const apos = (s: string) => s.replace(/[\u2018\u2019]/g, "'");
@@ -886,10 +894,9 @@ function lineNameReason(text: string, enumRefs: LedgerRef[], knownNames: string[
   }
   // P-5d: an invented named person who clashes with no known name is the writer's licence; it is registered.
   const people = namedPersonCandidates(capText, [...enumRefs.map((r) => r.display), ...knownNames].filter(Boolean));
-  if (people.clash) return 'capital';
+  if (people.clashing) return people.clashing;
   for (const name of people.names) capText = capText.split(name).join('someone');
-  if (lineHasMidSentenceCapital(capText)) return 'capital';
-  return null;
+  return midSentenceCapital(capText);
 }
 export function plainLineFactProblem(text: string, state: GameState, packet?: CompletedEventPacket): string | null {
   const handed = handedCountText(state, packet);
@@ -1934,7 +1941,7 @@ function seatLiveSpeakers(beat: TokenBeat, enumRefs: LedgerRef[], state: GameSta
 /** Quoted words that are a spoken sentence. A name or a sign in quotes ("the Bell") is not. */
 const SPOKEN_QUOTE = /[.!?,\u2026\u2014-]$/;
 /** Words somebody spoke in the draft, on any kind of line, that are not on the page. The player's own words are not a loss. */
-function lostSpeechOf(beat: TokenBeat, enumRefs: LedgerRef[], packet: CompletedEventPacket | undefined, prose: string, pc: string, reasonOf: (line: TokenLine) => string | undefined): LostSpeech[] {
+function lostSpeechOf(beat: TokenBeat, enumRefs: LedgerRef[], known: string[], packet: CompletedEventPacket | undefined, prose: string, pc: string, reasonOf: (line: TokenLine) => string | undefined): LostSpeech[] {
   const rowOf = beatRowOf(beat, enumRefs);
   const flat = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const page = ` ${flat(prose)} `;
@@ -1948,7 +1955,9 @@ function lostSpeechOf(beat: TokenBeat, enumRefs: LedgerRef[], packet: CompletedE
     if ((line.fn !== 'speech' && !quotes.length) || isPlayersLine(line, beat, packet, pc)) return [];
     if (!flat(words) || (quotes.length ? quotes : [flat(words)]).every((quote) => page.includes(` ${quote} `))) return [];
     const row = line.speaker_tok ? rowOf(line.speaker_tok) : undefined;
-    return [{ words, reason: reasonOf(line) ?? 'unpainted', ...(row && canTakeSpeech(row) ? { speaker: row.display } : {}) }];
+    const reason = reasonOf(line) ?? 'unpainted';
+    const name = reason === 'capital' ? unhandedNameIn(line.text, enumRefs, known) : null;
+    return [{ words, reason, ...(name ? { name } : {}), ...(row && canTakeSpeech(row) ? { speaker: row.display } : {}) }];
   });
 }
 export function salvageTokenJsonProse(raw: string, enumRefs: LedgerRef[]): string {
@@ -2064,7 +2073,7 @@ export function spokenLinesOf(beat: TokenBeat, enumRefs: LedgerRef[]): SpokenLin
   return out;
 }
 /** A line somebody here spoke that did not reach the page, and why. The page is not finished without it. */
-export type LostSpeech = { words: string; reason: string; speaker?: string };
+export type LostSpeech = { words: string; reason: string; speaker?: string; /** The name nobody handed the writer. */ name?: string };
 /** A writer line the line gate dropped: painted, why, and the kept sentence it followed ('' at the start). */
 export type DroppedLine = { sentence: string; reason: string; after: string };
 export function storySentences(prose: string): number {
@@ -2129,7 +2138,7 @@ export function acceptTokenOrLedgerStory(
     ...(opts?.alt ? extractTokenCandidates(opts.alt) : []),
   ].filter((s, i, arr) => arr.findIndex((x) => x === s) === i);
   const lostFrom = (draft: TokenBeat, page: string): { lostSpeech?: LostSpeech[] } => {
-    const lostSpeech = lostSpeechOf(draft, enumRefs, packet, page, pcName ?? '', (line) =>
+    const lostSpeech = lostSpeechOf(draft, enumRefs, known, packet, page, pcName ?? '', (line) =>
       classifyTokenLine(line, draft, enumRefs, known, counts, said, pcName, packet?.playerAction, world, addressedSpeakerOf(packet)).reason);
     return lostSpeech.length ? { lostSpeech } : {};
   };

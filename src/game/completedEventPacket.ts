@@ -61,6 +61,7 @@ import {
 } from './systemHousing';
 import { isNeverCastTitle } from './neverCast';
 import { kitRefDisplay, turnUsesKit } from './inventory';
+import { isHealingItem, itemKinds, resolveCarriedConsumable } from './itemResolver';
 import { isAtmosphereOnlyBeat } from './semanticLoopDetector';
 import {
   hallTalkAsksPanel,
@@ -700,17 +701,9 @@ export function resolveOfferedChipFromState(
   return null;
 }
 
-/** Brief 14 — item id from inventory when the typed line names a consumable on the bag list. */
+/** The carried consumable the typed line means: its full name, or any description every word of which fits it. */
 export function resolveItemIdFromState(state: GameState, input: string): string | null {
-  const clause = (input ?? '').toLowerCase();
-  if (!clause) return null;
-  const hit = (state.inventory ?? []).find((it) => {
-    const name = (it.name ?? '').trim();
-    if (!name || (it.quantity ?? 1) <= 0) return false;
-    if (it.itemType !== 'consumable') return false;
-    return clause.includes(name.toLowerCase());
-  });
-  return hit?.id ?? null;
+  return resolveCarriedConsumable(state.inventory, input)?.id ?? null;
 }
 
 /** Packet / loiter helper: verb from the resolved action id (hall-talk lines stay spoken via isHallTalkPlayerLine). */
@@ -1090,6 +1083,8 @@ export type PacketBuildExtras = {
   readerStepResults?: Array<{ tried: string; done: boolean; reason: string }>;
   /** Brief 103 — this turn's raised problems and offers (`questOffers.applyQuestOfferTurn`). */
   questCues?: string[];
+  /** The quest steps this turn's action took, told as past events. */
+  questSteps?: string[];
   /** The travel engine's commit this turn: the only source of 'arrived' / 'set out' and the other travel results. */
   travel?: {
     arrived: boolean;
@@ -2061,6 +2056,9 @@ function movementLine(state: GameState, stay: string): string {
     const nothing = from ? `; nothing more happens at ${from}` : '';
     return `Turned back this turn:${left} back to ${here}, a short way after leaving it. ${here} is the same scene as it was left: the same people, mood and open questions — show them on the return; never say nothing changed, that no one stepped forward, or that no new place was picked out. Not a new arrival${nothing}.`;
   }
+  if (movedNow && state.lifelineFact) {
+    return `Moved this turn: carried from the lost fight to ${here} by the lifeline. Narrate the waking at ${here}; no walk, trip or arrival on foot.`;
+  }
   if (movedNow && from) {
     const pc = (state.character?.name ?? '').trim() || 'The player character';
     const walk = c?.tripArrivalTurn === state.turn
@@ -2599,11 +2597,6 @@ export function emptySceneCrowdConstraint(state: GameState, playerAction: string
   return 'FACT: There is no crowd or arguing villagers here — narrate the empty place instead of inventing villagers.';
 }
 
-function inventoryQty(state: GameState, name: string): number {
-  const want = name.toLowerCase();
-  return (state.inventory ?? []).reduce((n, item) => n + ((item.name ?? '').toLowerCase() === want ? (item.quantity ?? 1) : 0), 0);
-}
-
 function isBareInsightLabel(line: string): boolean {
   const text = (line ?? '').replace(/\.$/, '').trim();
   return !text
@@ -2657,32 +2650,47 @@ function unquotedNarration(prose: string): string {
   return (prose ?? '').replace(/["“][^"”]*["”]/g, ' ');
 }
 
+const DRANK = /\b(?:drank|downed|gulped|swallowed|drained|quaffed|had\s+drunk)\b(?:(?!\b(?:from|of water|ale|wine|and|but)\b)[^.!?;]){0,48}?\b(?:vial|draught|potion|elixir|tonic|philtre)\b/i;
+const VESSEL_DRUNK = /\b(?:vial|draught|potion|elixir|tonic|philtre)\b[^.!?;]{0,60}?\b(?:drank|downed|gulped|swallowed|drained|quaffed)\s+(?:it|the lot|all of it)\b/i;
+const NOT_DRUNK = /\b(?:not|never|no|nothing|without|before|almost|nearly|instead of|tried to|failed to|could|would|should|might|if|unless)\b|n['’]t\b/i;
+
+/** The page says a potion went down. Reaching for one, failing to, or thinking of it is only the attempt. */
+function narratesDrinking(prose: string): boolean {
+  return splitProseSentences(unquotedNarration(prose)).some((sentence) => {
+    const claim = sentence.match(DRANK) ?? sentence.match(VESSEL_DRUNK);
+    return !!claim && !NOT_DRUNK.test(sentence.slice(0, (claim.index ?? 0) + claim[0].length));
+  });
+}
+
 export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: GameState, prose: string): boolean {
+  return !!mechanicalFault(prior, state, prose);
+}
+
+/** The settled fact a page contradicts, in words the writer can fix it from. */
+export function mechanicalFault(prior: GameState | undefined, state: GameState, prose: string): string | null {
   const text = prose ?? '';
   const gained = prior ? inventoryGained(prior, state) : !!state.completedEvent?.itemsAdded;
-  if (!gained && proseClaimsUngroundedWork(state, state.completedEvent?.playerAction ?? '', text)) return true;
+  if (!gained && proseClaimsUngroundedWork(state, state.completedEvent?.playerAction ?? '', text)) return 'The draft shows made or repaired work, or a thing in hand, that the player does not have.';
   const buyFailed = state.completedEvent?.settledTurn?.kind === 'buy' && state.completedEvent.settledTurn.outcome !== 'success';
   if (buyFailed && /\b(?:set|laid|placed|handed|bought|paid)\b/i.test(unquotedNarration(text)) && /\b(?:iron|coal|crate|goods)\b/i.test(unquotedNarration(text))) {
-    return true;
+    return 'The purchase did not happen. No coin was paid and no goods changed hands.';
   }
   if (buyFailed) {
     const price = (state.completedEvent?.settledTurn?.fact ?? '').match(/\b(\d+)\s+coin\b/i)?.[1];
     const quoted = [...text.matchAll(/["“]([^"”]+)["”]/g)].map((row) => row[1] ?? '').join(' ');
     if (price && /\b(?:coin|price|cost)\b/i.test(quoted) && !new RegExp(`\\b${price}\\b`).test(quoted) && /\b\d+\b/.test(quoted)) {
-      return true;
+      return `The asking price is ${price} coin. The draft quotes another number.`;
     }
   }
-  const draughtBefore = prior ? inventoryQty(prior, 'Minor Healing Draught') : inventoryQty(state, 'Minor Healing Draught');
-  const draughtNow = inventoryQty(state, 'Minor Healing Draught');
-  if (/\b(?:drank|drunk|drink)\b/i.test(text) && /\b(?:vial|draught|potion)\b/i.test(text) && draughtNow >= draughtBefore && draughtNow > 0) {
-    return true;
-  }
+  const drinks = (state.inventory ?? []).filter((item) => itemKinds(item).has('potion') && (item.quantity ?? 1) > 0);
+  const spentOne = prior ? !!consumedItemThisTurn(prior, state) : !!state.completedEvent?.consumedItem;
+  if (!spentOne && drinks.length && narratesDrinking(text)) return `Nothing was drunk this turn. ${drinks[0]!.name} is still full.`;
   const spent = prior ? spentStatPoints(state) > spentStatPoints(prior) : !!state.completedEvent?.statPointSpent;
   if (!spent && /\b(?:committed it to Constitution|pushed them into Constitution|spent a (?:stat )?point|point was waiting|HP total ticked up|points were allocated|settling of vitality|unseen points)\b/i.test(text)) {
-    return true;
+    return 'No stat point was spent this turn.';
   }
   const level = state.character?.level ?? 1;
-  if (level !== 1 && /\bLevel one\b/i.test(text)) return true;
+  if (level !== 1 && /\bLevel one\b/i.test(text)) return `The player is level ${level}.`;
   const hpNow = state.character?.hp ?? 0;
   const hpDropped = (prior && hpNow < (prior.character?.hp ?? hpNow))
     || (() => {
@@ -2692,31 +2700,30 @@ export function proseBreaksMechanicalTruth(prior: GameState | undefined, state: 
       return Number.isFinite(was) && hpNow < was;
     })();
   if (hpDropped && /\b(?:nothing had changed|nothing changed|told them nothing)\b/i.test(text)) {
-    return true;
+    return 'The player lost health this turn. The draft says nothing changed.';
   }
   if (prior && (state.character?.hp ?? 0) <= (prior.character?.hp ?? 0) && /\bHP total ticked up\b/i.test(text)) {
-    return true;
+    return 'Health did not go up this turn.';
   }
   const waiting = unspentPointsWaiting(state);
   if (waiting > 0 && /\b(?:no new points waited|no (?:stat )?points? (?:were |was )?waiting|nothing waited there|no unspent stat points?|no (?:unspent )?stat points? to assign|panel showed no unspent|free points dropped to zero|points dropped to zero|no free points(?: left)?)\b/i.test(text)) {
-    return true;
+    return `The player still has ${waiting} unspent stat point${waiting === 1 ? '' : 's'}.`;
   }
-  const holdsDraught = (state.inventory ?? []).some((item) => /draught|vial|potion/i.test(item.name ?? '') && (item.quantity ?? 1) > 0);
-  if ((draughtNow > 0 || holdsDraught) && /\b(?:vial|draught|potion)\b(?:(?!\b(?:and|but|while)\b)[^.!?;,])*(?:[.!?;,]\s+(?:(?:and|but)\s+)?it)?\s(?:was|is|sat) empty\b/i.test(text)) {
-    return true;
+  if (!spentOne && drinks.length && /\b(?:vial|draught|potion)\b(?:(?!\b(?:and|but|while)\b)[^.!?;,])*(?:[.!?;,]\s+(?:(?:and|but)\s+)?it)?\s(?:was|is|sat) empty\b/i.test(text)) {
+    return `${drinks[0]!.name} is still full. Nothing was drunk this turn.`;
   }
-  if (draughtNow > 0 && /\b(?:no healing draught|found no healing draught|no draught there)\b/i.test(text)) {
-    return true;
+  if (drinks.some(isHealingItem) && /\b(?:no healing draught|found no healing draught|no draught there)\b/i.test(text)) {
+    return `The player carries ${drinks.find(isHealingItem)!.name}.`;
   }
   for (const item of state.inventory ?? []) {
     const name = (item.name ?? '').trim();
     const qty = item.quantity ?? 1;
     if (!name || qty < 2) continue;
     const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (new RegExp(`\\b(?:only(?:\\s+had)?\\s+one|a single|just one|only one)\\s+${esc}\\b`, 'i').test(text)) return true;
-    if (new RegExp(`\\b${esc}\\b[^.!?]{0,40}\\b(?:only(?:\\s+had)?\\s+one|a single|just one)\\b`, 'i').test(text)) return true;
+    if (new RegExp(`\\b(?:only(?:\\s+had)?\\s+one|a single|just one|only one)\\s+${esc}\\b`, 'i').test(text)) return `The player carries ${qty} of ${name}, not one.`;
+    if (new RegExp(`\\b${esc}\\b[^.!?]{0,40}\\b(?:only(?:\\s+had)?\\s+one|a single|just one)\\b`, 'i').test(text)) return `The player carries ${qty} of ${name}, not one.`;
   }
-  return false;
+  return null;
 }
 
 function unspentPointsWaiting(state: GameState): number {
@@ -2743,6 +2750,7 @@ export function travelDirectionConstraint(state: GameState): string {
   const { from, here, moved } = travelEnds(state);
   if (!here) return '';
   if (!moved) return `TRAVEL: still at ${here}. Do not narrate leaving, walking away, or walking out of ${here}${from ? `, and do not narrate leaving ${from}` : ''}.`;
+  if (state.lifelineFact) return `TRAVEL: none on foot. The lifeline carried them to ${here}, and they woke there.`;
   if (!from) return `TRAVEL: arrived at ${here}. Do not narrate setting out from ${here} or aiming for ${here}.`;
   return `TRAVEL: from ${from} to ${here}. Narrate arrival at ${here}. Never write that they left ${here}, walked out of ${here}, walked away from ${here}, set out from ${here}, or aimed for ${here}.`;
 }

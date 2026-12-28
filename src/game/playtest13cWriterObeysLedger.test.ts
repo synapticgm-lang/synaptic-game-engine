@@ -119,7 +119,8 @@ describe('playtest13c — writer obeys the ledger', () => {
     expect(facing).toMatch(/YOU MAY ONLY MENTION:/);
     expect(facing).toMatch(/Lene/);
     expect(facing).not.toMatch(/Orel Vane/);
-    expect(formatWriterFacingEvent(packet)).not.toMatch(/do not invent/i);
+    // The question lands on Lene, who is here. The one limit named is the thing asked about, never a cast rail.
+    expect(formatWriterFacingEvent(packet).match(/do not invent[^\n]*/gi)).toEqual(['Do not invent: what is this readers ribbon and copied line you offer.']);
     expect(packet.allowlist.some((n) => /Lene/i.test(n))).toBe(true);
     expect(packet.allowlist.some((n) => /Orel/i.test(n))).toBe(false);
   });

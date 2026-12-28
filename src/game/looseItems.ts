@@ -8,6 +8,8 @@ import { chestProfileForGrade, rollLoot } from './lootTableRegistry';
 import { isOpenContainerAction, isSearchTargetEmpty, normalizeSearchTarget, recordEmptySearch } from './searchContinuity';
 import { matchesLastKillName } from './combatAuthority';
 import { exitPlaceNames } from './placeNames';
+import { prosePlaceName } from './locationName';
+import { soughtPlaceFact } from './placeSeek';
 import { addCoins, gainLootMoney, lootMoneyFound, lootMoneyText } from './rules/coins';
 import { isRewardBoxOpenLine } from './rules/achievements';
 import { parsePlayerIntent } from './intentParser';
@@ -337,6 +339,8 @@ function searchOutsideDungeon(
   const text = (playerInput ?? '').trim();
   // L2 — System reward-box opens are settleRewardBox only; never a world "box" search.
   if (isRewardBoxOpenLine(text)) return { state: clearSearchFound(state), receipts: [] };
+  const place = state.activeEncounter ? null : soughtPlaceFact(state, text, prosePlaceName(state));
+  if (place) return { state: clearSearchFound(state), receipts: [`Search: ${place}`] };
   const exits = state.activeEncounter ? null : checkExits(state, text);
   if (exits) return { ...exits, state: clearSearchFound(exits.state) };
   const opensContainer = isOpenContainerAction(text);

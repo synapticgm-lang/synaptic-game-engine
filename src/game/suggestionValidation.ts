@@ -232,9 +232,12 @@ function collectUnsupportedClaims(input: string, state: GameState, patterns: Reg
       // "offer to work" / "offer Hale Jessop a deal" is speech, not a bag item.
       if (/^to\b/.test(key) || /^(?:a |an |the )?(?:fair )?deal\b/.test(key)) continue;
       // "a drink for their trouble" is a courtesy, not a bag item named "for their trouble".
-      if (/^(?:for|from|about|with|of|in|at|by)\b/.test(key)) continue;
+      if (/^(?:for|from|about|with|of|in|at|by|what|whatever)\b/.test(key)) continue;
       const people = personCatalog(state);
       if (people.some((n) => n === key || key.includes(n) || n.includes(key))) continue;
+      // "give the Baroness what I learned": the first word is who receives it, by title or one name.
+      const receiver = key.split(/\s+/)[0] ?? '';
+      if (receiver.length >= 3 && people.some((n) => n.split(/\s+/).includes(receiver))) continue;
       // Pronoun / deixis ("toss it up") is not an inventory name.
       if (isDeixisObjectClaim(claimed)) continue;
       // Thing lying in the scene (cobble on the road) is scenery, not a bag claim.

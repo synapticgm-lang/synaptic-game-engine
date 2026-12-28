@@ -13,6 +13,8 @@ import { presentNpcRecords } from './npcRecords';
 import { isJourneyUnderway } from './travelJourney';
 import { splitProseSentences } from './proseSentences';
 import { livingHostileRoster } from './hostileRoster';
+import { resolveCarriedConsumable, resolveCarriedItem } from './itemResolver';
+import { SEEK_VERB, soughtPhrase } from './placeSeek';
 
 /** Local copy so the edge intent parser does not pull the ability-point module graph. */
 function looksLikeStatSpendLine(input: string): boolean {
@@ -155,7 +157,7 @@ const RULES: { kind: IntentKind; re: RegExp; label: string }[] = [
   { kind: 'observe', re: /\b(practice|test\s+(?:the\s+)?[\w'-]+(?:\s+[\w'-]+){0,3}\s+balance|a\s+few\s+swings|warm[- ]?up)\b/i, label: 'Practice' },
   { kind: 'attack', re: /\b(attack|strike|slash|stab|shoot|fight|hit|melee|cast fireball|swing\s+(?:at|toward|towards)|grapple|shove|punch|wrestle|brawl|fistfight|unarmed)\b/i, label: 'Attack' },
   { kind: 'cast', re: /\b(cast|channel|invoke|spell)\b/i, label: 'Cast / magic' },
-  { kind: 'use_item', re: /\b(use|drink|eat|equip|wield|throw|deploy|attune)\b/i, label: 'Use item' },
+  { kind: 'use_item', re: /\b(use|drink|quaff|swallow|gulp|uncork|eat|equip|wield|throw|deploy|attune)\b/i, label: 'Use item' },
   { kind: 'talk', re: TALK_VERB, label: 'Talk' },
   { kind: 'search', re: /\b(search|loot|rummage|investig\w*|open chest|pick lock)\b/i, label: 'Search / interact' },
   // T10AB — "Read <person>" is Wisdom (Insight); document/search "read the page" stays search/observe below.
@@ -776,28 +778,37 @@ export function maskKnownEntities(clause: string, ctx: IntentSheetContext = { pe
   return text.replace(/\s+/g, ' ').trim();
 }
 
-function craftPredicateText(clause: string, ctx?: IntentSheetContext): string {
-  const masked = maskKnownEntities(clause, ctx);
-  return masked
-    .replace(/\b(?:at|in|to|near|by|beside)\s+(?:the\s+)?(?:forge|smithy|anvil)\b/gi, ' ')
-    .replace(/\b(?:the\s+)?(?:black)?smith\s+who\b/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+/**
+ * "Forge" and "smith" are work only as a verb with something to make. After an article, or with nothing following,
+ * they are the place and the trade.
+ */
+const FORGE_WORK = /(?:^|\b(?:i|we|to|and|then|will|can|could|would|should|must|shall|i['’]ll|now|carefully|quickly|try)\s+|,\s*)(?:forge|smith)\s+(?!(?:at|in|on|by|near|beside|where|who|whom|whose|that|which|and|or|for|from|with|to|is|was|again|here|there)\b)(?=\S)/i;
+const MEND_WORK = /\b(?:repair|mend|sharpen)\b/i;
+/** Making something at a forge says the same as forging it. */
+const MADE_AT_FORGE = /\b(?:make|craft|shape|beat)\s+(?!(?:(?:my|our)\s+way|for|sure|camp|it|peace)\b)(?=\S)/i;
+const FORGE_NAMED = /\b(?:forge|smithy|anvil)\b/i;
+
+/** What follows the smithing verb of a clause, or null. A verb inside "look for somewhere to forge a knife" is only what is sought. */
+function craftedWords(clause: string, ctx?: IntentSheetContext): string | null {
+  const text = maskKnownEntities(clause, ctx);
+  const verb = text.match(MEND_WORK) ?? text.match(FORGE_WORK) ?? (FORGE_NAMED.test(text) ? text.match(MADE_AT_FORGE) : null);
+  if (!verb) return null;
+  const end = (verb.index ?? 0) + verb[0].length;
+  const seek = text.slice(0, end).match(SEEK_VERB);
+  // A new act after "and" or "then" is its own work, not part of what is sought.
+  if (seek && !/\b(?:and|then)\b|[,;]/i.test(text.slice((seek.index ?? 0) + seek[0].length, end))) return null;
+  return text.slice(end).trim();
 }
 
 function craftActClause(clause: string, ctx?: IntentSheetContext): boolean {
   const text = (clause ?? '').replace(/\s+/g, ' ').trim();
   if (!text || governingQuestion(text) || clauseHasSpeechMarker(text) || isRetrospectiveRead(text)) return false;
   if (/\b(?:mention|whether|about)\b/i.test(text)) return false;
-  const verbs = craftPredicateText(text, ctx);
+  const works = craftedWords(text, ctx) != null;
   // Buying, showing, opening, looting, talking, and attacking are never smithing
-  // unless the same line also names a forge, smith, repair, mend, or sharpen act.
-  if (
-    /^(?:i\s+)?(?:buy|purchase|show|open|loot|talk|ask|attack)\b/i.test(text)
-    && !/\b(?:forge|smith|repair|mend|sharpen)\b/i.test(verbs)
-  ) return false;
-  if (/\b(?:repair|mend|sharpen)\b/i.test(text)) return true;
-  if (/\b(?:forge|smith)\b/i.test(verbs)) return true;
+  // unless the same line also does a smith's work.
+  if (/^(?:i\s+)?(?:buy|purchase|show|open|loot|talk|ask|attack)\b/i.test(text) && !works) return false;
+  if (works) return true;
   if (/\b(?:hammer|heat)\b/i.test(text) && /\binto\b/i.test(text)) return true;
   if (/\b(?:hammer and tongs|tongs and hammer)\b/i.test(text) && /\b(?:forge|nail|horseshoe|blade|sword)\b/i.test(text)) return true;
   return false;
@@ -831,11 +842,8 @@ export function craftProductFromClause(clause: string, items: string[] = [], ctx
     const product = craftNounPhrase(into[1]);
     if (product) return product;
   }
-  const forged = text.match(/\b(?:forge|smith)\s+(?:(?:a|an|the)\s+)?(.+)$/i);
-  if (forged?.[1] && !/^(?:who|whom|that|which)\b/i.test(forged[1])) {
-    const product = craftNounPhrase(forged[1]);
-    if (product && !/__ENT__/i.test(product)) return product;
-  }
+  const product = craftNounPhrase(craftedWords(text, ctx) ?? '');
+  if (product && !/__ENT__/i.test(product)) return product;
   return held ?? null;
 }
 
@@ -1511,6 +1519,20 @@ function pickFromPool(clause: string, pool: string[]): string | null {
   return best;
 }
 
+/** Names off the bag list, in the shape the item resolver reads. */
+const asCarried = (names: string[]) => names.map((name) => ({ id: name, name }));
+
+/** The listed item a clause means. A capitalised word that names a different one of its kind is not this one. */
+function pickItem(clause: string, items: string[]): string | null {
+  const meant = resolveCarriedItem(asCarried(items), clause);
+  if (meant) return meant.name;
+  const near = pickFromPool(clause, items);
+  if (!near) return null;
+  const tail = near.trim().split(/\s+/).pop()!;
+  const qualifier = (clause ?? '').match(new RegExp(`\\b([A-Z][\\w'’-]+)(?:\\s+[A-Z][\\w'’-]+)*\\s+${escapeRe(tail)}\\b`))?.[1];
+  return qualifier && !low(near).includes(low(qualifier)) && !/^(?:The|My|I|A|An)$/.test(qualifier) ? null : near;
+}
+
 /**
  * Quoted words the player typed (double or single); never a paraphrase.
  * Only a speech-framed quote counts — a mention like `not "yet"` is not PC speech,
@@ -1776,7 +1798,8 @@ function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStep
   if (isFalseAuthorityClaim(clause)) return 'deceive';
   if (/\bsneak\b|\bstealth\b/i.test(clause)) return 'sneak';
   if (/\bbuy\b|\bpurchase\b|\bbarter\b/i.test(clause)) return 'buy';
-  if (/\bheal\b/i.test(clause)) return 'heal';
+  // "Drink a potion to heal" is the potion's work, not a healing art.
+  if (/\bheal\b/i.test(clause)) return resolveCarriedConsumable(asCarried(ctx.items), clause) ? 'use_item' : 'heal';
   // M6 — steal verbs classify as take (engine resolves Sleight of Hand on the spine).
   // Body-part "my palm" / "his palm" is not the pickpocket verb.
   if (/\b(steal|pickpocket|filch|swipe)\b/i.test(clause)) return 'take';
@@ -1799,9 +1822,12 @@ function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStep
   if (clauseHasSpeechMarker(clause)) return 'talk';
   if (executedAttackVerb(clause)) return 'attack';
   if (confrontsPerson(clause, ctx)) return 'talk';
+  const performed = performedActionText(clause) || clause;
+  // Looking for a person is watching for them. Looking for anything else is a search.
+  if (SEEK_VERB.test(performed) && !pickFromPool(soughtPhrase(performed), [...(ctx.present ?? []), ...ctx.people])) return 'search';
   for (const rule of RULES) {
     if (rule.kind === 'talk' || rule.kind === 'attack') continue;
-    if (rule.re.test(performedActionText(clause) || clause)) {
+    if (rule.re.test(performed)) {
       return rule.kind as IntentStepAction;
     }
   }
@@ -1877,12 +1903,12 @@ export function parsePlayerSteps(
     if (action === 'move' || action === 'sneak') {
       destination = extractDestination(clause, ctx);
     } else if (action === 'use_item' || action === 'take' || action === 'buy') {
-      target = pickFromPool(clause, ctx.items) ?? peopleHit;
+      target = pickItem(clause, ctx.items) ?? peopleHit;
       // Aimed-at person on a toss/give/wink still needs the addressee slot for presence.
       // Person-aimed take/grab stays `take` at parse (T10X); typedFreeText resolves grapple/threat.
       // An item hit (opening offer / kit) is the take target; do not promote the giver to target.
       if (peopleHit && target && target !== peopleHit) addressee = peopleHit;
-      else if (peopleHit && !pickFromPool(clause, ctx.items)) addressee = peopleHit;
+      else if (peopleHit && !pickItem(clause, ctx.items)) addressee = peopleHit;
       // Buy/quote after a gesture at someone inherits that listener (compound disguise+buy).
       else if (action === 'buy' && priorPerson) addressee = priorPerson;
     } else if (action === 'insight') {
@@ -1892,13 +1918,13 @@ export function parsePlayerSteps(
       target = null;
       addressee = null;
     } else if (action === 'attack' || action === 'search' || action === 'observe' || action === 'stat_spend' || action === 'stat_refuse') {
-      target = peopleHit ?? pickFromPool(clause, ctx.items) ?? pickFromPool(clause, ctx.places);
+      target = peopleHit ?? pickItem(clause, ctx.items) ?? pickFromPool(clause, ctx.places);
       if (peopleHit && action !== 'observe') addressee = peopleHit;
     } else if (action === 'craft') {
       target = craftProductFromClause(clause, ctx.items, ctx);
     } else {
       // T10Z — physical/other: a held item noun wins over a surname collision ("quill" ≠ Quill).
-      const itemHit = !speechLike ? pickFromPool(clause, ctx.items) : null;
+      const itemHit = !speechLike ? pickItem(clause, ctx.items) : null;
       if (itemHit && !peopleHit) {
         target = itemHit;
         addressee = null;

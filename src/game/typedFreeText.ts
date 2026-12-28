@@ -36,7 +36,11 @@ import {
 } from './stealParley';
 import { clauseNamesHeirloom, transferHeirloom } from './heirlooms';
 import { engageAddressedInHereSpot } from './hereSpot';
-import { isLedgerReadAction, resolveItemIdFromState } from './completedEventPacket';
+import { isLedgerReadAction } from './completedEventPacket';
+import { healDiceOf, isHealingItem, resolveCarriedConsumable, SWALLOW_VERB } from './itemResolver';
+import { isRewardBox } from './rules/rewardBox';
+import { rollDice } from './rules/dice';
+import { turnRng } from './seededRng';
 import { isTypedSystemRead, sealSettledTurn } from './turnPrimaryEvent';
 import { quoteCommerceBasket } from './commerceBasket';
 import { ledgerChangeFact, ledgerReadChanges, ledgerSheetLine } from './litrpgSystemWindow';
@@ -121,17 +125,30 @@ const MECHANICAL_ACTIONS = new Set([
  * SRD 5.2.1 Communicating — brief speech is free; the engine does not invent the PC's line.
  * T10Q5 — when the addressee is not seated, pass last-seen place for the absence fact.
  */
-/** A successful Use of a bag consumable spends one by inventory item id (brief 14 — no word list). */
-function consumeNamedItem(state: GameState, clause: string): GameState | undefined {
-  const itemId = resolveItemIdFromState(state, clause);
-  if (!itemId) return undefined;
-  const items = state.inventory ?? [];
-  const inventory = items.flatMap((it) => {
-    if (it.id !== itemId) return [it];
-    const q = (it.quantity ?? 1) - 1;
-    return q > 0 ? [{ ...it, quantity: q }] : [];
-  });
-  return { ...state, inventory };
+/** Use the carried thing the clause means. One consumable is spent; a healing one restores its dice. Null when nothing carried fits. */
+function spendCarriedItem(state: GameState, clause: string): { state: GameState; done: boolean; reason: string; fact: string } | null {
+  const item = resolveCarriedConsumable(state.inventory, clause);
+  const who = (state.character?.name ?? 'Jax').trim() || 'Jax';
+  if (!item) {
+    return SWALLOW_VERB.test(clause) ? { state, done: false, reason: 'not done: nothing like that is carried', fact: `${who} carries nothing like that to use.` } : null;
+  }
+  // A reward box is opened by its own System settle, never spent as a drink or a tool.
+  if (isRewardBox(item)) return null;
+  const hp = state.character?.hp ?? 0;
+  const maxHp = state.character?.maxHp ?? hp;
+  const heals = isHealingItem(item) && !!state.character;
+  if (heals && hp >= maxHp) {
+    return { state, done: false, reason: 'not done: already at full HP', fact: `${who} is already at full HP (${hp}/${maxHp}) and saved the ${item.name}.` };
+  }
+  const left = (item.quantity ?? 1) - 1;
+  const inventory = (state.inventory ?? []).flatMap((row) => (row.id !== item.id ? [row] : left > 0 ? [{ ...row, quantity: left }] : []));
+  const healed = heals ? Math.min(maxHp - hp, rollDice(healDiceOf(item), turnRng(state, `use-item:${item.id}`)).total) : 0;
+  return {
+    state: { ...state, inventory, ...(heals ? { character: { ...state.character, hp: hp + healed } } : {}) },
+    done: true,
+    reason: 'item used',
+    fact: `${who} used one ${item.name}.${heals ? ` It restored ${healed} HP. HP ${hp + healed}/${maxHp}.` : ''} ${left} left.`,
+  };
 }
 
 function clauseWriterFact(
@@ -529,6 +546,19 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
     };
   }
 
+  // Using a carried thing is certain. It settles from the bag, never from a roll or a missing sheet.
+  const used = intent.kind === 'use_item' ? spendCarriedItem(state, clause) : null;
+  if (used) {
+    return {
+      tried,
+      done: used.done,
+      reason: used.reason,
+      engineResult: used.fact,
+      economySlot: slot,
+      state: used.state !== state ? used.state : undefined,
+    };
+  }
+
   if (actionable && canRoll) {
     const check = runPlayerCheck(state, intent, clause);
     const outcome = check.isSuccess ? 'success' : 'failure';
@@ -538,10 +568,6 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
     let nextState = state;
     if (/^insight$/i.test(check.label ?? '') || isPersonInsightLabel(clause)) {
       nextState = markInsightAttempt(state, step.addressee || step.target || clause, check.isSuccess);
-    }
-    if (intent.kind === 'use_item') {
-      const used = consumeNamedItem(nextState, clause);
-      if (used) nextState = used;
     }
     // T10I: every clause still reaches the writer (Must narrate), even when a check fails —
     // free text is never rejected; a roll outcome alone must not drop the act.

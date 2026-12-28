@@ -1586,6 +1586,9 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
       if (liveCurrent.craftAttempt) {
         liveCurrent = { ...liveCurrent, craftAttempt: undefined };
       }
+      if (liveCurrent.lifelineFact && liveCurrent.lifelineFiredTurn !== liveCurrent.turn) {
+        liveCurrent = { ...liveCurrent, lifelineFact: undefined };
+      }
       let circlingRecorded: GameState | null = null;
       liveCurrent = applySystemRename(
         {
@@ -1771,7 +1774,8 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
             displayLine: inspirationTurn.receipts[0] ?? '',
           })
         : runPlayerCheck(liveCurrent, intentForMandate, sanitizedInput);
-      if (!inspirationTurn && check.record) liveCurrent = stampLastCheckResult(liveCurrent, check.record);
+      // The stamp is this turn's roll. A turn with no roll clears the last one, so an old failure decides nothing now.
+      if (!inspirationTurn) liveCurrent = stampLastCheckResult(liveCurrent, check.record);
       const d20Roll = check.d20;
       const strMod = check.modifier;
       const difficultyClass = check.dc;
@@ -1991,8 +1995,10 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...riteTurn.receipts];
       }
       const hereBeforeMove = liveCurrent.currentLocation ?? '';
+      // Knocked out and carried to a hub this turn: the turn ends there, so no travel runs on top of it.
+      const wokeElsewhere = liveCurrent.lifelineFiredTurn === liveCurrent.turn && hereBeforeMove !== hereAtTurnStart;
       const skipTo = sanitizedInput.match(/^skip ahead to\s+(.+?)\.?$/i)?.[1]?.trim();
-      const fast = !dyingTurn && skipTo
+      const fast = !dyingTurn && !wokeElsewhere && skipTo
         ? runFastForward(liveCurrent, { destination: skipTo, maxTurns: FAST_FORWARD_MAX_TURNS })
         : null;
       const fastMoved = !!(fast && !fast.refused);
@@ -2000,17 +2006,18 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         liveCurrent = fast.state;
         pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...fast.receipts];
       }
-      const graphMoved = dyingTurn || fastMoved ? liveCurrent : applyGraphExitTravel(liveCurrent, sanitizedInput);
-      const travelCommit = dyingTurn || fastMoved || graphMoved !== liveCurrent ? null : commitTravel(liveCurrent, sanitizedInput);
+      const graphMoved = dyingTurn || wokeElsewhere || fastMoved ? liveCurrent : applyGraphExitTravel(liveCurrent, sanitizedInput);
+      const travelCommit = dyingTurn || wokeElsewhere || fastMoved || graphMoved !== liveCurrent ? null : commitTravel(liveCurrent, sanitizedInput);
       liveCurrent = travelCommit?.state ?? graphMoved;
       if (travelCommit?.receipt) {
         pendingArcStatusReceipts = [...pendingArcStatusReceipts, travelCommit.receipt, ...(travelCommit.extra ?? [])];
       }
       liveCurrent = syncSheetToMovedHere(liveCurrent, hereAtTurnStart);
-      if (liveCurrent.currentLocation && liveCurrent.currentLocation !== hereBeforeMove) {
-        liveCurrent = applyPresentTrimOnTravel(liveCurrent, hereBeforeMove, liveCurrent.currentLocation);
+      const leftPlace = wokeElsewhere ? hereAtTurnStart : hereBeforeMove;
+      if (liveCurrent.currentLocation && liveCurrent.currentLocation !== leftPlace) {
+        liveCurrent = applyPresentTrimOnTravel(liveCurrent, leftPlace, liveCurrent.currentLocation);
         // q50-MAP2 — arrival at a place with no record (or seed stub without exits).
-        liveCurrent = ensurePlaceOnMap(liveCurrent, liveCurrent.currentLocation, hereBeforeMove);
+        liveCurrent = ensurePlaceOnMap(liveCurrent, liveCurrent.currentLocation, leftPlace);
       }
       // 28i — dungeon card turn (live parity with the harness).
       const dungeonTurn = dyingTurn
@@ -2025,7 +2032,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
       pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...storyTurn.receipts];
       const tabletopTurn = dyingTurn
         ? { state: liveCurrent, receipts: [] as string[] }
-        : applyTabletopQuestTurn(liveCurrent, sanitizedInput, hereAtTurnStart);
+        : applyTabletopQuestTurn(liveCurrent, sanitizedInput, hereAtTurnStart, check.skippedRoll ? undefined : check.record?.outcome);
       liveCurrent = tabletopTurn.state;
       pendingArcStatusReceipts = [...pendingArcStatusReceipts, ...tabletopTurn.receipts];
       // tt-build-chipcheck: a picked shop chip runs buyItem/sellItem; its receipt is the writer's fact.
@@ -2137,6 +2144,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
         engineResult: engineFact,
         readerStepResults: readerStepResults.length ? readerStepResults : undefined,
         questCues: questOfferTurn?.cues,
+        questSteps: tabletopTurn.cues,
         travel: travelOutcome(travelCommit, hereBeforeMove, liveCurrent),
         reader: readerFlags(settingsRef.current),
         priorState: priorStateForGear,

@@ -49,7 +49,7 @@ export function validateInventoryChanges(
       });
     }
   }
-  const lostCue = /\b(drop|lose|discard|leave|give|hand|consume|use|break)\b/i.test(narrative);
+  const lostCue = /\b(?:drop(?:ped)?|los[et]|discard(?:ed)?|leave|left|g[ia]ve|hand(?:ed)?|consumed?|used?|break|broke|open(?:ed)?|dr[ai]nk|ate|sold)\b/i.test(narrative);
   for (const [id, item] of authority.items) {
     if (!proposedMap.has(id) && !lostCue) {
       violations.push({

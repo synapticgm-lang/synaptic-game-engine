@@ -21,6 +21,7 @@ import { parsePlayerIntent, WAIT_INTENT_LABEL, type IntentKind } from './intentP
 import { generatedStepAction } from './questGenerator';
 import { questBlueprint } from '../data/quests/questLibrary';
 import { QUEST_STRATEGIES } from './writerContract';
+import { clauseToThirdPerson } from './writerCueLines';
 import { deedActionSatisfied, questStepNeedsDeed } from './questDeed';
 
 export { questStepNeedsDeed };
@@ -177,6 +178,19 @@ export function actionMatchesObjective(step: QuestObjective, action: string): bo
   return named || (FIND_KINDS.has(intent.kind) && intent.label !== WAIT_INTENT_LABEL);
 }
 
+/** A step that names a floor is taken on that floor. */
+function onNamedFloor(state: GameState, step: QuestObjective): boolean {
+  const floor = (step.description ?? '').match(/\bfloor \d+\b/i)?.[0].toLowerCase();
+  return !floor || words(state.currentLocation ?? '').includes(` ${floor} `);
+}
+
+/** A step a won fight takes, in whatever words the player fought it. */
+function wonThisTurn(state: GameState, step: QuestObjective): boolean {
+  const kill = state.sceneFacts?.lastKill;
+  if (kill?.outcome !== 'victory' || kill.turn !== (state.turn ?? 0)) return false;
+  return /\bsurvive\b/i.test(step.description ?? '') || (defeatStageOpen(step.description) && defeatRecorded(state, step));
+}
+
 function defeatStageOpen(description: string): boolean {
   return /\b(?:defeat|kill|slay|warden|boss)\b/i.test(description ?? '');
 }
@@ -196,14 +210,16 @@ function defeatRecorded(state: GameState, step: QuestObjective): boolean {
 export function findQuestTargets(
   state: GameState,
   playerInput: string
-): { state: GameState; receipts: string[]; facts: string[] } {
+): { state: GameState; receipts: string[]; facts: string[]; cues: string[] } {
   const action = (playerInput ?? '').replace(/\s+/g, ' ').trim();
   const receipts: string[] = [];
   const facts: string[] = [];
-  if (!action) return { state, receipts, facts };
+  const cues: string[] = [];
+  const actor = (state.character?.name ?? '').trim() || 'The player';
+  if (!action) return { state, receipts, facts, cues };
   // A failed check cannot advance a quest stage.
   if (state.lastCheckResult?.outcome === 'failure' || state.lastCheckResult?.outcome === 'fail') {
-    return { state, receipts, facts };
+    return { state, receipts, facts, cues };
   }
   const quests = (state.quests ?? []).map((q) => {
     if (q.status !== 'active') return q;
@@ -213,19 +229,24 @@ export function findQuestTargets(
     const current = steps.findIndex((o) => !o.completed && !o.optional);
     const talk = isTalkAction(action);
     const objectives = steps.map((o, idx) => {
-      if (o.completed || targetSpot(state, o) !== true || !actionMatchesObjective(o, action)) return o;
+      if (o.completed || targetSpot(state, o) !== true) return o;
+      if (!wonThisTurn(state, o) && !actionMatchesObjective(o, action)) return o;
+      // With no place to tie it down, a deed counts only in its turn, and on the floor it names.
+      if (!o.target?.place && o.target?.kind !== 'person' && ((idx !== current && !o.optional) || !onNamedFloor(state, o))) return o;
       if (defeatStageOpen(o.description) && !defeatRecorded(state, o)) return o;
       if (stepActionOf(q, o, idx) !== null && idx !== current && !o.optional) return o;
       if (talk && o.target?.kind === 'person' && stepActionOf(q, o, idx) === 'other') return o;
       hit = true;
       receipts.push(`Quest stage: ${q.name} — ${stepChip(o) ?? o.description}`);
       const d = o.description.trim();
-      facts.push(`You ${d.charAt(0).toLowerCase()}${d.slice(1)}`);
+      const deed = `${d.charAt(0).toLowerCase()}${d.slice(1)}`;
+      facts.push(`You ${deed}`);
+      cues.push(clauseToThirdPerson(deed, actor));
       return { ...o, completed: true, target: { ...o.target!, foundTurn: state.turn ?? 0 } };
     });
     if (!hit) return q;
     const done = objectives.every((o) => o.completed || o.optional);
     return { ...q, objectives, ...(done ? { status: 'completed' as const } : {}) };
   });
-  return receipts.length ? { state: { ...state, quests }, receipts, facts } : { state, receipts, facts };
+  return receipts.length ? { state: { ...state, quests }, receipts, facts, cues } : { state, receipts, facts, cues };
 }

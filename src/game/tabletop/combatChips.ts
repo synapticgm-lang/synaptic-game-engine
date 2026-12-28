@@ -17,8 +17,7 @@ import { SPELLS } from '../rules/spells';
 import { featureLeft } from '../rules/classFeatures';
 import { choiceCountLimitOf, houseRulesOf } from '../rules/houseRules';
 import { ammoFor, ammoLeft } from '../rules/encumbrance';
-
-const POTION = /\bpotion\b.*\bheal|\bheal\w*\b.*\bpotion\b/i;
+import { isHealingItem } from '../itemResolver';
 
 /** @deprecated Prefer choiceCountLimitOf(state). Kept as the historical default (was 4; T10PUSH default is 3). */
 export const FIGHT_CHIP_CAP = 3;
@@ -27,7 +26,7 @@ export const USE_SOMETHING_CHIP = 'Use something';
 export const RETREAT_CHIP = 'Disengage and move';
 
 export function healingPotion(state: Pick<GameState, 'inventory'>): { id: string; name: string } | null {
-  const it = (state.inventory ?? []).find((i) => POTION.test(i.name) && (i.quantity ?? 1) > 0);
+  const it = (state.inventory ?? []).find((i) => isHealingItem(i) && (i.quantity ?? 1) > 0);
   return it ? { id: it.id, name: it.name } : null;
 }
 

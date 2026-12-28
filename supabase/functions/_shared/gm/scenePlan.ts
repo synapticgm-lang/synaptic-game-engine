@@ -157,7 +157,7 @@ export function renderEmergencyScene(plan: ScenePlan, record?: SettledTurnRecord
   if (!failed && plan.work?.outcome === 'blocked') say(`The ${plan.work.itemName} was not made`);
   if (plan.social?.response === 'refusal') say(`${plan.social.respondent} refused`);
   else for (const answer of record?.speech?.answers ?? []) if (answer.kind !== 'open') say(answer.fact);
-  if (!lines.length) say(`${plan.actor} stayed at ${plan.place}`);
+  if (!lines.length) say(`${plan.actor} ${record?.secondary?.travel ? 'came to' : 'stayed at'} ${plan.place}`);
   return lines.join(' ').replace(/\bI am listening\b/gi, '').replace(/\s+/g, ' ').trim();
 }
 

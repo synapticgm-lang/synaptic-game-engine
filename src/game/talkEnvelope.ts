@@ -21,7 +21,7 @@ import { shouldUseSilentMudTurn } from './freeMudPresentation';
 import { resolveLitRpgFolkStamp } from '@/data/quests/litrpgMainSpines';
 import { authoredTopicForState } from './manusTopicBanks';
 import { isOpeningCastSpeaker } from './spokenAnswer';
-import { prosePlaceName, UNDERWAY_HERE } from './locationName';
+import { roadInWords, UNDERWAY_HERE } from './locationName';
 import { splitProseSentences } from './proseSentences';
 import { livingHostileRoster } from './hostileRoster';
 import { CONFRONTED_PERSON, namesSomeoneElse } from './intentParser';
@@ -366,7 +366,6 @@ export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPa
   if (emergency) return emergency;
   const record = packet.settledTurn;
   const answers = record?.speech?.answers ?? [];
-  const place = prosePlaceName(state);
   const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
   const slots = [
     ...(record?.pageSlots ?? []),
@@ -391,11 +390,10 @@ export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPa
   if (loot.length && !loot.every((name) => unique.join(' ').toLowerCase().includes(name.toLowerCase()))) {
     unique.push(`${actor} took ${loot.join(', ')}.`);
   }
-  const body = unique.join(' ')
+  const body = roadInWords(unique.join(' '), state)
     .replace(/\breading_people\b/gi, 'Reading people')
     .replace(/\binformant\b/gi, '')
     .replace(/Manner:\s*\w+\.?/gi, '')
-    .replace(new RegExp(UNDERWAY_HERE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), place)
     .replace(/\.{2,}/g, '.')
     .replace(/\s+/g, ' ')
     .trim();

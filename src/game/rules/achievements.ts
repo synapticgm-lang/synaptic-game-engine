@@ -7,8 +7,10 @@
  * Story RPG and tabletop: nothing here.
  */
 import type { GameState, Item, Rarity } from '../types';
+import { stackUnequippedDuplicates } from '../inventory';
 import { hidesPart } from '../systemHousing';
 import { rollLoot, type LootProfile } from '../lootTableRegistry';
+import { isRewardBox, REWARD_BOX_ID } from './rewardBox';
 import { TITLES, TITLE_KEY, activeTitleOf, earnedTitles, titlePerkText, type TitleDef } from './titles';
 
 export type BoxTier = 'Bronze' | 'Silver' | 'Gold' | 'Platinum' | 'Legendary';
@@ -63,7 +65,6 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
 ];
 
 const BOX_KEY = 'box:';
-export const REWARD_BOX_ID = 'reward-box:';
 /** L2 — once opened, the box id is recorded so it cannot be re-granted or re-looted. */
 const OPENED_BOX_KEY = 'opened:';
 
@@ -87,10 +88,6 @@ export function rewardBoxItem(a: AchievementDef): Item {
     description: `Sealed System reward (Achievement: ${a.name}). Opens outside a fight.`,
     provenance: 'System reward',
   };
-}
-
-export function isRewardBox(item: Item | null | undefined): boolean {
-  return !!item?.id?.startsWith(REWARD_BOX_ID);
 }
 
 /** True when the typed line is opening a System reward box (not a world crate/chest). */
@@ -245,13 +242,14 @@ export function settleRewardBox(state: GameState, input: string): SystemSettle {
   if (!box || !tier) return none;
   if ((state.sandboxAwardKeys ?? []).includes(boxOpenedKey(box.id))) return none;
   const loot = rollLoot({ ...BOX_LOOT[tier], state, seed: `${state.seed ?? 'seed'}:${box.id}` });
-  const inventory: Item[] = [];
-  for (const i of state.inventory ?? []) {
-    if (i.id !== box.id) inventory.push(i);
-  }
-  for (const i of loot.items) inventory.push(i);
+  const left = (box.quantity ?? 1) - 1;
+  // One box is opened. The rest of a stack stays sealed under its own id, so this opening never marks it as looted.
+  const inventory = stackUnequippedDuplicates([
+    ...(state.inventory ?? []).flatMap((i) => (i.id !== box.id ? [i] : left > 0 ? [{ ...i, id: `${i.id}#${left}`, quantity: left }] : [])),
+    ...loot.items,
+  ]);
   const sandboxAwardKeys = Array.from(
-    new Set([...(state.sandboxAwardKeys ?? []), boxOpenedKey(box.id), `${BOX_KEY}${box.id.slice(REWARD_BOX_ID.length)}`])
+    new Set([...(state.sandboxAwardKeys ?? []), boxOpenedKey(box.id), `${BOX_KEY}${box.id.slice(REWARD_BOX_ID.length).split('#')[0]}`])
   );
   const got = loot.items.map((i) => `[${i.rarity}] ${i.name}`);
   // Writer fact: plain nouns (T10Z) — STATUS receipt keeps rarity tags + box id.
@@ -260,8 +258,8 @@ export function settleRewardBox(state: GameState, input: string): SystemSettle {
     state: { ...state, inventory, sandboxAwardKeys },
     receipts: [got.length ? `Loot: ${got.join(', ')} (${box.name})` : `Loot: the ${box.name} was empty`],
     fact: got.length
-      ? `The player opened the reward box: ${plain.join(', ')}.`
-      : `The player opened the reward box; it was empty.`,
+      ? `The player opened one ${box.name.toLowerCase()}: ${plain.join(', ')}.`
+      : `The player opened one ${box.name.toLowerCase()}; it was empty.`,
     settled: true,
   };
 }

@@ -21,6 +21,7 @@ import { formatGoldShapeForPrompt } from './fluidProseRails';
 import { formatLikedKeeperForPrompt } from './craftKeepers';
 import { formatPerspectiveRule, pcPov, povExample, type PcPov } from './narrativePov';
 import { formatLaterTurnNameRail, formatOpeningPage1Rail, isUnwrittenLiveOpening } from './openingWriterNotes';
+import { roadInWords } from './locationName';
 import { buildContextPrompt } from './systemPrompt';
 
 /** Story-prose example lines in the mode blocks, rendered in the configured POV. System/choice examples stay "you". */
@@ -727,8 +728,8 @@ export function buildWriterRequest(
   const openingPage = isUnwrittenLiveOpening(state);
   return {
     kind: 'writer-turn',
-    systemPrompt: assembleWriterSystemPrompt(state, settings, activeLoreCards),
-    userPrompt: buildContextPrompt(state, playerInput, activeLoreCards, settings.perspective),
+    systemPrompt: roadInWords(assembleWriterSystemPrompt(state, settings, activeLoreCards), state),
+    userPrompt: roadInWords(buildContextPrompt(state, playerInput, activeLoreCards, settings.perspective), state),
     openingPage,
     ...(tokenSchema ? { tokenSchema } : {}),
     capture: {

@@ -5,6 +5,7 @@
 import type { GameState, Item } from './types.ts';
 import { uncarriedMaterial } from './claimedWork.ts';
 import { addItem } from './inventory.ts';
+import { placeHere } from './placeSeek.ts';
 import { parsePlayerSteps, sheetContextFromState } from './intentParser.ts';
 
 export interface StoryCraftResult {
@@ -13,20 +14,9 @@ export interface StoryCraftResult {
   fact: string;
 }
 
-const FORGE_ROOM = /\b(?:forge|anvil|smithy)\b/i;
-
 /** Forge presence is the current place only: its name, record, and the props here. */
 export function roomHasForge(state: GameState): boolean {
-  const here = (state.currentLocation ?? '').trim();
-  const place = (state.places ?? []).find((row) => (row.name ?? '').trim().toLowerCase() === here.toLowerCase());
-  const bits = [
-    here,
-    place?.name,
-    place?.kind,
-    place?.description && !/\bno\s+(?:forge|anvil|smithy)\b/i.test(place.description) ? place.description : '',
-    ...(state.sceneFacts?.props ?? []),
-  ];
-  return FORGE_ROOM.test(bits.filter(Boolean).join(' '));
+  return placeHere(state, 'forge');
 }
 
 function heldRepairTarget(state: GameState, product: string): Item | undefined {

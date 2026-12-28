@@ -38,6 +38,11 @@ export function underwayHereLabel(state: Pick<GameState, 'journey'>): string {
   return `the ${ground}`;
 }
 
+/** The underway sentinel is engine state. Any text a writer or player reads says the ground instead. */
+export function roadInWords(text: string, state: Pick<GameState, 'journey'>): string {
+  return text.replace(new RegExp(UNDERWAY_HERE, 'gi'), underwayHereLabel(state) || 'the road');
+}
+
 /** Player-facing place words. The underway sentinel is never a named location. */
 export function prosePlaceName(state: GameState): string {
   const facing = playerFacingLocation(state);

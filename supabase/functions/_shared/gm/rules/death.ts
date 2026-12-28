@@ -13,6 +13,7 @@
 import type { DeathSaveState, EngineMode, GameState } from '../types.ts';
 import type { Rng } from './dice.ts';
 import { houseRulesOf } from './houseRules.ts';
+import { prosePlaceName } from '../locationName.ts';
 import { advanceClock } from '../travelJourney.ts';
 import { hubsForBibleId, matchHub } from '../outdoorHubs.ts';
 import { isHublessSettlementRestPlace } from '../recoveryRules.ts';
@@ -187,6 +188,8 @@ function commitLifelinePackageA(
   let next: GameState = {
     ...clearDeathSaves(state),
     currentLocation: hub,
+    // The trip ended where they fell. A live road would keep placing them on it.
+    journey: null,
     gold: gold - dropped,
     weakenedUntilTurn: turn + cfg.weakenedTurns,
     ambushGraceUntilTurn: turn + cfg.ambushGraceTurns,
@@ -209,13 +212,15 @@ function commitLifelinePackageA(
     `Wake: ${hub}`,
     `Time: +${cfg.clockHours} hours`,
     `Condition: Weakened (−${cfg.weakenedPenaltyPct}% damage and checks, ${cfg.weakenedTurns} turns or until long rest)`,
-    ...(dropped ? [`Coin dropped: ${dropped} at ${deathPlace || 'the place you fell'} (recover within ${cfg.coinCacheTurns} turns)`] : []),
+    ...(dropped ? [`Coin dropped: ${dropped} at ${deathPlace ? prosePlaceName(state) : 'the place you fell'} (recover within ${cfg.coinCacheTurns} turns)`] : []),
     `Ambush grace: ${cfg.ambushGraceTurns} turns`,
   ];
+  const who = (state.character.name ?? '').trim() || 'You';
+  const woke = `${who} woke later at ${hub}, Weakened${dropped ? `, and part of the coin they carried stayed where they fell` : ''}.`;
   const fact =
     state.engineMode === 'litrpg'
-      ? `The System lifeline pulled you out. You woke later at ${hub}, Weakened, with part of your coin left where you fell.`
-      : `Held by ${lifeline}, you were carried clear. You woke later at ${hub}, Weakened, with part of your coin left where you fell.`;
+      ? `The System lifeline pulled ${who} out. ${woke}`
+      : `Held by ${lifeline.replace(/\byou\b/g, who)}, ${who} came through it alive. ${woke}`;
   return { state: { ...next, lifelineReceipts: receipts, lifelineFact: fact }, receipts, fact, dead: false };
 }
 

@@ -1767,15 +1767,15 @@ function arrivalHook(state: GameState, dest: string, linked: string[]): string |
   const word = linked.map((id) => open.find((q) => q.id === id)).find(Boolean);
   return word ? `Word here points to ${word.name}.` : null;
 }
-/** `via` is the road the player is already on (a redirect mid-trip); the receipt sets out from it, not from `from`. */
-function startJourney(state: GameState, from: string, to: string, gap: MapGap, via?: string): TravelCommit {
-  const set: TravelJourney = {
+/** The trip as it stands before its first stretch. */
+function plannedTrip(state: GameState, from: string, to: string, gap: MapGap): TravelJourney {
+  return {
     from,
     to,
     ground: GROUND_LABEL[gap.terrain],
     terrain: gap.terrain,
     legsTotal: gap.steps,
-    legsDone: 1,
+    legsDone: 0,
     hoursPerLeg: gap.hoursPerLeg,
     startedTurn: state.turn ?? 0,
     areaTier: gap.areaTier,
@@ -1788,7 +1788,13 @@ function startJourney(state: GameState, from: string, to: string, gap: MapGap, v
     reachedDestination: false,
     reversing: false,
   };
+}
+/** `via` is the road the player is already on (a redirect mid-trip); the receipt sets out from it, not from `from`. */
+function startJourney(state: GameState, from: string, to: string, gap: MapGap, via?: string): TravelCommit {
+  const planned = plannedTrip(state, from, to, gap);
+  const set: TravelJourney = { ...planned, legsDone: 1 };
   const march = marchHours(state, gap.terrain, tripKey(state, set), gap.hoursPerLeg);
+  if (march.spent != null) return campSpent(march, march.spent, planned);
   if (march.dead) return diedOnRoad(march, stillOn(march.state, set, 'you died on the road'), set);
   const day = rollDay(march.state, set);
   const stretch = rollStretch(day.state, day.journey);
@@ -1830,6 +1836,7 @@ function goTo(state: GameState, from: string, dest: string, via?: string): Trave
   const gap: MapGap = { ...mapped, hoursPerLeg: hoursAtPace(state, mapped.hoursPerLeg, mapped.terrain) };
   if (gap.steps === 1) {
     const march = marchHours(state, gap.terrain, `${state.seed ?? ''}|${from}|${dest}|${state.turn ?? 0}`, gap.hoursPerLeg);
+    if (march.spent != null) return campSpent(march, march.spent, plannedTrip(state, from, dest, gap));
     if (march.dead) return diedOnRoad(march, `Travel: on the way from ${from} toward ${dest}; you died on the road`, null);
     const a = arrive(march.state, dest, gap.hoursPerLeg, via ?? from, gap.terrain);
     return {
@@ -1840,11 +1847,12 @@ function goTo(state: GameState, from: string, dest: string, via?: string): Trave
   }
   return startJourney(state, from, dest, gap, via);
 }
-function stepAlong(state: GameState, j: TravelJourney): TravelCommit {
+function stepAlong(state: GameState, j: TravelJourney, saves = true): TravelCommit {
   // Fresh leg clock after Walk on / exploration fill (T10AG legHoursSpent).
   j = { ...j, legHoursSpent: 0 };
   const legsDone = j.legsDone + 1;
-  const march = marchHours(state, j.terrain, tripKey(state, j), j.hoursPerLeg);
+  const march = marchHours(state, j.terrain, tripKey(state, j), j.hoursPerLeg, saves);
+  if (march.spent != null) return campSpent(march, march.spent, j);
   if (march.dead) return diedOnRoad(march, stillOn(march.state, j, 'you died on the road'), j);
   const sinceCheck = (j.hoursSinceCheck ?? 0) + j.hoursPerLeg;
   const day = rollDay(march.state, { ...j, legsDone, lost: false, hoursSinceCheck: sinceCheck });
@@ -2094,24 +2102,32 @@ interface March {
   state: GameState;
   status: string[];
   facts: string[];
+  /** Hours walked before Exhaustion reached the level that forces camp. Set only when the stretch was cut short. */
+  spent?: number;
   /** The march killed the PC (Exhaustion 6): the trip stops where they fell, and nothing more is rolled. */
   dead?: boolean;
 }
 
-function marchHours(state: GameState, terrain: JourneyTerrain, key: string, hours: number): March {
+function marchHours(state: GameState, terrain: JourneyTerrain, key: string, hours: number, saves = true): March {
   if (terrain === 'streets') return { state, status: [], facts: [] };
   const today = roadDayNow(state);
   const since = today.since;
   const before = today.hours;
   const after = before + hours;
   const logged: GameState = { ...state, roadDay: { ...today, hours: after } };
-  if (!survival(state) || after <= TRAVEL_DAY_HOURS) return { state: logged, status: [], facts: [] };
+  if (!saves || !survival(state) || after <= TRAVEL_DAY_HOURS) return { state: logged, status: [], facts: [] };
   let s = logged;
   const status: string[] = [];
   let failed = 0;
   let deathFact: string | undefined;
   const facts: string[] = [];
   for (let h = Math.max(TRAVEL_DAY_HOURS, Math.floor(before)) + 1; h <= Math.floor(after) && !isDead(s) && !deathFact; h++) {
+    // Every way onto the road comes through here, so no stretch can walk past the level where the party must camp.
+    if (exhaustionLevel(s.character) >= AUTO_CAMP_EXHAUSTION) {
+      const walked = Math.max(0, h - 1 - before);
+      if (failed) facts.push('The forced march wore you down; you are more exhausted than before.');
+      return { state: { ...s, roadDay: { ...today, hours: before + walked } }, status, facts, spent: walked };
+    }
     const dc = extendedTravelDc(h - TRAVEL_DAY_HOURS);
     // SRD 5.2.1 Forced March / Extended Travel: Constitution saving throw (WotC CC BY 4.0).
     const rec = resolveCheckRecord({
@@ -2135,6 +2151,16 @@ function marchHours(state: GameState, terrain: JourneyTerrain, key: string, hour
   if (deathFact) facts.push(deathFact);
   else if (failed) facts.push('The forced march wore you down; you are more exhausted than before.');
   return { state: s, status, facts };
+}
+
+/** The PC cannot walk the rest of this stretch: the hours walked pass, and camp is made where they stand. */
+function campSpent(march: March, walked: number, journey: TravelJourney): TravelCommit {
+  const camped = makeCamp({ ...advanceClock(march.state, walked).state, journey }, journey);
+  return {
+    ...camped,
+    extra: [...march.status, ...(camped.extra ?? [])],
+    facts: [...march.facts, 'You were too exhausted to walk any farther that day and had to stop.', ...(camped.facts ?? [])],
+  };
 }
 
 /** The trip ends where the march killed the PC: no weather, jobs, stretch or arrival after death. */
@@ -2672,7 +2698,7 @@ function commitTravelStep(state: GameState, raw: string): TravelCommit {
           to: j.from,
           legsDone: j.legsTotal - j.legsDone,
         };
-        const out = stepAlong(clearConfirm({ ...state, journey: back }), back);
+        const out = stepAlong(clearConfirm({ ...state, journey: back }), back, false);
         const restored = {
           ...out.state,
           character: { ...out.state.character, exhaustion: beforeEx },

@@ -10,13 +10,18 @@ import { roomHasForge } from './storyCraft';
 import { isInternalMemoryNote, stripGeneratorTags } from './npcRecords';
 import { hubsForBibleId } from './outdoorHubs';
 import { peopleHere } from './scenePresence';
-import { prosePlaceName, UNDERWAY_HERE } from './locationName';
+import { prosePlaceName, roadInWords, UNDERWAY_HERE, underwayHereLabel } from './locationName';
 import { isRoadLabel } from './travelJourney';
 import { isLivingHostile, livingHostileRoster } from './hostileRoster';
 import { commerceBasketLabel, commerceQuoteSpeech, quoteCommerceBasket } from './commerceBasket';
 import { resolveClaimedWork } from './claimedWork';
 import { litrpgClassName } from './litrpgClassNames';
 import { splitProseSentences } from './proseSentences';
+import { isHealingItem, resolveCarriedItem } from './itemResolver';
+import { matchesRegisteredLocationNeedle } from './neverCast';
+import { isRewardBox } from './rules/rewardBox';
+import { foeCanSpeak } from './rules/srdMonsters';
+import { soughtPlaceFact } from './placeSeek';
 
 export type PrimaryTurnEventKind =
   | 'system-read'
@@ -163,7 +168,12 @@ export interface SealTurnExtras {
   xpGained?: number;
   progressionNotes?: string[];
   questCues?: string[];
+  /** The quest steps this turn's action took, told as past events. */
+  questSteps?: string[];
 }
+
+/** Bringing or showing someone a thing puts it to them, and they answer it like any other talk. */
+const PUT_TO_THEM = /\b(?:bring|deliver|show|present|hand|give|report)\b/i;
 
 const ATTR_KEYS = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'] as const;
 
@@ -325,6 +335,29 @@ function liveRoadEncounter(state: GameState) {
   const enc = state.journey?.encounter;
   if (!enc || enc.escaped || enc.lost) return null;
   return enc;
+}
+
+/** A place, by the ledger or the campaign's own map. It has no voice. */
+function isPlaceTitle(state: GameState, name: string): boolean {
+  const key = personKey(name);
+  return [state.currentLocation, ...(state.places ?? []).map((row) => row.name)].some((row) => personKey(row ?? '') === key)
+    || matchesRegisteredLocationNeedle(name, state.campaignBibleId);
+}
+
+/** Someone or something here that cannot say a word: a place, or a creature whose own stat block has no speech. */
+function cannotAnswer(state: GameState, name: string): boolean {
+  if (isPlaceTitle(state, name)) return true;
+  return [state.activeEncounter, state.pendingFirstFight?.encounter].some((enc) => !!enc && samePerson(enc.name, name) && !foeCanSpeak(enc));
+}
+
+/** A lost fight, and where the lifeline left the player when it fired. */
+function lostFightFact(state: GameState, actor: string, foe: string): string {
+  return [`${actor} lost the fight against ${foe}.`, (state.lifelineFact ?? '').trim()].filter(Boolean).join(' ');
+}
+
+/** The people and creatures here who can hold a conversation. */
+function speakersHere(state: GameState): string[] {
+  return presentNames(state).filter((name) => !cannotAnswer(state, name));
 }
 
 function presentNames(state: GameState): string[] {
@@ -539,14 +572,14 @@ function askedSubject(action: string): string {
     .replace(/^(?:about|regarding)\s+/i, '')
     .trim();
   if (!subject || /^i\s+/i.test(subject) || /^[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){0,3}$/u.test(subject)) {
-    return 'the asked question';
+    return PUT_TO_THEM.test(text) ? 'what was brought to them' : 'the asked question';
   }
   return subject;
 }
 
 function conversationObligations(action: string, addressee: string | null, question: boolean, offer: boolean): SettledObligation[] {
   if (!addressee) return [];
-  const subject = question || offer ? askedSubject(action) : 'the current talk';
+  const subject = question || offer || PUT_TO_THEM.test(action) ? askedSubject(action) : 'the current talk';
   return [{ id: 'q1', respondent: addressee, subject }];
 }
 
@@ -650,7 +683,6 @@ function openResponse(
   const context = [
     dispositionOf(state, addressee),
     prosePlaceName(state),
-    state.currentLocation ?? '',
     ...facts,
   ].map((row) => row.replace(/\s+/g, ' ').trim()).filter(Boolean).join('; ');
   return {
@@ -658,7 +690,7 @@ function openResponse(
     respondent: addressee,
     kind: 'open',
     subject,
-    fact: `${addressee} gave an answer.`,
+    fact: '',
     context,
     ...(boundary ? { boundary } : {}),
   };
@@ -787,6 +819,16 @@ function inventoryNamesGained(before: GameState | undefined, after: GameState): 
     if (now > (prior.get(key) ?? 0) && !gained.some((row) => row.toLowerCase() === key)) gained.push(name);
   }
   return gained;
+}
+
+/** The reward box that left the bag this turn, and how many of its kind are still sealed. */
+function rewardBoxOpened(before: GameState, after: GameState): { name: string; left: number } | null {
+  const sealed = (state: GameState, name: string) => (state.inventory ?? [])
+    .filter((item) => isRewardBox(item) && item.name === name)
+    .reduce((sum, item) => sum + (item.quantity ?? 1), 0);
+  const names = [...new Set((before.inventory ?? []).filter(isRewardBox).map((item) => item.name))];
+  const name = names.find((row) => sealed(after, row) < sealed(before, row));
+  return name ? { name, left: sealed(after, name) } : null;
 }
 
 function tradeCompletedThisTurn(state: GameState, action: string, extras?: SealTurnExtras): boolean {
@@ -998,7 +1040,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
   const craftSteps = state.engineMode !== 'litrpg' && steps.some((step) => step.action === 'craft');
   const speechStep = steps.find((step) =>
     step.action === 'talk' || step.action === 'ask_about' || step.action === 'deal' || step.action === 'persuade' || step.action === 'deceive' || step.action === 'intimidate',
-  );
+  ) ?? steps.find((step) => step.action === 'other' && !!step.addressee && PUT_TO_THEM.test(step.clause ?? action));
   const offer = steps.some((step) => step.action === 'deal');
   const flee = steps.some((step) => step.action === 'flee');
   const attack = !flee && steps.some((step) => step.action === 'attack');
@@ -1020,7 +1062,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     progression,
     secondary: {
       travel: state.currentLocation && extras?.priorState?.currentLocation && state.currentLocation !== extras.priorState.currentLocation
-        ? `${extras.priorState.currentLocation} → ${state.currentLocation}`
+        ? `${prosePlaceName(extras.priorState)} → ${prosePlaceName(state)}`
         : undefined,
       encounter: state.activeEncounter?.name,
     },
@@ -1049,6 +1091,24 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
       verb: kind === 'stat-refuse' ? 'refused' : 'spent',
       eventOutcome: kind === 'stat-refuse' ? 'blocked' : 'used',
       sheet,
+    };
+  }
+
+  const openedBox = extras?.priorState ? rewardBoxOpened(extras.priorState, state) : null;
+  if (openedBox) {
+    const gained = inventoryNamesGained(extras?.priorState, state);
+    const box = openedBox.name.toLowerCase();
+    const fact = `${actor} opened one ${box}${gained.length ? ` and found ${gained.join(', ')}` : ', and it was empty'}.${openedBox.left ? ` ${openedBox.left} more ${box}${openedBox.left === 1 ? ' is' : 'es are'} still sealed.` : ''}`;
+    return {
+      ...base,
+      kind: 'use-item',
+      targets: [openedBox.name],
+      outcome: 'success',
+      fact,
+      required: [fact],
+      pageSlots: [],
+      verb: 'used',
+      eventOutcome: 'used',
     };
   }
 
@@ -1182,7 +1242,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     const fact = won
       ? `${actor} won the fight against ${foe}.`
       : lost
-        ? ((state.lifelineFact ?? '').trim() || `${actor} lost the fight against ${foe}.`)
+        ? lostFightFact(state, actor, foe)
         : `${actor} fought ${foe}.`;
     return {
       ...base,
@@ -1204,7 +1264,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     const lostThisTurn = lastKill?.turn === (state.turn ?? 0) && lastKill.outcome === 'defeat';
     if (lostThisTurn) {
       const foe = (lastKill?.name ?? 'the hostile').trim();
-      const fact = (state.lifelineFact ?? '').trim() || `${actor} lost the fight against ${foe} on ${prosePlaceName(state)}.`;
+      const fact = lostFightFact(state, actor, foe);
       return {
         ...base,
         kind: 'attack',
@@ -1280,20 +1340,26 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     if (useItem && extras?.priorState && !consumed) {
       const hp = state.character?.hp ?? 0;
       const maxHp = state.character?.maxHp ?? hp;
-      const draught = (state.inventory ?? []).find((row) => /draught|potion|healing/i.test(row.name ?? '') && (row.quantity ?? 0) > 0);
-      const fact = hp >= maxHp && draught
-        ? `${actor} is already at full HP (${hp}/${maxHp}) and saved the ${draught.name}.`
-        : `${actor} did not use an item.`;
+      const clause = steps.find((step) => step.action === 'use_item')?.clause ?? action;
+      const carried = resolveCarriedItem(state.inventory, clause);
+      const spared = !!carried && isHealingItem(carried) && hp >= maxHp;
+      // Equipping has its own owner. A line that asks for it changes nothing here unless the thing is already worn.
+      const handled = !!carried && !isHealingItem(carried) && (carried.equipped || !/\b(?:equip|wield|attune)\b/i.test(clause));
+      const fact = spared
+        ? `${actor} is already at full HP (${hp}/${maxHp}) and saved the ${carried.name}.`
+        : handled
+          ? `${actor} used the ${carried.name}, and still carries it.`
+          : `${actor} did not use an item.`;
       return {
         ...base,
         kind: 'use-item',
-        targets: draught ? [draught.name] : [],
-        outcome: 'failure',
+        targets: carried ? [carried.name] : [],
+        outcome: handled ? 'success' : 'failure',
         fact,
         required: [fact],
-        pageSlots: [fact],
+        pageSlots: handled ? [] : [fact],
         verb: 'used',
-        eventOutcome: 'blocked',
+        eventOutcome: handled ? 'used' : 'blocked',
       };
     }
     const kind: SettledTurnKind = useItem ? 'use-item' : heal ? 'heal' : 'rest';
@@ -1302,10 +1368,11 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     const left = consumed
       ? (state.inventory ?? []).find((row) => row.id === consumed.id)?.quantity ?? 0
       : 0;
+    const regained = consumed && isHealingItem(consumed) ? hp - (extras?.priorState?.character?.hp ?? hp) : 0;
     const fact = kind === 'rest'
       ? `${actor} rested. HP ${hp}/${maxHp}.`
       : consumed
-        ? `${actor} used ${consumed.name}. HP ${hp}/${maxHp}. ${left} left.`
+        ? `${actor} used ${consumed.name}.${regained > 0 ? ` It restored ${regained} HP.` : ''} HP ${hp}/${maxHp}. ${left} left.`
         : extras?.priorState
           ? `${actor} did not use an item. HP ${hp}/${maxHp}.`
           : `${actor} attempted to use an item.`;
@@ -1497,11 +1564,14 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     const namedRaw = namedAddressee(state, action, speechStep);
     const named = namedRaw && namedRaw.trim().toLowerCase() !== actor.toLowerCase() ? namedRaw : null;
     const untargetedCall = !named && !offer && speechStep?.action === 'talk';
-    const sole = presentNames(state).length === 1 ? presentNames(state)[0] : null;
-    const here = named ? nameHere(state, named) && isLivingPresentName(state, named) : presentNames(state).length > 0;
+    const listeners = speakersHere(state);
+    const sole = listeners.length === 1 ? listeners[0] : null;
+    const mute = !!named && cannotAnswer(state, named);
+    const here = named ? !mute && nameHere(state, named) && isLivingPresentName(state, named) : listeners.length > 0;
     const missing = untargetedCall ? false : !here;
     const kind: SettledTurnKind = offer ? 'offer' : speechStep?.action === 'ask_about' || /\b(?:ask|where|whether|what|point me)\b/i.test(action) ? 'ask' : 'talk';
-    const addressee = missing ? null : (named ?? sole);
+    // Words put to nobody by name still land on whoever is here, so the page never claims an empty room.
+    const addressee = missing ? null : (named ?? sole ?? (untargetedCall ? null : listeners[0]!));
     const bound = addressee && addressee.trim().toLowerCase() !== actor.toLowerCase() ? addressee : null;
     const question = kind === 'ask' || /\b(?:ask|where|whether|what|how|who|why|point me|worth|about)\b/i.test(action);
     const claim = resolveClaimedWork(state, action);
@@ -1514,7 +1584,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
         : settleConversationAnswers(state, action, bound, question, offer, missing || !bound, extras);
     const gained = extras?.priorState ? inventoryNamesGained(extras.priorState, state) : [];
     const answerSlots = answers.filter((row) => row.kind !== 'open').map((row) => row.fact);
-    const questOutcome = (extras?.questCues ?? []).map((row) => row.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const questOutcome = [...(extras?.questSteps ?? []), ...(extras?.questCues ?? [])].map((row) => row.replace(/\s+/g, ' ').trim()).filter(Boolean);
     const villagersOffer = /\bvillagers?\b/i.test(action);
     const offerTopic = /\bherbalist\b/i.test(action) ? ' to find the herbalist' : '';
     const tradeFact = tradeDone && bound
@@ -1527,6 +1597,8 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
       ? [
           villagersOffer
             ? `No villagers are here. Nobody is present to receive the offer${offerTopic}.`
+            : mute
+              ? `${actor} spoke to ${named}, which cannot speak.`
             : `${named ?? 'The recipient'} is not here.${offer ? ` Nobody is present to receive the offer${offerTopic}.` : ''}`,
           ...answerSlots,
         ]
@@ -1538,7 +1610,10 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
         ]);
     const refused = !missing && persuasionFailed(state, action);
     const pageFacts = factSlots;
-    const openFact = bound && answers.some((row) => row.kind === 'open') ? `${bound} gave an answer.` : '';
+    // What the player did. Whether and how the person answers belongs to the writer, so no fact claims an answer.
+    const openFact = bound && answers.some((row) => row.kind === 'open')
+      ? `${actor} ${offer ? `made ${bound} an offer` : kind === 'ask' ? `asked ${bound} a question` : `talked to ${bound}`} ${underwayHereLabel(state) ? 'on' : 'at'} ${prosePlaceName(state)}.`
+      : '';
     return {
       ...base,
       kind,
@@ -1581,6 +1656,26 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
       verb: 'took',
       eventOutcome: 'resolved',
     };
+  }
+
+  const searchStep = steps.find((step) => step.action === 'search');
+  if (searchStep && !flee && !fightEnded) {
+    const place = soughtPlaceFact(state, searchStep.clause ?? action, prosePlaceName(state));
+    const receipt = extras?.engineResult?.match(/\bSearch: you ([^.;]+)/)?.[1];
+    const fact = place ?? (receipt ? `${actor} ${receipt.trim()}.` : '');
+    if (fact) {
+      return {
+        ...base,
+        kind: 'observe',
+        targets: [],
+        outcome: /\b(?:no|nothing)\b/i.test(fact) ? 'failure' : 'success',
+        fact,
+        required: [fact],
+        pageSlots: [],
+        verb: 'inspected',
+        eventOutcome: 'inspected',
+      };
+    }
   }
 
   const takeStep = steps.find((step) => step.action === 'take');
@@ -1663,7 +1758,7 @@ export function sealSettledTurn(state: GameState, action: string, extras?: SealT
     ? (state.engineMode === 'litrpg' ? litrpgClassName(state.character) : nextClass)
     : null;
   const classFact = className ? `${actor} chose ${className}.` : '';
-  const fact = [classFact, ...levelSlots].filter(Boolean).join(' ');
+  const fact = [...(extras?.questSteps ?? []), classFact, ...levelSlots].filter(Boolean).join(' ');
 
   return {
     ...base,
@@ -1770,7 +1865,7 @@ export function composeSettledPage(state: GameState, prose: string): string {
       next = next.replace(new RegExp(`(?:${escaped}\\s*){2,}`, 'gi'), `${fact} `).replace(/\s+/g, ' ').trim();
     }
   }
-  next = next.replace(new RegExp(UNDERWAY_HERE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), prosePlaceName(state));
+  next = roadInWords(next, state);
   next = next.replace(/\bbetween\s+([^.]{2,40}?)\s+and\s+\1\b/gi, 'on the road');
   const missing = requiredPageParts(record).filter((slot) => {
     if (!slot || slot === readout || slotAlreadyOnPage(next, slot, record)) return false;

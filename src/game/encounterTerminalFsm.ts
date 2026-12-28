@@ -332,6 +332,10 @@ function settleFoePresence(
       next = exitNpc(next, p, exitReason);
     }
   }
+  // A lost fight is on the record too, or the page would settle the swing against an empty place.
+  if (outcome === 'defeat') {
+    next = applyPresenceFacts(next, { lastKill: { name, outcome: 'defeat' as const, turn: state.turn, remains: false } });
+  }
   if (outcome === 'victory') {
     next = applyPresenceFacts(next, {
       lastKill: { name, outcome: 'victory' as const, turn: state.turn, remains: true },

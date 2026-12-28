@@ -2,6 +2,7 @@
  * Claimed objects and work are resolved against inventory and the craft record
  * before the writer runs. A player's premise is not a world fact.
  */
+import { itemKinds, resolveCarriedItem } from './itemResolver.ts';
 import { splitProseSentences } from './proseSentences.ts';
 import type { GameState } from './types.ts';
 
@@ -63,6 +64,8 @@ export function resolveObjectClaim(state: GameState, action: string): ObjectReso
   const inventoryHit = held.filter((item) => named && namesMatch(item.name, named));
   if (inventoryHit.length === 1) return { status: 'available', itemId: inventoryHit[0]!.id, name: inventoryHit[0]!.name };
   if (inventoryHit.length > 1) return { status: 'ambiguous', name: named };
+  const meant = named ? resolveCarriedItem(held, named) : null;
+  if (meant) return { status: 'available', itemId: meant.id, name: meant.name };
   if (named && !/\bwork\b/i.test(named)) return { status: 'missing', name: named };
   if (CLAIM.test(text)) {
     const crafted = craftedName(state);
@@ -166,10 +169,11 @@ function affirms(statement: string, claim: RegExpMatchArray | null, narrated: bo
  */
 function carriesProduct(state: GameState, product: string): boolean {
   const want = product.toLowerCase().replace(/knives/g, 'knife');
-  if (heldItems(state).some((item) => namesMatch(item.name, want))) return true;
-  // The starting weapon may be called a blade. A knife is a different object.
-  return /\bblade\b/.test(want) && !/\bknife\b/.test(want)
-    && heldItems(state).some((item) => item.name.toLowerCase().includes('sword'));
+  const held = heldItems(state);
+  if (held.some((item) => namesMatch(item.name, want))) return true;
+  // A carried sword may be called a blade. A knife is a different object.
+  if (/\bblades?\b/.test(want)) return !/\bknife\b/.test(want) && held.some((item) => itemKinds(item).has('sword'));
+  return /\bshields?\b/.test(want) && held.some((item) => itemKinds(item).has('shield'));
 }
 
 /** The raw material the action works on, when nothing carried is made of it. */
@@ -178,17 +182,24 @@ export function uncarriedMaterial(state: GameState, action: string): string {
   return material && !carriesProduct(state, material) ? material : '';
 }
 
-/** The player working a raw material they do not carry. A missing forge does not excuse it; only having none of it does. */
-function handlesUncarriedMaterial(state: GameState, sentence: string): boolean {
+const IN_HAND = 'turned|held|raised|lifted|picked|hefted|gripped|balanced|weighed|carried|clutched|tilted|flipped|set|heated|hammered|worked|shaped|bent|beat';
+const IN_HAND_STILL = 'turning|holding|raising|lifting|picking|hefting|gripping|balancing|weighing|carrying|clutching|tilting|flipping|setting|heating|hammering|working|shaping|bending|beating';
+const RAW_OR_MADE = 'iron|steel|coal|metal|kni(?:fe|ves)|nails?|horseshoes?|hinges?|blades?|shields?';
+
+/**
+ * The player with a thing in hand that they do not carry: the raw material, or the finished piece.
+ * A missing forge does not excuse it; only having none of it does.
+ */
+function handlesUncarried(state: GameState, sentence: string): boolean {
   const pc = escaped((state.character?.name ?? '').trim().split(/\s+/)[0] ?? '');
   if (!pc) return false;
-  const worked = sentence.match(new RegExp(
-    `\\b${pc}\\s+(?:(?!not\\b|never\\b)[a-z]+\\s+){0,2}?(?:turned|held|raised|lifted|picked|hefted|gripped|heated|hammered|worked|shaped|bent|beat)\\s+(?:up\\s+|out\\s+)?(?:the|a|an|some|his|her|their)\\s+(?:(?!no\\b)[a-z]+\\s+){0,2}?(iron|steel|coal|metal)(?=[.,;:!?]|$|\\s+(?:over|up|down|in|into|on|onto|against|under|to|with|and|but|out|from|at|by|until|while|as)\\b)`,
+  const handled = sentence.match(new RegExp(
+    `\\b${pc}\\s+(?:(?:(?!not\\b|never\\b)[a-z]+\\s+){0,2}?(?:${IN_HAND})|[^A-Z.;]*?(?:,|\\b(?:stood|sat|knelt|waited))\\s+(?:still\\s+)?(?:${IN_HAND_STILL}))\\s+(?:up\\s+|out\\s+)?(?:the|a|an|some|his|her|their)\\s+(?:(?!no\\b)[a-z]+\\s+){0,2}?(${RAW_OR_MADE})(?=[.,;:!?]|$|\\s+(?:over|up|down|in|into|on|onto|against|under|to|with|and|but|out|from|at|by|until|while|as)\\b)`,
   ));
-  const material = worked?.[1] ?? '';
-  return !!material && !carriesProduct(state, material)
+  const thing = handled?.[1] ?? '';
+  return !!thing && !carriesProduct(state, thing)
     && !/\bin (?:his|her|their) (?:mind|head|thoughts)\b/i.test(sentence)
-    && !new RegExp(`\\b(?:no|without|any)\\s+(?:[\\w-]+\\s+){0,2}${material}\\b`, 'i').test(sentence);
+    && !new RegExp(`\\b(?:no|without|any)\\s+(?:[\\w-]+\\s+){0,2}${thing}\\b`, 'i').test(sentence);
 }
 
 export function draftContradictsSettledObjects(state: GameState, action: string, prose: string): boolean {
@@ -217,7 +228,7 @@ export function draftContradictsSettledObjects(state: GameState, action: string,
   return splitProseSentences(prose ?? '').some((sentence) => {
     if (CONDITIONAL.test(sentence)) return false;
     const narrated = sentence.replace(/["“][^"”]*["”]/g, ' ');
-    if (material && handlesUncarriedMaterial(state, narrated)) return true;
+    if (material && handlesUncarried(state, narrated)) return true;
     if (claimsLeftStanding(narrated).some(narrationClaims)) return true;
     if (crafted && object.status !== 'missing') return false;
     return [...sentence.matchAll(/["“]([^"”]+)["”]/g)].some((row) => {
