@@ -156,10 +156,12 @@ describe('brief 22: tabletop XP follows SRD only', () => {
       }),
     );
     expect(withSheet.character.level).toBe(3);
-    expect(withSheet.character.xpToNext).toBe(dndXpToNext(3));
+    expect(withSheet.character.xp).toBe(900);
+    expect(withSheet.character.xpToNext).toBe(2700);
     const up = applyCharacterXpGain(withSheet.character, dndXpToNext(3) + dndXpToNext(4), 'dnd');
     expect(up.character.level).toBe(5);
     expect(up.levelsGained).toBe(2);
-    expect(up.character.xpToNext).toBe(dndXpToNext(5));
+    expect(up.character.xp).toBe(6500);
+    expect(up.character.xpToNext).toBe(14000);
   });
 });

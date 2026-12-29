@@ -789,7 +789,7 @@ export function maskKnownEntities(clause: string, ctx: IntentSheetContext = { pe
  * they are the place and the trade.
  */
 const FORGE_WORK = /(?:^|\b(?:i|we|to|and|then|will|can|could|would|should|must|shall|i['’]ll|now|carefully|quickly|try)\s+|,\s*)(?:forge|smith)\s+(?!(?:at|in|on|by|near|beside|where|who|whom|whose|that|which|and|or|for|from|with|to|is|was|again|here|there)\b)(?=\S)/i;
-const MEND_WORK = /\b(?:repair|mend|sharpen)\b/i;
+const MEND_WORK = /\b(?:repair(?:s|ed|ing)?|mend(?:s|ed|ing)?|sharpen(?:s|ed|ing)?)\b/i;
 /** Making something at a forge says the same as forging it. */
 const MADE_AT_FORGE = /\b(?:make|craft|shape|beat)\s+(?!(?:(?:my|our)\s+way|for|sure|camp|it|peace)\b)(?=\S)/i;
 const FORGE_NAMED = /\b(?:forge|smithy|anvil)\b/i;
@@ -839,9 +839,9 @@ export function craftProductFromClause(clause: string, items: string[] = [], ctx
   const text = (clause ?? '').replace(/\s+/g, ' ').trim();
   if (!craftActClause(text, ctx ?? { people: [], places: [], items })) return null;
   const held = items.find((name) => name.length >= 3 && text.toLowerCase().includes(name.toLowerCase()));
-  if (/\b(?:repair|mend|sharpen)\b/i.test(text)) {
+  if (/\b(?:repair(?:s|ed|ing)?|mend(?:s|ed|ing)?|sharpen(?:s|ed|ing)?)\b/i.test(text)) {
     if (held) return held;
-    const repaired = text.match(/\b(?:repair|mend|sharpen)\s+(?:(?:a|an|the)\s+)?(.+)$/i);
+    const repaired = text.match(/\b(?:repair(?:s|ed|ing)?|mend(?:s|ed|ing)?|sharpen(?:s|ed|ing)?)\s+(?:(?:my|a|an|the)\s+)?(.+)$/i);
     return repaired?.[1] ? craftNounPhrase(repaired[1]) : null;
   }
   const into = text.match(/\binto\s+(?:(?:a|an|the)\s+)?(.+)$/i);
@@ -1969,7 +1969,12 @@ export function parsePlayerSteps(
     if (action === 'move' || action === 'sneak') {
       destination = extractDestination(clause, ctx);
     } else if (action === 'use_item' || action === 'take' || action === 'buy') {
-      target = pickItem(clause, ctx.items) ?? peopleHit;
+      // "Col Elder's package" takes the package. The holder is the addressee, not the thing taken.
+      const heldLoad = action === 'take'
+        ? clause.match(/\b([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)*)['’]s\s+([A-Za-z][\w\s-]{1,40}?)(?:[.!?]|$)/)
+        : null;
+      target = (heldLoad?.[2] ?? '').trim() || (pickItem(clause, ctx.items) ?? peopleHit);
+      if (heldLoad?.[1]) peopleHit = peopleHit ?? heldLoad[1];
       // Aimed-at person on a toss/give/wink still needs the addressee slot for presence.
       // Person-aimed take/grab stays `take` at parse (T10X); typedFreeText resolves grapple/threat.
       // An item hit (opening offer / kit) is the take target; do not promote the giver to target.

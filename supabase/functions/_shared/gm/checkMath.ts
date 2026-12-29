@@ -332,6 +332,10 @@ export function resolveCheckContext(
   if (intent.kind === 'observe') {
     return { label: 'Look', attr: 'WIS', skill: 'perception', dc: 0, critFailHpRisk: 0, autoSucceed: true };
   }
+  // Taking a named load from the person who holds it is a hand-over, not a Perception search.
+  if (/\b(?:take|collect|receive|accept|get|fetch|pick\s+up)\b/i.test(t) && /\b(?:packages?|parcels?|bundles?|loads?)\b/i.test(t)) {
+    return { label: 'Take', attr: 'STR', skill: 'athletics', dc: 0, critFailHpRisk: 0, autoSucceed: true };
+  }
   if (intent.kind === 'search') {
     const lookHard = /\b(search|inspect|examine|rummage|scout)\b/i.test(t);
     return {

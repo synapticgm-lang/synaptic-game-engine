@@ -310,5 +310,6 @@ describe('Pass 55 — Story RPG package, repair, travel receipt, and Jerkin stac
     const facts = formatFactSheetForWriter(packet.factSheet ?? buildFactSheet(sheet, packet, 'Look around'));
     expect(facts).toMatch(/Jerkin x4/);
     expect(facts).not.toMatch(/Jerkin x3/);
+    expect(facts).toMatch(/Common Jerkin x4/);
   });
 });

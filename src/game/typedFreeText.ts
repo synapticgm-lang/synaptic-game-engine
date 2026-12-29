@@ -302,6 +302,8 @@ function personThreatTarget(step: IntentStep, clause: string, state: GameState):
     const who = (step.addressee ?? '').trim();
     if (item && who && item.toLowerCase() !== who.toLowerCase()) return '';
     if (item && !isNonLootableTakeTarget(item, state)) return '';
+    // Taking a named load from its holder is a hand-over, not a grab.
+    if (/\b(?:package|parcel|bundle|load)\b/i.test(clause) && who) return '';
   }
   const threatTarget = step.addressee?.trim() || step.target?.trim() || '';
   if (!threatTarget) return '';
@@ -401,6 +403,33 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string, pr
       engineResult: [...threat.facts, ...threat.receipts].filter(Boolean).join(' '),
       economySlot: 'action',
       state: threat.state,
+    };
+  }
+
+  // The fight engine already settled a parley/negotiate line. A second roll must not clear a failed parley or pay again.
+  // Persuade and intimidate stay on the spine: the fight engine does not roll those lines.
+  const engineParley = /\b(parley|negotiate|talk\s+(?:it|them)\s+down|surrender|truce|bargain)\b/i.test(clause);
+  const fightWasLive = !!(prior?.activeEncounter || state.activeEncounter
+    || (state.arcDirector?.encounterClearedReceipts ?? []).some((row) => row.turn === (state.turn ?? 0) && row.outcome === 'parleyResolved'));
+  if (engineParley && fightWasLive) {
+    const foe = (prior?.activeEncounter?.name || state.activeEncounter?.name || 'the hostile').trim();
+    const cleared = (state.arcDirector?.encounterClearedReceipts ?? []).some(
+      (row) => row.turn === (state.turn ?? 0) && row.outcome === 'parleyResolved',
+    );
+    const won = state.sceneFacts?.lastKill?.turn === (state.turn ?? 0) && state.sceneFacts.lastKill.outcome === 'victory';
+    const fact = state.activeEncounter
+      ? `${foe} refused terms; the fight continues.`
+      : cleared
+        ? `${foe} accepted terms and stood down.`
+        : won
+          ? `${foe} was beaten. The fight is over.`
+          : `${foe} refused terms; the fight continues.`;
+    return {
+      tried,
+      done: true,
+      reason: state.activeEncounter || (!cleared && !won) ? 'parley failed' : cleared ? 'parley ended fight' : 'fight ended',
+      engineResult: fact,
+      economySlot: 'action',
     };
   }
 

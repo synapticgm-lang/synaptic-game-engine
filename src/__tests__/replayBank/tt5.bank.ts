@@ -83,8 +83,8 @@ describe('replay bank tt-build-5 (missing tabletop settings)', () => {
     expect(three.character.level).toBe(3);
     expect(three.character.maxHp).toBe(10 + con + 2 * (6 + con));
     expect(three.character.hp).toBe(three.character.maxHp);
-    expect(three.character.xp).toBe(0);
-    expect(three.character.xpToNext).toBe(dndXpToNext(3));
+    expect(three.character.xp).toBe(900);
+    expect(three.character.xpToNext).toBe(2700);
     expect(deriveTabletopSheet(three)!.title).toContain('Fighter 3');
     expect(deriveTabletopSheet(three)!.pb).toBe(2);
   });

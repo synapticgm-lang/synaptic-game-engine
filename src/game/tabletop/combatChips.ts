@@ -30,22 +30,34 @@ export function healingPotion(state: Pick<GameState, 'inventory'>): { id: string
   return it ? { id: it.id, name: it.name } : null;
 }
 
+/** The SRD weapon key for a carried name. "Hand Axe" and "Worn Hand Axe" are the Handaxe. */
+export function srdWeaponKey(name: string): string | null {
+  const raw = (name ?? '').trim();
+  if (!raw) return null;
+  if (WEAPON_DICE[raw]) return raw;
+  const compact = raw.replace(/[^a-z]/gi, '').toLowerCase();
+  const keys = Object.keys(WEAPON_DICE).sort((a, b) => b.length - a.length);
+  return keys.find((key) => {
+    const want = key.replace(/[^a-z]/gi, '').toLowerCase();
+    return want.length >= 3 && (compact === want || compact.endsWith(want));
+  }) ?? null;
+}
+
 /** The weapon a tabletop PC fights with: the one in hand, else the best SRD weapon carried, else an Unarmed Strike. */
 export function pcWeaponName(state: Pick<GameState, 'inventory' | 'houseRules'>): string {
   const inv = state.inventory ?? [];
   // Under Strict Encumbrance a bow or crossbow with no ammunition left cannot be the weapon.
   const usable = (name: string) => {
     if (!houseRulesOf(state).strictEncumbrance) return true;
-    const ammo = ammoFor(name);
+    const key = srdWeaponKey(name) ?? name;
+    const ammo = ammoFor(key);
     return !ammo || ammoLeft(inv, ammo) > 0;
   };
-  const held = inv.find((i) => i.equipped && WEAPON_DICE[i.name] && /main|hand/i.test(i.slot ?? '') && usable(i.name));
-  if (held) return held.name;
-  return (
-    inv.find((i) => WEAPON_DICE[i.name] && !WEAPON_DICE[i.name].ranged)?.name ??
-    inv.find((i) => WEAPON_DICE[i.name] && usable(i.name))?.name ??
-    'Unarmed Strike'
-  );
+  const held = inv.find((i) => i.equipped && srdWeaponKey(i.name) && /main|hand/i.test(i.slot ?? '') && usable(i.name));
+  if (held) return srdWeaponKey(held.name) ?? held.name;
+  const carried = inv.find((i) => srdWeaponKey(i.name) && !WEAPON_DICE[srdWeaponKey(i.name)!]?.ranged)
+    ?? inv.find((i) => srdWeaponKey(i.name) && usable(i.name));
+  return (carried && srdWeaponKey(carried.name)) || 'Unarmed Strike';
 }
 
 /**

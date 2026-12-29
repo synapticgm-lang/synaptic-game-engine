@@ -2380,7 +2380,12 @@ export function formatWriterFacingEvent(
   lines.push('');
   // MENTION list derives from SCENE (packet.allowlist already rebuilt from it when sceneBlock is set).
   lines.push(`YOU MAY ONLY MENTION: ${packet.allowlist.length ? packet.allowlist.join(', ') : 'none'}.`);
-  lines.push(`ALLOWED CAST: ${packet.allowlist.filter((name) => /^[A-Z]/.test(name)).slice(0, 12).join(', ') || 'none'}. Use these names.`);
+  const cast = [
+    packet.pc?.name ?? '',
+    ...(packet.witnesses ?? []),
+    ...(packet.refEnum ?? []).filter((ref) => ref.klass === 'person' || ref.klass === 'creature').map((ref) => ref.display),
+  ].map((name) => name.trim()).filter((name, i, all) => name && /^[A-Z]/.test(name) && all.findIndex((other) => other.toLowerCase() === name.toLowerCase()) === i);
+  lines.push(`ALLOWED CAST: ${cast.slice(0, 12).join(', ') || 'none'}. Use these names.`);
   if (packet.playerCrafted) lines.push('WORK RECORD: the player made an item.');
   else lines.push('WORK RECORD: the player did not forge an item.');
   const claimed = resolveClaimedWork(

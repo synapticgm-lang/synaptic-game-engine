@@ -60,7 +60,7 @@ export function resolveStoryCraftTurn(state: GameState, input: string): StoryCra
   const itemName = (craft?.target ?? '').trim();
   if (!craft || !itemName) return null;
 
-  const repair = /\b(?:repair|mend|sharpen)\b/i.test(craft.clause ?? input);
+  const repair = /\b(?:repair(?:s|ed|ing)?|mend(?:s|ed|ing)?|sharpen(?:s|ed|ing)?)\b/i.test(craft.clause ?? input);
   const held = repair ? heldRepairTarget(state, itemName) : undefined;
   const material = uncarriedMaterial(state, input);
   const atForge = roomHasForge(state);

@@ -156,6 +156,26 @@ function openOffers(state: GameState): FactSheetLedgerEntry[] {
   return line ? [{ kind: 'offer', line: clip(line, 120) }] : [];
 }
 
+/** A quest step may name a later place. Off-site, that landmark is not scenery for this beat. */
+function writerQuestStep(state: GameState, step: string): string {
+  let text = step;
+  const names = [
+    ...(state.places ?? []).map((place) => place.name ?? ''),
+    ...(state.places ?? []).flatMap((place) => [
+      ...(place.props ?? []).map((prop) => (typeof prop === 'string' ? prop : String((prop as { label?: string }).label ?? ''))),
+      ...(place.roomProps ?? []).map((prop) => prop.label ?? ''),
+    ]),
+    ...(state.sceneFacts?.props ?? []),
+  ].filter((name) => name.trim().length >= 4);
+  for (const name of names) {
+    if (placeBoundNameHere(state, name)) continue;
+    const bare = name.replace(/^(?:the|a|an)\s+/i, '').trim();
+    if (!bare) continue;
+    text = text.replace(new RegExp(bare.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), 'the threat');
+  }
+  return text;
+}
+
 function questRows(state: GameState): FactSheetQuest[] {
   if (questHidden(state)) return [];
   const facts = writerFacts(state).quests;
@@ -164,10 +184,11 @@ function questRows(state: GameState): FactSheetQuest[] {
     .slice(0, 4)
     .map((q) => {
       const step = (q.objectives ?? []).find((o) => !o.completed)?.description;
+      const shown = step ? writerQuestStep(state, step) : undefined;
       return {
         title: q.name,
         status: q.status,
-        step: step ? clip(step, 100) : undefined,
+        step: shown ? clip(shown, 100) : undefined,
       };
     });
 }
@@ -231,7 +252,9 @@ function gearOf(state: GameState, gainedThisTurn: readonly string[] = []): FactS
   const worn = kit.carried.filter((i) => i.equipped).map((i) => i.name);
   const carrying = kit.carried.filter((i) => !i.equipped).map((i) => {
     const qty = i.quantity ?? 1;
-    return qty > 1 ? `${i.name} x${qty}` : i.name;
+    const rarity = (i.rarity ?? '').trim();
+    const label = rarity && !new RegExp(`^${rarity}\\b`, 'i').test(i.name) ? `${rarity} ${i.name}` : i.name;
+    return qty > 1 ? `${label} x${qty}` : label;
   });
   return {
     worn,

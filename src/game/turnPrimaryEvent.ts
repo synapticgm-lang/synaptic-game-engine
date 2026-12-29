@@ -1301,7 +1301,7 @@ function sealAct(state: GameState, action: string, extras?: SealTurnExtras): Set
 
   if (craftSteps) {
     const product = (steps.find((step) => step.action === 'craft')?.target ?? 'the piece').trim() || 'the piece';
-    const repair = /\b(?:repair|mend|sharpen)\b/i.test(action);
+    const repair = /\b(?:repair(?:s|ed|ing)?|mend(?:s|ed|ing)?|sharpen(?:s|ed|ing)?)\b/i.test(action);
     const receipt = state.craftAttempt?.source === 'craft' && state.craftAttempt.turn === (state.turn ?? 0)
       ? craftReceipt(state, repair)
       : undefined;
@@ -1366,7 +1366,10 @@ function sealAct(state: GameState, action: string, extras?: SealTurnExtras): Set
   if (/\bparley\b/i.test(action) && !attack) {
     const foe = (extras?.priorState?.activeEncounter?.name || state.activeEncounter?.name || 'the hostile').trim();
     const fought = fightEnded || /\b(?:Fight:|VICTORY|DEFEAT)\b/i.test(fightResult);
-    const stoodDown = !fought && !state.activeEncounter;
+    const refused = /\b(?:parley failed|refused terms|fight continued|fight continues)\b/i.test(fightResult);
+    const accepted = /\b(?:accepted terms|stood down)\b/i.test(fightResult);
+    // A missing encounter is not a successful parley. Only the settled result can say the foe stood down.
+    const stoodDown = !fought && !refused && accepted;
     const fight = fought ? fightRecord() : null;
     const fact = stoodDown
       ? `${actor} parleyed with ${foe}. ${foe} accepted terms and stood down.`

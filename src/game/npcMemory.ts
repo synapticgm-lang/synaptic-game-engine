@@ -383,11 +383,15 @@ export function applyHostilePresentLeave(
 ): { state: GameState; receipts: string[] } {
   const treatment = treatmentLabel(playerAction);
   if (treatment !== 'hard') return { state, receipts: [] };
+  // A fight blow is not handling a bystander. Leave only when the line names the person it handles.
+  if (/\battack\b/i.test(playerAction) && !/\b(?:grab|shove|shake|yank|threaten|intimidate|rob)\b/i.test(playerAction)) {
+    return { state, receipts: [] };
+  }
   const present = (state.sceneFacts?.present ?? []).filter((n) => n.trim().length > 1);
   const companions = (state.companions ?? []).map((c) => c.name).filter(Boolean) as string[];
   const pool = [...present, ...companions];
   if (!pool.length) return { state, receipts: [] };
-  const target = findTargetNpc(state.npcMemories ?? [], playerAction, pool);
+  const target = findTargetNpc(state.npcMemories ?? [], playerAction, pool, false);
   if (!target) return { state, receipts: [] };
   const here = pool.some(
     (p) =>
