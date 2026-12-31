@@ -438,7 +438,7 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string, pr
     const parley = resolveParleyAttempt(state, clause, step);
     return {
       tried,
-      done: true,
+      done: parley.success,
       reason: parley.success ? (parley.endedFight ? 'parley ended fight' : 'parley success') : 'parley failed',
       engineResult: parley.facts.join(' ') || parley.receipts.join(' '),
       economySlot: 'action',

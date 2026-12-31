@@ -1363,7 +1363,10 @@ function sealAct(state: GameState, action: string, extras?: SealTurnExtras): Set
       eventOutcome: won ? 'killed' : lost ? 'defeated' : 'hit',
     };
   };
-  if (/\bparley\b/i.test(action) && !attack) {
+  const liveFoe = (extras?.priorState?.activeEncounter?.name || state.activeEncounter?.name || '').trim();
+  const fightParley = /\bparley\b/i.test(action)
+    || (!!liveFoe && /\b(?:persuade|stop fighting|stand down|talk (?:it|them) down)\b/i.test(action));
+  if (fightParley && !attack) {
     const foe = (extras?.priorState?.activeEncounter?.name || state.activeEncounter?.name || 'the hostile').trim();
     const fought = fightEnded || /\b(?:Fight:|VICTORY|DEFEAT)\b/i.test(fightResult);
     const refused = /\b(?:parley failed|refused terms|fight continued|fight continues)\b/i.test(fightResult);

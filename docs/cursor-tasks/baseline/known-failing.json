@@ -316,13 +316,6 @@
         "owner":  "pad/ranking / world-moving pad"
     },
     {
-        "id":  "src/game/playtest31sGeminiT50P0.test.ts \u003e playtest31sGeminiT50P0 \u003e P0-D — Wall Sergeant dialogue treadmill \u003e",
-        "class":  "L",
-        "reason":  "also fails on main 6e5c70b9",
-        "kind":  "a",
-        "owner":  "pad/ranking / dialogue treadmill"
-    },
-    {
         "id":  "src/game/playtest31tBatchT.test.ts \u003e playtest31tBatchT \u003e P0-3 — never commit stitch/chrome as the sole beat \u003e",
         "class":  "L",
         "reason":  "also fails on main 6e5c70b9",

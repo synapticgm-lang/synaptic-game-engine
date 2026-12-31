@@ -1969,12 +1969,25 @@ export function parsePlayerSteps(
     if (action === 'move' || action === 'sneak') {
       destination = extractDestination(clause, ctx);
     } else if (action === 'use_item' || action === 'take' || action === 'buy') {
-      // "Col Elder's package" takes the package. The holder is the addressee, not the thing taken.
+      // "Col Elder's package" and "the package from Col Elder" take the package.
+      // The holder is the addressee, not the thing taken.
       const heldLoad = action === 'take'
         ? clause.match(/\b([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)*)['’]s\s+([A-Za-z][\w\s-]{1,40}?)(?:[.!?]|$)/)
         : null;
-      target = (heldLoad?.[2] ?? '').trim() || (pickItem(clause, ctx.items) ?? peopleHit);
+      const takenFrom = action === 'take' && !heldLoad
+        ? clause.match(/\b(?:take|collect|receive|accept|get|fetch|pick\s+up)\s+(?:the\s+|a\s+|an\s+)?(.+?)\s+from\s+(.+?)(?:[.!?]|$)/i)
+        : null;
+      const holder = (takenFrom?.[2] ?? '').trim();
+      const holderHere = !!holder && [...(ctx.people ?? []), ...(ctx.present ?? [])].some((name) => {
+        const known = name.trim().toLowerCase();
+        const said = holder.toLowerCase();
+        return known.length >= 3 && (said === known || said.includes(known) || known.includes(said));
+      });
+      target = (heldLoad?.[2] ?? '').trim()
+        || (holderHere ? (takenFrom?.[1] ?? '').trim() : '')
+        || (pickItem(clause, ctx.items) ?? peopleHit);
       if (heldLoad?.[1]) peopleHit = peopleHit ?? heldLoad[1];
+      if (holderHere) peopleHit = peopleHit ?? holder;
       // Aimed-at person on a toss/give/wink still needs the addressee slot for presence.
       // Person-aimed take/grab stays `take` at parse (T10X); typedFreeText resolves grapple/threat.
       // An item hit (opening offer / kit) is the take target; do not promote the giver to target.
@@ -2032,12 +2045,19 @@ export function parsePlayerSteps(
     const coerceWho = peopleHit ?? priorPerson;
     const helpfulCraft = /\b(?:offer|repair|mend|fix|sharpen|craft)\b/i.test(clause)
       && !/\b(?:threaten|intimidate|grab|grip|collar|grapple)\b/i.test(clause);
+    // A name such as "Hired Blade" is not a drawn blade. Threat words count only outside known names.
+    const threatClause = maskKnownEntities(clause, {
+      people: roster,
+      present: listenPool ?? [],
+      places: ctx.places ?? [],
+      items: ctx.items ?? [],
+    });
     if (
       (action === 'other' || action === 'talk')
       && coerceWho
       && !helpfulCraft
       && /\b(grab|grip|squeez(?:e|ing)|collar|grapple|pin|throat|blade|dagger|sword|knife|cut\s+off\s+\w+['']?s?\s+escape|cut\s+off\s+\w+['']?s?\s+whisper)\b/i.test(
-          clause,
+          threatClause,
         )
     ) {
       action = 'intimidate';
@@ -2141,8 +2161,29 @@ export function parsePlayerSteps(
   };
 }
 
+/** A purpose clause after a persuade is the same request, not a second action. */
+function foldPersuadePurpose(steps: IntentStep[]): IntentStep[] {
+  const out: IntentStep[] = [];
+  for (const step of steps) {
+    const prev = out[out.length - 1];
+    const clause = (step.clause ?? '').trim();
+    const purpose = step.action === 'other'
+      && !!prev
+      && prev.action === 'persuade'
+      && !/^(?:i|we)\b/i.test(clause)
+      && !/\b(?:attack|strike|take|search|talk|ask|go|travel|persuade|parley|flee|wait|rest|hide)\b/i.test(clause);
+    if (purpose && prev) {
+      prev.clause = `${prev.clause ?? ''} and ${clause}`.trim();
+      continue;
+    }
+    out.push({ ...step });
+  }
+  return out;
+}
+
 /** Draw prep attaches to an executed attack. A later sequenced attack stays its own step. */
 function collapseActionPlan(steps: IntentStep[]): IntentStep[] {
+  steps = foldPersuadePurpose(steps);
   const executedAttack = steps.some((step) => step.action === 'attack' && !isWeaponDrawPrep(step.clause ?? ''));
   if (!executedAttack && !steps.some((step) => step.action === 'attack')) return steps;
   const out: IntentStep[] = [];

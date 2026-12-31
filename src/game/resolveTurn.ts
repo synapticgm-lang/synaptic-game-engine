@@ -1736,7 +1736,10 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
       const roundOwnsAttack = usesRoundCombat(liveCurrent)
         && !!(liveCurrent.roundCombat || liveCurrent.activeEncounter)
         && (intentForMandate.kind === 'attack' || /\b(?:attack|confront)\b/i.test(sanitizedInput));
-      const actionCheckSpec = inspirationTurn || roundOwnsAttack ? null : checkForAction(liveCurrent, intentForMandate, sanitizedInput);
+      // A live fight's parley is rolled once by the fight. A second easy social check must not call it a success.
+      const fightOwnsParley = !!(liveCurrent.activeEncounter && (liveCurrent.activeEncounter.hp ?? 1) > 0)
+        && /\b(?:parley|persuade|stop fighting|stand down|talk (?:it|them) down)\b/i.test(sanitizedInput);
+      const actionCheckSpec = inspirationTurn || roundOwnsAttack || fightOwnsParley ? null : checkForAction(liveCurrent, intentForMandate, sanitizedInput);
       const check = inspirationTurn
         ? ({
             d20: liveCurrent.lastCheckResult?.kept ?? 0,
@@ -1755,7 +1758,7 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
             record: liveCurrent.lastCheckResult,
             displayLine: inspirationTurn.receipts[0] ?? '',
           })
-        : roundOwnsAttack
+        : roundOwnsAttack || fightOwnsParley
           ? ({
               d20: 0,
               modifier: 0,
@@ -1765,8 +1768,8 @@ export async function resolveTurn(host: LiveTurnHost, input: string, typed = fal
               isSuccess: true,
               isCriticalSuccess: false,
               isCriticalFailure: false,
-              label: 'Attack',
-              attr: 'STR' as const,
+              label: fightOwnsParley ? 'Parley' : 'Attack',
+              attr: fightOwnsParley ? 'CHA' as const : 'STR' as const,
               codeResolutionText: '',
               narrativeOutcomeLabel: 'SUCCESS' as const,
               skippedRoll: true,

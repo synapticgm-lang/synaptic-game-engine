@@ -345,7 +345,9 @@ function searchOutsideDungeon(
   const exits = state.activeEncounter ? null : checkExits(state, text);
   if (exits) return { ...exits, state: clearSearchFound(exits.state) };
   const opensContainer = isOpenContainerAction(text);
-  const parsedSearch = parsePlayerIntent(text, state).kind === 'search';
+  const parsed = parsePlayerIntent(text, state);
+  // Take maps to search for the check, but a take is not a ground search and does not roll loot.
+  const parsedSearch = parsed.kind === 'search' && parsed.label !== 'take';
   if (state.activeEncounter || (!opensContainer && !SEARCH_VERB.test(text) && !parsedSearch)) {
     return { state: clearSearchFound(state), receipts: [] };
   }

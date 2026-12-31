@@ -101,12 +101,14 @@ export function looksLikeSteal(text: string, step?: IntentStep | null, state?: G
   if (CONSUME_TAKE_RE.test(clause) || CONSUME_TAKE_RE.test(text)) return false;
   // T10X — grabbing a present person / crowd noun is an act, not loot.
   if (step?.action === 'take' && isNonLootableTakeTarget(step.target, state)) return false;
-  if (step?.action === 'take' && hasStealVerb(clause)) {
+  // "Take the package from Col Elder" is a hand-over. Theft needs a steal verb.
+  const theftVerb = /\b(steal|pickpocket|filch|swipe)\b/i.test(clause)
+    || (PALM_STEAL_RE.test(clause) && !BODY_PALM_RE.test(clause));
+  if (step?.action === 'take' && theftVerb) {
     return !isNonLootableTakeTarget(step.target, state);
   }
   if (step?.action === 'take' && /\bfrom\b/i.test(clause) && !CONSUME_TAKE_RE.test(clause)) {
-    if (isNonLootableTakeTarget(step.target, state)) return false;
-    return true;
+    return false;
   }
   return hasStealVerb(text);
 }
