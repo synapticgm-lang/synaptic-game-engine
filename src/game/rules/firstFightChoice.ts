@@ -10,55 +10,34 @@
  */
 import type { ActiveEncounter, GameState } from '../types';
 import { applyPresenceFacts, seat } from '../presentAuthority';
-import { choiceCountLimitOf } from './houseRules';
 import { crToXp, encounterXpBudget } from '../xpRules';
 import { SRD_MONSTERS, statBlockForEncounter, type StatBlock } from './srdMonsters';
+import {
+  FIRST_FIGHT_WARNING,
+  firstFightChoiceSet,
+  isFirstTabletopFight,
+  mapFirstFightIntent,
+} from './firstFightGate';
 
-export const BACK_OFF_CHIP = 'Back off';
-export const FIRST_FIGHT_TALK_CHIP = 'Talk';
-export const FIGHT_CHIP = 'Fight';
-
-/** Canonical order; pad takes a prefix via choiceCountLimitOf. */
-export const FIRST_FIGHT_OPTIONS = [BACK_OFF_CHIP, FIRST_FIGHT_TALK_CHIP, FIGHT_CHIP] as const;
-
-export const FIRST_FIGHT_WARNING =
-  'Danger is close — something that can hurt you is near. You can back off, try to talk, or fight.';
-
-export type FirstFightIntent = 'back off' | 'talk' | 'fight';
-
-export interface FirstFightChoiceSet {
-  active: boolean;
-  options: string[];
-  facts: string[];
-  warning: string;
-  encounter: ActiveEncounter | null;
-}
-
-/** Solo: no living party/beast companion beside the PC. */
-export function isSoloCharacter(state: Pick<GameState, 'companions'>): boolean {
-  return !(state.companions ?? []).some(
-    (c) => (c.type === 'party' || c.type === 'beast') && (c.hp ?? 0) > 0
-  );
-}
-
-/** Level-1 tabletop solo with no fight cleared yet (weaker foe still applies through the fight). */
-export function isFirstTabletopFight(state: GameState): boolean {
-  if (state.engineMode !== 'dnd') return false;
-  if ((state.character?.level ?? 1) > 1) return false;
-  if (!isSoloCharacter(state)) return false;
-  if ((state.arcDirector?.encounterClearedReceipts ?? []).length > 0) return false;
-  return true;
-}
-
-/** Triad gate still owed (not yet answered with Talk/Fight). */
-export function needsFirstFightSafety(state: GameState): boolean {
-  return isFirstTabletopFight(state) && !state.firstFightGateDone;
-}
-
-/** Gate is showing (pending first-fight choice parked). */
-export function firstFightGateActive(state: GameState): boolean {
-  return needsFirstFightSafety(state) && !!state.pendingFirstFight?.encounter;
-}
+export {
+  BACK_OFF_CHIP,
+  FIRST_FIGHT_BACK_OFF_ID,
+  FIRST_FIGHT_FIGHT_ID,
+  FIRST_FIGHT_OPTIONS,
+  FIRST_FIGHT_TALK_CHIP,
+  FIRST_FIGHT_TALK_ID,
+  FIRST_FIGHT_WARNING,
+  FIGHT_CHIP,
+  firstFightChoiceSet,
+  firstFightGateActive,
+  isFirstTabletopFight,
+  isSoloCharacter,
+  mapFirstFightIntent,
+  needsFirstFightSafety,
+  type FirstFightChoiceChip,
+  type FirstFightChoiceSet,
+  type FirstFightIntent,
+} from './firstFightGate';
 
 /**
  * Soften the first foe to an Easy/Medium SRD challenge for one level-1 character.
@@ -109,52 +88,6 @@ export function softenFirstFightEncounter(enc: ActiveEncounter, state: GameState
     maxHp: soft.hp,
     armorClass: soft.ac,
   };
-}
-
-export function firstFightChoiceSet(state: GameState): FirstFightChoiceSet {
-  const pending = state.pendingFirstFight;
-  if (!firstFightGateActive(state) || !pending?.encounter) {
-    return { active: false, options: [], facts: [], warning: '', encounter: null };
-  }
-  const limit = choiceCountLimitOf(state);
-  const warning = pending.warning || FIRST_FIGHT_WARNING;
-  const foe = (pending.encounter.name ?? 'the threat').trim() || 'the threat';
-  // FOURSLOT3 — named Talk so presence + spoken-answer owners bind the pending foe (bare "Talk" missed).
-  const talk = `Talk to ${foe}`;
-  const options = [BACK_OFF_CHIP, talk, FIGHT_CHIP].slice(0, limit);
-  return {
-    active: true,
-    options,
-    facts: [warning, `Threat: ${foe}.`],
-    warning,
-    encounter: pending.encounter,
-  };
-}
-
-/** Free text maps onto the same three intents; never rejected. */
-export function mapFirstFightIntent(raw: string): FirstFightIntent | null {
-  const t = (raw ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
-  if (!t) return null;
-  if (
-    t === BACK_OFF_CHIP.toLowerCase()
-    || /^(?:back off|retreat|withdraw|run away|flee|leave|get out|walk away)\b/.test(t)
-  ) {
-    return 'back off';
-  }
-  if (
-    t === FIRST_FIGHT_TALK_CHIP.toLowerCase()
-    || /^talk to\b/.test(t)
-    || /^(?:talk|speak|parley|negotiate|call out|greet|ask)\b/.test(t)
-  ) {
-    return 'talk';
-  }
-  if (
-    t === FIGHT_CHIP.toLowerCase()
-    || /^(?:fight|attack|strike|engage|press the attack|draw|charge)\b/.test(t)
-  ) {
-    return 'fight';
-  }
-  return null;
 }
 
 /** Park the first-fight triad instead of going live. */

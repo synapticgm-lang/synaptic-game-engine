@@ -146,7 +146,13 @@ describe('Batch 02x — Lock B: CAST named-only', () => {
     const present = harvested.sceneFacts?.present ?? [];
     expect(present.some((p) => /skirmisher/i.test(p))).toBe(false);
     expect(present.some((p) => /Brother Tam/i.test(p))).toBe(false);
-    expect(present.some((p) => /Wren Holt/i.test(p))).toBe(true);
+    expect(present.some((p) => /Wren Holt/i.test(p))).toBe(false);
+    const already = harvestNarrativeIntoLedger(
+      { ...state, sceneFacts: { ...emptySceneFacts(6), present: ['Wren Holt'] } },
+      'The Pact-Hunter Skirmisher priest waits. Brother Tam nods. Wren Holt keeps pace.',
+      6
+    );
+    expect(already.sceneFacts?.present ?? []).toContain('Wren Holt');
 
     const castState = {
       ...harvested,

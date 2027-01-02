@@ -13,11 +13,12 @@ import {
 import { filterClosedScenePersonPads } from './closedScenePerson.ts';
 import { sealedCastNames } from './beatContract.ts';
 import { isMetNpc, presentNpcRecords } from './npcRecords.ts';
+import { isBlockedPersonChipName } from './chromeAuthority.ts';
 import { isPyoaCharterClosed, isPyoaItemDestroyed } from './pyoaBranchLedger.ts';
 import { isPlaceTitleTalkPad, ledgerPlaceTitles } from './slotGlue.ts';
 import { ledgerNeverCastTitles } from './neverCast.ts';
 import { isLastKillTalkPad, matchesLastKillName } from './combatAuthority.ts';
-import { isCombatFamilyPad, shouldStarveCombatPadsOnCover } from './openingEstablishment.ts';
+import { isCombatFamilyPad, openingCastNames, shouldStarveCombatPadsOnCover } from './openingEstablishment.ts';
 /**
  * q75r-ROUNDTYPED — one availability source for refill, chip legality, and resolvers.
  * Travel is blocked while dying or a live fight engages travel (`encounterBlocksTravel`).
@@ -236,12 +237,21 @@ export function closedUniverseFallbackChips(
   }
 
   const lastKill = state.sceneFacts?.lastKill;
+  const openingNames = openingCastNames(state);
   const people = presentNpcRecords(state).filter(isMetNpc).filter(
     (r) => !matchesLastKillName(r.npcName, lastKill) && !isLastKillTalkPad(`Talk to ${r.npcName}`, lastKill),
-  );
-  for (const r of people.slice(0, 2)) {
+  ).sort((a, b) => {
+    const rank = (name: string) => {
+      const i = openingNames.findIndex((c) => c.toLowerCase() === name.toLowerCase());
+      return i < 0 ? openingNames.length + 1 : i;
+    };
+    return rank(a.npcName) - rank(b.npcName);
+  });
+  for (const r of people.filter((row) => !isBlockedPersonChipName(row.npcName)).slice(0, 2)) {
     const p = r.npcName;
-    const entityId = (r.npcId || p).trim();
+    const pc = (state.character?.name ?? '').trim();
+    if (pc && p.trim().toLowerCase() === pc.toLowerCase()) continue;
+    const entityId = (r.npcId || p).trim().replace(/^npc:/, '');
     const talk = /sergeant|guard|warden|fence|contact|handler|merchant|vendor/i.test(p);
     const label = talk ? `Talk to ${p}` : `Ask ${p} what they want`;
     if (isLastKillTalkPad(label, lastKill)) continue;

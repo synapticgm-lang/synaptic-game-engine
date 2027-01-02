@@ -143,6 +143,7 @@ const SRD_CHECK_SKILL: Record<string, string> = {
  */
 function isPersonInsightRead(state: GameState, actionText: string): boolean {
   const raw = (actionText ?? '').replace(/\s+/g, ' ').trim();
+  if (/^person:.+:(?:insight|read|skill)$/i.test(raw)) return true;
   const m = /^(?:read)\s+(.+)$/i.exec(raw);
   if (!m) return false;
   const want = (m[1] ?? '').replace(/^(?:the|a|an)\s+/i, '').trim().toLowerCase();
@@ -327,6 +328,10 @@ export function resolveCheckContext(
   // Brief 20 — observe (look / wait-and-watch) never rolls; search id still does when uncertain.
   if (intent.kind === 'observe') {
     return { label: 'Look', attr: 'WIS', skill: 'perception', dc: 0, critFailHpRisk: 0, autoSucceed: true };
+  }
+  // Taking a named load from the person who holds it is a hand-over, not a Perception search.
+  if (/\b(?:take|collect|receive|accept|get|fetch|pick\s+up)\b/i.test(t) && /\b(?:packages?|parcels?|bundles?|loads?)\b/i.test(t)) {
+    return { label: 'Take', attr: 'STR', skill: 'athletics', dc: 0, critFailHpRisk: 0, autoSucceed: true };
   }
   if (intent.kind === 'search') {
     const lookHard = /\b(search|inspect|examine|rummage|scout)\b/i.test(t);

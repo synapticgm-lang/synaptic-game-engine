@@ -46,7 +46,8 @@ describe('28a xpRules — verified 5e tables', () => {
     const c = createInitialState('Ria', 'dnd').character;
     const up = applyCharacterXpGain({ ...c, level: 1, xp: 0 }, 300, 'dnd');
     expect(up.character.level).toBe(2);
-    expect(up.character.xpToNext).toBe(600);
+    expect(up.character.xp).toBe(300);
+    expect(up.character.xpToNext).toBe(900);
   });
 });
 

@@ -98,7 +98,7 @@ const PLACE_JOBS: Record<SheetPlace, NpcRole[]> = {
   camp: ['guide', 'quest-patron', 'merchant', 'mentor', 'herald', 'courier', 'faction-envoy', 'informant', 'refugee', 'rival', 'gatekeeper'],
   road: ['courier', 'merchant', 'refugee', 'bounty-target', 'herald', 'rival', 'informant', 'guide'],
   inn: ['keeper', 'merchant', 'informant', 'witness', 'quest-patron', 'courier', 'mentor', 'rival'],
-  town: ['merchant', 'informant', 'witness', 'artisan', 'courier', 'herald', 'quest-patron', 'refugee', 'gatekeeper', 'keeper'],
+  town: ['merchant', 'informant', 'witness', 'artisan', 'courier', 'quest-patron', 'refugee', 'gatekeeper', 'keeper'],
 };
 
 const LOCKED_UP: ReadonlySet<SheetPlace> = new Set(['cell', 'dungeon']);
@@ -131,6 +131,7 @@ function placeFit(place: SheetPlace, job: NpcRole): { drop: (p: Part) => boolean
 export function sheetPlaceFor(state: GameState, location?: string | null): SheetPlace {
   const where = location ?? state.currentLocation;
   if (isTripHere(state, where)) return 'road';
+  if (/\b(?:athenaeum|library|archive|scriptorium|cafe|harbor|dock)\b/i.test(where ?? '')) return 'town';
   return placeKindAt(state, dungeonRoomPlace(state, where) ?? where) ?? 'town';
 }
 

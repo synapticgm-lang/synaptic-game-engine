@@ -10,14 +10,14 @@ export const INTERIOR_MAP_BLUEPRINT = 'interior-plan';
 
 /** Named interiors: cathedral, circle, vault, hall, court, building/ruin/husk — not outdoor streets. */
 const INTERIOR_PLACE_CUES =
-  /\b(?:cathedral|nave|vestry|undercroft|crypt|chapel|sanctuary|sanctum|vault|circle|court|hall|guildhall|chamber|keep|castle|palace|temple|inn|tavern|[a-z]*house|waystation|cottage|shop|barn|stable|manor|wing|aisle|narthex|transept|choir|cloister|sacristy|apse|building|ruin|ruins|husk|shell|foundation|rubble|burnt|charred|collapsed|room|rooms|basement|attic|tower|warehouse|apartment|interior|floor[- ]?plan)\b/i;
+  /\b(?:cathedral|nave|vestry|undercroft|crypt|chapel|sanctuary|sanctum|vault|circle|court|hall|guildhall|[a-z]*chamber|keep|castle|palace|temple|inn|tavern|[a-z]*house|waystation|cottage|shop|barn|stable|manor|wing|aisle|narthex|transept|choir|cloister|sacristy|apse|building|ruin|ruins|husk|shell|foundation|rubble|burnt|charred|collapsed|room|rooms|basement|attic|tower|warehouse|apartment|interior|floor[- ]?plan|high table|alcove|recess|corridor|passage|gallery|cellar|kitchen|study|forge|smithy|dining|feast)\b/i;
 
 const OUTDOOR_OVERRIDE =
   /\b(?:street|road|roads|lane|alley|square|market|plaza|yard|wall|gate|bridge|park|close|approach|harbour|harbor|docks?)\b/i;
 
 /** Interior cues that win even when the label also names roads/streets nearby (alone ruin dumps). */
 const OUTDOOR_STILL_INSIDE =
-  /\b(?:circle|nave|vault|vestry|chapel|undercroft|crypt|hall|court|chamber|aisle|sanctum|building|[a-z]*house|waystation|ruin|ruins|husk|shell|foundation|rubble|burnt|charred|collapsed|room|rooms|basement|attic|interior|inside)\b/i;
+  /\b(?:circle|nave|vault|vestry|chapel|undercroft|crypt|hall|court|[a-z]*chamber|aisle|sanctum|building|[a-z]*house|waystation|ruin|ruins|husk|shell|foundation|rubble|burnt|charred|collapsed|room|rooms|basement|attic|interior|inside|high table|alcove|recess|corridor|passage|gallery|cellar|kitchen|study|forge|smithy|dining|feast)\b/i;
 
 /** Caves, mines, sewers, tombs: drawn from the dungeon samples, not a building or a street. */
 const UNDERGROUND_PLACE =

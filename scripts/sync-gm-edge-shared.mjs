@@ -65,10 +65,13 @@ const TYPE_FROM =
   /(?:^|\n)[ \t]*(?:import|export)\s+type\s+(?:[^'"`;]*?\s+from\s+)['"]([^'"]+)['"]/g;
 const DYN_IMPORT =
   /(?<!typeof\s)(?<![.\w])import\s*\(\s*['"]([^'"]+)['"]\s*\)(?!\s*\.)/g;
+/** Type queries such as `import('./sealedManifest').SceneManifest` — deno check needs the target on disk. */
+const TYPE_QUERY =
+  /(?<!typeof\s)(?<![.\w])import\s*\(\s*['"]([^'"]+)['"]\s*\)\s*\./g;
 
 function collectSpecs(text, { includeType = false } = {}) {
   const out = [];
-  const res = includeType ? [VALUE_FROM, TYPE_FROM, DYN_IMPORT] : [VALUE_FROM, DYN_IMPORT];
+  const res = includeType ? [VALUE_FROM, TYPE_FROM, DYN_IMPORT, TYPE_QUERY] : [VALUE_FROM, DYN_IMPORT];
   for (const re of res) {
     re.lastIndex = 0;
     for (const m of text.matchAll(re)) out.push(m[1]);
@@ -182,7 +185,9 @@ function edgeSource(file, srcPath) {
     .replace(/from\s+['"]@\/data\/worldOutlines['"]/g, "from './worldOutlines.ts'")
     .replace(/from\s+['"]@\/utils\/filterLogic['"]/g, "from './filterLogic.ts'")
     .replace(/from\s+['"]@\/game\/types['"]/g, "from './types.ts'")
-    .replace(/from\s+['"]@\/game\/archetypes['"]/g, "from './archetypes.ts'");
+    .replace(/from\s+['"]@\/game\/archetypes['"]/g, "from './archetypes.ts'")
+    .replace(/import\(['"]@\/game\/types['"]\)/g, "import('./types.ts')")
+    .replace(/import\(['"]@\/game\/archetypes['"]\)/g, "import('./archetypes.ts')");
 
   // JSON → _shared/gm/data/… with Deno import attribute (src file unchanged).
   next = next.replace(

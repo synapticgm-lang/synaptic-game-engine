@@ -195,7 +195,11 @@ export function tickEncounterTerminal(
   }
 ): TickEncounterResult {
   const enc0 = state.activeEncounter;
-  if (!enc0) return { state, receipts: [], forcedTerminal: false };
+  if (!enc0) {
+    // Rounds cannot outlive the encounter. An attack with nobody to hit must not keep the fight open.
+    if (state.roundCombat) return { state: { ...state, roundCombat: null }, receipts: [], forcedTerminal: false };
+    return { state, receipts: [], forcedTerminal: false };
+  }
 
   let enc = initEncounterTerminal(enc0, state);
   const receipts: string[] = [];
@@ -332,11 +336,23 @@ function settleFoePresence(
       next = exitNpc(next, p, exitReason);
     }
   }
+  // A lost fight is on the record too, or the page would settle the swing against an empty place.
+  if (outcome === 'defeat') {
+    next = applyPresenceFacts(next, { lastKill: { name, outcome: 'defeat' as const, turn: state.turn, remains: false } });
+  }
   if (outcome === 'victory') {
     next = applyPresenceFacts(next, {
-      lastKill: { name, outcome: 'victory' as const, turn: state.turn, remains: true },
+      lastKill: { name, outcome: 'victory' as const, turn: state.turn, remains: true, place: state.currentLocation },
       tension: 'tense',
     });
+    const beaten = [...(next.defeatedFoes ?? [])];
+    if (!beaten.some((n) => n.toLowerCase() === name.toLowerCase())) beaten.push(name);
+    const leader = (next.journey?.encounter?.name ?? '').trim();
+    if (leader && !beaten.some((n) => n.toLowerCase() === leader.toLowerCase())) {
+      beaten.push(leader);
+      next = exitNpc(next, leader, 'defeated');
+    }
+    next = { ...next, defeatedFoes: beaten };
   }
   return next;
 }
@@ -376,6 +392,8 @@ function commitClear(
     state: {
       ...clearedState,
       activeEncounter: null,
+      // Any end of the encounter ends the rounds. A leftover roundCombat kept the player in a fight with no foe.
+      roundCombat: null,
       arcDirector: {
         ...state.arcDirector,
         encounterClearedReceipts: [...prior, receipt].slice(-12),

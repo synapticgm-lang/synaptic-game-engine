@@ -1,11 +1,12 @@
 /**
  * Tabletop round-by-round fight: the glue between the game state and the shared round engine (rules/roundCombat).
  * One player choice per round, initiative order, SRD stat blocks, every roll on STATUS, death saves at 0 HP.
- * Only for a built tabletop character (engineMode 'dnd' with a SRD sheet); every other mode keeps the
- * one-turn auto-resolve in engineFight.
+ * Tabletop needs a built SRD sheet. Story RPG and LitRPG use the same rounds when combat is full.
+ * Instant fights (`auto`) settle the whole fight in one turn.
  */
 import type { ActiveEncounter, CombatCondition, GameState, HouseRules, RoundCombatState } from '../types';
 import { commitAutoFightLedger } from '../combatAuthority';
+import { stackUnequippedDuplicates } from '../inventory';
 import { rollVictoryLoot } from '../combat';
 import { profileForEncounter } from '../lootTableRegistry';
 import { formatCheckRecord, growWeaponFamiliarity, resolveCheckRecord, weaponCategory } from '../checkRules';
@@ -29,6 +30,7 @@ import { atWillSpells, spendSlot, SPELLS } from '../rules/spells';
 import { casterKit, resolveCastRequest, slotsLine } from './spellCasting';
 import { buildCombatStatusBlock, combatFacts, deathSaveLine, presentCombatStatus } from '../rules/combatPresenter';
 import { payEncounterXp, resolveFightTargetId } from '../engineFight';
+import { applyPlayPhaseAfterHp } from '../playPhase';
 import { ENCOUNTER_DIFFICULTY, houseRulesOf } from '../rules/houseRules';
 import {
   applyDeathSaveResult,
@@ -64,9 +66,15 @@ const DYING_HEAD = 'ENGINE OUTCOME (facts — narrate exactly this once; you are
 const DYING_UNCONSCIOUS = 'You lie unconscious on the ground and cannot move, speak or act.';
 const DYING_STABLE_LINE = 'stable, still down';
 
-/** A built tabletop character fights round by round. */
-export function usesRoundCombat(state: Pick<GameState, 'engineMode' | 'character'>): boolean {
-  return state.engineMode === 'dnd' && !!state.character?.srd;
+/**
+ * Turn-by-turn fights when the player chose full combat.
+ * Tabletop still needs a built SRD sheet. Story RPG and LitRPG use the same rounds from the character's own scores.
+ * Instant fights (`auto`) settle the whole fight in one turn.
+ */
+export function usesRoundCombat(state: Pick<GameState, 'engineMode' | 'character'> & { combatResolveMode?: 'full' | 'auto' }): boolean {
+  if (state.combatResolveMode === 'auto') return false;
+  if (state.engineMode === 'dnd') return !!state.character?.srd;
+  return state.engineMode === 'rpg' || state.engineMode === 'litrpg';
 }
 
 /** At 0 HP and still making death saves. */
@@ -76,11 +84,56 @@ export function isDying(state: Pick<GameState, 'engineMode' | 'deathSaves'>): bo
 }
 
 
+/** Story RPG and LitRPG have no SRD sheet. Their rounds use the same scores, armor, and weapon the character already carries. */
+function modeCombatProfile(state: GameState, extraConditions: string[]): PcProfile | null {
+  if (state.engineMode !== 'rpg' && state.engineMode !== 'litrpg') return null;
+  const c = state.character;
+  if (!c) return null;
+  const scores = c.attributes;
+  const str = abilityMod(scores?.STR ?? 10);
+  const dex = abilityMod(scores?.DEX ?? 10);
+  const level = c.level || 1;
+  const pb = Math.floor((level - 1) / 4) + 2;
+  const weaponName = pcWeaponName(state);
+  const w = WEAPON_DICE[weaponName];
+  const atkMod = !w ? str : w.ranged ? dex : w.finesse ? Math.max(str, dex) : str;
+  const { ac } = tabletopArmorClass(scores?.DEX ?? 10, state.inventory ?? [], !!c.casting?.mageArmor, c);
+  const save = (score: number | undefined) => abilityMod(score ?? 10);
+  return {
+    name: c.name || 'you',
+    ac,
+    hp: c.hp,
+    maxHp: c.maxHp,
+    speed: 30,
+    initiativeMod: dex,
+    saves: {
+      STR: save(scores?.STR),
+      DEX: save(scores?.DEX),
+      CON: save(scores?.CON),
+      INT: save(scores?.INT),
+      WIS: save(scores?.WIS),
+      CHA: save(scores?.CHA),
+    },
+    stealth: dex,
+    species: 'adventurer',
+    weapon: {
+      name: weaponName,
+      toHit: atkMod + pb,
+      dice: w?.dice ?? '1d6',
+      mod: atkMod,
+      type: w?.type ?? 'slashing',
+      ranged: !!w?.ranged,
+      finesse: !!w?.finesse,
+    },
+    conditions: [...(c.conditions ?? []), ...extraConditions].filter((name) => !/^unconscious$/i.test(name)),
+  };
+}
+
 /** Every number the PC fights with, from the derived sheet (one source with the character sheet). */
 export function pcCombatProfile(state: GameState, extraConditions: string[] = []): PcProfile | null {
   const sheet = deriveTabletopSheet(state);
   const srd = state.character.srd;
-  if (!sheet || !srd) return null;
+  if (!sheet || !srd) return modeCombatProfile(state, extraConditions);
   const sc = sheet.scores;
   const pb = sheet.pb;
   const weaponName = pcWeaponName(state);
@@ -452,6 +505,15 @@ export function resolveRoundFight(
   if (res.inspirationSpent) receipts.push('Heroic Inspiration: spent');
   if (res.pcHp !== pc.hp) receipts.push(hpLine(pc.hp, res.pcHp));
   const facts = [...lead, ...relabel(combatFacts(res.events, pc.name), setup.labels)];
+  // A foe that drops the PC before the PC's turn leaves no swing. The writer must hear that.
+  if ((res.outcome === 'down' || res.outcome === 'dead') && !res.events.some((event) => event.k === 'attack' && event.pc)) {
+    const acted = res.events.some((event) =>
+      event.k === 'cast'
+      || (event.k === 'act' && event.pc && event.action !== 'skip')
+      || (event.k === 'heal' && event.who === pc.name),
+    );
+    facts.push(acted ? 'You did not get an attack.' : 'You did not get an attack. You were dropped before you could act.');
+  }
   if (opts.pre === 'flee') facts.unshift(`You tried to break away from ${enc.name} and failed; ${enc.name} forced the fight.`);
   if (opts.pre === 'parley') facts.unshift(`You tried to talk ${enc.name} down and failed; ${enc.name} forced the fight.`);
 
@@ -510,6 +572,10 @@ export function resolveRoundFight(
   const onRoad = isRoadFoe(state, raw);
   const roundsSoFar = res.round;
   const roundsText = `${roundsSoFar} round${roundsSoFar === 1 ? '' : 's'}`;
+  // Story RPG and LitRPG spend stamina each round, the same cost the one-turn fight charged per round.
+  if (next.engineMode !== 'dnd') {
+    next = { ...next, character: { ...next.character, sp: Math.max(0, (next.character.sp ?? 0) - 2) } };
+  }
 
   if (res.outcome === 'ongoing') {
     receipts.push(`Fight: round ${res.round} vs ${enc.name} — the fight goes on`);
@@ -528,7 +594,7 @@ export function resolveRoundFight(
     if (carry.left.length) receipts.push(`Left behind (too heavy to carry): ${carry.left.map((l) => l.name).join(', ')}`);
     next = {
       ...next,
-      inventory: [...(next.inventory ?? []), ...won.loot],
+      inventory: stackUnequippedDuplicates([...(next.inventory ?? []), ...won.loot]),
       lootPity: won.lootPity ? { byTier: { ...(next.lootPity?.byTier ?? {}), [won.lootPity.tier]: won.lootPity.next } } : next.lootPity,
     };
     next = gainLootMoney(next, won.goldGained, won.coinsGained);
@@ -569,11 +635,23 @@ export function resolveRoundFight(
   const dead = res.outcome === 'dead';
   // The foes leave a downed PC: the encounter ends here and the foe stays at the place (placeThreats).
   const lost = tickEncounterTerminal(next, input, { playerDead: true });
-  next = startDying({
-    ...lost.state,
-    roundCombat: null,
-    character: { ...next.character, hp: 0, conditions: [...new Set([...(next.character.conditions ?? []), 'Unconscious'])] },
-  });
+  // Death saves stay on the tabletop sheet. Story RPG and LitRPG end the fight at the hit points the round left.
+  next = state.engineMode === 'dnd'
+    ? startDying({
+      ...lost.state,
+      roundCombat: null,
+      character: { ...next.character, hp: 0, conditions: [...new Set([...(next.character.conditions ?? []), 'Unconscious'])] },
+    })
+    : {
+      ...lost.state,
+      roundCombat: null,
+      character: { ...next.character, hp: Math.max(0, res.pcHp) },
+    };
+  if (state.engineMode !== 'dnd' && (next.character.hp ?? 0) <= 0) {
+    const phased = applyPlayPhaseAfterHp(next, 0, next.turn ?? 0);
+    next = { ...phased, lifelineReceipts: undefined };
+    for (const line of phased.lifelineReceipts ?? []) receipts.push(line);
+  }
   receipts.push(`Fight: DEFEAT vs ${enc.name} in ${roundsText}. The fight is over: you lost it.`, ...lost.receipts);
   next = tag(next, 'failed', 'combat', { id: `combat:${enc.name}`, name: enc.name }, 'downed');
   next = pushCombatStateTx(next, `Fight vs ${enc.name}: defeat in ${roundsText}`, enc.name, 'Engine fight');
@@ -583,7 +661,11 @@ export function resolveRoundFight(
     receipts.push(...end.receipts);
     facts.push(end.fact);
     next = end.state;
-  } else facts.push(`${cap(enc.name)} left you where you fell. You are dying and must fight for breath.`);
+  } else if (state.engineMode === 'dnd') {
+    facts.push(`${cap(enc.name)} left you where you fell. You are dying and must fight for breath.`);
+  } else {
+    facts.push(`${cap(enc.name)} left you where you fell.`);
+  }
   return { state: next, receipts, facts: `${OVER_HEAD} ${facts.join(' ')}`, foeAfter: { ...encNow, phase: 'engaged' } };
 }
 

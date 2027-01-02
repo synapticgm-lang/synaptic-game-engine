@@ -10,8 +10,9 @@
  * - A step inside a place is in a room of that place's dungeon card.
  * A step ticks only when the engine records the find or the meeting. A tabletop step ticks as story only and pays
  * no XP (SRD XP is monster CR).
- * q31-L1: LitRPG uses the same place + find/meet path (sandboxXp then pays quest-tick). Story RPG keeps its own
- * progress module. Matching is `actionMatchesObjective` in questTargets (RC-2).
+ * q31-L1: LitRPG uses the same place + find/meet path (sandboxXp then pays quest-tick). Story RPG uses it too:
+ * generated quests by find/meet, authored steps by their deed only (its routes and contacts stay in
+ * storyRpgProgress). Matching is `actionMatchesObjective` in questTargets (RC-2).
  */
 import type { GameState, Quest, QuestTarget } from './types';
 import { mainSpineQuest } from './questPlay';
@@ -19,14 +20,22 @@ import { stepChip } from './choiceRanking';
 import { isGiverName, talkStepPerson } from './questGiver';
 import { hubAliasLabels, hubsForBibleId } from './outdoorHubs';
 import { resolveNpcRecord } from './npcRecords';
+import { questStepNeedsDeed } from './questDeed';
 import { atPlace, findQuestTargets, placeQuestTarget, targetSpot } from './questTargets';
 import { deriveOpeningJournal, isOpeningJournalQuestId } from './liveOpening';
 import { resolveActionIdFromState, resolveOfferedChipFromState } from './completedEventPacket';
 import { parsePlayerIntent, WAIT_INTENT_LABEL } from './intentParser';
-import { applyQuestRouteOutcome, openRouteView } from './questRoutes';
+import { applyQuestRouteOutcome, openRouteView, placeIdForStep } from './questRoutes';
 import { withMemoryPresentFlag } from './presentAuthority';
 
-export type TabletopQuestTurn = { state: GameState; receipts: string[]; /** The step taken, as the writer's world fact. */ facts?: string[] };
+export type TabletopQuestTurn = {
+  state: GameState;
+  receipts: string[];
+  /** The step taken, as the writer's world fact. */
+  facts?: string[];
+  /** The step taken, as the page tells it. */
+  cues?: string[];
+};
 
 const chipKey = (s: string) => (s ?? '').replace(/\s+/g, ' ').replace(/[.!?]+$/, '').trim().toLowerCase();
 const bare = (s: string) => chipKey(s).replace(/^the\s+/, '');
@@ -136,12 +145,13 @@ export function tabletopStepAnchor(
   const people = o.people?.length ? o.people : person ? [person] : [];
   if (kind === 'talk' && people.length) return { kind, place: null, people };
   const named = tabletopStepPlace(state, o.description);
-  const goes = named ?? (o.place && o.place !== quest.location ? o.place : null);
+  const own = placeIdForStep(o);
+  const goes = named ?? (own && own !== quest.location ? own : null);
   if (kind === 'move' && goes) return { kind, place: goes, people };
   const single = (quest.objectives ?? []).length === 1 || kind === 'move' ? quest.location ?? null : null;
   return {
     kind: 'look',
-    place: o.place ?? named ?? single,
+    place: own ?? named ?? single,
     people,
     ...(o.room ? { room: o.room } : {}),
   };
@@ -153,19 +163,22 @@ export function tabletopStepAnchor(
  */
 function stepTarget(state: GameState, quest: Quest, idx: number): QuestTarget | null {
   const o = quest.objectives![idx]!;
+  // An authored Story RPG step moves on its deed. Being there, looking, or talking is not the deed.
+  if (state.engineMode === 'rpg' && !(quest.id ?? '').startsWith('gen-') && !questStepNeedsDeed(o.description)) return null;
   const anchor = tabletopStepAnchor(state, quest, idx);
   const what = o.object ?? (stepChip(o) ?? o.description).replace(/^\S+\s+/, '');
   const person = anchor.kind === 'talk'
     ? anchor.people[0]
     : anchor.people.find((p) => p.split(' ').some((w) => w.length >= 4 && ` ${chipKey(what)} `.includes(` ${w.toLowerCase()} `)));
   const place = anchor.kind === 'talk' ? null : anchor.place ?? quest.location ?? null;
-  if (!person && !place) return null;
+  // A deed with no place of its own is taken wherever it is done; any other step needs somewhere to be found.
+  if (!person && !place && !questStepNeedsDeed(o.description)) return null;
   return { kind: person ? 'person' : 'item', name: person ?? what, ...(place ? { place } : {}) };
 }
 
-/** Modes whose main spine ticks by placed targets + find/meet (not Story RPG's arrival path). */
+/** Every mode that keeps a quest journal credits its steps here. PYOA moves by its own beats. */
 function usesTargetTicks(state: GameState): boolean {
-  return state.engineMode === 'dnd' || state.engineMode === 'litrpg';
+  return state.engineMode !== 'pyoa';
 }
 
 /** Put the targets of every open quest's open steps in the world, once, when the quest is first seen. */
@@ -208,7 +221,7 @@ function takeableSteps(state: GameState): TakeableStep[] {
   return (quest.objectives ?? []).flatMap((o, idx) => {
     const chip = o.completed ? null : stepChip(o);
     const target = chip ? o.target ?? stepTarget(state, quest, idx) : null;
-    const at = target ? targetSpot(state, { ...o, target }) : false;
+    const at = target && (target.place || target.kind === 'person') ? targetSpot(state, { ...o, target }) : false;
     return chip && at ? [{ idx, chip, door: at === 'door' }] : [];
   });
 }
@@ -241,11 +254,19 @@ export function tabletopStepIsDoor(state: GameState, chip: string): boolean {
 }
 
 /** `hereBefore` is where the player stood before this turn's move, so the person a move takes along comes too. */
-export function applyTabletopQuestTurn(input: GameState, playerInput: string, hereBefore?: string): TabletopQuestTurn {
+export function applyTabletopQuestTurn(
+  input: GameState,
+  playerInput: string,
+  hereBefore?: string,
+  rolled?: 'success' | 'failure',
+): TabletopQuestTurn {
   const placed = placeTabletopQuestTargets(placeTabletopStepPeople(input));
   if (!usesTargetTicks(placed) || !placed.openingEstablishment?.complete || placed.activeEncounter) {
     return { state: placed, receipts: [] };
   }
+  // A failed act takes no step of its own. What the engine recorded this turn still counts.
+  const failed = rolled === 'failure' || placed.lastCheckResult?.outcome === 'failure'
+    || (placed.craftAttempt?.turn === (placed.turn ?? 0) && placed.craftAttempt.succeeded === false);
   let forFind = placed;
   if (placed.engineMode === 'dnd') {
     const quest = playOpen(placed);
@@ -254,7 +275,8 @@ export function applyTabletopQuestTurn(input: GameState, playerInput: string, he
   }
   // T10I: person/study/contact route chips complete via the route — writer fact is the ask/chip,
   // never the place-step essay ("You check the mud…") that findQuestTargets used to attach.
-  const route = openRouteView(forFind, playerInput)?.routeByLabel ?? null;
+  // Story RPG has already settled its routes this turn (applyStoryRpgTurn).
+  const route = placed.engineMode === 'rpg' || failed ? null : openRouteView(forFind, playerInput)?.routeByLabel ?? null;
   if (
     route
     && (route.kind === 'person' || route.kind === 'study' || route.kind === 'contact' || route.kind === 'system')
@@ -263,12 +285,12 @@ export function applyTabletopQuestTurn(input: GameState, playerInput: string, he
     const opening = applyOpeningJournalSteps(hit.state, playerInput, input);
     return { state: opening.state, receipts: [...hit.receipts, ...opening.receipts] };
   }
-  const found = findQuestTargets(withoutOpeningJournalTargets(forFind), playerInput);
-  const opening = applyOpeningJournalSteps(found.state, playerInput, input);
+  const found = findQuestTargets(withoutOpeningJournalTargets(forFind), playerInput, failed, hereBefore);
+  const opening = failed ? { state: found.state, receipts: [] } : applyOpeningJournalSteps(found.state, playerInput, input);
   return {
     state: opening.state,
     receipts: [...found.receipts, ...opening.receipts],
-    ...(found.facts.length ? { facts: found.facts } : {}),
+    ...(found.facts.length ? { facts: found.facts, cues: found.cues } : {}),
   };
 }
 

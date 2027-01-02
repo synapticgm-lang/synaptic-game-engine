@@ -13,9 +13,56 @@ import { matchHub, hubsForBibleId } from './outdoorHubs.ts';
 import { applyCardCrowdToFacts, buildSnapshotGist } from './openingPointerCard.ts';
 import { applyFollowersToHereSpot, hereSpotAt, hereSpotOccupants } from './hereSpot.ts';
 import { presenceFactsPatch } from './presentAuthority.ts';
-import { isJourneyUnderway } from './travelJourney.ts';
+import { isJourneyUnderway, isRoadLabel } from './travelJourney.ts';
+import { UNDERWAY_HERE } from './locationName.ts';
+import { isSystemWindowLabel } from './chromeAuthority.ts';
+import { lockOpeningPhysicalFacts, preservePhysicalFacts } from './scenePhysical.ts';
 import { proseSaysEmpty } from './chipRules.ts';
 import { mentionsName } from './scenePresence.ts';
+
+function propLabel(prop: string | { label?: string }): string {
+  return (typeof prop === 'string' ? prop : prop.label ?? '').trim();
+}
+
+/** Articles do not make a different place. "The Stone Doors…" is the same landmark as "Stone Doors…". */
+function placeKey(name: string): string {
+  return name.trim().toLowerCase().replace(/^(?:the|a|an)\s+/, '');
+}
+
+function onRoadLeg(state: GameState): boolean {
+  const here = (state.currentLocation ?? '').trim();
+  return isJourneyUnderway(state) || here.toLowerCase() === UNDERWAY_HERE.toLowerCase() || isRoadLabel(here);
+}
+
+/** A name that belongs to another place is not a feature of the place the player is in. */
+export function placeBoundNameHere(state: GameState, name: string): boolean {
+  const key = placeKey(name);
+  if (!key) return false;
+  if (isSystemWindowLabel(name)) return true;
+  if (onRoadLeg(state)) return false;
+  const here = placeKey(state.currentLocation ?? '');
+  const owner = placeKey(state.sceneFacts?.propsPlace ?? '');
+  if (owner && here && owner !== here) return false;
+  const places = state.places ?? [];
+  for (const place of places) {
+    const placeName = placeKey(place.name ?? '');
+    if (!placeName || placeName === here) continue;
+    // A name that is, or contains, another place stays with that place even if it was copied onto this one.
+    if (key === placeName || (placeName.length >= 8 && key.includes(placeName))) return false;
+    const parked = [...(place.props ?? []), ...(place.roomProps ?? [])].map(propLabel).filter(Boolean).map(placeKey);
+    if (parked.includes(key) && placeKey(state.currentLocation ?? '') !== placeName) return false;
+  }
+  return true;
+}
+
+/**
+ * Props and landmark names belong to the settled place that holds them.
+ * A road leg carries none of the place just left, and a prop that names another place is not here.
+ * The article on a landmark does not make it a different name.
+ */
+export function propsHere(state: GameState): string[] {
+  return (state.sceneFacts?.props ?? []).filter((prop) => isSystemWindowLabel(prop) || placeBoundNameHere(state, prop));
+}
 
 /** Arrival/presence crowd words — not the empty-room claim (that is proseSaysEmpty / placeSaysEmpty). */
 const CROWD =
@@ -26,6 +73,9 @@ const PANEL = /\b(blue panel|system panel|blue screen)\b/i;
 const DIALOGUE = /"[^"]{3,}"|<\s*dialogue\b/i;
 /** Narrated time that actually clears a crowd — not "hours ago" on turn one. */
 const TIME_PASSED = /\b(after (?:a |the )?crowd (?:left|fled|scattered)|street (?:cleared|emptied)|crowd (?:thins|disperses|moves on)|(?:was|were) not always (?:so|this way|empty)|festival (?:is |has )?(?:over|ended|concluded)|(?:once|earlier) (?:there (?:was|were)|crowded))\b/i;
+/** Calm / safety claims that ignore a live combat or danger tension. */
+const LIVE_DANGER_RESET =
+  /\b((?:the )?(?:danger|threat) (?:is gone|has passed|passes|fades|lifts)|calm (?:settles|returns)|(?:everyone|everybody) smiles|the room is safe(?: now)?)\b/i;
 
 // Pack 12 Extended Pattern Detection
 const TIME_DAWN = /\b(dawn|daybreak|first light|sunrise begins)\b/i;
@@ -36,7 +86,7 @@ const TIME_DUSK = /\b(dusk|twilight|fading light)\b/i;
 const TIME_EVENING = /\b(evening|sundown|sunset)\b/i;
 const TIME_NIGHT = /\b(night(?:fall)?|darkness|moon(?:light)?|stars|midnight)\b/i;
 
-const WEATHER_RAIN = /\b(rain(?:ing)?|drizzle|downpour|wet|soaked)\b/i;
+const WEATHER_RAIN = /\b(rain(?:ing)?|drizzle|downpour)\b/i;
 const WEATHER_STORM = /\b(storm(?:ing)?|thunder|lightning|gale)\b/i;
 const WEATHER_SNOW = /\b(snow(?:ing)?|blizzard|frost|ice)\b/i;
 const WEATHER_FOG = /\b(fog(?:gy)?|mist(?:y)?|haze)\b/i;
@@ -146,12 +196,19 @@ export function extractSceneFacts(narrative: string, prev?: SceneFacts, turn = 0
   else if (TIME_NIGHT.test(text)) timeOfDay = 'night';
 
   let weather: SceneFacts['weather'] = prev?.weather ?? 'unknown';
-  if (WEATHER_STORM.test(text)) weather = 'storm';
-  else if (WEATHER_RAIN.test(text)) weather = 'rain';
-  else if (WEATHER_SNOW.test(text)) weather = 'snow';
-  else if (WEATHER_FOG.test(text)) weather = 'fog';
-  else if (WEATHER_CLOUDY.test(text)) weather = 'cloudy';
-  else if (WEATHER_CLEAR.test(text)) weather = 'clear';
+  const cleared = /\b(?:rain|storm|drizzle) (?:had |has )?stopped\b|\bskies cleared\b|\brain stopped\b/i.test(text);
+  // Locked opening / engine weather is not rewritten by later prose (dust after rain, dry wall after mud).
+  // A committed clear is a weather change and stays locked as the new fact.
+  if (prev?.physicalLocked && cleared) {
+    weather = /\b(?:overcast|cloud)/i.test(text) ? 'cloudy' : 'clear';
+  } else if (!prev?.physicalLocked) {
+    // Code owns rain and storm. Prose never promotes a sky into rain or storm.
+    if (WEATHER_SNOW.test(text)) weather = 'snow';
+    else if (WEATHER_FOG.test(text)) weather = 'fog';
+    else if (WEATHER_CLOUDY.test(text)) weather = 'cloudy';
+    else if (WEATHER_CLEAR.test(text)) weather = 'clear';
+    else if ((!prev?.weather || prev.weather === 'unknown') && (WEATHER_STORM.test(text) || WEATHER_RAIN.test(text))) weather = 'clear';
+  }
 
   const indoor: boolean | undefined = prev?.indoor;
   const tension: SceneFacts['tension'] = prev?.tension ?? 'unknown';
@@ -194,6 +251,12 @@ export function extractSceneFacts(narrative: string, prev?: SceneFacts, turn = 0
     resolvedCrises: prev?.resolvedCrises,
     worldTags: prev?.worldTags,
     propsPlace: prev?.propsPlace,
+    lastAddressee: prev?.lastAddressee,
+    ground: prev?.ground,
+    terrainConstraints: prev?.terrainConstraints,
+    exitAccess: prev?.exitAccess,
+    physicalLocked: prev?.physicalLocked,
+    roadProvenance: prev?.roadProvenance,
   };
 }
 
@@ -215,11 +278,15 @@ export function mergeSceneFacts(prev: SceneFacts | undefined, next: SceneFacts):
     crowd,
     noise: next.noise !== 'unknown' ? next.noise : prev.noise,
     present,
-    props: Array.from(new Set([...prevProps, ...nextProps])),
+    props: (prev.propsPlace ?? '') !== (next.propsPlace ?? '') && (prev.propsPlace || next.propsPlace)
+      ? [...nextProps]
+      : Array.from(new Set([...prevProps, ...nextProps])),
     lastBeat: next.lastBeat || prev.lastBeat,
     updatedTurn: next.updatedTurn,
     timeOfDay: next.timeOfDay !== 'unknown' ? next.timeOfDay : prev.timeOfDay,
-    weather: next.weather !== 'unknown' ? next.weather : prev.weather,
+    weather: prev.physicalLocked && prev.weather && prev.weather !== 'unknown' && next.weather === 'rain' && prev.weather !== 'rain'
+      ? prev.weather
+      : next.weather !== 'unknown' ? next.weather : prev.weather,
     indoor: next.indoor !== undefined ? next.indoor : prev.indoor,
     tension: next.tension !== 'unknown' ? next.tension : prev.tension,
     searchedEmpty: Array.from(new Set([...asList(prev.searchedEmpty), ...asList(next.searchedEmpty)])),
@@ -249,6 +316,12 @@ export function mergeSceneFacts(prev: SceneFacts | undefined, next: SceneFacts):
     resolvedCrises: Array.from(new Set([...asList(prev.resolvedCrises), ...asList(next.resolvedCrises)])),
     worldTags: Array.from(new Set([...asList(prev.worldTags), ...asList(next.worldTags)])),
     propsPlace: next.propsPlace ?? prev.propsPlace,
+    lastAddressee: next.lastAddressee ?? prev.lastAddressee,
+    ground: next.ground ?? prev.ground,
+    terrainConstraints: next.terrainConstraints ?? prev.terrainConstraints,
+    exitAccess: next.exitAccess ?? prev.exitAccess,
+    physicalLocked: next.physicalLocked ?? prev.physicalLocked,
+    roadProvenance: next.roadProvenance ?? prev.roadProvenance,
   };
 }
 
@@ -275,7 +348,7 @@ export function stripModeChromeProps(
 }
 
 export function seedOpeningSceneFacts(state: GameState): SceneFacts {
-  return stripModeChromeProps(state, seedOpeningSceneFactsRaw(state));
+  return lockOpeningPhysicalFacts(state, stripModeChromeProps(state, seedOpeningSceneFactsRaw(state)));
 }
 
 function seedOpeningSceneFactsRaw(state: GameState): SceneFacts {
@@ -342,6 +415,9 @@ export function detectSceneContradiction(prev: SceneFacts | undefined, narrative
   if (prev.noise === 'shouting' && QUIET.test(narrative) && SHOUTING.test(narrative)) {
     return 'Prose claims silence while people are still shouting.';
   }
+  if ((prev.tension === 'combat' || prev.tension === 'danger') && LIVE_DANGER_RESET.test(narrative)) {
+    return 'Prose resets live danger or tension while the threat is still in the room.';
+  }
   return null;
 }
 
@@ -385,14 +461,15 @@ export function applyCommittedNarrative(
     merged = {
       ...mergeSceneFacts(state.sceneFacts, extracted),
       crowd: state.sceneFacts!.crowd,
-      noise: state.sceneFacts.noise === 'shouting' ? 'shouting' : extracted.noise,
-      lastBeat: state.sceneFacts.lastBeat,
+      noise: state.sceneFacts!.noise === 'shouting' ? 'shouting' : extracted.noise,
+      lastBeat: state.sceneFacts!.lastBeat,
       updatedTurn: turn,
-      crowdCount: state.sceneFacts.crowdCount,
+      crowdCount: state.sceneFacts!.crowdCount,
     };
   } else {
     merged = mergeSceneFacts(state.sceneFacts, extracted);
   }
+  merged = preservePhysicalFacts(state.sceneFacts, merged);
   if (playerInput) {
     const withSearch = applySearchContinuityToFacts(
       merged,

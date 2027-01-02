@@ -1145,17 +1145,25 @@ export function scrubDualLocationOpenings(
 }
 export function scrubInventedTensionChange(text: string, currentTension?: string, prevTension?: string): string {
   if (!text || !currentTension || currentTension === 'unknown') return text;
-  const CALM_CLAIMS = /\b((?:the )?(?:danger|threat|tension) (?:passes|fades|recedes|lifts)|calm (?:settles|returns)|(?:you|the room|the hall) relax(?:es)?)\b/i;
-  const DANGER_CLAIMS = /\b(danger (?:arrives|emerges|appears)|(?:the )?threat (?:materializes|looms|closes in)|tension (?:spikes|rises))\b/i;
+  const CALM_CLAIMS = /\b((?:the )?(?:danger|threat|tension) (?:passes|fades|recedes|lifts|is gone|has passed)|calm (?:settles|returns)|(?:you|the room|the hall) relax(?:es)?|(?:everyone|everybody) smiles|the room is safe(?: now)?)\b/gi;
+  const DANGER_CLAIMS = /\b(danger (?:arrives|emerges|appears)|(?:the )?threat (?:materializes|looms|closes in)|tension (?:spikes|rises))\b/gi;
   // Allow if tension actually changed
   if (prevTension && prevTension !== 'unknown' && currentTension !== prevTension) return text;
   // Scrub calm claims if tension is still high
-  if ((currentTension === 'danger' || currentTension === 'combat') && CALM_CLAIMS.test(text)) {
-    return text.replace(CALM_CLAIMS, 'the moment holds');
+  if (currentTension === 'danger' || currentTension === 'combat') {
+    CALM_CLAIMS.lastIndex = 0;
+    if (CALM_CLAIMS.test(text)) {
+      CALM_CLAIMS.lastIndex = 0;
+      return text.replace(CALM_CLAIMS, 'the moment holds');
+    }
   }
   // Scrub danger claims if tension is still calm
-  if (currentTension === 'calm' && DANGER_CLAIMS.test(text)) {
-    return text.replace(DANGER_CLAIMS, 'something shifts');
+  if (currentTension === 'calm') {
+    DANGER_CLAIMS.lastIndex = 0;
+    if (DANGER_CLAIMS.test(text)) {
+      DANGER_CLAIMS.lastIndex = 0;
+      return text.replace(DANGER_CLAIMS, 'something shifts');
+    }
   }
   return text;
 }

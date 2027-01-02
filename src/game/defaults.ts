@@ -66,6 +66,7 @@ function starterKit(): { inventory: Item[]; containers: Container[] } {
         containerId: 'starter-satchel',
         provenance: 'On you when you arrived',
         description: 'Restores 2d4+2 HP.',
+        itemType: 'consumable',
       },
     ],
     containers: [

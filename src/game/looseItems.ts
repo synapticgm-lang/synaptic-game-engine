@@ -8,12 +8,15 @@ import { chestProfileForGrade, rollLoot } from './lootTableRegistry';
 import { isOpenContainerAction, isSearchTargetEmpty, normalizeSearchTarget, recordEmptySearch } from './searchContinuity';
 import { matchesLastKillName } from './combatAuthority';
 import { exitPlaceNames } from './placeNames';
+import { prosePlaceName } from './locationName';
+import { soughtPhrase, soughtPlaceFact } from './placeSeek';
 import { addCoins, gainLootMoney, lootMoneyFound, lootMoneyText } from './rules/coins';
 import { isRewardBoxOpenLine } from './rules/achievements';
 import { parsePlayerIntent } from './intentParser';
 import { runPlayerCheck } from './checkMath';
 import { hubsForBibleId } from './outdoorHubs';
 import { emptySceneFacts } from './sceneFacts';
+import { stackUnequippedDuplicates } from './inventory';
 
 /**
  * Brief 51 / 59 — one kit id for Search finds: stamped on searchFound and stored
@@ -182,7 +185,7 @@ export function pickUpLooseItem(state: GameState, labelOrId: string): { state: G
 
   const next = updateNodeLooseItems(state, (items) => items.filter((l) => l.id !== hit.id));
   return {
-    state: { ...next, inventory: [...(next.inventory ?? []), restored] },
+    state: { ...next, inventory: stackUnequippedDuplicates([...(next.inventory ?? []), restored]) },
     item: restored,
   };
 }
@@ -337,10 +340,15 @@ function searchOutsideDungeon(
   const text = (playerInput ?? '').trim();
   // L2 — System reward-box opens are settleRewardBox only; never a world "box" search.
   if (isRewardBoxOpenLine(text)) return { state: clearSearchFound(state), receipts: [] };
+  const place = state.activeEncounter ? null : soughtPlaceFact(state, text, prosePlaceName(state));
+  if (place) return { state: clearSearchFound(state), receipts: [`Search: ${place}`] };
   const exits = state.activeEncounter ? null : checkExits(state, text);
   if (exits) return { ...exits, state: clearSearchFound(exits.state) };
   const opensContainer = isOpenContainerAction(text);
-  if (state.activeEncounter || (!opensContainer && !SEARCH_VERB.test(text))) {
+  const parsed = parsePlayerIntent(text, state);
+  // Take maps to search for the check, but a take is not a ground search and does not roll loot.
+  const parsedSearch = parsed.kind === 'search' && parsed.label !== 'take';
+  if (state.activeEncounter || (!opensContainer && !SEARCH_VERB.test(text) && !parsedSearch)) {
     return { state: clearSearchFound(state), receipts: [] };
   }
   // Brief 51 — Search aimed at another ledger place does not invent loot HERE.
@@ -374,11 +382,25 @@ function searchOutsideDungeon(
   // SRD 5.2.1 Ability Checks (WotC, CC BY 4.0): the DM calls for an ability check when a character
   // attempts something other than an attack that has a chance of failure; Investigation covers
   // searching for clues and making deductions.
+  // A named search looks for that thing. It does not roll unrelated loot into the bag.
+  const sought = soughtPhrase(text) || (/\bscrap/i.test(text) ? text.replace(/^.*?\bscrap(?:ping)?\b(?:\s+(?:for|through|in|around))?\s*/i, '').trim() || 'scrap' : '');
+  if (!container && sought && !/^(?:here|around|the area|anything|something)\b/i.test(sought)) {
+    return {
+      state: stampSearchFound({ ...state, sceneFacts: facts }, [], true),
+      receipts: [`Search: you searched for ${sought} and found nothing.`],
+    };
+  }
   if (state.engineMode === 'dnd' && !container) {
     const intent = parsePlayerIntent(text, state);
-    const check = runPlayerCheck(state, intent, text);
+    const prior = state.lastCheckResult;
+    const reused =
+      !!prior
+      && (prior.spec?.skill === 'investigation' || /investigation/i.test(prior.label));
+    const check = reused
+      ? { isSuccess: prior!.outcome === 'success', displayLine: undefined as string | undefined }
+      : runPlayerCheck(state, intent, text);
     const receipts: string[] = [];
-    if (check.displayLine) receipts.push(check.displayLine);
+    if (!reused && check.displayLine) receipts.push(check.displayLine);
     const clue = tabletopSearchClue(state, what);
     if (check.isSuccess) {
       receipts.push(`Search: you searched ${what} and notice ${clue}.`);

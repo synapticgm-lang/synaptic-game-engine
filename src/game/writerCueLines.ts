@@ -270,13 +270,31 @@ function toSimplePast(verb: string): string {
     step: 'stepped',
     steps: 'stepped',
     walk: 'walked',
+    bring: 'brought',
+    sing: 'sang',
+    swing: 'swung',
+    fling: 'flung',
+    find: 'found',
+    learn: 'learned',
+    meet: 'met',
+    lead: 'led',
+    seek: 'sought',
+    hear: 'heard',
+    win: 'won',
+    slay: 'slew',
+    steal: 'stole',
+    catch: 'caught',
+    choose: 'chose',
+    break: 'broke',
+    light: 'lit',
     walks: 'walked',
   };
   if (irreg[v]) return irreg[v]!;
   if (v.endsWith('ie')) return `${v.slice(0, -2)}ied`;
   if (v.endsWith('y') && v.length > 2 && !/[aeiou]y$/i.test(v)) return `${v.slice(0, -1)}ied`;
   if (v.endsWith('e')) return `${v}d`;
-  if (/[aeiou][bdfglmnprst]$/i.test(v) && !/(?:[aeiou]{2}|[aeiou][lr])$/i.test(v)) {
+  // Only a one-syllable verb (or a stressed -mit / -fer / -pel) doubles its last letter: "grab" does, "defeat" and "open" do not.
+  if (/^[^aeiou]*[aeiou][bdfglmnprt]$/i.test(v) || /(?:mit|fer|pel)$/i.test(v)) {
     return `${v}${v[v.length - 1]}ed`;
   }
   return `${v}ed`;
@@ -367,7 +385,7 @@ export function clauseToThirdPerson(clause: string, subject = 'They'): string {
     return line.endsWith('.') ? line : `${line}.`;
   }
   // Gerund / while-gerund adjunct ("staring at Oskar" / "while staring at Oskar") → finite past.
-  const gerund = c.match(/^(?:while\s+)?([a-z]+ing)\b(.*)$/i);
+  const gerund = c.match(/^(?:while\s+)?([a-z]*[aeiouy][a-z]*ing)\b(.*)$/i);
   if (gerund) {
     const past = gerundToPast(gerund[1]!);
     const rest = (gerund[2] ?? '').trim();

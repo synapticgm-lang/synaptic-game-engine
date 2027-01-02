@@ -21,6 +21,13 @@ import { shouldUseSilentMudTurn } from './freeMudPresentation';
 import { resolveLitRpgFolkStamp } from '@/data/quests/litrpgMainSpines';
 import { authoredTopicForState } from './manusTopicBanks';
 import { isOpeningCastSpeaker } from './spokenAnswer';
+import { roadInWords, UNDERWAY_HERE } from './locationName';
+import { splitProseSentences } from './proseSentences';
+import { livingHostileRoster } from './hostileRoster';
+import { CONFRONTED_PERSON, namesSomeoneElse } from './intentParser';
+import { buildScenePlan, renderEmergencyScene } from './scenePlan';
+
+type SpokenAnswerLine = { speaker: string; words: string };
 
 export type ResponsePath = 'A' | 'B' | 'C' | 'D' | 'E';
 export type WriterOutcome = 'accepted' | 'retry' | 'fallback';
@@ -48,16 +55,37 @@ function livingCast(state: GameState): string[] {
   });
 }
 
-/** Named person in the line if they are on the living ledger; else the first living cast. */
+/** Named person in the line if they are on the living ledger. An absent addressee is never replaced by a bystander. */
 export function addressedCastName(state: GameState, playerInput: string): string {
   const want = (playerInput ?? '').toLowerCase();
   const cast = livingCast(state);
-  return (
-    cast.find((n) => {
-      const low = n.toLowerCase();
-      return want.includes(low) || want.includes(low.split(/\s+/).pop() ?? '___');
-    }) ?? cast[0] ?? ''
-  );
+  const asked = (playerInput ?? '').match(/\b(?:ask|talk to|speak to)\s+(?:the\s+)?([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?)/)?.[1]
+    ?? (playerInput ?? '').match(CONFRONTED_PERSON)?.[1];
+  // A last name inside someone else's full name is that person, not the bystander who shares it.
+  const mentionAt = (name: string): number => {
+    const whole = want.indexOf(name.toLowerCase());
+    if (whole >= 0) return whole;
+    const last = (name.split(/\s+/).pop() ?? '').toLowerCase();
+    return last && !namesSomeoneElse(playerInput ?? '', name) ? want.search(new RegExp(`\\b${last.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`)) : -1;
+  };
+  const named = cast
+    .map((name) => ({ name, at: mentionAt(name) }))
+    .filter((row) => row.at >= 0)
+    .sort((a, b) => a.at - b.at)[0]?.name;
+  if (named) return named;
+  if (asked) return '';
+  if (cast.length === 1) return cast[0] ?? '';
+  return '';
+}
+
+function bystandersOf(state: GameState, addressed: string): string[] {
+  const skip = addressed.trim().toLowerCase();
+  return livingCast(state).filter((n) => n.toLowerCase() !== skip);
+}
+
+function stanceOf(state: GameState, who: string): string {
+  const mem = (state.npcMemories ?? []).find((m) => m.npcName.toLowerCase() === who.toLowerCase());
+  return (mem?.disposition ?? mem?.sheet?.job ?? 'neutral').toString();
 }
 
 function identityHay(state: GameState): string {
@@ -123,27 +151,43 @@ export function buildTalkEnvelope(
   packet: CompletedEventPacket
 ): string {
   // A parley is spoken to the foe the engine resolved, not to whoever is first on the cast list.
+  const settled = packet.settledTurn;
+  const lookBackReply = settled?.kind === 'status-read' && !!settled.speech?.addressee && !settled.speech.missingRecipients;
+  if (settled && settled.kind !== 'talk' && settled.kind !== 'ask' && settled.kind !== 'offer' && !lookBackReply) return '';
+  if (settled?.speech?.missingRecipients) return '';
   const foe = packet.verb === 'parleyed' ? (packet.target ?? '').trim() : '';
-  const who = foe || addressedCastName(state, playerInput);
+  const who = settled?.speech?.addressee || foe || addressedCastName(state, playerInput);
   const met = !foe && !!who && hasMetBefore(state, who);
   const fact = foe ? '' : legalAddresseeFact(state, playerInput);
   const askedAgain = /\b(?:again|repeat|remind me|one more time)\b/i.test(playerInput ?? '');
   const told = !!fact && !askedAgain && priorGmHay(state).includes(fact.slice(0, 40).toLowerCase());
-  const pc = packet.pc?.name?.trim() || 'the player character';
   const beats = packet.infoSheet ? [] : (packet.recentBeats ?? []).slice(-2).map((b) => `- ${clip(b, 220)}`);
+  const bystanders = who ? bystandersOf(state, who) : livingCast(state);
+  const stance = who ? stanceOf(state, who) : '';
+  const pc = (state.character?.name ?? '').trim();
+  const answers = (settled?.speech?.answers ?? []).map((row) => {
+    if (row.kind !== 'open') return `${row.respondent}: ${row.fact}`;
+    const context = (row.context ?? '').trim();
+    const boundary = (row.boundary ?? '').trim();
+    return `${row.respondent}: open in-character reply${context ? `. Context: ${context}` : ''}${boundary ? `. Do not invent: ${boundary}` : ''}`;
+  }).join(' ');
   return [
-    'TALK:',
-    `PLAYER SAID: ${clip(playerInput, 240) || '(empty)'}`,
+    'TURN RECORD',
+    `PLAYER ATTEMPT: ${clip(playerInput, 240) || '(empty)'}`,
     `ADDRESSEE: ${who || 'no named speaker on the ledger'}`,
-    ...(met ? [`MET: ${who} already met ${pc} and gave their name. They do not introduce themselves again.`] : []),
-    told
-      ? `ALREADY TOLD (${pc} has heard this; do not say it again — answer with what is new, or a short plain reply): ${fact}`
-      : fact
-        ? `ALREADY SAID (reuse if they asked this; do not invent a different deal): ${fact}`
-        : 'ALREADY SAID: (none on the card — do not invent a want or name)',
-    ...(packet.infoSheet ? [] : ['LAST BEATS:', ...(beats.length ? beats : ['- (none)'])]),
-    `Answer PLAYER SAID. Only ADDRESSEE may speak. ${pc} says only the words in PLAYER SAID; if PLAYER SAID is an action, give ${pc} no spoken line. Stay inside YOU MAY ONLY MENTION below.`,
-  ].join('\n');
+    who && stance ? `STANCE: ${stance}` : '',
+    `BYSTANDERS: ${bystanders.length ? bystanders.join(', ') : '(none)'}`,
+    answers ? `SETTLED ANSWER: ${answers}` : '',
+    'addressedNpcMustRespond: true',
+    who && pc
+      ? `spoken answer: the attempt is ${pc}'s, so "I" and "my" in it mean ${pc}, who has already said it. ${who} answers it in their own words.`
+      : 'spoken answer: the addressee answers in their own words.',
+    settled?.outcome === 'refusal' ? 'OUTCOME: refused' : '',
+    met ? `ALREADY MET: ${who}` : '',
+    told ? `ALREADY TOLD: ${fact}` : fact ? `KNOWN CARD: ${fact}` : '',
+    ...(packet.infoSheet ? [] : beats),
+    `SPEAKER: only ${who || 'the addressed person'} may answer. A bystander does not answer for them.`,
+  ].filter(Boolean).join('\n');
 }
 
 function priorGmBodies(state: GameState): Set<string> {
@@ -158,12 +202,222 @@ function priorGmHay(state: GameState): string {
   return [...priorGmBodies(state)].join(' ');
 }
 
+function escapeName(name: string): string {
+  return name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function pageNamesSpeaker(text: string, who: string): boolean {
+  const bare = (text ?? '').replace(/["“][^"”]*["”]/g, ' ');
+  if (!who.trim() || !bare.trim()) return false;
+  if (new RegExp(`\\b${escapeName(who)}\\b`, 'i').test(bare)) return true;
+  const parts = who.split(/\s+/).filter((word) => word.length >= 3);
+  return parts.length > 1 && parts.some((word) => new RegExp(`\\b${escapeName(word)}\\b`, 'i').test(bare));
+}
+
+/** Quotes already painted on the page, kept only when that addressee owns the said-tag. */
+function quotesSpokenBy(prose: string, who: string): string[] {
+  const text = (prose ?? '').replace(/\s+/g, ' ').trim();
+  if (!text || !who.trim()) return [];
+  const sentences = splitProseSentences(text);
+  const pageNamed = pageNamesSpeaker(text, who);
+  const quotesOf = (sentence: string) => [
+    ...sentence.matchAll(/["“]([^"”]{2,})["”]/g),
+    ...sentence.matchAll(/'([^']{2,})'/g),
+  ].map((match) => match[1] ?? '').filter(Boolean);
+  const saidTag = (sentence: string) => /\b(?:said|asked|replied|answered)\b/i.test(sentence.replace(/["“][^"”]*["”]|'[^']*'/g, ' '));
+  const out: string[] = [];
+  for (let i = 0; i < sentences.length; i += 1) {
+    const sentence = sentences[i] ?? '';
+    const quotes = quotesOf(sentence);
+    if (!quotes.length) continue;
+    const bare = sentence.replace(/["“][^"”]*["”]/g, ' ');
+    const prev = sentences[i - 1] ?? '';
+    const pronoun = /\b(?:he|she|they)\s+(?:said|asked|replied|answered)\b/i.test(bare);
+    if (!(pageNamesSpeaker(bare, who) || pageNamesSpeaker(prev, who) || (pronoun && pageNamed))) continue;
+    out.push(...quotes);
+    // A said-tag often closes the first quote; the next quoted sentence is the same utterance.
+    while (i + 1 < sentences.length && quotesOf(sentences[i + 1] ?? '').length && !saidTag(sentences[i + 1] ?? '')) {
+      i += 1;
+      out.push(...quotesOf(sentences[i] ?? ''));
+    }
+  }
+  return out;
+}
+
+/** The engine's placeholder reply. It fills a page; it never answers the player. */
+export function isListeningStub(text: string): boolean {
+  return /(?:^|["“'])\s*I am listening\.?\s*(?:["”']|$)/i.test((text ?? '').trim());
+}
+
+function knowledgeLimited(text: string): boolean {
+  return /\b(?:does not know|do not know|cannot say|can't say|don't know|not sure|have not|haven't|no established)\b/i.test(text);
+}
+
+const COUNT_WORDS: Record<string, number> = {
+  two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+};
+
+function spokenCounts(text: string): number[] {
+  const out: number[] = [];
+  for (const match of text.toLowerCase().matchAll(/\b(\d+|two|three|four|five|six|seven|eight|nine|ten)\b/g)) {
+    const raw = match[1] ?? '';
+    out.push(/^\d+$/.test(raw) ? Number(raw) : (COUNT_WORDS[raw] ?? 0));
+  }
+  return out.filter((n) => n > 0);
+}
+
+/** A spoken quantity that names a different amount than the settled record. */
+function contradictsSettledFact(text: string, answer: { fact?: string; context?: string }): boolean {
+  const authorized = `${answer.fact ?? ''} ${answer.context ?? ''}`;
+  const allowed = new Set(spokenCounts(authorized));
+  if (!allowed.size) return false;
+  const said = spokenCounts(text);
+  if (!said.length) return false;
+  const priced = /\b(?:coin|price|cost|iron|coal)\b/i.test(text) && /\b(?:coin|price|cost|iron|coal)\b/i.test(authorized);
+  if (!priced) return false;
+  return said.some((n) => !allowed.has(n));
+}
+
+function disclosesLimitedFact(text: string, answer: { boundary?: string; context?: string }): boolean {
+  if (!answer.boundary || knowledgeLimited(text)) return false;
+  const parts = (answer.context ?? '').split(';').map((part) => part.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const limited = parts.some((part) => /\b(?:does not know|do not know|cannot say|can't say)\b/i.test(part));
+  if (!limited) return false;
+  const said = text.toLowerCase();
+  return parts.some((part) => {
+    if (part.length < 8 || /\b(?:does not know|do not know|cannot say|can't say)\b/i.test(part)) return false;
+    if (/^(?:neutral|friendly|unknown|hostile|wary|unfriendly)$/i.test(part)) return false;
+    return said.includes(part.toLowerCase().replace(/\.$/, ''));
+  });
+}
+
+function answerRealized(hay: string, answer: { kind: string; fact: string; subject: string; boundary?: string; context?: string; respondent?: string }): boolean {
+  const text = hay.replace(/\s+/g, ' ').trim();
+  if (!text || isListeningStub(text)) return false;
+  if (contradictsSettledFact(text, answer)) return false;
+  if (answer.kind === 'open') {
+    if (disclosesLimitedFact(text, answer)) return false;
+    return text.length >= 4;
+  }
+  const quoted = answer.fact.match(/"([^"]+)"/)?.[1];
+  if (quoted && text.toLowerCase().includes(quoted.toLowerCase().replace(/\.$/, ''))) return true;
+  if (answer.kind === 'does_not_know' || knowledgeLimited(answer.fact ?? '')) {
+    return knowledgeLimited(text);
+  }
+  if (answer.kind === 'refuses' || answer.kind === 'declines') return /\b(?:refus|declin|will not|won't)\w*\b/i.test(text);
+  if (answer.kind === 'no_living_respondent') return /\b(?:no living|nobody|not here|no one)\b/i.test(text);
+  if (answer.kind === 'conditional' || answer.kind === 'accepts') {
+    // A coherent in-character reply covers a settled offer. Echoing the ledger line is not required.
+    // A refusal still fails a settled acceptance.
+    if (/\b(?:will not|won't|cannot|can't|refuse|declin|not now|not here|not today)\w*\b/i.test(text) || /^(?:no|nope)\b/i.test(text)) return false;
+    if (text.length >= 12 && !/^i am listening\.?$/i.test(text)) return true;
+  }
+  if (answer.kind === 'conditional' || answer.kind === 'accepts' || answer.kind === 'known_fact' || !answer.fact) {
+    const spokenFact = (answer.fact ?? '').match(/"([^"]+)"/)?.[1] ?? (answer.fact ?? '').match(/'([^']+)'/)?.[1] ?? answer.fact ?? '';
+    const factWords = spokenFact.toLowerCase().match(/[a-z]{4,}/g) ?? [];
+    const distinctive = factWords.filter((word) => !/^(?:said|that|this|with|from|have|will|they|them)$/.test(word));
+    if (distinctive.length >= 1) {
+      const hits = distinctive.filter((word) => text.toLowerCase().includes(word)).length;
+      return hits >= Math.min(2, distinctive.length);
+    }
+    return false;
+  }
+  const words = answer.subject.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length >= 4);
+  return words.length === 0 || words.some((word) => text.toLowerCase().includes(word));
+}
+
+/** Typed spoken lines from the settled addressee must realize every settled answer. */
+export function spokenLinesCoverObligations(
+  speech: readonly SpokenAnswerLine[] | undefined,
+  packet: CompletedEventPacket,
+  prose?: string,
+): boolean {
+  const answers = packet.settledTurn?.speech?.answers ?? [];
+  if (!answers.length) return true;
+  const who = (packet.settledTurn?.speech?.addressee ?? '').trim().toLowerCase();
+  if (!who && answers.some((row) => row.kind === 'no_living_respondent')) return true;
+  if (!who) return false;
+  const page = (prose ?? '').replace(/\s+/g, ' ').trim();
+  const openOnly = answers.every((row) => row.kind === 'open');
+  if (!openOnly && answers.every((row) => {
+    const fact = (row.fact ?? '').replace(/\s+/g, ' ').trim();
+    return !!fact && page.toLowerCase().includes(fact.replace(/\.$/, '').toLowerCase());
+  })) return true;
+  const lines = (speech ?? []).filter((row) => (row.speaker ?? '').trim().toLowerCase() === who);
+  // Token beats often put the quote inside a react line, so typed speech can be empty
+  // while the painted page already holds the addressed reply.
+  const quoted = lines.length ? lines.map((row) => row.words) : quotesSpokenBy(prose ?? '', who);
+  const answeredStub = openOnly && new RegExp(`\\b${who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} (?:answered|gave an answer)\\b`, 'i').test(page);
+  if (!quoted.length) return answeredStub;
+  const hay = quoted.join(' ').replace(/\s+/g, ' ').trim();
+  if (!hay) return answeredStub;
+  return answers.every((row) => {
+    if (answerRealized(hay, row)) return true;
+    if (row.kind === 'open') return false;
+    const fact = (row.fact ?? '').replace(/\.$/, '').trim().toLowerCase();
+    return !!fact && hay.toLowerCase().includes(fact);
+  });
+}
+
+/** Engine-owned page used only after writer retries fail closed. */
+export function engineOwnedWriterPage(state: GameState, packet: CompletedEventPacket): string {
+  const plan = packet.scenePlan ?? buildScenePlan(state, packet);
+  const emergency = renderEmergencyScene(plan, packet.settledTurn);
+  if (emergency) return emergency;
+  const record = packet.settledTurn;
+  const answers = record?.speech?.answers ?? [];
+  const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
+  const slots = [
+    ...(record?.pageSlots ?? []),
+    ...(record?.required ?? []),
+    ...answers.filter((row) => row.kind !== 'open').map((row) => row.fact),
+  ].map((row) => row.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  if (!slots.length && record?.fact) slots.push(record.fact.replace(/\s+/g, ' ').trim());
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const slot of slots) {
+    const key = slot.toLowerCase();
+    if (seen.has(key)) continue;
+    if (slot.toLowerCase().includes(UNDERWAY_HERE.toLowerCase())) continue;
+    seen.add(key);
+    unique.push(/[.!?]"?$/.test(slot) ? slot : `${slot}.`);
+  }
+  const hostiles = livingHostileRoster(state);
+  if (hostiles.length && record?.kind === 'attack' && !unique.some((slot) => hostiles.some((name) => slot.toLowerCase().includes(name.toLowerCase())))) {
+    unique.push(`${actor} faced ${hostiles.join(' and ')}.`);
+  }
+  const loot = (packet.loot ?? []).map((name) => name.trim()).filter(Boolean);
+  if (loot.length && !loot.every((name) => unique.join(' ').toLowerCase().includes(name.toLowerCase()))) {
+    unique.push(`${actor} took ${loot.join(', ')}.`);
+  }
+  const body = roadInWords(unique.join(' '), state)
+    .replace(/\breading_people\b/gi, 'Reading people')
+    .replace(/\binformant\b/gi, '')
+    .replace(/Manner:\s*\w+\.?/gi, '')
+    .replace(/\.{2,}/g, '.')
+    .replace(/\s+/g, ' ')
+    .trim();
+  let page = body;
+  if (page && !/[.!?]"?$/.test(page)) page = `${page}.`;
+  page = page.replace(/\.{2,}/g, '.').replace(/\s+/g, ' ').trim();
+  if (page) return page;
+  const answersLeft = record?.speech?.answers ?? [];
+  if (answersLeft.length && record?.speech?.addressee) {
+    const row = answersLeft[0]!;
+    if (row.kind !== 'open' && row.fact) return row.fact.trim();
+    return `${record.speech.addressee} answered ${actor}.`;
+  }
+  return '';
+}
+
 export function formatTalkWriterFacing(
   packet: CompletedEventPacket,
   state: GameState,
   opts?: { stricter?: boolean; perspective?: NarrativePerspective }
 ): string {
-  const spoke = packet.outcome === 'spoke' || packet.verb === 'spoke';
+  const speech = packet.settledTurn?.kind === 'talk' || packet.settledTurn?.kind === 'ask' || packet.settledTurn?.kind === 'offer'
+    || (packet.settledTurn?.kind === 'status-read' && !!packet.settledTurn.speech?.addressee);
+  const spoke = speech && (packet.outcome === 'spoke' || packet.verb === 'spoke' || packet.settledTurn?.outcome === 'refusal' || packet.settledTurn?.kind === 'status-read');
   const talkContext =
     (packet.talkContext ?? '').trim() || (spoke ? buildTalkEnvelope(state, packet.playerAction, packet) : '');
   const stamped = talkContext ? { ...packet, talkContext } : packet;

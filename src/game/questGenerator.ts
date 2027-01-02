@@ -157,6 +157,27 @@ export function generatedStepAction(strategy: string, index: number): 'talk' | '
   return 'other';
 }
 
+/** A confront step names a creature. A place or a landmark is where the trouble is, not the foe. */
+function creatureFoe(state: GameState, candidate: string): string {
+  const key = (candidate ?? '').replace(/^(?:the|a|an)\s+/i, '').trim().toLowerCase();
+  if (!key) return 'raider';
+  const places = [
+    ...(state.places ?? []).map((place) => place.name ?? ''),
+    ...hubsForBibleId(state.campaignBibleId).map((hub) => hub.name),
+    state.currentLocation ?? '',
+  ].map((name) => name.replace(/^(?:the|a|an)\s+/i, '').trim().toLowerCase()).filter((name) => name.length >= 4);
+  const props = (state.places ?? []).flatMap((place) => [...(place.props ?? []), ...(place.roomProps ?? [])].map((prop) => (
+    typeof prop === 'string' ? prop : (prop.label ?? '')
+  )));
+  const landmark = places.some((name) => key === name || key.includes(name) || name.includes(key))
+    || props.some((prop) => {
+      const label = prop.replace(/^(?:the|a|an)\s+/i, '').trim().toLowerCase();
+      return label.length >= 4 && (key === label || key.includes(label) || label.includes(key));
+    })
+    || /\b(?:doors?|chapel|gate|hall|inn|tower|bridge|road|mouth|terrace)\b/i.test(key);
+  return landmark ? 'raider' : candidate.replace(/^(?:the|a|an)\s+/i, '').trim() || 'raider';
+}
+
 function generateSideQuest(state: GameState, seed: SideQuestSeed): {
   state: GameState;
   quest: Quest | null;
@@ -218,7 +239,8 @@ function generateSideQuest(state: GameState, seed: SideQuestSeed): {
     const trouble = troubles[stratIndex % troubles.length]!;
     const turning = turningPts[stratIndex % turningPts.length]!;
     hookText = `${trouble.text}; turning point: ${turning.text}`;
-    foe = trouble.text;
+    // Datasworn trouble titles are LitRPG bounty names. Story RPG steps use the place, not that title.
+    foe = mode === 'litrpg' ? trouble.text : creatureFoe(state, away || place || 'the road');
     if (mode === 'litrpg') {
       name = `System bounty: ${trouble.text}`;
       const xp = 40;
@@ -350,7 +372,7 @@ function generateSideQuest(state: GameState, seed: SideQuestSeed): {
 export function commitGeneratedQuest(state: GameState, quest: Quest): GameState {
   return {
     ...state,
-    quests: [...(state.quests ?? []), quest],
+    quests: (state.quests ?? []).some((q) => q.id === quest.id) ? (state.quests ?? []) : [...(state.quests ?? []), quest],
     questGen: { lastTurn: state.turn ?? 0, unboundLog: state.questGen?.unboundLog ?? [] },
   };
 }
@@ -530,6 +552,11 @@ function acceptSideProposal(
     return { ok: true, state: decision.state, note: `mid-visit accepted: ${decision.quest?.id ?? title}` };
   }
   return { ok: false, state, note: decision.detail };
+}
+
+/** Player STATUS never shows generator reject internals. */
+export function playerFacingQuestNotes(notes: string[]): string[] {
+  return notes.filter((n) => !/^techLevel\b/i.test(n) && !/^Voice:/i.test(n) && n !== 'XP. Nice.');
 }
 
 /**

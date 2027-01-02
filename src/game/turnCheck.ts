@@ -330,9 +330,13 @@ export function checkActionFollowed(
   const typedNamed = !addr || addr.kind === 'none' ? peopleHere(before).find((p) => mentionsName(act, p)) : undefined;
   const intent = parsePlayerIntent(act, before);
   const bodyAction = NON_TALK_ACTION.test(act) || isAddresseelessPhysicalAct(act);
+  const offerAct = intent.label === 'deal' || /^(?:offer|bargain|haggle|plead)\b/i.test(act);
   const talkish =
-    !!addr ||
-    (!bodyAction && (intent.kind === 'talk' || intent.kind === 'refuse') && !isAddresseelessPhysicalAct(act));
+    !offerAct
+    && (
+      !!addr
+      || (!bodyAction && (intent.kind === 'talk' || intent.kind === 'refuse') && !isAddresseelessPhysicalAct(act))
+    );
   // An offer or plea is followed when someone here answers it; its words are the act, not an object.
   const socialAct = !talkish && !bodyAction && TALK_NEEDS_EAR.test(act);
   // A downed or dead PC rolls a death save, not the attack the chip names: no blow is owed.

@@ -8,7 +8,7 @@
  * Labels stay the plain action (feature-groups-plan §4). No word lists or label regexes.
  */
 import type { GameState, PlaceExitRow } from './types';
-import { isEmptyRoomPersonSlot } from './chromeAuthority';
+import { isBlockedPersonChipName, isEmptyRoomPersonSlot } from './chromeAuthority';
 import { checkForAction, type CheckSpec } from './checkMath';
 import { parsePlayerIntent } from './intentParser';
 import { presentNpcRecords, resolveNpcRecord } from './npcRecords';
@@ -49,7 +49,8 @@ import {
 } from './tabletop/combatChips';
 import { choiceCountLimitOf } from './rules/houseRules';
 import { activeHereSpot, stepCloserChip } from './hereSpot';
-import { isRewardBox } from './rules/achievements';
+import { isRewardBox } from './rules/rewardBox';
+import { isHealingItem } from './itemResolver';
 import { storyChipTargetsAreReal } from './completedEventPacket';
 function isRewardBoxItem(item: { id?: string; name?: string } | null | undefined): boolean {
   return isRewardBox(item as Parameters<typeof isRewardBox>[0]);
@@ -71,18 +72,6 @@ function plainSecondPersonRoleName(raw: string): string {
   const head = rest.charAt(0);
   const body = head !== head.toLowerCase() ? head.toLowerCase() + rest.slice(1) : rest;
   return `the ${body}`;
-}
-
-/**
- * Health / healing potions and vials — Use chip only when HP is below max.
- * No regex literals (sceneAffordances word-list ban); plain includes only.
- */
-function isHealingConsumableName(name: string): boolean {
-  const n = name.toLowerCase();
-  const heal = n.includes('health') || n.includes('healing') || n.includes('heal');
-  const vessel =
-    n.includes('vial') || n.includes('potion') || n.includes('flask') || n.includes('elixir') || n.includes('tonic');
-  return heal && vessel;
 }
 
 export { presentPersonForRoute } from './questRoutes';
@@ -332,7 +321,13 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
       location: state.currentLocation,
     });
   }
-  const people = [...castRecords, ...presentRecords.filter((m) => !castRecords.includes(m) && !isDoorCast(m.npcName))];
+  const openingNames = openingEstablishment.openingCastNames(state);
+  const openingRank = (name: string) => {
+    const i = openingNames.findIndex((c) => c.toLowerCase() === name.toLowerCase());
+    return i < 0 ? openingNames.length + 1 : i;
+  };
+  const people = [...castRecords, ...presentRecords.filter((m) => !castRecords.includes(m) && !isDoorCast(m.npcName))]
+    .sort((a, b) => openingRank(a.npcName) - openingRank(b.npcName));
   let contactNames: Set<string> | null = null;
   if (rpg) {
     contactNames = new Set();
@@ -370,7 +365,9 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     // Plain startsWith/slice only (C1-7 / OPT1-6: no regex literals in this file).
     const name = plainSecondPersonRoleName(rawName);
     // T10Q5R — never chip a missing / empty-room / placeholder seat (Nobody, blank name).
-    if (!name || isEmptyRoomPersonSlot(name)) continue;
+    if (!name || isEmptyRoomPersonSlot(name) || isBlockedPersonChipName(name)) continue;
+    const pc = (state.character?.name ?? '').trim();
+    if (pc && name.toLowerCase() === pc.toLowerCase()) continue;
     const personKey = canonical.npcId || `npc:${name}`;
     // A bare record id (`town-hobb-barrow`) reads as `place:` in storyChipTargetsAreReal; the target is typed npc:.
     const entityId = personKey.startsWith('npc:') ? personKey : `npc:${name}`;
@@ -725,7 +722,7 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     // XP-D1 OPEN2 — reward boxes use Open chips only; Use would not consume them.
     if (isRewardBoxItem(item)) continue;
     // Healing vials only when they would heal.
-    if (isHealingConsumableName(name) && hp >= maxHp) continue;
+    if (isHealingItem(item) && hp >= maxHp) continue;
     const entityId = item.id || `item:${name}`;
     const label = `Use ${name}`;
     all.push({

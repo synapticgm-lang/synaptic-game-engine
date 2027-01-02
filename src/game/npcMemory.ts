@@ -6,6 +6,7 @@ import { NPC_ROLE_REGISTRY } from './npcRoleRegistry';
 import type { SpokenLine } from './tokenProse';
 import { mintQuoteId } from './sceneBlock';
 import { canHarvestAsNamedPerson } from './entityRegistry';
+import { actAim } from './intentParser';
 import { authoredTopicsFor, merchantStockFactFor, roleVoiceFactFor } from './manusTopicBanks';
 import { shelfOfferLine } from './shopStock';
 import { pickDataswornCharacterSeed } from './dataswornCharacterSeeds';
@@ -285,7 +286,7 @@ function treatmentLabel(action: string): 'kind' | 'hard' | 'curious' | 'walkaway
   return null;
 }
 
-function findTargetNpc(memories: NpcMemory[], action: string, presentNames: string[]): NpcMemory | undefined {
+function findTargetNpc(memories: NpcMemory[], action: string, presentNames: string[], guess = true): NpcMemory | undefined {
   const hay = action.toLowerCase();
   const pool = memories.length
     ? memories
@@ -315,7 +316,7 @@ function findTargetNpc(memories: NpcMemory[], action: string, presentNames: stri
       };
     }
   }
-  const present = presentNames[0]?.toLowerCase();
+  const present = guess ? presentNames[0]?.toLowerCase() : undefined;
   if (present) return pool.find((m) => m.npcName.toLowerCase() === present);
   return undefined;
 }
@@ -331,7 +332,8 @@ export function recordNpcTreatmentFromAction(
 ): NpcMemory[] {
   const treatment = treatmentLabel(playerAction);
   if (!treatment) return memories;
-  const target = findTargetNpc(memories, playerAction, presentNames);
+  const aim = treatment === 'hard' ? actAim(playerAction) : { words: playerAction, guess: true };
+  const target = findTargetNpc(memories, aim.words, presentNames, aim.guess);
   if (!target) return memories;
 
   const note =
@@ -381,11 +383,15 @@ export function applyHostilePresentLeave(
 ): { state: GameState; receipts: string[] } {
   const treatment = treatmentLabel(playerAction);
   if (treatment !== 'hard') return { state, receipts: [] };
+  // A fight blow is not handling a bystander. Leave only when the line names the person it handles.
+  if (/\battack\b/i.test(playerAction) && !/\b(?:grab|shove|shake|yank|threaten|intimidate|rob)\b/i.test(playerAction)) {
+    return { state, receipts: [] };
+  }
   const present = (state.sceneFacts?.present ?? []).filter((n) => n.trim().length > 1);
   const companions = (state.companions ?? []).map((c) => c.name).filter(Boolean) as string[];
   const pool = [...present, ...companions];
   if (!pool.length) return { state, receipts: [] };
-  const target = findTargetNpc(state.npcMemories ?? [], playerAction, pool);
+  const target = findTargetNpc(state.npcMemories ?? [], playerAction, pool, false);
   if (!target) return { state, receipts: [] };
   const here = pool.some(
     (p) =>
@@ -682,10 +688,10 @@ export function seedBibleNpcRoster(state: GameState, bible: CampaignBible | unde
       const second = row.traits?.[1] ?? row.traits?.[0] ?? 'plain';
       row = { ...row, traits: [descriptor, second === descriptor ? 'plain' : second].slice(0, 2) };
     } else if (state.engineMode === 'dnd' && descriptor) {
-      const flavour = `Flavour seed (Datasworn): ${descriptor}`;
+      const flavour = `Manner: ${descriptor}`;
       let hasFlavour = false;
       for (let fi = 0; fi < row.facts.length; fi++) {
-        if (row.facts[fi]!.startsWith('Flavour seed (Datasworn):')) hasFlavour = true;
+        if (row.facts[fi]!.startsWith('Manner:') || row.facts[fi]!.startsWith('Flavour seed (Datasworn):')) hasFlavour = true;
       }
       if (!hasFlavour) {
         row = { ...row, facts: [...row.facts, flavour].slice(0, MAX_FACTS_PER_NPC) };

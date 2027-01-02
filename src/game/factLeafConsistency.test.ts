@@ -45,15 +45,15 @@ describe('fact-leaf system prompt', () => {
     expect(leaf).not.toContain('<system>Level Up');
     expect(leaf).not.toContain('1. Force the damaged door');
     expect(leaf).not.toContain('Always emit 3 or 4 options');
-    expect(leaf).toContain('NEVER auto-complete');
-    expect(leaf).toContain('Do not invent items');
+    expect(leaf).toContain('Never invent the player');
+    expect(leaf).toContain('Never invent people, items');
 
     const table = buildFactLeafSystemPrompt(createInitialState('Salt Road', 'dnd'), settings());
-    expect(table).toContain('Ask the player to roll or call for a check');
+    expect(table).toContain('The engine handles those');
     expect(table).not.toContain('5. CHOICES (LAST');
 
     const pyoa = buildFactLeafSystemPrompt(createInitialState('Spine', 'pyoa'), settings());
-    expect(pyoa).toContain('<campaign-ending />');
+    expect(pyoa).toContain('Story RPG');
     expect(pyoa).not.toContain('5. CHOICES (LAST');
 
     const legacyMaster = buildMasterPrompt(createInitialState('Salt Road', 'dnd'), settings());

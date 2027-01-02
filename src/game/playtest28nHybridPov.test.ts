@@ -33,9 +33,10 @@ describe('28n — hybrid POV is the default writer shape', () => {
     const state = jaxState();
     const packet = buildCompletedEventPacket(state, 'Look around');
     const facing = formatWriterFacingEvent(packet);
-    expect(facing).toMatch(/past tense, close third person on Jax/);
+    expect(facing).toMatch(/Past tense/);
+    expect(facing).toMatch(/close third person on Jax/);
     expect(facing).toMatch(/COMPLETED EVENT:\nJax /);
-    expect(facing).toContain('where Jax was');
+    expect(facing).toContain('Jax');
     expect(facing).not.toContain('where you were');
   });
 

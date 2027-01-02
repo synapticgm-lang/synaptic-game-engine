@@ -122,12 +122,52 @@ export function ledgerNeverCastTitles(state?: Parameters<typeof ledgerPlaceTitle
   return out;
 }
 
+/** Small words that join the parts of a title. Two names never have one between them. */
+const JOINED = /\s(?:the|an?|of|in|at|on|by|under|over|behind|beneath|beyond|near|before|to|from|for)\s/;
+/** What stands before a real person inside a title: "Tomb of Baron Aldric", "A Word with Mira Keene". */
+const NAMES_SOMEONE = /(?:^|\s)(?:of|for|with|from|to|and|by)\s*$/i;
+
+/** "Shadow Behind" and "High Table" are two halves of "Shadow Behind the High Table", not two people. */
+export function isPieceOfTitle(name: string, title: string): boolean {
+  const piece = (name ?? '').replace(/\s+/g, ' ').trim().replace(ARTICLE_OR_PREP, '');
+  const whole = (title ?? '').replace(/\s+/g, ' ').trim();
+  if (!piece.includes(' ') || whole.length <= piece.length || !JOINED.test(whole)) return false;
+  const at = ` ${whole.toLowerCase()} `.indexOf(` ${piece.toLowerCase()} `);
+  return at >= 0 && !NAMES_SOMEONE.test(whole.slice(0, at)) && !/^\s+and\b/i.test(whole.slice(at + piece.length));
+}
+
+type TitleLedger = Parameters<typeof ledgerPlaceTitles>[0] & {
+  quests?: Array<{ name?: string; location?: string; objectives?: Array<{ place?: string | null; placeId?: string | null }> }>;
+  worldLedger?: { factionStandings?: Array<{ name?: string }> } | null;
+};
+
+const titlesByState = new WeakMap<object, string[]>();
+
+function savedTitles(state: TitleLedger & object): string[] {
+  const known = titlesByState.get(state);
+  if (known) return known;
+  const titles = [
+    ...ledgerPlaceTitles(state),
+    ...(state.quests ?? []).flatMap((quest) => [quest.name, quest.location, ...(quest.objectives ?? []).flatMap((step) => [step.place, step.placeId])]),
+    ...(state.worldLedger?.factionStandings ?? []).map((row) => row.name),
+  ].filter((title): title is string => !!title && JOINED.test(title));
+  titlesByState.set(state, titles);
+  return titles;
+}
+
+/** The name is only part of a longer place, quest or faction title this save knows. */
+export function isTitlePiece(name: string, state?: TitleLedger | null): boolean {
+  if (!state || !(name ?? '').trim().includes(' ')) return false;
+  return savedTitles(state).some((title) => isPieceOfTitle(name, title));
+}
+
 export function isNeverCastTitle(
   name: string,
   state?: Parameters<typeof ledgerNeverCastTitles>[0] | null
 ): boolean {
   const t = (name ?? '').replace(/\s+/g, ' ').trim();
   if (!t || t.length < 3) return false;
+  if (isTitlePiece(t, state)) return true;
   const titles = ledgerNeverCastTitles(state);
   const folded = t.toLowerCase();
   const bare = t.replace(ARTICLE_OR_PREP, '').toLowerCase();

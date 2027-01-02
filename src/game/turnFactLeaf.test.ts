@@ -172,9 +172,9 @@ describe('writer leaf drops only a repeated fact', () => {
     expect(hosted).toBe(client);
     expect(edge).toBe(client);
     expect(client).not.toContain(SECRET);
-    expect(client).toContain('PLAYER SAID: Tell Mira the lamp is out');
+    expect(client).toContain('PLAYER ATTEMPT: Tell Mira the lamp is out');
     expect(client).toContain('ADDRESSEE: Mira');
-    expect(client.match(/PLAYER SAID:/g)?.length).toBe(1);
+    expect(client.match(/PLAYER ATTEMPT:/g)?.length).toBe(1);
     expect(client).toContain('ENGINE RESULT');
     expect(client).toContain('Mira heard you. The lamp stayed lit.');
     expect(client).toContain('Place: Harbor hold · outdoor.');
@@ -188,8 +188,9 @@ describe('writer leaf drops only a repeated fact', () => {
     expect(client).not.toMatch(/^EXITS:/m);
     expect(client).not.toContain('NOW: T4 · Harbor hold · outdoor');
     expect(client).toContain('NOW: T4 · with 1 here · LitRPG');
-    expect(client).toContain('Mira [q:mira:t3:0] already said (lamp, T3): "The lamp stays lit."');
-    expect(client).not.toContain('SAID: Mira [q:mira:t3:0] already said (lamp, T3): "The lamp stays lit."; Mira: The lamp stays lit.');
+    expect(client).toContain('Mira already said (lamp, T3; q:mira:t3:0): "The lamp stays lit."');
+    expect(client).not.toContain('SAID: Mira already said (lamp, T3; q:mira:t3:0): "The lamp stays lit."; Mira: The lamp stays lit.');
+    expect(client).not.toMatch(/Mira \[q:/);
     expect(client).toContain('Witnesses: Mira.');
     expect(client).toContain('Only PRESENT people may speak');
     expect(client).toContain('T3 Ask about the lamp');

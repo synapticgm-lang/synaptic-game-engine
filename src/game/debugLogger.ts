@@ -41,7 +41,7 @@ const AUTO_DOWNLOAD_THROTTLE_MS = 30_000;
 const PRIORITY_TYPES = new Set(['ERROR', 'CRITICAL', 'WARN', 'TURN_START', 'SESSION']);
 
 /** Types retained in production builds (avoid click/state spam). */
-const PROD_KEEP_TYPES = new Set(['ERROR', 'CRITICAL', 'WARN', 'TURN_START', 'SESSION']);
+const PROD_KEEP_TYPES = new Set(['ERROR', 'CRITICAL', 'WARN', 'TURN_START', 'SESSION', 'WRITER_REJECT']);
 
 function getOrCreateDeviceId(): string {
   if (typeof localStorage === 'undefined') return 'unknown-device';

@@ -69,7 +69,7 @@ describe('T10AG travel free text spends exploration time (s9701 T19–T21)', () 
     let s = lit({
       turn: 20,
       worldHour: 8,
-      journey: roadJourney({ legsDone: 1, legsTotal: 2, hoursPerLeg: 0.5, legHoursSpent: 0 }),
+      journey: roadJourney({ legsDone: 1, legsTotal: 3, hoursPerLeg: 0.5, legHoursSpent: 0 }),
     });
     const first = commitTravel(s, 'I snatch the dull grey mace from the cloth and swing it hard against the stone pillar');
     expect(first.handled).toBe(true);

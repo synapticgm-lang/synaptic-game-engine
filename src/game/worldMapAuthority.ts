@@ -185,7 +185,7 @@ export function seedWorldMapPlaces(
       ).slice(0, 12),
       threatTier: existing?.threatTier ?? (s.kind === 'ruin' || s.biome === 'hazard' ? 3 : 1),
       dangerTier: existing?.dangerTier ?? 1,
-      mapScale: s.kind === 'city' ? 'region' : 'street',
+      mapScale: s.kind === 'city' ? 'district' : 'street',
       arcStatus: existing?.arcStatus ?? 'open',
       biome: s.biome,
       settlementKind: s.kind,

@@ -103,15 +103,15 @@ describe('playtest12f — talk envelope + path labels', () => {
     const packet = buildCompletedEventPacket(state, TALK_E);
     expect(packet.outcome).toBe('spoke');
     const facing = formatTalkWriterFacing(packet, state);
-    expect(facing).toMatch(/^TALK:/);
-    expect(facing).toContain(`PLAYER SAID: ${TALK_E}`);
+    expect(facing).toMatch(/TURN RECORD/);
+    expect(facing).toContain(`PLAYER ATTEMPT: ${TALK_E}`);
     expect(facing).toMatch(/ADDRESSEE:/);
     expect(facing).toMatch(/YOU MAY ONLY MENTION:/);
     expect(facing).toContain('COMPLETED EVENT:');
     expect(facing).not.toMatch(/SNAPSHOT|CRAFT/i);
     expect(legalAddresseeFact(state, TALK_E)).toMatch(/luck for a cargo run|kit you as crew/i);
     const attack = buildCompletedEventPacket(state, 'Attack the Pact-Hunter Skirmisher');
-    expect(formatTalkWriterFacing(attack, state)).not.toMatch(/^TALK:/);
+    expect(formatTalkWriterFacing(attack, state)).not.toMatch(/PLAYER ATTEMPT:/);
   });
 
   it('Fate and live send use the talk facing; summary can tally paths', () => {

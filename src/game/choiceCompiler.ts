@@ -613,7 +613,7 @@ export function compileChoices(
       inFight: false,
     });
     return {
-      choices: pads,
+      choices: pads.filter((label) => !/^travel toward\b/i.test(label.trim())),
       notes: ['Journey pads: ground between places', ...ranked.notes, 'Director chip policy'],
     };
   }

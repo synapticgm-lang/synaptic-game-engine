@@ -20,6 +20,8 @@ import {
 } from './suggestionValidation';
 import { isHallTalkPlayerLine, playerAskedWhyPulled } from './openingEstablishment';
 import { fuzzyTypedPhrase } from './typedNameMatch';
+import { SEEK_VERB } from './placeSeek';
+import { sharesSubject } from './questDeed';
 
 export interface ValidationResult {
   valid: boolean;
@@ -107,6 +109,19 @@ function knownObjectNames(state: GameState): string[] {
   return names;
 }
 
+/** The package, goblet or proof an open quest is about. The quest step decides whether it can be handed over. */
+function isQuestObject(state: GameState, claim: string): boolean {
+  return (state.quests ?? []).some((quest) =>
+    quest.status === 'active' && (quest.objectives ?? []).some((step) => sharesSubject(claim, step.description ?? '')));
+}
+
+/** "Search for scrap I could use": the thing is looked for, so the line never says it is carried. */
+function isSoughtFirst(line: string, claim: string): boolean {
+  const seek = line.search(SEEK_VERB);
+  const said = line.toLowerCase().indexOf(claim.toLowerCase());
+  return seek >= 0 && said > seek;
+}
+
 function hasContainerType(state: GameState, type: string): boolean {
   const singular = type.replace(/e?s$/, '').toLowerCase();
   const blob = knownObjectNames(state).join(' ').toLowerCase();
@@ -172,7 +187,8 @@ export function validateActionHard(
   const carried = knownObjectNames(state);
   const missingItems = offeredChip
     ? []
-    : findHardItemUseClaims(trimmed, state).filter((claim) => !fuzzyTypedPhrase(claim, carried));
+    : findHardItemUseClaims(trimmed, state).filter((claim) =>
+        !fuzzyTypedPhrase(claim, carried) && !isQuestObject(state, claim) && !isSoughtFirst(trimmed, claim));
   if (missingItems.length > 0) {
     violations.push({
       code: 'MISSING_ITEM',

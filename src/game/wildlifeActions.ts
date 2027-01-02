@@ -67,6 +67,8 @@ const NOT_ANIMALS =
   /\bhunt(?:ing)?\s+(?:for\s+)?(?:the\s+|a\s+|an\s+|some\s+|any\s+)?(?:clues?|info|information|rumou?rs?|killer|thief|thieves|assassin|murderer|traitor|culprit|bandits?|man|woman|person|him|her|them|answers|truth|treasure|secrets?|demon|vampire|witch|heretic|enem(?:y|ies)|monster hunters?)\b/i;
 const GO_HUNTING = /\b(?:go|going|went|goes|head(?:ing)?\s+out|set(?:ting)?\s+out)\s+(?:out\s+)?hunting\b/i;
 const HUNT_VERB = /^(?:i\s+|we\s+|let'?s\s+|i'?ll\s+|i\s+will\s+)?hunt(?:ing)?\b/i;
+/** Looking for something wild to fight is a hunt, whatever verb the player used for it. */
+const SEEK_PREY = /^(?:(?:i|we|let['’]?s|i['’]?ll|will|go|then)\s+)*(?:(?:look|search)(?:ing)?\s+for|seek(?:ing)?(?:\s+out)?|find|track(?:\s+down)?)\s+(?:an?\s+|some\s+|any\s+)?(?:[a-z]+\s+){0,2}(?:monsters?|beasts?|creatures?|prey|game)\b(?!['’\w])/i;
 const GENERIC_PREY =
   /^(?:wildlife|animals?|game|food|meat|something|anything|creatures?|beasts?|prey|local wildlife|the wildlife)$/i;
 
@@ -76,7 +78,7 @@ export function isHuntRequest(input: string): boolean {
   if (!t) return false;
   if (isHuntPad(t)) return true;
   if (NOT_ANIMALS.test(t)) return false;
-  return GO_HUNTING.test(t) || HUNT_VERB.test(t);
+  return GO_HUNTING.test(t) || HUNT_VERB.test(t) || SEEK_PREY.test(t);
 }
 
 function wantedSpecies(input: string): { name?: string; strongest?: boolean } {

@@ -93,7 +93,13 @@ export function formatSceneLedgerBlock(state: GameState): string[] {
   const described = [...(ledger?.described ?? [])];
   const rows = () => {
     const out = [...pinned];
-    for (const d of described) out.push(`saw: ${clip(d.line, 70)}`);
+    for (const d of described) {
+      const weather = state.sceneFacts?.weather;
+      const indoor = !!state.sceneFacts?.indoor;
+      const raining = weather === 'rain' || weather === 'storm';
+      if ((!raining || indoor) && /\brain(?:ing|ed)?\b/i.test(d.line)) continue;
+      out.push(`saw: ${clip(d.line, 70)}`);
+    }
     return out;
   };
   while (rows().join('\n').length > currentBudget && described.length) described.shift();
@@ -326,7 +332,13 @@ function factLines(state: GameState, turns: { player: LogEntry; gm: LogEntry }[]
   const facts: { turn: number; text: string }[] = [];
   const kill = state.sceneFacts?.lastKill;
   if (kill?.name && typeof kill.turn === 'number') {
-    facts.push({ turn: kill.turn, text: `${kill.name} ${kill.outcome === 'victory' ? 'killed' : kill.outcome ?? 'ended'}` });
+    // "Bell-Warden escape" read as the foe leaving. Escape and defeat are both the player's.
+    const pc = state.character?.name?.trim() || 'the player';
+    const ended = { victory: `${kill.name} killed`, defeat: `${pc} lost the fight with ${kill.name}`, escape: `${pc} fled from ${kill.name}` };
+    const killPlace = (kill.place ?? '').trim();
+    const elsewhere = !!killPlace && killPlace.toLowerCase() !== (state.currentLocation ?? '').trim().toLowerCase();
+    const text = ended[kill.outcome] ?? `${kill.name} ended`;
+    facts.push({ turn: kill.turn, text: elsewhere ? `${text} at ${killPlace}` : text });
   }
   const prevPlace = norm(state.previousLocationSheet?.name);
   const herePlace = norm(state.currentLocation);

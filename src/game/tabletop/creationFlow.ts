@@ -34,7 +34,7 @@ import { houseRulesOf } from '../rules/houseRules';
 import { defaultSheetId, findSheet, importSheetText, listSheets, sheetLabel, validateSheet, type SavedSheet } from './sheetLibrary';
 import { srdLevelUp } from '../rules/advancement';
 import { makeSidekick, sidekickOf, SIDEKICKS } from '../rules/sidekick';
-import { dndXpToNext } from '../xpRules';
+import { DND_LEVEL_THRESHOLDS, dndXpToNext } from '../xpRules';
 
 type CreationStage = TabletopCreationStage;
 
@@ -268,7 +268,13 @@ function atStartingLevel(state: GameState, start: number): GameState {
   const hpMethod = state.character.srd.hpMethod;
   let character: Character = { ...state.character, srd: { ...state.character.srd, hpMethod: 'fixed' } };
   for (let lvl = 2; lvl <= start; lvl++) character = srdLevelUp(character, lvl).character;
-  character = { ...character, hp: character.maxHp, xp: 0, xpToNext: dndXpToNext(start), srd: { ...character.srd!, hpMethod } };
+  character = {
+    ...character,
+    hp: character.maxHp,
+    xp: start <= 1 ? 0 : (DND_LEVEL_THRESHOLDS[start - 1] ?? 0),
+    xpToNext: start >= 20 ? 1_000_000 : (DND_LEVEL_THRESHOLDS[start] ?? dndXpToNext(start)),
+    srd: { ...character.srd!, hpMethod },
+  };
   return { ...state, character };
 }
 

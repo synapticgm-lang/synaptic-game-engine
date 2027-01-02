@@ -8,6 +8,7 @@ import { isChromePersonToken, isNonPersonNameToken } from './chromeAuthority';
 import { canHarvestAsNamedPerson } from './entityRegistry';
 import { npcRecordNames, resolveNpcRecord } from './npcRecords';
 import { ledgerPlaceTitles } from './slotGlue';
+import { isTitlePiece } from './neverCast';
 import { applyPresenceFacts } from './presentAuthority';
 
 const OPENING_PIN_TURN_CAP = 20;
@@ -95,7 +96,7 @@ export function resolveOpeningPinnedNames(
   const out: string[] = [];
   const bibleId = state.campaignBibleId ?? bible?.id;
   for (const n of merged) {
-    if (isChromePersonToken(n) || isNonPersonNameToken(n) || isOpeningPlaceName(state, n)) continue;
+    if (isChromePersonToken(n) || isNonPersonNameToken(n) || isOpeningPlaceName(state, n) || isTitlePiece(n, state)) continue;
     if (!canHarvestAsNamedPerson(n, bibleId, npcRecordNames(state))) continue;
     if (!out.some((x) => x.toLowerCase() === n.toLowerCase())) out.push(n);
     if (out.length >= 2) break;

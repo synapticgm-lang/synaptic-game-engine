@@ -55,46 +55,9 @@ function uniqNames(names: string[]): string[] {
   return out;
 }
 
-function extractPropMentions(prose: string): string[] {
-  if (!prose) return [];
-  const found: string[] = [];
-  const re =
-    /\b((?:wooden |iron[- ]bound |sturdy )?(?:crate|chest|locker|kettle|sack|barrel|stall|awning|scale|awning)s?|(?:grain|fish|copper|scrap)(?:\s+(?:sack|crate|box|pile))?)\b/gi;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(prose)) !== null) {
-    found.push(m[1]!.replace(/\s+/g, ' ').trim().toLowerCase());
-  }
-  return uniqNames(found).slice(0, 4);
-}
-
-/** Proper-ish names that look like people in argument/social prose. */
-function extractCastFromProse(prose: string, knownPresent: string[]): string[] {
-  const fromKnown = knownPresent.filter((n) => {
-    const re = new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
-    return re.test(prose);
-  });
-  const titleCase: string[] = [];
-  const re = /\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})\b/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(prose)) !== null) {
-    const n = m[1]!;
-    if (/^(The|A|An|You|Your|At|In|On|With|From|And|But|Then|When|After|Before|Status|System|Class|Hp|Mp|Xp|They|Them|Their|One|Press|He|She|It)$/i.test(n)) {
-      continue;
-    }
-    // Batch V — never promote dialogue verbs / pad tokens via Title-Case scrape.
-    if (isDialogueVerbPersonToken(n) || isChoicePadPersonToken(n) || isNonPersonNameToken(n)) {
-      continue;
-    }
-    // Require speech/role cue nearby so bare verbs ("Rasped") never become cast.
-    const around = prose.slice(Math.max(0, m.index - 24), Math.min(prose.length, m.index + n.length + 40));
-    const looksLikePerson =
-      /\b(?:named|called|known as|stall owner|fence|sergeant|warden|merchant|handler|contact)\b/i.test(around)
-      || /\b(?:says|said|asks|asked|replies|nods|smiles|frowns|growls|whispers)\b/i.test(around)
-      || (knownPresent.some((k) => k.toLowerCase() === n.toLowerCase()));
-    if (!looksLikePerson) continue;
-    titleCase.push(n);
-  }
-  return uniqNames([...fromKnown, ...titleCase]).slice(0, 4);
+/** People already established here. Prose cannot add a name the scene does not already hold. */
+function establishedCast(knownPresent: string[]): string[] {
+  return uniqNames(knownPresent).slice(0, 5);
 }
 
 export function isOpenVignette(v?: OpenVignette | null): v is OpenVignette {
@@ -189,45 +152,36 @@ export function harvestVignetteIntoSceneFacts(
   const argument = ARGUMENT_CUES.test(prose);
   const existing = facts.openVignette;
   if (isOpenVignette(existing)) {
-    const cast = uniqNames([
-      ...existing.cast,
-      ...extractCastFromProse(prose, facts.present ?? []),
-    ]).slice(0, 5);
-    const props = uniqNames([...existing.props, ...extractPropMentions(prose)]).slice(0, 5);
+    const cast = establishedCast([...existing.cast, ...(facts.present ?? [])]);
     const kind: VignetteKind =
       argument && existing.kind === 'social' ? 'argument' : existing.kind;
     return presenceFactsPatch(facts, {
       openVignette: {
         ...existing,
         kind,
-        cast,
-        props,
+        cast: cast.length ? cast : existing.cast,
+        props: existing.props,
         status: 'open',
       },
-      present: uniqNames([...(facts.present ?? []), ...cast]),
-      props: uniqNames([...(facts.props ?? []), ...props]),
     });
   }
 
   if (!argument || !hub) return facts;
-  const cast = extractCastFromProse(prose, facts.present ?? []);
+  const cast = establishedCast(facts.present ?? []);
   if (!cast.length) return facts;
-  const props = extractPropMentions(prose);
   const vignette: OpenVignette = {
     id: `arg:${hub.id}:t${turn}`,
     hubId: hub.id,
     hubName: hub.name,
     kind: 'argument',
     cast,
-    props,
+    props: [],
     stakes: 'Unresolved dispute still in progress',
     openedTurn: turn,
     status: 'open',
   };
   return presenceFactsPatch(facts, {
     openVignette: vignette,
-    present: uniqNames([...(facts.present ?? []), ...cast]),
-    props: uniqNames([...(facts.props ?? []), ...props]),
   });
 }
 

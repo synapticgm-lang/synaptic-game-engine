@@ -7,7 +7,13 @@
 
 export type WriterContractKind = 'opening_page' | 'token_prose';
 
-export type WriterContractRef = { tok: string; id: string };
+export type WriterContractRef = {
+  tok: string;
+  id: string;
+  klass?: string;
+  /** Whether this row can own a spoken line. Left unset, the schema does not limit who speaks. */
+  speaks?: boolean;
+};
 
 export type WriterValidateResult = {
   ok: boolean;
@@ -110,6 +116,25 @@ export function tokenProseJsonSchema(enumRefs: WriterContractRef[] = []): Record
         required: ['tok', 'id', 'use'],
       };
 
+  const lineItem = (fns: readonly string[], speaker: Record<string, unknown>) => ({
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      fn: { type: 'string', enum: [...fns] },
+      text: { type: 'string' },
+      speaker_tok: speaker,
+    },
+    required: ['fn', 'text', 'speaker_tok'],
+  });
+  // A spoken line always names a live speaker. With nobody to speak, the turn has no speech lines.
+  const speakers = enumRefs.filter((r) => r.speaks).map((r) => r.tok);
+  const narration = lineItem(LINE_FNS.filter((fn) => fn !== 'speech'), speakerTok);
+  const lineItems = !enumRefs.some((r) => r.speaks !== undefined)
+    ? lineItem(LINE_FNS, speakerTok)
+    : speakers.length
+      ? { anyOf: [narration, lineItem(['speech'], { type: 'string', enum: speakers })] }
+      : narration;
+
   return {
     type: 'object',
     additionalProperties: false,
@@ -117,16 +142,7 @@ export function tokenProseJsonSchema(enumRefs: WriterContractRef[] = []): Record
       refs: { type: 'array', items: refItem },
       lines: {
         type: 'array',
-        items: {
-          type: 'object',
-          additionalProperties: false,
-          properties: {
-            fn: { type: 'string', enum: [...LINE_FNS] },
-            text: { type: 'string' },
-            speaker_tok: speakerTok,
-          },
-          required: ['fn', 'text', 'speaker_tok'],
-        },
+        items: lineItems,
       },
       proposals: {
         type: 'array',
@@ -200,6 +216,8 @@ export function writerPlainInstructions(kind: WriterContractKind): string {
     'use is one of: speaker | actor | addressed | corpse | prop_used | worn | place.',
     'fn is one of: place | action | speech | react | hook. speaker_tok is a ref tok or null.',
     'Each lines[].text is plain narrative only.',
+    'Keep every line in past tense. A speech line is the spoken words only; speaker_tok owns attribution. Never put a said-tag inside quotation marks. Never glue a place name onto a person name.',
+    'speaker_tok must be a PERSON token. PLACE and ITEM tokens never speak and never act as the subject. On a talk turn the primary speech speaker_tok is the addressed NPC.',
     'proposals is optional. Each row is a side job (never the main quest). techLevel is 0–3 (world ordinal). strategy is deliver | defeat | recover | investigate | protect.',
     'Never emit XML, HTML, angle-bracket markup, markdown fences, or map/state tags (system, item-gain, dungeon-load, hex-move, map-floor-change, panel, or similar).',
     'Travel, map moves, kit, HP, and quest commits are engine action ids — not writer tags.',
@@ -363,6 +381,22 @@ export function validateWriterOutput(
     const lines = Array.isArray(obj.lines) ? obj.lines : null;
     if (!Array.isArray(obj.refs)) issues.push('missing-refs');
     if (!lines) issues.push('missing-lines');
+    const refRows = Array.isArray(obj.refs) ? obj.refs : [];
+    const klassOf = (tok: string) => {
+      const row = refRows.find((r) => r && typeof r === 'object' && String((r as { tok?: unknown }).tok ?? '').replace(/^@/, '') === tok.replace(/^@/, ''));
+      const id = String((row as { id?: unknown } | undefined)?.id ?? '');
+      if (/^(?:place:|here$)/.test(id) || id === 'here') return 'place';
+      if (/^(?:kit:|prop:|window:)/.test(id)) return 'item';
+      return 'person';
+    };
+    for (const row of lines ?? []) {
+      if (!row || typeof row !== 'object') continue;
+      const fn = String((row as { fn?: unknown }).fn ?? '');
+      const speaker = String((row as { speaker_tok?: unknown }).speaker_tok ?? '').trim();
+      if (fn === 'speech' && speaker && speaker !== 'null' && klassOf(speaker) !== 'person') {
+        issues.push('speaker-role');
+      }
+    }
     const parts: string[] = [];
     for (const row of lines ?? []) {
       if (!row || typeof row !== 'object') continue;

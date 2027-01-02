@@ -7,6 +7,7 @@ import { isExplorableDungeon } from './placeAuthority';
 import { placeAllowsDungeon } from './dungeonLifecycle';
 import { isDungeonCard, openDungeonCard } from './dungeonCard';
 import { parsePlayerIntent } from './intentParser';
+import { staysPut } from './placeSeek';
 import { actionMatchesObjective, targetSpot } from './questTargets';
 import { placeTabletopQuestTargets, tabletopStepIsDoor } from './tabletopQuestProgress';
 
@@ -17,6 +18,7 @@ const INTERIOR_CUE =
   /\b(store|shop|tesco|mart|micro[- ]?dungeon|dungeon|aisle|stockroom|convenience)\b/i;
 
 export function playerEntersInterior(action: string, state: GameState): boolean {
+  if (staysPut(action)) return false;
   if (!ENTER_ACTION.test(action) && !INTERIOR_CUE.test(action)) return false;
   if (ENTER_ACTION.test(action)) return true;
   return /\b(go|walk|move|head|step|scout)\b/i.test(action) && INTERIOR_CUE.test(action);
@@ -159,7 +161,7 @@ export function buildConvenienceStoreDungeon(seed: string, placeName: string): A
 }
 
 export function maybeAdvanceDungeonRoom(state: GameState, action: string): GameState {
-  if (!alreadyInSeededDungeon(state) || !state.activeDungeon) return state;
+  if (!alreadyInSeededDungeon(state) || !state.activeDungeon || staysPut(action)) return state;
   if (!/\b(forward|deeper|next (?:aisle|room)|move (?:in|forward)|go (?:on|deeper|through)|aisle|stockroom|checkout)\b/i.test(action)) {
     return state;
   }

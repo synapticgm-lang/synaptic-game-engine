@@ -195,11 +195,10 @@ describe('playtest31jCriticBatchCD', () => {
       const state = createInitialState(undefined, 'litrpg');
       state.campaignBibleId = 'summoned-pact';
       state.currentLocation = 'Lowmarket';
-      state.sceneFacts = { ...emptySceneFacts(30), present: [] };
+      state.sceneFacts = { ...emptySceneFacts(30), present: ['Mara', 'Kell'] };
       const committed = applyCommittedNarrative(
         state,
-        // Batch V: cast scrape needs a speech/role cue next to the name.
-        'A loud argument breaks out over a grain sack. The merchant named Mara says Kell cheated her.',
+        'A loud argument breaks out over a grain sack. The merchant Mara says Kell cheated her.',
         30
       );
       expect(committed.openVignette?.kind).toBe('argument');

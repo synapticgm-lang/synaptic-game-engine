@@ -144,6 +144,8 @@ describe('brief 14 clicks and typed text resolve to ids', () => {
     const base = createInitialState('The Summoned Pact', 'litrpg');
     const withFlask: GameState = {
       ...base,
+      // Hurt: at full health the flask is saved, not spent.
+      character: { ...base.character, hp: 1 },
       inventory: [
         {
           id: 'flask-1',

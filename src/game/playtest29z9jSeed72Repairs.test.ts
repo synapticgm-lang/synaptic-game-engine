@@ -81,7 +81,7 @@ describe('29z9j seed 72 — said motives stay on the person', () => {
 
     const back = { ...t11, turn: 33, log: [entry(32, 'player', 'Walk on'), entry(32, 'gm', 'Jax came back up the lane.')] };
     const scene = formatSceneBlock(back);
-    expect(scene).toMatch(/Nell Rudd.*already said \(want, T11\).*owed her people bread/);
+    expect(scene).toMatch(/Nell Rudd.*already said \(want, T11; q:[^)]+\).*owed her people bread/);
     expect(scene).toMatch(/Col Thatch.*seventh ring/);
     const writer = formatWriterFacingEvent(buildCompletedEventPacket(back, 'Ask Nell Rudd what they want'));
     expect(writer).toContain('owed her people bread');
@@ -135,7 +135,7 @@ describe('29z9j seed 72 — a short turn-back is the same scene', () => {
 });
 
 describe('29z9j seed 72 — the panel shows ledger lines', () => {
-  it('Check Status hands the writer the window read, not the sheet', () => {
+  it('Check Status hands the writer the window read and the full sheet', () => {
     const allParts = Object.fromEntries(SYSTEM_PART_IDS.map((p) => [p, true])) as Record<SystemPartId, boolean>;
     const s = base({
       character: { ...base().character!, name: 'Jax' },
@@ -143,7 +143,7 @@ describe('29z9j seed 72 — the panel shows ledger lines', () => {
     });
     const writer = formatWriterFacingEvent(buildCompletedEventPacket(s, 'Check Status'));
     expect(writer).toMatch(/WINDOW \(game chrome[^)]*\): (?:First read|Changed since the last read|Nothing changed)/);
-    expect(writer).not.toMatch(/Name: Jax; Level/);
+    expect(writer).toMatch(/SHEET:.*Level:/);
     expect(formatWriterFacingEvent(buildCompletedEventPacket(s, 'Look around'))).not.toContain('WINDOW (');
   });
 });

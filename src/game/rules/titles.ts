@@ -64,6 +64,15 @@ export function activeTitleOf(state: Pick<GameState, 'engineMode' | 'sandboxAwar
   return earned[0] ? { name: earned[0].name, def: earned[0] } : null;
 }
 
+/** Write the displayed title onto the character when a title is earned and none is worn yet. */
+export function syncActiveTitle<T extends Pick<GameState, 'engineMode' | 'sandboxAwardKeys' | 'character'>>(state: T): T {
+  if (state.engineMode !== 'litrpg' || !state.character) return state;
+  if (state.character.activeTitle?.trim()) return state;
+  const worn = activeTitleOf(state);
+  if (!worn) return state;
+  return { ...state, character: { ...state.character, activeTitle: worn.name } };
+}
+
 /** The active title's perk on a check of `skill`, inside the +3 cap shared with the named-skill rank. */
 export function titleCheckMod(
   state: Pick<GameState, 'engineMode' | 'sandboxAwardKeys' | 'character'>,

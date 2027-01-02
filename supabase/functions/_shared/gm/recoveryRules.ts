@@ -7,7 +7,8 @@
 import type { EngineMode, GameState } from './types.ts';
 import { difficultyFromStrictness } from './difficultyRules.ts';
 import { hubsForBibleId, matchHub } from './outdoorHubs.ts';
-import { advanceClock, wakeToNewDay, worldClock } from './travelJourney.ts';
+import { isExplorableDungeon } from './placeAuthority.ts';
+import { advanceClock, isJourneyUnderway, wakeToNewDay, worldClock } from './travelJourney.ts';
 import { deriveTabletopSheet, sheetSpellcasting, tabletopHitDie } from './tabletop/characterBuild.ts';
 import { arcaneRecovery, isPactCaster } from './rules/spells.ts';
 import { restoreFeatures } from './rules/classFeatures.ts';
@@ -44,15 +45,12 @@ export function recoveryRow(mode: EngineMode | undefined): RecoveryRow {
 
 const REST_RE = /\b(rest|wait|sleep|catch (?:your|my) breath|take a breather|recover|ready yourself|make camp|bind (?:your|my) wounds)\b/i;
 const OUTDOOR_SHORT_REST_RE =
-  /\b(?:rest and bind your wounds|make camp|i bind my wounds|bind (?:your|my) wounds|catch (?:your|my) breath|take a breather|short rest|take a short rest)\b/i;
+  /\b(?:rest and bind your wounds|make camp|i bind my wounds|bind (?:your|my) wounds|catch (?:your|my) breath|take a breather|short rest|brief rest|take a short rest|take a brief rest)\b/i;
 
 /**
- * Hubless tabletop bibles (Verdant Blight / Stillroot Veil / …) have no hub bank, but SRD
- * short rest still needs a quiet settlement. Inn / moot / camp / shrine / etc. count when
- * there is no fight or open dungeon — never graveyard / crypt / road alone.
+ * Hubless tabletop bibles have no hub bank. A peaceful named place can rest when there is
+ * no fight and no open dungeon. A road, ford, graveyard, or ruin cannot.
  */
-const HUBLESS_SETTLEMENT_RE =
-  /\b(?:inn|tavern|moot|waystation|station|village|town|camp|palisade|hall|keep|temple|chapel|shrine|market|plaza|square|cafe|harbour|harbor)\b/i;
 const HUBLESS_UNSAFE_RE = /\b(?:graveyard|crypt|catacomb|ruin|wilds|road|lane|path|ford|bridge)\b/i;
 
 export function isHublessSettlementRestPlace(state: GameState): boolean {
@@ -60,15 +58,55 @@ export function isHublessSettlementRestPlace(state: GameState): boolean {
   const hubs = hubsForBibleId(state.campaignBibleId);
   if (hubs.length > 0) return false;
   const here = (state.currentLocation ?? '').trim();
-  if (!here || !HUBLESS_SETTLEMENT_RE.test(here)) return false;
-  if (HUBLESS_UNSAFE_RE.test(here)) return false;
+  if (!here || HUBLESS_UNSAFE_RE.test(here)) return false;
   return true;
+}
+
+/** Why a rest cannot happen here, or null when the place allows it. */
+export function restBlockedReason(state: GameState): string | null {
+  if (state.activeEncounter || state.sceneFacts?.pendingEncounter || state.roundCombat) {
+    return 'You cannot rest while a fight is underway.';
+  }
+  if (isExplorableDungeon(state.activeDungeon)) return 'You cannot rest while the dungeon is still open.';
+  if (matchHub(hubsForBibleId(state.campaignBibleId), state.currentLocation)) return null;
+  if (isHublessSettlementRestPlace(state)) return null;
+  if (state.engineMode === 'litrpg' || state.engineMode === 'rpg') return null;
+  return 'This place is not safe enough to rest.';
+}
+
+/** Make camp on an open road is the journey's own rest, not a hub rest. */
+export function journeyCampLine(input: string): boolean {
+  const t = (input ?? '').trim();
+  return /^journey:camp$/i.test(t) || /^(?:make|pitch|set up) camp\b/i.test(t);
+}
+
+/** Why this rest attempt cannot happen, or null when the rest may proceed. */
+export function restAttemptBlockedReason(state: GameState, input: string): string | null {
+  if (journeyCampLine(input) && state.journey && isJourneyUnderway(state) && !state.activeEncounter && !state.roundCombat) {
+    return null;
+  }
+  if (!(tabletopRestKind(input) || REST_RE.test(input ?? ''))) return null;
+  return restBlockedReason(state);
+}
+
+/**
+ * Why this rest did not happen, including a rest the place allows but that restores nothing.
+ * The typed receipt and the settled rest both read this, so a refused rest is never logged done.
+ */
+export function restRefusalReason(state: GameState, input: string): string | null {
+  const blocked = restAttemptBlockedReason(state, input);
+  if (blocked) return blocked;
+  if (journeyCampLine(input) && state.journey && isJourneyUnderway(state)) return null;
+  if (!(tabletopRestKind(input) || REST_RE.test(input ?? ''))) return null;
+  const settled = applyRestHeal(state, input);
+  if (!settled.blocked) return null;
+  return (settled.receipt || settled.fact || 'The rest could not restore anything here.').trim();
 }
 
 /** Rest / wait at a named hub with no live or pending fight and no open dungeon. */
 export function isSafeHubRest(state: GameState, input: string): boolean {
   if (!REST_RE.test(input ?? '')) return false;
-  if (state.activeEncounter || state.sceneFacts?.pendingEncounter || state.activeDungeon) return false;
+  if (state.activeEncounter || state.sceneFacts?.pendingEncounter || isExplorableDungeon(state.activeDungeon)) return false;
   if (matchHub(hubsForBibleId(state.campaignBibleId), state.currentLocation)) return true;
   // FOURSLOT4 — hubless tabletop settlements still allow SRD short rest (Rest never offered → Travel loop).
   return isHublessSettlementRestPlace(state);
@@ -83,7 +121,7 @@ export function canOutdoorShortRest(state: GameState, input: string): boolean {
   if (state.engineMode !== 'litrpg' && state.engineMode !== 'rpg') return false;
   // Long-rest wording is SRD hub rest only (clears Weakened) — never this short path.
   if (tabletopRestKind(input ?? '') === 'long') return false;
-  if (!OUTDOOR_SHORT_REST_RE.test(input ?? '') && !/^rest\b/i.test((input ?? '').trim())) return false;
+  if (!OUTDOOR_SHORT_REST_RE.test(input ?? '') && !/\b(?:brief|short)\s+rest\b/i.test(input ?? '') && !/^rest\b/i.test((input ?? '').trim())) return false;
   if (state.activeEncounter || state.sceneFacts?.pendingEncounter) return false;
   // Quiet dungeon rooms may rest; a live dungeon card with pending fight already blocked above.
   const max = state.character?.maxHp || state.character?.hp || 0;
@@ -148,7 +186,7 @@ export function applyOutdoorShortRest(state: GameState, input: string): RestHeal
  * 8 hours, all HP back and half the spent Hit Dice (at least 1). A character holds as many Hit Dice as their level.
  */
 const TABLETOP_LONG_REST = /\b(?:sleep|long rest|bed down|make camp|overnight|for the night|take a room|turn in)\b/i;
-const TABLETOP_SHORT_REST = /^rest\b|\b(?:short rest|take a rest|rest (?:a while|an hour|up)|catch (?:your|my) breath|take a breather|bind (?:your|my) wounds)\b/i;
+const TABLETOP_SHORT_REST = /^rest\b|\b(?:short rest|brief rest|take a rest|take a brief rest|rest (?:a while|an hour|up)|catch (?:your|my) breath|take a breather|bind (?:your|my) wounds)\b/i;
 
 export const TABLETOP_SHORT_REST_CHIP = 'Take a short rest';
 export const TABLETOP_LONG_REST_CHIP = 'Rest for the night';
@@ -223,7 +261,7 @@ export function restChip(state: GameState): string | null {
 }
 
 /** `after`: extra STATUS lines below the rest receipt (spell slots back). */
-export type RestHeal = { state: GameState; receipt: string | null; dieLine?: string; after?: string[]; fact?: string };
+export type RestHeal = { state: GameState; receipt: string | null; dieLine?: string; after?: string[]; fact?: string; blocked?: boolean };
 
 function slotsLeftLine(state: GameState): string | null {
   const sc = sheetSpellcasting(state.character);
@@ -254,7 +292,10 @@ function applySrdRest(state: GameState, input: string): RestHeal {
   const recovers = kind === 'long'
     ? hurt || sidekickHurt || slotsSpent(state) || !!ch.casting?.mageArmor || featuresSpent(state) || (ch.exhaustion ?? 0) > 0
     : hurt || arcaneRecoveryDue(state);
-  if (!kind || !recovers || !isSafeHubRest(state, kind === 'long' ? TABLETOP_LONG_REST_CHIP : 'rest')) {
+  if (!kind) return { state, receipt: null };
+  const unsafe = restBlockedReason(state);
+  if (unsafe) return { state, receipt: unsafe, blocked: true, fact: unsafe };
+  if (!recovers || !isSafeHubRest(state, kind === 'long' ? TABLETOP_LONG_REST_CHIP : 'rest')) {
     return { state, receipt: null };
   }
   return srdRest(state, kind);
@@ -374,6 +415,10 @@ function srdRest(state: GameState, kind: 'long' | 'short'): RestHeal {
  * OPEN7 addendum: LitRPG / Story RPG also accept a short outdoor rest (fraction heal, never a hub long rest).
  */
 export function applyRestHeal(state: GameState, input: string): RestHeal {
+  // Road camp is settled by the journey. A hub-rest refusal here would mark a healed camp as blocked.
+  if (journeyCampLine(input) && state.journey && isJourneyUnderway(state)) {
+    return { state, receipt: null };
+  }
   // OPEN9 — LitRPG / Story RPG short Rest chip (meal + clock) wins over SRD hub short rest.
   // Long-rest wording ("Rest for the night", sleep, …) still takes SRD long rest so Weakened clears (q65).
   if (
@@ -385,7 +430,15 @@ export function applyRestHeal(state: GameState, input: string): RestHeal {
   }
   const hub = presentRest(state, applySrdRest(state, input));
   if (hub.receipt) return hub;
-  return presentRest(state, applyOutdoorShortRest(state, input));
+  const outdoor = presentRest(state, applyOutdoorShortRest(state, input));
+  if (outdoor.receipt) return outdoor;
+  // A rest the player asked for either recovers or says why it did not. It is never a silent no-op.
+  if (tabletopRestKind(input) || REST_RE.test(input ?? '')) {
+    const reason = restBlockedReason(state)
+      ?? ((state.character?.hp ?? 0) >= (state.character?.maxHp ?? 0) ? null : 'The rest could not restore anything here.');
+    if (reason) return { state, receipt: reason, blocked: true, fact: reason };
+  }
+  return outdoor;
 }
 
 /**
@@ -397,7 +450,7 @@ export function applyCampRest(state: GameState): RestHeal {
 }
 
 function presentRest(state: GameState, rest: RestHeal): RestHeal {
-  if (!rest.receipt || modeProfile(state.engineMode).restDetail) return rest;
+  if (rest.blocked || !rest.receipt || modeProfile(state.engineMode).restDetail) return rest;
   const before = state.character.hp;
   const after = rest.state.character.hp;
   // OPEN9 — keep meal / no-food note on the simplified LitRPG/RPG STATUS line.

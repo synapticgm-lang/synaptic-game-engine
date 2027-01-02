@@ -1,6 +1,7 @@
 import type { GameState, Item, ItemType, NpcMemory, Rarity } from './types';
 import modeShopData from '../data/modeShopPrices.json';
 import { buyFromShelf, ensureMerchantShelf, merchantOnCircuit, projectShelf, sellToShelf, travellingCircuit } from './shopStock';
+import { quoteCommerceBasket } from './commerceBasket';
 import { presentNpcRecords } from './npcRecords';
 import { addItem, getItemValue, removeItem } from './inventory';
 import { changeFor, formatCp, formatPurse, gainCoins, payCoins, purseGold, purseOf, shopPriceCp, srdSaleCp, usesPurse } from './rules/coins';
@@ -13,6 +14,13 @@ const MODE_DATA = modeShopData as Record<ShopMode, { buyGp: PriceGrid; stock: Mo
 export const LITRPG_BUY_GP: PriceGrid = MODE_DATA.litrpg.buyGp;
 export const RPG_BUY_GP: PriceGrid = MODE_DATA.rpg.buyGp;
 export const MODE_SHOP_STOCK: Record<ShopMode, ModeStockRow[]> = { litrpg: MODE_DATA.litrpg.stock, rpg: MODE_DATA.rpg.stock };
+/** Story RPG iron/coal list cost used by buy settlement and unpaid barter. Unknown prices stay unknown. */
+export function storyBuyCost(action: string): number | null {
+  const quote = quoteCommerceBasket(action);
+  if (!quote.lines.length) return null;
+  return quote.known && quote.total != null ? quote.total : null;
+}
+
 export function modeBuyGp(mode: string | undefined, itemType: ItemType | undefined, rarity: Rarity): number | null {
   if ((mode !== 'litrpg' && mode !== 'rpg') || !itemType) return null;
   const gp = MODE_DATA[mode].buyGp[itemType]?.[rarity];

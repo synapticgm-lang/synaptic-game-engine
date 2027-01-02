@@ -8,8 +8,8 @@
  * training rows; modelProvider recognises them for provenance and must never be used to make a call.
  */
 
-/** DeepSeek V4.1 Flash on OpenRouter (MIT, hf deepseek-ai/DeepSeek-V4.1-Flash). Live Free hosted writer. */
-export const OPENROUTER_DEEPSEEK_V41_FLASH = 'deepseek/deepseek-v4.1-flash';
+/** DeepSeek V4.1 Flash 1214 on OpenRouter (MIT, hf deepseek-ai/DeepSeek-V4.1-Flash-1214). Live Free hosted writer. */
+export const OPENROUTER_DEEPSEEK_V41_FLASH = 'deepseek/deepseek-v4.1-flash-1214';
 /** Qwen3-235B-A22B-Instruct-2507 on OpenRouter (Apache-2.0). */
 export const OPENROUTER_QWEN3_235B = 'qwen/qwen3-235b-a22b-2507';
 /** GLM-5.3-Flash on OpenRouter (MIT, hf zai-org/GLM-5.3-Flash). */

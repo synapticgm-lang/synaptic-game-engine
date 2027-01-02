@@ -5,7 +5,7 @@
  */
 
 import type { CrowdPresence, GameState, NpcMemory, SceneFacts } from './types';
-import { isEmptyRoomPersonSlot, isSystemWindowLabel } from './chromeAuthority';
+import { isBlockedPersonChipName, isEmptyRoomPersonSlot, isSystemWindowLabel } from './chromeAuthority';
 import { npcNamesAt, stampNpcLocationsOnMove } from './npcRecords';
 import { ensurePlaceCard } from './outdoorHubs';
 import { resolvePlace } from './places';
@@ -164,7 +164,7 @@ function clearOrphanPresentFlags(state: GameState, present: string[]): NpcMemory
 export function seat(state: GameState, npcRefOrNames: string | string[]): GameState {
   const names = (Array.isArray(npcRefOrNames) ? npcRefOrNames : [npcRefOrNames])
     .map((n) => (n ?? '').replace(/\s+/g, ' ').trim())
-    .filter((n) => n && !isEmptyRoomPersonSlot(n));
+    .filter((n) => n && !isEmptyRoomPersonSlot(n) && !isBlockedPersonChipName(n));
   if (!names.length) return state;
   const base = baseFacts(state);
   const present = [...(base.present ?? [])];
@@ -278,7 +278,7 @@ export function exitNpc(
 export function setPresentList(state: GameState, present: string[]): GameState {
   const cleaned = present
     .map((n) => (n ?? '').replace(/\s+/g, ' ').trim())
-    .filter((n) => n && !isEmptyRoomPersonSlot(n));
+    .filter((n) => n && !isEmptyRoomPersonSlot(n) && !isBlockedPersonChipName(n));
   const next = applyPresenceFacts(state, {
     present: cleaned,
     updatedTurn: state.turn ?? 0,
@@ -422,7 +422,10 @@ export function applyPresentTrimOnTravel(
   const behindSame =
     (state.sceneFacts?.leftBehind ?? []).length === dropped.length
     && dropped.every((p, i) => p === (state.sceneFacts?.leftBehind ?? [])[i]);
-  const killSame = !clearCorpse || !state.sceneFacts?.lastKill;
+  const kill = state.sceneFacts?.lastKill;
+  // The fight lost this turn is what moved the player here. It leaves no body behind, and the page still has to tell it.
+  const keptKill = kill?.outcome === 'defeat' && kill.turn === state.turn ? kill : undefined;
+  const killSame = !clearCorpse || !kill || kill === keptKill;
   const pendingSame = !clearCorpse || !state.sceneFacts?.pendingEncounter;
   // A move leaves the old place's crowd, noise, mood and beat behind; the new place's scale comes from the place.
   const moodReset = sameLoc
@@ -456,7 +459,7 @@ export function applyPresentTrimOnTravel(
     ...(moodReset ?? {}),
     ...(clearCorpse
       ? {
-          lastKill: undefined,
+          lastKill: keptKill,
           pendingEncounter: undefined,
           pendingSpawnPreface: undefined,
         }

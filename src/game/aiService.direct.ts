@@ -3,7 +3,7 @@
  * production builds with VITE_ALLOW_CLIENT_GM !== 'true' tree-shake this module out.
  */
 // Master Prompt v2.0 - Hierarchical architecture (docs/MASTER-PROMPT-ARCHITECTURE.md)
-import { assembleWriterSystemPrompt, buildContextPrompt } from './masterPrompt';
+import { buildWriterRequest } from './masterPrompt';
 import { sentenceRepairSystemPrompt } from './narrativePov';
 import { CLAUSE_CHECK_SYS } from './clauseCheckPrompt';
 import type { GameState, Settings, LoreCard } from './types';
@@ -26,7 +26,7 @@ import {
   stripReasoningBlocks,
 } from './openRouterChat';
 import { tokenBeatSchemaFor } from './tokenBeatSchema';
-import { isUnwrittenLiveOpening, OPENING_PAGE_JSON_SCHEMA } from './openingWriterNotes';
+import { OPENING_PAGE_JSON_SCHEMA } from './openingWriterNotes';
 import { pinnedModel } from './modelIds';
 import { noteWriterRawIssue, noteWriterUsage } from './gmProxy';
 import {
@@ -445,9 +445,7 @@ export async function callGmDirect(
   activeLoreCards: LoreCard[] = [],
   onRetry?: (attempt: number, delayMs: number) => void
 ): Promise<GmResult> {
-  const systemPrompt = assembleWriterSystemPrompt(state, settings, activeLoreCards);
-  const prompt = buildContextPrompt(state, playerInput, activeLoreCards, settings.perspective);
-  const openingPage = isUnwrittenLiveOpening(state);
+  const { systemPrompt, userPrompt: prompt, openingPage } = buildWriterRequest(state, playerInput, settings, activeLoreCards);
   const tokenSchema = openingPage ? OPENING_PAGE_JSON_SCHEMA : tokenBeatSchemaFor(state);
   const facts = engineFactsFromState(state);
   const run = async (): Promise<GmResult> => {

@@ -20,6 +20,8 @@ import { stockForMerchant } from './shopStock.ts';
 import { sheetRumours } from './legends.ts';
 import { personaMannerLine } from './npcPersona.ts';
 import { parsePlayerSteps, sheetContextFromState } from './intentParser.ts';
+import { placeBoundNameHere, propsHere } from './sceneFacts.ts';
+import { stackUnequippedDuplicates } from './inventory.ts';
 
 /** One person here, for the writer: display name + manner only. */
 export interface FactSheetPerson {
@@ -154,6 +156,26 @@ function openOffers(state: GameState): FactSheetLedgerEntry[] {
   return line ? [{ kind: 'offer', line: clip(line, 120) }] : [];
 }
 
+/** A quest step may name a later place. Off-site, that landmark is not scenery for this beat. */
+function writerQuestStep(state: GameState, step: string): string {
+  let text = step;
+  const names = [
+    ...(state.places ?? []).map((place) => place.name ?? ''),
+    ...(state.places ?? []).flatMap((place) => [
+      ...(place.props ?? []).map((prop) => (typeof prop === 'string' ? prop : String((prop as { label?: string }).label ?? ''))),
+      ...(place.roomProps ?? []).map((prop) => prop.label ?? ''),
+    ]),
+    ...(state.sceneFacts?.props ?? []),
+  ].filter((name) => name.trim().length >= 4);
+  for (const name of names) {
+    if (placeBoundNameHere(state, name)) continue;
+    const bare = name.replace(/^(?:the|a|an)\s+/i, '').trim();
+    if (!bare) continue;
+    text = text.replace(new RegExp(bare.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), 'the threat');
+  }
+  return text;
+}
+
 function questRows(state: GameState): FactSheetQuest[] {
   if (questHidden(state)) return [];
   const facts = writerFacts(state).quests;
@@ -162,10 +184,11 @@ function questRows(state: GameState): FactSheetQuest[] {
     .slice(0, 4)
     .map((q) => {
       const step = (q.objectives ?? []).find((o) => !o.completed)?.description;
+      const shown = step ? writerQuestStep(state, step) : undefined;
       return {
         title: q.name,
         status: q.status,
-        step: step ? clip(step, 100) : undefined,
+        step: shown ? clip(shown, 100) : undefined,
       };
     });
 }
@@ -205,15 +228,19 @@ export function inventoryGainedThisTurn(before: GameState | undefined, after: Ga
   return gained;
 }
 
+function carryingKey(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+x\d+$/i, '');
+}
+
 export function carryingForSheet(names: string[], gainedThisTurn: readonly string[] = [], cap = 12): string[] {
   const listed = names.slice(0, cap);
-  const have = new Set(listed.map((name) => name.trim().toLowerCase()).filter(Boolean));
-  const held = new Set(names.map((name) => name.trim().toLowerCase()).filter(Boolean));
+  const have = new Set(listed.map((name) => carryingKey(name)).filter(Boolean));
+  const held = new Set(names.map((name) => carryingKey(name)).filter(Boolean));
   for (const raw of gainedThisTurn) {
     const name = raw.trim();
-    const key = name.toLowerCase();
+    const key = carryingKey(name);
     if (!key || have.has(key) || !held.has(key)) continue;
-    const display = names.find((item) => item.trim().toLowerCase() === key) ?? name;
+    const display = names.find((item) => carryingKey(item) === key) ?? name;
     listed.push(display);
     have.add(key);
   }
@@ -221,9 +248,14 @@ export function carryingForSheet(names: string[], gainedThisTurn: readonly strin
 }
 
 function gearOf(state: GameState, gainedThisTurn: readonly string[] = []): FactSheetGear {
-  const kit = writerFacts(state);
+  const kit = writerFacts({ ...state, inventory: stackUnequippedDuplicates(state.inventory ?? []) });
   const worn = kit.carried.filter((i) => i.equipped).map((i) => i.name);
-  const carrying = kit.carried.filter((i) => !i.equipped).map((i) => i.name);
+  const carrying = kit.carried.filter((i) => !i.equipped).map((i) => {
+    const qty = i.quantity ?? 1;
+    const rarity = (i.rarity ?? '').trim();
+    const label = rarity && !new RegExp(`^${rarity}\\b`, 'i').test(i.name) ? `${rarity} ${i.name}` : i.name;
+    return qty > 1 ? `${label} x${qty}` : label;
+  });
   return {
     worn,
     carrying: carryingForSheet(carrying, gainedThisTurn),
@@ -291,10 +323,10 @@ function filedPropLabels(props: PlaceProp[] | undefined): string[] {
 function placeFeatures(state: GameState, packet: CompletedEventPacket): string[] {
   const filed = filedPropLabels(state.activeDungeon
     ? state.activeDungeon.nodes.find((n) => n.id === state.activeDungeon?.currentNodeId)?.roomProps ?? state.sceneFacts?.roomProps
-    : state.sceneFacts?.roomProps);
+    : state.sceneFacts?.roomProps).filter((label) => placeBoundNameHere(state, label));
   const raw = [
-    ...(filed.length ? filed : (state.sceneFacts?.props ?? []).slice(0, 6)),
-    ...(packet.focusNoun ? [packet.focusNoun] : []),
+    ...(filed.length ? filed : propsHere(state).slice(0, 6)),
+    ...(packet.focusNoun && placeBoundNameHere(state, packet.focusNoun) ? [packet.focusNoun] : []),
   ];
   return raw
     .map(norm)
@@ -374,14 +406,19 @@ export function buildFactSheet(
     openLedger,
     gear: gearOf(state, packet.loot ?? []),
     beat: {
-      verb: packet.verb,
-      outcome: packet.outcome,
+      verb: packet.settledTurn?.verb ?? packet.verb,
+      outcome: packet.settledTurn?.eventOutcome ?? packet.outcome,
       engineResult:
         packet.engineResult ||
+        packet.settledTurn?.fact ||
         (state.companionOwnActs?.length
           ? state.companionOwnActs.map((a) => a.detail).join(' ')
           : undefined),
-      steps: beatSteps(packet, state),
+      steps: packet.readerStepResults?.length
+        ? beatSteps(packet, state)
+        : packet.settledTurn
+          ? [{ outcome: packet.settledTurn.outcome, detail: packet.settledTurn.fact || `${packet.settledTurn.verb}${packet.settledTurn.targets[0] ? ` → ${packet.settledTurn.targets[0]}` : ''}` }]
+          : beatSteps(packet, state),
     },
     player: {
       typed: clip(typed, 300),

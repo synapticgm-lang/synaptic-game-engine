@@ -61,8 +61,8 @@ function economyFromSteps(steps: StepResolution[]): EconomyUsed {
  * Shared engine pass before FactSheet / TurnLog / writer.
  * Same function for Fate autoplay and live useGame sendAction.
  */
-export function runTurnSpine(state: GameState, input: string): TurnSpineResult {
-  const typed: TypedFreeTextResult = resolveTypedFreeText(state, input);
+export function runTurnSpine(state: GameState, input: string, prior?: GameState): TurnSpineResult {
+  const typed: TypedFreeTextResult = resolveTypedFreeText(state, input, prior);
   const stepResults = typed.stepResults ?? [];
   const base = typed.state ?? state;
   const next = stampAddressee(base, typed.lastAddressee);

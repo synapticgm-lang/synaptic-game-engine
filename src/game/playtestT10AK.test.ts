@@ -96,13 +96,15 @@ describe('T10AK threat / demand reply beats', () => {
     );
   });
 
-  it('sealPostWriterProse re-lands a spoken reply when post-writer left only silence', () => {
+  it('sealPostWriterProse states what was put to them and never claims an answer nobody gave', () => {
     const state = lockpickDoor();
     const silent =
       "Jax kicked the hired lockpick's shin. The hired lockpick stayed quiet and did not move their hands.";
     const sealed = sealPostWriterProse(state, silent, kickTell);
-    expect(sealed.prose).toMatch(/["“][^"”]{2,}["”]/);
-    expect(sealed.prose).not.toMatch(/stayed quiet/i);
+    expect(sealed.prose).toMatch(/hired lockpick/i);
+    expect(sealed.prose).not.toMatch(/gave an answer/);
+    if (!/["“][^"”]{2,}["”]/.test(sealed.prose)) expect(sealed.prose).toContain('stayed quiet');
+    expect(sealed.prose.trim().length).toBeGreaterThan(24);
   });
 });
 

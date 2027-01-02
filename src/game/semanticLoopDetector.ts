@@ -666,7 +666,9 @@ export function trimSameBeatRestatements(
     const sameRun = kept.some((k) => sharesPlaceLineRun(s, k));
     const sameMove = move && seenMove;
     const sameHits = !!hitKey && seenHitKeys.has(hitKey);
-    if ((restatesPrior && (event || kept.some((k) => isEvent(k)))) || sameMove || sameHits || sameRun) {
+    // A quoted reply is new speech, even when it names the same addressee as the previous sentence.
+    const quotedSpeech = /["“][^"”]{2,}["”]/.test(s);
+    if (!quotedSpeech && ((restatesPrior && (event || kept.some((k) => isEvent(k)))) || sameMove || sameHits || sameRun)) {
       dropped.push(s);
       continue;
     }

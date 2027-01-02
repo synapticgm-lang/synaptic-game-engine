@@ -21,6 +21,20 @@ import { markTownsfolkSeeded } from './placeRegistry';
 import { hubsForBibleId, matchHub, withSourcePlaceKinds } from './outdoorHubs';
 import { withStatePlaceGround } from './placeGround';
 import { foldLegacyDiscoveredLocations, markPlaceKnown } from './places';
+import { syncActiveTitle } from './rules/titles';
+import { sanitizePhantomCast } from './castSanitize';
+
+function seedDefeatedFoes(state: GameState): GameState {
+  if ((state.defeatedFoes ?? []).length) return state;
+  const names = new Set<string>();
+  const kill = state.sceneFacts?.lastKill;
+  if (kill?.outcome === 'victory' && kill.name) names.add(kill.name);
+  for (const threat of Object.values(state.placeThreats ?? {})) {
+    if (threat.lastOutcome === 'defeat' && threat.encounter?.name) names.add(threat.encounter.name);
+  }
+  if (!names.size) return state;
+  return { ...state, defeatedFoes: [...names] };
+}
 
 export type SaveRepairSeverity = 'cosmetic' | 'semantic';
 
@@ -235,6 +249,15 @@ export function applySaveRepair(state: GameState): SaveRepairResult {
       notes: [...result.notes, 'answered opening questions cleared from the queue'],
     };
   }
+  const titled = syncActiveTitle(result.state);
+  if (titled !== result.state) {
+    result = {
+      ...result,
+      state: titled,
+      dirty: true,
+      notes: [...result.notes, 'worn title synced from earned titles'],
+    };
+  }
   const pocketKit = fitKitToHousing(result.state);
   if (pocketKit !== result.state) {
     result = {
@@ -285,6 +308,15 @@ export function applySaveRepair(state: GameState): SaveRepairResult {
       notes: [...result.notes, 'place ground set on place records'],
     };
   }
+  const fallen = seedDefeatedFoes(result.state);
+  if (fallen !== result.state) {
+    result = {
+      ...result,
+      state: fallen,
+      dirty: true,
+      notes: [...result.notes, 'defeated foes recorded from the kill ledger'],
+    };
+  }
   const townsfolkFlags = migrateTownsfolkPlaces(result.state);
   if (townsfolkFlags !== result.state) {
     result = {
@@ -292,6 +324,16 @@ export function applySaveRepair(state: GameState): SaveRepairResult {
       state: townsfolkFlags,
       dirty: true,
       notes: [...result.notes, 'townsfolkPlaces moved onto place records'],
+    };
+  }
+  const phantoms = sanitizePhantomCast(result.state);
+  if (phantoms.changed) {
+    result = {
+      ...result,
+      state: phantoms.state,
+      dirty: true,
+      notes: [...result.notes, `unverified cast removed from play: ${phantoms.removed.join(', ')}`],
+      severity: 'semantic',
     };
   }
   const errors = applyErrorRepairs(result.state);

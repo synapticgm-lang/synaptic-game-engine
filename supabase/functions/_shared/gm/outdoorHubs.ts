@@ -396,7 +396,7 @@ function hubToPlace(
     ).slice(0, 12),
     threatTier: hub.threatTier,
     dangerTier: dangerTier as 1 | 2 | 3 | 4,
-    mapScale: hub.threatTier >= 3 ? 'region' : 'street',
+    mapScale: hub.threatTier >= 3 ? 'district' : 'street',
     arcStatus: 'open',
     mapCanonical: true,
     biome: settle?.biome,
@@ -474,7 +474,7 @@ export function hubLandmarkNames(state: {
   const fromBible = hubsForBibleId(state.campaignBibleId).map((h) => h.name);
   if (fromBible.length) return fromBible;
   return (state.places ?? [])
-    .filter((p) => p.mapScale === 'street' || p.mapScale === 'region' || typeof p.threatTier === 'number')
+    .filter((p) => p.mapScale === 'street' || p.mapScale === 'district' || typeof p.threatTier === 'number')
     .map((p) => p.name)
     .filter(Boolean);
 }
@@ -715,7 +715,7 @@ export function isLeaveSceneAction(action: string | undefined): boolean {
   return a
     .split(/(?<=[.!?])\s*/)
     .map((s) => s.trim())
-    .some((s) => s && LEAVE_MOVE.test(s) && !LEAVE_QUESTION.test(s) && !/\b(?:before|if|when)\s+(?:i|you|we)\s+leave\b/i.test(s));
+    .some((s) => s && LEAVE_MOVE.test(s) && !LEAVE_QUESTION.test(s) && !/\b(?:before|if|when)\s+(?:i|you|we)\s+leave\b/i.test(s) && !/\bexit\b.+\b(?:register|report|ask|talk|speak)\b/i.test(s));
 }
 
 /**

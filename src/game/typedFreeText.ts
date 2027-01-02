@@ -36,8 +36,15 @@ import {
 } from './stealParley';
 import { clauseNamesHeirloom, transferHeirloom } from './heirlooms';
 import { engageAddressedInHereSpot } from './hereSpot';
-import { isLedgerReadAction, resolveItemIdFromState } from './completedEventPacket';
+import { isLedgerReadAction } from './completedEventPacket';
+import { healDiceOf, isHealingItem, resolveCarriedConsumable, SWALLOW_VERB } from './itemResolver';
+import { isRewardBox } from './rules/rewardBox';
+import { rollDice } from './rules/dice';
+import { turnRng } from './seededRng';
+import { isTypedSystemRead, sealSettledTurn } from './turnPrimaryEvent';
+import { quoteCommerceBasket } from './commerceBasket';
 import { ledgerChangeFact, ledgerReadChanges, ledgerSheetLine } from './litrpgSystemWindow';
+import { statSpendFromInput } from './rules/abilityPoints';
 import { buildClauseWriterFact } from './writerCueLines';
 import { searchFoundOf } from './factSheet';
 import { proseSaysEmpty } from './chipRules';
@@ -45,6 +52,7 @@ import { listenersOnEmptyText, peopleHere } from './scenePresence';
 import { resolveNpcRecord } from './npcRecords';
 import { travelEngineChip } from './rules/travelDay';
 import { isJourneyStepLine, isJourneyUnderway, journeyVerbForActionId } from './travelJourney';
+import { restRefusalReason } from './recoveryRules';
 
 function isPersonInsightLabel(clause: string): boolean {
   return /^read\s+\S/i.test((clause ?? '').trim());
@@ -68,8 +76,8 @@ function markInsightAttempt(state: GameState, whoRaw: string, success: boolean):
     if (!topics.includes('insight')) topics.push('insight');
     const facts = [...(m.facts ?? [])];
     const line = success
-      ? `Insight read: you caught a tell.`
-      : `Insight read: they gave nothing away.`;
+      ? `${m.npcName} showed a small tell.`
+      : `${m.npcName} gave nothing away.`;
     if (!facts.includes(line)) facts.push(line);
     return { ...m, completedTopics: topics, facts };
   });
@@ -107,6 +115,10 @@ const MECHANICAL_ACTIONS = new Set([
   'flee',
   'rest',
   'observe',
+  'system_read',
+  'stat_spend',
+  'stat_refuse',
+  'craft',
 ]);
 
 /**
@@ -114,17 +126,43 @@ const MECHANICAL_ACTIONS = new Set([
  * SRD 5.2.1 Communicating — brief speech is free; the engine does not invent the PC's line.
  * T10Q5 — when the addressee is not seated, pass last-seen place for the absence fact.
  */
-/** A successful Use of a bag consumable spends one by inventory item id (brief 14 — no word list). */
-function consumeNamedItem(state: GameState, clause: string): GameState | undefined {
-  const itemId = resolveItemIdFromState(state, clause);
-  if (!itemId) return undefined;
-  const items = state.inventory ?? [];
-  const inventory = items.flatMap((it) => {
-    if (it.id !== itemId) return [it];
-    const q = (it.quantity ?? 1) - 1;
-    return q > 0 ? [{ ...it, quantity: q }] : [];
-  });
-  return { ...state, inventory };
+/** The dying or round-combat drink already spent this item. The spine must not spend it again. */
+function consumedEarlierThisTurn(prior: GameState | undefined, state: GameState, clause: string): { id: string; name: string } | null {
+  if (!prior) return null;
+  const left = (id: string) => (state.inventory ?? []).find((row) => row.id === id)?.quantity ?? 0;
+  const matched = resolveCarriedConsumable(prior.inventory, clause);
+  if (matched && left(matched.id) < (matched.quantity ?? 1)) return { id: matched.id, name: matched.name };
+  if (!SWALLOW_VERB.test(clause) && !/\b(?:drink|use|quaff|swallow)\b/i.test(clause)) return null;
+  for (const item of prior.inventory ?? []) {
+    if (!isHealingItem(item) || (item.quantity ?? 1) <= 0) continue;
+    if (left(item.id) < (item.quantity ?? 1)) return { id: item.id, name: item.name };
+  }
+  return null;
+}
+
+function spendCarriedItem(state: GameState, clause: string): { state: GameState; done: boolean; reason: string; fact: string } | null {
+  const item = resolveCarriedConsumable(state.inventory, clause);
+  const who = (state.character?.name ?? 'Jax').trim() || 'Jax';
+  if (!item) {
+    return SWALLOW_VERB.test(clause) ? { state, done: false, reason: 'not done: nothing like that is carried', fact: `${who} carries nothing like that to use.` } : null;
+  }
+  // A reward box is opened by its own System settle, never spent as a drink or a tool.
+  if (isRewardBox(item)) return null;
+  const hp = state.character?.hp ?? 0;
+  const maxHp = state.character?.maxHp ?? hp;
+  const heals = isHealingItem(item) && !!state.character;
+  if (heals && hp >= maxHp) {
+    return { state, done: false, reason: 'not done: already at full HP', fact: `${who} is already at full HP (${hp}/${maxHp}) and saved the ${item.name}.` };
+  }
+  const left = (item.quantity ?? 1) - 1;
+  const inventory = (state.inventory ?? []).flatMap((row) => (row.id !== item.id ? [row] : left > 0 ? [{ ...row, quantity: left }] : []));
+  const healed = heals ? Math.min(maxHp - hp, rollDice(healDiceOf(item), turnRng(state, `use-item:${item.id}`)).total) : 0;
+  return {
+    state: { ...state, inventory, ...(heals ? { character: { ...state.character, hp: hp + healed } } : {}) },
+    done: true,
+    reason: 'item used',
+    fact: `${who} used one ${item.name}.${heals ? ` It restored ${healed} HP. HP ${hp + healed}/${maxHp}.` : ''} ${left} left.`,
+  };
 }
 
 function clauseWriterFact(
@@ -255,6 +293,7 @@ function threatTargetKey(who: string): string {
  * Compound slam+grab+quote used to parse into intimidate|take|talk and re-roll twice.
  */
 function personThreatTarget(step: IntentStep, clause: string, state: GameState): string {
+  if (step.action === 'craft') return '';
   if (step.action === 'deal' && (step.deal?.kind === 'trade' || step.deal?.kind === 'favour')) return '';
   // Opening-offer / present-item take stays inventory take, even when the clause names a blade
   // or the giver (live: Take Brin's contractor's chit, short blade).
@@ -263,11 +302,22 @@ function personThreatTarget(step: IntentStep, clause: string, state: GameState):
     const who = (step.addressee ?? '').trim();
     if (item && who && item.toLowerCase() !== who.toLowerCase()) return '';
     if (item && !isNonLootableTakeTarget(item, state)) return '';
+    // Taking a named load from its holder is a hand-over, not a grab.
+    if (/\b(?:package|parcel|bundle|load)\b/i.test(clause) && who) return '';
   }
   const threatTarget = step.addressee?.trim() || step.target?.trim() || '';
   if (!threatTarget) return '';
+  // A name such as "Hired Blade" is not a drawn blade. Threat words count only outside the named person.
+  const named = [threatTarget, state.activeEncounter?.name ?? '', ...(state.roundCombat?.foes ?? []).map((foe) => foe.name)]
+    .map((name) => name.trim())
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length);
+  let threatText = clause;
+  for (let i = 0; i < named.length; i++) {
+    threatText = threatText.replace(new RegExp(named[i]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), ' ');
+  }
   const grabThreat =
-    /\b(grab|collar|grapple|pin|throat|blade|dagger|drag|haul|seize)\b/i.test(clause)
+    /\b(grab|collar|grapple|pin|throat|blade|dagger|drag|haul|seize)\b/i.test(threatText)
     || (step.action === 'take' && isNonLootableTakeTarget(threatTarget || step.target, state));
   if (
     grabThreat
@@ -279,12 +329,26 @@ function personThreatTarget(step: IntentStep, clause: string, state: GameState):
   return '';
 }
 
-function resolveOneStep(state: GameState, step: IntentStep, fullText: string): StepOut {
+function resolveOneStep(state: GameState, step: IntentStep, fullText: string, prior?: GameState): StepOut {
   const clause = (step.clause ?? fullText).trim() || fullText;
+  // The receipt names the foe the parley is with. A leftover addressee is not the target.
+  if (state.activeEncounter?.name && looksLikeParley(clause, step)) {
+    step = { ...step, addressee: state.activeEncounter.name };
+  }
   const tried = describeIntentStep(step) || clause.slice(0, 80);
   const slot = slotOfStep(step);
   const hostile = hostileParleyContext(state);
   const here = presentNames(state, clause);
+
+  if (step.action === 'move' && /\b(?:push|go|press)\s+deeper\b/i.test(clause)) {
+    return {
+      tried,
+      done: true,
+      reason: 'explored deeper',
+      engineResult: `${(state?.character?.name ?? 'Jax').trim() || 'Jax'} pushed deeper.`,
+      economySlot: slot,
+    };
+  }
 
   if (step.unplacedMove || ((step.action === 'move' || step.action === 'sneak') && !step.destination)) {
     return {
@@ -320,7 +384,9 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
   // Runs before hostile-only parley so a collar grab is not a soft social shrug with no grapple.
   // Use fullText so a split intimidate clause still sees grab/collar on the same typed line.
   const threatTarget = personThreatTarget(step, clause, state);
-  if (threatTarget) {
+  const grabWords = /\b(grab|collar|grapple|pin|throat|blade|dagger|drag|haul|seize)\b/i.test(clause);
+  // A live fight's parley is the parley, even when the line was read as intimidation. A grab stays a grab.
+  if (threatTarget && !(hostile && looksLikeParley(clause, step) && !grabWords)) {
     const threat = resolvePersonThreatAttempt(state, fullText, {
       ...step,
       action: 'intimidate',
@@ -340,12 +406,39 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
     };
   }
 
+  // The fight engine already settled a parley/negotiate line. A second roll must not clear a failed parley or pay again.
+  // Persuade and intimidate stay on the spine: the fight engine does not roll those lines.
+  const engineParley = /\b(parley|negotiate|talk\s+(?:it|them)\s+down|surrender|truce|bargain)\b/i.test(clause);
+  const fightWasLive = !!(prior?.activeEncounter || state.activeEncounter
+    || (state.arcDirector?.encounterClearedReceipts ?? []).some((row) => row.turn === (state.turn ?? 0) && row.outcome === 'parleyResolved'));
+  if (engineParley && fightWasLive) {
+    const foe = (prior?.activeEncounter?.name || state.activeEncounter?.name || 'the hostile').trim();
+    const cleared = (state.arcDirector?.encounterClearedReceipts ?? []).some(
+      (row) => row.turn === (state.turn ?? 0) && row.outcome === 'parleyResolved',
+    );
+    const won = state.sceneFacts?.lastKill?.turn === (state.turn ?? 0) && state.sceneFacts.lastKill.outcome === 'victory';
+    const fact = state.activeEncounter
+      ? `${foe} refused terms; the fight continues.`
+      : cleared
+        ? `${foe} accepted terms and stood down.`
+        : won
+          ? `${foe} was beaten. The fight is over.`
+          : `${foe} refused terms; the fight continues.`;
+    return {
+      tried,
+      done: true,
+      reason: state.activeEncounter || (!cleared && !won) ? 'parley failed' : cleared ? 'parley ended fight' : 'fight ended',
+      engineResult: fact,
+      economySlot: 'action',
+    };
+  }
+
   // M6 — PARLEY against hostiles / before a fight: social Influence check (never reject free text).
   if (hostile && looksLikeParley(clause, step)) {
     const parley = resolveParleyAttempt(state, clause, step);
     return {
       tried,
-      done: true,
+      done: parley.success,
       reason: parley.success ? (parley.endedFight ? 'parley ended fight' : 'parley success') : 'parley failed',
       engineResult: parley.facts.join(' ') || parley.receipts.join(' '),
       economySlot: 'action',
@@ -355,6 +448,47 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
 
   if (isSpeechStep(step, clause, hostile)) {
     return speechStep(step, here, state);
+  }
+
+  if (step.action === 'craft') {
+    const attempt = state.craftAttempt?.source === 'craft' && state.craftAttempt.turn === (state.turn ?? 0)
+      ? state.craftAttempt
+      : undefined;
+    const product = (attempt?.itemName ?? step.target ?? 'the piece').trim() || 'the piece';
+    const succeeded = !!attempt?.succeeded;
+    const repair = /\b(?:repair|mend|sharpen)\b/i.test(clause);
+    const fact = succeeded
+      ? (repair ? `The ${product} was repaired.` : `${product} was forged.`)
+      : (attempt
+        ? (repair ? `The repair of the ${product} did not happen.` : `No ${product} was forged.`)
+        : `No ${product} was forged. There is no forge here.`);
+    return {
+      tried,
+      done: succeeded,
+      reason: succeeded ? 'craft succeeded' : 'craft failed',
+      engineResult: fact,
+      economySlot: slot,
+    };
+  }
+
+  if (step.action === 'stat_spend' || step.action === 'stat_refuse') {
+    return {
+      tried,
+      done: false,
+      reason: 'stat spend settles before the writer',
+      engineResult: 'The stat spend is settled from the sheet, not from this clause alone.',
+      economySlot: slot,
+    };
+  }
+
+  if (step.action === 'system_read') {
+    return {
+      tried,
+      done: true,
+      reason: 'system readout',
+      engineResult: 'The System sheet is the settled readout.',
+      economySlot: slot,
+    };
   }
 
   if (step.action === 'deal' && step.deal) {
@@ -384,10 +518,18 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
     };
   }
 
+  // A rest that cannot happen is not done, including a rest the place allows that restores nothing.
+  if (step.action === 'rest') {
+    const refused = restRefusalReason(prior ?? state, clause);
+    if (refused) {
+      return { tried, done: false, reason: refused, engineResult: refused, economySlot: slot };
+    }
+  }
+
   // Live fight: mechanical clause goes through the existing round resolver (engine rolls).
   // Incomplete SRD sheet → still never reject; speech stays speech, acts stay acts (T10P —
   // do not force Face/attack chips into empty speech stubs that invent "spoke the warning").
-  if (state.activeEncounter || state.roundCombat) {
+  if (state.activeEncounter) {
     const canRound =
       !!state.character?.srd?.speciesId && !!state.character?.srd?.classId;
     if (!canRound) {
@@ -426,7 +568,33 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
     };
   }
 
+  if (step.action === 'buy') {
+    const quote = quoteCommerceBasket(clause);
+    const cost = quote.known && quote.total != null ? quote.total : null;
+    if (quote.lines.length && (cost == null || (state.gold ?? 0) < cost)) {
+      const sealed = sealSettledTurn(state, clause);
+      const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
+      const fact = sealed.fact ?? (cost == null
+        ? `${actor} asked to buy ${quote.lines.map((row) => row.name).join(' and ')}. No price was settled.`
+        : `${actor} did not buy. The price is ${cost} coin, and ${actor} has ${state.gold ?? 0} gold.`);
+      return {
+        tried,
+        done: false,
+        reason: 'failure',
+        engineResult: fact,
+        economySlot: slot,
+      };
+    }
+  }
+
   const intent = intentFromStep(step);
+  // A rest that cannot happen is not done. The receipt names the refusal, never "done: rest".
+  if (intent.kind === 'rest') {
+    const refused = restRefusalReason(prior ?? state, clause);
+    if (refused) {
+      return { tried, done: false, reason: refused, engineResult: refused, economySlot: slot };
+    }
+  }
   // Tabletop rolls from the SRD sheet. LitRPG and story RPG roll from attributes when there is no sheet.
   const canRoll = (!!state.character?.srd?.speciesId && !!state.character?.srd?.classId)
     || (state.engineMode !== 'dnd' && !!state.character?.attributes);
@@ -454,6 +622,31 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
     };
   }
 
+  // Using a carried thing is certain. It settles from the bag, never from a roll or a missing sheet.
+  // A dying or round drink already spent the item before this spine pass.
+  const already = intent.kind === 'use_item' ? consumedEarlierThisTurn(prior, state, clause) : null;
+  if (already) {
+    const who = (state.character?.name ?? 'Jax').trim() || 'Jax';
+    return {
+      tried,
+      done: true,
+      reason: 'item used',
+      engineResult: `${who} used one ${already.name}.`,
+      economySlot: slot,
+    };
+  }
+  const used = intent.kind === 'use_item' ? spendCarriedItem(state, clause) : null;
+  if (used) {
+    return {
+      tried,
+      done: used.done,
+      reason: used.reason,
+      engineResult: used.fact,
+      economySlot: slot,
+      state: used.state !== state ? used.state : undefined,
+    };
+  }
+
   if (actionable && canRoll) {
     const check = runPlayerCheck(state, intent, clause);
     const outcome = check.isSuccess ? 'success' : 'failure';
@@ -463,10 +656,6 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
     let nextState = state;
     if (/^insight$/i.test(check.label ?? '') || isPersonInsightLabel(clause)) {
       nextState = markInsightAttempt(state, step.addressee || step.target || clause, check.isSuccess);
-    }
-    if (intent.kind === 'use_item') {
-      const used = consumeNamedItem(nextState, clause);
-      if (used) nextState = used;
     }
     // T10I: every clause still reaches the writer (Must narrate), even when a check fails —
     // free text is never rejected; a roll outcome alone must not drop the act.
@@ -493,7 +682,7 @@ function resolveOneStep(state: GameState, step: IntentStep, fullText: string): S
  * Resolve a typed line to ordered engine outcomes. Never rejects free text.
  * In fights, SRD action economy is applied across steps (M3).
  */
-export function resolveTypedFreeText(state: GameState, input: string): TypedFreeTextResult {
+export function resolveTypedFreeText(state: GameState, input: string, prior?: GameState): TypedFreeTextResult {
   const raw = (input ?? '').trim();
   if (!raw) {
     const line = 'No action was typed.';
@@ -519,11 +708,14 @@ export function resolveTypedFreeText(state: GameState, input: string): TypedFree
   const journeyMoveId = journeyVerbForActionId(raw) === 'traveled' && raw.split(':')[1] !== 'meeting';
   const journeyStep =
     journeyMoveId
+    || isJourneyStepLine(raw)
+    // Travel on is settled by the journey, including the leg that arrives. The spine must not re-read it as an unplaced move.
+    || !!journeyChip
     || (
       !!j
       && isJourneyUnderway(engaged)
       && j.legsDone < j.legsTotal
-      && (!!journeyChip || isJourneyStepLine(raw))
+      && !!journeyChip
     );
   if (journeyStep) {
     const intentRead = parsePlayerSteps(raw, sheetContextFromState(engaged));
@@ -542,7 +734,7 @@ export function resolveTypedFreeText(state: GameState, input: string): TypedFree
   const intentRead = parsePlayerSteps(raw, ctx);
   const stepResults: StepResolution[] = [];
   let lastAddressee = ctx.lastAddressee ?? null;
-  const inFight = !!(engaged.activeEncounter || engaged.roundCombat);
+  const inFight = !!engaged.activeEncounter;
   let economy = freshEconomy();
   const bonusOk = bonusActionGranted(engaged);
   let live = engaged;
@@ -552,7 +744,9 @@ export function resolveTypedFreeText(state: GameState, input: string): TypedFree
   // Free text is never rejected; the readout is code-owned (systemWindow) and reaches the writer only
   // on the packet's chrome line (ledgerChanges). ENGINE RESULT carries none of it: a repair handed the
   // readout as its engine fact pasted the receipt into prose.
-  if (isLedgerReadAction(raw) && ledgerSheetLine(live)) {
+  // Pass 16 — a compound panel line that spends a waiting point must settle before a read-only readout.
+  // Stat spends settle once in resolveTurn, before the writer packet.
+  if ((isTypedSystemRead(live, raw) || isLedgerReadAction(raw)) && ledgerSheetLine(live) && !statSpendFromInput(live, raw)) {
     const changes = ledgerReadChanges(live);
     const fact = ledgerChangeFact(changes);
     const one: StepResolution = {
@@ -583,7 +777,7 @@ export function resolveTypedFreeText(state: GameState, input: string): TypedFree
         clause: raw,
         addressee: live.activeEncounter?.name ?? null,
       };
-      const one = resolveOneStep(live, synthetic, raw);
+      const one = resolveOneStep(live, synthetic, raw, prior);
       if (one.state) live = one.state;
       return {
         receipts: [one.done ? `done: ${one.tried}` : `not done: ${one.tried}`],
@@ -670,7 +864,7 @@ export function resolveTypedFreeText(state: GameState, input: string): TypedFree
       }
       economy = spend.used;
     }
-    const result = resolveOneStep(live, step, raw);
+    const result = resolveOneStep(live, step, raw, prior);
     if (result.state) live = result.state;
     const { state: _s, ...row } = result;
     stepResults.push({ ...row, economySlot: row.economySlot ?? slot });

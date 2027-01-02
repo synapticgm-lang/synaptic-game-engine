@@ -1,5 +1,7 @@
 /** q72 — SCENE block + per-place visit log. Budget: SCENE <=200 tok; scene part <=300. */
 import { isSystemWindowLabel } from './chromeAuthority.ts';
+import { propsHere } from './sceneFacts.ts';
+import { UNDERWAY_HERE } from './locationName.ts';
 import { presentNpcRecords, sheetMemoryLine } from './npcRecords.ts';
 import { exitPlaceNames } from './placeNames.ts';
 import { playerCommittedTravel } from './travelAuthority.ts';
@@ -21,7 +23,19 @@ function people(state: GameState): Array<{ id: string; name: string }> {
   const out: Array<{ id: string; name: string }> = [];
   const seen = new Set<string>();
   const here = (state.currentLocation ?? '').trim().toLowerCase();
-  const push = (id: string, name: string) => { const k = name.toLowerCase(); if (!name || seen.has(k)) return; seen.add(k); out.push({ id, name }); };
+  const fallen = [
+    ...(state.defeatedFoes ?? []),
+    state.sceneFacts?.lastKill?.outcome === 'victory' ? state.sceneFacts.lastKill.name : '',
+  ].map((n) => (n ?? '').trim().toLowerCase()).filter(Boolean);
+  const push = (id: string, name: string) => {
+    const k = name.toLowerCase();
+    if (!name || seen.has(k)) return;
+    if (fallen.some((n) => n === k || n.includes(k) || k.includes(n))) return;
+    const pc = (state.character?.name ?? '').trim().toLowerCase();
+    if (pc && k === pc) return;
+    seen.add(k);
+    out.push({ id, name });
+  };
   const left = new Set((state.npcMemories ?? []).filter((m) => m.shouldExit).map((m) => m.npcName.toLowerCase()));
   for (const m of state.npcMemories ?? []) {
     if (m.shouldExit) continue;
@@ -232,7 +246,7 @@ export function recalledSaidLines(state: GameState, playerInput: string): string
       if (shown.has(s.line) || turn - s.turn < 8) continue;
       if (!wantSet.has(s.quoteId.toLowerCase())) continue;
       const quote = s.line.replace(WS, ' ').trim();
-      byId.set(s.quoteId.toLowerCase(), `RECALLED: ${m.npcName} [${s.quoteId}] already said (${s.topic}, T${s.turn}): "${quote}"`);
+      byId.set(s.quoteId.toLowerCase(), `RECALLED: ${m.npcName} already said (${s.topic}, T${s.turn}; ${s.quoteId}): "${quote}"`);
     }
   }
   return want.map((id) => byId.get(id.toLowerCase())).filter((line): line is string => !!line).slice(0, 2);
@@ -260,12 +274,17 @@ export function formatSceneBlock(state: GameState): string {
     creatures.push(rec.notes[0] ? `${rec.name} (${rec.notes[0]})` : rec.name);
   }
   const items: string[] = [];
-  for (const p of (state.sceneFacts?.props ?? []).slice(0, CAP)) {
+  const here = (state.currentLocation ?? '').trim().toLowerCase();
+  const onRoad = here === UNDERWAY_HERE.toLowerCase();
+  for (const p of propsHere(state).slice(0, CAP)) {
     if (state.systemHousing && isSystemWindowLabel(p)) continue;
     items.push(p);
   }
   for (const rec of Object.values(state.entityRecords ?? {})) {
     if (rec.kind !== 'item' || items.length >= CAP) continue;
+    if (onRoad) continue;
+    if (rec.place && here && rec.place.toLowerCase() !== here) continue;
+    if ((state.places ?? []).some((place) => (place.name ?? '').trim().toLowerCase() === rec.name.toLowerCase() && place.name.trim().toLowerCase() !== here)) continue;
     if ((state.inventory ?? []).some((i) => (i.name ?? '').toLowerCase() === rec.name.toLowerCase())) continue;
     if (items.some((i) => i.toLowerCase().startsWith(rec.name.toLowerCase()))) continue;
     items.push(rec.notes[0] ? `${rec.name} (${rec.notes[0]})` : rec.name);
@@ -286,7 +305,7 @@ export function formatSceneBlock(state: GameState): string {
       .filter((s, i, all) => all.findIndex((o) => o.line === s.line) === i)
       .slice(-3);
     for (const s of told) {
-      said.push(`${p.name} [${s.quoteId}] already said (${s.topic}, T${s.turn}): "${s.line}"`);
+      said.push(`${p.name} already said (${s.topic}, T${s.turn}; ${s.quoteId}): "${s.line}"`);
     }
   }
   for (const f of [...(state.placeVisitLog?.events ?? []), ...(state.timeline ?? [])].slice(-20)) {
@@ -403,7 +422,7 @@ export function mentionFromScene(state: GameState): string[] {
   const push = (n: string) => { const t = n.replace(WS, ' ').trim(); if (t && !names.some((x) => x.toLowerCase() === t.toLowerCase())) names.push(t); };
   push(state.currentLocation ?? '');
   for (const p of people(state)) push(p.name);
-  for (const p of state.sceneFacts?.props ?? []) {
+  for (const p of propsHere(state)) {
     if (state.systemHousing && isSystemWindowLabel(p)) continue;
     push(p);
   }

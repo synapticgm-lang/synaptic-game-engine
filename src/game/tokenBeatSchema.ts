@@ -6,7 +6,7 @@
  * Client only: the edge gets the generated JSON, never zod.
  */
 import { z } from 'zod';
-import { compileRefEnum, type CompletedEventPacket, type LedgerRef, type TokenUse, type TokenUseRef } from './completedEventPacket';
+import { compileRefEnum, liveSpeakersOf, type CompletedEventPacket, type LedgerRef, type TokenUse, type TokenUseRef } from './completedEventPacket';
 import type { GameState } from './types';
 import {
   LINE_FNS as WRITER_LINE_FNS,
@@ -17,8 +17,16 @@ import {
 /** The turn's REF ENUM: the committed packet's rows, or compiled from the ledger when no packet holds them. */
 export function refEnumOf(state: GameState, packet?: CompletedEventPacket): LedgerRef[] {
   if (packet?.refEnum?.length) return packet.refEnum;
-  const hallTalk = packet?.verb === 'spoke' || packet?.outcome === 'spoke';
+  const settled = packet?.settledTurn;
+  const hallTalk = settled
+    ? settled.kind === 'talk' || settled.kind === 'ask' || settled.kind === 'offer'
+    : packet?.verb === 'spoke' || packet?.outcome === 'spoke';
   return compileRefEnum(state, [], { hallTalk });
+}
+
+/** Required factual slots for a contract-owned turn. The writer does not own these lines. */
+export function settledPageSlots(packet?: CompletedEventPacket): string[] {
+  return packet?.settledTurn?.pageSlots ?? [];
 }
 
 /** One source: writerContract (brief 28). Re-exported for wire readers. */
@@ -41,6 +49,9 @@ const USE_ALIAS: Record<string, TokenUse> = {
   npc: 'actor',
   character: 'actor',
   subject: 'actor',
+  talker: 'speaker',
+  voice: 'speaker',
+  people: 'actor',
   target: 'addressed',
   listener: 'addressed',
   body: 'corpse',
@@ -67,6 +78,20 @@ export type WireLine = z.infer<typeof WireLine>;
  * Refs and lines of a parsed reply. A row that is not a ref or line is dropped; a ref with no token makes the
  * whole reply unreadable. The same ref declared twice (a strict writer repeats rows) is one ref.
  */
+/** Complete JSON only: no brace hunting, no dropped-bracket repair, no trailing protocol garbage. */
+export function decodeCompleteWireBeat(raw: string): { refs: TokenUseRef[]; lines: WireLine[] } | null {
+  const text = (raw ?? '').trim();
+  if (!text) return null;
+  const fenced = text.match(/^```(?:json)?\s*([\s\S]*?)```$/i);
+  const body = (fenced?.[1] ?? text).trim();
+  if (!body.startsWith('{') || !body.endsWith('}')) return null;
+  try {
+    return readWireBeat(JSON.parse(body));
+  } catch {
+    return null;
+  }
+}
+
 export function readWireBeat(json: unknown): { refs: TokenUseRef[]; lines: WireLine[] } | null {
   const beat = WireBeat.safeParse(json);
   if (!beat.success) return null;
@@ -86,14 +111,15 @@ export function readWireBeat(json: unknown): { refs: TokenUseRef[]; lines: WireL
 }
 
 /** The strict `json_schema.schema` for this turn — one contract (brief 28 / writerContract). */
-export function tokenBeatJsonSchema(enumRefs: LedgerRef[]): Record<string, unknown> {
+export function tokenBeatJsonSchema(enumRefs: LedgerRef[], speakers?: LedgerRef[]): Record<string, unknown> {
   return writerJsonSchema(
     'token_prose',
-    enumRefs.map((r) => ({ tok: r.tok, id: r.id }))
+    enumRefs.map((r) => ({ tok: r.tok, id: r.id, ...(speakers ? { speaks: speakers.includes(r) } : {}) }))
   );
 }
 
 /** The strict schema for the turn `state` is about to write. */
 export function tokenBeatSchemaFor(state: GameState): Record<string, unknown> {
-  return tokenBeatJsonSchema(refEnumOf(state, state.completedEvent));
+  const enumRefs = refEnumOf(state, state.completedEvent);
+  return tokenBeatJsonSchema(enumRefs, liveSpeakersOf(state, enumRefs));
 }

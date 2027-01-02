@@ -88,7 +88,7 @@ describe('T10Q5 seat permanence vs orphan present:true', () => {
     expect(peopleHere(s)).not.toContain('Yara Flint');
   });
 
-  it('harvest of shown prose seats the name so the next turn still sees them', () => {
+  it('harvest of shown prose does not seat a name the engine had not already placed', () => {
     const s = base({
       npcMemories: [mem({ npcName: 'Yara Flint', present: false })],
     });
@@ -101,9 +101,13 @@ describe('T10Q5 seat permanence vs orphan present:true', () => {
       refs: [{ tok: 't7', id: 'present:yara-flint', use: 'speaker' }],
       refEnum,
     });
-    expect(state.sceneFacts?.present?.some((p) => /yara/i.test(p))).toBe(true);
-    expect(peopleHere(state).some((n) => /yara/i.test(n))).toBe(true);
-    expect(state.npcMemories?.find((m) => /yara/i.test(m.npcName))?.location).toMatch(/Waystation/i);
+    expect(state.sceneFacts?.present?.some((p) => /yara/i.test(p))).toBe(false);
+    const seated = harvestNarrativePeople(seat(s, 'Yara Flint'), prose, 186, {
+      refs: [{ tok: 't7', id: 'present:yara-flint', use: 'speaker' }],
+      refEnum,
+    });
+    expect(seated.state.sceneFacts?.present?.some((p) => /yara/i.test(p))).toBe(true);
+    expect(peopleHere(seated.state).some((n) => /yara/i.test(n))).toBe(true);
   });
 });
 

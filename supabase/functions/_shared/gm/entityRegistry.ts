@@ -12,7 +12,7 @@
  */
 
 import type { CampaignBible } from './campaignBibleTypes.ts';
-import { isHubRoleCompoundToken, isNonPersonNameToken, isPlannerUiPersonToken, isPolityFactionOrPlaceToken } from './chromeAuthority.ts';
+import { isCommonNounPersonName, isHubRoleCompoundToken, isNonPersonNameToken, isPlannerUiPersonToken, isPolityFactionOrPlaceToken } from './chromeAuthority.ts';
 
 // ============================================================================
 // LOCATION REGISTRY — All valid location names from hubs, quests, and opening cards
@@ -325,8 +325,11 @@ export function canHarvestAsNamedPerson(
 ): boolean {
   const t = (name ?? '').trim();
   if (!t || t.length < 2) return false;
+  // A stall good or plural object ("Purses") is never a harvested person, even if a bad memory stored it.
+  // Stall goods never harvest. A plural -s name harvests only when the registry already holds it.
+  if (/^(?:purses|coins|stalls|goods|wares|boots|cloaks|lanterns|barrels|crates|sacks|bags|pouches|swords|knives|shields|tools|nails|hinges)$/i.test(t)) return false;
+  if (isCommonNounPersonName(t) && !(knownNames ?? []).some((n) => n.toLowerCase() === t.toLowerCase())) return false;
   // 08d — pad-fragment harvest (Saying Your / Your Name)
-  if (/^(?:saying(?:\s+your)?|your(?:\s+name)?|yours)$/i.test(t)) return false;
   // OPEN9 — second-person role labels ("Your upperclassman mentor") are not person names.
   if (/^(?:your|my)\s+/i.test(t)) return false;
   if (/^(?:the\s+)?ash(?:\s+court)?(?:\s+priests?)?$/i.test(t)) return false;

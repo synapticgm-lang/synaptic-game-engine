@@ -73,6 +73,19 @@ function buildLitrpgSystemWindow(state: GameState): { heading: string; lines: st
   if (on('power_pool') && typeof c?.mp === 'number' && (c.maxMp ?? 0) > 0) {
     lines.push(`MP ${c.mp} / ${c.maxMp}`);
   }
+  if (on('level') && c?.attributes) {
+    const scores = (['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'] as const)
+      .filter((key) => typeof c.attributes?.[key] === 'number')
+      .map((key) => `${key} ${c.attributes![key]}`);
+    if (scores.length) lines.push(`Stats: ${scores.join(', ')}`);
+  }
+  if (on('skills')) {
+    const named = (c?.namedSkills ?? [])
+      .map((row) => row.id)
+      .filter(Boolean)
+      .slice(0, 3);
+    if (named.length) lines.push(`Skills: ${named.join(', ')}`);
+  }
   if (housing && isPartOn(housing, 'active_effects') && (c?.conditions ?? []).length) {
     lines.push(`Effects: ${(c?.conditions ?? []).join(', ')}`);
   }
@@ -136,10 +149,34 @@ function lastPaintedWindow(state: GameState): { heading: string; lines: string[]
   return hit?.systemWindow ?? null;
 }
 
-/** What changed on the window since the last painted plate ("XP 0 → 75"). Null when there is no earlier plate. */
+/** Snapshot taken only when the player explicitly reads the System panel. */
+export function recordExplicitSystemRead(state: GameState): GameState {
+  const c = state.character;
+  return {
+    ...state,
+    lastExplicitSystemRead: {
+      turn: state.turn ?? 0,
+      level: c?.level ?? 1,
+      hp: c?.hp ?? 0,
+      maxHp: c?.maxHp ?? 0,
+      stats: { ...(c?.attributes ?? {}) },
+    },
+  };
+}
+
+function explicitReadWindow(state: GameState): { heading: string; lines: string[] } | null {
+  const snap = state.lastExplicitSystemRead;
+  if (!snap) return null;
+  return {
+    heading: 'SYSTEM',
+    lines: [`Level: ${snap.level}`, `HP: ${snap.hp} / ${snap.maxHp}`],
+  };
+}
+
+/** What changed since the previous explicit System read. A combat popup is not that previous read. */
 export function ledgerReadChanges(state: GameState): string[] | null {
   const now = buildLitrpgSystemWindow(state);
-  const before = now ? lastPaintedWindow(state) : null;
+  const before = now ? (explicitReadWindow(state) ?? lastPaintedWindow(state)) : null;
   if (!now || !before) return null;
   const was = new Map(before.lines.map(windowField));
   const seen = new Set<string>();
@@ -158,7 +195,21 @@ export function ledgerReadChanges(state: GameState): string[] | null {
   return out;
 }
 
-/** The writer's fact for a ledger read: only the change, never the sheet. */
+/** Full structured sheet for an explicit System read: level, HP, MP, XP, stats, and skills. */
+export function ledgerReadSnapshot(state: GameState): string {
+  const sheet = buildLitrpgSystemWindow(state);
+  if (!sheet) return '';
+  const lines = [...sheet.lines];
+  if (!lines.some((line) => /^Skills:/i.test(line))) {
+    const named = (state.character?.namedSkills ?? [])
+      .map((row) => (row.level != null ? `${row.id} ${row.level}` : row.id))
+      .filter(Boolean);
+    lines.push(`Skills: ${named.length ? named.join(', ') : 'none recorded'}`);
+  }
+  return lines.join('; ');
+}
+
+/** The writer's change line for a ledger read. The full sheet is supplied beside it. */
 export function ledgerChangeFact(changes: string[] | null | undefined): string {
   if (!changes) return 'First read: the game shows the whole window; there is nothing earlier to compare.';
   return changes.length ? `Changed since the last read: ${changes.join('; ')}.` : 'Nothing changed since the last read.';

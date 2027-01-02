@@ -196,7 +196,9 @@ describe('29z3 — prose glue', () => {
       currentLocation: 'Open Road',
     });
     const text = formatWriterFacingEvent(buildCompletedEventPacket(s, 'Walk on'));
-    expect(text).toMatch(/ACTION: write the consequence and world\/NPC response/);
+    expect(text).toMatch(/TURN RECORD/);
+    expect(text).toMatch(/already shown in UI/);
+    expect(text).not.toMatch(/typed: Walk on/);
     expect(text).toMatch(/Event on this stretch: the road brings a traveler/);
   });
 });

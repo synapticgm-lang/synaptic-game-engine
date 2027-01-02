@@ -12,6 +12,22 @@ import { openingCastLabel } from './openingEstablishment.ts';
 import { presentNpcRecords } from './npcRecords.ts';
 import { isJourneyUnderway } from './travelJourney.ts';
 import { splitProseSentences } from './proseSentences.ts';
+import { livingHostileRoster } from './hostileRoster.ts';
+import { resolveCarriedConsumable, resolveCarriedItem } from './itemResolver.ts';
+import { SEEK_VERB, opensByTravelling, soughtPhrase, typedDestination } from './placeSeek.ts';
+import { hubsForBibleId } from './outdoorHubs.ts';
+
+/** Local copy so the edge intent parser does not pull the ability-point module graph. */
+function looksLikeStatSpendLine(input: string): boolean {
+  const t = (input ?? '').replace(/\s+/g, ' ').trim();
+  if (!t) return false;
+  if (/^stat:/i.test(t) || /^(?:label:)?\+\d+\s+[a-z]+$/i.test(t)) return true;
+  if (/^let the system choose$/i.test(t) || /\blet the system (?:choose|pick|decide|spend)\b/i.test(t)) return true;
+  const ability = /\b(?:constitution|strength|dexterity|intelligence|wisdom|charisma|con|str|dex|int|wis|cha)\b/i;
+  const spend = /\b(?:raise|put|add|spend|assign|allocate|increase|boost|invest|pump|level up|use|apply|commit|choose|pick)\b/i;
+  if (/\b(?:stat\s+points?|unspent)\b/i.test(t) && (spend.test(t) || ability.test(t))) return true;
+  return spend.test(t) && ability.test(t);
+}
 
 /**
  * Deleted injection (2026-08-30W). Was `groundPlayerAction` for attack/flee
@@ -142,15 +158,15 @@ const RULES: { kind: IntentKind; re: RegExp; label: string }[] = [
   { kind: 'observe', re: /\b(practice|test\s+(?:the\s+)?[\w'-]+(?:\s+[\w'-]+){0,3}\s+balance|a\s+few\s+swings|warm[- ]?up)\b/i, label: 'Practice' },
   { kind: 'attack', re: /\b(attack|strike|slash|stab|shoot|fight|hit|melee|cast fireball|swing\s+(?:at|toward|towards)|grapple|shove|punch|wrestle|brawl|fistfight|unarmed)\b/i, label: 'Attack' },
   { kind: 'cast', re: /\b(cast|channel|invoke|spell)\b/i, label: 'Cast / magic' },
-  { kind: 'use_item', re: /\b(use|drink|eat|equip|wield|draw|throw|deploy|attune)\b/i, label: 'Use item' },
+  { kind: 'use_item', re: /\b(use|drink|quaff|swallow|gulp|uncork|eat|equip|wield|throw|deploy|attune)\b/i, label: 'Use item' },
   { kind: 'talk', re: TALK_VERB, label: 'Talk' },
   { kind: 'search', re: /\b(search|loot|rummage|investig\w*|open chest|pick lock)\b/i, label: 'Search / interact' },
   // T10AB — "Read <person>" is Wisdom (Insight); document/search "read the page" stays search/observe below.
   { kind: 'observe', re: /\bread\s+[A-Z]/i, label: 'Insight' },
-  { kind: 'observe', re: /\b(observ\w*|scan|listen|look|study|inspect|watch|assess|examin\w*)\b/i, label: 'Observe' },
+  { kind: 'observe', re: /\b(observ\w*|scan|listen|look|study|inspect|watch|assess|examin\w*|check(?:s|ed|ing)?\s+(?:myself|my(?:self)?|wounds|injuries))\b/i, label: 'Observe' },
   // Brief 20 — travel / wait are plain action ids (move / observe), not free-text "other".
   // Wait only: bare "hold" must not steal "hold the door" / "hold him" into observe.
-  { kind: 'move', re: /\b(go|move|walk|travel|sneak|climb|enter|leave|head|approach|edge toward)\b/i, label: 'Move' },
+  { kind: 'move', re: /\b(go|move|walk|travel|sneak|climb|enter|leave|head|approach|edge toward|push deeper|go deeper|press deeper)\b/i, label: 'Move' },
   { kind: 'observe', re: /\b(wait|pause|stand\s+still)\b/i, label: WAIT_INTENT_LABEL },
   { kind: 'rest', re: /\b(rest|sleep|camp|recover|bandage)\b/i, label: 'Rest' },
 ];
@@ -168,7 +184,7 @@ export function isAskNearbyPerson(action: string): boolean {
 }
 
 const LOOK_OR_PHYSICAL =
-  /\b(look around|look towards?|look at|look for|scout|search|inspect|scan|examin|assess|watch|study|enter|sneak|attack|go to|walk to|walk away|head to|approach|circle|survey|flee|run away|retreat|escape|back away|leave|what'?s?\s+(?:is\s+)?around|around me|surroundings)\b/i;
+  /\b(look around|look towards?|look at|look for|scout|search|inspect|scan|examin|assess|watch|study|enter|sneak|attack|strike|hit|swing|go to|walk to|walk away|head to|approach|circle|survey|flee|run away|retreat|escape|back away|leave|travel|walk|rest|recover|drink|heal|repair|mend|sharpen|check myself|check my|what'?s?\s+(?:is\s+)?around|around me|surroundings|push deeper|go deeper|press deeper)\b/i;
 
 const SPEECH_OR_PROTEST =
   /\b(who'?s in charge|who is in charge|didn'?t agree|don'?t agree|are you joking|are you (?:serious|kidding)|i didn'?t (?:sign(?:\s+up)?|ask for|agree)|not agreeing|good luck\b|who'?s responsible|who (?:runs|controls) this|this is (?:a joke|ridiculous)|i didn'?t (?:ask|want) (?:for )?this|bend the knee|why should i|not much use|what(?:'s| is) (?:in )?it for me|don'?t (?:tell me|order me|make me)|who (?:are you|do you think)|i(?:'| a)?m not (?:your|here to)|i just (?:bend|kneel|obey|agree))\b/i;
@@ -198,8 +214,12 @@ export function isRoomLayoutExploreAsk(action: string): boolean {
 export function isSpeechOrProtest(action: string): boolean {
   const t = action.replace(/\s+/g, ' ').trim();
   if (!t) return false;
-  if (LOOK_OR_PHYSICAL.test(t)) return false;
+  // A question or protest stays talk even when a noun like "the watch" matches a look verb.
+  if (/\?/.test(t) && !isRoomLayoutExploreAsk(t)) return true;
+  if (LOOK_OR_PHYSICAL.test(t) || looksLikeStatSpendLine(t)) return false;
   if (isRoomLayoutExploreAsk(t)) return false;
+  // A haggle or purchase is a commercial act. The broad "I …" heuristic must not tag it as talk.
+  if (/\b(?:haggle|barter|bargain|buy|sell|purchase)\b/i.test(t) && !TALK_VERB.test(t)) return false;
   if (SPEECH_OR_PROTEST.test(t)) return true;
   // Brief 20 — bare "wait" / "wait and watch" is observe, not speech; only "Wait, …" interjections stay talk.
   if (/^(?:who|what|why|how|where|hey|excuse me)\b/i.test(t)) return true;
@@ -211,7 +231,7 @@ export function isSpeechOrProtest(action: string): boolean {
     return true;
   }
   if (
-    !/\b(search|loot|attack|run|walk|go|enter|grab|draw|swing|look around|scan|inspect|flee|leave|retreat|escape)\b/i.test(t)
+    !/\b(search|loot|attack|strike|hit|run|walk|go|enter|grab|draw|swing|look around|scan|inspect|flee|leave|retreat|escape|travel|rest|recover|drink|heal|repair|mend|sharpen|check myself|check what|look back|point me|push|deeper)\b/i.test(t)
     && (/\b(i|i'm|i'd|we|you can'?t|not if|not much)\b/i.test(t) || /^["'“]/.test(t))
     && t.split(/\s+/).length <= 40
   ) {
@@ -246,13 +266,28 @@ export function primaryActionClause(input: string): string {
  * Map free-text player input to a coarse programmatic intent.
  * Used for Warden rules and turn summaries — not a full command language yet.
  */
-export function parsePlayerIntent(input: string, _state?: GameState): PlayerIntent {
-  const intent = readIntent(input);
+export function parsePlayerIntent(input: string, state?: GameState): PlayerIntent {
+  const intent = readIntent(input, state);
   return aimsAtSelf(input) ? { ...intent, targetsSelf: true } : intent;
 }
 
-function readIntent(input: string): PlayerIntent {
+function readIntent(input: string, state?: GameState): PlayerIntent {
+  const ctx = sheetContextFromState(state);
+  const steps = parsePlayerSteps(input, ctx).steps;
+  const executedAttack = steps.find((step) => step.action === 'attack');
+  const primary = executedAttack ?? steps.find((step) => step.action !== 'other' || step.unplacedMove) ?? steps[0];
+  if (primary?.unplacedMove) return { kind: 'move', label: 'Move', targets: [] };
+  if (primary) return intentFromStep(primary);
   const text = primaryActionClause(input);
+  if (/\btake\s+stock\b/i.test(input)) {
+    return { kind: 'observe', label: 'Observe', targets: [] };
+  }
+  if (looksLikeStatSpendLine(input) || looksLikeStatSpendLine(text)) {
+    return { kind: 'observe', label: 'Observe', targets: [] };
+  }
+  if (/\b(?:system panel|check my level|my level)\b/i.test(input) && !looksLikeStatSpendLine(input)) {
+    return { kind: 'observe', label: 'Observe', targets: [] };
+  }
   if (isRoomLayoutExploreAsk(text) || isRoomLayoutExploreAsk(input)) {
     return { kind: 'observe', label: 'Observe', targets: [] };
   }
@@ -269,6 +304,15 @@ function readIntent(input: string): PlayerIntent {
       return { kind: 'refuse', label: 'Refuse / protest', targets: [] };
     }
     return { kind: 'talk', label: 'Talk / protest', targets: [] };
+  }
+  if (isWeaponDrawPrep(text) || isWeaponDrawPrep(input)) {
+    return { kind: 'attack', label: 'Attack', targets: [] };
+  }
+  if ((isRetrospectiveRead(text) || isRetrospectiveRead(input)) && !addressedQuestion(text || input)) {
+    return { kind: 'observe', label: 'Personal record', targets: [] };
+  }
+  if (/^read\s+[A-Z]/i.test(text) || /^read\s+[A-Z]/i.test(input)) {
+    return { kind: 'observe', label: 'Insight', targets: [] };
   }
   const statusChip = isSystemStatusChip(input);
   for (const rule of RULES) {
@@ -391,7 +435,16 @@ export type IntentStepAction =
   | 'sneak'
   | 'take'
   | 'buy'
-  | 'recall';
+  | 'recall'
+  | 'system_read'
+  | 'stat_spend'
+  | 'stat_refuse'
+  | 'craft'
+  | 'inspect'
+  | 'insight'
+  | 'status_read'
+  | 'mediate'
+  | 'heal';
 
 export interface IntentDeal {
   kind: DealKind;
@@ -433,8 +486,14 @@ export interface IntentSheetContext {
   /** Named people actually here this beat (scene present ∪ live encounter). Speech reactions only open for these. */
   present?: string[];
   places: string[];
+  /** Every place the player can name as a destination: `places` and the campaign's own map. */
+  destinations?: string[];
+  here?: string | null;
   items: string[];
   lastAddressee?: string | null;
+  engineMode?: string | null;
+  /** Living hostiles actually here. A challenge with none of these is not an attack. */
+  hostiles?: string[];
 }
 
 export interface StepResolution {
@@ -537,13 +596,266 @@ export function sheetContextFromState(state?: GameState | null): IntentSheetCont
     }
     return out;
   };
+  const hostiles = livingHostileRoster(state);
   return {
     people: uniq(people),
     present: uniq(present),
     places: uniq(places),
+    destinations: uniq([...places, ...hubsForBibleId(state.campaignBibleId).map((hub) => hub.name)]),
+    here: state.currentLocation ?? null,
     items: uniq(items),
     lastAddressee: state.sceneFacts?.lastAddressee ?? null,
+    engineMode: state.engineMode ?? null,
+    hostiles: uniq(hostiles),
   };
+}
+
+/** Quoted speech and purpose tails are not the performed action. */
+function performedActionText(clause: string): string {
+  let text = (clause ?? '').replace(/["“][^"”]*["”]/g, ' ');
+  text = text.replace(/\b(?:to|for)\s+(?:fight|attack|strike|hunt|kill|challenge)\b[\s\S]*$/i, ' ');
+  text = text.replace(/\bhunting for\b[\s\S]*$/i, ' ');
+  text = text.replace(/\blooking for\b[\s\S]*$/i, ' ');
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+function executedAttackVerb(clause: string): boolean {
+  const performed = performedActionText(clause);
+  if (!performed) return false;
+  if (/\b(?:come out and fight|fight me|challenge)\b/i.test(performed) && !/\b(?:attack|strike|slash|stab|shoot|hit|swing)\b/i.test(performed)) {
+    return false;
+  }
+  return /\b(?:attack|strike|slash|stab|shoot|fight|hit|melee|swing\s+(?:at|toward|towards)|grapple|shove|punch)\b/i.test(performed);
+}
+
+function spokenChallengeOrCall(clause: string): boolean {
+  const text = clause ?? '';
+  if (executedAttackVerb(text)) return false;
+  return /\b(?:call out|challenge|come out and fight|fight me)\b/i.test(text);
+}
+
+/** The person a challenge, accusation, or hard question is put to: the name right after the verb. */
+export const CONFRONTED_PERSON =
+  /\b(?:[Cc]hallenge|[Cc]onfront|[Pp]ress|[Aa]ccuse|[Qq]uestion|[Ii]nterrogate|[Cc]all(?:\s+out)?)\s+(?:the\s+)?([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){0,2})/;
+
+/** The text puts another first name before this person's last name: "Faye Hart" is not Nessa Hart. */
+export function namesSomeoneElse(text: string, name: string): boolean {
+  const words = name.trim().split(/\s+/);
+  if (words.length < 2) return false;
+  const last = (words[words.length - 1] ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const hit = (text ?? '').match(new RegExp(`\\b([A-Z][a-z'’-]+)\\s+${last}\\b`));
+  // The first word of the line is a verb with a capital ("Ask Hart"), not a first name.
+  return !!hit && (hit.index ?? 0) > 0 && !words.includes(hit[1] ?? '');
+}
+
+function confrontsPerson(clause: string, ctx: IntentSheetContext): boolean {
+  const who = low((clause.match(CONFRONTED_PERSON)?.[1] ?? '').replace(/['’]s$/, '')).trim();
+  if (!who) return false;
+  if ([...ctx.places, ...ctx.items].some((name) => low(name).includes(who))) return false;
+  // A full name is a person even when nobody here has it. One bare word has to be someone known.
+  return /\s/.test(who) || [...ctx.people, ...(ctx.present ?? [])].some((name) => low(name).split(/\s+/).includes(who));
+}
+
+/** Existing System-read phrases, owned here so later stages do not reclassify the line. */
+export function isSystemReadClause(clause: string, ctx: IntentSheetContext = { people: [], places: [], items: [] }): boolean {
+  const text = (clause ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) return false;
+  if (looksLikeStatSpendLine(text)) return false;
+  if (ctx.engineMode === 'litrpg' && /^take stock\b/i.test(text)) return true;
+  return /\bpanel\b|\bcheck status\b|\bping(?:\s+the)?\s+system\b|\b(?:open|check|read)\s+(?:the\s+)?system\b|\bsystem\b[\s\S]{0,48}\b(?:bearings|level|status|panel|stats|skills)\b|\bcheck my (?:system panel|level)\b|^(?:read the device|look inward|ask the world|check your level|reach into the pocket|ping the system(?:\s+for\s+bearings)?)$/i.test(text);
+}
+
+/** Personal history, skill, craft record, or relationship standing — never speech or craft. */
+export function isRetrospectiveRead(clause: string): boolean {
+  const text = (clause ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) return false;
+  if (/\blook back over\b/i.test(text)) return true;
+  if (/\bcheck what\b[\s\S]{0,80}\b(?:skill|gained|forged|made)\b/i.test(text)) return true;
+  if (/\bhow\s+[\w][\w\s'-]{0,40}\s+regards?\s+me\b/i.test(text)) return true;
+  if (/\bwhether I am a (?:black)?smith\b/i.test(text)) return true;
+  if (/\btake\s+stock\b/i.test(text)) return true;
+  return false;
+}
+
+function addressedQuestion(text: string): boolean {
+  const line = (text ?? '').replace(/\s+/g, ' ').trim();
+  if (!line) return false;
+  if (/^(?:ask|i ask|talk to|speak to)\b/i.test(line)) return true;
+  return /\b(?:ask|tell me)\b/i.test(line) && /\b(?:where|what|whether|who|why|how|if)\b/i.test(line);
+}
+
+function governingQuestion(text: string): boolean {
+  const line = (text ?? '').replace(/\s+/g, ' ').trim();
+  if (!line) return false;
+  const spoken = line.replace(/"[^"]*"|'[^']*'/g, ' ').replace(/\s+/g, ' ').trim();
+  if (isRetrospectiveRead(spoken) && !addressedQuestion(spoken)) return false;
+  if (/\?/.test(spoken)) return true;
+  if (/^(?:ask|i ask)\b/i.test(spoken)) return true;
+  return /\b(?:whether|where (?:i|we) can|where can|what it costs|how much)\b/i.test(spoken)
+    && /\b(?:ask|tell me)\b/i.test(spoken);
+}
+
+function isOpeningClaimChip(clause: string): boolean {
+  const text = (clause ?? '').replace(/\s+/g, ' ').trim();
+  return /^opening:(?:accept|refuse)$/i.test(text)
+    || /^(?:claim your|enroll and claim|refuse the claim)\b/i.test(text);
+}
+
+function isReadinessOnly(clause: string): boolean {
+  return /\bready to (?:fight|strike|attack)\b/i.test(clause ?? '')
+    && !/\b(?:attack|strike|slash|stab|shoot|swing\s+at|challenge)\b/i.test((clause ?? '').replace(/\bready to (?:fight|strike|attack)\b/gi, ' '));
+}
+
+function personInsightTarget(clause: string, ctx: IntentSheetContext): string | null {
+  const raw = /^(?:read)\s+(.+)$/i.exec((clause ?? '').trim())?.[1]?.replace(/[.!?]+$/, '').trim();
+  if (!raw) return null;
+  const pool = [...(ctx.present ?? []), ...(ctx.people ?? [])];
+  return pickFromPool(raw, pool) ?? pickFromPool(clause, pool);
+}
+
+function escapeRe(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const CHIP_ID = /^(?:exit|person|object|item|prop|quest-route|journey|typed|stat|class|origin|travel|recruit|opening):/i;
+
+function slugToken(name: string): string {
+  return (name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+function personFromChipId(chipId: string, ctx: IntentSheetContext): string | null {
+  const hit = chipId.match(/^person:(.+):(talk|ask|insight|read|skill|press|agenda)$/i);
+  if (!hit?.[1]) return null;
+  const id = hit[1].toLowerCase();
+  const pool = [...(ctx.present ?? []), ...(ctx.people ?? [])];
+  const ranked = pool
+    .map((name) => name.trim())
+    .filter((name) => name.length >= 2)
+    .sort((a, b) => b.length - a.length);
+  return ranked.find((name) => {
+    const slug = slugToken(name);
+    return slug === id || id.endsWith(slug) || id.includes(slug) || slug.includes(id.replace(/^town-/, ''));
+  }) ?? null;
+}
+
+/** Chip ids are mechanical plans. Their display text is never reclassified as English. */
+export function chipActionPlan(input: string, ctx: IntentSheetContext = { people: [], places: [], items: [] }): IntentStep[] | null {
+  const text = (input ?? '').replace(/\s+/g, ' ').trim();
+  if (!text || (!CHIP_ID.test(text) && !/^INTENT_/i.test(text))) return null;
+  const person = text.match(/^person:(.+):(talk|ask|insight|read|skill|press|agenda)$/i);
+  if (person) {
+    const who = personFromChipId(text, ctx);
+    const kind = person[2]!.toLowerCase();
+    const action: IntentStepAction = kind === 'ask'
+      ? 'ask_about'
+      : kind === 'insight' || kind === 'read' || kind === 'skill'
+        ? 'insight'
+        : 'talk';
+    return [{ action, target: who, addressee: action === 'insight' ? null : who, topic: null, say: null, destination: null, tone: null, deal: null, clause: text }];
+  }
+  if (/^opening:accept$/i.test(text)) {
+    return [{ action: 'other', target: null, addressee: null, topic: null, say: null, destination: null, tone: null, deal: null, clause: text }];
+  }
+  if (/^opening:refuse$/i.test(text)) {
+    return [{ action: 'refuse', target: null, addressee: null, topic: null, say: null, destination: null, tone: null, deal: null, clause: text }];
+  }
+  const travel = text.match(/^exit:([^:]+):travel$/i);
+  if (travel) {
+    return [{ action: 'move', target: travel[1] ?? null, addressee: null, topic: null, say: null, destination: travel[1] ?? null, tone: null, deal: null, clause: text }];
+  }
+  if (/^INTENT_LOOK_AROUND$/i.test(text) || /^INTENT_INSPECT$/i.test(text)) {
+    return [{ action: 'observe', target: null, addressee: null, topic: null, say: null, destination: null, tone: null, deal: null, clause: text }];
+  }
+  return null;
+}
+
+/** Bind known place and person names before mechanical keywords are read. */
+export function maskKnownEntities(clause: string, ctx: IntentSheetContext = { people: [], places: [], items: [] }): string {
+  let text = (clause ?? '').replace(/\s+/g, ' ').trim();
+  const names = [...(ctx.places ?? []), ...(ctx.people ?? []), ...(ctx.present ?? [])]
+    .map((name) => name.trim())
+    .filter((name) => name.length >= 3)
+    .sort((a, b) => b.length - a.length);
+  for (const name of names) {
+    text = text.replace(new RegExp(`\\b${escapeRe(name)}\\b`, 'gi'), ' __ENT__ ');
+  }
+  text = text.replace(/\b(?:spire\s+)?coin\s+exchange\b/gi, ' __ENT__ ');
+  text = text.replace(/\bmana\s+crystal\s+exchange\b/gi, ' __ENT__ ');
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * "Forge" and "smith" are work only as a verb with something to make. After an article, or with nothing following,
+ * they are the place and the trade.
+ */
+const FORGE_WORK = /(?:^|\b(?:i|we|to|and|then|will|can|could|would|should|must|shall|i['’]ll|now|carefully|quickly|try)\s+|,\s*)(?:forge|smith)\s+(?!(?:at|in|on|by|near|beside|where|who|whom|whose|that|which|and|or|for|from|with|to|is|was|again|here|there)\b)(?=\S)/i;
+const MEND_WORK = /\b(?:repair(?:s|ed|ing)?|mend(?:s|ed|ing)?|sharpen(?:s|ed|ing)?)\b/i;
+/** Making something at a forge says the same as forging it. */
+const MADE_AT_FORGE = /\b(?:make|craft|shape|beat)\s+(?!(?:(?:my|our)\s+way|for|sure|camp|it|peace)\b)(?=\S)/i;
+const FORGE_NAMED = /\b(?:forge|smithy|anvil)\b/i;
+
+/** What follows the smithing verb of a clause, or null. A verb inside "look for somewhere to forge a knife" is only what is sought. */
+function craftedWords(clause: string, ctx?: IntentSheetContext): string | null {
+  const text = maskKnownEntities(clause, ctx);
+  const verb = text.match(MEND_WORK) ?? text.match(FORGE_WORK) ?? (FORGE_NAMED.test(text) ? text.match(MADE_AT_FORGE) : null);
+  if (!verb) return null;
+  const end = (verb.index ?? 0) + verb[0].length;
+  const seek = text.slice(0, end).match(SEEK_VERB);
+  // A new act after "and" or "then" is its own work, not part of what is sought.
+  if (seek && !/\b(?:and|then)\b|[,;]/i.test(text.slice((seek.index ?? 0) + seek[0].length, end))) return null;
+  return text.slice(end).trim();
+}
+
+function craftActClause(clause: string, ctx?: IntentSheetContext): boolean {
+  const text = (clause ?? '').replace(/\s+/g, ' ').trim();
+  if (!text || governingQuestion(text) || clauseHasSpeechMarker(text) || isRetrospectiveRead(text)) return false;
+  if (/\b(?:mention|whether|about)\b/i.test(text)) return false;
+  const works = craftedWords(text, ctx) != null;
+  // Buying, showing, opening, looting, talking, and attacking are never smithing
+  // unless the same line also does a smith's work.
+  if (/^(?:i\s+)?(?:buy|purchase|show|open|loot|talk|ask|attack)\b/i.test(text) && !works) return false;
+  if (works) return true;
+  if (/\b(?:hammer|heat)\b/i.test(text) && /\binto\b/i.test(text)) return true;
+  if (/\b(?:hammer and tongs|tongs and hammer)\b/i.test(text) && /\b(?:forge|nail|horseshoe|blade|sword)\b/i.test(text)) return true;
+  return false;
+}
+
+/** A craft product is an item noun phrase, never the player's raw sentence. */
+function craftNounPhrase(raw: string): string | null {
+  const product = (raw ?? '')
+    .replace(/[?.!,].*$/, '')
+    .replace(/\s+(?:from|at|for|with)\s+.*$/i, '')
+    .replace(/\s+or\s+.*$/i, '')
+    .replace(/^(?:of|on)\s+(?:(?:a|an|the)\s+)?/i, '')
+    .replace(/^(?:a|an|the)\s+/i, '')
+    .trim();
+  if (!product || /^(?:i|we|you)\b/i.test(product)) return null;
+  if (/\b(?:buy|show|open|loot|talk|attack)\b/i.test(product)) return null;
+  return product;
+}
+
+/** Product or held item named by a craft clause. Articles are whole words, never a sliced letter. */
+export function craftProductFromClause(clause: string, items: string[] = [], ctx?: IntentSheetContext): string | null {
+  const text = (clause ?? '').replace(/\s+/g, ' ').trim();
+  if (!craftActClause(text, ctx ?? { people: [], places: [], items })) return null;
+  const held = items.find((name) => name.length >= 3 && text.toLowerCase().includes(name.toLowerCase()));
+  if (/\b(?:repair(?:s|ed|ing)?|mend(?:s|ed|ing)?|sharpen(?:s|ed|ing)?)\b/i.test(text)) {
+    if (held) return held;
+    const repaired = text.match(/\b(?:repair(?:s|ed|ing)?|mend(?:s|ed|ing)?|sharpen(?:s|ed|ing)?)\s+(?:(?:my|a|an|the)\s+)?(.+)$/i);
+    return repaired?.[1] ? craftNounPhrase(repaired[1]) : null;
+  }
+  const into = text.match(/\binto\s+(?:(?:a|an|the)\s+)?(.+)$/i);
+  if (into?.[1]) {
+    const product = craftNounPhrase(into[1]);
+    if (product) return product;
+  }
+  const product = craftNounPhrase(craftedWords(text, ctx) ?? '');
+  if (product && !/__ENT__/i.test(product)) return product;
+  return held ?? null;
+}
+
+function isWeaponDrawPrep(clause: string): boolean {
+  return /\b(?:draw|unsheathe|ready)\s+(?:(?:my|the|your)\s+)?(?:weapon|sword|blade|steel|shortsword)\b/i.test(clause ?? '');
 }
 
 /** Letter/digit — apostrophe neighbours for I'll / 'em / don't (not a quote delimiter). */
@@ -627,6 +939,69 @@ const TRAILING_SAID_QUOTE = new RegExp(
   'gi',
 );
 
+const NAME_RUN = String.raw`(?:[Tt]he\s+)?[A-Z][\w'’-]*(?:\s+[A-Z][\w'’-]*)*`;
+const PRONOUN = String.raw`(?:[Hh]e|[Ss]he|[Tt]hey|[Yy]ou|I|[Oo]ne of them)`;
+const COMMON_NOUN = String.raw`(?:[Tt]he|[Aa]n?|[Aa]nother|[Oo]ne|[Hh]is|[Hh]er|[Tt]heir)\s+[a-z][\w'’-]*(?:\s+[a-z][\w'’-]*)?`;
+/** The verb shares the subject its clause opened with: "Dara looked up and said". */
+const SHARES_SUBJECT = /\b(?:and|then|but|or|\w+ly)$/;
+const CLAUSE_BREAK = new RegExp(
+  String.raw`[,;:—–]\s*(?:(?:and|but|while|as|then|so)\s+)?|\s+(?:and|but|while|as|when|until)\s+(?=(?:${PRONOUN}|${COMMON_NOUN}|[A-Z][\w'’-]*)\s)`,
+);
+
+const CLOSED_OFF_TAG = new RegExp(String.raw`^${NAME_RUN}\s+(?:${SPEECH_VERB})\.$`);
+
+type KnownPerson = (name: string) => boolean;
+
+/** Who one clause is about: the pronoun or noun it opens with, else a known person in it, else a name in it. */
+function clauseSubject(clause: string, known: KnownPerson): { who: string; sure: boolean } | null {
+  const opening = clause.match(new RegExp(String.raw`^(?:${PRONOUN}|${COMMON_NOUN})(?=\s|$)`))?.[0];
+  if (opening) return { who: opening, sure: true };
+  const names = [...clause.matchAll(new RegExp(String.raw`(?<![\w'’-])${NAME_RUN}`, 'g'))]
+    .map((m) => ({ name: m[0], next: clause.slice(m.index + m[0].length) }))
+    .filter((row) => !/['’]s?$/.test(row.name));
+  const person = names.find((row) => known(row.name));
+  if (person) return { who: person.name, sure: true };
+  // "At the forge", "With a nod": a capital that only opens the sentence is not a name.
+  const named = names.find((row) => !new RegExp(String.raw`^\s+${COMMON_NOUN}`).test(row.next));
+  return named ? { who: named.name, sure: false } : null;
+}
+
+/**
+ * Who owns the verb that `lead` runs up to (one sentence's narration, verb excluded). The words beside the verb
+ * are the speaker only when they are a name, a pronoun, or a noun. Otherwise the subject of the clause is.
+ */
+function subjectBefore(lead: string, known: KnownPerson = () => false): string {
+  const text = lead.replace(/\s+/g, ' ').trim();
+  const beside = text.match(new RegExp(String.raw`(?:^|\s)(${PRONOUN}|${NAME_RUN})$`))?.[1];
+  if (beside) return beside.replace(/^(?:Then|And|But|So)\s+(?=[A-Z])/, '');
+  const noun = text.match(new RegExp(String.raw`(?:^|\s)(${COMMON_NOUN})$`))?.[1];
+  if (noun && !SHARES_SUBJECT.test(noun)) return noun;
+  let named = '';
+  for (const clause of text.split(CLAUSE_BREAK).map((row) => row.trim()).filter(Boolean).reverse()) {
+    const subject = clauseSubject(clause, known);
+    if (subject?.sure) return subject.who;
+    named ||= subject?.who ?? '';
+  }
+  return named || text.split(' ').slice(-3).join(' ');
+}
+
+/** A quote with a said-tag. `leadStart` is where its sentence opens, `verbStart` where the tag's verb does. */
+type TaggedQuote = { who: string; verb: string; quote: string; leadStart: number; verbStart: number; start: number; end: number };
+
+function leadingTags(text: string, known?: KnownPerson): TaggedQuote[] {
+  return [...text.matchAll(NPC_SAID_QUOTE)].map((m) => {
+    const verbStart = m.index + m[0].indexOf(m[2]!, m[1]!.length);
+    const lead = text.slice(0, verbStart).split(/["“”]\s*|[.!?]\s+/).pop() ?? '';
+    return { who: subjectBefore(lead, known), verb: m[2]!, quote: m[5]!, leadStart: verbStart - lead.length, verbStart, start: m.index, end: m.index + m[0].length };
+  });
+}
+
+function trailingTags(text: string, known?: KnownPerson): TaggedQuote[] {
+  return [...text.matchAll(TRAILING_SAID_QUOTE)].map((m) => ({
+    who: subjectBefore(m[4]!, known), verb: m[5]!, quote: m[2]!, leadStart: m.index, verbStart: m.index + m[0].length - m[5]!.length, start: m.index, end: m.index + m[0].length,
+  }));
+}
+
 function foldSpeech(t: string): string {
   // T10S — curly apostrophes / quotes must not block PC-quote reattribution (Silas’s vs Silas's).
   return t
@@ -666,15 +1041,7 @@ export function npcHoldsPcQuote(prose: string, playerInput: string, pcName?: str
   const want = foldSpeech(said);
   const pcFirst = pcFirstOf(pcName);
   const text = (prose ?? '').replace(/\s+/g, ' ');
-  for (const m of text.matchAll(NPC_SAID_QUOTE)) {
-    if (isPcSpeaker(m[1] ?? '', pcFirst)) continue;
-    if (quoteMatchesPcSay(m[5] ?? '', want)) return true;
-  }
-  for (const m of text.matchAll(TRAILING_SAID_QUOTE)) {
-    if (isPcSpeaker(m[4] ?? '', pcFirst)) continue;
-    if (quoteMatchesPcSay(m[2] ?? '', want)) return true;
-  }
-  return false;
+  return [...leadingTags(text), ...trailingTags(text)].some((tag) => !isPcSpeaker(tag.who, pcFirst) && quoteMatchesPcSay(tag.quote, want));
 }
 
 /**
@@ -688,16 +1055,16 @@ export function givePcTheirQuote(prose: string, playerInput: string, pcName?: st
   const pc = (pcName ?? '').trim().split(/\s+/)[0] || 'You';
   const pcFirst = pc.toLowerCase();
   let next = (prose ?? '').replace(/\s+/g, ' ');
-  next = next.replace(NPC_SAID_QUOTE, (full, speaker: string, verb: string, punct: string, open: string, quote: string, close: string) => {
-    if (isPcSpeaker(speaker, pcFirst)) return full;
-    if (!quoteMatchesPcSay(quote, want)) return full;
-    return `${pc} ${verb}${punct ?? ', '}${open}${quote}${close}`;
-  });
-  next = next.replace(TRAILING_SAID_QUOTE, (full, open: string, quote: string, close: string, speaker: string, verb: string) => {
-    if (isPcSpeaker(speaker, pcFirst)) return full;
-    if (!quoteMatchesPcSay(quote, want)) return full;
-    return `${pc} ${verb}, ${open}${quote}${close}`;
-  });
+  const stolen = (tag: TaggedQuote) => !isPcSpeaker(tag.who, pcFirst) && quoteMatchesPcSay(tag.quote, want);
+  for (const tag of leadingTags(next).filter(stolen).reverse()) {
+    // The name beside the verb gives way to the PC. With no name there, the whole tag sentence does.
+    const lead = next.slice(tag.leadStart, tag.verbStart).trimEnd();
+    const from = lead.endsWith(tag.who) ? tag.leadStart + lead.length - tag.who.length : tag.leadStart;
+    next = `${next.slice(0, from)}${pc} ${next.slice(tag.verbStart)}`;
+  }
+  for (const tag of trailingTags(next).filter(stolen).reverse()) {
+    next = `${next.slice(0, tag.start)}${pc} ${tag.verb}, "${tag.quote}"${next.slice(tag.end)}`;
+  }
   // T10AI — writer "said the words" / "spoke the words" swallows the typed line; paint the quote.
   // SRD 5.2.1 Communicating — the speaker's words stay theirs (Wizards of the Coast, CC BY 4.0).
   const wordsShell =
@@ -759,6 +1126,8 @@ export function stripUnauthorizedNpcSpeech(
   present: Array<string | PresentSpeaker> = [],
   /** Quotes whose speaker the writer typed (token line speaker_tok): those words are judged by that speaker, not a tag word. */
   typed: ReadonlyArray<{ speaker: string; quote: string }> = [],
+  /** Living hostiles face the player this turn. */
+  hostiles = false,
 ): string {
   const text = (prose ?? '').replace(/\s+/g, ' ').trim();
   if (!text) return prose ?? '';
@@ -801,6 +1170,10 @@ export function stripUnauthorizedNpcSpeech(
     if (isPcSpeaker(speaker, pcFirst)) return false;
     // Seated speaker id: keep (no content echo filter).
     if (isPresent(speaker)) return false;
+    // Hostiles who stopped the player speak for themselves; the page need not name which of them does.
+    if (hostiles && !/[A-Z]/.test(speaker.replace(/^(?:The|An?|One|Another|He|She|They|I)\b/, ''))) return false;
+    // A said-tag pronoun is the open slot speaker when that person is here. It is not a second person.
+    if (/^(?:he|she|they|one of them)$/i.test(speaker.trim()) && slotWho && isPresent(slotWho)) return false;
     if (emptySceneAbsence) return true;
     if (noSlot && !slotIsCrowd) {
       const sp = foldSpeech(speaker);
@@ -824,42 +1197,32 @@ export function stripUnauthorizedNpcSpeech(
     return false;
   };
 
-  let next = text;
-  next = next.replace(NPC_SAID_QUOTE, (full, speaker: string, _v: string, _s: string, _o: string, quote: string) =>
-    drop(typedSpeakerOf(quote) ?? speaker) ? '' : full,
-  );
-  next = next.replace(TRAILING_SAID_QUOTE, (full, _o: string, quote: string, _c: string, speaker: string) =>
-    drop(typedSpeakerOf(quote) ?? speaker) ? '' : full,
-  );
-  // T10O — after a quote is stripped, collapse double stops and drop empty speech shells
-  // ("Jax … spoke.." / "said what they had come to say" with no remaining quote).
-  next = next.replace(/\s{2,}/g, ' ').replace(/\s+([.,!?])/g, '$1').replace(/([.!?]){2,}/g, '$1').trim();
-  if (!next) return next;
+  const known: KnownPerson = (name) => isPcSpeaker(name, pcFirst) || isPresent(name);
+  // T10O — collapse double stops before the empty speech shells are judged.
+  const next = text.replace(/\s+([.,!?])/g, '$1').replace(/([.!?]){2,}/g, '$1').trim();
   const kept: string[] = [];
   // Brief 94 — an utterance is one unit: a quote-led sentence with no tag right after a kept NPC quote
   // ("…," she said. "Camp past it.") is that speaker's words, kept or removed with them.
   let npcSpeaking = false;
-  for (const raw of splitProseSentences(next)) {
+  for (const raw of joinClosedOffTags(splitProseSentences(next))) {
     let s = raw.trim();
     if (!s) continue;
     const continues: boolean = npcSpeaking;
     npcSpeaking = false;
+    // A line from someone who is not here goes as a whole sentence, never as a cut inside one.
+    const tags = [...leadingTags(s, known), ...trailingTags(s, known)];
+    if (tags.some((tag) => drop(typedSpeakerOf(tag.quote) ?? tag.who))) continue;
     // T10P — invented PC dialogue drops when the player typed no quotes: PC-tagged lines,
     // and orphan quote-led sentences (continuation of invented PC talk).
     // A quote-led sentence cut from a typed quote ("…before. Most of them…") is still that speaker's words.
     const quoted = /["“]/.test(s) ? s.slice(s.search(/["“]/) + 1).split(/["”]/)[0]! : '';
     const typedOwner = typedSpeakerOf(quoted);
     const typedNpc = !!typedOwner && !isPcSpeaker(typedOwner, pcFirst);
-    const npcTagged = [...s.matchAll(NPC_SAID_QUOTE)].some((m) => !isPcSpeaker(m[1] ?? '', pcFirst))
-      || [...s.matchAll(TRAILING_SAID_QUOTE)].some((m) => !isPcSpeaker(m[4] ?? '', pcFirst));
+    const npcTagged = tags.some((tag) => !isPcSpeaker(tag.who, pcFirst));
+    // A line that calls the player by name is said to the player.
+    const saidToPc = pcFirst.length >= 2 && new RegExp(String.raw`,\s*${pcFirst}\s*[,.!?]`, 'i').test(quoted);
     if (!pcSaid && /["“]/.test(s) && !typedNpc) {
-      let invented = false;
-      for (const m of s.matchAll(NPC_SAID_QUOTE)) {
-        if (isPcSpeaker(m[1] ?? '', pcFirst)) invented = true;
-      }
-      for (const m of s.matchAll(TRAILING_SAID_QUOTE)) {
-        if (isPcSpeaker(m[4] ?? '', pcFirst)) invented = true;
-      }
+      let invented = tags.some((tag) => isPcSpeaker(tag.who, pcFirst));
       if (!invented && pcFirst) {
         const lead = new RegExp(
           String.raw`["“][^"”]+["”]\s*,?\s*(?:${pcFirst}|you)\s+(?:${SPEECH_VERB})\b`,
@@ -871,7 +1234,7 @@ export function stripUnauthorizedNpcSpeech(
         );
         if (lead.test(s) || mid.test(s)) invented = true;
       }
-      if (!invented && /^["“]/.test(s) && !npcTagged && !continues) invented = true;
+      if (!invented && /^["“]/.test(s) && !npcTagged && !continues && !saidToPc) invented = true;
       if (invented) continue;
     }
     if (/["“]/.test(s)) {
@@ -882,36 +1245,32 @@ export function stripUnauthorizedNpcSpeech(
     // T10S — a person "answered" with no quote claims a reply that isn't on the page.
     // Ambient "the street answered" / "nobody answered" stay. Else → said nothing.
     // T10AF — never leave "said nothing that…" splices: whole-clause rewrite when content follows
-    // "answered", and heal already-spliced "said nothing that/with/about…".
+    // "answered", and heal already-spliced "said nothing that…". "Said nothing about/with" is plain English.
     // T10AL — "answered that look/gaze" is a physical beat (PC or NPC), not empty speech; never
     // rewrite the PC's answered-look into "and Jax said nothing" after a period splice.
-    if (/\bsaid nothing\s+(?:that|with|about)\b/i.test(s)) {
+    // Pass 37 — a lead-in such as "she answered plainly" stays when the page already shows the quote.
+    const pageHasQuotedSpeech = /["“][^"”]{2,}["”]/.test(text);
+    if (/\bsaid nothing\s+that\b/i.test(s)) {
       if (/\bsaid nothing\s+that\s+(?:look|gaze|stare|glare|nod|shrug|smile|smirk)\b/i.test(s)) {
         // Physical complement left after a bad replace — restore "answered".
         s = s.replace(/\bsaid nothing\s+that\b/gi, 'answered that');
       } else {
-        const who =
-          s.match(
-            /\b([A-Z][\w'-]*(?:\s+[A-Z][\w'-]*){0,2}|he|she|they)\s+said nothing\s+(?:that|with|about)\b/i,
-          )?.[1] ?? null;
-        s = who ? `${who} said nothing.` : 'They said nothing.';
+        s = `${subjectBefore(s.slice(0, s.search(/\bsaid nothing\s+that\b/i)), known) || 'They'} said nothing.`;
       }
     } else if (
-      !/\b(?:nobody|no\s+one|nothing)\b/i.test(s)
-      && /\b(?:he|she|they|one of them|[A-Z][\w'-]*(?:\s+[A-Z][\w'-]*){0,2})\s+answered\b/.test(s)
-      && !/\banswered\s+that\s+(?:look|gaze|stare|glare|nod|shrug|smile|smirk)\b/i.test(s)
+      !pageHasQuotedSpeech
+      && !/\b(?:nobody|no\s+one|nothing)\b/i.test(s)
+      && /\b(?:he|she|they|one of them|[A-Z][\w'-]*(?:\s+[A-Z][\w'-]*){0,2})\s+(?:answered|replied)\b/.test(s)
+      && !/\b(?:answered|replied)\s+that\s+(?:look|gaze|stare|glare|nod|shrug|smile|smirk)\b/i.test(s)
     ) {
-      const who =
-        s.match(
-          /\b((?:he|she|they|one of them|[A-Z][\w'-]*(?:\s+[A-Z][\w'-]*){0,2}))\s+answered\b/i,
-        )?.[1] ?? null;
+      const who = subjectBefore(s.slice(0, s.search(/\b(?:answered|replied)\b/i)), known);
       // PC owns their physical "answered that…" — do not mute them into said-nothing.
       if (who && isPcSpeaker(who, pcFirst)) {
         /* keep */
-      } else if (who && /\banswered\s+(?:that|with|about|by|for)\b/i.test(s)) {
+      } else if (who && /\b(?:answered|replied)\s+\S+/i.test(s)) {
         s = `${who} said nothing.`;
       } else {
-        s = s.replace(/\banswered\b/gi, 'said nothing');
+        s = s.replace(/\b(?:answered|replied)\b/gi, 'said nothing');
       }
     }
     // T10T — content-free voice shell ("Osric Coyne's voice rasped out, words he could not quite catch").
@@ -935,8 +1294,25 @@ export function stripUnauthorizedNpcSpeech(
       continue;
     }
     kept.push(s);
+    // The next untagged quote belongs to whoever this beat is about, when that is someone here.
+    const subject = clauseSubject(s, known)?.who ?? '';
+    npcSpeaking = !!subject && !isPcSpeaker(subject, pcFirst) && (isPresent(subject) || (hostiles && !drop(subject)));
   }
   return kept.join(' ').replace(/\s{2,}/g, ' ').trim();
+}
+
+/** `"…this." Dara said.` — a tag closed off from its quote is still that quote's tag. */
+function joinClosedOffTags(sentences: string[]): string[] {
+  const out: string[] = [];
+  for (const sentence of sentences) {
+    const last = out[out.length - 1];
+    if (last && /[.!?]["”]$/.test(last) && CLOSED_OFF_TAG.test(sentence)) {
+      out[out.length - 1] = `${last.replace(/\.(["”])$/, ',$1')} ${sentence}`;
+    } else {
+      out.push(sentence);
+    }
+  }
+  return out;
 }
 
 /** Split on then/and/while/?/; but never inside a quoted span (T10F). */
@@ -1044,8 +1420,8 @@ export function isClaimClause(clause: string): boolean {
   return false;
 }
 
-function readDeal(clause: string): IntentDeal | null {
-  const t = clause;
+function readDeal(clause: string, ctx?: IntentSheetContext): IntentDeal | null {
+  const t = maskKnownEntities(clause, ctx);
   const amount = (() => {
     const m = t.match(/\b(\d+)\s*(?:gold|gp|coins?)?\b/i);
     return m ? Number(m[1]) : null;
@@ -1072,8 +1448,11 @@ function readDeal(clause: string): IntentDeal | null {
   if (/\bpromise\b|\bi\s+swear\s+to\b/i.test(t)) {
     return { kind: 'promise', amount, dueDays: due, terms: t.slice(0, 80) };
   }
-  if (/\btrade\b|\bswap\b|\bexchange\b/i.test(t)) {
-    return { kind: 'trade', amount, item: null, getItem: null, terms: t.slice(0, 80) };
+    if (/\btrade\b|\bswap\b|\bexchange\b/i.test(t) && !governingQuestion(clause) && !/\b(?:travel|walk|go|head|move|leave|journey|attack|strike|challenge)\b/i.test(t)) {
+    return { kind: 'trade', amount, item: null, getItem: null, terms: clause.slice(0, 80) };
+  }
+  if (/\boffer\b/i.test(t) && !governingQuestion(t)) {
+    return { kind: 'promise', amount, dueDays: due, terms: t.slice(0, 80) };
   }
   if (/\bfavou?r\b/i.test(t)) {
     return { kind: 'favour', terms: t.slice(0, 80) };
@@ -1145,6 +1524,20 @@ function pickFromPool(clause: string, pool: string[]): string | null {
     }
   }
   return best;
+}
+
+/** Names off the bag list, in the shape the item resolver reads. */
+const asCarried = (names: string[]) => names.map((name) => ({ id: name, name }));
+
+/** The listed item a clause means. A capitalised word that names a different one of its kind is not this one. */
+function pickItem(clause: string, items: string[]): string | null {
+  const meant = resolveCarriedItem(asCarried(items), clause);
+  if (meant) return meant.name;
+  const near = pickFromPool(clause, items);
+  if (!near) return null;
+  const tail = near.trim().split(/\s+/).pop()!;
+  const qualifier = (clause ?? '').match(new RegExp(`\\b([A-Z][\\w'’-]+)(?:\\s+[A-Z][\\w'’-]+)*\\s+${escapeRe(tail)}\\b`))?.[1];
+  return qualifier && !low(near).includes(low(qualifier)) && !/^(?:The|My|I|A|An)$/.test(qualifier) ? null : near;
 }
 
 /**
@@ -1274,7 +1667,9 @@ function speechAddressee(
   // Address framing lives outside the PC utterance (T10C: "…to Vessa and say, '…Yara.'").
   const spokenAt = clauseWithoutQuotedSpeech(clause);
   const framed = spokenAt.match(
-    /\b(?:ask|tell|talk\s+to|speak\s+to|address)\s+(?:the\s+)?([A-Za-z][\w'-]*(?:\s+[A-Za-z][\w'-]*){0,2})/i,
+    /\b(?:ask|tell|talk\s+to|speak\s+to|address|promise)\s+(?:the\s+)?([A-Za-z][\w'-]*(?:\s+[A-Za-z][\w'-]*){0,2})/i,
+  ) ?? spokenAt.match(
+    /\b(?:offer|sell|give|promise)\b[\s\S]{0,48}\bto\s+(?:the\s+)?([A-Za-z][\w'-]*(?:\s+[A-Za-z][\w'-]*){0,2})/i,
   );
   if (framed?.[1] && !/^(?:if|whether|what|who|where|why|how|about)\b/i.test(framed[1])) {
     for (const pool of addressPools) {
@@ -1341,10 +1736,12 @@ function extractTopic(clause: string): string | null {
 }
 
 function extractDestination(clause: string, ctx: IntentSheetContext): string | null {
+  const going = typedDestination(clause, ctx.destinations ?? ctx.places);
+  if (going) return going;
   const toward = clause.match(
-    /\b(?:to|toward|towards|into|for)\s+(?:the\s+)?([A-Za-z][\w'-]*(?:\s+[A-Za-z][\w'-]*){0,3})/i
+    /\b(?:to|toward|towards|into)\s+(?:the\s+)?(.+?)(?=\s*,\s*ready\b|[.!?]|$)/i
   );
-  const raw = toward?.[1]?.trim() ?? pickFromPool(clause, ctx.places);
+  const raw = (toward?.[1] ?? '').replace(/\s+/g, ' ').trim() || pickFromPool(clause, ctx.places);
   return raw || null;
 }
 
@@ -1365,47 +1762,138 @@ function isFalseAuthorityClaim(clause: string): boolean {
     return true;
   }
   // Disguise props + spoken cover ("fake mustache" … "I'm here to…") stay buy/talk; lie verbs above cover explicit.
-  if (/\b(?:pretend|claim|pass\s+(?:myself|ourselves)\s+off)\b/i.test(t)) return true;
+  if (isOpeningClaimChip(t)) return false;
+  if (/\b(?:pretend|pass\s+(?:myself|ourselves)\s+off)\b/i.test(t)) return true;
+  if (/\bclaim\b/i.test(t) && /\b(?:sent\s+me|authorized|i(?:'| a)m (?:the|here as)|cover)\b/i.test(t)) return true;
   return false;
 }
 
 /** Commercial stake speech (haggle / fare / price) aimed at a person — Barter family. */
-function isCommercialStakeSpeech(clause: string): boolean {
+function isCommercialStakeSpeech(clause: string, ctx?: IntentSheetContext): boolean {
   return /\b(?:pay|price|passage|fare|coin|haggle|bargain|discount|buy\s+some\s+silence)\b/i.test(
-    clause ?? '',
+    maskKnownEntities(clause ?? '', ctx),
   );
 }
 
-function classifyStepAction(clause: string): IntentStepAction {
-  const deal = readDeal(clause);
-  if (deal) return 'deal';
+const ATTACK_OBJECT = /\b(?:attack|strike|slash|stab|shoot|fight|hit|melee|swing|grapple|shove|punch|wrestle|hunt|kill|slay|defeat|confront)(?:s|ing)?\s+(?:(?:\w+\s+){0,4}?at\s+|against\s+|with\s+(?:my|the|an?)\s+(?:\w+\s+){1,3}?(?:at|against)\s+)?(.+)$/i;
+const LOOK_OBJECT = /\b(?:look(?:ing)?\s+(?:closely\s+)?(?:at|over|toward|towards)|examin(?:e|ing)|inspect(?:ing)?|study(?:ing)?|search(?:ing)?|scan(?:ning)?|observ(?:e|ing)|watch(?:ing)?)\s+(.+)$/i;
+const OBJECT_ENDS = /[,.;:!?]|\b(?:near|nearby|beside|by|with|before|after|behind|alongside|at|in|on|from|while|and|then|for|to|around|outside|inside|under|next|using|as|until|so|who|that|which)\b/i;
+
+function objectAfter(clause: string, verb: RegExp): string | null {
+  const phrase = (clause ?? '').replace(/\s+/g, ' ').trim().match(verb)?.[1] ?? '';
+  const end = phrase.search(OBJECT_ENDS);
+  const object = (end >= 0 ? phrase.slice(0, end) : phrase).replace(/^(?:the|an?|that|this)\s+/i, '').trim();
+  return !object || /^(?:them|him|her|it|back|foe|enemy|nearest foe)$/i.test(object) ? null : object;
+}
+
+/** Who or what an attack is aimed at: the words right after its verb. Someone standing near it is not the target. */
+export function attackObject(clause: string): string | null {
+  return objectAfter(clause, ATTACK_OBJECT);
+}
+
+const ATTACKS = /\b(?:attack|strike|slash|stab|shoot|fight|melee|punch|kill|slay|defeat)(?:s|ing)?\b/i;
+const AT_THEM = /\b(?:attack|strike|slash|stab|shoot|fight|hit|punch|kill|slay|defeat)(?:s|ing)?\s+(?:at\s+)?(?:him|her|them)\b/i;
+
+/**
+ * The words that say who a line is done to. For an attack, only what it is aimed at, and with no name or pronoun
+ * the blow is meant for a foe: nobody standing here may be guessed as its target.
+ */
+export function actAim(line: string): { words: string; guess: boolean } {
+  const object = attackObject(line);
+  if (object) return { words: object, guess: false };
+  const guess = !ATTACKS.test(line) || AT_THEM.test(line);
+  return { words: guess ? line : '', guess };
+}
+
+/** The words a physical act is done to. The rest of the clause only says where it stands. */
+function actObject(action: IntentStepAction, clause: string): string {
+  const object = action === 'attack' ? attackObject(clause)
+    : action === 'observe' || action === 'search' || action === 'inspect' ? objectAfter(clause, LOOK_OBJECT)
+      : null;
+  return object ?? clause;
+}
+
+function classifyStepAction(clause: string, ctx: IntentSheetContext): IntentStepAction {
+  if (looksLikeStatSpendLine(clause)) return 'stat_spend';
+  if (/\b(?:push|go|press)\s+deeper\b/i.test(clause) && !executedAttackVerb(clause)) return 'move';
+  if (isOpeningClaimChip(clause)) return 'other';
+  if (isSystemReadClause(clause, ctx)) return 'system_read';
+  if (addressedQuestion(clause) || (governingQuestion(clause) && !isRetrospectiveRead(clause))) {
+    if (/\bask\b/i.test(clause) || /\b(?:where|what|whether|who|why|how)\b/i.test(clause)) return 'ask_about';
+    return 'talk';
+  }
+  if (isRetrospectiveRead(clause) || /\btake\s+stock\b/i.test(clause)) return ctx.engineMode === 'litrpg' && /\btake\s+stock\b/i.test(clause) ? 'system_read' : 'status_read';
+  if (personInsightTarget(clause, ctx) || (/^read\s+[A-Z]/i.test(clause) && !/\bread\s+(?:the|a|an)\b/i.test(clause))) return 'insight';
+  if (opensByTravelling(clause, ctx.destinations ?? ctx.places, ctx.here, [...ctx.people, ...(ctx.present ?? [])])) return 'move';
+  if (/\bmediate\b/i.test(clause)) return 'mediate';
+  if (isReadinessOnly(clause) && /\b(?:climb|go|head|move|walk)\b/i.test(clause)) return 'move';
+  if (isWeaponDrawPrep(clause)) return 'attack';
+  if (spokenChallengeOrCall(clause)) return 'talk';
+  if (/\bcall(?:ing)?\s+out\b/i.test(clause) && /\b(?:lie|liar|lying)\b/i.test(clause)) return 'talk';
+  if (/\b(?:i\s+refuse|refuse the|i\s+decline|decline the|no thanks)\b/i.test(clause)) return 'refuse';
+  if (/\bwho are you\b/i.test(clause)) return 'talk';
+  const deal = readDeal(clause, ctx);
+  const travelAct = /\b(?:travel|walk|go|head|move|leave|journey)\b/i.test(clause) && !/\b(?:buy|sell|trade|offer|haggle|barter)\b/i.test(maskKnownEntities(clause, ctx));
+  if (deal && !travelAct && !/\?|\bwhether\b|\bif\b/i.test(clause)) return 'deal';
+  if (/\boffer\b/i.test(clause) && /\bif\b/i.test(clause) && !travelAct) return 'deal';
+  if (craftProductFromClause(clause, ctx.items, ctx)) return 'craft';
   if (/\bask\s+(?:about|regarding)\b|\bask\s+\w[\w\s'-]{0,30}\s+about\b/i.test(clause)) return 'ask_about';
   // Chip family: Press your standing with <NPC> → persuade (one pattern, not per-chip).
   if (/\bpress\s+(?:your\s+)?standing\s+with\b/i.test(clause)) return 'persuade';
+  // Pressing people for a name or an answer is a question, not a swing and not a march.
+  if (/\bpress\b/i.test(clause) && /\b(?:for|about)\b/i.test(clause) && !/\bpress\s+deeper\b/i.test(clause)) return 'ask_about';
   if (/\bpersuade\b|\bconvince\b/i.test(clause)) return 'persuade';
   if (/\bintimidate\b|\bthreaten\b/i.test(clause)) return 'intimidate';
   if (/\bdeceive\b|\blie\s+to\b|\bbluff\b/i.test(clause)) return 'deceive';
   if (isFalseAuthorityClaim(clause)) return 'deceive';
   if (/\bsneak\b|\bstealth\b/i.test(clause)) return 'sneak';
-  if (/\bbuy\b|\bpurchase\b/i.test(clause)) return 'buy';
+  if (/\bbuy\b|\bpurchase\b|\bbarter\b/i.test(clause)) return 'buy';
+  // "Drink a potion to heal" is the potion's work, not a healing art.
+  if (/\bheal\b/i.test(clause)) return resolveCarriedConsumable(asCarried(ctx.items), clause) ? 'use_item' : 'heal';
   // M6 — steal verbs classify as take (engine resolves Sleight of Hand on the spine).
   // Body-part "my palm" / "his palm" is not the pickpocket verb.
   if (/\b(steal|pickpocket|filch|swipe)\b/i.test(clause)) return 'take';
   if (/\bpalm\b/i.test(clause) && !/\b(?:my|your|his|her|their|a|the)\s+palms?\b/i.test(clause)) {
     return 'take';
   }
+  if (/\btake\s+stock\b/i.test(clause)) return ctx.engineMode === 'litrpg' ? 'system_read' : 'status_read';
+  // "Take a long rest" is rest. The leading take is not picking up an object.
+  if (/\b(?:long|short|brief)\s+rest\b|\btake\s+(?:a\s+)?(?:long\s+|short\s+|brief\s+)?rest\b|\brest\s+for\s+the\s+night\b|\b(?:sleep|make camp|bed down)\b/i.test(clause)) return 'rest';
+  if (/\bcheck(?:s|ed|ing)?\s+(?:myself|my(?:self)?|wounds|injuries|what)\b/i.test(clause)) return 'inspect';
+  if (/\bpoint me (?:at|to)\b/i.test(clause)) return 'ask_about';
+  // Asking to be taken on for work is talk. A living person is not a loot target.
+  if (/\b(?:apprentice|apprenticeship|hire me|work for|take me on)\b/i.test(clause)) return 'talk';
+  // Searching, scrapping, or taking is that act. A later "use" in the same line does not wear or spend a carried item.
+  if (/\b(?:search|scrap|look for|take|pick\s+up|grab)\b/i.test(clause) && !/\b(?:equip|wield|wear|put on)\b/i.test(clause)) {
+    return /\b(?:search|scrap|look for)\b/i.test(clause) ? 'search' : 'take';
+  }
   if (/\btake\b|\bpick\s+up\b|\bgrab\b/i.test(clause)) return 'take';
   if (/\bparley\b|\btalk\s+(?:it|them)\s+down\b|\bnegotiate\b/i.test(clause)) return 'persuade';
+  // Looking for stairs or a passage is a search. "Passage" is not a fare unless the line is about paying.
+  if (SEEK_VERB.test(clause) && !pickFromPool(soughtPhrase(clause), [...(ctx.present ?? []), ...ctx.people])) return 'search';
   // Haggle / fare speech without an explicit buy verb still counts as persuade→barter upstream.
-  if (isCommercialStakeSpeech(clause) && !/\b(?:where|what|who|why|how)\b/i.test(clause)) {
+  if (isCommercialStakeSpeech(clause, ctx) && !/\b(?:where|what|who|why|how)\b/i.test(clause)) {
     return 'persuade';
   }
   if (/\brecall\b|\bwhat\s+did\s+\w+\s+tell\b/i.test(clause)) return 'recall';
   // Explicit speech only — never the broad first-person protest heuristic (that ate physical clauses).
   if (clauseHasSpeechMarker(clause)) return 'talk';
+  if (executedAttackVerb(clause)) return 'attack';
+  if (confrontsPerson(clause, ctx)) {
+    const who = low((clause.match(CONFRONTED_PERSON)?.[1] ?? '').replace(/['’]s$/, '')).trim();
+    const hostile = (ctx.hostiles ?? []).some((name) => {
+      const n = low(name);
+      return !!who && (n === who || n.includes(who) || who.includes(n));
+    });
+    // Confronting a living hostile is the fight. Confronting a person who is not hostile stays talk.
+    return hostile ? 'attack' : 'talk';
+  }
+  const performed = performedActionText(clause) || clause;
+  // Looking for a person is watching for them. Looking for anything else is a search.
+  if (SEEK_VERB.test(performed) && !pickFromPool(soughtPhrase(performed), [...(ctx.present ?? []), ...ctx.people])) return 'search';
   for (const rule of RULES) {
-    if (rule.kind === 'talk' || rule.kind === 'refuse') continue;
-    if (rule.re.test(clause)) {
+    if (rule.kind === 'talk' || rule.kind === 'attack') continue;
+    if (rule.re.test(performed)) {
       return rule.kind as IntentStepAction;
     }
   }
@@ -1426,7 +1914,10 @@ export function parsePlayerSteps(
   const systemText: string[] = [];
   if (!text) return { steps: [], claims, systemText, scale: 'normal' };
 
-  const clauses = splitClauses(text);
+  const chip = chipActionPlan(text, ctx);
+  if (chip) return { steps: chip, claims, systemText, scale: 'normal' };
+
+  const clauses = governingQuestion(text) || craftActClause(text, ctx) || (isRetrospectiveRead(text) && !addressedQuestion(text)) ? [text] : splitClauses(text);
   const draft: IntentStep[] = [];
   // Listeners = present when the sheet stamped it (empty = alone); else legacy people pool.
   const listenPool = ctx.present != null ? ctx.present : ctx.people;
@@ -1441,8 +1932,8 @@ export function parsePlayerSteps(
       claims.push(clause);
       continue;
     }
-    const deal = readDeal(clause);
-    let action = classifyStepAction(clause);
+    const deal = readDeal(clause, ctx);
+    let action = classifyStepAction(clause, ctx);
     const say = extractSay(clause);
     const topic = extractTopic(clause);
     const tone = readTone(clause);
@@ -1462,7 +1953,7 @@ export function parsePlayerSteps(
     const roster = [...new Set([...(listenPool ?? []), ...(ctx.people ?? [])])].filter(Boolean);
     let peopleHit = speechLike
       ? speechAddressee(clause, listenPool ?? [], roster.length ? roster : (listenPool ?? []))
-      : pickFromPool(clause, roster.length ? roster : listenPool);
+      : pickFromPool(actObject(action, clause), roster.length ? roster : listenPool);
     // Possessive body-grab ("grab his collar") inherits the person named earlier in this message.
     if (
       !peopleHit
@@ -1478,20 +1969,46 @@ export function parsePlayerSteps(
     if (action === 'move' || action === 'sneak') {
       destination = extractDestination(clause, ctx);
     } else if (action === 'use_item' || action === 'take' || action === 'buy') {
-      target = pickFromPool(clause, ctx.items) ?? peopleHit;
+      // "Col Elder's package" and "the package from Col Elder" take the package.
+      // The holder is the addressee, not the thing taken.
+      const heldLoad = action === 'take'
+        ? clause.match(/\b([A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)*)['’]s\s+([A-Za-z][\w\s-]{1,40}?)(?:[.!?]|$)/)
+        : null;
+      const takenFrom = action === 'take' && !heldLoad
+        ? clause.match(/\b(?:take|collect|receive|accept|get|fetch|pick\s+up)\s+(?:the\s+|a\s+|an\s+)?(.+?)\s+from\s+(.+?)(?:[.!?]|$)/i)
+        : null;
+      const holder = (takenFrom?.[2] ?? '').trim();
+      const holderHere = !!holder && [...(ctx.people ?? []), ...(ctx.present ?? [])].some((name) => {
+        const known = name.trim().toLowerCase();
+        const said = holder.toLowerCase();
+        return known.length >= 3 && (said === known || said.includes(known) || known.includes(said));
+      });
+      target = (heldLoad?.[2] ?? '').trim()
+        || (holderHere ? (takenFrom?.[1] ?? '').trim() : '')
+        || (pickItem(clause, ctx.items) ?? peopleHit);
+      if (heldLoad?.[1]) peopleHit = peopleHit ?? heldLoad[1];
+      if (holderHere) peopleHit = peopleHit ?? holder;
       // Aimed-at person on a toss/give/wink still needs the addressee slot for presence.
       // Person-aimed take/grab stays `take` at parse (T10X); typedFreeText resolves grapple/threat.
       // An item hit (opening offer / kit) is the take target; do not promote the giver to target.
       if (peopleHit && target && target !== peopleHit) addressee = peopleHit;
-      else if (peopleHit && !pickFromPool(clause, ctx.items)) addressee = peopleHit;
+      else if (peopleHit && !pickItem(clause, ctx.items)) addressee = peopleHit;
       // Buy/quote after a gesture at someone inherits that listener (compound disguise+buy).
       else if (action === 'buy' && priorPerson) addressee = priorPerson;
-    } else if (action === 'attack' || action === 'search' || action === 'observe') {
-      target = peopleHit ?? pickFromPool(clause, ctx.items) ?? pickFromPool(clause, ctx.places);
-      if (peopleHit) addressee = peopleHit;
+    } else if (action === 'insight') {
+      target = personInsightTarget(clause, ctx) ?? peopleHit;
+      addressee = null;
+    } else if (action === 'status_read' || action === 'system_read') {
+      target = null;
+      addressee = null;
+    } else if (action === 'attack' || action === 'search' || action === 'observe' || action === 'stat_spend' || action === 'stat_refuse') {
+      target = peopleHit ?? pickItem(clause, ctx.items) ?? pickFromPool(clause, ctx.places);
+      if (peopleHit && action !== 'observe') addressee = peopleHit;
+    } else if (action === 'craft') {
+      target = craftProductFromClause(clause, ctx.items, ctx);
     } else {
       // T10Z — physical/other: a held item noun wins over a surname collision ("quill" ≠ Quill).
-      const itemHit = !speechLike ? pickFromPool(clause, ctx.items) : null;
+      const itemHit = !speechLike ? pickItem(clause, ctx.items) : null;
       if (itemHit && !peopleHit) {
         target = itemHit;
         addressee = null;
@@ -1526,20 +2043,44 @@ export function parsePlayerSteps(
     // Person-aimed take/grab stays `take` (T10X non-loot). Plain talk with threatening tone stays
     // `talk` (M3 speech economy / SRD Communicating); useSkillFromStep still reads tone for rolls.
     const coerceWho = peopleHit ?? priorPerson;
+    const helpfulCraft = /\b(?:offer|repair|mend|fix|sharpen|craft)\b/i.test(clause)
+      && !/\b(?:threaten|intimidate|grab|grip|collar|grapple)\b/i.test(clause);
+    // A name such as "Hired Blade" is not a drawn blade. Threat words count only outside known names.
+    const threatClause = maskKnownEntities(clause, {
+      people: roster,
+      present: listenPool ?? [],
+      places: ctx.places ?? [],
+      items: ctx.items ?? [],
+    });
     if (
-      action === 'other'
+      (action === 'other' || action === 'talk')
       && coerceWho
-      && (tone === 'threatening'
-        || /\b(grab|grip|squeez(?:e|ing)|collar|grapple|pin|throat|blade|dagger|sword|knife|cut\s+off\s+\w+['']?s?\s+escape|cut\s+off\s+\w+['']?s?\s+whisper)\b/i.test(
-          clause,
-        ))
+      && !helpfulCraft
+      && /\b(grab|grip|squeez(?:e|ing)|collar|grapple|pin|throat|blade|dagger|sword|knife|cut\s+off\s+\w+['']?s?\s+escape|cut\s+off\s+\w+['']?s?\s+whisper)\b/i.test(
+          threatClause,
+        )
     ) {
       action = 'intimidate';
       addressee = coerceWho;
       target = coerceWho;
     }
     // Threat/grab steps win over a soft promise-deal parse of the same clause.
-    const useDeal = !!deal && action !== 'intimidate' && action !== 'attack' && action !== 'take';
+    const useDeal = !!deal
+      && action !== 'intimidate'
+      && action !== 'attack'
+      && action !== 'take'
+      && action !== 'ask_about'
+      && action !== 'talk'
+      && action !== 'refuse'
+      && action !== 'move'
+      && action !== 'sneak'
+      && action !== 'craft'
+      && action !== 'inspect'
+      && action !== 'observe'
+      && action !== 'system_read'
+      && action !== 'rest'
+      && action !== 'use_item'
+      && !governingQuestion(clause);
     draft.push({
       action: useDeal ? 'deal' : action,
       target,
@@ -1589,9 +2130,14 @@ export function parsePlayerSteps(
     let unplacedMove = false;
     if ((action === 'move' || action === 'sneak') && !destination) {
       // A move with no named/described destination does not travel.
-      unplacedMove = true;
-      action = 'other';
-      destination = null;
+      // Push deeper stays exploration even when the floor ahead is unnamed.
+      if (/\b(?:push|go|press)\s+deeper\b/i.test(clause) && !/\b(?:attack|strike|hit|swing|fight)\b/i.test(clause)) {
+        destination = null;
+      } else {
+        unplacedMove = true;
+        action = 'other';
+        destination = null;
+      }
     }
     steps.push({
       ...st,
@@ -1605,38 +2151,90 @@ export function parsePlayerSteps(
     if (steps.length >= MAX_STEPS) break;
   }
 
+  const planned = collapseActionPlan(steps);
   // Pure claims/system with no actionable step → empty steps (resolver records "nothing the world can act on").
   return {
-    steps: steps.slice(0, MAX_STEPS),
+    steps: planned.slice(0, MAX_STEPS),
     claims,
     systemText,
     scale: 'normal',
   };
 }
 
-/** Map a step onto the legacy single PlayerIntent (chips / checkMath). */
+/** A purpose clause after a persuade is the same request, not a second action. */
+function foldPersuadePurpose(steps: IntentStep[]): IntentStep[] {
+  const out: IntentStep[] = [];
+  for (const step of steps) {
+    const prev = out[out.length - 1];
+    const clause = (step.clause ?? '').trim();
+    const purpose = step.action === 'other'
+      && !!prev
+      && prev.action === 'persuade'
+      && !/^(?:i|we)\b/i.test(clause)
+      && !/\b(?:attack|strike|take|search|talk|ask|go|travel|persuade|parley|flee|wait|rest|hide)\b/i.test(clause);
+    if (purpose && prev) {
+      prev.clause = `${prev.clause ?? ''} and ${clause}`.trim();
+      continue;
+    }
+    out.push({ ...step });
+  }
+  return out;
+}
+
+/** Draw prep attaches to an executed attack. A later sequenced attack stays its own step. */
+function collapseActionPlan(steps: IntentStep[]): IntentStep[] {
+  steps = foldPersuadePurpose(steps);
+  const executedAttack = steps.some((step) => step.action === 'attack' && !isWeaponDrawPrep(step.clause ?? ''));
+  if (!executedAttack && !steps.some((step) => step.action === 'attack')) return steps;
+  const out: IntentStep[] = [];
+  let keptAttack = false;
+  for (const step of steps) {
+    const clause = step.clause ?? '';
+    if (isWeaponDrawPrep(clause) && executedAttack) continue;
+    if (step.action === 'attack') {
+      const sequenced = /\b(?:then|again|next)\b/i.test(clause);
+      if (keptAttack && !sequenced) continue;
+      keptAttack = true;
+    }
+    out.push(step);
+  }
+  return out.length ? out : steps;
+}
+
+/** Map a step onto the legacy single PlayerIntent (chips / checkMath). Specialised actions keep their own label. */
 export function intentFromStep(step: IntentStep): PlayerIntent {
+  const commercialPersuade = step.action === 'persuade'
+    && /\b(?:haggle|barter|bargain|price|passage|fare)\b/i.test(step.clause ?? '')
+    && !/\b(?:ask|tell|speak|talk)\b/i.test(step.clause ?? '');
   const kind: IntentKind =
-    step.action === 'ask_about'
+    commercialPersuade
+      ? 'other'
+      : step.action === 'ask_about'
     || step.action === 'persuade'
     || step.action === 'intimidate'
     || step.action === 'deceive'
     || step.action === 'deal'
     || step.action === 'recall'
       ? 'talk'
-      : step.action === 'sneak' || step.action === 'take' || step.action === 'buy'
-        ? step.action === 'sneak'
-          ? 'move'
-          : step.action === 'buy'
-            ? 'use_item'
-            : 'search'
-        : (step.action as IntentKind);
+      : step.action === 'system_read' || step.action === 'stat_spend' || step.action === 'stat_refuse' || step.action === 'inspect' || step.action === 'insight' || step.action === 'status_read'
+        ? 'observe'
+        : step.action === 'craft'
+          ? 'other'
+          : step.action === 'sneak' || step.action === 'take' || step.action === 'buy' || step.action === 'heal'
+            ? step.action === 'sneak'
+              ? 'move'
+              : step.action === 'buy' || step.action === 'heal'
+                ? 'use_item'
+                : 'search'
+            : (step.action as IntentKind);
+  const specialised = step.action === 'system_read' || step.action === 'stat_spend' || step.action === 'stat_refuse' || step.action === 'craft' || step.action === 'ask_about' || step.action === 'deal' || step.action === 'insight' || step.action === 'status_read' || step.action === 'buy' || step.action === 'mediate' || step.action === 'heal';
   const targets = [step.addressee, step.target, step.destination].filter(Boolean) as string[];
+  const wait = step.action === 'observe' && /\b(wait|pause|stand\s+still)\b/i.test(step.clause ?? '');
   return {
     kind: kind in { observe: 1, move: 1, talk: 1, attack: 1, use_item: 1, cast: 1, rest: 1, search: 1, flee: 1, refuse: 1, other: 1 }
       ? kind
       : 'other',
-    label: step.deal ? `Deal (${step.deal.kind})` : step.action,
+    label: wait ? WAIT_INTENT_LABEL : specialised ? step.action : (step.deal ? `Deal (${step.deal.kind})` : step.action),
     targets: targets.slice(0, 3),
     itemName: step.deal?.item ?? undefined,
   };

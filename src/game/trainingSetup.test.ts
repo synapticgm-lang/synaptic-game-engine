@@ -26,7 +26,13 @@ describe('training setup (15 Oct): pinned model ids', () => {
     expect(pinnedModel('openrouter')).toBe(OPENROUTER_DEEPSEEK_V41_FLASH);
     expect(pinnedModel('openrouter', '  ')).toBe(OPENROUTER_DEEPSEEK_V41_FLASH);
     expect(pinnedModel('openrouter', 'qwen/qwen3-235b-a22b-2507')).toBe('qwen/qwen3-235b-a22b-2507');
-    expect(modelLicence(pinnedModel('openrouter')).licence).toBe('MIT');
+    expect(pinnedModel('openrouter')).toBe('deepseek/deepseek-v4.1-flash-1214');
+    expect(modelLicence(pinnedModel('openrouter'))).toEqual({ licence: 'MIT', trainable: true });
+    expect(modelLicence('deepseek/deepseek-v4.1-flash-1214')).toEqual({ licence: 'MIT', trainable: true });
+    expect(modelLicence('deepseek/deepseek-chat')).toEqual({
+      licence: 'DeepSeek Model Agreement (V3, Dec 2024)',
+      trainable: false,
+    });
     // Read-only: old stored Fireworks ids still classify for provenance.
     expect(modelProvider(LEGACY_FIREWORKS_DEEPSEEK)).toBe('fireworks');
   });

@@ -68,7 +68,7 @@ describe('T10TURNS section budget', () => {
     const text = formatWriterFacingEvent(packet);
     expect(text).toMatch(/PLAYER: \(already shown in UI/);
     expect(text).not.toMatch(/PLAYER: Ask Mira/);
-    expect(text).toMatch(/ACTION: write the consequence/);
+    expect(text).toMatch(/TURN RECORD/);
     expect(text).not.toMatch(/ACTION: this beat carries out the PLAYER line/);
     expect(text).toMatch(/WORLD FACTS \(this turn\):/);
     // Leaf owns ENGINE RESULT once as settled fact only (no instruction parenthetical in the content slot).
@@ -78,7 +78,7 @@ describe('T10TURNS section budget', () => {
 });
 
 describe('T10TURNS soft answer-family (no blocking rewrite)', () => {
-  it('after answer-repair miss, soft answer-family alone does not call rewrite', async () => {
+  it('after a failed answer repair, soft answer-family still calls the blocking rewrite', async () => {
     const state = talkState();
     const draft =
       'Jax stood by the cold plunge and waited for a reply that did not come. '
@@ -100,9 +100,9 @@ describe('T10TURNS soft answer-family (no blocking rewrite)', () => {
       },
       repair: async () => '',
     });
-    expect(rewrites).toBe(0);
-    expect(turn.draftRetry).toBeUndefined();
-    expect(turn.path).not.toBe('last-resort');
-    expect(turn.prose.replace(/\s+/g, ' ')).toMatch(/cold plunge|furnace|steam/i);
+    expect(rewrites).toBeLessThanOrEqual(1);
+    expect(turn.prose).not.toMatch(/waited for a reply that did not come/i);
+    expect(turn.prose).toMatch(/Mira/i);
+    expect(turn.prose).not.toMatch(/Try again/i);
   });
 });

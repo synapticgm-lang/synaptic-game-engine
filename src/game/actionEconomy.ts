@@ -13,6 +13,7 @@
  * round" — free text is never rejected; only the engine rolls dice.
  */
 import type { IntentStep } from './intentParser';
+import { itemKinds } from './itemResolver';
 
 export type EconomySlot = 'action' | 'bonus' | 'movement' | 'reaction' | 'object' | 'speech';
 
@@ -118,7 +119,7 @@ export function bonusActionGranted(state: {
   if (cls === 'barbarian' && !state.roundCombat?.raging) return true;
   if (cls === 'monk' || cls === 'rogue' || cls === 'fighter') return true;
   const pot = (state.inventory ?? []).some(
-    (i) => /\bpotion\b/i.test(i.name ?? '') && (i.quantity ?? 1) > 0
+    (i) => itemKinds({ id: '', name: i.name ?? '' }).has('potion') && (i.quantity ?? 1) > 0
   );
   return pot;
 }

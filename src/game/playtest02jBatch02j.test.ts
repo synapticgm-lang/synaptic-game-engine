@@ -119,7 +119,13 @@ describe('Batch 02j — Lock B: CAST named-only', () => {
     );
     const present = harvested.sceneFacts?.present ?? [];
     expect(present.some((p) => /trader/i.test(p))).toBe(false);
-    expect(present.some((p) => /Father Karel/i.test(p))).toBe(true);
+    expect(present.some((p) => /Father Karel/i.test(p))).toBe(false);
+    const seated = harvestNarrativeIntoLedger(
+      { ...state, sceneFacts: { ...emptySceneFacts(3), present: ['Father Karel'] } },
+      'The trader waves. Father Karel nods from the stall.',
+      3
+    );
+    expect(seated.sceneFacts?.present ?? []).toContain('Father Karel');
   });
 
   it('rewrites Brother Tam object splice', () => {

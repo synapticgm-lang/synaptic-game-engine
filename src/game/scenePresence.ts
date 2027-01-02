@@ -4,7 +4,7 @@
  * opening-cast presence) bind to one module without a circular import.
  */
 import type { GameState } from './types';
-import { isChromePersonToken, isCrowdFillerToken, isEmptyRoomPersonSlot } from './chromeAuthority';
+import { isBlockedPersonChipName, isChromePersonToken, isCommonNounPersonName, isCrowdFillerToken, isEmptyRoomPersonSlot } from './chromeAuthority';
 import { isNeverCastTitle } from './neverCast';
 import { presentNpcRecords } from './npcRecords';
 import { presentNpcNames } from './npcRelationships';
@@ -15,6 +15,20 @@ import { isCatalogCastBlockedHere } from './openingCatalogGuard';
 
 const norm = (s: string | undefined | null) => (s ?? '').replace(/\s+/g, ' ').trim();
 const low = (s: string | undefined | null) => norm(s).toLowerCase();
+
+/** A foe beaten for good stays off living seats. lastKill covers the kill turn on older saves. */
+export function isDefeatedFoeName(state: GameState, name: string): boolean {
+  const want = low(name).replace(/^(?:the|a|an)\s+/, '');
+  if (!want) return false;
+  const names = [
+    ...(state.defeatedFoes ?? []),
+    state.sceneFacts?.lastKill?.outcome === 'victory' ? state.sceneFacts.lastKill.name : '',
+  ];
+  return names.some((raw) => {
+    const have = low(raw).replace(/^(?:the|a|an)\s+/, '');
+    return !!have && (have === want || have.includes(want) || want.includes(have));
+  });
+}
 
 /** Title tokens that prose may use alone for "Title Given" (Innkeep Mara → the innkeep). */
 const ROLE_TITLE_TOKEN =
@@ -118,9 +132,18 @@ export function peopleHere(state: GameState): string[] {
       || isEmptyRoomPersonSlot(name)
       || isNeverCastTitle(name, state)
       || isCatalogCastBlockedHere(state, name)
+      || isBlockedPersonChipName(name, [
+        ...(state.npcMemories ?? []).map((m) => m.npcName),
+        ...openingEstablishment.openingCastNames(state),
+        ...(state.companions ?? []).map((c) => c.name),
+      ])
+      || /^(?:purses|coins|stalls|goods|wares|boots|cloaks|lanterns|barrels|crates|sacks|bags|pouches|swords|knives|shields|tools|nails|hinges)$/i.test(name.replace(/^(?:the|a|an)\s+/i, ''))
     ) {
       return;
     }
+    if (isDefeatedFoeName(state, name)) return;
+    const pc = (state.character?.name ?? '').trim();
+    if (pc && name.toLowerCase() === pc.toLowerCase()) return;
     const key = personKey(name);
     if (!key) return;
     for (const [k, prev] of out) {

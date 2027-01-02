@@ -40,9 +40,15 @@ describe('GM prose never has words cut out', () => {
     expect(out).not.toContain('The was long');
   });
 
-  it('paintTokensOrDrop drops sentences with unresolved bare tN instead of blanking slots', () => {
-    const text =
+  it('paintTokensOrDrop drops sentences with unresolved @tN or bare tN instead of blanking slots', () => {
+    const bare =
       "Brack's hand stayed closed around a scrap of cloth map, t8. The t1 was long toward the t2.";
+    expect(paintTokensOrDrop(bare, () => undefined)).toBe('');
+    expect(paintTokensOrDrop(bare, (tok) =>
+      tok === 't1' ? 'Salt Road' : tok === 't2' ? 'mill' : tok === 't8' ? 'Folded' : undefined
+    )).toBe('');
+    const text =
+      "Brack's hand stayed closed around a scrap of cloth map, @t8. The @t1 was long toward the @t2.";
     expect(paintTokensOrDrop(text, () => undefined)).toBe('');
     const painted = paintTokensOrDrop(text, (tok) =>
       tok === 't1' ? 'Salt Road' : tok === 't2' ? 'mill' : tok === 't8' ? 'Folded' : undefined
@@ -53,12 +59,17 @@ describe('GM prose never has words cut out', () => {
     expect(painted).not.toContain('The was long');
   });
 
-  it('renderTokenBeat drops lines with unresolved bare tN (no empty-slot holes)', () => {
-    const beat: TokenBeat = {
+  it('renderTokenBeat drops lines with unresolved @tN or bare tN (no empty-slot holes)', () => {
+    const refs: LedgerRef[] = [{ tok: 't1', id: 'place_salt', display: 'Salt Road', klass: 'place' }];
+    const bare: TokenBeat = {
       refs: [{ tok: 't1', id: 'place_salt', use: 'place' }],
       lines: [{ fn: 'action', text: 'The t1 was long toward the t2.' }],
     };
-    const refs: LedgerRef[] = [{ tok: 't1', id: 'place_salt', display: 'Salt Road', klass: 'place' }];
+    expect(renderTokenBeat(bare, refs)).toBe('');
+    const beat: TokenBeat = {
+      refs: [{ tok: 't1', id: 'place_salt', use: 'place' }],
+      lines: [{ fn: 'action', text: 'The @t1 was long toward the @t2.' }],
+    };
     expect(renderTokenBeat(beat, refs)).toBe('');
     expect(renderTokenBeat(beat, refs)).not.toContain('The was long');
   });
@@ -97,7 +108,7 @@ describe('empty room / blank paint never mid-sentence holes', () => {
   });
 
   it('paintTokensOrDrop treats blank display as unresolved (drops the sentence)', () => {
-    const text = 'Their road clothes were dusty, and the t1 sat cold in their pocket.';
+    const text = 'Their road clothes were dusty, and the @t1 sat cold in their pocket.';
     expect(paintTokensOrDrop(text, () => '   ')).toBe('');
     expect(paintTokensOrDrop(text, () => '')).toBe('');
     const painted = paintTokensOrDrop(text, (tok) => (tok === 't1' ? 'crew token' : undefined));

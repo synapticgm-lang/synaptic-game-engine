@@ -70,7 +70,7 @@ describe('q71-TRAINLOG trainLog', () => {
       system,
       user,
       assistant: 'Once upon a time.',
-      teacher_model: 'deepseek/deepseek-v4.1-flash',
+      teacher_model: 'deepseek/deepseek-v4.1-flash-1214',
       provider: 'openrouter',
       engine_facts: engineFactsFromState({
         currentLocation: 'Hall',

@@ -51,15 +51,20 @@ describe('extractChatCompletionText', () => {
 describe('OpenRouter Free writer routing (no network)', () => {
   it('default Free id is OpenRouter DeepSeek V4.1 Flash', () => {
     expect(FREE_WRITER_OPENROUTER_MODEL).toBe(OPENROUTER_DEEPSEEK_V41_FLASH);
-    expect(FREE_WRITER_OPENROUTER_MODEL).toBe('deepseek/deepseek-v4.1-flash');
+    expect(FREE_WRITER_OPENROUTER_MODEL).toBe('deepseek/deepseek-v4.1-flash-1214');
   });
 
   it('every OpenRouter writer body ignores Fireworks', () => {
-    const plain = openRouterChatBody('deepseek/deepseek-v4.1-flash', 'sys', 'go', 128) as {
-      provider: { ignore?: string[]; require_parameters?: boolean };
+    const plain = openRouterChatBody('deepseek/deepseek-v4.1-flash-1214', 'sys', 'go', 128) as {
+      provider: { ignore?: string[]; require_parameters?: boolean; order?: string[]; allow_fallbacks?: boolean };
+      reasoning?: { enabled?: boolean };
     };
     expect(plain.provider.ignore).toContain('Fireworks');
     expect(plain.provider.require_parameters).toBeUndefined();
+    expect(plain.provider.order).toEqual(['deepseek', 'wafer']);
+    expect(plain.provider.allow_fallbacks).toBe(true);
+    expect(plain.provider).not.toHaveProperty('only');
+    expect(plain.reasoning).toEqual({ enabled: false });
     const schema = openRouterChatBody('m', 's', 'p', 100, { tokenProse: true }) as {
       provider: { ignore?: string[]; require_parameters?: boolean };
     };
@@ -71,11 +76,11 @@ describe('OpenRouter Free writer routing (no network)', () => {
   it('surfaces servedProvider/servedModel and hard-rejects Fireworks-served replies', () => {
     const ok = readChatCompletion({
       provider: 'DeepSeek',
-      model: 'deepseek/deepseek-v4.1-flash',
+      model: 'deepseek/deepseek-v4.1-flash-1214',
       choices: [{ message: { content: 'Story.' } }],
     });
     expect(ok.servedProvider).toBe('DeepSeek');
-    expect(ok.servedModel).toBe('deepseek/deepseek-v4.1-flash');
+    expect(ok.servedModel).toBe('deepseek/deepseek-v4.1-flash-1214');
     expect(isFireworksServedProvider('Fireworks')).toBe(true);
     expect(isFireworksServedProvider('deepseek')).toBe(false);
     const blocked = rejectFireworksServed(

@@ -150,10 +150,13 @@ export function sharedLevelUp(character: Character, toLevel: number): { characte
 }
 
 /** Level-up STATUS lines per mode profile. Tabletop shows every number; LitRPG and story RPG show the level and the HP change. */
-export function presentLevelUp(mode: EngineMode | undefined, info: SrdLevelUpInfo): string[] {
+export function presentLevelUp(mode: EngineMode | undefined, info: SrdLevelUpInfo, unspentPoints?: number): string[] {
   const head = `Level Up! Now level ${info.level} — HP ${info.hpBefore} → ${info.hpAfter} (max ${info.maxBefore} → ${info.maxAfter})`;
   if (!modeProfile(mode).levelUpDetail) {
-    const point = mode === 'litrpg' ? ' 1 stat point to spend.' : '';
+    const waiting = unspentPoints ?? Math.max(0, (info.level ?? 1) - 1);
+    const point = mode === 'litrpg' && waiting > 0
+      ? ` ${waiting} stat point${waiting === 1 ? '' : 's'} to spend.`
+      : '';
     return [`${head}.${point}`.replace('..', '.')];
   }
   const how = info.roll != null ? `rolled ${info.roll}` : `fixed ${info.taken}`;

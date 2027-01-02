@@ -43,6 +43,14 @@ function litrpgState(partial: Partial<GameState> = {}): GameState {
   };
 }
 
+function finishSkirmish(hp = 3): GameState {
+  let state = liveSkirmish(hp);
+  for (let i = 0; i < 12 && state.activeEncounter; i++) {
+    state = runArcDirectorBeforeGm(state, 'Attack the Pact-Hunter Skirmisher').state;
+  }
+  return state;
+}
+
 function liveSkirmish(hp = 3): GameState {
   const base = litrpgState();
   const enc = initEncounterTerminal(
@@ -76,13 +84,13 @@ describe('08a stamps + Free writer + Mid OFF', () => {
     expect(HUD_BUILD_STAMP >= '2026-09-08a').toBe(true);
     expect(BUILD_STAMP >= '2026-09-08a').toBe(true);
     expect(STAGNATION_MID_WRITER_ENABLED).toBe(false);
-    expect(SUBSCRIPTION_TIERS.free.writerOpenRouterId).toBe('deepseek/deepseek-v4.1-flash');
+    expect(SUBSCRIPTION_TIERS.free.writerOpenRouterId).toBe('deepseek/deepseek-v4.1-flash-1214');
   });
 });
 
 describe('08a — packet includes kill + lastKill when HP hits 0', () => {
   it('attack that zeros HP attaches lastKill before the writer packet', () => {
-    const after = runArcDirectorBeforeGm(liveSkirmish(3), 'Attack the Pact-Hunter Skirmisher');
+    const after = { state: finishSkirmish(3) };
     expect(after.state.activeEncounter).toBeNull();
     expect(after.state.sceneFacts?.lastKill?.name).toMatch(/Skirmisher/i);
     expect(after.state.sceneFacts?.lastKill?.remains).toBe(true);
@@ -98,7 +106,7 @@ describe('08a — packet includes kill + lastKill when HP hits 0', () => {
   });
 
   it('pads after lastKill are corpse/leave/loot, never Talk lastKill', () => {
-    const after = runArcDirectorBeforeGm(liveSkirmish(3), 'Attack the Pact-Hunter Skirmisher');
+    const after = { state: finishSkirmish(3) };
     const edges = enumerateLegalEdges(after.state);
     expect(edges.some((e) => /Talk to .*Skirmisher/i.test(e.label))).toBe(false);
     expect(edges.some((e) => /Loot the body/i.test(e.label))).toBe(true);
@@ -128,7 +136,7 @@ describe('08a — writer format is past-tense / allowlist', () => {
 
 describe('08a — proseViolatesEventPacket', () => {
   it('flags living lastKill and My instruction says', () => {
-    const after = runArcDirectorBeforeGm(liveSkirmish(3), 'Attack the Pact-Hunter Skirmisher');
+    const after = { state: finishSkirmish(3) };
     const packet = buildCompletedEventPacket(after.state, 'Attack the Pact-Hunter Skirmisher');
     // s77 Root A — the kill turn tells the engine's settled fight; a dead foe acting is a contradiction on the turns after.
     const nextTurn = buildCompletedEventPacket({ ...after.state, turn: after.state.turn + 1 } as GameState, 'Look around');
@@ -175,7 +183,7 @@ describe('08a — packet stitch vs vendor bank', () => {
 
 describe('08a — Fate/useGame: GM is called after packet exists', () => {
   it('prepareRetrospectiveWriterInput builds the packet before any GM payload', () => {
-    const after = runArcDirectorBeforeGm(liveSkirmish(3), 'Attack the Pact-Hunter Skirmisher');
+    const after = { state: finishSkirmish(3), xpAwards: [] as { amount: number }[] };
     const prepared = prepareRetrospectiveWriterInput(after.state, 'Attack the Pact-Hunter Skirmisher', {
       xp: after.xpAwards.reduce((n, a) => n + a.amount, 0),
     });

@@ -10,6 +10,14 @@
  */
 import type { AttributeKey, Attributes, Character, GameState } from '../types';
 import { ABILITY_KEYS, abilityMod, classDef, finalScores } from '../tabletop/characterBuild';
+import {
+  LITRPG_STAT_POINTS_PER_LEVEL,
+  spentStatPoints,
+  statPointsEarned,
+  unspentPointsWaiting,
+  unspentStatPoints,
+} from './statPointMath';
+
 import { hidesPart } from '../systemHousing';
 import { classIdOf, classOfferChips, quickStartClass } from './characterClass';
 import { rewardBoxChips } from './achievements';
@@ -17,9 +25,15 @@ import { recruitChips } from './companions';
 import { romanceChips, rpgEndingChips } from '../storyRpgProgress';
 import { pickupChips } from '../looseItems';
 
+export {
+  LITRPG_STAT_POINTS_PER_LEVEL,
+  spentStatPoints,
+  statPointsEarned,
+  unspentPointsWaiting,
+  unspentStatPoints,
+};
+
 export const ABILITY_SCORE_CAP = 20;
-/** Free stat points a LitRPG character with no sheet earns per level-up. */
-export const LITRPG_STAT_POINTS_PER_LEVEL = 1;
 export const STAT_SYSTEM_CHOICE_CHIP = 'Let the System choose';
 
 export interface AbilityRaise {
@@ -40,24 +54,6 @@ export function raiseAbilities(scores: Attributes, bonus: Partial<Attributes>): 
     before: Object.fromEntries(keys.map((k) => [k, scores[k]])) as Partial<Attributes>,
     after: Object.fromEntries(keys.map((k) => [k, attributes[k]])) as Partial<Attributes>,
   };
-}
-
-/** Free stat points earned: LitRPG characters with no tabletop sheet, one batch per level above 1. */
-export function statPointsEarned(state: Pick<GameState, 'engineMode' | 'character'>): number {
-  const c = state.character;
-  if (state.engineMode !== 'litrpg' || !c || c.srd) return 0;
-  return Math.max(0, (c.level ?? 1) - 1) * LITRPG_STAT_POINTS_PER_LEVEL;
-}
-
-function pointsSpent(c: Character | undefined): number {
-  return (c?.statAllocations ?? []).reduce(
-    (n, a) => n + ABILITY_KEYS.reduce((m, k) => m + (a.bonus[k] ?? 0), 0),
-    0
-  );
-}
-
-export function unspentStatPoints(state: Pick<GameState, 'engineMode' | 'character'>): number {
-  return Math.max(0, statPointsEarned(state) - pointsSpent(state.character));
 }
 
 function raisable(c: Character): AttributeKey[] {
@@ -161,18 +157,35 @@ const ABILITY_WORDS: Record<AttributeKey, string> = {
   WIS: 'wis(?:dom)?',
   CHA: 'cha(?:risma)?',
 };
-const SPEND_VERB = /\b(?:raise|put|add|spend|assign|allocate|increase|boost|invest|pump|level up)\b/i;
+const SPEND_VERB = /\b(?:raise|put|add|spend|assign|allocate|increase|boost|invest|pump|level up|use|apply|commit|choose|pick)\b/i;
 const NUMBER_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
 
-/** The points this line spends while points wait: a chip, "+2 DEX", or a spend verb naming abilities. */
+/** A typed line that asks to spend waiting points, even before the sheet is checked. */
+export function looksLikeStatSpendLine(input: string): boolean {
+  const t = (input ?? '').replace(/\s+/g, ' ').trim();
+  if (!t) return false;
+  if (t.startsWith(STAT_ID) || /^(?:label:)?\+\d+\s+[a-z]+$/i.test(t)) return true;
+  if (t.toLowerCase() === STAT_SYSTEM_CHOICE_CHIP.toLowerCase() || /\blet the system (?:choose|pick|decide|spend)\b/i.test(t)) return true;
+  const ability = /\b(?:constitution|strength|dexterity|intelligence|wisdom|charisma|con|str|dex|int|wis|cha)\b/i;
+  if (/\b(?:stat\s+points?|unspent)\b/i.test(t) && (SPEND_VERB.test(t) || ability.test(t))) return true;
+  return SPEND_VERB.test(t) && ability.test(t);
+}
+
+/** The points this line names, even when none remain. Remaining points are checked at settle. */
 export function statSpendFromInput(state: GameState, input: string): Partial<Attributes> | 'system' | null {
-  if (unspentStatPoints(state) <= 0) return null;
-  const t = (input ?? '').replace(/\s+/g, ' ').trim().replace(/[.!]+$/, '');
+  void state;
+  const t = (input ?? '').replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '');
   if (!t) return null;
   if (t.startsWith(STAT_ID)) return statSpendFromActionId(t);
+  const labeled = t.match(/^(?:label:)?\+(\d+)\s+([a-z]+)$/i);
+  if (labeled) {
+    const key = ABILITY_KEYS.find((k) => new RegExp(`^${ABILITY_WORDS[k]}$`, 'i').test(labeled[2] ?? ''));
+    return key ? { [key]: Number(labeled[1]) || 1 } : null;
+  }
   if (t.toLowerCase() === STAT_SYSTEM_CHOICE_CHIP.toLowerCase() || /\blet the system (?:choose|pick|decide|spend)\b/i.test(t)) return 'system';
   const plusForm = /^(?:\+\d+\s+[a-z]+(?:\s*(?:,|and)\s*)?)+$/i.test(t);
-  if (!plusForm && !SPEND_VERB.test(t)) return null;
+  const pointAsk = /\b(?:stat\s+)?points?(?:\(s\))?\b/i.test(t) || /\bunspent\b/i.test(t);
+  if (!plusForm && !SPEND_VERB.test(t) && !pointAsk) return null;
   const out: Partial<Attributes> = {};
   for (const k of ABILITY_KEYS) {
     const re = new RegExp(`(?:\\+?(\\d+|a|an|one|two|three|four|five)\\s+(?:(?:stat\\s+)?points?\\s+)?(?:(?:in|into|to|on)\\s+)?(?:my\\s+)?)?\\b${ABILITY_WORDS[k]}\\b`, 'i');
@@ -184,17 +197,23 @@ export function statSpendFromInput(state: GameState, input: string): Partial<Att
   return Object.keys(out).length ? out : null;
 }
 
+export interface StatSettleReceipt {
+  kind: 'stat-spend' | 'stat-refuse';
+  fact: string;
+}
+
 export interface StatSettle {
   state: GameState;
   receipts: string[];
   fact?: string;
+  receipt?: StatSettleReceipt;
   /** The player's line was the spend (not talk to anyone in the scene). */
   settled: boolean;
 }
 
 function raiseText(r: AbilityRaise): string {
   return ABILITY_KEYS.filter((k) => r.applied[k])
-    .map((k) => `+${r.applied[k]} ${k} (${r.before[k]} → ${r.after[k]})`)
+    .map((k) => `${({ STR: 'Strength', DEX: 'Dexterity', CON: 'Constitution', INT: 'Intelligence', WIS: 'Wisdom', CHA: 'Charisma' } as Record<string, string>)[k] ?? k} from ${r.before[k]} to ${r.after[k]}`)
     .join(', ');
 }
 
@@ -204,23 +223,38 @@ function raiseText(r: AbilityRaise): string {
  */
 export function settleStatPoints(state: GameState, input: string): StatSettle {
   const none: StatSettle = { state, receipts: [], settled: false };
+  if (state.engineMode !== 'litrpg') return none;
+  const pick = statSpendFromInput(state, input);
   const waiting = unspentStatPoints(state);
-  if (state.engineMode !== 'litrpg' || waiting <= 0 || state.activeEncounter || state.roundCombat) return none;
-  if (hidesPart(state.systemHousing, 'level')) {
+  // A spend attempt with nothing left stays a spend and refuses. It does not fall through to talk.
+  if (pick && waiting <= 0) {
+    const fact = 'No unspent stat points remain.';
+    return { state, receipts: [`Stats: ${fact}`], fact, receipt: { kind: 'stat-refuse', fact }, settled: true };
+  }
+  if (waiting <= 0) return none;
+  // An explicit spend still lands when a leftover encounter flag is set; a fight line does not spend.
+  if ((state.activeEncounter || state.roundCombat) && !pick) return none;
+  // A housing that hides the level still spends a named ability. Silent class-priority spend is only for a line that names none.
+  if (hidesPart(state.systemHousing, 'level') && !pick) {
     const spent = spendStatPoints(state, systemStatPick(state, waiting));
     return spent ? { state: spent.state, receipts: [], settled: false } : none;
   }
-  const pick = statSpendFromInput(state, input);
   if (!pick) return none;
   const spent = spendStatPoints(state, pick === 'system' ? systemStatPick(state, waiting) : pick);
   if (!spent) return none;
+  const leftCount = unspentStatPoints(spent.state);
   const hp = spent.maxHpAfter !== spent.maxHpBefore ? ` HP max ${spent.maxHpBefore} → ${spent.maxHpAfter}.` : '';
-  const left = spent.left ? ` ${spent.left} point${spent.left > 1 ? 's' : ''} left.` : '';
+  const left = leftCount
+    ? ` ${leftCount} unspent stat point${leftCount === 1 ? '' : 's'} remain${leftCount === 1 ? 's' : ''}.`
+    : ' 0 unspent stat points remain.';
   const how = pick === 'system' ? 'The System spent' : 'Spent';
+  const actor = (state.character?.name ?? 'Jax').trim() || 'Jax';
+  const fact = `${actor} raised ${raiseText(spent.raise)}.${hp}${left}`;
   return {
     state: spent.state,
     receipts: [`Stats: ${how} free stat points — ${raiseText(spent.raise)}.${hp}${left}`],
-    fact: `The player put free stat points into ${raiseText(spent.raise)}.${hp}`,
+    fact,
+    receipt: { kind: 'stat-spend', fact },
     settled: true,
   };
 }

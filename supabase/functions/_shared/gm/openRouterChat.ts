@@ -25,7 +25,7 @@ export const FREE_WRITER_OPENROUTER_MODEL = OPENROUTER_DEEPSEEK_V41_FLASH;
  *
  * Training-host preference (16 Nov 2026): try the hosts whose terms allow training John's own writer first —
  * DeepSeek's own provider, then Wafer — and fall back to OpenRouter's normal routing rather than fail the turn.
- * Slugs verified against GET /api/v1/providers and /api/v1/models/deepseek/deepseek-v4.1-flash/endpoints.
+ * Slugs verified against GET /api/v1/providers and /api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints.
  * A fallback-served turn still plays; its capture row is tagged from the SERVED host (trainingRights.ts).
  * data_collection 'deny' keeps hosts that store/train on prompts out. Fireworks stays ignored.
  */
