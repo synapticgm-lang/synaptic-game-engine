@@ -1847,6 +1847,107 @@ html[data-sgm-material='1'] .sgm-sheet-box-strong {
   color: color-mix(in srgb, var(--sgm-text, #dbeafe) 90%, var(--sgm-accent, #93c5fd));
 }
 
+/* ===== WORLD MAP (theme-aware illustrated cartography) ===== */
+.sgm-world-map-shell {
+  --sgm-map-ink: #2a2118;
+  --sgm-map-parchment: #e6d3a3;
+  --sgm-map-parchment-deep: #c4ae7a;
+  --sgm-map-edge: #5c4a32;
+  --sgm-map-gold: #c9a227;
+  --sgm-map-here: #d97706;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--sgm-panel, #1c1812) 70%, #3b2f22), var(--sgm-bg, #120e0a));
+  color: var(--sgm-text, #f3e6c4);
+  border-color: color-mix(in srgb, var(--sgm-map-edge) 70%, var(--sgm-accent, #64748b)) !important;
+}
+.sgm-world-map-shell--slate {
+  --sgm-map-ink: #efe6d2;
+  --sgm-map-parchment: #3a342c;
+  --sgm-map-parchment-deep: #241f1a;
+  --sgm-map-edge: #8a7a5e;
+  --sgm-map-gold: #d6c08a;
+  background: linear-gradient(180deg, #241f1a, #120f0c);
+  color: #efe6d2;
+}
+.sgm-world-map-shell--holo {
+  --sgm-map-ink: #d7fbff;
+  --sgm-map-parchment: #071820;
+  --sgm-map-parchment-deep: #041018;
+  --sgm-map-edge: color-mix(in srgb, var(--sgm-accent, #67e8f9) 55%, #0f172a);
+  --sgm-map-gold: var(--sgm-accent, #67e8f9);
+  --sgm-map-here: var(--sgm-accent, #67e8f9);
+  background: linear-gradient(180deg, #071820, #02080c);
+  color: #d7fbff;
+}
+.sgm-world-map-header {
+  border-bottom-color: color-mix(in srgb, var(--sgm-map-edge) 55%, transparent);
+  background: color-mix(in srgb, var(--sgm-map-parchment-deep) 55%, transparent);
+}
+.sgm-world-map-kicker {
+  color: var(--sgm-map-gold);
+  font-family: var(--sgm-font-ui, Inter, sans-serif);
+}
+.sgm-world-map-zoom {
+  border-color: color-mix(in srgb, var(--sgm-map-edge) 70%, transparent);
+  color: var(--sgm-map-ink);
+  background: color-mix(in srgb, var(--sgm-map-parchment) 35%, transparent);
+}
+.sgm-world-map-canvas {
+  background: var(--sgm-map-parchment);
+}
+.sgm-world-map-canvas--slate { background: #2a241e; }
+.sgm-world-map-canvas--holo { background: #041018; }
+.sgm-world-map-sea { fill: #cbb98a; }
+.sgm-world-map-canvas--slate .sgm-world-map-sea { fill: #2f2922; }
+.sgm-world-map-canvas--holo .sgm-world-map-sea { fill: #06202a; }
+.sgm-world-map-pill {
+  fill: color-mix(in srgb, var(--sgm-map-parchment) 82%, #fff 18%);
+  stroke: color-mix(in srgb, var(--sgm-map-edge) 55%, transparent);
+  stroke-width: 0.8;
+}
+.sgm-world-map-canvas--holo .sgm-world-map-pill {
+  fill: rgba(4, 24, 32, 0.82);
+  stroke: rgba(103, 232, 249, 0.45);
+}
+.sgm-world-map-frame {
+  stroke: var(--sgm-map-gold);
+  stroke-width: 3;
+  opacity: 0.85;
+}
+.sgm-world-map-places {
+  flex: 0 0 auto;
+  max-height: min(42vh, 16rem);
+  overflow-y: auto;
+  padding-bottom: max(0.85rem, env(safe-area-inset-bottom, 0px));
+  border-top-color: color-mix(in srgb, var(--sgm-map-edge) 50%, transparent);
+  -webkit-overflow-scrolling: touch;
+}
+.sgm-world-map-place--here {
+  border-color: color-mix(in srgb, var(--sgm-map-here) 70%, transparent);
+  background: color-mix(in srgb, var(--sgm-map-here) 22%, transparent);
+}
+.sgm-world-map-place--visited {
+  border-color: color-mix(in srgb, var(--sgm-map-edge) 70%, transparent);
+  background: color-mix(in srgb, var(--sgm-map-parchment-deep) 70%, transparent);
+}
+.sgm-world-map-place--seen {
+  border-color: color-mix(in srgb, var(--sgm-map-edge) 40%, transparent);
+  opacity: 0.82;
+}
+.sgm-world-map-card {
+  border-color: color-mix(in srgb, var(--sgm-map-gold) 55%, var(--sgm-map-edge));
+  background: color-mix(in srgb, var(--sgm-map-parchment) 88%, #fff 12%);
+  color: var(--sgm-map-ink);
+  padding-bottom: max(0.6rem, env(safe-area-inset-bottom, 0px));
+}
+.sgm-world-map-shell--holo .sgm-world-map-card {
+  background: rgba(4, 18, 28, 0.92);
+  color: #d7fbff;
+}
+.sgm-world-map-zoom:focus:not(:focus-visible) {
+  outline: none;
+}
+
 /* ===== ADVENTURE MAP (original fantasy chrome — not licensed MMO UI) ===== */
 .sgm-adventure-map-shell {
   --sgm-map-ink: #2a2118;
@@ -2277,3 +2378,17 @@ html[data-sgm-system-window-style='cold-registrar'] .sgm-system-window-line {
   color: var(--sgm-cold-registrar-text);
 }
 /* ===== end j14 ===== */
+
+/* Wave G: phone viewports stay inside 360–430px with no sideways scroll. */
+@media (max-width: 430px) {
+  html, body, #root, .sgm-play-shell, .sgm-play-body, .sgm-play-main {
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+  .sgm-mobile-drawer,
+  [role='dialog'] {
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+}
+

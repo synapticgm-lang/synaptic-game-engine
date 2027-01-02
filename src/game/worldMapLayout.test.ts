@@ -2,6 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { getWorldOutlineById, WORLD_OUTLINES } from '@/data/worldOutlines';
 import { instantiateWorldAtlas, revealWorldRegion } from './worldAtlas';
 import { worldMapLayout } from './worldMapLayout';
+import {
+  MAP_FIT_FILL_MAX,
+  MAP_FIT_FILL_MIN,
+  fitWorldMapViewBox,
+  layoutWorldMapLabels,
+  viewBoxFillRatio,
+  worldMapContentBounds,
+  worldMapLabelCollisions,
+  worldMapVisualCollisions,
+} from './mapVisualLayout';
 import type { WorldAtlasState } from './types';
 
 function atlas(): WorldAtlasState {
@@ -59,5 +69,18 @@ describe('WM-a: deterministic world map layout', () => {
   });
   it('no atlas, no map', () => {
     expect(worldMapLayout(null)).toBeNull();
+  });
+  it('Spine Marches labels never collide and auto-fit fills the panel', () => {
+    const outline = getWorldOutlineById('spine-marches')!;
+    const revealed = instantiateWorldAtlas(outline);
+    revealed.regions = revealed.regions.map((r) => ({ ...r, revealed: true }));
+    const layout = worldMapLayout(revealed)!;
+    const labels = layoutWorldMapLabels(layout);
+    expect(worldMapLabelCollisions(labels)).toEqual([]);
+    expect(worldMapVisualCollisions(layout, labels)).toEqual([]);
+    const view = fitWorldMapViewBox(layout, labels, { width: 1280, height: 800 });
+    const fill = viewBoxFillRatio(worldMapContentBounds(layout, labels), view);
+    expect(fill).toBeGreaterThanOrEqual(MAP_FIT_FILL_MIN);
+    expect(fill).toBeLessThanOrEqual(MAP_FIT_FILL_MAX);
   });
 });
