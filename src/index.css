@@ -2277,3 +2277,17 @@ html[data-sgm-system-window-style='cold-registrar'] .sgm-system-window-line {
   color: var(--sgm-cold-registrar-text);
 }
 /* ===== end j14 ===== */
+
+/* Wave G: phone viewports stay inside 360–430px with no sideways scroll. */
+@media (max-width: 430px) {
+  html, body, #root, .sgm-play-shell, .sgm-play-body, .sgm-play-main {
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+  .sgm-mobile-drawer,
+  [role='dialog'] {
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+}
+
