@@ -37,6 +37,10 @@ export interface DeedFacts {
   bossWon?: boolean;
   /** A named skill has evolved into its technique. */
   skillEvolved?: boolean;
+  /** A named companion is recruited. */
+  companionJoined?: boolean;
+  /** Character level after this turn's XP. */
+  level?: number;
 }
 
 export interface AchievementDef {
@@ -59,6 +63,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { key: 'achv:fights-won-10', name: '10 Fights Won', tier: 'Gold', earned: has('achv:fights-won-10') },
   { key: 'achv:first-dungeon', name: 'First Dungeon Cleared', tier: 'Gold', earned: count('dungeon-clear:', 1) },
   { key: 'achv:boss-felled', name: 'Boss Felled', tier: 'Platinum', earned: (d) => !!d.bossWon || d.awardKeys.includes('achv:boss-felled') },
+  { key: 'achv:first-companion', name: 'First Companion', tier: 'Silver', earned: (d) => !!d.companionJoined || d.awardKeys.includes('achv:first-companion') },
+  { key: 'achv:level-5', name: 'Level 5', tier: 'Gold', earned: (d) => (d.level ?? 0) >= 5 || d.awardKeys.includes('achv:level-5') },
   { key: 'achv:three-dungeons', name: 'Three Dungeons Cleared', tier: 'Legendary', earned: count('dungeon-clear:', 3) },
 ];
 
@@ -175,10 +181,12 @@ const TITLE_LINE = /^(?:set|wear|use|equip|choose|take|switch to)\s+(?:the\s+|my
 export function settleTitleChoice(state: GameState, input: string): SystemSettle {
   const none: SystemSettle = { state, receipts: [], settled: false };
   if (state.engineMode !== 'litrpg' || hidesPart(state.systemHousing, 'level')) return none;
-  const m = (input ?? '').trim().match(TITLE_LINE);
-  if (!m) return none;
-  const want = m[1]!.trim().toLowerCase();
-  const def = earnedTitles(state).find((t) => t.name.toLowerCase() === want);
+  const raw = (input ?? '').trim();
+  const fromId = raw.startsWith('title:') ? raw.slice('title:'.length).trim().toLowerCase() : '';
+  const m = fromId ? null : raw.match(TITLE_LINE);
+  if (!fromId && !m) return none;
+  const want = fromId || m![1]!.trim().toLowerCase();
+  const def = earnedTitles(state).find((t) => t.name.toLowerCase() === want || t.id === want);
   if (!def) return none;
   const next = { ...state, character: { ...state.character, activeTitle: def.name } };
   return {
@@ -187,6 +195,15 @@ export function settleTitleChoice(state: GameState, input: string): SystemSettle
     fact: `The player now wears the title ${def.name}.`,
     settled: true,
   };
+}
+
+/** Wear-title chips for earned titles the player is not already wearing. LitRPG only. */
+export function titleChips(state: GameState): { label: string; actionId: string; kind: 'title' }[] {
+  if (state.engineMode !== 'litrpg' || hidesPart(state.systemHousing, 'level')) return [];
+  const worn = activeTitleOf(state)?.name?.toLowerCase();
+  return earnedTitles(state)
+    .filter((t) => t.name.toLowerCase() !== worn)
+    .map((t) => ({ label: `Wear title: ${t.name}`, actionId: `title:${t.id}`, kind: 'title' as const }));
 }
 
 /** Boxes waiting to be opened, one chip per tier. Opened / already-looted boxes are gone. */

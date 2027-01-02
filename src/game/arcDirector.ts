@@ -94,6 +94,8 @@ import { settleStatPoints } from './rules/abilityPoints';
 import { settleSkillUse } from './rules/skillGrowth';
 import { settleRewardBox, settleTitleChoice } from './rules/achievements';
 import { settleCompanions } from './rules/companions';
+import { settleStance } from './rules/combatStance';
+import { settleSkillTreeUse, syncSkillTreeUnlocks } from './rules/skillTree';
 import { SKILL_NOTICE } from './rules/librarySkills';
 import { resolveOutOfCombatCast } from './tabletop/spellCasting';
 import { resolveDowntimeTurn } from './tabletop/downtimeTurn';
@@ -702,7 +704,7 @@ export function formatArcStatusReceipts(result: ArcDirectorResult): string[] {
       const m = r.match(/Arc XP: \+(\d+) \((.+)\)/);
       if (m) lines.push(`XP Gained: ${m[1]} (arc: ${m[2]})`);
       else lines.push(r);
-    } else if (/^(?:Encounter(?: cleared| ended)?|Fight|Loot|Materials|Wilds|Gear|XP(?: Gained)?|Gold Gained|Flee check|Parley check|Rest|Hit Die|Class|Stats|Title|Companion|Remembered|Lifeline):/.test(r) || SKILL_NOTICE.test(r)) {
+    } else if (/^(?:Encounter(?: cleared| ended)?|Fight|Loot|Materials|Wilds|Gear|XP(?: Gained)?|Gold Gained|Flee check|Parley check|Rest|Hit Die|Class|Stats|Title|Companion|Remembered|Lifeline|Stance|Skill|Boss):/.test(r) || SKILL_NOTICE.test(r)) {
       // 28f — engine fight outcome on STATUS
       lines.push(r);
     } else if (r.startsWith('Social track:')) {
@@ -756,6 +758,17 @@ export function runArcDirectorBeforeGm(
     systemReceipts.push(...hunt.receipts);
     if (hunt.fact) mandates.push(`ENGINE RESULT (required fact — state it plainly): ${hunt.fact}`);
   }
+  const stance = settleStance(working, playerInput);
+  working = stance.state;
+  systemReceipts.push(...stance.receipts);
+  if (stance.fact) mandates.push(`ENGINE RESULT (required fact — state it plainly): ${stance.fact}`);
+  if (!stance.settled) {
+    const treeUse = settleSkillTreeUse(working, playerInput);
+    working = treeUse.state;
+    systemReceipts.push(...treeUse.receipts);
+    if (treeUse.fact) mandates.push(`ENGINE RESULT (required fact — state it plainly): ${treeUse.fact}`);
+  }
+  working = syncSkillTreeUnlocks(working).state;
   const engineFight = resolveEngineFight(working, hunt?.fightInput ?? playerInput);
   if (engineFight || working.activeEncounter) {
     const tick = engineFight ?? tickEncounterTerminal(working, playerInput);

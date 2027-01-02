@@ -6,7 +6,7 @@ import { computeInventoryCapacity, getItemsInContainer } from '@/game/inventory'
 import { findEquippedInSlot, type DisplayEquipSlot } from '@/game/wornGear';
 import { equippedSetLabel } from '@/game/uiTheme';
 import { progressPanel } from '@/game/progressPanel';
-import { approvalBandLabel } from '@/game/rules/companions';
+import { approvalBandLabel, companionMorale, companionMoraleLabel, partyCapLine } from '@/game/rules/companions';
 import { SgmIcon, type GameIconName } from './icons/SgmIcon';
 
 interface Props {
@@ -197,6 +197,7 @@ export function RightDrawer({ state, open, onClose, onUpdateLorebook, uiThemeId 
           {/* Companions Tab */}
           {tab === 'companions' && (
             <div className="space-y-2">
+              <p className="text-[11px] text-slate-400" data-testid="party-cap">{partyCapLine(state)}</p>
               {state.companions.length === 0 ? (
                 <p className="text-xs text-slate-500">No companions, mounts, or beasts.</p>
               ) : (
@@ -209,6 +210,20 @@ export function RightDrawer({ state, open, onClose, onUpdateLorebook, uiThemeId 
                     <div className="mt-1 text-slate-500">{comp.role}</div>
                     {comp.recruited && (
                       <div className="mt-1 text-emerald-300" data-testid="companion-approval">Approval: {approvalBandLabel(state, comp.name)}</div>
+                    )}
+                    {(comp.recruited || comp.sidekick || comp.hireling) && (
+                      <div className="mt-1 text-slate-400" data-testid="companion-morale">Morale: {companionMoraleLabel(companionMorale(state, comp))}</div>
+                    )}
+                    {comp.hireling && (
+                      <div className="mt-1 text-slate-400" data-testid="companion-hireling">
+                        {comp.hireling === 'skilled' ? 'Skilled' : 'Unskilled'} hireling · {comp.maintenanceCost}
+                      </div>
+                    )}
+                    {comp.sidekick && (
+                      <div className="mt-1 text-slate-400" data-testid="companion-sidekick">Sidekick: {comp.sidekick}</div>
+                    )}
+                    {(comp.combatAssists ?? 0) > 0 && (
+                      <div className="mt-1 text-slate-500" data-testid="companion-assists">Fought beside you: {comp.combatAssists}</div>
                     )}
                     <div className="mt-1 flex items-center gap-1 text-slate-500"><Swords size={11} /> {comp.hp}/{comp.maxHp} HP</div>
                   </div>

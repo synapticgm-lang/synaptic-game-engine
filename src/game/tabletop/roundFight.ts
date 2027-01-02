@@ -46,6 +46,8 @@ import { exhaustionD20, exhaustionSpeed, weatherRuleOf } from '../rules/travelDa
 import { fightAlly, healingPotion, pcCantripName, pcWeaponName, stabiliseHelpers, wearsHeavyArmor } from './combatChips';
 import { classifyRoundAction } from './roundActionClass';
 import { interpretRoundTyped } from './roundTyped';
+import { isPhasedBoss, withRoundBossPhase } from '../rules/bossEncounter';
+import { stanceMods, stanceOf, stanceReceipt } from '../rules/combatStance';
 export { classifyRoundAction } from './roundActionClass';
 
 export interface RoundFightResult {
@@ -114,9 +116,10 @@ export function pcCombatProfile(state: GameState, extraConditions: string[] = []
   const ally = sidekick ? (sidekickHpNow > 0 ? { name: sidekick.name } : null) : fightAlly(state);
   const potion = healingPotion(state);
   const saves = Object.fromEntries(sheet.saves.map((s) => [s.key, s.total])) as PcProfile['saves'];
+  const stance = stanceMods(state);
   const profile: PcProfile = {
     name: state.character.name || 'you',
-    ac: sheet.ac,
+    ac: Math.max(1, sheet.ac + stance.ac),
     hp: state.character.hp,
     maxHp: sheet.maxHp,
     speed: sheet.speed,
@@ -128,9 +131,9 @@ export function pcCombatProfile(state: GameState, extraConditions: string[] = []
     species: srd.speciesId,
     weapon: {
       name: weaponName,
-      toHit: atkMod + (prof ? pb : 0),
+      toHit: atkMod + (prof ? pb : 0) + stance.toHit,
       dice: w?.dice ?? (martialArts ? '1d6' : '1d1'),
-      mod: atkMod,
+      mod: atkMod + stance.damage,
       type: w?.type ?? 'bludgeoning',
       ranged: !!w?.ranged,
       finesse: !!w?.finesse,
@@ -282,8 +285,11 @@ function startCombat(enc: ActiveEncounter, pc: PcProfile, rng: Rng, surprised: '
     budgetXp,
     ...(scaled.solo ? { solo: true } : {}),
     ...(pc.sidekick ? { sidekickHp: pc.sidekick.hp } : {}),
+    stance: state ? stanceOf(state) : 'balanced',
+    ...(isPhasedBoss(enc) ? { bossFight: true, bossPhase: 1 as const } : {}),
   };
-  return { combat, blocks, labels, lead: init.events, notes: scaled.notes };
+  const phased = withRoundBossPhase(combat, enc.name);
+  return { combat: phased.combat, blocks, labels, lead: init.events, notes: [...scaled.notes, ...(phased.telegraph ? [`Boss: ${phased.telegraph}`] : [])] };
 }
 
 /** The fight's light on STATUS when the place is dark: whose light, and who is Blinded (SRD Vision and Light). */
@@ -339,7 +345,7 @@ function finishFight(state: GameState): GameState {
   const skHp = state.roundCombat?.sidekickHp;
   // A knocked-out sidekick gets up at 1 HP when the fight ends.
   const companions = skHp === undefined ? state.companions : (state.companions ?? []).map((c) => (c.sidekick ? { ...c, hp: Math.max(1, Math.min(c.maxHp, skHp)) } : c));
-  return { ...state, companions, roundCombat: null, character: { ...state.character, conditions } };
+  return { ...state, companions, roundCombat: null, secondWindUsed: false, character: { ...state.character, conditions } };
 }
 
 function hpLine(before: number, after: number): string {
@@ -433,6 +439,11 @@ export function resolveRoundFight(
   });
   if (opts.pre) receipts.unshift(`Fight: ${enc.name} forces the fight`);
   receipts.push(...(started?.notes ?? []));
+  const stanceLine = stanceReceipt({ ...working, roundCombat: res.combat });
+  if (stanceLine) receipts.push(stanceLine);
+  const afterPhase = withRoundBossPhase(res.combat, enc.name);
+  if (afterPhase.telegraph) receipts.push(`Boss: ${afterPhase.telegraph}`);
+  res = { ...res, combat: afterPhase.combat };
   receipts.push(...presentCombatStatus('dnd', res.events, pc.name, { hiddenFoeRolls: house.diceVisibility === 'hidden' }));
   // TT-X1: engine-only combat status block (initiative / distance / Bloodied / action economy) for STATUS + screen readers.
   const statusBlock = buildCombatStatusBlock({

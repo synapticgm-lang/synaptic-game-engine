@@ -17,6 +17,7 @@ import type { StatBlock } from './srdMonsters.ts';
 import { abilityModOf } from './srdMonsters.ts';
 import { concentrationDc, SPELLS, spellDice, type SpellDef } from './spells.ts';
 import type { WeaponMastery } from './srdGear.ts';
+import { bossPhaseAttackBonus, withRoundBossPhase } from './bossEncounter.ts';
 
 /** q75: `speech` is free (SRD 5.2.1 Communicating — no Action). */
 export type RoundAction = 'attack' | 'cast' | 'dodge' | 'disengage' | 'help' | 'hide' | 'item' | 'flee' | 'speech' | 'other';
@@ -506,7 +507,8 @@ function foeTurn(ctx: Ctx, foe: RoundFoeState, opportunity = false) {
   const adv = attackAdv(foe.conditions, pcConds, !!atk.ranged, foeExtra, foeBlind(ctx, block), ctx.pc.conditions);
   const r = rollD20WithAdv(adv, ctx.rng);
   const bane = baneRoll(ctx, foe);
-  const total = r.kept + atk.toHit - (bane ?? 0);
+  const phase = bossPhaseAttackBonus(ctx.combat.bossPhase);
+  const total = r.kept + atk.toHit + phase.toHit - (bane ?? 0);
   const nat1 = r.kept === 1;
   const nat20 = r.kept === 20;
   const ac = pcAc(ctx);
@@ -521,7 +523,7 @@ function foeTurn(ctx: Ctx, foe: RoundFoeState, opportunity = false) {
   if (hit) {
     damage = rollDice(atk.damage, ctx.rng, { crit, critRule: ctx.rules.critRule });
     extra = atk.extra ? rollDice(atk.extra.dice, ctx.rng, { crit, critRule: ctx.rules.critRule }) : undefined;
-    dealt = scaleFoeDamage(ctx, damage.total + (extra?.total ?? 0));
+    dealt = scaleFoeDamage(ctx, damage.total + (extra?.total ?? 0) + phase.damage);
     // Monk Deflect Attacks (once a round), then Rage resistance to bludgeoning, piercing and slashing.
     if (ctx.pc.deflect && !ctx.combat.deflectUsed && dealt > 0 && canAct(ctx.combat.pcConditions, ctx.pc.conditions)) {
       const roll = rollDice('1d10', ctx.rng, { extraBonus: ctx.pc.deflect.dexMod + ctx.pc.deflect.level });
@@ -594,7 +596,8 @@ function foeAttackSidekick(ctx: Ctx, foe: RoundFoeState, block: StatBlock) {
   const adv = attackAdv(foe.conditions, [], !!atk.ranged, [], foeBlind(ctx, block), allyBlind(ctx));
   const r = rollD20WithAdv(adv, ctx.rng);
   const bane = baneRoll(ctx, foe);
-  const total = r.kept + atk.toHit - (bane ?? 0);
+  const phase = bossPhaseAttackBonus(ctx.combat.bossPhase);
+  const total = r.kept + atk.toHit + phase.toHit - (bane ?? 0);
   const hit = r.kept === 20 || (r.kept !== 1 && total >= sk.ac);
   const crit = hit && r.kept === 20;
   const hpBefore = ctx.combat.sidekickHp ?? sk.hp;
@@ -602,7 +605,7 @@ function foeAttackSidekick(ctx: Ctx, foe: RoundFoeState, block: StatBlock) {
   let dealt = 0;
   if (hit) {
     damage = rollDice(atk.damage, ctx.rng, { crit, critRule: ctx.rules.critRule });
-    dealt = scaleFoeDamage(ctx, damage.total);
+    dealt = scaleFoeDamage(ctx, damage.total + phase.damage);
   }
   const hpAfter = Math.max(0, hpBefore - dealt);
   ctx.combat = { ...ctx.combat, sidekickHp: hpAfter };
@@ -673,6 +676,8 @@ function damageFoe(ctx: Ctx, foe: RoundFoeState, raw: number, type: string, crit
     }
   }
   ctx.combat = { ...ctx.combat, foes: ctx.combat.foes.map((f) => (f.id === foe.id ? { ...f, hp: hpAfter } : f)) };
+  const phased = withRoundBossPhase(ctx.combat, foe.name);
+  ctx.combat = phased.combat;
   return { dealt, vulnerable, hpAfter, after };
 }
 

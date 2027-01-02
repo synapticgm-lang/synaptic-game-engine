@@ -8,6 +8,9 @@ import { isStorytellerRetryPage } from '@/game/openingWriterNotes';
 import { classOfferPad } from '@/game/rules/characterClass';
 import { statPointPad, systemPromptPad } from '@/game/rules/abilityPoints';
 import { partyHeading, recruitPad } from '@/game/rules/companions';
+import { stanceChips } from '@/game/rules/combatStance';
+import { skillTreeChips } from '@/game/rules/skillTree';
+import { titleChips } from '@/game/rules/achievements';
 import { romanceAllowed, romancePad, rpgEndingChip, storyRpgContactPad } from '@/game/storyRpgProgress';
 import { originPad } from '@/game/rules/rpgOrigin';
 import { creationChips, tabletopCreationPending } from '@/game/tabletop/creationFlow';
@@ -84,6 +87,9 @@ export function ActionBar({
           : systemPromptPad(state, null);
   const party = pageOwnsAlone ? null : partyHeading(state);
   const recruits = pageOwnsAlone ? [] : (recruitPad(state) ?? []);
+  const stances = pageOwnsAlone ? [] : stanceChips(state).map((c) => c.label);
+  const treeChips = pageOwnsAlone ? [] : skillTreeChips(state).map((c) => c.label);
+  const titles = pageOwnsAlone ? [] : titleChips(state).map((c) => c.label);
   const endingChip = pageOwnsAlone ? null : rpgEndingChip(state);
   const origins = pageOwnsAlone ? null : originPad(state);
   const creating = !pageOwnsAlone && tabletopCreationPending(state);
@@ -128,7 +134,7 @@ export function ActionBar({
     onAction(chip?.actionId || label);
   };
 
-  if (hidden || (actions.length === 0 && !systemPrompt && !showStatAsk && !party && !recruits.length && !origins && !creationRow.length && !contacts.length && !romance)) return null;
+  if (hidden || (actions.length === 0 && !systemPrompt && !showStatAsk && !party && !recruits.length && !stances.length && !treeChips.length && !titles.length && !origins && !creationRow.length && !contacts.length && !romance)) return null;
 
   return (
     <div className="flex flex-col gap-1.5 pb-2">
@@ -143,6 +149,15 @@ export function ActionBar({
       )}
       {romance && (
         <ChipRow testId="romance-row" heading="Someone close to you" chips={romance} tone="border-rose-500/40 text-rose-100" busy={busy} onAction={sendRowChip} />
+      )}
+      {stances.length > 0 && (
+        <ChipRow testId="stance-row" heading="Combat stance" chips={stances} tone="border-orange-500/40 text-orange-100" busy={busy} onAction={onAction} />
+      )}
+      {treeChips.length > 0 && (
+        <ChipRow testId="skill-tree-row" heading="Skill tree" chips={treeChips} tone="border-sky-500/40 text-sky-100" busy={busy} onAction={onAction} />
+      )}
+      {titles.length > 0 && (
+        <ChipRow testId="title-row" heading="Titles" chips={titles} tone="border-amber-500/40 text-amber-100" busy={busy} onAction={onAction} />
       )}
       {(party || recruits.length > 0) && (
         <div className="sgm-info-panel rounded-lg border border-emerald-500/40 bg-slate-950/90 px-3 py-2" data-testid="party-row">

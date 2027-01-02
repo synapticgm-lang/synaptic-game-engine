@@ -189,7 +189,56 @@ function makeCompanion(state: GameState, name: string): Companion {
     level,
     recruited: true,
     approvalWarnings: 0,
+    combatAssists: 0,
   };
+}
+
+export type CompanionMorale = 'steady' | 'shaken' | 'breaking';
+
+/** Morale from approval warnings, HP and the stored band. The writer never sets this. */
+export function companionMorale(state: GameState, c: Companion): CompanionMorale {
+  const warned = c.approvalWarnings ?? 0;
+  const hurt = c.maxHp > 0 && c.hp / c.maxHp <= 0.5;
+  if (warned >= 2 || c.hp <= 0) return 'breaking';
+  if (warned >= 1 || hurt) return 'shaken';
+  if (c.recruited) {
+    const band = approvalBand(state, c.name);
+    if (band === 'hostile' || band === 'wary') return 'shaken';
+  }
+  return 'steady';
+}
+
+export function companionMoraleLabel(morale: CompanionMorale): string {
+  switch (morale) {
+    case 'steady':
+      return 'Steady';
+    case 'shaken':
+      return 'Shaken';
+    case 'breaking':
+      return 'Breaking';
+    default: {
+      const _never: never = morale;
+      return _never;
+    }
+  }
+}
+
+/** Party fill against the live cap. Does not raise PARTY_CAP. */
+export function partyCapLine(state: GameState): string {
+  return `Party: ${recruitedCompanions(state).length}/${PARTY_CAP}`;
+}
+
+export function partyRoom(state: GameState): number {
+  return Math.max(0, PARTY_CAP - recruitedCompanions(state).length);
+}
+
+/** A won fight with a recruited companion beside the player counts as one assist. */
+export function recordCombatAssists(state: GameState, wonFight: boolean): GameState {
+  if (!wonFight) return state;
+  const companions = (state.companions ?? []).map((c) =>
+    c.recruited ? { ...c, combatAssists: (c.combatAssists ?? 0) + 1 } : c,
+  );
+  return { ...state, companions };
 }
 
 /** The companion who fights beside the PC in a one-turn engine fight (story RPG / LitRPG), at the PC's level. */
@@ -505,6 +554,7 @@ export function settleCompanions(
     receipts.push(...done.receipts);
     facts.push(...done.facts);
   }
+  working = recordCombatAssists(working, !!outcome.wonFight);
   return { state: working, receipts, facts };
 }
 

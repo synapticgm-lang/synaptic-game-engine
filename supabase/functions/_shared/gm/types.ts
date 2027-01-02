@@ -243,6 +243,15 @@ export interface RoundCombatState {
   divineFavor?: boolean;
   /** Monk Deflect Attacks used this round. */
   deflectUsed?: boolean;
+  /** Stance held this fight (rules/combatStance). Unset = balanced. */
+  stance?: CombatStance;
+  /** A mini-boss or boss fight: phase 2 starts at half HP. */
+  bossFight?: boolean;
+  bossPhase?: 1 | 2;
+  /** Phase-2 telegraph already shown this fight. */
+  bossTelegraphed?: boolean;
+  /** Skill-tree Second Wind used this fight. */
+  secondWindUsed?: boolean;
 }
 /** One logged oracle roll: an uncertain world fact settled by a d100 (rules/oracle). */
 export interface OracleEntry {
@@ -457,7 +466,12 @@ export interface Companion {
   hirelingPaidDay?: number;
   /** Approval warnings already given (0–2); the companion leaves after the last. */
   approvalWarnings?: number;
+  /** Fights this companion fought beside the player (engine-owned assist count). */
+  combatAssists?: number;
 }
+
+/** Combat stance the player holds. Balanced is the default; the others trade damage, to-hit and AC. */
+export type CombatStance = 'balanced' | 'aggressive' | 'guarded';
 export interface Container {
   id: string;
   name: string;
@@ -877,6 +891,10 @@ export interface ActiveEncounter {
   skinnable?: boolean;
   /** Place the stock unit was drawn from (takeWildsKill key); unset = no stock to spend. */
   wildsPlace?: string;
+  /** Wave F — boss / mini-boss phase (1 until half HP, then 2). */
+  bossPhase?: 1 | 2;
+  /** Wave F — the phase-2 telegraph the engine already showed. */
+  bossTelegraph?: string;
 }
 /** 29y — a threat remembered at one place (the existing encounter, parked while no fight is live). */
 export interface PlaceThreat {
@@ -1377,6 +1395,14 @@ export interface GameState {
   commitments?: Commitment[];
   /** Idempotent keys for off-spine XP banks (discover / quest / non-lethal). */
   sandboxAwardKeys?: string[];
+  /** Combat stance held outside a named fight approach. Unset = balanced. */
+  combatStance?: CombatStance;
+  /** Skill-tree nodes the engine has unlocked from level, skill ranks and deeds. */
+  skillTreeUnlocks?: string[];
+  /** Second Wind used this fight (cleared when the fight ends). */
+  secondWindUsed?: boolean;
+  /** Arcane Spark spent this turn: the next spell fight hits harder, then the flag clears. */
+  arcaneSparkReady?: boolean;
   /**
    * O1-C — cleared interiors keyed by place id. Map as walked + compact item deltas only
    * (left / moved / taken). Untouched seeded loot is re-derived on re-entry; no foes stored.

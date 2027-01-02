@@ -35,6 +35,9 @@ import { classifyRoundAction, isDying, resolveDeathSaveTurn, resolveRoundFight, 
 import { isFightCast } from './tabletop/spellCasting';
 import { livingFightFoes, USE_SOMETHING_CHIP } from './tabletop/combatChips';
 import { afterFightCompanion, combatCompanion } from './rules/companions';
+import { isPhasedBoss, withEncounterBossPhase } from './rules/bossEncounter';
+import { stanceReceipt } from './rules/combatStance';
+import { syncSkillTreeUnlocks } from './rules/skillTree';
 import {
   firstFightGateActive,
   resolveFirstFightChoice,
@@ -533,6 +536,7 @@ export function resolveEngineFight(state: GameState, playerInput: string): Engin
     xpReward: enc.xpReward,
     goldReward: enc.goldReward,
     lootProfile: profileForEncounter(enc),
+    phasedBoss: isPhasedBoss(enc),
     cr: enc.cr,
     // OPEN5 — a table creature's own level levels its drop (lootTableRegistry.rollLoot, LitRPG / Story RPG).
     ...(enc.levelSource === 'table' ? { creatureLevel: enc.level } : {}),
@@ -543,6 +547,9 @@ export function resolveEngineFight(state: GameState, playerInput: string): Engin
   const result = simulateCombat(working, enemy, { approach: used, ...(side ? { ally: side.profile } : {}) });
   const approachLine = approachReceipt(used);
   if (approachLine) receipts.push(approachLine);
+  const stanceLine = stanceReceipt(working);
+  if (stanceLine) receipts.push(stanceLine);
+  if (result.bossTelegraph) receipts.push(`Boss: ${result.bossTelegraph}`);
   const hpBefore = working.character.hp;
   // Damage taken reduces HP. A defeat that reaches 0 is the lifeline / death rule, not a silent heal.
   const hpAfter = fightHpFromResult(working, result.victory, result.finalPlayerHp, result.damageReceived ?? 0);
@@ -594,6 +601,8 @@ export function resolveEngineFight(state: GameState, playerInput: string): Engin
     for (const line of phased.lifelineReceipts ?? []) receipts.push(line);
   }
   if (side && result.ally) next = afterFightCompanion(next, side.companion.id, result.ally.hpAfter);
+  next = { ...next, secondWindUsed: false, arcaneSparkReady: false };
+  next = syncSkillTreeUnlocks(next).state;
   next = pushCombatStateTx(
     next,
     `Fight vs ${enc.name}: ${result.victory ? 'victory' : 'defeat'} in ${rounds} (dealt ${result.damageDealt}, took ${result.damageReceived})`,
@@ -650,6 +659,12 @@ export function resolveEngineFight(state: GameState, playerInput: string): Engin
     : `${body}${beside} You went down; ${enc.name} left you there, hurt but alive.`);
   const foeAfter = result.victory
     ? undefined
-    : { ...enc, hp: Math.max(1, Math.min(enc.maxHp || enc.hp, result.finalEnemyHp)), phase: 'engaged' as const };
+    : withEncounterBossPhase({
+        ...enc,
+        hp: Math.max(1, Math.min(enc.maxHp || enc.hp, result.finalEnemyHp)),
+        phase: 'engaged' as const,
+        ...(result.bossPhase ? { bossPhase: result.bossPhase } : {}),
+        ...(result.bossTelegraph ? { bossTelegraph: result.bossTelegraph } : {}),
+      });
   return { state: next, receipts, facts: `${FACTS_HEAD} ${what}`, foeAfter };
 }

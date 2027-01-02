@@ -8,6 +8,7 @@ import { listSheets, sheetLabel } from '@/game/tabletop/sheetLibrary';
 import { pregenSheets, previewSavedSheet } from '@/game/tabletop/sheetPreview';
 import { TabletopSheetLayout } from './TabletopSheetLayout';
 import { Heart, Droplet, Zap, Shield, Sword, Gauge } from 'lucide-react';
+import { activeTitleOf, titlePerkText } from '@/game/rules/titles';
 
 /** Tabletop: ready-made and saved sheets (the full sheet is the Tabletop Sheet tab). Other modes: the Status window. */
 interface Props {
@@ -49,6 +50,12 @@ function LitRpgStatus({ state, uiThemeId }: { state: GameState; uiThemeId?: stri
       <div className="sgm-turn-frame sgm-info-panel rounded-xl border px-9 py-4 text-center shadow-lg">
         <div className="sgm-info-accent relative z-[3] mb-1 text-[10px] uppercase tracking-[0.2em] opacity-80">Adventurer</div>
         <div className="relative z-[3] font-serif text-2xl font-bold">{c.name}</div>
+        {state.engineMode === 'litrpg' && activeTitleOf(state) && (
+          <div className="relative z-[3] mt-1 text-xs text-amber-200" data-testid="status-title">
+            {activeTitleOf(state)!.name}
+            {activeTitleOf(state)!.def ? ` · ${titlePerkText(activeTitleOf(state)!.def!)}` : ''}
+          </div>
+        )}
         <div className="sgm-equipped-set relative z-[3] mt-1 truncate">{equippedSetLabel(uiThemeId)}</div>
         {(shown.level != null || shown.className) && (
           <div className="my-2 flex items-center justify-center gap-2">
