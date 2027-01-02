@@ -159,18 +159,184 @@ export interface SpineMapData {
 const SPINE_MAP_VERSION = '1.0.0';
 let cachedSpineMap: SpineMapData | null = null;
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function asPair(value: unknown, label: string): [number, number] {
+  if (!Array.isArray(value) || value.length !== 2 || typeof value[0] !== 'number' || typeof value[1] !== 'number') {
+    throw new Error(`Spine map ${label} must be a [number, number] pair`);
+  }
+  return [value[0], value[1]];
+}
+
+function asOptionalPair(value: unknown, label: string): [number, number] | undefined {
+  return value === undefined ? undefined : asPair(value, label);
+}
+
+function asString(value: unknown, label: string): string {
+  if (typeof value !== 'string') throw new Error(`Spine map ${label} must be a string`);
+  return value;
+}
+
+function asStringArray(value: unknown, label: string): string[] {
+  if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) {
+    throw new Error(`Spine map ${label} must be a string array`);
+  }
+  return value;
+}
+
+function parseModeTargets(raw: unknown): ModeTargets {
+  if (!isRecord(raw)) throw new Error('Spine map modeTargets must be an object');
+  const levelsRaw = raw.levels;
+  return {
+    cumulativeHubsByT100: asOptionalPair(raw.cumulativeHubsByT100, 'cumulativeHubsByT100'),
+    additionalHubsT101T300: asOptionalPair(raw.additionalHubsT101T300, 'additionalHubsT101T300'),
+    cumulativeResolvedEncountersByT100: asOptionalPair(raw.cumulativeResolvedEncountersByT100, 'cumulativeResolvedEncountersByT100'),
+    additionalResolvedEncountersT101T300: asOptionalPair(raw.additionalResolvedEncountersT101T300, 'additionalResolvedEncountersT101T300'),
+    cumulativeNamedNpcsByT100: asOptionalPair(raw.cumulativeNamedNpcsByT100, 'cumulativeNamedNpcsByT100'),
+    meaningfulNamedNpcsByT300: asOptionalPair(raw.meaningfulNamedNpcsByT300, 'meaningfulNamedNpcsByT300'),
+    levels: isRecord(levelsRaw)
+      && typeof levelsRaw.T25 === 'number'
+      && typeof levelsRaw.T100 === 'number'
+      && typeof levelsRaw.T300Minimum === 'number'
+      ? { T25: levelsRaw.T25, T100: levelsRaw.T100, T300Minimum: levelsRaw.T300Minimum }
+      : undefined,
+    firstDungeonEnteredBy: typeof raw.firstDungeonEnteredBy === 'number' ? raw.firstDungeonEnteredBy : undefined,
+    cumulativeFunctionalZonesByT100: asOptionalPair(raw.cumulativeFunctionalZonesByT100, 'cumulativeFunctionalZonesByT100'),
+    additionalZonesT101T300: asOptionalPair(raw.additionalZonesT101T300, 'additionalZonesT101T300'),
+    challengeScenesPer100Turns: asOptionalPair(raw.challengeScenesPer100Turns, 'challengeScenesPer100Turns'),
+    nonCombatChallengeScenesPer100Turns: asOptionalPair(raw.nonCombatChallengeScenesPer100Turns, 'nonCombatChallengeScenesPer100Turns'),
+    combatShareCeiling: typeof raw.combatShareCeiling === 'number' ? raw.combatShareCeiling : undefined,
+    corePartySize: asOptionalPair(raw.corePartySize, 'corePartySize'),
+    partyBeatEveryTurns: asOptionalPair(raw.partyBeatEveryTurns, 'partyBeatEveryTurns'),
+    majorSetPieceEveryTurns: asOptionalPair(raw.majorSetPieceEveryTurns, 'majorSetPieceEveryTurns'),
+    cumulativeSocialHubsByT100: asOptionalPair(raw.cumulativeSocialHubsByT100, 'cumulativeSocialHubsByT100'),
+    additionalOrRecontextualizedVenuesT101T300: asOptionalPair(raw.additionalOrRecontextualizedVenuesT101T300, 'additionalOrRecontextualizedVenuesT101T300'),
+    socialConfrontationsPer100Turns: asOptionalPair(raw.socialConfrontationsPer100Turns, 'socialConfrontationsPer100Turns'),
+    actionScenesPer100Turns: asOptionalPair(raw.actionScenesPer100Turns, 'actionScenesPer100Turns'),
+    npcTurnoverEventsPer100Turns: asOptionalPair(raw.npcTurnoverEventsPer100Turns, 'npcTurnoverEventsPer100Turns'),
+    leverageOrMoralBeatEveryTurns: asOptionalPair(raw.leverageOrMoralBeatEveryTurns, 'leverageOrMoralBeatEveryTurns'),
+    factionShiftEveryTurns: asOptionalPair(raw.factionShiftEveryTurns, 'factionShiftEveryTurns'),
+    cumulativeLocationsOrFramesByT100: asOptionalPair(raw.cumulativeLocationsOrFramesByT100, 'cumulativeLocationsOrFramesByT100'),
+    majorCrisisEveryTurns: asOptionalPair(raw.majorCrisisEveryTurns, 'majorCrisisEveryTurns'),
+    openingCrisisTurns: asOptionalPair(raw.openingCrisisTurns, 'openingCrisisTurns'),
+    firstForkTurns: asOptionalPair(raw.firstForkTurns, 'firstForkTurns'),
+    cumulativeMeaningfulForksByT100: asOptionalPair(raw.cumulativeMeaningfulForksByT100, 'cumulativeMeaningfulForksByT100'),
+    delayedPayoffLatencyTurns: asOptionalPair(raw.delayedPayoffLatencyTurns, 'delayedPayoffLatencyTurns'),
+    endingGateTurns: asOptionalPair(raw.endingGateTurns, 'endingGateTurns'),
+    campaignEndBy: typeof raw.campaignEndBy === 'number' ? raw.campaignEndBy : undefined,
+    postEndingRequirement: typeof raw.postEndingRequirement === 'string' ? raw.postEndingRequirement : undefined,
+  };
+}
+
+function parseQuantities(raw: unknown): Quantities {
+  if (!isRecord(raw)) throw new Error('Spine map quantities must be an object');
+  const keys: Array<keyof Quantities> = [
+    'hubsOrZones', 'questTransitions', 'resolvedEncounters', 'namedNpcIntroductions',
+    'namedNpcRoleChangesOrExits', 'factionDeltas', 'optionalDiscoveries',
+    'dungeonWingsOrExpeditionZones', 'challengeScenes', 'nonCombatChallenges',
+    'namedNpcIntroductionsOrRoleChanges', 'partyRelationshipDeltas', 'majorSetPieces',
+    'socialHubsOrVenues', 'socialConfrontations', 'actionOrCombatScenes', 'leverageTopics',
+    'moralWeightBeats', 'leverageOrMoralWeightBeats', 'newOrRecontextualizedVenues', 'endingPatterns',
+    'locationsOrFrames', 'majorCrises', 'meaningfulForks', 'exclusiveFacts', 'namedFigureIntroductions',
+    'relationshipOrAllegianceDeltas', 'delayedPayoffsScheduled', 'namedFigureRoleChangesOrExits',
+    'delayedPayoffsManifested', 'newLocationsOrFrames', 'meaningfulFinalChoices', 'newExclusiveFacts',
+    'additionalDungeons',
+  ];
+  const quantities: Quantities = {};
+  for (const key of keys) {
+    const pair = asOptionalPair(raw[key], key);
+    if (pair) quantities[key] = pair;
+  }
+  return quantities;
+}
+
+function parseSpineMapData(raw: unknown): SpineMapData {
+  if (!isRecord(raw)) throw new Error('Spine map JSON must be an object');
+  if (!isRecord(raw.measurementNotes) || !isRecord(raw.sharedNoveltyPolicy) || !Array.isArray(raw.modes)) {
+    throw new Error('Spine map JSON is missing measurementNotes, sharedNoveltyPolicy, or modes');
+  }
+  const measurementNotes: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw.measurementNotes)) {
+    measurementNotes[key] = asString(value, `measurementNotes.${key}`);
+  }
+  const sharedNoveltyPolicy: Record<string, NoveltyPolicy> = {};
+  for (const [key, value] of Object.entries(raw.sharedNoveltyPolicy)) {
+    if (!isRecord(value)) throw new Error(`Spine map novelty policy ${key} must be an object`);
+    sharedNoveltyPolicy[key] = {
+      uniqueFloor: typeof value.uniqueFloor === 'number' ? value.uniqueFloor : 0,
+      staleCeiling: typeof value.staleCeiling === 'number' ? value.staleCeiling : 0,
+      maxStaleRepeatStreak: typeof value.maxStaleRepeatStreak === 'number' ? value.maxStaleRepeatStreak : 0,
+      durableDeltaEveryTurns: typeof value.durableDeltaEveryTurns === 'number' ? value.durableDeltaEveryTurns : 0,
+      maxDurableDeltaGap: typeof value.maxDurableDeltaGap === 'number' ? value.maxDurableDeltaGap : 0,
+    };
+  }
+  const modes: ModeSpineMap[] = raw.modes.map((modeRaw, modeIndex) => {
+    if (!isRecord(modeRaw) || !Array.isArray(modeRaw.profiles) || !Array.isArray(modeRaw.bands)) {
+      throw new Error(`Spine map mode ${modeIndex} is incomplete`);
+    }
+    return {
+      mode: asString(modeRaw.mode, `modes[${modeIndex}].mode`),
+      modeTargets: parseModeTargets(modeRaw.modeTargets),
+      profiles: modeRaw.profiles.map((profileRaw, profileIndex) => {
+        if (!isRecord(profileRaw)) throw new Error(`Spine map profile ${profileIndex} must be an object`);
+        return {
+          profileId: asString(profileRaw.profileId, 'profileId'),
+          label: asString(profileRaw.label, 'label'),
+          emphasis: asString(profileRaw.emphasis, 'emphasis'),
+          hubTargetByT100: asOptionalPair(profileRaw.hubTargetByT100, 'hubTargetByT100'),
+          requiredDistinctives: asStringArray(profileRaw.requiredDistinctives, 'requiredDistinctives'),
+          releaseBlocker: typeof profileRaw.releaseBlocker === 'string' ? profileRaw.releaseBlocker : undefined,
+        };
+      }),
+      bands: modeRaw.bands.map((bandRaw, bandIndex) => {
+        if (!isRecord(bandRaw) || !Array.isArray(bandRaw.milestones)) {
+          throw new Error(`Spine map band ${bandIndex} is incomplete`);
+        }
+        return {
+          bandId: asString(bandRaw.bandId, 'bandId'),
+          turns: asPair(bandRaw.turns, 'turns'),
+          purpose: asString(bandRaw.purpose, 'purpose'),
+          quantities: parseQuantities(bandRaw.quantities),
+          milestones: bandRaw.milestones.map((milestoneRaw, milestoneIndex) => {
+            if (!isRecord(milestoneRaw)) throw new Error(`Spine map milestone ${milestoneIndex} must be an object`);
+            return {
+              id: asString(milestoneRaw.id, 'milestone.id'),
+              targetTurns: asPair(milestoneRaw.targetTurns, 'targetTurns'),
+              requires: asStringArray(milestoneRaw.requires, 'requires'),
+              durableOutcomes: asStringArray(milestoneRaw.durableOutcomes, 'durableOutcomes'),
+            };
+          }),
+          genreTelegraphs: asStringArray(bandRaw.genreTelegraphs, 'genreTelegraphs'),
+          antiLoopChecks: asStringArray(bandRaw.antiLoopChecks, 'antiLoopChecks'),
+          exitCondition: asString(bandRaw.exitCondition, 'exitCondition'),
+        };
+      }),
+    };
+  });
+  return {
+    schemaVersion: asString(raw.schemaVersion, 'schemaVersion'),
+    commission: asString(raw.commission, 'commission'),
+    status: asString(raw.status, 'status'),
+    measurementNotes,
+    sharedNoveltyPolicy,
+    modes,
+  };
+}
+
 /**
  * Load spine maps from JSON
  */
 export function loadSpineMaps(): SpineMapData {
   if (cachedSpineMap) return cachedSpineMap;
-  
-  const data = spineMapData as SpineMapData;
-  
+
+  const data = parseSpineMapData(spineMapData);
+
   if (data.schemaVersion !== SPINE_MAP_VERSION) {
     console.warn(`Spine map version mismatch: expected ${SPINE_MAP_VERSION}, got ${data.schemaVersion}`);
   }
-  
+
   cachedSpineMap = data;
   return data;
 }

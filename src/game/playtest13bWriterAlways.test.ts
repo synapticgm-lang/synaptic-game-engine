@@ -104,7 +104,7 @@ describe('playtest13b — writer owns the book after page 1', () => {
       ).toBe(false);
       expect(storyBeatWriterPath(state, line)).toBe('callGm');
       expect(classifyResponsePath({ state, playerInput: line, subscriptionTier: 'free' })).toBe('E');
-      const body = assemblePacketStitch(buildCompletedEventPacket(state, line));
+      const body = assemblePacketStitch(buildCompletedEventPacket(state, line, { typed: true }));
       expect(body).toBe('');
       expect(isDroughtStubProse(body)).toBe(false);
       callGm(line);
@@ -120,7 +120,7 @@ describe('playtest13b — writer owns the book after page 1', () => {
     const drought =
       'Dust hung at a Crown archive stack behind iron mesh. Whatever you tried had already happened.';
     expect(isDroughtStubProse(drought)).toBe(true);
-    const miss = bookBodyAfterWriterMiss(crown(), buildCompletedEventPacket(crown(), SIGN_READ), SIGN_READ, '');
+    const miss = bookBodyAfterWriterMiss(crown(), buildCompletedEventPacket(crown(), SIGN_READ, { typed: true }), SIGN_READ, '');
     expect(miss.prose).toBe('');
     expect(miss.prose).not.toMatch(DROUGHT);
   });
@@ -128,11 +128,13 @@ describe('playtest13b — writer owns the book after page 1', () => {
   it('live and Fate skip premade continue after sceneWritten', () => {
     const live = readFileSync(resolve(__dirname, './useGame.ts'), 'utf8');
     const fate = readFileSync(resolve(__dirname, './fateAutoplay.ts'), 'utf8');
-    expect(live).toContain('openingSceneWritten');
-    expect(live).toContain('bookBodyAfterWriterMiss');
-    expect(live).toContain('await callGm(');
-    expect(fate).toContain('buildFailedStorytellerPage');
-    expect(fate).toContain('already-told who/want/refuse still stitches');
-    expect(fate).toContain('applyOpeningAnswer');
+    const turn = readFileSync(resolve(__dirname, './resolveTurn.ts'), 'utf8');
+    expect(live).toContain('resolveTurn');
+    expect(turn).toContain('openingSceneWritten');
+    expect(turn).toContain('bookBodyAfterWriterMiss');
+    expect(turn).toContain('callGm');
+    expect(fate).toContain('resolveTurnHeadless');
+    expect(turn).toContain('buildFailedStorytellerPage');
+    expect(turn).toContain('applyOpeningAnswer');
   });
 });

@@ -6,6 +6,7 @@ import {
   pickQuestSiteForTags,
   questFitsSettlement,
 } from './worldMapAuthority';
+import { admitNewlyActiveSideQuests } from './sideQuestCap';
 
 export type StarterQuestSeed = {
   id: string;
@@ -718,7 +719,7 @@ export function syncQuestsFromPlay(
   // L2+ sides: NPC / place / keyword banks (no GM invent required).
   next = revealQuestsFromBanks(next, action);
 
-  return next;
+  return admitNewlyActiveSideQuests(quests, next).quests;
 }
 
 /** Reveal hidden L2+ quests when play text matches code banks. */
@@ -739,7 +740,7 @@ export function revealQuestsFromBanks(quests: Quest[], haystack: string): Quest[
       };
     });
   }
-  return next;
+  return admitNewlyActiveSideQuests(quests, next).quests;
 }
 
 /**
@@ -752,7 +753,7 @@ export function revealQuestsFromHubLinks(
 ): Quest[] {
   if (!linkedQuestIds?.length) return quests;
   const ids = new Set(linkedQuestIds);
-  return quests.map((q) => {
+  const next = quests.map((q) => {
     if (!ids.has(q.id)) return q;
     if (q.revealed || q.status === 'completed' || q.status === 'failed') return q;
     return {
@@ -762,6 +763,7 @@ export function revealQuestsFromHubLinks(
       location: q.location ?? hubName,
     };
   });
+  return admitNewlyActiveSideQuests(quests, next).quests;
 }
 
 const COARSE_PLACE =

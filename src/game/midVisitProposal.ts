@@ -12,6 +12,7 @@
 import type { GameState, Quest } from './types';
 import type { TechLevel } from './writerContract';
 import { TECH_LEVELS } from './writerContract';
+import { atSideQuestCap, SIDE_QUEST_CAP_MESSAGE } from './sideQuestCap';
 
 /** Max new writer proposals accepted for one place during one visit. Hub jobs use questGenerator. */
 export const MID_VISIT_PROPOSAL_CAP = 2;
@@ -130,6 +131,10 @@ export function evaluateMidVisitProposal(state: GameState, proposal: MidVisitPro
       detail: `mid-visit proposal cap ${MID_VISIT_PROPOSAL_CAP} hit for ${place || 'here'}`,
       state,
     };
+  }
+
+  if (atSideQuestCap(state)) {
+    return { ok: false, reason: 'cap', detail: SIDE_QUEST_CAP_MESSAGE, state };
   }
 
   const turn = state.turn ?? 0;

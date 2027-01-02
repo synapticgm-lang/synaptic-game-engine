@@ -111,7 +111,7 @@ describe('playTranscript', () => {
       ],
       sceneFacts: {
         crowd: 'none' as const,
-        noise: 'quiet',
+        noise: 'quiet' as const,
         present: [],
         props: ['weeds', 'rubble', 'stones'],
         lastBeat: 'inspect',

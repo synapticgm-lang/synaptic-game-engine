@@ -164,10 +164,14 @@ function normalizeNpcKey(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
 }
 
-/** Story-significant person: on the bible roster, or on the opening card. */
+/** Story-significant person: opening card, bible roster, or a named person present here. */
 function isSignificantNpc(state: GameState, m: NpcMemory): boolean {
   if ((state.openingEstablishment?.castNpcIds ?? []).includes(m.npcId)) return true;
-  return (m.facts ?? []).some((f) => /\bBible roster:/i.test(String(f)));
+  if ((m.facts ?? []).some((f) => /\bBible roster:/i.test(String(f)))) return true;
+  const name = (m.npcName ?? '').trim();
+  if (!name || /^(?:a|an|the)\s+/i.test(name)) return false;
+  const present = (state.sceneFacts?.present ?? []).some((n) => String(n).trim().toLowerCase() === name.toLowerCase());
+  return m.present === true || present;
 }
 
 /** 29s — harm a witness would see: a hard act that attacks a present local by name, or steals. */

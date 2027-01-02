@@ -27,6 +27,7 @@ import { markPendingSpawnPreface } from './combatAuthority';
 import { STALL_N } from './directorConstants';
 import { selectCatalogEncounter } from './encounterBible';
 import { initEncounterTerminal, parkPendingEncounter } from './encounterTerminalFsm';
+import { earlyTrashAc, earlyTrashHp, earlyTrashStrength } from './rules/earlyEncounter';
 import { hubsForBibleId, matchHub, placeFirstSight } from './outdoorHubs';
 import { applyPlaceEngineEvent, bindPlanDirector, collectOpenThreads } from './openThreads';
 import { npcChipWant, npcGoalPersonHere } from './openThreadUtils';
@@ -240,15 +241,15 @@ function parkStallThreat(state: GameState): { state: GameState; foe: ActiveEncou
   const name = (seed?.foeName ?? '').trim();
   if (!name) return { state, foe: null };
   const lvl = state.character?.level ?? 1;
-  const hp = 12 + lvl * 4;
+  const hp = earlyTrashHp(lvl);
   const foe = initEncounterTerminal(
     {
       name,
       level: lvl,
       hp,
       maxHp: hp,
-      armorClass: 11 + lvl,
-      strength: 12,
+      armorClass: earlyTrashAc(lvl),
+      strength: earlyTrashStrength(lvl),
       dexterity: 12,
       constitution: 12,
       xpReward: seed?.xpReward ?? 25 + lvl * 5,

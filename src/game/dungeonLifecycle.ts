@@ -237,7 +237,16 @@ export function condenseClearedSite(state: GameState, opts?: { summary?: string 
     currentLocation: site,
     clearedSites,
     places,
-    sceneFacts: { ...(state.sceneFacts ?? {}), indoor: false, lastBeat: `Cleared ${site}` },
+    sceneFacts: {
+      crowd: state.sceneFacts?.crowd ?? 'unknown',
+      noise: state.sceneFacts?.noise ?? 'unknown',
+      present: state.sceneFacts?.present ?? [],
+      props: state.sceneFacts?.props ?? [],
+      lastBeat: `Cleared ${site}`,
+      updatedTurn: state.turn,
+      ...state.sceneFacts,
+      indoor: false,
+    },
   };
 }
 
@@ -342,9 +351,14 @@ export function closeDungeon(
     currentLocation: site,
     places,
     sceneFacts: {
-      ...(state.sceneFacts ?? {}),
-      indoor: false,
+      crowd: state.sceneFacts?.crowd ?? 'unknown',
+      noise: state.sceneFacts?.noise ?? 'unknown',
+      present: state.sceneFacts?.present ?? [],
+      props: state.sceneFacts?.props ?? [],
       lastBeat: `Left ${site} interior`,
+      updatedTurn: state.turn,
+      ...state.sceneFacts,
+      indoor: false,
     },
   };
 }
@@ -354,7 +368,7 @@ export function shouldAutoCloseDungeon(state: GameState): boolean {
   const d = state.activeDungeon;
   if (!d?.nodes?.length) return false;
   const mobs = d.nodes.flatMap((n) => n.hidden?.mobs ?? []);
-  if (mobs.length) return mobs.every((m) => m.defeated || (m.hp ?? 1) <= 0);
+  if (mobs.length) return mobs.every((m) => m.defeated || (m.hpRemaining ?? 1) <= 0);
   const cleared = new Set(d.clearedNodeIds ?? []);
   if (!cleared.size) return false;
   const combatNodeIds: string[] = [];

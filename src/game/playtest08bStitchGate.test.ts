@@ -81,7 +81,7 @@ describe('08b — gate shrink', () => {
     const after = runArcDirectorBeforeGm(liveSkirmish(3), 'Attack the Pact-Hunter Skirmisher');
     // s77 Root A — the kill turn tells the engine's settled fight; a dead foe acting is rejected on the turns after.
     const next = { ...after.state, turn: after.state.turn + 1 } as GameState;
-    const packet = buildCompletedEventPacket(next, 'Look around');
+    const packet = buildCompletedEventPacket(next, 'Look around', { typed: true });
     expect(
       proseViolatesEventPacket(
         'The Pact-Hunter Skirmisher looks up and nods in greeting.',
@@ -99,7 +99,7 @@ describe('08b — gate shrink', () => {
 
   it('invented Title-Case in otherwise legal combat prose is not enough to force stitch', () => {
     const after = runArcDirectorBeforeGm(liveSkirmish(3), 'Attack the Pact-Hunter Skirmisher');
-    const packet = buildCompletedEventPacket(after.state, 'Attack the Pact-Hunter Skirmisher');
+    const packet = buildCompletedEventPacket(after.state, 'Attack the Pact-Hunter Skirmisher', { typed: true });
     const prose =
       'The skirmisher staggered at West Wall. Standing stones caught the light. Your strike landed. The body stayed on the stones.';
     expect(proseViolatesEventPacket(prose, packet)).toBe(false);
@@ -115,29 +115,29 @@ describe('08b — gate shrink', () => {
 
 describe('08b — authored stitch slots', () => {
   it('stitch has no pad-intent nouns', () => {
-    const askGoing = buildCompletedEventPacket(litrpgState(), 'Ask what is going on');
+    const askGoing = buildCompletedEventPacket(litrpgState(), 'Ask what is going on', { typed: true });
     expect(askGoing.target ?? '').not.toMatch(/what is going on/i);
     const s1 = assemblePacketStitch(askGoing);
     expect(s1).toBe('');
 
-    const askDirect = buildCompletedEventPacket(litrpgState(), 'Ask a direct question');
+    const askDirect = buildCompletedEventPacket(litrpgState(), 'Ask a direct question', { typed: true });
     expect(askDirect.target ?? '').not.toMatch(/direct question/i);
     expect(assemblePacketStitch(askDirect)).toBe('');
 
-    const attackHold = buildCompletedEventPacket(liveSkirmish(10), 'Attack with what you are holding');
+    const attackHold = buildCompletedEventPacket(liveSkirmish(10), 'Attack with what you are holding', { typed: true });
     expect(attackHold.target ?? '').not.toMatch(/what you are holding/i);
     const s3 = assemblePacketStitch(attackHold);
     expect(s3).toBe('');
   });
 
   it('inspect during a fight yields no canned stitch', () => {
-    const packet = buildCompletedEventPacket(liveSkirmish(10), 'Look around');
+    const packet = buildCompletedEventPacket(liveSkirmish(10), 'Look around', { typed: true });
     expect(packet.outcome).toBe('inspected');
     expect(assemblePacketStitch(packet)).toBe('');
   });
 
   it('packet stitch banks are gone (brief 06)', () => {
-    const packet = buildCompletedEventPacket(liveSkirmish(10), 'Look around');
+    const packet = buildCompletedEventPacket(liveSkirmish(10), 'Look around', { typed: true });
     expect(assemblePacketStitch(packet, [])).toBe('');
     expect(assemblePacketStitch(packet, ['x'])).toBe('');
   });
@@ -165,7 +165,7 @@ describe('08b — no Talk lastKill pads', () => {
     expect(compiled.choices.some((c) => /Talk to .*Skirmisher/i.test(c))).toBe(false);
     expect(compiled.choices.some((c) => /Ask .*Skirmisher/i.test(c))).toBe(false);
 
-    const spoke = buildCompletedEventPacket(withCorpsePresent, 'Talk to Pact-Hunter Skirmisher');
+    const spoke = buildCompletedEventPacket(withCorpsePresent, 'Talk to Pact-Hunter Skirmisher', { typed: true });
     const stitch = assemblePacketStitch(spoke);
     expect(stitch).toBe('');
   });

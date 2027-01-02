@@ -8,6 +8,7 @@ import { BUILD_STAMP } from './runManifest';
 import { HUD_BUILD_STAMP } from '../components/Hud';
 import { STAGNATION_MID_WRITER_ENABLED } from './writerPolicy';
 import { createInitialState } from './defaults';
+import type { GameState } from './types';
 import { compileChoices } from './choiceCompiler';
 import {
   initEncounterTerminal,
@@ -34,28 +35,35 @@ import { applyStructuralEvents } from './structuralEvents';
 import { buildThinStoryExpandBlock } from './actionResolution';
 import type { ActiveEncounter } from './types';
 
-function engagedState(extra: Partial<ReturnType<typeof createInitialState>> = {}) {
+function engagedState(extra: Partial<GameState> = {}): GameState {
   let state = createInitialState(undefined, 'litrpg');
   state.openingEstablishment = { ...state.openingEstablishment!, complete: true };
   state.turn = 20;
   state.currentLocation = 'ruin chamber';
   state.sceneFacts = {
-    ...(state.sceneFacts ?? {}),
+    ...state.sceneFacts!,
     present: ['Void-Touched Scavenger'],
     props: ['crate', 'debris'],
   };
   const enc: ActiveEncounter = {
     name: 'Void-Touched Scavenger',
+    level: 1,
     hp: 12,
     maxHp: 12,
+    armorClass: 12,
+    strength: 10,
+    dexterity: 10,
+    constitution: 10,
+    xpReward: 25,
+    goldReward: 0,
     phase: 'engaged',
     engagedTurnCount: 0,
     maxEngagedTurns: 8,
     failedFleeCount: 0,
     maxFailedFlee: 2,
   };
-  state = initEncounterTerminal({ ...state, activeEncounter: enc }, enc);
-  return { ...state, ...extra, activeEncounter: { ...enc, ...(extra.activeEncounter as object) } };
+  const live = initEncounterTerminal(enc, state);
+  return { ...state, ...extra, activeEncounter: { ...live, ...extra.activeEncounter } };
 }
 
 describe('playtest31rBatchG', () => {
@@ -159,7 +167,7 @@ describe('playtest31rBatchG', () => {
       );
       const state = createInitialState(undefined, 'litrpg');
       state.currentLocation = 'ruin chamber';
-      state.sceneFacts = { present: ['bystanders'], props: ['crate'] };
+      state.sceneFacts = { ...state.sceneFacts!, present: ['bystanders'], props: ['crate'] };
       const stitch = codedSceneMove(state);
       expect(stitch).not.toMatch(/holds the beat/i);
       expect(stitch).not.toMatch(/a glance,\s*a breath/i);
@@ -208,12 +216,12 @@ describe('playtest31rBatchG', () => {
       state.turn = 15;
       state.currentLocation = 'ruin chamber';
       state.log = [
-        { id: 'p1', role: 'player', content: 'Scout for danger', timestamp: 1 },
-        { id: 'g1', role: 'gm', content: 'Dust.', timestamp: 2 },
-        { id: 'p2', role: 'player', content: 'Wait and watch', timestamp: 3 },
-        { id: 'g2', role: 'gm', content: 'Still dust.', timestamp: 4 },
-        { id: 'p3', role: 'player', content: 'Examine the room', timestamp: 5 },
-        { id: 'g3', role: 'gm', content: 'More dust.', timestamp: 6 },
+        { id: 'p1', turn: 12, role: 'player', content: 'Scout for danger', timestamp: 1 },
+        { id: 'g1', turn: 12, role: 'gm', content: 'Dust.', timestamp: 2 },
+        { id: 'p2', turn: 13, role: 'player', content: 'Wait and watch', timestamp: 3 },
+        { id: 'g2', turn: 13, role: 'gm', content: 'Still dust.', timestamp: 4 },
+        { id: 'p3', turn: 14, role: 'player', content: 'Examine the room', timestamp: 5 },
+        { id: 'g3', turn: 14, role: 'gm', content: 'More dust.', timestamp: 6 },
       ];
       state.recentChoices = [
         { turn: 12, choices: ['Scout for danger'] },

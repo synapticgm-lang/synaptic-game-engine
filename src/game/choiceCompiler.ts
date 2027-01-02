@@ -296,7 +296,7 @@ function countRecentAbstractPadUses(state: GameState, window = 8): number {
  * Cleared → all pads allowed
  */
 function filterPadsByFsmState(state: GameState, pads: string[], notes: string[]): string[] {
-  const enc = state.activeEncounter ?? state.pendingEncounter;
+  const enc = state.activeEncounter ?? state.sceneFacts?.pendingEncounter;
   // Caught: ONLY combat pads (attack, plead, struggle, surrender)
   if (enc?.caught) {
     const allowed = getAllowedCombatActions(state);

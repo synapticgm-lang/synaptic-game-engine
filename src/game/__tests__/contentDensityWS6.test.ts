@@ -73,6 +73,9 @@ describe('WS-6 Wave B: Spine Map Registry', () => {
     expect(spineMap.schemaVersion).toBe('1.0.0');
     expect(spineMap.commission).toBe('WS-6');
     expect(spineMap.modes).toHaveLength(4);
+    const litrpg = spineMap.modes.find((mode) => mode.mode === 'LitRPG');
+    expect(litrpg?.bands[0]?.turns).toEqual([0, 30]);
+    expect(litrpg?.modeTargets.cumulativeHubsByT100).toEqual([8, 12]);
   });
   
   it('validates spine map integrity', () => {

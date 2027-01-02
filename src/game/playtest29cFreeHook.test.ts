@@ -67,6 +67,7 @@ describe('playtest29c — kit scrub kill + Free-hook recovery', () => {
           thisPlaceCount: 0,
           strangerCount: 0,
           brokenChoiceCount: 0,
+          hubRoleMadlibCount: 0,
           references: [],
           shouldRegenerate: true,
         }

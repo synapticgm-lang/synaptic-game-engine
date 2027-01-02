@@ -59,7 +59,7 @@ function createMockGameState(overrides: Partial<GameState> = {}): GameState {
       pyoaCrisisHistory: []
     },
     ...overrides
-  } as GameState;
+  } as unknown as GameState;
 }
 
 function createMockMemory(overrides: Partial<KeyMoment> = {}): KeyMoment {
@@ -79,8 +79,10 @@ function createMockMemory(overrides: Partial<KeyMoment> = {}): KeyMoment {
 function createMockLedger(memories: KeyMoment[] = []): NpcMemoryLedger {
   return {
     npcId: 'test_npc',
+    keyMoments: [],
     memories,
-    lastCleanup: 0
+    lastUpdated: 0,
+    dedupeKeys: [],
   };
 }
 

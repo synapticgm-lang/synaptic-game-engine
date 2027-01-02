@@ -35,10 +35,10 @@ describe('UI-1 / UI-3 theme contrast safety net', () => {
     expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 5);
   });
 
-  it('UI-3: derived tokens pass text pairs for all 23 themes (runtime allowlist empty)', () => {
+  it('UI-3: derived tokens pass text pairs for all 27 themes (runtime allowlist empty)', () => {
     expect([...THEME_CONTRAST_ALLOWLIST]).toEqual([]);
     const themes = themePreviews();
-    expect(themes.length).toBe(23);
+    expect(themes.length).toBe(27);
 
     const unexpected: ContrastFailure[] = [];
     for (const { themeKey, preview } of themes) {

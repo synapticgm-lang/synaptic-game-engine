@@ -13,7 +13,7 @@ import type { CompletedEventPacket } from './completedEventPacket';
 import { seedTownsfolkHere } from './townsfolk';
 
 function rpg(over: Partial<GameState> = {}): GameState {
-  const s = createInitialState(undefined, 'rpg') as GameState;
+  const s = createInitialState(undefined, 'rpg') as unknown as GameState;
   return {
     ...s,
     engineMode: 'rpg',
@@ -23,7 +23,7 @@ function rpg(over: Partial<GameState> = {}): GameState {
     openingEstablishment: { ...(s.openingEstablishment ?? {}), complete: true },
     activeEncounter: null,
     ...over,
-  } as GameState;
+  } as unknown as GameState;
 }
 
 const sheetOnly = (name: string, motive: string, over: Partial<NpcMemory> = {}): NpcMemory =>
@@ -77,7 +77,7 @@ describe('RC-AR1 present means backed', () => {
   it('AR1-a: sheeted harvest/townsfolk NPC — motiveLinesOf non-empty; answer repair asks with backed lines; no "nothing on record"', async () => {
     const state = rpg({
       npcMemories: [sheetOnly('Piers Thatch', 'Acquire seized property')],
-      sceneFacts: { ...rpg().sceneFacts, present: ['Piers Thatch'] } as GameState['sceneFacts'],
+      sceneFacts: { ...rpg().sceneFacts, present: ['Piers Thatch'] } as unknown as GameState['sceneFacts'],
       lorebook: [
         {
           id: 'harvest-npc-piers-thatch',
@@ -85,6 +85,7 @@ describe('RC-AR1 present means backed', () => {
           type: 'npc',
           keywords: ['Piers Thatch'],
           summary: 'Met in play. Details unfold through conversation.',
+          lastSeenTurn: 1,
         },
       ],
     });
@@ -102,7 +103,7 @@ describe('RC-AR1 present means backed', () => {
     const state = rpg({
       turn: 5,
       npcMemories: [sheetOnly('Wenna Merrow', 'Defeat a famous opponent')],
-      sceneFacts: { ...rpg().sceneFacts, present: ['Wenna Merrow'] } as GameState['sceneFacts'],
+      sceneFacts: { ...rpg().sceneFacts, present: ['Wenna Merrow'] } as unknown as GameState['sceneFacts'],
     });
     const lines = motiveLinesOf(state, 'Wenna Merrow');
     expect(lines.length).toBeGreaterThan(0);
@@ -116,7 +117,7 @@ describe('RC-AR1 present means backed', () => {
     const names = ['Edda Coyne', 'Col Thatch', 'Brannoc Rudd'];
     const state = rpg({
       npcMemories: names.map((n) => sheetOnly(n, 'Acquire seized property')),
-      sceneFacts: { ...rpg().sceneFacts, present: names } as GameState['sceneFacts'],
+      sceneFacts: { ...rpg().sceneFacts, present: names } as unknown as GameState['sceneFacts'],
     });
     const memoryNames = new Set((state.npcMemories ?? []).map((m) => m.npcName.toLowerCase()));
     for (const n of names) {

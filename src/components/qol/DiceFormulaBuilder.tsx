@@ -7,7 +7,7 @@ import {
   X, Plus, Minus, Dices, Trash2, Sparkles, ChevronRight, Zap,
 } from 'lucide-react';
 
-type DieType = 4 | 6 | 8 | 10 | 12 | 20;
+type DieType = 4 | 6 | 8 | 10 | 12 | 20 | 100;
 
 interface DiceToken {
   id: string;
@@ -49,6 +49,7 @@ const DICE: { die: DieType; label: string; color: string; glow: string }[] = [
   { die: 10, label: 'd10', color: 'text-sky-300',      glow: 'hover:shadow-sky-500/30' },
   { die: 12, label: 'd12', color: 'text-violet-300',   glow: 'hover:shadow-violet-500/30' },
   { die: 20, label: 'd20', color: 'text-crimson-300',  glow: 'hover:shadow-crimson-500/40' },
+  { die: 100, label: 'd100', color: 'text-amber-200', glow: 'hover:shadow-amber-400/30' },
 ];
 
 function rollDie(sides: DieType): number {

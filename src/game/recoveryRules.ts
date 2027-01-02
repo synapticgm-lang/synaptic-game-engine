@@ -445,11 +445,11 @@ export function fightHpFromResult(
     : Math.min(hpAfterFight(state, false, finalHp), damaged);
 }
 
-/** Early fights: for player level 1–3 an enemy's attack is capped at 1 + level (Easy −1, Hard +1). */
+/** Early fights: for player level 1–3 an enemy's attack is capped at 3 + level (Easy −1, Hard +1). */
 export function earlyEnemyAttack(state: GameState, baseAttack: number): number {
   const level = state.character.level ?? 1;
   if (level > 3) return baseAttack;
   const d = difficultyFromStrictness(state.gmStrictness);
   const shift = d === 'easy' ? -1 : d === 'hard' ? 1 : 0;
-  return Math.max(1, Math.min(baseAttack, 1 + level + shift));
+  return Math.max(1, Math.min(baseAttack, 3 + level + shift));
 }

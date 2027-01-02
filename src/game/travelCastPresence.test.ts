@@ -47,7 +47,7 @@ function state(over: Partial<GameState> = {}): GameState {
 }
 
 function people(s: GameState): string[] {
-  return (buildCompletedEventPacket(s, 'Look around').refEnum ?? [])
+  return (buildCompletedEventPacket(s, 'Look around', { typed: true }).refEnum ?? [])
     .filter((r) => r.klass === 'person')
     .map((r) => r.display);
 }
@@ -90,7 +90,7 @@ describe('travel cast presence', () => {
       npcMemories: [{ ...memory('Mira Quill', 'Sevenfold Circle'), npcId: 'mira' }],
     });
     expect(people(leftBehind)).not.toContain('Mira Quill');
-    expect(formatWriterFacingEvent(buildCompletedEventPacket(s, 'Talk to Wren Holt'))).toMatch(/"fn":"speech"/);
+    expect(formatWriterFacingEvent(buildCompletedEventPacket(s, 'Talk to Wren Holt', { typed: true }))).toMatch(/"fn":"speech"/);
   });
 
   it('seats the card again on a return, and an empty other street demands no speech', () => {
@@ -120,7 +120,7 @@ describe('travel cast presence', () => {
       npcMemories: [],
     });
     expect(people(emptyStreet)).not.toContain('Mira Quill');
-    expect(formatWriterFacingEvent(buildCompletedEventPacket(emptyStreet, 'Look around'))).not.toMatch(/"fn":"speech"/);
+    expect(formatWriterFacingEvent(buildCompletedEventPacket(emptyStreet, 'Look around', { typed: true }))).not.toMatch(/"fn":"speech"/);
   });
 
   it('a legacy save with no recorded move keeps its card, and one that already left does not', () => {

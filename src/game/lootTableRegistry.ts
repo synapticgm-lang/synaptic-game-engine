@@ -189,8 +189,8 @@ export function generateLoot(
   
   // Initialize or load pity counters
   const pityCounters: PityCounters = {
-    eliteMisses: (state as any).lootPityCounters?.eliteMisses ?? 0,
-    lastRareEncounter: (state as any).lootPityCounters?.lastRareEncounter ?? null
+    eliteMisses: state.lootPityCounters?.eliteMisses ?? 0,
+    lastRareEncounter: state.lootPityCounters?.lastRareEncounter ?? null
   };
   
   // Select entries
@@ -199,7 +199,7 @@ export function generateLoot(
     seed,
     biome,
     pityCounters,
-    state.turnIndex
+    state.turn
   );
   
   // Calculate quantities and apply multiplier

@@ -348,7 +348,7 @@ export function initProgressGovernor(): ProgressGovernorState {
 }
 export function hasActiveObjectives(state: GameState): boolean {
   const hasQuests = (state.quests ?? []).some(
-    q => (q.status === 'active' || q.status === 'available') && q.revealed
+    q => q.status === 'active' && q.revealed
   );
   if (hasQuests) return true;
   if (state.activeEncounter) return true;

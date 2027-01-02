@@ -31,7 +31,7 @@ describe('26r quality repair', () => {
         required: [],
         answered: {},
         asked: [],
-      } as GameState['openingEstablishment'],
+      } as unknown as GameState['openingEstablishment'],
     });
     const crowded = baseState({
       openingEstablishment: {
@@ -40,7 +40,7 @@ describe('26r quality repair', () => {
         required: [],
         answered: {},
         asked: [],
-      } as GameState['openingEstablishment'],
+      } as unknown as GameState['openingEstablishment'],
     });
     expect(scrubOfficialPlaceholder('Approach the official.', alone)).not.toMatch(/panel/i);
     expect(scrubOfficialPlaceholder('Approach the official.', alone)).toBe('Approach the official.');
@@ -56,7 +56,7 @@ describe('26r quality repair', () => {
         required: [],
         answered: {},
         asked: [],
-      } as GameState['openingEstablishment'],
+      } as unknown as GameState['openingEstablishment'],
     });
     const { text } = scrubInventedProperNouns('Finn greets you at the moot.', state, '');
     expect(text.toLowerCase()).not.toMatch(/the official/);
@@ -70,7 +70,7 @@ describe('26r quality repair', () => {
         required: [],
         answered: {},
         asked: [],
-      } as GameState['openingEstablishment'],
+      } as unknown as GameState['openingEstablishment'],
       log: [
         {
           id: '1',

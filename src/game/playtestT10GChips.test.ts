@@ -18,7 +18,7 @@ import type { GameState } from './types';
 
 /** Salt Road after covers, origin still open — live T3 mix was Travel|Origin|Travel. */
 function saltOriginOpen(turn = 3): GameState {
-  const state = createInitialState(undefined, 'rpg') as GameState;
+  const state = createInitialState(undefined, 'rpg') as unknown as GameState;
   state.campaignBibleId = 'salt-road-heist';
   state.engineMode = 'rpg';
   state.seed = '1029';
@@ -46,7 +46,7 @@ function saltOriginOpen(turn = 3): GameState {
  * but sceneFacts.present still stamps only Father Aldous / bystanders — the live empty-scene miss.
  */
 function cursedKeepAskChipState(): GameState {
-  const s = createInitialState(undefined, 'dnd') as GameState;
+  const s = createInitialState(undefined, 'dnd') as unknown as GameState;
   s.engineMode = 'dnd';
   s.campaignBibleId = 'cursed-keep';
   s.seed = '1027';
@@ -156,7 +156,7 @@ describe('T10G origin exclusive + Ask chip addressee', () => {
     const chip = 'Ask Mayor Helga Brask about the lead';
     const typed = 'ask Mayor Brask where they lead';
     const ctx = sheetContextFromState(state);
-    expect(ctx.present.some((p) => /Mayor Helga Brask/i.test(p))).toBe(true);
+    expect((ctx.present ?? []).some((p) => /Mayor Helga Brask/i.test(p))).toBe(true);
 
     const chipSteps = parsePlayerSteps(chip, ctx).steps;
     const typedSteps = parsePlayerSteps(typed, ctx).steps;

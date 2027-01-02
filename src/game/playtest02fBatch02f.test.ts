@@ -29,6 +29,7 @@ import { extractChatCompletionText, hasHanScript } from './openRouterChat';
 import { applyStructuralEvents } from './structuralEvents';
 import { enumerateLegalEdges } from './choiceEdge';
 import { newGameState } from './newGameTestState';
+import { createInitialState } from './defaults';
 import type { GameState } from './types';
 
 describe('Batch 02f — P0-1: Delete crowd empty-claim rewrite', () => {
@@ -158,17 +159,17 @@ describe('Batch 02f — P0-3: Extend CAST harvest deny-lists', () => {
   });
 
   it('does not harvest They / Child into present[]', () => {
-    const state = {
-      ...({} as GameState),
+    const state: GameState = {
+      ...createInitialState('Jax', 'litrpg'),
       saveId: 'cast-deny',
       seed: '42',
       turn: 4,
-      engineMode: 'litrpg' as const,
+      engineMode: 'litrpg',
       bibleId: 'summoned-pact',
-      character: { name: 'Jax', level: 1, xp: 0, hp: 10, maxHp: 10 },
+      character: { ...createInitialState('Jax', 'litrpg').character, name: 'Jax', level: 1, xp: 0, hp: 10, maxHp: 10 },
       inventory: [],
       quests: [],
-      sceneFacts: { present: [] as string[] },
+      sceneFacts: { crowd: 'none', noise: 'quiet', present: [], props: [], lastBeat: '', updatedTurn: 4 },
     };
     const harvested = harvestNarrativeIntoLedger(
       state,
@@ -255,13 +256,15 @@ describe('Batch 02f — P0-4: Reject Han (Chinese) characters', () => {
 });
 
 describe('Batch 02f — P0-5: PYOA charter resurrection', () => {
+  const pyoaBase = createInitialState('Wren', 'pyoa');
   const mockState: GameState = {
+    ...pyoaBase,
     saveId: 'test-pyoa-charter',
     seed: '42',
     turn: 10,
     engineMode: 'pyoa',
     bibleId: 'thornferry-road',
-    character: { name: 'Wren', level: 1, xp: 0, hp: 10, maxHp: 10 },
+    character: { ...pyoaBase.character, name: 'Wren', level: 1, xp: 0, hp: 10, maxHp: 10 },
     inventory: [],
     quests: [],
     pyoaBranchLedger: initPyoaBranchLedger(),
@@ -473,12 +476,14 @@ describe('Batch 02f — Integration: All P0 fixes together', () => {
   });
 
   it('should prevent charter resurrection after burn', () => {
+    const pyoaBase = createInitialState('Wren', 'pyoa');
     const mockState: GameState = {
+      ...pyoaBase,
       saveId: 'test-integration',
       seed: '42',
       turn: 15,
       engineMode: 'pyoa',
-      character: { name: 'Wren', level: 1, xp: 0, hp: 10, maxHp: 10 },
+      character: { ...pyoaBase.character, name: 'Wren', level: 1, xp: 0, hp: 10, maxHp: 10 },
       inventory: [],
       quests: [],
       pyoaBranchLedger: initPyoaBranchLedger(),

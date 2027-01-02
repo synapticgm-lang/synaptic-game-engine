@@ -310,8 +310,8 @@ export function inferNpcRole(
   if (/\b(join|follow|come with|party)\b/.test(lower)) return 'companion';
 
   // Antagonist: hostile NPCs
-  const enemies = state.activeEncounter?.enemies ?? [];
-  if (enemies.some(e => e.name.toLowerCase().includes(npc.toLowerCase()))) return 'antagonist';
+  const foeName = state.activeEncounter?.name ?? '';
+  if (foeName && foeName.toLowerCase().includes(npc.toLowerCase())) return 'antagonist';
 
   return 'neutral';
 }

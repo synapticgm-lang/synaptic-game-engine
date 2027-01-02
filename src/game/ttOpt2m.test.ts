@@ -62,7 +62,7 @@ function patronState(mode: 'litrpg' | 'rpg', turn = 4): GameState {
       lastBeat: '',
       updatedTurn: turn,
     },
-    openingEstablishment: { complete: true } as GameState['openingEstablishment'],
+    openingEstablishment: { complete: true, pending: [], answers: {} } as GameState['openingEstablishment'],
   } as GameState;
 }
 

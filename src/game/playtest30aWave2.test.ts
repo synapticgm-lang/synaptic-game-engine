@@ -23,34 +23,15 @@ import {
   cleanupBranchMemoryAtConvergence,
   formatConvergenceMandate,
 } from './pyoaBranchLedger';
-import { character, CURRENT_SAVE_VERSION } from './defaults';
+import { createInitialState, CURRENT_SAVE_VERSION } from './defaults';
 
 function initGameState(bibleId: string, mode: 'litrpg' | 'dnd' | 'rpg' | 'pyoa'): GameState {
   return {
-    version: CURRENT_SAVE_VERSION,
+    ...createInitialState('Test Story', mode),
     saveId: 'test-save',
-    storyName: 'Test Story',
-    engineMode: mode,
     campaignBibleId: bibleId,
-    lastUpdated: Date.now(),
-    character: character,
-    inventory: [],
-    containers: [],
-    materials: [],
-    companions: [],
-    quests: [],
-    shrines: [],
-    bestiary: [],
-    relationships: [],
-    log: [],
-    rolls: [],
-    turn: 0,
-    seed: 'test-seed',
-    lorebook: [],
     gold: 100,
-    gmStrictness: 'balanced',
-    statDisplayMode: 'classic',
-    turnFrameTheme: 'default',
+    seed: 'test-seed',
   };
 }
 
@@ -200,7 +181,7 @@ describe('Wave 2 B025 — PYOA branch convergence', () => {
     // Simulate reaching a convergence quest
     state.quests = [{
       id: 'vesper-conclusion',
-      title: 'The Vesper Conclusion',
+      name: 'The Vesper Conclusion',
       description: 'Final convergence',
       status: 'active',
       type: 'main',
@@ -245,7 +226,7 @@ describe('Wave 2 B025 — PYOA branch convergence', () => {
     
     state.quests = [{
       id: 'vesper-conclusion',
-      title: 'The Vesper Conclusion',
+      name: 'The Vesper Conclusion',
       description: 'Final convergence',
       status: 'active',
       type: 'main',
@@ -277,7 +258,8 @@ describe('Wave 2 B025 — PYOA branch convergence', () => {
     
     state.quests = [{
       id: 'vesper-conclusion',
-      title: 'Convergence',
+      name: 'Convergence',
+      description: 'Reach the convergence.',
       status: 'active',
       type: 'main',
       revealed: true,

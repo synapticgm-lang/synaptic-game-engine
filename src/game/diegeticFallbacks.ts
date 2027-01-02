@@ -60,7 +60,7 @@ export function getDiegeticFallback(
 // ============================================================================
 
 function getCombatStuckFallback(state: GameState): string {
-  const enc = state.pendingEncounter ?? state.activeEncounter;
+  const enc = state.sceneFacts?.pendingEncounter ?? state.activeEncounter;
   if (!enc) {
     return 'The tension holds. Neither side yields.';
   }
@@ -81,7 +81,7 @@ function getCombatStuckFallback(state: GameState): string {
 // ============================================================================
 
 function getTravelBlockedFallback(state: GameState): string {
-  const enc = state.pendingEncounter ?? state.activeEncounter;
+  const enc = state.sceneFacts?.pendingEncounter ?? state.activeEncounter;
   
   // Caught in combat
   if (enc?.caught) {
@@ -166,7 +166,7 @@ function getNoProgressFallback(state: GameState): string {
 // ============================================================================
 
 function getOpeningFallback(state: GameState): string {
-  const hasName = !!state.name && state.name !== 'Adventurer';
+  const hasName = !!state.character?.name && state.character.name !== 'Adventurer';
   
   if (!hasName) {
     const templates = [

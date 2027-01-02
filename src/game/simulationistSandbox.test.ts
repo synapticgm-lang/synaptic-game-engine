@@ -109,7 +109,7 @@ describe('Simulationist Sandbox', () => {
       turn: 2,
       sceneFacts: {
         crowd: 'present',
-        noise: 'busy',
+        noise: 'voices',
         props: [],
         present: ['Mira'],
         lastBeat: 'market stall',

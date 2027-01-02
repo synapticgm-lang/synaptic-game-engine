@@ -571,7 +571,7 @@ export function startHandOverMaterialsFromInput(state: GameState, input: string)
     return { state, receipts: [], fact: 'You have no materials to hand over.' };
   }
   for (const q of state.quests ?? []) {
-    if (!q.revealed || (q.status !== 'active' && q.status !== 'available')) continue;
+    if (!q.revealed || q.status !== 'active') continue;
     for (const o of q.objectives ?? []) {
       if (o.completed) continue;
       const targetName = typeof o.target === 'object' && o.target ? o.target.name : '';

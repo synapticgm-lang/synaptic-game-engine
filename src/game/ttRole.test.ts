@@ -157,7 +157,7 @@ describe('q48-ROLE place roles in the presence record', () => {
       character: { name: 'Jax' },
       npcMemories: [],
       places: [{ id: 'place_safehouse-alley', name: 'Safehouse Alley', mapScale: 'street', arcStatus: 'open' }],
-      sceneFacts: { crowd: 'empty', noise: 'quiet', present: [], props: [], lastBeat: '' },
+      sceneFacts: { crowd: 'none', noise: 'quiet', present: [], props: [], lastBeat: '' },
     } as unknown as GameState;
     const alley = registerWriterIntroductions(base, 'Jax stood still in Safehouse Alley and said the reason they had come.');
     expect(alley.npcMemories?.some((m) => /safehouse alley/i.test(m.npcName))).toBe(false);

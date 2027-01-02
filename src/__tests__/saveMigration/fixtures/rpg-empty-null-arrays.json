@@ -1,0 +1,1037 @@
+{
+  "version": 2,
+  "saveId": "legacy-rpg-nulls",
+  "storyName": "Salt Road Heist",
+  "storyStartedAt": 1700000000000,
+  "engineMode": "rpg",
+  "campaignArchetype": "custom_world",
+  "lastUpdated": 1700000000000,
+  "ledgerRevision": 0,
+  "character": {
+    "name": "Jax",
+    "level": 1,
+    "xp": 0,
+    "xpToNext": 150,
+    "hp": 24,
+    "maxHp": 24,
+    "mp": 12,
+    "maxMp": 12,
+    "sp": 20,
+    "maxSp": 20,
+    "attributes": {
+      "STR": 14,
+      "DEX": 12,
+      "CON": 14,
+      "INT": 12,
+      "WIS": 10,
+      "CHA": 10
+    },
+    "conditions": [],
+    "bio": "Someone already living in this world when the story begins.",
+    "appearance": "everyday street clothes",
+    "lifeline": "an old oath that will not let you go",
+    "origin": "criminal"
+  },
+  "inventory": [
+    {
+      "id": "salt-road-heist-clothes",
+      "name": "Road clothes",
+      "rarity": "Common",
+      "quantity": 1,
+      "itemType": "armor",
+      "itemLevel": 1,
+      "description": "Scuffed boots, a belt with a knife loop, plain breeches and a dark wool coat with a hood. Not armor.",
+      "provenance": "Worn on the Salt Road",
+      "equipped": true,
+      "slot": "Legs"
+    },
+    {
+      "id": "salt-road-heist-item-2",
+      "name": "Crew Token",
+      "rarity": "Common",
+      "quantity": 1,
+      "itemType": "accessory",
+      "itemLevel": 1,
+      "description": "Marks you as part of Vessa’s crew for one night.",
+      "provenance": "Campaign: Salt Road Heist",
+      "equipped": false
+    }
+  ],
+  "containers": [],
+  "materials": [],
+  "companions": null,
+  "quests": [
+    {
+      "id": "sr-spine-counting-house-crack",
+      "name": "The Ledger Job",
+      "description": "Kaelen, a disgruntled ledger-clerk, wants the real tax record swapped with a forged copy before morning. He claims the Consul is skimming from the locals and needs proof. If you refuse or walk away: The clerk panics, attempts it himself, and is arrested by dawn, leaving the crew marked as known associates.",
+      "status": "active",
+      "revealed": true,
+      "type": "main",
+      "recommendedLevel": 1,
+      "location": "Alley behind the Counting-House",
+      "objectives": [
+        {
+          "id": "sr-spine-counting-house-crack-obj-1",
+          "description": "Pick the rusted delivery door lock without waking the guard dogs in the adjacent alley.",
+          "completed": false,
+          "placeId": "Alley behind the Counting-House",
+          "routes": [
+            {
+              "id": "sr-spine-counting-house-crack-s1-person",
+              "kind": "person",
+              "label": "Ask a witness who knows the lead about the lead",
+              "entityId": "npc:a witness who knows the lead"
+            },
+            {
+              "id": "sr-spine-counting-house-crack-s1-place",
+              "kind": "place",
+              "label": "Search Alley behind the Counting-House for signs",
+              "entityId": "place:Alley behind the Counting-House",
+              "placeId": "Alley behind the Counting-House"
+            },
+            {
+              "id": "sr-spine-counting-house-crack-s1-contact",
+              "kind": "contact",
+              "label": "Call on a standing contact for the lead",
+              "entityId": "contact:sr-spine-counting-house-crack-s1"
+            }
+          ]
+        }
+      ],
+      "rewards": {}
+    }
+  ],
+  "shrines": [],
+  "bestiary": null,
+  "relationships": [],
+  "log": [
+    {
+      "id": "2b24cfe0-fdf4-4b54-8a94-c7e61deb9740",
+      "turn": 0,
+      "role": "gm",
+      "content": "You start at the Consul counting-house back door, not the road. The tax ledger is inside an iron cage you can already see through a grate. A hired lockpick is waiting on your word. Go loud and Heat rises in the district before the caravan ever moves.",
+      "timestamp": 1798062456899,
+      "systemLog": [],
+      "offeredChoices": [
+        "Origin: Acolyte",
+        "Origin: Criminal",
+        "Origin: Sage",
+        "Origin: Soldier",
+        "Quick start"
+      ]
+    }
+  ],
+  "rolls": null,
+  "turn": 1,
+  "seed": "56030",
+  "pendingImagePrompt": null,
+  "lorebook": null,
+  "timeline": [],
+  "campaignBibleId": "salt-road-heist",
+  "campaignBibleSnapshot": null,
+  "campaignPremise": "Salt Road Heist: You and a small crew plan to steal a salt-tax ledger from the Consul’s caravan before it reaches the coast. Allies want cuts. Rivals want your names. The story tracks trust, heat, and what you owe after the score.\n\nOPENING KIT (AUTHORITY): The player's inventory and worn clothes ARE the kit below. Use this kit. Do not invent extra starting gear onto the sheet. NPCs may offer gear as a bargain; it is not inventory until the player accepts. Do not dress them as a fantasy traveler unless this premise is a fantasy arrival.\n- Road clothes (worn/held): Worn on the Salt Road\n- Crew Token: Campaign: Salt Road Heist\n\nNo opening quest yet — do not invent quest log entries. Guide Book hooks stay unspoken until the System reveals them.",
+  "storyStartTextTurnsRemaining": 8,
+  "npcMemories": null,
+  "locationSheet": null,
+  "previousLocationSheet": null,
+  "lootPity": {
+    "byTier": {}
+  },
+  "tutorialProgress": {
+    "completed": {},
+    "firstChestUncommonBiasPending": true,
+    "fullStatusUnlocked": false,
+    "stickyFailScheduled": false
+  },
+  "places": null,
+  "campaignMemory": {
+    "campaignSummary": null,
+    "personalitySummary": null,
+    "turnSummaries": [],
+    "pins": [],
+    "consequences": [],
+    "lastCampaignSummaryTurn": 0,
+    "lastTurnSummaryTurn": 0
+  },
+  "statusReveal": "minimal",
+  "pendingTurn": null,
+  "stateTxLog": [],
+  "campaignContract": {
+    "bibleId": "salt-road-heist",
+    "storyName": "Salt Road Heist",
+    "engineMode": "rpg",
+    "premise": "Salt Road Heist: You and a small crew plan to steal a salt-tax ledger from the Consul’s caravan before it reaches the coast. Allies want cuts. Rivals want your names. The story tracks trust, heat, and what you owe after the score.\n\nOPENING KIT (AUTHORITY): The player's inventory and worn clothes ARE the kit below. Use this kit. Do not invent extra starting gear onto the sheet. NPCs may offer gear as a bargain; it is not inventory until the player accepts. Do not dress them as a fantasy traveler unless this premise is a fantasy arrival.\n- Road clothes (worn/held): Worn on the Salt Road\n- Crew Token: Campaign: Salt Road Heist\n\nNo opening quest yet — do not invent quest log entries. Guide Book hooks stay unspoken until the System reveals them.",
+    "characterName": "Jax",
+    "startingLocation": "the Consul counting-house back door",
+    "kitRail": [
+      "Road clothes"
+    ],
+    "starterQuestIds": [
+      "sr-spine-counting-house-crack"
+    ],
+    "pickedHookId": "the-consul-counting-house-back-door",
+    "frozenTurn": 0,
+    "frozenAt": 1798062456899
+  },
+  "campaignDivergences": [],
+  "hookArc": {
+    "stage": "identity",
+    "identityDone": true,
+    "firstChoiceDone": false,
+    "consequenceSeen": false,
+    "updatedTurn": 0
+  },
+  "recentBeatFingerprints": [],
+  "gold": 0,
+  "worldLedger": {
+    "clock": {
+      "day": 0,
+      "week": 0
+    },
+    "caravans": [],
+    "deals": [],
+    "holdings": [],
+    "hostiles": [],
+    "actors": [],
+    "pendingHiddenEvents": [],
+    "factionStandings": null
+  },
+  "gmStrictness": "standard",
+  "statDisplayMode": "inline",
+  "turnFrameTheme": {
+    "icon": "🎲",
+    "accentColor": "cyan-400",
+    "frameStyle": "minimal-holo"
+  },
+  "currentCoordinates": {
+    "q": 0,
+    "r": 0,
+    "tier": 2,
+    "z": 0
+  },
+  "activeEncounter": null,
+  "campaignStyleRail": null,
+  "currentLocation": "the Consul counting-house back door",
+  "worldAtlas": {
+    "outlineId": "shatter-coast",
+    "outlineName": "Shatter Coast",
+    "description": "Ragged mainland coast with fjords inland and a chain of storm islands offshore. Saltmar is the cliff-city capital.",
+    "currentRegionId": "saltmar",
+    "regions": [
+      {
+        "id": "saltmar",
+        "name": "Saltmar",
+        "blurb": "Cliff-city capital — Upper, Middle, and Lower wards.",
+        "connections": [
+          "brinewatch",
+          "tide-road"
+        ],
+        "tags": [
+          "coast",
+          "city"
+        ],
+        "revealed": true
+      },
+      {
+        "id": "brinewatch",
+        "name": "Brinewatch",
+        "blurb": "Fishing town under a salt-stained keep.",
+        "connections": [
+          "saltmar",
+          "tide-road",
+          "lampwood"
+        ],
+        "tags": [
+          "coast",
+          "town"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "tide-road",
+        "name": "Tide Road",
+        "blurb": "Coastal track that floods at spring tide.",
+        "connections": [
+          "saltmar",
+          "brinewatch",
+          "granite-stair"
+        ],
+        "tags": [
+          "coast"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "lampwood",
+        "name": "Lampwood",
+        "blurb": "Pine woods with lantern posts on the paths.",
+        "connections": [
+          "brinewatch",
+          "reedfen-inland"
+        ],
+        "tags": [
+          "forest"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "granite-stair",
+        "name": "Granite Stair",
+        "blurb": "Cliff switchbacks to the highland.",
+        "connections": [
+          "tide-road",
+          "stonevein"
+        ],
+        "tags": [
+          "mountain"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "reedfen-inland",
+        "name": "Inland Reedfen",
+        "blurb": "Freshwater marsh behind the dunes.",
+        "connections": [
+          "lampwood"
+        ],
+        "tags": [
+          "wetland"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "stonevein",
+        "name": "Stonevein",
+        "blurb": "Quarry country and old dwarf-cut halls.",
+        "connections": [
+          "granite-stair",
+          "storm-isles"
+        ],
+        "tags": [
+          "mine"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "storm-isles",
+        "name": "Storm Isles",
+        "blurb": "Offshore rocks reachable only in fair weather.",
+        "connections": [
+          "stonevein"
+        ],
+        "tags": [
+          "island",
+          "sea"
+        ],
+        "revealed": false
+      }
+    ],
+    "settlements": [
+      {
+        "id": "saltmar-city",
+        "name": "Saltmar",
+        "regionId": "saltmar",
+        "kind": "city",
+        "biome": "coast",
+        "blurb": "Cliff metropolis of three wards.",
+        "aliases": [
+          "the harborside streets of Saltmar",
+          "Saltmar City"
+        ],
+        "questTags": [
+          "trade",
+          "social",
+          "intrigue"
+        ]
+      },
+      {
+        "id": "saltmar-upper",
+        "name": "Upper Ward",
+        "regionId": "saltmar",
+        "kind": "district",
+        "biome": "coast",
+        "blurb": "Guild halls and Sentinel barracks atop the cliffs.",
+        "aliases": [
+          "Saltmar Upper Ward"
+        ],
+        "questTags": [
+          "social",
+          "intrigue"
+        ]
+      },
+      {
+        "id": "saltmar-middle",
+        "name": "Middle Ward",
+        "regionId": "saltmar",
+        "kind": "district",
+        "biome": "coast",
+        "blurb": "Markets and workshops on the cliff face.",
+        "aliases": [
+          "Saltmar Middle Ward"
+        ],
+        "questTags": [
+          "trade",
+          "social"
+        ]
+      },
+      {
+        "id": "saltmar-lower",
+        "name": "Lower Ward",
+        "regionId": "saltmar",
+        "kind": "district",
+        "biome": "coast",
+        "blurb": "Harbor, fish markets, and sea-cave undercity.",
+        "aliases": [
+          "Saltmar Lower Ward",
+          "the harbor"
+        ],
+        "questTags": [
+          "fishing",
+          "trade",
+          "combat"
+        ]
+      },
+      {
+        "id": "great-lift",
+        "name": "Great Lift",
+        "regionId": "saltmar",
+        "kind": "landmark",
+        "placeKind": "town",
+        "biome": "coast",
+        "blurb": "Counterweight elevators between the three wards.",
+        "questTags": [
+          "social",
+          "intrigue"
+        ]
+      },
+      {
+        "id": "brinewatch-town",
+        "name": "Brinewatch",
+        "regionId": "brinewatch",
+        "kind": "town",
+        "biome": "coast",
+        "blurb": "Fishing town under the keep.",
+        "aliases": [
+          "Brinewatch Town"
+        ],
+        "questTags": [
+          "fishing",
+          "trade",
+          "social"
+        ]
+      },
+      {
+        "id": "salt-keep",
+        "name": "Salt-Stained Keep",
+        "regionId": "brinewatch",
+        "kind": "fort",
+        "biome": "coast",
+        "blurb": "Keep above the harbor.",
+        "allowsDungeon": true,
+        "questTags": [
+          "combat",
+          "dungeon"
+        ]
+      },
+      {
+        "id": "tide-road-inn",
+        "name": "Tide Road Inn",
+        "regionId": "tide-road",
+        "kind": "landmark",
+        "placeKind": "inn",
+        "biome": "coast",
+        "blurb": "Inn on the flooding track.",
+        "questTags": [
+          "social",
+          "fishing"
+        ]
+      },
+      {
+        "id": "lampwood-trail",
+        "name": "Lampwood Trailhead",
+        "regionId": "lampwood",
+        "kind": "landmark",
+        "placeKind": "road",
+        "biome": "forest",
+        "blurb": "Lantern-post paths.",
+        "allowsDungeon": true,
+        "questTags": [
+          "combat",
+          "ruin"
+        ]
+      },
+      {
+        "id": "granite-switchback",
+        "name": "Granite Switchback",
+        "regionId": "granite-stair",
+        "kind": "landmark",
+        "placeKind": "road",
+        "biome": "mountain",
+        "blurb": "Cliff stairs to highland.",
+        "questTags": [
+          "combat"
+        ]
+      },
+      {
+        "id": "reedfen-docks",
+        "name": "Reedfen Docks",
+        "regionId": "reedfen-inland",
+        "kind": "village",
+        "biome": "wetland",
+        "blurb": "Marsh village behind dunes.",
+        "questTags": [
+          "fishing",
+          "farming"
+        ]
+      },
+      {
+        "id": "stonevein-quarry",
+        "name": "Stonevein Quarry",
+        "regionId": "stonevein",
+        "kind": "ruin",
+        "biome": "mine",
+        "blurb": "Quarry and dwarf-cut halls.",
+        "allowsDungeon": true,
+        "questTags": [
+          "mining",
+          "dungeon",
+          "combat"
+        ]
+      },
+      {
+        "id": "storm-landing",
+        "name": "Storm Landing",
+        "regionId": "storm-isles",
+        "kind": "shore",
+        "placeKind": "town",
+        "biome": "sea",
+        "blurb": "Fair-weather island landing.",
+        "allowsDungeon": true,
+        "questTags": [
+          "combat",
+          "fishing"
+        ]
+      }
+    ]
+  },
+  "legends": [
+    {
+      "id": "legend-world-saltmar-city",
+      "regionId": "saltmar",
+      "publicRumour": "People talk about Saltmar, but the trail is a story.",
+      "accuracy": "false",
+      "hiddenTruth": "Saltmar was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "saltmar-city",
+        "label": "Saltmar"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    },
+    {
+      "id": "legend-world-brinewatch-town",
+      "regionId": "brinewatch",
+      "publicRumour": "People talk about Brinewatch, but the trail is a story.",
+      "accuracy": "false",
+      "hiddenTruth": "Brinewatch was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "brinewatch-town",
+        "label": "Brinewatch"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    },
+    {
+      "id": "legend-world-tide-road-inn",
+      "regionId": "tide-road",
+      "publicRumour": "Tide Road Inn is where the story says it is.",
+      "accuracy": "truth",
+      "hiddenTruth": "Tide Road Inn was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "tide-road-inn",
+        "label": "Tide Road Inn"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    }
+  ],
+  "choices": [],
+  "sandboxAwardKeys": [],
+  "mapFocusPlace": null,
+  "pendingGeneratedOpening": false,
+  "openingEstablishment": {
+    "pending": [],
+    "answers": {
+      "where": "the Consul counting-house back door",
+      "name": "Jax",
+      "wear": "everyday street clothes",
+      "look": "everyday street clothes"
+    },
+    "complete": true,
+    "registrar": {
+      "voice": "inworld",
+      "label": "THE STORY",
+      "startLine": "Who are you, and where does this open?"
+    },
+    "sceneWritten": true,
+    "mode": "scene",
+    "pickedHook": "Who you are: a cutter on the Salt Road crew, starting at the Consul counting-house back door\nHow you got here: The lockpick wants your word before the grate.\nLocation: the Consul counting-house back door\nWho is here / who summoned: a hired lockpick\nWhat's pressing: The lockpick wants your word before the grate. a hired lockpick is waiting on your move.\nIf you refuse: Go loud and Heat rises in the district before the caravan moves.",
+    "pickedHookId": "the-consul-counting-house-back-door",
+    "pickedHookFallback": "You start at the Consul counting-house back door, not the road. The tax ledger is inside an iron cage you can already see through a grate. A hired lockpick is waiting on your word. Go loud and Heat rises in the district before the caravan ever moves.",
+    "aloneArrival": false,
+    "castNpcIds": [],
+    "card": {
+      "place": "the Consul counting-house back door",
+      "cast": "the hired lockpick",
+      "castNames": [
+        "a hired lockpick"
+      ],
+      "props": [],
+      "names": [
+        "Salt",
+        "Road",
+        "Consul",
+        "Heat"
+      ]
+    }
+  },
+  "gmPersonality": "chilled-gm",
+  "sceneFacts": {
+    "crowd": "present",
+    "noise": "voices",
+    "present": [
+      "the hired lockpick"
+    ],
+    "props": [],
+    "lastBeat": "people are present",
+    "updatedTurn": 1,
+    "timeOfDay": "unknown",
+    "weather": "unknown",
+    "indoor": true,
+    "tension": "tense",
+    "searchedEmpty": [],
+    "emptyContainers": [],
+    "crowdCount": 2,
+    "cameraLock": {
+      "scale": "indoor",
+      "label": "the Consul counting-house back door",
+      "lockedTurn": 1
+    },
+    "lastSnapshotGist": {
+      "location": "the Consul counting-house back door",
+      "crowd": "present (~2)",
+      "crowdCount": 2,
+      "presence": "the hired lockpick",
+      "lastBeat": "people are present",
+      "turn": 1
+    },
+    "givenAway": [],
+    "resolvedCrises": [],
+    "worldTags": []
+  },
+  "offeredPad": null,
+  "activeDungeon": {
+    "blueprintId": "interior-plan",
+    "dungeonName": "the Consul counting-house back door",
+    "tier": 4,
+    "parentCoordinates": {
+      "q": 0,
+      "r": 0,
+      "tier": 2,
+      "z": 0
+    },
+    "currentZLevel": 0,
+    "currentNodeId": "entry",
+    "visitedNodeIds": [
+      "entry"
+    ],
+    "clearedNodeIds": [],
+    "nodes": [
+      {
+        "id": "entry",
+        "name": "Front room",
+        "description": "You are here: Front room.",
+        "connections": [
+          "hall"
+        ],
+        "coordinates": {
+          "x": 0,
+          "y": 1.4
+        },
+        "footprint": {
+          "w": 1.6,
+          "h": 1
+        },
+        "edgeKinds": {
+          "hall": "door"
+        },
+        "zLevel": 0,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint",
+          "here",
+          "entry"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "hall",
+        "name": "Hall",
+        "description": "Hall, inside the Consul counting-house back door.",
+        "connections": [
+          "entry",
+          "room1",
+          "stairs",
+          "room2"
+        ],
+        "coordinates": {
+          "x": 1.6,
+          "y": 0
+        },
+        "footprint": {
+          "w": 0.5,
+          "h": 2.4
+        },
+        "edgeKinds": {
+          "entry": "door",
+          "room1": "door",
+          "stairs": "door",
+          "room2": "door"
+        },
+        "zLevel": 0,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "room1",
+        "name": "Kitchen",
+        "description": "Kitchen, inside the Consul counting-house back door.",
+        "connections": [
+          "hall",
+          "room3"
+        ],
+        "coordinates": {
+          "x": 0.6,
+          "y": 0
+        },
+        "footprint": {
+          "w": 1,
+          "h": 1.4
+        },
+        "edgeKinds": {
+          "hall": "door",
+          "room3": "door"
+        },
+        "zLevel": 0,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "room3",
+        "name": "Pantry",
+        "description": "Pantry, inside the Consul counting-house back door.",
+        "connections": [
+          "room1"
+        ],
+        "coordinates": {
+          "x": 0,
+          "y": 0
+        },
+        "footprint": {
+          "w": 0.6,
+          "h": 1.4
+        },
+        "edgeKinds": {
+          "room1": "door"
+        },
+        "zLevel": 0,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "stairs",
+        "name": "Stairs",
+        "description": "Stairs, inside the Consul counting-house back door.",
+        "connections": [
+          "hall",
+          "landing"
+        ],
+        "coordinates": {
+          "x": 2.1,
+          "y": 0
+        },
+        "footprint": {
+          "w": 0.7,
+          "h": 1.4
+        },
+        "edgeKinds": {
+          "hall": "door",
+          "landing": "stairs"
+        },
+        "zLevel": 0,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "room2",
+        "name": "Bedroom",
+        "description": "Bedroom, inside the Consul counting-house back door.",
+        "connections": [
+          "hall"
+        ],
+        "coordinates": {
+          "x": 2.1,
+          "y": 1.4
+        },
+        "footprint": {
+          "w": 1.3,
+          "h": 1
+        },
+        "edgeKinds": {
+          "hall": "door"
+        },
+        "zLevel": 0,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "landing",
+        "name": "Landing",
+        "description": "Landing, inside the Consul counting-house back door.",
+        "connections": [
+          "stairs",
+          "upper",
+          "box"
+        ],
+        "coordinates": {
+          "x": 2.1,
+          "y": 0
+        },
+        "footprint": {
+          "w": 0.7,
+          "h": 1.4
+        },
+        "edgeKinds": {
+          "stairs": "stairs",
+          "upper": "door",
+          "box": "door"
+        },
+        "zLevel": 1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "upper",
+        "name": "Upper bedroom",
+        "description": "Upper bedroom, inside the Consul counting-house back door.",
+        "connections": [
+          "landing",
+          "fill-1-0",
+          "fill-1-1"
+        ],
+        "coordinates": {
+          "x": 1.6,
+          "y": 0
+        },
+        "footprint": {
+          "w": 0.5,
+          "h": 2.4
+        },
+        "edgeKinds": {
+          "landing": "door",
+          "fill-1-0": "door",
+          "fill-1-1": "door"
+        },
+        "zLevel": 1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "box",
+        "name": "Box room",
+        "description": "Box room, inside the Consul counting-house back door.",
+        "connections": [
+          "landing"
+        ],
+        "coordinates": {
+          "x": 2.1,
+          "y": 1.4
+        },
+        "footprint": {
+          "w": 1.3,
+          "h": 1
+        },
+        "edgeKinds": {
+          "landing": "door"
+        },
+        "zLevel": 1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "fill-1-0",
+        "name": "Storeroom",
+        "description": "Storeroom, inside the Consul counting-house back door.",
+        "connections": [
+          "upper"
+        ],
+        "coordinates": {
+          "x": 0,
+          "y": 1.4
+        },
+        "footprint": {
+          "w": 1.6,
+          "h": 1
+        },
+        "edgeKinds": {
+          "upper": "door"
+        },
+        "zLevel": 1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      },
+      {
+        "id": "fill-1-1",
+        "name": "Storeroom",
+        "description": "Storeroom, inside the Consul counting-house back door.",
+        "connections": [
+          "upper"
+        ],
+        "coordinates": {
+          "x": 0,
+          "y": 0
+        },
+        "footprint": {
+          "w": 1.6,
+          "h": 1.4
+        },
+        "edgeKinds": {
+          "upper": "door"
+        },
+        "zLevel": 1,
+        "tags": [
+          "interior",
+          "authored",
+          "varied-footprint"
+        ],
+        "isSecret": false,
+        "hidden": {
+          "traps": [],
+          "lootables": [],
+          "secrets": [],
+          "mobs": []
+        }
+      }
+    ]
+  }
+}

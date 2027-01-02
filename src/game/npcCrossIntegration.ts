@@ -200,8 +200,7 @@ export function updateRelationship(
     threshold?: number;
   }
 ): GameState {
-  const relationships = state.arcDirector?.npcRelationships ?? [];
-  const key = `${sourceNpcId}->${targetNpcId}`;
+  const relationships = state.arcDirector?.npcDirectionalRelationships ?? [];
   
   const existing = relationships.find(
     r => r.sourceNpcId === sourceNpcId && r.targetNpcId === targetNpcId
@@ -248,7 +247,7 @@ export function updateRelationship(
         ...stateWithMoment,
         arcDirector: {
           ...stateWithMoment.arcDirector,
-          npcRelationships: relationships.map(r =>
+          npcDirectionalRelationships: relationships.map(r =>
             r.sourceNpcId === sourceNpcId && r.targetNpcId === targetNpcId ? updated : r
           ),
         },
@@ -259,7 +258,7 @@ export function updateRelationship(
       ...state,
       arcDirector: {
         ...state.arcDirector,
-        npcRelationships: relationships.map(r =>
+        npcDirectionalRelationships: relationships.map(r =>
           r.sourceNpcId === sourceNpcId && r.targetNpcId === targetNpcId ? updated : r
         ),
       },
@@ -279,7 +278,7 @@ export function updateRelationship(
       ...state,
       arcDirector: {
         ...state.arcDirector,
-        npcRelationships: [...relationships, newRelationship],
+        npcDirectionalRelationships: [...relationships, newRelationship],
       },
     };
   }
@@ -294,7 +293,7 @@ export function getRelationshipValue(
   aspect: RelationshipAspect,
   state: GameState
 ): number {
-  const relationships = state.arcDirector?.npcRelationships ?? [];
+  const relationships = state.arcDirector?.npcDirectionalRelationships ?? [];
   const rel = relationships.find(
     r => r.sourceNpcId === sourceNpcId && r.targetNpcId === targetNpcId
   );
@@ -327,7 +326,13 @@ export function getNpcTraits(
   npcId: string,
   state: GameState
 ): NpcTrait[] {
-  return state.arcDirector?.npcTraits?.[npcId] ?? [];
+  const allowed: readonly NpcTrait[] = [
+    'cautious', 'bold', 'loyal', 'pragmatic', 'honorable', 'suspicious',
+    'trusting', 'vengeful', 'forgiving', 'ambitious', 'content',
+  ];
+  return (state.arcDirector?.npcTraits?.[npcId] ?? []).filter((t): t is NpcTrait =>
+    (allowed as readonly string[]).includes(t),
+  );
 }
 
 /**
@@ -494,7 +499,7 @@ export function buildCrossNpcSituationSection(
   const lines: string[] = [];
   
   // Relationships
-  const relationships = state.arcDirector?.npcRelationships ?? [];
+  const relationships = state.arcDirector?.npcDirectionalRelationships ?? [];
   const outgoing = relationships.filter(r => r.sourceNpcId === npcId);
   
   if (outgoing.length > 0) {

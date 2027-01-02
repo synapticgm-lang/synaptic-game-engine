@@ -148,13 +148,11 @@ function createTestTemplate(): EncounterTemplate {
       },
     },
     biomeConstraints: {
-      allow: ['urban-hub', 'dungeon'],
-      siteTags: ['combat-area'],
-      exclude: ['safe-zone'],
+      allowedBiomes: ['urban-hub', 'dungeon'],
+      excludedBiomes: ['safe-zone'],
     },
     tierRange: [1, 5],
     densityRole: 'trash',
-    maxSpawns: 10,
   };
 }
 
@@ -197,7 +195,7 @@ function createTestState(): GameState {
     worldLedger: {
       factionStandings: [],
     },
-  } as GameState;
+  } as unknown as GameState;
 }
 
 // ============================================================================
@@ -206,7 +204,7 @@ function createTestState(): GameState {
 
 describe('WS-4 Wave 1 — Encounter catalog (replaced the template registry in 12b)', () => {
   const at = (over: Partial<GameState>): GameState =>
-    ({ engineMode: 'litrpg', turn: 5, currentLocation: '', sceneFacts: {}, stateTxLog: [], ...over }) as GameState;
+    ({ engineMode: 'litrpg', turn: 5, currentLocation: '', sceneFacts: {}, stateTxLog: [], ...over }) as unknown as GameState;
 
   it('catalog lists authored rows for every mode', () => {
     for (const mode of ['litrpg', 'dnd', 'rpg', 'pyoa'] as const) {

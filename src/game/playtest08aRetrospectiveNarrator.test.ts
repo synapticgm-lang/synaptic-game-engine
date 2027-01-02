@@ -89,7 +89,7 @@ describe('08a — packet includes kill + lastKill when HP hits 0', () => {
     expect(after.state.sceneFacts?.lastKill?.outcome).toBe('victory');
     expect(after.state.sceneFacts?.lastKill?.turn).toBe(12);
 
-    const packet = buildCompletedEventPacket(after.state, 'Attack the Pact-Hunter Skirmisher');
+    const packet = buildCompletedEventPacket(after.state, 'Attack the Pact-Hunter Skirmisher', { typed: true });
     expect(packet.justKilled).toBe(true);
     expect(packet.outcome).toBe('killed');
     expect(packet.lastKill?.name).toMatch(/Skirmisher/i);
@@ -109,7 +109,7 @@ describe('08a — packet includes kill + lastKill when HP hits 0', () => {
 describe('08a — writer format is past-tense / allowlist', () => {
   it('format has past tense + allowlist, no SNAPSHOT/CRAFT/instruction lecture', () => {
     const after = runArcDirectorBeforeGm(liveSkirmish(3), 'Attack the Pact-Hunter Skirmisher');
-    const packet = buildCompletedEventPacket(after.state, 'Attack the Pact-Hunter Skirmisher');
+    const packet = buildCompletedEventPacket(after.state, 'Attack the Pact-Hunter Skirmisher', { typed: true });
     const facing = formatWriterFacingEvent(packet);
     const context = buildContextPrompt(after.state, 'Attack the Pact-Hunter Skirmisher');
     const live = formatWriterFacingPacket(after.state, 'Attack the Pact-Hunter Skirmisher');
@@ -129,9 +129,9 @@ describe('08a — writer format is past-tense / allowlist', () => {
 describe('08a — proseViolatesEventPacket', () => {
   it('flags living lastKill and My instruction says', () => {
     const after = runArcDirectorBeforeGm(liveSkirmish(3), 'Attack the Pact-Hunter Skirmisher');
-    const packet = buildCompletedEventPacket(after.state, 'Attack the Pact-Hunter Skirmisher');
+    const packet = buildCompletedEventPacket(after.state, 'Attack the Pact-Hunter Skirmisher', { typed: true });
     // s77 Root A — the kill turn tells the engine's settled fight; a dead foe acting is a contradiction on the turns after.
-    const nextTurn = buildCompletedEventPacket({ ...after.state, turn: after.state.turn + 1 } as GameState, 'Look around');
+    const nextTurn = buildCompletedEventPacket({ ...after.state, turn: after.state.turn + 1 } as GameState, 'Look around', { typed: true });
     expect(
       proseViolatesEventPacket(
         'The Pact-Hunter Skirmisher looks up and nods in greeting.',
@@ -143,7 +143,7 @@ describe('08a — proseViolatesEventPacket', () => {
 
   it('allows legal allowlisted nouns', () => {
     const after = runArcDirectorBeforeGm(liveSkirmish(3), 'Attack the Pact-Hunter Skirmisher');
-    const packet = buildCompletedEventPacket(after.state, 'Attack the Pact-Hunter Skirmisher');
+    const packet = buildCompletedEventPacket(after.state, 'Attack the Pact-Hunter Skirmisher', { typed: true });
     const ok = 'The skirmisher staggered. Your strike landed.';
     expect(proseViolatesEventPacket(ok, packet)).toBe(false);
     const richer =
@@ -162,7 +162,7 @@ describe('08a — proseViolatesEventPacket', () => {
 describe('08a — packet stitch vs vendor bank', () => {
   it('packet stitch banks are gone (brief 06)', () => {
     const after = runArcDirectorBeforeGm(liveSkirmish(3), 'Attack the Pact-Hunter Skirmisher');
-    const packet = buildCompletedEventPacket(after.state, 'Attack the Pact-Hunter Skirmisher');
+    const packet = buildCompletedEventPacket(after.state, 'Attack the Pact-Hunter Skirmisher', { typed: true });
     expect(assemblePacketStitch(packet)).toBe('');
     const repaired = repairRejectedBeat(
       { ...after.state, completedEvent: packet },
@@ -177,8 +177,7 @@ describe('08a — Fate/useGame: GM is called after packet exists', () => {
   it('prepareRetrospectiveWriterInput builds the packet before any GM payload', () => {
     const after = runArcDirectorBeforeGm(liveSkirmish(3), 'Attack the Pact-Hunter Skirmisher');
     const prepared = prepareRetrospectiveWriterInput(after.state, 'Attack the Pact-Hunter Skirmisher', {
-      xp: after.xpAwards.reduce((n, a) => n + a.amount, 0),
-    });
+      xp: after.xpAwards.reduce((n, a) => n + a.amount, 0), typed: true });
     expect(prepared.packet).toBeTruthy();
     expect(prepared.state.completedEvent).toBe(prepared.packet);
     expect(prepared.writerFacing).toMatch(/COMPLETED EVENT:/);

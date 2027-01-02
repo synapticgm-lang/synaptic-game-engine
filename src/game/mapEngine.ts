@@ -1906,11 +1906,11 @@ export function addRoomToInteriorMap(dungeon: ActiveDungeonState, room: string):
   };
   const nodes = dungeon.nodes.map((n) =>
     n.id === here?.id
-      ? {
+      ? ({
           ...n,
           connections: [...n.connections, id],
           edgeKinds: { ...(n.edgeKinds ?? {}), [id]: 'door' },
-        }
+        } satisfies MapNode)
       : n
   );
   return {

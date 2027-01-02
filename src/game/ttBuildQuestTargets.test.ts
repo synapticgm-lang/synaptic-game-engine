@@ -20,8 +20,19 @@ import { applyStructuralEvents } from './structuralEvents';
 import { TABLETOP_MAIN_SPINES, tabletopSpineToStarterQuest } from '@/data/quests/tabletopMainSpines';
 import { parsePlayerIntent } from './intentParser';
 
+function keepDungeon(
+  over: Partial<NonNullable<GameState['activeDungeon']>> & Pick<NonNullable<GameState['activeDungeon']>, 'blueprintId' | 'dungeonName' | 'nodes' | 'currentNodeId' | 'visitedNodeIds' | 'clearedNodeIds'>,
+): NonNullable<GameState['activeDungeon']> {
+  return {
+    tier: 3,
+    currentZLevel: 0,
+    ...over,
+    nodes: over.nodes.map((n) => ({ ...n, description: n.description ?? n.name })),
+  };
+}
+
 function ck(over: Partial<GameState> = {}): GameState {
-  const s = createInitialState(undefined, 'dnd') as GameState;
+  const s = createInitialState(undefined, 'dnd') as unknown as GameState;
   return {
     ...s,
     engineMode: 'dnd',
@@ -30,7 +41,7 @@ function ck(over: Partial<GameState> = {}): GameState {
     openingEstablishment: { ...(s.openingEstablishment ?? {}), complete: true },
     activeEncounter: null,
     ...over,
-  } as GameState;
+  } as unknown as GameState;
 }
 
 function spineQuest(spineId: string, done: number): Quest {
@@ -159,7 +170,7 @@ describe('2 — a step ticks only on find / meet', () => {
         },
       ],
     } as Quest;
-    const base = createInitialState(undefined, 'litrpg') as GameState;
+    const base = createInitialState(undefined, 'litrpg') as unknown as GameState;
     const s = {
       ...base,
       engineMode: 'litrpg' as const,
@@ -169,7 +180,7 @@ describe('2 — a step ticks only on find / meet', () => {
       activeEncounter: null,
       quests: [q],
       currentLocation: 'Collapsed Mage Tower',
-    } as GameState;
+    } as unknown as GameState;
     const placed = placeTabletopQuestTargets(s);
     expect(placed.quests![0]!.objectives![0]!.target).toMatchObject({
       kind: 'item',
@@ -185,32 +196,32 @@ describe('2 — a step ticks only on find / meet', () => {
 
 describe('3 — a dungeon holding an unfound target keeps its state', () => {
   it('a card with no remaining foe is not marked cleared while its quest target is unfound', () => {
-    const activeDungeon = {
+    const activeDungeon = keepDungeon({
       blueprintId: 'dungeon-card',
       dungeonName: 'Keep Gate',
       siteName: 'Keep Gate',
       nodes: [
-        { id: 'r0', name: 'Gate', connections: ['r1'], tags: ['entry'], hidden: { mobs: [], lootables: [], traps: [], secrets: [] } },
-        { id: 'r1', name: 'Hall', connections: ['r0'], hidden: { mobs: [], lootables: [], traps: [], secrets: [] } },
+        { id: 'r0', name: 'Gate', description: 'Gate', connections: ['r1'], tags: ['entry'], hidden: { mobs: [], lootables: [], traps: [], secrets: [] } },
+        { id: 'r1', name: 'Hall', description: 'Hall', connections: ['r0'], hidden: { mobs: [], lootables: [], traps: [], secrets: [] } },
       ],
       clearedNodeIds: ['r1'],
       visitedNodeIds: ['r0', 'r1'],
       currentNodeId: 'r0',
       cleared: false,
-    };
+    });
     const unfound = ck({
       seed: 'unfound-keep',
       currentLocation: 'Keep Gate',
       activeDungeon,
       quests: [{
         ...plea,
-        objectives: plea.objectives.map((o) =>
+        objectives: (plea.objectives ?? []).map((o) =>
           o.id === 'p2'
             ? { ...o, target: { kind: 'item' as const, name: 'signs of Lina', place: 'Keep Gate', nodeId: 'r1' } }
             : o,
         ),
       }],
-    } as Partial<GameState>);
+    });
     expect(maybeAutoCloseDungeon(unfound).activeDungeon).toBe(unfound.activeDungeon);
     const found = {
       ...unfound,
@@ -220,55 +231,55 @@ describe('3 — a dungeon holding an unfound target keeps its state', () => {
           o.id === 'p2' ? { ...o, completed: true, target: { ...o.target!, foundTurn: 9 } } : o,
         ),
       })),
-    } as GameState;
+    } as unknown as GameState;
     expect(maybeAutoCloseDungeon(found).activeDungeon?.cleared).toBe(true);
   });
 
   it('does not hold a card for a done step, another site, a closed quest, or foundTurn 0', () => {
-    const card = {
+    const card = keepDungeon({
       blueprintId: 'dungeon-card',
       dungeonName: 'Keep Gate Interior',
       siteName: 'Keep Gate',
       nodes: [
-        { id: 'r0', name: 'Gate', connections: ['r1'], tags: ['entry'], hidden: { mobs: [], lootables: [], traps: [], secrets: [] } },
-        { id: 'r1', name: 'Hall', connections: ['r0'], hidden: { mobs: [], lootables: [], traps: [], secrets: [] } },
+        { id: 'r0', name: 'Gate', description: 'Gate', connections: ['r1'], tags: ['entry'], hidden: { mobs: [], lootables: [], traps: [], secrets: [] } },
+        { id: 'r1', name: 'Hall', description: 'Hall', connections: ['r0'], hidden: { mobs: [], lootables: [], traps: [], secrets: [] } },
       ],
       clearedNodeIds: ['r1'],
       visitedNodeIds: ['r0', 'r1'],
       currentNodeId: 'r0',
       cleared: false,
-    };
+    });
     const target = { kind: 'item' as const, name: 'signs of Lina', place: 'Keep Gate', nodeId: 'r1' };
     const stateFor = (quest: Quest) => ck({
       seed: 'unfound-keep',
       currentLocation: 'Keep Gate',
       activeDungeon: card,
       quests: [quest],
-    } as Partial<GameState>);
+    });
     const doneStep = stateFor({
       ...plea,
-      objectives: plea.objectives.map((o) => o.id === 'p2' ? { ...o, completed: true, target } : o),
+      objectives: (plea.objectives ?? []).map((o) => o.id === 'p2' ? { ...o, completed: true, target } : o),
     });
     expect(maybeAutoCloseDungeon(doneStep).activeDungeon?.cleared).toBe(true);
     const elsewhere = stateFor({
       ...plea,
-      objectives: plea.objectives.map((o) => o.id === 'p2'
+      objectives: (plea.objectives ?? []).map((o) => o.id === 'p2'
         ? { ...o, target: { ...target, place: 'Greyhollow Inn', nodeId: 'yard' } }
         : o),
     });
     expect(maybeAutoCloseDungeon(elsewhere).activeDungeon?.cleared).toBe(true);
     for (const status of ['completed', 'failed'] as const) {
-      const closed = stateFor({ ...plea, status, objectives: plea.objectives.map((o) => o.id === 'p2' ? { ...o, target } : o) });
+      const closed = stateFor({ ...plea, status, objectives: (plea.objectives ?? []).map((o) => o.id === 'p2' ? { ...o, target } : o) });
       expect(maybeAutoCloseDungeon(closed).activeDungeon?.cleared, status).toBe(true);
     }
     const turnZero = stateFor({
       ...plea,
-      objectives: plea.objectives.map((o) => o.id === 'p2' ? { ...o, target: { ...target, foundTurn: 0 } } : o),
+      objectives: (plea.objectives ?? []).map((o) => o.id === 'p2' ? { ...o, target: { ...target, foundTurn: 0 } } : o),
     });
     expect(maybeAutoCloseDungeon(turnZero).activeDungeon?.cleared).toBe(true);
     const byDungeonName = stateFor({
       ...plea,
-      objectives: plea.objectives.map((o) => o.id === 'p2'
+      objectives: (plea.objectives ?? []).map((o) => o.id === 'p2'
         ? { ...o, target: { ...target, place: 'Keep Gate Interior' } }
         : o),
     });
@@ -279,26 +290,26 @@ describe('3 — a dungeon holding an unfound target keeps its state', () => {
     const legacy = ck({
       seed: 'legacy-interior',
       currentLocation: 'Keep Gate',
-      activeDungeon: {
+      activeDungeon: keepDungeon({
         blueprintId: 'interior-plan',
         dungeonName: 'Keep Gate Interior',
         siteName: 'Keep Gate',
         nodes: [
-          { id: 'r0', name: 'Gate', connections: ['r1'], hidden: { mobs: [], lootables: [], traps: [], secrets: [] } },
-          { id: 'r1', name: 'Hall', connections: ['r0'], hidden: { mobs: [], lootables: [], traps: [], secrets: [] } },
+          { id: 'r0', name: 'Gate', description: 'Gate', connections: ['r1'], hidden: { mobs: [], lootables: [], traps: [], secrets: [] } },
+          { id: 'r1', name: 'Hall', description: 'Hall', connections: ['r0'], hidden: { mobs: [], lootables: [], traps: [], secrets: [] } },
         ],
         clearedNodeIds: ['r1'],
         visitedNodeIds: ['r0', 'r1'],
         currentNodeId: 'r0',
         cleared: false,
-      },
+      }),
       quests: [{
         ...plea,
-        objectives: plea.objectives.map((o) => o.id === 'p2'
+        objectives: (plea.objectives ?? []).map((o) => o.id === 'p2'
           ? { ...o, target: { kind: 'item' as const, name: 'signs of Lina', place: 'Keep Gate', nodeId: 'r1' } }
           : o),
       }],
-    } as Partial<GameState>);
+    });
     expect(maybeAutoCloseDungeon(legacy).activeDungeon ?? null).toBeNull();
   });
 
@@ -307,7 +318,7 @@ describe('3 — a dungeon holding an unfound target keeps its state', () => {
     const inside = openDungeonCard(placed, 'Keep Gate');
     const d = inside.activeDungeon!;
     const room = d.nodes.find((n) => n.id !== 'r0')!.id;
-    const worked = { ...inside, activeDungeon: { ...d, visitedNodeIds: ['r0', room], clearedNodeIds: [room] } } as GameState;
+    const worked = { ...inside, activeDungeon: { ...d, visitedNodeIds: ['r0', room], clearedNodeIds: [room] } } as unknown as GameState;
     expect(maybeAutoCloseDungeon(worked).activeDungeon).toBe(worked.activeDungeon);
     for (const left of [
       parkDungeonCard(worked, { toSite: true }),

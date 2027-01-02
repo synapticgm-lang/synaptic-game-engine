@@ -93,6 +93,12 @@ describe('Phase 1: ArcDirector + combat receipts', () => {
             hp: 16,
             maxHp: 16,
             level: 1,
+            armorClass: 12,
+            strength: 10,
+            dexterity: 10,
+            constitution: 10,
+            xpReward: 25,
+            goldReward: 0,
           },
         })
       )
@@ -102,7 +108,7 @@ describe('Phase 1: ArcDirector + combat receipts', () => {
   it('shouldSpawnCombat is false when pendingEncounter is parked', () => {
     const state = systemsState();
     state.sceneFacts = {
-      crowd: 'empty',
+      crowd: 'none',
       noise: 'quiet',
       present: [],
       props: [],
@@ -113,6 +119,12 @@ describe('Phase 1: ArcDirector + combat receipts', () => {
         hp: 16,
         maxHp: 16,
         level: 1,
+        armorClass: 12,
+        strength: 10,
+        dexterity: 10,
+        constitution: 10,
+        xpReward: 25,
+        goldReward: 0,
       },
     };
     expect(shouldSpawnCombat(state)).toBe(false);
@@ -162,7 +174,7 @@ describe('Phase 2: Beat Registry', () => {
 describe('Phase 3: Graph-derived choices', () => {
   it('enumerateLegalEdges returns combat edges during an encounter', () => {
     const state = systemsState({
-      activeEncounter: { name: 'Bandit', hp: 30, maxHp: 30, level: 1 },
+      activeEncounter: { name: 'Bandit', hp: 30, maxHp: 30, level: 1, armorClass: 12, strength: 10, dexterity: 10, constitution: 10, xpReward: 25, goldReward: 0 },
     });
     const edges = enumerateLegalEdges(state);
     expect(edges.some((e) => e.type === 'attack')).toBe(true);
@@ -204,7 +216,7 @@ describe('Phase 3: Graph-derived choices', () => {
 
   it('compileChoices under a sealed beat prefers graph pads and stays ≤6', () => {
     const state = systemsState({
-      activeEncounter: { name: 'Bandit', hp: 20, maxHp: 20, level: 1 },
+      activeEncounter: { name: 'Bandit', hp: 20, maxHp: 20, level: 1, armorClass: 12, strength: 10, dexterity: 10, constitution: 10, xpReward: 25, goldReward: 0 },
       arcDirector: { activeBeatId: 'sp-beat-skirmish', turnsSinceCombatReceipt: 0 },
     });
     const { choices, notes } = compileChoices(state, [

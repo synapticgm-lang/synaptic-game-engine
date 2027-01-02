@@ -189,7 +189,7 @@ describe('playtest02a — RPG T50 residual fixes', () => {
           threat: 'low',
           edges: [{ label: 'Travel north', destination: 'checkpoint' }],
         },
-      } as GameState;
+      } as unknown as GameState;
 
       // Provide initial choices that include loiter options
       const initialChoices = [
@@ -200,7 +200,7 @@ describe('playtest02a — RPG T50 residual fixes', () => {
         'Travel north',
       ];
 
-      const result = compileChoices(state as GameState, initialChoices);
+      const result = compileChoices(state as unknown as GameState, initialChoices);
 
       // After 2 loiter actions, force a world-moving pad (02w: interrupt never re-births Leave/Travel)
       const moving = result.choices.filter((c) =>
@@ -228,7 +228,7 @@ describe('playtest02a — RPG T50 residual fixes', () => {
           origin: 'unknown',
           kitDisclosed: true,
         },
-      } as GameState;
+      } as unknown as GameState;
 
       const initialChoices = [
         'Wait and observe',
@@ -237,7 +237,7 @@ describe('playtest02a — RPG T50 residual fixes', () => {
         'Leave the waystation',
       ];
 
-      const result = compileChoices(state as GameState, initialChoices);
+      const result = compileChoices(state as unknown as GameState, initialChoices);
 
       // First turn should allow inspect
       const hasInspect = result.choices.some((c) => /\b(inspect|look around|examine)\b/i.test(c));

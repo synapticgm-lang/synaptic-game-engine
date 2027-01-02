@@ -147,7 +147,7 @@ describe('brief 12 options carry actionId + writer label', () => {
     const oren = { ...state };
     const inst = oren.openingEstablishment!.instance!;
     inst.cast = [
-      { id: '12-oren', name: 'Brother Oren', role: 'priest', gender: 'male', pronouns: 'he/him', durability: 'durable' },
+      { name: 'Brother Oren', role: 'priest', gender: 'male', pronouns: 'he/him', durability: 'durable' },
     ];
     const talkId = openingPersonTalkActionId('Brother Oren');
     expect(talkId).toBe('person:name:oren:talk');

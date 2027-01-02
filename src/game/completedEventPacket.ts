@@ -11,7 +11,7 @@ import { narratesPcInThirdPerson, pcPov, pcStorySubject, povExample } from './na
 import { cleanPlaceLabel, playerFacingLocation, proseRoomPlace, underwayHereLabel } from './locationName';
 import { isCrowdFillerToken, isSystemWindowLabel, realPresentPeople } from './chromeAuthority';
 import { selectRecentLogForContext } from './sceneContextTail';
-import { parsePlayerIntent, type IntentKind } from './intentParser';
+import { parsePlayerIntent, WAIT_INTENT_LABEL, type IntentKind } from './intentParser';
 import { formatInfoSheet } from './infoSheet';
 import { buildFactSheet, formatFactSheetForWriter, inventoryGainedThisTurn, type FactSheet } from './factSheet';
 import { formatRefRecords, formatSceneBlock, matchesOpeningWords, mentionFromScene, recalledSaidLines } from './sceneBlock';
@@ -442,9 +442,12 @@ function typedLineVerb(kind: IntentKind): EngineVerb {
 /**
  * D-100 — the one id a free-typing-box line gets when it matches no committed chip: `typed:<IntentKind>` from the
  * engine's own parsePlayerIntent. Clicks never come here, so a label-only button still fails missing-action-id.
+ * Wait stays observe for dice (brief 20) but the packet verb is waited, same as the INTENT_WAIT chip.
  */
 export function typedLineActionId(state: GameState, line: string): string {
-  return `${TYPED_LINE_KIND}:${parsePlayerIntent(line, state).kind}`;
+  const intent = parsePlayerIntent(line, state);
+  if (intent.label === WAIT_INTENT_LABEL) return `${TYPED_LINE_KIND}:wait`;
+  return `${TYPED_LINE_KIND}:${intent.kind}`;
 }
 
 /** A person's Talk chip (`person:<id>:talk`); their Ask-about, Read and Press chips are other person actions. */
@@ -472,7 +475,10 @@ export function verbFromActionId(actionId: string | null | undefined): EngineVer
   if (kind === 'bounty' || kind === 'recruit' || kind === 'romance' || kind === 'quest-offer') return 'spoke';
   if (kind === 'ending') return 'chose';
   if (kind === 'pickup') return 'looted';
-  if (kind === TYPED_LINE_KIND) return isIntentKind(tail) ? typedLineVerb(tail) : null;
+  if (kind === TYPED_LINE_KIND) {
+    if (tail === 'wait') return 'waited';
+    return isIntentKind(tail) ? typedLineVerb(tail) : null;
+  }
   if (kind === 'person' || kind === 'shop') {
     if (tail === 'talk' || tail === 'agenda' || tail === 'insight' || tail === 'press' || tail === 'trade') {
       return 'spoke';
@@ -615,11 +621,14 @@ export function resolveItemIdFromState(state: GameState, input: string): string 
   return hit?.id ?? null;
 }
 
-/** Packet / loiter helper: verb from the resolved action id (hall-talk lines stay spoken via isHallTalkPlayerLine). */
-export function resolveVerbFromState(state: GameState, input: string): EngineVerb | null {
+/** Packet / loiter helper: verb from the resolved action id (hall-talk lines stay spoken via isHallTalkPlayerLine).
+ * D-100 — typed free text uses typedLineActionId only when the caller marks the line as typed.
+ */
+export function resolveVerbFromState(state: GameState, input: string, typed = false): EngineVerb | null {
   const actionId = resolveActionIdFromState(state, input);
   if (actionId) return verbFromActionId(actionId);
   const t = (input ?? '').replace(/\s+/g, ' ').trim();
+  if (typed && t) return verbFromActionId(typedLineActionId(state, t));
   if (
     isHallTalkPlayerLine(t)
     || playerAskedWhyPulled(t)
@@ -1496,8 +1505,8 @@ export function pageOpeners(state: GameState, action: string): string[] {
   return [...new Set(recordedBeatOpeners(beats))];
 }
 export type LoiterStreakFamily = 'inspect' | 'wait' | null;
-export function classifyLoiterFamily(state: GameState, input: string): LoiterStreakFamily {
-  const verb = resolveVerbFromState(state, input);
+export function classifyLoiterFamily(state: GameState, input: string, typed = false): LoiterStreakFamily {
+  const verb = resolveVerbFromState(state, input, typed);
   if (verb === 'inspected') return 'inspect';
   if (verb === 'waited') return 'wait';
   return null;
@@ -1511,13 +1520,14 @@ function hereKey(state: GameState): string {
  */
 export function nextLoiterStreaks(
   state: GameState,
-  playerInput?: string
+  playerInput?: string,
+  typed = false
 ): { inspectStreak: number; waitStreak: number; loiterHere: string } {
   const here = hereKey(state);
   const prevHere = (state.sceneFacts?.loiterHere ?? '').trim().toLowerCase();
   const action = lastPlayerAction(state, playerInput);
-  const verb = resolveVerbFromState(state, action);
-  const fam = classifyLoiterFamily(state, action);
+  const verb = resolveVerbFromState(state, action, typed);
+  const fam = classifyLoiterFamily(state, action, typed);
   const combat = !!state.activeEncounter;
   const leftScene =
     verb === 'traveled'
@@ -1575,7 +1585,7 @@ export function buildCompletedEventPacket(
   const chipId = resolveActionIdFromState(state, action);
   const typedId = !chipId && extras?.typed && action.trim() ? typedLineActionId(state, action) : null;
   const actionId = chipId ?? typedId ?? undefined;
-  const verb = typedId ? verbFromActionId(typedId) : resolveVerbFromState(state, action);
+  const verb = resolveVerbFromState(state, action, extras?.typed === true);
   const target = extractTarget(action, state);
   // A fight this turn's own mechanics ended (fled, or the killing blow) has no live foe to bind.
   const encounterEndedThisTurn = !!extras?.priorState?.activeEncounter && !state.activeEncounter;
@@ -1649,7 +1659,7 @@ export function buildCompletedEventPacket(
   const xp = hidesPart(state.systemHousing, 'experience')
     ? 0
     : extras?.xp ?? (justKilled || outcome === 'killed' ? 25 : 0);
-  const streaks = nextLoiterStreaks(state, playerInput);
+  const streaks = nextLoiterStreaks(state, playerInput, extras?.typed === true);
   const focusNoun = ledgerFocusNoun(state);
   const placeFacts = ledgerPlaceFacts(state);
   const askedWantAtCard = hallTalkTopic(action) === 'want' && atOpeningPlace(state);
@@ -2217,12 +2227,34 @@ function hasChoiceListLeak(text: string): boolean {
 function prematureLoot(prose: string, packet: CompletedEventPacket): boolean {
   if (packet.loot.length > 0 || packet.outcome === 'looted') return false;
   if (packet.justKilled || packet.outcome === 'killed') return false;
-  if (!packet.combatLive && packet.outcome !== 'hit' && packet.outcome !== 'bloodied' && packet.outcome !== 'spawned') {
-    return false;
-  }
-  return /\b(?:search(?:ed)? the (?:body|corpse)|found (?:an? )?(?:iron )?dagger|handful of copper|pouch of coins)\b/i.test(
+  const found = packet.factSheet?.searchFound;
+  if (found && !found.nothing && found.ids.length) return false;
+  return /\b(?:search(?:ed)? the (?:body|corpse)|found (?:an? |the )?(?:legendary |rare )?(?:[\w'-]+\s+){0,3}(?:sword|blade|dagger|weapon|pistol|rifle|loot|coins?|gold|ring|amulet)|handful of copper|pouch of coins|slid it into (?:the |your |their )?(?:satchel|pack|bag|pocket))\b/i.test(
     prose
   );
+}
+function hpContradiction(prose: string, packet: CompletedEventPacket): boolean {
+  const pc = packet.factSheet?.gear?.hp;
+  const foe = packet.hp;
+  const claims = [...(prose ?? '').matchAll(/\b(?:HP|hit points?)\s*[:=]?\s*(\d+)(?:\s*\/\s*(\d+))?|\b(\d+)\s*\/\s*(\d+)\s*(?:HP|hit points?)\b|\b(\d+)\s+of\s+(\d+)\s+hit points?\b/gi)];
+  if (!claims.length) return false;
+  for (const m of claims) {
+    const current = Number(m[1] ?? m[3] ?? m[5]);
+    const max = m[2] ?? m[4] ?? m[6];
+    const maxN = max != null ? Number(max) : undefined;
+    const matches = (hp?: { current: number; max: number }) =>
+      !!hp && hp.current === current && (maxN == null || hp.max === maxN);
+    if (!matches(pc) && !matches(foe)) return true;
+  }
+  return false;
+}
+function liveFightReset(prose: string, packet: CompletedEventPacket): boolean {
+  if (!packet.combatLive) return false;
+  if (packet.justKilled || packet.outcome === 'killed' || packet.outcome === 'escaped') return false;
+  const body = prose ?? '';
+  const ended = /\b(?:the (?:danger|fight|battle|peril) (?:had |has )?(?:passed|ended)|(?:was|were) peaceful|danger had passed)\b/i.test(body);
+  if (!ended) return false;
+  return !/\b(?:fight|strike|struck|hit|foe|enemy|attack|claw|blade)\b/i.test(body);
 }
 function aliveVsDeadContradiction(prose: string, packet: CompletedEventPacket): boolean {
   // The kill turn: the engine settled the fight before the writer, and the writer is telling those blows.
@@ -2288,6 +2320,8 @@ export function proseViolatesEventPacket(
   if (isInstructionVoice(body)) return true;
   if (hasChoiceListLeak(body)) return true;
   if (prematureLoot(body, packet)) return true;
+  if (hpContradiction(body, packet)) return true;
+  if (liveFightReset(body, packet)) return true;
   if (wrongHereOnPacket(body, packet)) return true;
   return false;
 }
@@ -2408,7 +2442,7 @@ export function prepareRetrospectiveWriterInput(
   extras?: PacketBuildExtras
 ): { state: GameState; packet: CompletedEventPacket; writerFacing: string } {
   const packet = buildCompletedEventPacket(state, playerInput, extras);
-  const streaks = nextLoiterStreaks(state, playerInput);
+  const streaks = nextLoiterStreaks(state, playerInput, extras?.typed === true);
   const facts = state.sceneFacts ?? emptySceneFacts(state.turn);
   const next = {
     ...state,

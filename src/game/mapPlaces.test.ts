@@ -25,7 +25,7 @@ function scaleState(location: string, dungeon: GameState['activeDungeon'] = null
     locationSheet: { name: location, interactables: [], exits: [], presentNpcIds: [] },
     activeDungeon: dungeon,
     quests: [],
-  } as GameState;
+  } as unknown as GameState;
 }
 
 describe('map pin deny — sentence fragments are not places', () => {

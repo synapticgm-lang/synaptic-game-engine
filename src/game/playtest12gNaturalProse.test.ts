@@ -119,29 +119,29 @@ describe('playtest12g — natural prose receipts', () => {
   });
 
   it('Look ×1 / ×2 / ×3 names HERE + focus, not engine receipts', () => {
-    const first = prepareRetrospectiveWriterInput(ruin(), 'Look around');
+    const first = prepareRetrospectiveWriterInput(ruin(), 'Look around', { typed: true });
     const t1 = assemblePacketStitch(first.packet);
     expect(t1).toBe('');
     expect(first.packet.inspectStreak).toBe(1);
 
-    const second = prepareRetrospectiveWriterInput(first.state, 'Inspect the room');
+    const second = prepareRetrospectiveWriterInput(first.state, 'Inspect the room', { typed: true });
     const t2 = assemblePacketStitch(second.packet);
     expect(t2).toBe('');
     expect(second.packet.inspectStreak).toBe(2);
 
-    const third = prepareRetrospectiveWriterInput(second.state, 'Look around');
+    const third = prepareRetrospectiveWriterInput(second.state, 'Look around', { typed: true });
     const t3 = assemblePacketStitch(third.packet);
     expect(t3).toBe('');
     expect(third.packet.inspectStreak).toBe(3);
   });
 
   it('Wait ×1 / ×2 is a beat, not You waited at alone', () => {
-    const first = prepareRetrospectiveWriterInput(ruin(), 'Wait');
+    const first = prepareRetrospectiveWriterInput(ruin(), 'Wait', { typed: true });
     const t1 = assemblePacketStitch(first.packet);
     expect(t1).toBe('');
     expect(first.packet.waitStreak).toBe(1);
 
-    const second = prepareRetrospectiveWriterInput(first.state, 'Wait');
+    const second = prepareRetrospectiveWriterInput(first.state, 'Wait', { typed: true });
     const t2 = assemblePacketStitch(second.packet);
     expect(t2).toBe('');
     expect(second.packet.waitStreak).toBe(2);
@@ -186,10 +186,10 @@ describe('playtest12g — natural prose receipts', () => {
         props: ['crate'],
       },
     });
-    const look = assemblePacketStitch(buildCompletedEventPacket(withCorpse, 'Look around'));
+    const look = assemblePacketStitch(buildCompletedEventPacket(withCorpse, 'Look around', { typed: true }));
     expect(look).toBe('');
 
-    const talk = assemblePacketStitch(buildCompletedEventPacket(withCorpse, 'Talk to Pact-Hunter Skirmisher'));
+    const talk = assemblePacketStitch(buildCompletedEventPacket(withCorpse, 'Talk to Pact-Hunter Skirmisher', { typed: true }));
     expect(talk).toBe('');
 
     const edges = enumerateLegalEdges(withCorpse);
@@ -206,7 +206,7 @@ describe('playtest12g — natural prose receipts', () => {
 
   it('packet stitch is empty on miss (spokenTalkFallback deleted — brief 06)', () => {
     const state = greyTavern();
-    const packet = buildCompletedEventPacket(state, 'Tell them I need a night before I sign.');
+    const packet = buildCompletedEventPacket(state, 'Tell them I need a night before I sign.', { typed: true });
     expect(assemblePacketStitch(packet)).toBe('');
   });
 

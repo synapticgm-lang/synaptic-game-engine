@@ -153,6 +153,10 @@ const FRAME_FAMILY_BY_THEME: Record<string, FrameFamily> = {
   'vampire-nocturne': 'gothic',
   'ember-depths': 'gothic',
   'phoenix-ashrise': 'gothic',
+  'dark-fantasy': 'gothic',
+  'nocturnal-high-fantasy': 'ornate',
+  'warm-tavern': 'heavy',
+  'deep-sci-fi': 'tech',
 };
 
 export function frameFamilyForTheme(themeKey: string | undefined): FrameFamily {
@@ -173,7 +177,7 @@ export function isMaterialThemeKey(themeKey: string | undefined): themeKey is Ma
  * Theme-keyed coin / gold chrome — aesthetic weight only (no AI assets).
  * Dark kits: tarnished silver / blood-gold; high fantasy: polished gold / mithril.
  */
-const THEME_COIN_COLORS: Partial<Record<MaterialThemeKey, string>> = {
+const THEME_COIN_COLORS: Partial<Record<string, string>> = {
   'vampire-nocturne': '#c9a227',
   'undead-ossuary': '#a8a29e',
   'bone-reliquary': '#b8a99a',
@@ -196,11 +200,15 @@ const THEME_COIN_COLORS: Partial<Record<MaterialThemeKey, string>> = {
   'phosphor-terminal': '#86efac',
   'glass-spire': '#e0f2fe',
   'parchment-ledger': '#d6b56e',
+  'dark-fantasy': '#c4a35a',
+  'nocturnal-high-fantasy': '#d4c48a',
+  'warm-tavern': '#d4a054',
+  'deep-sci-fi': '#2dd4bf',
 };
 
 /** Coin accent for currency counters — falls back to warm gold for Free / unknown. */
 export function themeCoinColor(themeKey: string | undefined): string {
-  if (themeKey && isMaterialThemeKey(themeKey) && THEME_COIN_COLORS[themeKey]) {
+  if (themeKey && THEME_COIN_COLORS[themeKey]) {
     return THEME_COIN_COLORS[themeKey]!;
   }
   return '#fbbf24';
@@ -318,7 +326,15 @@ export function applyUiThemeToDocument(
                 ? 'Orbitron, ui-sans-serif, system-ui, sans-serif'
                 : theme?.themeKey === 'phoenix-ashrise'
                   ? 'Cinzel, Georgia, serif'
-                  : undefined;
+                  : theme?.themeKey === 'dark-fantasy'
+                    ? 'Cinzel, Georgia, serif'
+                    : theme?.themeKey === 'nocturnal-high-fantasy'
+                      ? '"Cormorant Garamond", Palatino, Georgia, serif'
+                      : theme?.themeKey === 'warm-tavern'
+                        ? '"Libre Baskerville", Georgia, serif'
+                        : theme?.themeKey === 'deep-sci-fi'
+                          ? 'Orbitron, ui-sans-serif, system-ui, sans-serif'
+                          : undefined;
   if (fontUi) root.style.setProperty('--sgm-font-ui', fontUi);
   if (fontStory) root.style.setProperty('--sgm-font-story', fontStory);
   if (displayStack) root.style.setProperty('--sgm-font-display', displayStack);

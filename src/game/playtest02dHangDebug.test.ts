@@ -153,7 +153,7 @@ describe('playtest02d hang debug — CAST / log / choice pad', () => {
     expect(choiceNamesUnnarratedObject('Wait quietly', story, state)).toBe(false);
     expect(choiceNamesUnnarratedObject('Inspect the crystals breaking the street', story, state)).toBe(true);
 
-    const filtered = filterInventedContextChoices(state.choices, state);
+    const filtered = filterInventedContextChoices(state.choices ?? [], state);
     expect(filtered).toContain('Check Status');
     expect(filtered).not.toContain('Inspect the crystals breaking the street');
     expect(filtered).not.toContain('Ask a direct question');

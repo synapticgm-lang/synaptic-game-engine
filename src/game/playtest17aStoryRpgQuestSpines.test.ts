@@ -17,6 +17,19 @@ import {
 import { withMatchedLitRpgSpine } from '@/data/quests/litrpgMainSpines';
 import { revealLocalStarterQuest } from './questPlay';
 
+function hookFields(card: unknown): { location: string; page1: string; text: string } {
+  if (!card || typeof card === 'string') {
+    const s = typeof card === 'string' ? card : '';
+    return { location: s, page1: s, text: s };
+  }
+  const c = card as { location?: string; where?: string; page1?: string; text?: string };
+  return {
+    location: c.location ?? c.where ?? '',
+    page1: c.page1 ?? '',
+    text: c.text ?? '',
+  };
+}
+
 const BIBLES = [
   'salt-road-heist',
   'glass-harbor-letters',
@@ -53,10 +66,10 @@ describe('playtest17d — Story RPG quest spines', () => {
   });
 
   it('counting-house hook reveals The Ledger Job, not Case the Caravan', () => {
-    const card = OPENING_HOOK_DECKS['salt-road-heist'].find((c) => /counting-house/i.test(c.location ?? ''));
+    const card = OPENING_HOOK_DECKS['salt-road-heist'].find((c) => /counting-house/i.test(hookFields(c).location ?? ''));
     expect(card).toBeTruthy();
-    const hay = `${card?.location}\n${card?.page1}\n${card?.text}`;
-    const spine = matchStoryRpgMainSpine('salt-road-heist', hay, card?.location);
+    const hay = `${hookFields(card).location}\n${hookFields(card).page1}\n${hookFields(card).text}`;
+    const spine = matchStoryRpgMainSpine('salt-road-heist', hay, hookFields(card).location);
     expect(spine?.spineId).toBe('sr-spine-counting-house-crack');
     expect(spine?.title).toBe('The Ledger Job');
     const quests = revealLocalStarterQuest(
@@ -65,7 +78,7 @@ describe('playtest17d — Story RPG quest spines', () => {
         bibleId: 'salt-road-heist',
         hookBlob: hay,
         seed: '17a-sr',
-        location: card?.location,
+        location: hookFields(card).location,
       }),
       false
     );
@@ -77,9 +90,9 @@ describe('playtest17d — Story RPG quest spines', () => {
   });
 
   it('cafe wet-envelope hook reveals Ink in the Rain', () => {
-    const card = OPENING_HOOK_DECKS['glass-harbor-letters'].find((c) => /cafe/i.test(c.location ?? ''));
-    const hay = `${card?.location}\n${card?.text}`;
-    const spine = matchStoryRpgMainSpine('glass-harbor-letters', hay, card?.location);
+    const card = OPENING_HOOK_DECKS['glass-harbor-letters'].find((c) => /cafe/i.test(hookFields(c).location ?? ''));
+    const hay = `${hookFields(card).location}\n${hookFields(card).text}`;
+    const spine = matchStoryRpgMainSpine('glass-harbor-letters', hay, hookFields(card).location);
     expect(spine?.spineId).toBe('gh-spine-wet-envelope');
     const quests = revealLocalStarterQuest(
       [],
@@ -87,7 +100,7 @@ describe('playtest17d — Story RPG quest spines', () => {
         bibleId: 'glass-harbor-letters',
         hookBlob: hay,
         seed: '17a-gh',
-        location: card?.location,
+        location: hookFields(card).location,
       }),
       false
     );
@@ -95,9 +108,9 @@ describe('playtest17d — Story RPG quest spines', () => {
   });
 
   it('hearthwick alley hook reveals The Peeping Tom', () => {
-    const card = OPENING_HOOK_DECKS['hearthwick-teas'].find((c) => /alley/i.test(c.location ?? ''));
-    const hay = `${card?.location}\n${card?.text}`;
-    const spine = matchStoryRpgMainSpine('hearthwick-teas', hay, card?.location);
+    const card = OPENING_HOOK_DECKS['hearthwick-teas'].find((c) => /alley/i.test(hookFields(c).location ?? ''));
+    const hay = `${hookFields(card).location}\n${hookFields(card).text}`;
+    const spine = matchStoryRpgMainSpine('hearthwick-teas', hay, hookFields(card).location);
     expect(spine?.spineId).toBe('ht-spine-alley-shadow');
     const quests = revealLocalStarterQuest(
       [],
@@ -105,7 +118,7 @@ describe('playtest17d — Story RPG quest spines', () => {
         bibleId: 'hearthwick-teas',
         hookBlob: hay,
         seed: '17a-ht',
-        location: card?.location,
+        location: hookFields(card).location,
       }),
       false
     );

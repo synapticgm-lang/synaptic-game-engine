@@ -18,13 +18,28 @@ function setup(input = 'Look around the hall') {
     currentLocation: 'Cathedral Undercroft',
     turn: 5,
   } as GameState;
-  const prepared = prepareRetrospectiveWriterInput(base, input, { xp: 0, engineResult: '' });
+  const prepared = prepareRetrospectiveWriterInput(base, input, { xp: 0, engineResult: '', typed: true });
   return { state: prepared.state, packet: prepared.packet, input };
 }
 
-const GOOD =
+const GOOD_PROSE =
   'You walked the length of the undercroft with slow steps. Dust lifted where your boots fell on the flagstones. '
   + 'A cracked font stood against the far wall, dry for years. Somewhere above, a bell rope creaked once and went still.';
+const GOOD = JSON.stringify({
+  refs: [],
+  newPlaces: [],
+  lines: [
+    { fn: 'place', speaker_tok: null, text: 'You walked the length of the undercroft with slow steps.' },
+    { fn: 'action', speaker_tok: null, text: 'Dust lifted where your boots fell on the flagstones.' },
+    { fn: 'react', speaker_tok: null, text: 'A cracked font stood against the far wall, dry for years.' },
+    { fn: 'hook', speaker_tok: null, text: 'Somewhere above, a bell rope creaked once and went still.' },
+  ],
+});
+const THIN = JSON.stringify({
+  refs: [],
+  newPlaces: [],
+  lines: [{ fn: 'action', speaker_tok: null, text: 'You looked around the hall and saw only dust on the old floor.' }],
+});
 
 describe('28l writer turn (29z8: one pass)', () => {
   it('a clean first draft commits as-is', () => {
@@ -41,7 +56,7 @@ describe('28l writer turn (29z8: one pass)', () => {
   it('a thin draft is logged and committed, never sent back to the writer', () => {
     const { state, packet, input } = setup();
     const r = runWriterTurn({
-      firstRaw: 'You looked around the hall and saw only dust on the old floor',
+      firstRaw: THIN,
       packet,
       check: { state, playerInput: input, intent: LOOK, engineFact: '', previousGm: '' },
     });
@@ -68,12 +83,12 @@ describe('28l writer turn (29z8: one pass)', () => {
     const { state } = setup();
     expect(unresolvedActionReason('Wait', 'You waited by the door until the torch burned low.', LOOK)).toBeNull();
     expect(
-      unresolvedActionReason('Look around', GOOD, LOOK, '', 'Dungeon: Crypt Hall — a low vault with three doors.')
+      unresolvedActionReason('Look around', GOOD_PROSE, LOOK, '', 'Dungeon: Crypt Hall — a low vault with three doors.')
     ).toBeNull();
     expect(
       unresolvedActionReason('Attack', 'You studied the carvings along the wall for a while.', LOOK, '', 'Fight: VICTORY over the Ghoul')
     ).toBe('engine result not stated');
-    expect(writerDraftProblems(GOOD, { state, playerInput: 'Look around', intent: LOOK, engineFact: '', previousGm: '' })).toEqual([]);
+    expect(writerDraftProblems(GOOD_PROSE, { state, playerInput: 'Look around', intent: LOOK, engineFact: '', previousGm: '' })).toEqual([]);
   });
 });
 
@@ -92,14 +107,13 @@ describe('28l model-agnostic writer replies', () => {
       .toEqual({ text: 'Done.', issue: null, finishReason: 'stop' });
   });
 
-  it('plain prose and broken JSON both become story', () => {
+  it('token JSON becomes story; broken JSON is an honest miss', () => {
     const { state, packet } = setup();
     expect(renderWriterDraft(GOOD, state, packet).prose).toContain('cracked font');
     const broken = '{"refs":[],"lines":[{"fn":"place","text":"You stood in the undercroft while dust drifted down."},'
       + '{"fn":"action","text":"You ran a hand along the cold wall and felt old carving';
-    const prose = renderWriterDraft(broken, state, packet).prose;
-    expect(prose).toMatch(/dust drifted down/);
-    expect(prose).toMatch(/cold wall/);
+    expect(renderWriterDraft(broken, state, packet).prose).toBe('');
+    expect(renderWriterDraft(GOOD_PROSE, state, packet).prose).toContain('cracked font');
   });
 
   it('issues are logged, never a failure: recycle / unresolved notes map to training labels', () => {
@@ -119,7 +133,7 @@ describe('28l nudge rotation', () => {
       turn: 10,
       campaignBibleId: 'summoned-pact',
       currentLocation: 'Lowmarket',
-      openingEstablishment: { complete: true },
+      openingEstablishment: { complete: true, pending: [], answers: {} },
       quests: [
         {
           id: 'q-nudge',

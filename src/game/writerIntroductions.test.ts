@@ -32,7 +32,7 @@ describe('P-5a/c writer introductions', () => {
       turn: 4,
       currentLocation: 'Docks',
       npcMemories: [],
-      sceneFacts: { crowd: 'empty', noise: 'quiet', present: [], props: [], lastBeat: '' },
+      sceneFacts: { crowd: 'none', noise: 'quiet', present: [], props: [], lastBeat: '' },
     } as unknown as GameState;
     const next = registerWriterIntroductions(state, text);
     expect(next.npcMemories ?? []).toEqual([]);

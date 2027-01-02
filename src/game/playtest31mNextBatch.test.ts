@@ -57,7 +57,7 @@ function summoned(turn = 8): GameState {
     lastBeat: 'The circle holds.',
     updatedTurn: turn,
     crowdCount: 2,
-    hookLock: { nature: 'intended', summary: 'paid champion', lockedTurn: 1, source: 'hook' },
+    hookLock: { nature: 'intended', summary: 'paid champion', lockedTurn: 1, source: 'hook-card' },
   };
   state.runManifest = {
     buildStamp: BUILD_STAMP,
@@ -158,7 +158,7 @@ describe('playtest31mNextBatch', () => {
       expect(unseen.state.sceneFacts?.pendingEncounter?.name).toBe(parked.name);
       const named = ensureEncounterSpawnPreface(arc.state, `${parked.name} lunges out of the dark.`);
       expect(named.state.activeEncounter).toBeFalsy();
-      const due = { ...arc.state, turn: parked.arrivalTurn! } as GameState;
+      const due = { ...arc.state, turn: parked.arrivalTurn! } as unknown as GameState;
       const arrived = runArcDirectorBeforeGm(due, 'Wait and watch');
       expect(arrived.state.activeEncounter?.name).toBe(parked.name);
       expect(arrived.state.sceneFacts?.pendingEncounter).toBeUndefined();
@@ -176,7 +176,13 @@ describe('playtest31mNextBatch', () => {
               hp: 12,
               maxHp: 12,
               level: 1,
-            } as GameState['activeEncounter'],
+              armorClass: 12,
+              strength: 10,
+              dexterity: 10,
+              constitution: 10,
+              xpReward: 25,
+              goldReward: 0,
+            },
           },
         },
         name

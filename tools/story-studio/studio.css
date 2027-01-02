@@ -1,0 +1,65 @@
+:root {
+  --bg: #f4efe6;
+  --panel: #fffaf2;
+  --ink: #1d1a16;
+  --muted: #5c564c;
+  --line: #d7cbb8;
+  --accent: #8a3b12;
+  --accent-ink: #fffaf2;
+  --node: #fff;
+  --error: #8b1e1e;
+  --warn: #8a5a00;
+}
+
+body.dark {
+  --bg: #161410;
+  --panel: #221e18;
+  --ink: #f3eadc;
+  --muted: #c2b6a4;
+  --line: #3b342b;
+  --accent: #e0a36a;
+  --accent-ink: #161410;
+  --node: #2b261f;
+  --error: #ffb4b4;
+  --warn: #ffd58a;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 "Iowan Old Style", "Palatino Linotype", Palatino, serif; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 8px; top: 8px; background: var(--accent); color: var(--accent-ink); padding: 6px 10px; }
+.top, .tabs, main { padding: 16px 20px; }
+.top { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); }
+.eyebrow { margin: 0; color: var(--muted); font-size: 0.85rem; }
+h1, h2, h3 { font-family: Georgia, serif; margin: 0 0 8px; }
+.hint, .muted { color: var(--muted); }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.tab, button, select, input, textarea {
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+.tab.active, button[type="submit"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.view { display: none; }
+.view.active { display: block; }
+.count-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 16px 0; }
+.count-card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+.count-card strong { display: block; font-size: 1.4rem; }
+.plain-list { padding-left: 18px; }
+.toolbar, .draft-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 12px 0; }
+.draft-form { flex-direction: column; align-items: stretch; max-width: 720px; }
+.graph-layout { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+#graphSvg { width: 100%; height: 560px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.inspector, .walk-page, .export { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.node { cursor: pointer; }
+.node rect { fill: var(--node); stroke: var(--accent); }
+.node text { fill: var(--ink); font-size: 12px; }
+.edge { stroke: var(--muted); }
+.issue-error { color: var(--error); }
+.issue-warning { color: var(--warn); }
+@media (max-width: 860px) {
+  .graph-layout, .top { grid-template-columns: 1fr; display: block; }
+}

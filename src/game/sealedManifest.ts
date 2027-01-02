@@ -78,7 +78,7 @@ export function buildSealedManifest(
   for (const q of state.quests ?? []) {
     if (q.status === 'active' || q.status === 'completed') {
       const objStatus = (q.objectives ?? []).map((o, i) => `${i}:${o.completed}`).join(',');
-      requiredFacts.push(`Quest ${q.title}: ${q.status} [${objStatus}]`);
+      requiredFacts.push(`Quest ${q.name}: ${q.status} [${objStatus}]`);
     }
   }
   
@@ -113,7 +113,7 @@ export function buildSealedManifest(
   // Add specific quest locks
   for (const q of state.quests ?? []) {
     if (q.status === 'completed' || q.status === 'failed') {
-      forbiddenReversals.push(`Quest ${q.title} is ${q.status} and cannot revert`);
+      forbiddenReversals.push(`Quest ${q.name} is ${q.status} and cannot revert`);
     }
   }
   

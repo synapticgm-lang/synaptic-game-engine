@@ -20,7 +20,11 @@ export type DiceMaterial =
   | 'velvet'
   | 'holo'
   | 'frost'
-  | 'neon';
+  | 'neon'
+  | 'carved-obsidian'
+  | 'starlit-pearl'
+  | 'walnut-brass'
+  | 'carbon-holo';
 
 export type ThemeTexture =
   | 'plain'
@@ -43,7 +47,11 @@ export type ThemeTexture =
   | 'phosphor'
   | 'neon'
   | 'glass'
-  | 'noir';
+  | 'noir'
+  | 'obsidian-slate'
+  | 'midnight-velvet'
+  | 'hearth-oak'
+  | 'void-carbon';
 
 export type CosmeticSlot =
   | 'theme'
@@ -524,6 +532,80 @@ export const SHOP_CATALOG: ShopItem[] = [
       muted: '#c9b5bb',
       fontUi: 'Inter, ui-sans-serif, system-ui, sans-serif',
       fontStory: '"Libre Baskerville", Georgia, "Times New Roman", serif',
+    },
+  },
+
+  // --- Approved v2 UI themes (25 Dec 2026) ---
+  {
+    id: 'theme.dark-fantasy',
+    slot: 'theme',
+    name: 'Dark Fantasy',
+    blurb: 'Obsidian slate, tarnished antique gold, deep crimson ember — parchment ink readability.',
+    priceGbp: '£3.99',
+    priceUsd: '$3.99',
+    themeKey: 'dark-fantasy',
+    preview: {
+      accent: '#c4a35a',
+      bg: '#0a0908',
+      panel: '#161311',
+      text: '#f3e6d0',
+      muted: '#b5a48a',
+      fontUi: 'Inter, ui-sans-serif, system-ui, sans-serif',
+      fontStory: '"Libre Baskerville", Georgia, "Times New Roman", serif',
+    },
+  },
+  {
+    id: 'theme.nocturnal-high-fantasy',
+    slot: 'theme',
+    name: 'Nocturnal High Fantasy',
+    blurb: 'Midnight indigo and velvet navy, moonlit silver-ice, starlight gold accents.',
+    priceGbp: '£3.99',
+    priceUsd: '$3.99',
+    themeKey: 'nocturnal-high-fantasy',
+    preview: {
+      accent: '#d4c48a',
+      bg: '#07091a',
+      panel: '#12162e',
+      text: '#e8eef8',
+      muted: '#9aabc4',
+      fontUi: 'Inter, ui-sans-serif, system-ui, sans-serif',
+      fontStory: '"Cormorant Garamond", "Palatino Linotype", Palatino, serif',
+    },
+  },
+  {
+    id: 'theme.warm-tavern',
+    slot: 'theme',
+    name: 'Warm Tavern',
+    blurb: 'Aged oak and hearth amber, burnished brass, warm candlelit cream readability.',
+    priceGbp: '£3.99',
+    priceUsd: '$3.99',
+    themeKey: 'warm-tavern',
+    preview: {
+      accent: '#d4a054',
+      bg: '#1a120c',
+      panel: '#2a1d14',
+      text: '#f6ead4',
+      muted: '#c4b09a',
+      fontUi: 'Inter, ui-sans-serif, system-ui, sans-serif',
+      fontStory: '"Libre Baskerville", Georgia, "Times New Roman", serif',
+    },
+  },
+  {
+    id: 'theme.deep-sci-fi',
+    slot: 'theme',
+    name: 'Deep Sci-Fi',
+    blurb: 'Abyssal carbon and void navy, crisp cyan-teal holographic rim, subtle amber warnings.',
+    priceGbp: '£3.99',
+    priceUsd: '$3.99',
+    themeKey: 'deep-sci-fi',
+    preview: {
+      accent: '#2dd4bf',
+      bg: '#05080f',
+      panel: '#0c1420',
+      text: '#e6f4f1',
+      muted: '#8bb8b2',
+      fontUi: 'Inter, ui-sans-serif, system-ui, sans-serif',
+      fontStory: 'Inter, ui-sans-serif, system-ui, sans-serif',
     },
   },
 
@@ -1020,6 +1102,81 @@ const RACE_THEME_KITS: RaceKitDef[] = [
   },
 ];
 
+const V2_THEME_KITS: RaceKitDef[] = [
+  {
+    themeId: 'theme.dark-fantasy',
+    slug: 'dark-fantasy',
+    fontName: 'Obsidian Ink',
+    fontBlurb: 'Cinzel titles only; Libre Baskerville parchment prose; Inter UI.',
+    fontUi: 'Inter, ui-sans-serif, system-ui, sans-serif',
+    fontStory: '"Libre Baskerville", Georgia, "Times New Roman", serif',
+    diceName: 'Carved Obsidian',
+    diceBlurb: 'Carved obsidian stone, tarnished-gold inlay, ember rim. Odds unchanged.',
+    diceAccent: '#c4a35a',
+    diceFace: '#1a1614',
+    diceMaterial: 'carved-obsidian',
+    texture: 'obsidian-slate',
+    voiceName: 'Ember Chronicler',
+    voiceBlurb: 'Low, dry chronicle voice with hearth heat.',
+    voiceFlavour: 'The stone remembers the fire.',
+    tts: { rate: 0.9, pitch: 0.78, voiceHint: 'david' },
+  },
+  {
+    themeId: 'theme.nocturnal-high-fantasy',
+    slug: 'nocturnal-high-fantasy',
+    fontName: 'Moonlit Court',
+    fontBlurb: 'Cormorant night prose; Inter UI; starlight titles stay on chrome only.',
+    fontUi: 'Inter, ui-sans-serif, system-ui, sans-serif',
+    fontStory: '"Cormorant Garamond", "Palatino Linotype", Palatino, serif',
+    diceName: 'Starlit Pearl',
+    diceBlurb: 'Indigo pearl-marble, moonlit silver-ice inlay. Odds unchanged.',
+    diceAccent: '#d6e4f0',
+    diceFace: '#12162e',
+    diceMaterial: 'starlit-pearl',
+    texture: 'midnight-velvet',
+    voiceName: 'Night Court',
+    voiceBlurb: 'Quiet, lifted midnight diction.',
+    voiceFlavour: 'The moon keeps the tally.',
+    tts: { rate: 0.92, pitch: 1.02, voiceHint: 'samantha' },
+  },
+  {
+    themeId: 'theme.warm-tavern',
+    slug: 'warm-tavern',
+    fontName: 'Hearth Ledger',
+    fontBlurb: 'Libre Baskerville tavern prose; Inter UI.',
+    fontUi: 'Inter, ui-sans-serif, system-ui, sans-serif',
+    fontStory: '"Libre Baskerville", Georgia, "Times New Roman", serif',
+    diceName: 'Walnut Brass',
+    diceBlurb: 'Polished walnut and aged oak, burnished-brass trim. Odds unchanged.',
+    diceAccent: '#e8c27a',
+    diceFace: '#3d2918',
+    diceMaterial: 'walnut-brass',
+    texture: 'hearth-oak',
+    voiceName: 'Tavern Keep',
+    voiceBlurb: 'Warm, unhurried hearth voice.',
+    voiceFlavour: 'Sit. The fire is still good.',
+    tts: { rate: 0.94, pitch: 0.9, voiceHint: 'daniel' },
+  },
+  {
+    themeId: 'theme.deep-sci-fi',
+    slug: 'deep-sci-fi',
+    fontName: 'Void Optic',
+    fontBlurb: 'Orbitron titles only; Inter UI and story.',
+    fontUi: 'Inter, ui-sans-serif, system-ui, sans-serif',
+    fontStory: 'Inter, ui-sans-serif, system-ui, sans-serif',
+    diceName: 'Carbon Holo',
+    diceBlurb: 'Brushed carbon-titanium, cyan-teal inlay, circuit speculars. Odds unchanged.',
+    diceAccent: '#2dd4bf',
+    diceFace: '#0c1420',
+    diceMaterial: 'carbon-holo',
+    texture: 'void-carbon',
+    voiceName: 'Void Relay',
+    voiceBlurb: 'Flat, precise deep-range tone.',
+    voiceFlavour: 'Signal holds. Continue.',
+    tts: { rate: 1.04, pitch: 0.86, voiceHint: 'google' },
+  },
+];
+
 const RACE_FRAMES: Record<string, { name: string; blurb: string; style: string }> = {
   grove: { name: 'Vine Lattice', blurb: 'Living vine corners on each turn beat.', style: 'vine' },
   umbrance: { name: 'Obsidian Filigree', blurb: 'Dark-glass corners, violet inlay.', style: 'filigree' },
@@ -1040,10 +1197,14 @@ const RACE_FRAMES: Record<string, { name: string; blurb: string; style: string }
     blurb: 'Tapered night-court arches, moonlit rim, wine edge only.',
     style: 'velvet',
   },
+  'dark-fantasy': { name: 'Obsidian Rim', blurb: 'Carved slate corners, tarnished-gold edge.', style: 'sulfur' },
+  'nocturnal-high-fantasy': { name: 'Starlit Arch', blurb: 'Moonlit silver arches on midnight navy.', style: 'ivory' },
+  'warm-tavern': { name: 'Brass Hearth', blurb: 'Burnished brass fittings on oak.', style: 'brass' },
+  'deep-sci-fi': { name: 'Holo Bezel', blurb: 'Cyan-teal holographic rim on carbon.', style: 'circuit' },
 };
 
-function attachRaceThemeKits(): void {
-  for (const def of RACE_THEME_KITS) {
+function attachThemeKits(defs: RaceKitDef[]): void {
+  for (const def of defs) {
     const fontId = `font.${def.slug}`;
     const diceId = `dice.${def.slug}`;
     const voiceId = `voice.${def.slug}`;
@@ -1111,7 +1272,8 @@ function attachRaceThemeKits(): void {
   }
 }
 
-attachRaceThemeKits();
+attachThemeKits(RACE_THEME_KITS);
+attachThemeKits(V2_THEME_KITS);
 
 export const THEME_ITEMS = SHOP_CATALOG.filter((i) => i.slot === 'theme');
 

@@ -1068,12 +1068,13 @@ export function mergePreferredProfileIntoOpening(
 export function applySystemRename(state: GameState, raw: string): GameState {
   const name = extractSystemRename(raw);
   if (!name) return state;
-  const registrar = state.openingEstablishment?.registrar;
-  if (!registrar) return state;
+  const est = state.openingEstablishment;
+  const registrar = est?.registrar;
+  if (!est || !registrar) return state;
   return {
     ...state,
     openingEstablishment: {
-      ...state.openingEstablishment,
+      ...est,
       registrar: { ...registrar, label: name.toUpperCase() },
     },
   };
@@ -3518,7 +3519,7 @@ export async function applyOpeningAnswer(
   const aside = registrarAside(
     registrar,
     harvest,
-    nextState.campaignBibleId,
+    nextState.campaignBibleId ?? undefined,
     lockedName,
     lockedPlace
   );

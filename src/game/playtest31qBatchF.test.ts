@@ -58,8 +58,8 @@ describe('playtest31qBatchF', () => {
       state.turn = 12;
       state.currentLocation = 'cathedral infirmary';
       state.log = [
-        { id: 'g1', role: 'gm', content: ATMOS_ESSAY, timestamp: 1 },
-        { id: 'p1', role: 'player', content: 'Examine the room', timestamp: 2 },
+        { id: 'g1', turn: 11, role: 'gm', content: ATMOS_ESSAY, timestamp: 1 },
+        { id: 'p1', turn: 11, role: 'player', content: 'Examine the room', timestamp: 2 },
       ];
 
       expect(detectSameRoomEssayHard(ATMOS_ESSAY_2, [ATMOS_ESSAY], 'Examine the room')).toBe(
@@ -108,8 +108,8 @@ describe('playtest31qBatchF', () => {
       state.turn = 8;
       state.currentLocation = 'burnt husk';
       state.log = [
-        { id: 'g0', role: 'gm', content: ATMOS_ESSAY, timestamp: 1 },
-        { id: 'p0', role: 'player', content: 'Inspect the room again', timestamp: 2 },
+        { id: 'g0', turn: 7, role: 'gm', content: ATMOS_ESSAY, timestamp: 1 },
+        { id: 'p0', turn: 7, role: 'player', content: 'Inspect the room again', timestamp: 2 },
       ];
       state.sceneFacts = {
         crowd: 'none',

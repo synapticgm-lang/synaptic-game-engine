@@ -215,7 +215,7 @@ describe('replay bank tt-build-4 (house rules and settings)', () => {
       }
       const p = buildMasterPrompt(st, settings());
       expect(p).toContain('3. MECHANICS LOG (after prose, mode-specific format)');
-      expect(p).toContain('• D&D: none here (use <system-log> for checks)');
+      expect(p).toContain('• Tabletop: none here (the engine shows every roll on STATUS)');
     }
   });
 });

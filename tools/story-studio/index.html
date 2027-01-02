@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SynapticGM Story Studio</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/studio.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <div>
+        <p class="eyebrow">Developer tool · read-only on authored story</p>
+        <h1>SynapticGM Story Studio</h1>
+      </div>
+      <div class="top-actions">
+        <label class="theme-toggle">
+          <input type="checkbox" id="themeToggle" />
+          Dark layout
+        </label>
+        <p class="hint">Keys: 1–6 views, / search, Esc close, arrows walk the graph</p>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="Studio views">
+      <button type="button" data-view="overview" class="tab active">1 Overview</button>
+      <button type="button" data-view="graph" class="tab">2 Graph</button>
+      <button type="button" data-view="cast" class="tab">3 Cast and places</button>
+      <button type="button" data-view="walk" class="tab">4 Test walk</button>
+      <button type="button" data-view="draft" class="tab">5 Draft sandbox</button>
+      <button type="button" data-view="report" class="tab">6 Validation</button>
+    </nav>
+
+    <main id="main">
+      <section id="view-overview" class="view active" aria-labelledby="overviewTitle">
+        <h2 id="overviewTitle">Catalogue overview</h2>
+        <p>Inspect campaigns, spines, cast, quest blueprints and beats. Nothing here writes back to authored files.</p>
+        <div id="countGrid" class="count-grid"></div>
+        <h3>Campaigns</h3>
+        <ul id="campaignList" class="plain-list"></ul>
+      </section>
+
+      <section id="view-graph" class="view" aria-labelledby="graphTitle">
+        <h2 id="graphTitle">Spine and quest graph</h2>
+        <form id="graphForm" class="toolbar">
+          <label>Kind
+            <select id="graphKind">
+              <option value="campaign">Campaign spine</option>
+              <option value="web">Quest chain web</option>
+              <option value="pyoa">PYOA book</option>
+            </select>
+          </label>
+          <label>Target
+            <select id="graphTarget"></select>
+          </label>
+          <button type="submit">Draw graph</button>
+        </form>
+        <div class="graph-layout">
+          <svg id="graphSvg" viewBox="0 0 960 560" role="img" aria-label="Story graph"></svg>
+          <aside id="graphInspector" class="inspector" tabindex="0">
+            <h3>Node</h3>
+            <p>Select a node to see cast, beats, triggers, rewards and connections.</p>
+          </aside>
+        </div>
+      </section>
+
+      <section id="view-cast" class="view" aria-labelledby="castTitle">
+        <h2 id="castTitle">Cast and location cross-reference</h2>
+        <form id="searchForm" class="toolbar">
+          <label>Find a person or place
+            <input id="searchBox" type="search" placeholder="e.g. Wren Holt or Lowmarket" />
+          </label>
+          <button type="submit">Search</button>
+        </form>
+        <ul id="searchHits" class="plain-list"></ul>
+      </section>
+
+      <section id="view-walk" class="view" aria-labelledby="walkTitle">
+        <h2 id="walkTitle">Test-walk a PYOA book</h2>
+        <form id="walkForm" class="toolbar">
+          <label>Book
+            <select id="walkBook"></select>
+          </label>
+          <button type="submit">Start from the first page</button>
+        </form>
+        <article id="walkPage" class="walk-page">
+          <p>Pick a book and walk its exits. This never changes the authored book.</p>
+        </article>
+      </section>
+
+      <section id="view-draft" class="view" aria-labelledby="draftTitle">
+        <h2 id="draftTitle">Draft-only sandbox</h2>
+        <p>Drafts stay in this browser. Export copies JSON or TypeScript. Authored <code>src/</code> files are never overwritten.</p>
+        <form id="draftForm" class="draft-form">
+          <label>Kind
+            <select id="draftKind">
+              <option value="beat">Opening beat</option>
+              <option value="quest">Quest</option>
+            </select>
+          </label>
+          <label>Campaign
+            <select id="draftBible"></select>
+          </label>
+          <label>Id <input id="draftId" required /></label>
+          <label>Title <input id="draftTitleField" required /></label>
+          <label>Location or giver <input id="draftExtra" /></label>
+          <label>Body
+            <textarea id="draftBody" rows="6" required></textarea>
+          </label>
+          <label>Beats or objectives, one per line
+            <textarea id="draftLines" rows="4"></textarea>
+          </label>
+          <label>Cast ids or hand-in, comma separated
+            <input id="draftCast" />
+          </label>
+          <div class="toolbar">
+            <button type="submit">Validate and export</button>
+          </div>
+        </form>
+        <pre id="draftOut" class="export" tabindex="0"></pre>
+      </section>
+
+      <section id="view-report" class="view" aria-labelledby="reportTitle">
+        <h2 id="reportTitle">Validation report</h2>
+        <p id="reportSummary"></p>
+        <ul id="reportList" class="plain-list"></ul>
+      </section>
+    </main>
+    <script src="/studio.js"></script>
+  </body>
+</html>

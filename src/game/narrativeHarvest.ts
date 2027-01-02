@@ -216,7 +216,6 @@ export function harvestNarrativePeople(
   const openingPins = openingPinNames(state).map((n) => n.toLowerCase());
   const leaveBehindBeat = isLeaveBehindFarewell(prose);
   const companionsKeep = new Set<string>();
-  if (state.companion) companionsKeep.add(state.companion.toLowerCase());
   for (const c of state.companions ?? []) {
     if (c.name) companionsKeep.add(c.name.toLowerCase());
   }

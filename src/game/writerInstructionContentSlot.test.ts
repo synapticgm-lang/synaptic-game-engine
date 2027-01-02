@@ -50,7 +50,7 @@ describe('writer instruction never enters ENGINE RESULT content slot', () => {
       'The story must show the consequence and something new — do not restate the player act.',
     ].join(' ');
     const packet = {
-      ...buildCompletedEventPacket(state, act, { engineResult }),
+      ...buildCompletedEventPacket(state, act, { engineResult, typed: true }),
       engineResult,
       playerAction: act,
       location: 'Haskhaven Road',

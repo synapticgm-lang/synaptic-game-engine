@@ -80,7 +80,7 @@ export function presenceFactsPatch(
   patch: Partial<SceneFacts>,
   turn?: number
 ): SceneFacts {
-  const base = prev ?? emptyPresenceFacts(turn ?? prev?.updatedTurn ?? 0);
+  const base = prev ?? emptyPresenceFacts(turn ?? 0);
   const present = patch.present !== undefined ? patch.present : base.present;
   const crowd = patch.crowd !== undefined ? patch.crowd : base.crowd;
   const anonymousRoles =
@@ -381,7 +381,7 @@ export function trimPresentOnLocationChange(
     return state.sceneFacts?.present ?? [];
   }
   // 27f — rebuild the scene cast from the new place: companions plus NPC records located there. No carry-forward.
-  const companionNames = [state.companion, ...(state.companions ?? []).map((c) => c.name)].filter(
+  const companionNames = (state.companions ?? []).map((c) => c.name).filter(
     (n): n is string => !!n
   );
   const out: string[] = [];

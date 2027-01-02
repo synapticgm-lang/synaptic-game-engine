@@ -9,6 +9,7 @@ import { commitDeath } from './rules/death';
 import { attunementProblem, magicItem, markAwayAttuned, tickAwayAttunements } from './rules/magicItems';
 import { resolveDowntimeTurn } from './tabletop/downtimeTurn';
 import { advanceClock } from './travelJourney';
+import { emptySceneFacts } from './sceneFacts';
 import type { GameState, Item } from './types';
 
 function base(over: Partial<GameState> = {}): GameState {
@@ -40,7 +41,7 @@ function base(over: Partial<GameState> = {}): GameState {
       },
     },
     ...over,
-  } as GameState;
+  } as unknown as GameState;
 }
 
 function withMagic(...names: string[]): Item[] {
@@ -78,7 +79,21 @@ describe('q31-ECR2 attunement (SRD 5.2.1)', () => {
     );
     const interrupted = base({
       inventory: [magicItem('Cloak of Protection', 'mi-c', 'test')],
-      sceneFacts: { pendingEncounter: { id: 'x' } as never },
+      sceneFacts: {
+        ...emptySceneFacts(5),
+        pendingEncounter: {
+          name: 'Interrupted foe',
+          level: 1,
+          hp: 8,
+          maxHp: 8,
+          armorClass: 12,
+          strength: 10,
+          dexterity: 10,
+          constitution: 10,
+          xpReward: 10,
+          goldReward: 0,
+        },
+      },
     });
     const r = resolveDowntimeTurn(interrupted, 'Attune to the Cloak of Protection')!;
     expect(r.receipts[0]).toBe('Attunement: Cloak of Protection — not done (the rest was interrupted)');

@@ -1,0 +1,35 @@
+{
+  "modes": [
+    "litrpg",
+    "rpg",
+    "tabletop"
+  ],
+  "kinds": [
+    "early-turn",
+    "mid-campaign",
+    "missing-optional",
+    "empty-null-arrays",
+    "legacy-inventory",
+    "truncated-extra"
+  ],
+  "files": [
+    "litrpg-early-turn.json",
+    "litrpg-mid-campaign.json",
+    "litrpg-missing-optional.json",
+    "litrpg-empty-null-arrays.json",
+    "litrpg-legacy-inventory.json",
+    "litrpg-truncated-extra.json",
+    "rpg-early-turn.json",
+    "rpg-mid-campaign.json",
+    "rpg-missing-optional.json",
+    "rpg-empty-null-arrays.json",
+    "rpg-legacy-inventory.json",
+    "rpg-truncated-extra.json",
+    "tabletop-early-turn.json",
+    "tabletop-mid-campaign.json",
+    "tabletop-missing-optional.json",
+    "tabletop-empty-null-arrays.json",
+    "tabletop-legacy-inventory.json",
+    "tabletop-truncated-extra.json"
+  ]
+}

@@ -103,12 +103,16 @@ function takeOrigin(state: GameState, id: TabletopBackgroundId): Omit<OriginSett
   const view = ORIGIN_VIEW[id];
   const quest = mainSpineQuest(state)?.name;
   const text = `${view.past}.${quest ? ` ${view.hook(quest)}` : ''}`;
+  const bg = backgroundDef(id);
+  // SRD 5.2 backgrounds carry starting coin. Story RPG origins use the same table.
+  const gold = Math.max(state.gold ?? 0, bg.gp);
   return {
     state: {
       ...state,
+      gold,
       character: { ...state.character, origin: id },
     },
-    receipts: [`Origin: ${backgroundDef(id).name} — ${text}`],
+    receipts: [`Origin: ${bg.name} — ${text}`, `Purse: ${gold} GP`],
     text,
   };
 }

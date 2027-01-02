@@ -42,15 +42,20 @@ describe('Pack 12 Fog-of-War', () => {
       const withAtlas = seedWorldAtlas({ ...state, campaignBibleId: 'summoned-pact' }, bible!);
       
       // 29e: the atlas is a seed-picked world outline; hubs live in outdoorHubs.
-      const [a, b, c, unseen] = withAtlas.worldAtlas!.settlements.map((x) => x.name);
+      const settlements = withAtlas.worldAtlas?.settlements ?? [];
+      expect(settlements.length).toBeGreaterThanOrEqual(4);
+      const names = settlements.map((x) => x.name);
+      const a = names[0]!;
+      const b = names[1]!;
+      const c = names[2]!;
       const narrative = `You are standing in ${a}. ${b} is visible to the north, and you can hear the sounds of ${c} in the distance.`;
       
       const discovered = detectAndDiscoverLocations(withAtlas, narrative);
       
-      expect(isLocationDiscovered(discovered, a!)).toBe(true);
-      expect(isLocationDiscovered(discovered, b!)).toBe(true);
-      expect(isLocationDiscovered(discovered, c!)).toBe(true);
-      expect(isLocationDiscovered(discovered, unseen!)).toBe(false);
+      expect(isLocationDiscovered(discovered, a)).toBe(true);
+      expect(isLocationDiscovered(discovered, b)).toBe(true);
+      expect(isLocationDiscovered(discovered, c)).toBe(true);
+      expect(isLocationDiscovered(discovered, names[3]!)).toBe(false);
       expect(discoveredPlaceKeys(discovered)).toEqual(
         expect.arrayContaining(['lowgate-town', 'orchard-terrace', 'wayfort'])
       );
@@ -71,15 +76,21 @@ describe('Pack 12 Fog-of-War', () => {
       const state = createInitialState('Test', 'dnd', undefined, 'fog-2');
       const bible = getCampaignBibleById('shattered-coast');
       const withAtlas = seedWorldAtlas({ ...state, campaignBibleId: 'shattered-coast' }, bible!);
-      const [a, b, c, unseen] = withAtlas.worldAtlas!.settlements.map((x) => x.name);
+      const settlements = withAtlas.worldAtlas?.settlements ?? [];
+      expect(settlements.length).toBeGreaterThanOrEqual(4);
+      const names = settlements.map((x) => x.name);
+      const a = names[0]!;
+      const b = names[1]!;
+      const c = names[2]!;
+      const unseen = names[3]!;
       expect(a).toBe('Saltmar');
       expect(b).toBe('Upper Ward');
       const narrative = `You are standing in ${a}. ${b} is visible to the north, and you can hear the sounds of ${c} in the distance.`;
       const discovered = detectAndDiscoverLocations(withAtlas, narrative);
-      expect(isLocationDiscovered(discovered, a!)).toBe(true);
-      expect(isLocationDiscovered(discovered, b!)).toBe(true);
-      expect(isLocationDiscovered(discovered, c!)).toBe(true);
-      expect(isLocationDiscovered(discovered, unseen!)).toBe(false);
+      expect(isLocationDiscovered(discovered, a)).toBe(true);
+      expect(isLocationDiscovered(discovered, b)).toBe(true);
+      expect(isLocationDiscovered(discovered, c)).toBe(true);
+      expect(isLocationDiscovered(discovered, unseen)).toBe(false);
       expect(discoveredPlaceKeys(discovered)).toEqual(
         expect.arrayContaining(['saltmar-city', 'saltmar-upper', 'saltmar-middle'])
       );
@@ -103,8 +114,9 @@ describe('Pack 12 Fog-of-War', () => {
       expect(beforeDiscovery.length).toBe(0);
       
       // Discover a settlement
-      const first = withAtlas.worldAtlas!.settlements[0]!.name;
-      const discovered = discoverLocation(withAtlas, first);
+      const first = withAtlas.worldAtlas?.settlements?.[0]?.name;
+      expect(first).toBeTruthy();
+      const discovered = discoverLocation(withAtlas, first!);
       const afterDiscovery = getDiscoveredSettlements(discovered);
       
       expect(afterDiscovery.length).toBe(1);

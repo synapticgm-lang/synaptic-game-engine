@@ -163,9 +163,15 @@ export function fitKitToPocket(inventory: Item[], containers: Container[]): { in
     .map((i): Item => {
       if (i.containerId && keptIds.has(i.containerId)) return i;
       if (i.equipped) return i.containerId ? { ...i, containerId: undefined } : i;
+      if (!i.containerId && i.storedInPocket) return i;
       return { ...i, containerId: undefined, storedInPocket: true };
     });
-  return { inventory: items, containers: kept.map((c) => ({ ...c, itemIds: c.itemIds.filter((id) => items.some((i) => i.id === id)) })) };
+  const nextContainers = kept.map((c) => {
+    const itemIds = (c.itemIds ?? []).filter((id) => items.some((i) => i.id === id));
+    if (itemIds.length === (c.itemIds ?? []).length && itemIds.every((id, n) => id === c.itemIds[n])) return c;
+    return { ...c, itemIds };
+  });
+  return { inventory: items, containers: nextContainers };
 }
 
 /** A new item under the pocket-only kit is stored, not worn. */

@@ -23,6 +23,7 @@ import { currentVisitKey } from './npcMemory';
 import { presentNpcRecords, resolveNpcRecord } from './npcRecords';
 import { resolvePlace, isPlaceOpenForExit } from './places';
 import { commitGeneratedQuest, generateLibraryQuest, isOpenQuest } from './questGenerator';
+import { canAcceptSideQuest, knownQuestRecords, SIDE_QUEST_CAP_MESSAGE } from './sideQuestCap';
 import { hasOpenAsk, isGiverName } from './questGiver';
 import { replayPreFeature } from './replaySeam';
 import { createHashRng, type Rng } from './seededRng';
@@ -116,7 +117,7 @@ function lastOfferArchetype(state: GameState): string | null {
 /** Mode, repeat policy and "not the same archetype as the last offer". */
 export function offerable(state: GameState, bp: QuestBlueprint, giver: string, lastArchetype: string | null): boolean {
   if (bp.archetype === lastArchetype) return false;
-  const built = (state.quests ?? []).filter((q) => q.blueprintId === bp.id);
+  const built = knownQuestRecords(state).filter((q) => q.blueprintId === bp.id);
   if (bp.repeatPolicy === 'once') return built.length === 0;
   if (bp.repeatPolicy === 'giver') return !built.some((q) => isGiverName(giver, q.giver ?? ''));
   return true;
@@ -375,6 +376,13 @@ function acceptOffer(state: GameState, actionId: string, visit: string): { state
   }
   const turn = state.turn ?? 0;
   const quest: Quest = { ...cue.quest, revealedTurn: turn, activatedTurn: turn };
+  if (!canAcceptSideQuest(state, quest)) {
+    return {
+      state,
+      receipts: [SIDE_QUEST_CAP_MESSAGE],
+      cues: [`${person.npcName} still has this work to offer: ${cueMatter(cue, bp)}`],
+    };
+  }
   const taken: QuestCue = { ...cue, state: 'accepted', questId: quest.id };
   delete taken.quest;
   const next = withCue(commitGeneratedQuest(state, quest), person.npcId, (m) => ({ ...m, cue: taken }));

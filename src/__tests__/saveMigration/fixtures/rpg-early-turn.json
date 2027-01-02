@@ -1,0 +1,1584 @@
+{
+  "version": 2,
+  "saveId": "legacy-rpg-early",
+  "storyName": "Salt Road Heist",
+  "storyStartedAt": 1700000000000,
+  "engineMode": "rpg",
+  "campaignArchetype": "custom_world",
+  "lastUpdated": 1700000000000,
+  "ledgerRevision": 0,
+  "character": {
+    "name": "Jax",
+    "level": 1,
+    "xp": 0,
+    "xpToNext": 150,
+    "hp": 24,
+    "maxHp": 24,
+    "mp": 12,
+    "maxMp": 12,
+    "sp": 20,
+    "maxSp": 20,
+    "attributes": {
+      "STR": 14,
+      "DEX": 12,
+      "CON": 14,
+      "INT": 12,
+      "WIS": 10,
+      "CHA": 10
+    },
+    "conditions": [],
+    "bio": "Someone already living in this world when the story begins.",
+    "appearance": "everyday street clothes",
+    "lifeline": "an old oath that will not let you go",
+    "origin": "criminal"
+  },
+  "inventory": [
+    {
+      "id": "salt-road-heist-clothes",
+      "name": "Road clothes",
+      "rarity": "Common",
+      "quantity": 1,
+      "itemType": "armor",
+      "itemLevel": 1,
+      "description": "Scuffed boots, a belt with a knife loop, plain breeches and a dark wool coat with a hood. Not armor.",
+      "provenance": "Worn on the Salt Road",
+      "equipped": true,
+      "slot": "Legs"
+    },
+    {
+      "id": "salt-road-heist-item-2",
+      "name": "Crew Token",
+      "rarity": "Common",
+      "quantity": 1,
+      "itemType": "accessory",
+      "itemLevel": 1,
+      "description": "Marks you as part of Vessa’s crew for one night.",
+      "provenance": "Campaign: Salt Road Heist",
+      "equipped": false
+    }
+  ],
+  "containers": [],
+  "materials": [],
+  "companions": [],
+  "quests": [
+    {
+      "id": "salt-road-heist-quest-1",
+      "name": "Case the Caravan",
+      "description": "Learn the route, guards, and weak point before the score.",
+      "status": "active",
+      "revealed": true,
+      "type": "main",
+      "recommendedLevel": 1,
+      "location": "Consul Caravan Camp",
+      "objectives": [
+        {
+          "id": "salt-road-heist-quest-1-obj-1",
+          "description": "Scout the caravan",
+          "completed": false,
+          "placeId": "Consul Caravan Camp",
+          "people": [
+            "Vessa"
+          ],
+          "routes": [
+            {
+              "id": "salt-scout-person",
+              "kind": "person",
+              "label": "Ask Vessa what the caravan looks like",
+              "entityId": "npc:Vessa"
+            },
+            {
+              "id": "salt-scout-place",
+              "kind": "place",
+              "label": "Scout the caravan camp from cover",
+              "entityId": "place:camp",
+              "placeId": "Consul Caravan Camp"
+            },
+            {
+              "id": "salt-scout-contact",
+              "kind": "contact",
+              "label": "Call on a standing contact for caravan word",
+              "entityId": "contact:scout"
+            }
+          ]
+        },
+        {
+          "id": "salt-road-heist-quest-1-obj-2",
+          "description": "Pick an approach",
+          "completed": false,
+          "placeId": null,
+          "people": [
+            "Vessa"
+          ],
+          "routes": [
+            {
+              "id": "salt-approach-person",
+              "kind": "person",
+              "label": "Ask Vessa which approach fits the crew",
+              "entityId": "npc:Vessa"
+            },
+            {
+              "id": "salt-approach-place",
+              "kind": "place",
+              "label": "Scout the caravan camp fence line",
+              "entityId": "place:camp",
+              "placeId": "Consul Caravan Camp"
+            },
+            {
+              "id": "salt-approach-contact",
+              "kind": "contact",
+              "label": "Call on a standing contact for the approach",
+              "entityId": "contact:favor"
+            }
+          ]
+        },
+        {
+          "id": "salt-road-heist-quest-1-obj-3",
+          "description": "Commit to the heist night",
+          "completed": false,
+          "placeId": null,
+          "people": [
+            "Vessa",
+            "Senna"
+          ],
+          "routes": [
+            {
+              "id": "salt-commit-person",
+              "kind": "person",
+              "label": "Tell Senna the night is on",
+              "entityId": "npc:Senna"
+            },
+            {
+              "id": "salt-commit-place",
+              "kind": "place",
+              "label": "Lock the score at the safehouse",
+              "entityId": "place:safehouse",
+              "placeId": "Olenna's Warehouse"
+            },
+            {
+              "id": "salt-commit-standing",
+              "kind": "standing",
+              "label": "Spend crew standing to lock the night",
+              "entityId": "standing:crew"
+            }
+          ]
+        }
+      ],
+      "rewards": {
+        "items": [
+          "Plan locked",
+          "Heat starts at Low"
+        ]
+      },
+      "leadsTo": "Salt Road Waystation"
+    }
+  ],
+  "shrines": [],
+  "bestiary": [],
+  "relationships": [],
+  "log": [
+    {
+      "id": "eb973fa1-50d5-4d02-a5e2-5fc40541b122",
+      "turn": 0,
+      "role": "gm",
+      "content": "Dawn glare off the salt pans. You join the crew here, not in a loft. The Consul caravan is two ridges over. Vessa has the map weighted with a stone. Heat is still zero. The cutter across the fire is waiting to hear if you lead, cut, or walk.",
+      "timestamp": 1798062456872,
+      "systemLog": [],
+      "offeredChoices": [
+        "Origin: Acolyte",
+        "Origin: Criminal",
+        "Origin: Sage",
+        "Origin: Soldier",
+        "Quick start"
+      ]
+    }
+  ],
+  "rolls": [],
+  "turn": 1,
+  "seed": "56000",
+  "pendingImagePrompt": null,
+  "lorebook": [
+    {
+      "id": "salt-road-heist-lore-1",
+      "name": "The Score",
+      "type": "location",
+      "keywords": [
+        "heist",
+        "politics",
+        "crew",
+        "The Score"
+      ],
+      "summary": "The ledger proves illegal tariffs. Whoever holds it can blackmail the Consul or sell it to rebels.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "salt-road-heist-lore-2",
+      "name": "Heat",
+      "type": "lore",
+      "keywords": [
+        "heat",
+        "consequences",
+        "Heat"
+      ],
+      "summary": "Loud solutions raise Heat. High Heat means checkpoints, informants, and fewer safe houses.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "salt-road-heist-npc-1",
+      "name": "Vessa",
+      "type": "npc",
+      "keywords": [
+        "Vessa",
+        "Crew Fixer",
+        "friendly",
+        "Offer a safehouse",
+        "Demand a bigger cut",
+        "Warn about a rival crew"
+      ],
+      "summary": "Crew Fixer. Disposition: friendly. Knows every bribe price on the Salt Road. Will sell you out if Heat gets her family hurt.",
+      "visualAnchor": "Knows every bribe price on the Salt Road. Will sell you out if Heat gets her family hurt.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "salt-road-heist-npc-captain-torin",
+      "name": "Captain Torin",
+      "type": "npc",
+      "keywords": [
+        "Captain Torin",
+        "consul guard",
+        "neutral"
+      ],
+      "summary": "consul guard. Disposition: neutral. Caravan guard",
+      "visualAnchor": "Caravan guard",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "salt-road-heist-npc-senna",
+      "name": "Senna",
+      "type": "npc",
+      "keywords": [
+        "Senna",
+        "fellow thief",
+        "neutral"
+      ],
+      "summary": "fellow thief. Disposition: neutral. Heist partner",
+      "visualAnchor": "Heist partner",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "sr-npc-2",
+      "name": "Yara Flint",
+      "type": "npc",
+      "keywords": [
+        "Yara Flint",
+        "informant",
+        "ambiguous",
+        "Buy the page",
+        "Ask who paid her"
+      ],
+      "summary": "informant. Disposition: ambiguous. Salt-lane reader who already copied one page of the tax book.",
+      "visualAnchor": "Salt-lane reader who already copied one page of the tax book.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "sr-npc-3",
+      "name": "Gideon Ash",
+      "type": "npc",
+      "keywords": [
+        "Gideon Ash",
+        "rival",
+        "hostile",
+        "Refuse the cut",
+        "Share the night"
+      ],
+      "summary": "rival. Disposition: hostile. Rival crew lead who claims this score was spoken for.",
+      "visualAnchor": "Rival crew lead who claims this score was spoken for.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    }
+  ],
+  "timeline": [
+    {
+      "id": "dd48320b-e165-4315-8460-836926465a56",
+      "turn": 0,
+      "kind": "discovery",
+      "text": "Campaign seeded: Salt Road Heist",
+      "at": 1798062456867
+    }
+  ],
+  "campaignBibleId": "salt-road-heist",
+  "campaignBibleSnapshot": null,
+  "campaignPremise": "Salt Road Heist: You and a small crew plan to steal a salt-tax ledger from the Consul’s caravan before it reaches the coast. Allies want cuts. Rivals want your names. The story tracks trust, heat, and what you owe after the score.\n\nOPENING KIT (AUTHORITY): The player's inventory and worn clothes ARE the kit below. Use this kit. Do not invent extra starting gear onto the sheet. NPCs may offer gear as a bargain; it is not inventory until the player accepts. Do not dress them as a fantasy traveler unless this premise is a fantasy arrival.\n- Road clothes (worn/held): Worn on the Salt Road\n- Crew Token: Campaign: Salt Road Heist\n\nNo opening quest yet — do not invent quest log entries. Guide Book hooks stay unspoken until the System reveals them.",
+  "storyStartTextTurnsRemaining": 8,
+  "npcMemories": [
+    {
+      "npcId": "salt-road-heist-npc-1",
+      "npcName": "Vessa",
+      "disposition": "friendly",
+      "facts": [
+        "Bible roster: informant"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "informant",
+      "aliases": [
+        "safehouse Vessa"
+      ],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "their tip",
+        "topic": "a tip"
+      },
+      "need": "a buyer who pays",
+      "offer": "a tip for coin or favour",
+      "attitude": "friendly",
+      "traits": [
+        "Oppressed",
+        "curious"
+      ],
+      "speechRegister": "low-voice",
+      "location": "Consul Caravan Camp"
+    },
+    {
+      "npcId": "salt-road-heist-npc-captain-torin",
+      "npcName": "Captain Torin",
+      "disposition": "neutral",
+      "facts": [
+        "Bible roster: gatekeeper",
+        "Speech: watch needs eyes, not boasts."
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "gatekeeper",
+      "aliases": [],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Protection",
+        "target": "the gate they hold",
+        "topic": "the gate"
+      },
+      "need": "eyes on the approach",
+      "offer": "passage or a watch post",
+      "attitude": "indifferent",
+      "traits": [
+        "Doomed",
+        "dutiful"
+      ],
+      "speechRegister": "watch-orders"
+    },
+    {
+      "npcId": "salt-road-heist-npc-senna",
+      "npcName": "Senna",
+      "disposition": "neutral",
+      "facts": [
+        "Bible roster: informant"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "informant",
+      "aliases": [],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "their tip",
+        "topic": "a tip"
+      },
+      "need": "a buyer who pays",
+      "offer": "a tip for coin or favour",
+      "attitude": "indifferent",
+      "traits": [
+        "Stingy",
+        "curious"
+      ],
+      "speechRegister": "low-voice"
+    },
+    {
+      "npcId": "sr-npc-2",
+      "npcName": "Yara Flint",
+      "disposition": "neutral",
+      "facts": [
+        "Bible roster: informant"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "informant",
+      "aliases": [
+        "Yara"
+      ],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "their tip",
+        "topic": "a tip"
+      },
+      "need": "a buyer who pays",
+      "offer": "a tip for coin or favour",
+      "attitude": "indifferent",
+      "traits": [
+        "Skilled",
+        "curious"
+      ],
+      "speechRegister": "low-voice"
+    },
+    {
+      "npcId": "sr-npc-3",
+      "npcName": "Gideon Ash",
+      "disposition": "hostile",
+      "facts": [
+        "Bible roster: rival"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "rival",
+      "aliases": [
+        "Gideon"
+      ],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Reputation",
+        "target": "outranking the player",
+        "topic": "the rivalry"
+      },
+      "need": "proof they are ahead",
+      "offer": "a contested lead",
+      "attitude": "hostile",
+      "traits": [
+        "Hostile",
+        "sharp"
+      ],
+      "speechRegister": "edged"
+    }
+  ],
+  "locationSheet": null,
+  "previousLocationSheet": null,
+  "lootPity": {
+    "byTier": {}
+  },
+  "tutorialProgress": {
+    "completed": {},
+    "firstChestUncommonBiasPending": true,
+    "fullStatusUnlocked": false,
+    "stickyFailScheduled": false
+  },
+  "places": [
+    {
+      "id": "place_salt-road-waystation",
+      "name": "Salt Road Waystation",
+      "aliases": [
+        "the waystation",
+        "Salt Road"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "mapCanonical": true,
+      "ground": "road"
+    },
+    {
+      "id": "place_consul-caravan-camp",
+      "name": "Consul Caravan Camp",
+      "aliases": [
+        "caravan camp",
+        "the caravan",
+        "Consul Caravan Camp"
+      ],
+      "threatTier": 2,
+      "dangerTier": 2,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "mapCanonical": true,
+      "kind": "camp",
+      "discovered": true,
+      "knownOrder": 0,
+      "discoveredKeys": [
+        "place_where-this-tale-opens"
+      ],
+      "ground": "road",
+      "exits": [
+        "Salt Road Waystation",
+        "Safehouse Alley",
+        "Harbor Fence",
+        "Bribe Market"
+      ],
+      "cardBuiltTurn": 0
+    },
+    {
+      "id": "place_safehouse-alley",
+      "name": "Safehouse Alley",
+      "aliases": [
+        "the safehouse",
+        "Vessa's alley"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "mapCanonical": true,
+      "ground": "streets"
+    },
+    {
+      "id": "place_harbor-fence",
+      "name": "Harbor Fence",
+      "aliases": [
+        "the fence",
+        "harbor buyer"
+      ],
+      "threatTier": 2,
+      "dangerTier": 2,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "mapCanonical": true,
+      "ground": "coast"
+    },
+    {
+      "id": "place_bribe-market",
+      "name": "Bribe Market",
+      "aliases": [
+        "the bribe market"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "mapCanonical": true,
+      "ground": "streets"
+    },
+    {
+      "id": "place_checkpoint-rise",
+      "name": "Checkpoint Rise",
+      "aliases": [
+        "the checkpoint"
+      ],
+      "threatTier": 2,
+      "dangerTier": 2,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "mapCanonical": true,
+      "ground": "road"
+    },
+    {
+      "id": "place_saltmar",
+      "name": "Saltmar",
+      "kind": "town",
+      "loreName": "Saltmar",
+      "aliases": [
+        "the harborside streets of Saltmar",
+        "Saltmar City",
+        "Saltmar",
+        "saltmar-city"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "region",
+      "arcStatus": "open",
+      "biome": "coast",
+      "settlementKind": "city",
+      "regionId": "saltmar",
+      "mapCanonical": true,
+      "allowsDungeon": false,
+      "questCardsSeeded": true,
+      "questCards": [
+        {
+          "id": "place_saltmar:harbour-boat-overdue",
+          "templateId": "harbour-boat-overdue",
+          "label": "Look into the boat that did not come back",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Saltmar"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        },
+        {
+          "id": "place_saltmar:harbour-crate-missing",
+          "templateId": "harbour-crate-missing",
+          "label": "Find the crate missing off the quay",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Saltmar"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        }
+      ],
+      "ground": "streets"
+    },
+    {
+      "id": "place_upper-ward",
+      "name": "Upper Ward",
+      "kind": "town",
+      "loreName": "Upper Ward",
+      "aliases": [
+        "Saltmar Upper Ward",
+        "Upper Ward",
+        "saltmar-upper"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "coast",
+      "settlementKind": "district",
+      "regionId": "saltmar",
+      "mapCanonical": true,
+      "allowsDungeon": false,
+      "ground": "streets"
+    },
+    {
+      "id": "place_middle-ward",
+      "name": "Middle Ward",
+      "kind": "town",
+      "loreName": "Middle Ward",
+      "aliases": [
+        "Saltmar Middle Ward",
+        "Middle Ward",
+        "saltmar-middle"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "coast",
+      "settlementKind": "district",
+      "regionId": "saltmar",
+      "mapCanonical": true,
+      "allowsDungeon": false,
+      "ground": "streets"
+    },
+    {
+      "id": "place_lower-ward",
+      "name": "Lower Ward",
+      "kind": "town",
+      "loreName": "Lower Ward",
+      "aliases": [
+        "Saltmar Lower Ward",
+        "the harbor",
+        "Lower Ward",
+        "saltmar-lower"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "coast",
+      "settlementKind": "district",
+      "regionId": "saltmar",
+      "mapCanonical": true,
+      "allowsDungeon": false,
+      "ground": "streets"
+    },
+    {
+      "id": "place_great-lift",
+      "name": "Great Lift",
+      "kind": "town",
+      "loreName": "Great Lift",
+      "aliases": [
+        "Great Lift",
+        "great-lift"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "coast",
+      "settlementKind": "landmark",
+      "regionId": "saltmar",
+      "mapCanonical": true,
+      "allowsDungeon": false,
+      "ground": "coast"
+    },
+    {
+      "id": "place_brinewatch",
+      "name": "Brinewatch",
+      "kind": "town",
+      "loreName": "Brinewatch",
+      "aliases": [
+        "Brinewatch Town",
+        "Brinewatch",
+        "brinewatch-town"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "coast",
+      "settlementKind": "town",
+      "regionId": "brinewatch",
+      "mapCanonical": true,
+      "allowsDungeon": false,
+      "questCardsSeeded": true,
+      "questCards": [
+        {
+          "id": "place_brinewatch:harbour-crate-missing",
+          "templateId": "harbour-crate-missing",
+          "label": "Find the crate missing off the quay",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Brinewatch"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        },
+        {
+          "id": "place_brinewatch:harbour-nets-mending",
+          "templateId": "harbour-nets-mending",
+          "label": "Help mend the torn nets",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Brinewatch"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        }
+      ],
+      "ground": "coast"
+    },
+    {
+      "id": "place_salt-stained-keep",
+      "name": "Salt-Stained Keep",
+      "kind": "town",
+      "loreName": "Salt-Stained Keep",
+      "aliases": [
+        "Salt-Stained Keep",
+        "salt-keep"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "coast",
+      "settlementKind": "fort",
+      "regionId": "brinewatch",
+      "mapCanonical": true,
+      "allowsDungeon": true,
+      "ground": "coast"
+    },
+    {
+      "id": "place_tide-road-inn",
+      "name": "Tide Road Inn",
+      "kind": "inn",
+      "loreName": "Tide Road Inn",
+      "aliases": [
+        "Tide Road Inn",
+        "tide-road-inn"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "coast",
+      "settlementKind": "landmark",
+      "regionId": "tide-road",
+      "mapCanonical": true,
+      "allowsDungeon": false,
+      "ground": "coast"
+    },
+    {
+      "id": "place_lampwood-trailhead",
+      "name": "Lampwood Trailhead",
+      "kind": "road",
+      "loreName": "Lampwood Trailhead",
+      "aliases": [
+        "Lampwood Trailhead",
+        "lampwood-trail"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "forest",
+      "settlementKind": "landmark",
+      "regionId": "lampwood",
+      "mapCanonical": true,
+      "allowsDungeon": true,
+      "ground": "forest"
+    },
+    {
+      "id": "place_granite-switchback",
+      "name": "Granite Switchback",
+      "kind": "road",
+      "loreName": "Granite Switchback",
+      "aliases": [
+        "Granite Switchback",
+        "granite-switchback"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "mountain",
+      "settlementKind": "landmark",
+      "regionId": "granite-stair",
+      "mapCanonical": true,
+      "allowsDungeon": false,
+      "ground": "mountain"
+    },
+    {
+      "id": "place_reedfen-docks",
+      "name": "Reedfen Docks",
+      "kind": "town",
+      "loreName": "Reedfen Docks",
+      "aliases": [
+        "Reedfen Docks",
+        "reedfen-docks"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "wetland",
+      "settlementKind": "village",
+      "regionId": "reedfen-inland",
+      "mapCanonical": true,
+      "allowsDungeon": false,
+      "questCardsSeeded": true,
+      "questCards": [
+        {
+          "id": "place_reedfen-docks:farm-harvest",
+          "templateId": "farm-harvest",
+          "label": "Bring the harvest in",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Reedfen Docks"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        },
+        {
+          "id": "place_reedfen-docks:farm-missing-animal",
+          "templateId": "farm-missing-animal",
+          "label": "Find the missing animal",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Reedfen Docks"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        }
+      ],
+      "ground": "marsh"
+    },
+    {
+      "id": "place_stonevein-quarry",
+      "name": "Stonevein Quarry",
+      "kind": "dungeon",
+      "loreName": "Stonevein Quarry",
+      "aliases": [
+        "Stonevein Quarry",
+        "stonevein-quarry"
+      ],
+      "threatTier": 3,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "mine",
+      "settlementKind": "ruin",
+      "regionId": "stonevein",
+      "mapCanonical": true,
+      "allowsDungeon": true,
+      "ground": "road"
+    },
+    {
+      "id": "place_storm-landing",
+      "name": "Storm Landing",
+      "kind": "town",
+      "loreName": "Storm Landing",
+      "aliases": [
+        "Storm Landing",
+        "storm-landing"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "sea",
+      "settlementKind": "shore",
+      "regionId": "storm-isles",
+      "mapCanonical": true,
+      "allowsDungeon": true,
+      "questCardsSeeded": true,
+      "questCards": [
+        {
+          "id": "place_storm-landing:harbour-tide-find",
+          "templateId": "harbour-tide-find",
+          "label": "See what the tide uncovered",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Storm Landing"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        },
+        {
+          "id": "place_storm-landing:harbour-boat-overdue",
+          "templateId": "harbour-boat-overdue",
+          "label": "Look into the boat that did not come back",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Storm Landing"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        }
+      ],
+      "ground": "coast"
+    }
+  ],
+  "campaignMemory": {
+    "campaignSummary": null,
+    "personalitySummary": null,
+    "turnSummaries": [],
+    "pins": [],
+    "consequences": [],
+    "lastCampaignSummaryTurn": 0,
+    "lastTurnSummaryTurn": 0
+  },
+  "statusReveal": "minimal",
+  "pendingTurn": null,
+  "stateTxLog": [],
+  "campaignContract": {
+    "bibleId": "salt-road-heist",
+    "storyName": "Salt Road Heist",
+    "engineMode": "rpg",
+    "premise": "Salt Road Heist: You and a small crew plan to steal a salt-tax ledger from the Consul’s caravan before it reaches the coast. Allies want cuts. Rivals want your names. The story tracks trust, heat, and what you owe after the score.\n\nOPENING KIT (AUTHORITY): The player's inventory and worn clothes ARE the kit below. Use this kit. Do not invent extra starting gear onto the sheet. NPCs may offer gear as a bargain; it is not inventory until the player accepts. Do not dress them as a fantasy traveler unless this premise is a fantasy arrival.\n- Road clothes (worn/held): Worn on the Salt Road\n- Crew Token: Campaign: Salt Road Heist\n\nNo opening quest yet — do not invent quest log entries. Guide Book hooks stay unspoken until the System reveals them.",
+    "characterName": "Jax",
+    "startingLocation": "Consul Caravan Camp",
+    "kitRail": [
+      "Road clothes"
+    ],
+    "starterQuestIds": [
+      "salt-road-heist-quest-1"
+    ],
+    "pickedHookId": "consul-caravan-camp",
+    "frozenTurn": 0,
+    "frozenAt": 1798062456871
+  },
+  "campaignDivergences": [],
+  "hookArc": {
+    "stage": "identity",
+    "identityDone": true,
+    "firstChoiceDone": false,
+    "consequenceSeen": false,
+    "updatedTurn": 0
+  },
+  "recentBeatFingerprints": [],
+  "gold": 0,
+  "worldLedger": {
+    "clock": {
+      "day": 0,
+      "week": 0
+    },
+    "caravans": [],
+    "deals": [],
+    "holdings": [],
+    "hostiles": [],
+    "actors": [],
+    "pendingHiddenEvents": [],
+    "factionStandings": [
+      {
+        "id": "vessa-crew",
+        "name": "Vessa's Crew",
+        "standing": "friendly",
+        "influence": 8,
+        "notes": "One score. Heat decides who you still trust."
+      },
+      {
+        "id": "consul-road",
+        "name": "Consul's Road Guard",
+        "standing": "unfriendly",
+        "influence": -8,
+        "notes": "Protect the salt-tax ledger at all costs."
+      }
+    ]
+  },
+  "gmStrictness": "standard",
+  "statDisplayMode": "inline",
+  "turnFrameTheme": {
+    "icon": "🎲",
+    "accentColor": "cyan-400",
+    "frameStyle": "minimal-holo"
+  },
+  "currentCoordinates": {
+    "q": 0,
+    "r": 0,
+    "tier": 2,
+    "z": 0
+  },
+  "activeEncounter": null,
+  "campaignStyleRail": null,
+  "currentLocation": "Consul Caravan Camp",
+  "worldAtlas": {
+    "outlineId": "shatter-coast",
+    "outlineName": "Shatter Coast",
+    "description": "Ragged mainland coast with fjords inland and a chain of storm islands offshore. Saltmar is the cliff-city capital.",
+    "currentRegionId": "saltmar",
+    "regions": [
+      {
+        "id": "saltmar",
+        "name": "Saltmar",
+        "blurb": "Cliff-city capital — Upper, Middle, and Lower wards.",
+        "connections": [
+          "brinewatch",
+          "tide-road"
+        ],
+        "tags": [
+          "coast",
+          "city"
+        ],
+        "revealed": true
+      },
+      {
+        "id": "brinewatch",
+        "name": "Brinewatch",
+        "blurb": "Fishing town under a salt-stained keep.",
+        "connections": [
+          "saltmar",
+          "tide-road",
+          "lampwood"
+        ],
+        "tags": [
+          "coast",
+          "town"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "tide-road",
+        "name": "Tide Road",
+        "blurb": "Coastal track that floods at spring tide.",
+        "connections": [
+          "saltmar",
+          "brinewatch",
+          "granite-stair"
+        ],
+        "tags": [
+          "coast"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "lampwood",
+        "name": "Lampwood",
+        "blurb": "Pine woods with lantern posts on the paths.",
+        "connections": [
+          "brinewatch",
+          "reedfen-inland"
+        ],
+        "tags": [
+          "forest"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "granite-stair",
+        "name": "Granite Stair",
+        "blurb": "Cliff switchbacks to the highland.",
+        "connections": [
+          "tide-road",
+          "stonevein"
+        ],
+        "tags": [
+          "mountain"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "reedfen-inland",
+        "name": "Inland Reedfen",
+        "blurb": "Freshwater marsh behind the dunes.",
+        "connections": [
+          "lampwood"
+        ],
+        "tags": [
+          "wetland"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "stonevein",
+        "name": "Stonevein",
+        "blurb": "Quarry country and old dwarf-cut halls.",
+        "connections": [
+          "granite-stair",
+          "storm-isles"
+        ],
+        "tags": [
+          "mine"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "storm-isles",
+        "name": "Storm Isles",
+        "blurb": "Offshore rocks reachable only in fair weather.",
+        "connections": [
+          "stonevein"
+        ],
+        "tags": [
+          "island",
+          "sea"
+        ],
+        "revealed": false
+      }
+    ],
+    "settlements": [
+      {
+        "id": "saltmar-city",
+        "name": "Saltmar",
+        "regionId": "saltmar",
+        "kind": "city",
+        "biome": "coast",
+        "blurb": "Cliff metropolis of three wards.",
+        "aliases": [
+          "the harborside streets of Saltmar",
+          "Saltmar City"
+        ],
+        "questTags": [
+          "trade",
+          "social",
+          "intrigue"
+        ]
+      },
+      {
+        "id": "saltmar-upper",
+        "name": "Upper Ward",
+        "regionId": "saltmar",
+        "kind": "district",
+        "biome": "coast",
+        "blurb": "Guild halls and Sentinel barracks atop the cliffs.",
+        "aliases": [
+          "Saltmar Upper Ward"
+        ],
+        "questTags": [
+          "social",
+          "intrigue"
+        ]
+      },
+      {
+        "id": "saltmar-middle",
+        "name": "Middle Ward",
+        "regionId": "saltmar",
+        "kind": "district",
+        "biome": "coast",
+        "blurb": "Markets and workshops on the cliff face.",
+        "aliases": [
+          "Saltmar Middle Ward"
+        ],
+        "questTags": [
+          "trade",
+          "social"
+        ]
+      },
+      {
+        "id": "saltmar-lower",
+        "name": "Lower Ward",
+        "regionId": "saltmar",
+        "kind": "district",
+        "biome": "coast",
+        "blurb": "Harbor, fish markets, and sea-cave undercity.",
+        "aliases": [
+          "Saltmar Lower Ward",
+          "the harbor"
+        ],
+        "questTags": [
+          "fishing",
+          "trade",
+          "combat"
+        ]
+      },
+      {
+        "id": "great-lift",
+        "name": "Great Lift",
+        "regionId": "saltmar",
+        "kind": "landmark",
+        "placeKind": "town",
+        "biome": "coast",
+        "blurb": "Counterweight elevators between the three wards.",
+        "questTags": [
+          "social",
+          "intrigue"
+        ]
+      },
+      {
+        "id": "brinewatch-town",
+        "name": "Brinewatch",
+        "regionId": "brinewatch",
+        "kind": "town",
+        "biome": "coast",
+        "blurb": "Fishing town under the keep.",
+        "aliases": [
+          "Brinewatch Town"
+        ],
+        "questTags": [
+          "fishing",
+          "trade",
+          "social"
+        ]
+      },
+      {
+        "id": "salt-keep",
+        "name": "Salt-Stained Keep",
+        "regionId": "brinewatch",
+        "kind": "fort",
+        "biome": "coast",
+        "blurb": "Keep above the harbor.",
+        "allowsDungeon": true,
+        "questTags": [
+          "combat",
+          "dungeon"
+        ]
+      },
+      {
+        "id": "tide-road-inn",
+        "name": "Tide Road Inn",
+        "regionId": "tide-road",
+        "kind": "landmark",
+        "placeKind": "inn",
+        "biome": "coast",
+        "blurb": "Inn on the flooding track.",
+        "questTags": [
+          "social",
+          "fishing"
+        ]
+      },
+      {
+        "id": "lampwood-trail",
+        "name": "Lampwood Trailhead",
+        "regionId": "lampwood",
+        "kind": "landmark",
+        "placeKind": "road",
+        "biome": "forest",
+        "blurb": "Lantern-post paths.",
+        "allowsDungeon": true,
+        "questTags": [
+          "combat",
+          "ruin"
+        ]
+      },
+      {
+        "id": "granite-switchback",
+        "name": "Granite Switchback",
+        "regionId": "granite-stair",
+        "kind": "landmark",
+        "placeKind": "road",
+        "biome": "mountain",
+        "blurb": "Cliff stairs to highland.",
+        "questTags": [
+          "combat"
+        ]
+      },
+      {
+        "id": "reedfen-docks",
+        "name": "Reedfen Docks",
+        "regionId": "reedfen-inland",
+        "kind": "village",
+        "biome": "wetland",
+        "blurb": "Marsh village behind dunes.",
+        "questTags": [
+          "fishing",
+          "farming"
+        ]
+      },
+      {
+        "id": "stonevein-quarry",
+        "name": "Stonevein Quarry",
+        "regionId": "stonevein",
+        "kind": "ruin",
+        "biome": "mine",
+        "blurb": "Quarry and dwarf-cut halls.",
+        "allowsDungeon": true,
+        "questTags": [
+          "mining",
+          "dungeon",
+          "combat"
+        ]
+      },
+      {
+        "id": "storm-landing",
+        "name": "Storm Landing",
+        "regionId": "storm-isles",
+        "kind": "shore",
+        "placeKind": "town",
+        "biome": "sea",
+        "blurb": "Fair-weather island landing.",
+        "allowsDungeon": true,
+        "questTags": [
+          "combat",
+          "fishing"
+        ]
+      }
+    ]
+  },
+  "legends": [
+    {
+      "id": "legend-world-saltmar-city",
+      "regionId": "saltmar",
+      "publicRumour": "A story says Saltmar is not what the name claims.",
+      "accuracy": "half",
+      "hiddenTruth": "Saltmar was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "saltmar-city",
+        "label": "Saltmar"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    },
+    {
+      "id": "legend-world-brinewatch-town",
+      "regionId": "brinewatch",
+      "publicRumour": "Brinewatch is where the story says it is.",
+      "accuracy": "truth",
+      "hiddenTruth": "Brinewatch was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "brinewatch-town",
+        "label": "Brinewatch"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    },
+    {
+      "id": "legend-world-tide-road-inn",
+      "regionId": "tide-road",
+      "publicRumour": "People talk about Tide Road Inn, but the trail is a story.",
+      "accuracy": "false",
+      "hiddenTruth": "Tide Road Inn was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "tide-road-inn",
+        "label": "Tide Road Inn"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    }
+  ],
+  "choices": [],
+  "sandboxAwardKeys": [],
+  "mapFocusPlace": null,
+  "pendingGeneratedOpening": false,
+  "openingEstablishment": {
+    "pending": [],
+    "answers": {
+      "where": "Consul Caravan Camp",
+      "name": "Jax",
+      "wear": "everyday street clothes",
+      "look": "everyday street clothes"
+    },
+    "complete": true,
+    "registrar": {
+      "voice": "inworld",
+      "label": "THE STORY",
+      "startLine": "Who are you, and where does this open?"
+    },
+    "sceneWritten": true,
+    "mode": "scene",
+    "pickedHook": "Who you are: a cutter on the Salt Road crew, starting at a salt-pan camp at dawn\nHow you got here: The cutter wants to hear if you lead, cut, or walk.\nLocation: a salt-pan camp at dawn\nWho is here / who summoned: Vessa\nWhat's pressing: The cutter wants to hear if you lead, cut, or walk. Vessa is waiting on your move.\nIf you refuse: Walk and the crew goes on without you.",
+    "pickedHookId": "consul-caravan-camp",
+    "pickedHookFallback": "Dawn glare off the salt pans. You join the crew here, not in a loft. The Consul caravan is two ridges over. Vessa has the map weighted with a stone. Heat is still zero. The cutter across the fire is waiting to hear if you lead, cut, or walk.",
+    "aloneArrival": false,
+    "castNpcIds": [
+      "salt-road-heist-npc-1"
+    ],
+    "card": {
+      "place": "Consul Caravan Camp",
+      "cast": "Vessa",
+      "castNames": [
+        "Vessa"
+      ],
+      "props": [],
+      "names": [
+        "Salt",
+        "Road",
+        "Consul"
+      ]
+    }
+  },
+  "gmPersonality": "chilled-gm",
+  "sceneFacts": {
+    "crowd": "present",
+    "noise": "voices",
+    "present": [
+      "Vessa"
+    ],
+    "props": [],
+    "lastBeat": "people are present; dawn",
+    "updatedTurn": 1,
+    "timeOfDay": "dawn",
+    "weather": "unknown",
+    "indoor": false,
+    "tension": "tense",
+    "searchedEmpty": [],
+    "emptyContainers": [],
+    "crowdCount": 2,
+    "cameraLock": {
+      "scale": "outdoor",
+      "label": "Consul Caravan Camp",
+      "lockedTurn": 1
+    },
+    "lastSnapshotGist": {
+      "location": "Consul Caravan Camp",
+      "crowd": "present (~2)",
+      "crowdCount": 2,
+      "presence": "Vessa",
+      "lastBeat": "people are present; dawn",
+      "turn": 1
+    },
+    "givenAway": [],
+    "resolvedCrises": [],
+    "worldTags": []
+  },
+  "offeredPad": null,
+  "activeDungeon": {
+    "blueprintId": "local-area",
+    "dungeonName": "Consul Caravan Camp",
+    "tier": 3,
+    "parentCoordinates": {
+      "q": 0,
+      "r": 0,
+      "tier": 2,
+      "z": 0
+    },
+    "currentZLevel": 0,
+    "currentNodeId": "local_0",
+    "visitedNodeIds": [
+      "local_0"
+    ],
+    "clearedNodeIds": [],
+    "nodes": [
+      {
+        "id": "local_0",
+        "name": "Consul Caravan Camp",
+        "description": "You are here: Consul Caravan Camp.",
+        "connections": [
+          "local_1",
+          "local_2",
+          "local_3",
+          "local_4",
+          "local_5"
+        ],
+        "coordinates": {
+          "x": 2,
+          "y": 2
+        },
+        "zLevel": 0,
+        "tags": [
+          "here",
+          "entry"
+        ]
+      },
+      {
+        "id": "local_1",
+        "name": "Salt Road Waystation",
+        "description": "Salt Road Waystation, near Consul Caravan Camp.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 1,
+          "y": 2
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_2",
+        "name": "Safehouse Alley",
+        "description": "Safehouse Alley, near Consul Caravan Camp.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 3,
+          "y": 2
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_3",
+        "name": "Harbor Fence",
+        "description": "Harbor Fence, near Consul Caravan Camp.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 2,
+          "y": 1
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_4",
+        "name": "Bribe Market",
+        "description": "Bribe Market, near Consul Caravan Camp.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 2,
+          "y": 3
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_5",
+        "name": "Checkpoint Rise",
+        "description": "Checkpoint Rise, near Consul Caravan Camp.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 1,
+          "y": 1
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      }
+    ]
+  }
+}

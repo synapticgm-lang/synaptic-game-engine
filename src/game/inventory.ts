@@ -64,8 +64,16 @@ export function kitRefDisplay(name: string, plain = false): string {
   return clean.replace(/^(The|A|An)\s+/, (a) => a.toLowerCase());
 }
 
+function inventoryOf(state: GameState): Item[] {
+  return Array.isArray(state.inventory) ? state.inventory : [];
+}
+
+function containersOf(state: GameState): Container[] {
+  return Array.isArray(state.containers) ? state.containers : [];
+}
+
 export function getEquippedContainers(state: GameState): Container[] {
-  return (state.containers ?? []).filter((c) => c.equipped);
+  return containersOf(state).filter((c) => c.equipped);
 }
 
 export function getPrimaryGeneralContainer(state: GameState): Container | undefined {
@@ -73,7 +81,7 @@ export function getPrimaryGeneralContainer(state: GameState): Container | undefi
   const generalEquipped = equipped.filter((c) => (c.storageType ?? 'General') === 'General');
   if (generalEquipped[0]) return generalEquipped[0];
   if (equipped[0]) return equipped[0];
-  const all = state.containers ?? [];
+  const all = containersOf(state);
   return all.find((c) => (c.storageType ?? 'General') === 'General') ?? all[0];
 }
 
@@ -87,11 +95,12 @@ function isGeneralStorage(container: Container): boolean {
  * Unassigned items (legacy saves with empty itemIds) fall through to the primary general bag.
  */
 export function getItemsInContainer(state: GameState, containerId: string): Item[] {
-  const containers = state.containers ?? [];
+  const containers = containersOf(state);
   const container = containers.find((c) => c.id === containerId);
   if (!container) return [];
 
-  const byId = new Map((state.inventory ?? []).map((item) => [item.id, item]));
+  const inventory = inventoryOf(state);
+  const byId = new Map(inventory.map((item) => [item.id, item]));
   const seen = new Set<string>();
   const result: Item[] = [];
 
@@ -101,7 +110,7 @@ export function getItemsInContainer(state: GameState, containerId: string): Item
     result.push(item);
   };
 
-  for (const item of state.inventory ?? []) {
+  for (const item of inventory) {
     if (item.containerId === containerId) push(item);
   }
   for (const id of container.itemIds ?? []) {
@@ -115,12 +124,12 @@ export function getItemsInContainer(state: GameState, containerId: string): Item
       if (other.id === containerId) continue;
       for (const id of other.itemIds ?? []) claimedElsewhere.add(id);
     }
-    for (const item of state.inventory ?? []) {
+    for (const item of inventory) {
       if (item.containerId && item.containerId !== containerId) {
         claimedElsewhere.add(item.id);
       }
     }
-    for (const item of state.inventory ?? []) {
+    for (const item of inventory) {
       if (!item.containerId && !claimedElsewhere.has(item.id)) push(item);
     }
   }
@@ -134,7 +143,7 @@ export function getContainerUsed(state: GameState, container: Container): number
 
 function findContainerWithSpace(state: GameState, item: Item): Container | undefined {
   if (item.containerId) {
-    const named = (state.containers ?? []).find((c) => c.id === item.containerId);
+    const named = containersOf(state).find((c) => c.id === item.containerId);
     if (named) return named;
   }
   const equippedGeneral = getEquippedContainers(state).filter(isGeneralStorage);
@@ -148,7 +157,7 @@ function findContainerWithSpace(state: GameState, item: Item): Container | undef
 
 /** Rebuild container.itemIds / used from live inventory. Equipped items occupy slots. */
 export function syncContainerOccupancy(state: GameState): GameState {
-  const containers = (state.containers ?? []).map((container) => {
+  const containers = containersOf(state).map((container) => {
     const items = getItemsInContainer(state, container.id);
     return {
       ...container,
@@ -164,7 +173,7 @@ export function syncContainerOccupancy(state: GameState): GameState {
     }
   }
 
-  const inventory = (state.inventory ?? []).map((item) => {
+  const inventory = inventoryOf(state).map((item) => {
     const ownerId = ownerByItemId.get(item.id);
     if (!ownerId || item.containerId === ownerId) return item;
     return { ...item, containerId: ownerId };

@@ -119,7 +119,7 @@ describe('s85 Root C — the speaker is a person here', () => {
     // T10RC1 — Call out is not a meeting pad; distanceFt stays beyond talking range until closed.
     // Close into range (same owner as Greet / Approach), then the meeting may speak.
     s = closeRoadTalkingRange(s);
-    const packet = buildCompletedEventPacket(s, 'Call out to a bystander');
+    const packet = buildCompletedEventPacket(s, 'Call out to a bystander', { typed: true });
     const refs = packet.refEnum ?? [];
     const dest = refs.find((r) => r.display === 'West Wall');
     const person = refs.find((r) => r.id.startsWith('road:'));

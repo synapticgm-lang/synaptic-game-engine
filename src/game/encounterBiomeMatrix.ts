@@ -460,7 +460,7 @@ export function validateEncounterBiome(
   }
   
   // Check biome compatibility
-  const allowedBiomes = template.biomes || [];
+  const allowedBiomes = template.biomeConstraints?.allowedBiomes ?? (template.biome ? [template.biome] : []);
   if (allowedBiomes.length > 0 && !allowedBiomes.includes(biome)) {
     errors.push(`Encounter ${template.id} not allowed in biome ${biome}`);
   }

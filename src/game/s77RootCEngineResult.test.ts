@@ -90,15 +90,15 @@ describe('s77 Root C: the engine settles the result, one final chip pass', () =>
       ...road,
       sceneFacts: { ...road.sceneFacts!, pendingEncounter: parkPendingEncounter(bandit(), 15) },
     };
-    const packet = buildCompletedEventPacket(pending, 'Offer help, honestly');
+    const packet = buildCompletedEventPacket(pending, 'Offer help, honestly', { typed: true });
     expect(packet.outcome).not.toBe('spawned');
     expect(packet.phase).toBe('pending');
 
     const arrived: GameState = { ...road, turn: 17, activeEncounter: { ...bandit(), startedTurn: 17 } };
-    expect(buildCompletedEventPacket(arrived, 'Brace yourself').outcome).toBe('spawned');
-    expect(buildCompletedEventPacket(arrived, 'Look around').outcome).toBe('inspected');
+    expect(buildCompletedEventPacket(arrived, 'Brace yourself', { typed: true }).outcome).toBe('spawned');
+    expect(buildCompletedEventPacket(arrived, 'Look around', { typed: true }).outcome).toBe('inspected');
     const later: GameState = { ...arrived, turn: 18 };
-    expect(buildCompletedEventPacket(later, 'Look around').outcome).not.toBe('spawned');
+    expect(buildCompletedEventPacket(later, 'Look around', { typed: true }).outcome).not.toBe('spawned');
   });
 
   it('the arrival turn\'s ENGINE RESULT states the foe stepping out, and chrome stays out', () => {
@@ -112,7 +112,7 @@ describe('s77 Root C: the engine settles the result, one final chip pass', () =>
     const engineResult = engineResultFact(arc.systemReceipts);
     expect(engineResult).toMatch(/Encounter: Wardline Bandit\. Wardline Bandit steps out onto the back streets ahead/);
 
-    const packet = buildCompletedEventPacket(arc.state, 'Refuse and keep your own counsel', { engineResult });
+    const packet = buildCompletedEventPacket(arc.state, 'Refuse and keep your own counsel', { engineResult, typed: true });
     const prompt = formatWriterFacingEvent(packet);
     expect(prompt).toMatch(/ENGINE RESULT[^\n]*Encounter: Wardline Bandit[^\n]*steps out/);
 

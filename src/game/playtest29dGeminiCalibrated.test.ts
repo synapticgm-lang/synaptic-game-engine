@@ -71,7 +71,7 @@ describe('playtest29d — Gemini-calibrated prompt diet + soft stakes', () => {
   it('RPG forceLivenessBeat does not force leverage by T12 (brief 18)', () => {
     const state = createInitialState(undefined, 'rpg');
     state.turn = 12;
-    state.openingEstablishment = { complete: true } as never;
+    state.openingEstablishment = { complete: true, pending: [], answers: {} } as never;
     const beat = forceLivenessBeat(state, new Set());
     expect(beat).toBeNull();
   });
@@ -79,7 +79,7 @@ describe('playtest29d — Gemini-calibrated prompt diet + soft stakes', () => {
   it('soft-threat overdue does not force consequence after 6 turns (brief 18)', () => {
     const state = createInitialState(undefined, 'rpg');
     state.turn = 20;
-    state.openingEstablishment = { complete: true } as never;
+    state.openingEstablishment = { complete: true, pending: [], answers: {} } as never;
     state.arcDirector = {
       softThreatOpenedTurn: 12,
       committedBeatIds: ['rpg-beat-leverage'],

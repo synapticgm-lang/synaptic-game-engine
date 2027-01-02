@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { GameState, GoogleUser, Settings as GameSettings } from '../game/types';
-import { Bug, ChevronDown, ChevronUp, Settings, Map, Compass, Recycle, Backpack, Globe2, UserRound, BookOpen } from 'lucide-react';
+import { Bug, ChevronDown, ChevronUp, Settings, Map, Compass, Recycle, Backpack, Globe2, UserRound, BookOpen, Landmark } from 'lucide-react';
 import { loadCapacityLedger } from '../game/capacityLedger';
 import { getTierDefinition, type SubscriptionTierId } from '../game/subscriptionTiers';
 import { explainWhy, recentStateTxReceipts } from '../game/stateTx';
@@ -30,6 +30,7 @@ interface Props {
   onOpenQuestLog: () => void;
   onOpenCharacter: () => void;
   onOpenMerchant: () => void;
+  onOpenPropertyLedger: () => void;
   onOpenMap: () => void;
   /** WM-b: the world map (atlas). */
   onOpenWorldMap?: () => void;
@@ -38,7 +39,7 @@ interface Props {
   lastSavedTurn?: number | null;
 }
 
-export function Hud({ state, settings, onSettings, onToggleLeft, onToggleRight, onOpenMap, onOpenWorldMap, onOpenQuestLog, onOpenCharacter, onOpenMerchant, onOpenDebug, lastSavedTurn }: Props) {
+export function Hud({ state, settings, onSettings, onToggleLeft, onToggleRight, onOpenMap, onOpenWorldMap, onOpenQuestLog, onOpenCharacter, onOpenMerchant, onOpenPropertyLedger, onOpenDebug, lastSavedTurn }: Props) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [setNameOpen, setSetNameOpen] = useState(false);
 
@@ -176,7 +177,7 @@ export function Hud({ state, settings, onSettings, onToggleLeft, onToggleRight, 
           )}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="flex items-center justify-center rounded border border-slate-700 bg-slate-900 p-1.5 text-slate-300"
+            className="flex h-11 w-11 items-center justify-center rounded border border-slate-700 bg-slate-900 p-1.5 text-slate-300"
             title="Toggle Menu Icons"
             aria-label="Toggle menu"
           >
@@ -259,25 +260,28 @@ export function Hud({ state, settings, onSettings, onToggleLeft, onToggleRight, 
             </button>
           )}
           {/* The side drawers are pinned open from lg up; below that these open them. */}
-          <button onClick={onToggleLeft} title="World, squad and quests" className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded text-slate-300 transition-colors lg:hidden">
+          <button onClick={onToggleLeft} title="World, squad and quests" aria-label="World, squad and quests" className="flex h-11 w-11 items-center justify-center bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded text-slate-300 transition-colors lg:hidden">
             <Globe2 size={15} />
           </button>
-          <button onClick={onToggleRight} title="Adventurer panel" className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded text-slate-300 transition-colors lg:hidden">
+          <button onClick={onToggleRight} title="Adventurer panel" aria-label="Adventurer panel" className="flex h-11 w-11 items-center justify-center bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded text-slate-300 transition-colors lg:hidden">
             <UserRound size={15} />
           </button>
-          <button onClick={onOpenMap} title="Map Engine" className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded text-slate-300 transition-colors">
+          <button onClick={onOpenMap} title="Map Engine" aria-label="Adventure map" className="flex h-11 w-11 items-center justify-center bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded text-slate-300 transition-colors">
             <Map size={15} />
           </button>
           {onOpenWorldMap && (
-          <button onClick={onOpenWorldMap} title="World map" data-testid="world-map-button" className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded text-slate-300 transition-colors">
+          <button onClick={onOpenWorldMap} title="World map" aria-label="World map" data-testid="world-map-button" className="flex h-11 w-11 items-center justify-center bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded text-slate-300 transition-colors">
             <Globe2 size={15} />
           </button>
           )}
-          <button onClick={onOpenQuestLog} title="Quests" className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded text-slate-300 transition-colors">
+          <button onClick={onOpenQuestLog} title="Quests" aria-label="Quest journal" className="flex h-11 w-11 items-center justify-center bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded text-slate-300 transition-colors">
             <Compass size={15} />
           </button>
-          <button onClick={onOpenCharacter} title="Inventory & Character" className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded text-slate-300 transition-colors">
+          <button onClick={onOpenCharacter} title="Inventory & Character" aria-label="Inventory and character" className="flex h-11 w-11 items-center justify-center bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded text-slate-300 transition-colors">
             <Backpack size={15} />
+          </button>
+          <button onClick={onOpenPropertyLedger} title="Property Ledger" aria-label="Property Ledger" data-testid="property-ledger-button" className="flex h-11 w-11 items-center justify-center bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded text-slate-300 transition-colors">
+            <Landmark size={15} />
           </button>
           {showSalvage && (
           <button onClick={onOpenMerchant} title="Salvage — System sell / salvage" className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded text-slate-300 transition-colors">
@@ -293,40 +297,44 @@ export function Hud({ state, settings, onSettings, onToggleLeft, onToggleRight, 
 
       {/* Collapsible Mobile Menu Tray */}
       {mobileMenuOpen && (
-        <div className="absolute top-full left-0 w-full bg-slate-950 border-b border-slate-800 flex md:hidden items-center justify-around py-3 z-50 shadow-xl animate-fadeIn">
-          <button onClick={() => { setMobileMenuOpen(false); onToggleLeft(); }} className="flex flex-col items-center gap-1 text-slate-300 p-2">
+        <div className="absolute top-full left-0 z-50 flex w-full max-w-full flex-wrap items-center justify-around gap-1 overflow-x-hidden border-b border-slate-800 bg-slate-950 px-1 py-3 shadow-xl animate-fadeIn md:hidden" role="toolbar" aria-label="Play menu">
+          <button type="button" onClick={() => { setMobileMenuOpen(false); onToggleLeft(); }} aria-label="Journal" className="flex min-h-[44px] min-w-[44px] flex-col items-center gap-1 p-2 text-slate-300">
             <BookOpen size={16} className="sgm-info-accent" />
             <span className="text-[10px]">Journal</span>
           </button>
-          <button onClick={() => { setMobileMenuOpen(false); onToggleRight(); }} className="flex flex-col items-center gap-1 text-slate-300 p-2">
+          <button type="button" onClick={() => { setMobileMenuOpen(false); onToggleRight(); }} aria-label="Adventurer" className="flex min-h-[44px] min-w-[44px] flex-col items-center gap-1 p-2 text-slate-300">
             <UserRound size={16} className="sgm-info-accent" />
             <span className="text-[10px]">Adventurer</span>
           </button>
-          <button onClick={onOpenMap} className="flex flex-col items-center gap-1 text-slate-300 p-2">
+          <button type="button" onClick={onOpenMap} aria-label="Adventure map" className="flex min-h-[44px] min-w-[44px] flex-col items-center gap-1 p-2 text-slate-300">
             <Map size={16} className="sgm-info-accent" />
             <span className="text-[10px]">Map</span>
           </button>
           {onOpenWorldMap && (
-          <button onClick={() => { setMobileMenuOpen(false); onOpenWorldMap(); }} className="flex flex-col items-center gap-1 text-slate-300 p-2">
+          <button type="button" onClick={() => { setMobileMenuOpen(false); onOpenWorldMap(); }} aria-label="World map" className="flex min-h-[44px] min-w-[44px] flex-col items-center gap-1 p-2 text-slate-300">
             <Globe2 size={16} className="sgm-info-accent" />
             <span className="text-[10px]">World map</span>
           </button>
           )}
-          <button onClick={onOpenQuestLog} className="flex flex-col items-center gap-1 text-slate-300 p-2">
+          <button type="button" onClick={onOpenQuestLog} aria-label="Quest journal" className="flex min-h-[44px] min-w-[44px] flex-col items-center gap-1 p-2 text-slate-300">
             <Compass size={16} className="text-amber-400" />
             <span className="text-[10px]">Quests</span>
           </button>
-          <button onClick={onOpenCharacter} className="flex flex-col items-center gap-1 text-slate-300 p-2">
+          <button type="button" onClick={onOpenCharacter} aria-label="Inventory" className="flex min-h-[44px] min-w-[44px] flex-col items-center gap-1 p-2 text-slate-300">
             <Backpack size={16} className="sgm-info-accent" />
             <span className="text-[10px]">Inventory</span>
           </button>
+          <button type="button" onClick={() => { setMobileMenuOpen(false); onOpenPropertyLedger(); }} aria-label="Property Ledger" className="flex min-h-[44px] min-w-[44px] flex-col items-center gap-1 p-2 text-slate-300">
+            <Landmark size={16} className="sgm-info-accent" />
+            <span className="text-[10px]">Property</span>
+          </button>
           {showSalvage && (
-          <button onClick={onOpenMerchant} className="flex flex-col items-center gap-1 text-slate-300 p-2">
+          <button type="button" onClick={onOpenMerchant} aria-label="Salvage" className="flex min-h-[44px] min-w-[44px] flex-col items-center gap-1 p-2 text-slate-300">
             <Recycle size={16} className="sgm-info-accent" />
             <span className="text-[10px]">Salvage</span>
           </button>
           )}
-          <button onClick={onSettings} className="flex flex-col items-center gap-1 text-slate-300 p-2">
+          <button type="button" onClick={onSettings} aria-label="Settings" className="flex min-h-[44px] min-w-[44px] flex-col items-center gap-1 p-2 text-slate-300">
             <Settings size={16} className="sgm-info-accent" />
             <span className="text-[10px]">Settings</span>
           </button>

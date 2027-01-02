@@ -63,7 +63,7 @@ describe('playtest31pBatchE', () => {
       const state = createInitialState(undefined, 'litrpg');
       state.currentLocation = 'cathedral infirmary';
       state.sceneFacts = {
-        crowd: 'few',
+        crowd: 'sparse',
         noise: 'quiet',
         present: ['figure 1'],
         props: ['cot'],
@@ -91,12 +91,12 @@ describe('playtest31pBatchE', () => {
       state.openingEstablishment = { ...state.openingEstablishment!, complete: true };
       state.turn = 20;
       state.log = [
-        { id: '1', role: 'player', content: 'Wait and watch', timestamp: 1 },
-        { id: '2', role: 'gm', content: 'Fog.', timestamp: 2 },
-        { id: '3', role: 'player', content: 'Scout for danger', timestamp: 3 },
-        { id: '4', role: 'gm', content: 'Fog again.', timestamp: 4 },
-        { id: '5', role: 'player', content: 'Ready yourself and watch', timestamp: 5 },
-        { id: '6', role: 'gm', content: 'Still fog.', timestamp: 6 },
+        { id: '1', turn: 1, role: 'player', content: 'Wait and watch', timestamp: 1 },
+        { id: '2', turn: 2, role: 'gm', content: 'Fog.', timestamp: 2 },
+        { id: '3', turn: 3, role: 'player', content: 'Scout for danger', timestamp: 3 },
+        { id: '4', turn: 4, role: 'gm', content: 'Fog again.', timestamp: 4 },
+        { id: '5', turn: 5, role: 'player', content: 'Ready yourself and watch', timestamp: 5 },
+        { id: '6', turn: 6, role: 'gm', content: 'Still fog.', timestamp: 6 },
       ];
       const loiter = countLoiterFamilyStreak(state);
       expect(loiter.key).toBe('loiter');

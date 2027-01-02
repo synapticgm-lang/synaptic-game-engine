@@ -64,7 +64,7 @@ function baseState(over: Partial<GameState> = {}): GameState {
       },
     ],
     ...over,
-  } as GameState;
+  } as unknown as GameState;
 }
 
 function banditEncounter(b: StatBlock): ActiveEncounter {
@@ -188,6 +188,8 @@ describe('M6 steal (Sleight of Hand vs Passive Perception)', () => {
         props: ['lost reliquary'],
         crowd: 'none',
         noise: 'quiet',
+        lastBeat: '',
+        updatedTurn: 0,
       },
       quests: [
         {

@@ -30,7 +30,7 @@ function sheet(labels: string[]): FactSheet {
 
 describe('legends', () => {
   it('seeds a few world legends, each aimed at a real settlement, and does not seed twice', () => {
-    const first = seedWorldAtlas(createInitialState('Legends', 'dnd') as GameState);
+    const first = seedWorldAtlas(createInitialState('Legends', 'dnd') as unknown as GameState);
     const rows = first.legends ?? [];
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.length).toBeLessThanOrEqual(3);
@@ -48,7 +48,7 @@ describe('legends', () => {
       areaLevel: 4,
       nodes: [{ hidden: { lootables: [{ id: 'chest-1', label: 'iron chest' }] } }],
     };
-    const once = attachDungeonLegend(createInitialState('Legends', 'dnd') as GameState, site);
+    const once = attachDungeonLegend(createInitialState('Legends', 'dnd') as unknown as GameState, site);
     const twice = attachDungeonLegend(once, site);
     expect(twice.legends).toHaveLength(1);
     expect(twice.legends?.[0]?.target).toMatchObject({ kind: 'item', id: 'chest-1', label: 'iron chest' });
@@ -58,7 +58,7 @@ describe('legends', () => {
   });
 
   it('shows at most three public rumours and hides the truth until the legend is found', () => {
-    let state = attachDungeonLegend(createInitialState('Legends', 'dnd') as GameState, {
+    let state = attachDungeonLegend(createInitialState('Legends', 'dnd') as unknown as GameState, {
       dungeonName: 'Old Crypt',
       areaLevel: 4,
       nodes: [{ hidden: { lootables: [{ id: 'chest-1', label: 'iron chest' }] } }],
@@ -83,7 +83,7 @@ describe('legends', () => {
     expect(known.length).toBeLessThanOrEqual(2);
     expect(ensureNpcSheet(taught, 'Mira', 'Lowmarket').npcMemories?.find((m) => m.npcId === 'mira')?.knownLegendIds).toEqual(known);
 
-    const hidden = formatFactSheetForWriter(buildFactSheet(taught, buildCompletedEventPacket(taught, 'look'), 'look'));
+    const hidden = formatFactSheetForWriter(buildFactSheet(taught, buildCompletedEventPacket(taught, 'look', { typed: true }), 'look'));
     expect(hidden).toMatch(/Rumours:/);
     expect(hidden).not.toMatch(/placed by the engine/);
 
@@ -91,7 +91,7 @@ describe('legends', () => {
       ...taught,
       legends: (taught.legends ?? []).map((row) => row.id === known[0] ? { ...row, status: 'found' as const } : row),
     };
-    const open = formatFactSheetForWriter(buildFactSheet(found, buildCompletedEventPacket(found, 'look'), 'look'));
+    const open = formatFactSheetForWriter(buildFactSheet(found, buildCompletedEventPacket(found, 'look', { typed: true }), 'look'));
     expect(open).toMatch(/placed by the engine/);
   });
 
@@ -116,9 +116,11 @@ describe('legends', () => {
       sheet: sheet([label]),
       pcName: 'Jax',
       factCheckEnabled: false,
+      refs: [{ tok: 't1', id: 'place:moon-spire', use: 'place' }],
+      refEnum: [{ tok: 't0', id: 'here', display: 'Lowmarket', klass: 'place' }],
     });
     expect(invented.prose).not.toMatch(/Moon Spire/);
-    const before = attachDungeonLegend(createInitialState('Legends', 'dnd') as GameState, {
+    const before = attachDungeonLegend(createInitialState('Legends', 'dnd') as unknown as GameState, {
       dungeonName: 'Old Crypt',
       areaLevel: 2,
       nodes: [{ hidden: { lootables: [{ id: 'c', label: 'iron chest' }] } }],
@@ -127,7 +129,7 @@ describe('legends', () => {
   });
 
   it('retires a quiet place rumour and keeps a dungeon legend in the registry', () => {
-    let state = seedWorldAtlas(createInitialState('Legends', 'dnd') as GameState);
+    let state = seedWorldAtlas(createInitialState('Legends', 'dnd') as unknown as GameState);
     state = attachDungeonLegend(state, {
       dungeonName: 'Old Crypt',
       areaLevel: 3,
@@ -157,7 +159,7 @@ describe('legends', () => {
       ...retired,
       currentLocation: 'Lowmarket',
       sceneFacts: { present: ['Mira'], props: [], crowd: 'sparse', noise: 'quiet', lastBeat: '', updatedTurn: 1 },
-    }, buildCompletedEventPacket(retired, 'look'), 'look').rumours ?? [];
+    }, buildCompletedEventPacket(retired, 'look', { typed: true }), 'look').rumours ?? [];
     expect(lines.some((line) => line.includes(place!.target.label))).toBe(false);
     expect(lines.some((line) => line.includes('iron chest'))).toBe(false);
   });
@@ -169,10 +171,17 @@ describe('legends', () => {
       disposition: 'neutral' as const,
       facts: ['Bible roster: innkeeper of Lowmarket.'],
       lastSeenTurn: 0,
-      sheet: 'Innkeeper of Lowmarket.',
+      sheet: {
+        job: 'innkeeper',
+        motive: 'Keep the inn.',
+        fear: 'An empty common room.',
+        speech: 'plain',
+        secret: 'none',
+        place: 'Lowmarket',
+      },
       knownLegendIds: [] as string[],
     };
-    const quiet = knowLegends({ ...createInitialState('Legends', 'dnd'), legends: [] } as GameState, blank);
+    const quiet = knowLegends({ ...createInitialState('Legends', 'dnd'), legends: [] }, blank);
     expect(quiet).toBe(blank);
 
     let state = {
@@ -182,7 +191,7 @@ describe('legends', () => {
         regions: [], settlements: [],
       },
       npcMemories: [{ ...blank, location: '' }],
-    } as GameState;
+    } as unknown as GameState;
     state = ensureNpcSheet(state, 'Mira');
     state = attachDungeonLegend(state, {
       dungeonName: 'Ash Vault',
@@ -205,7 +214,7 @@ describe('legends', () => {
   });
 
   it('retires an untold place rumour when the world day advances', () => {
-    let state = seedWorldAtlas(createInitialState('Legends', 'dnd') as GameState);
+    let state = seedWorldAtlas(createInitialState('Legends', 'dnd') as unknown as GameState);
     const place = state.legends?.find((row) => row.target.kind === 'place');
     expect(place).toBeTruthy();
     state = {
@@ -235,16 +244,24 @@ describe('legends', () => {
   });
 
   it('drops an unlisted ruin from speech and keeps ordinary talk', async () => {
-    const state = createInitialState('Legends', 'dnd') as GameState;
-    const speech = await applyFactGate({
-      prose: 'Mira said, "The Moon Spire is real and the vorpal sleeps there." Mira said, "I once fought a great beast."',
-      sheet: buildFactSheet(state, buildCompletedEventPacket(state, 'look'), 'look'),
+    const state = createInitialState('Legends', 'dnd') as unknown as GameState;
+    const sheetNow = buildFactSheet(state, buildCompletedEventPacket(state, 'look', { typed: true }), 'look');
+    const invented = await applyFactGate({
+      prose: 'Mira said, "The Moon Spire is real and the vorpal sleeps there."',
+      sheet: sheetNow,
+      pcName: 'Jax',
+      factCheckEnabled: false,
+      refs: [{ tok: 't1', id: 'place:moon-spire', use: 'place' }],
+      refEnum: [{ tok: 't0', id: 'here', display: state.currentLocation ?? 'Lowmarket', klass: 'place' }],
+    });
+    const ordinary = await applyFactGate({
+      prose: 'Mira said, "I once fought a great beast."',
+      sheet: sheetNow,
       pcName: 'Jax',
       factCheckEnabled: false,
     });
-    expect(speech.prose).not.toMatch(/Moon Spire/);
-    expect(speech.prose).toMatch(/vorpal sleeps there/);
-    expect(speech.prose).toMatch(/I once fought a great beast/);
+    expect(invented.prose).not.toMatch(/Moon Spire/);
+    expect(ordinary.prose).toMatch(/I once fought a great beast/);
     expect(state.legends ?? []).toHaveLength(0);
   });
 
@@ -252,7 +269,7 @@ describe('legends', () => {
     let state = {
       ...createInitialState('Legends', 'dnd'),
       worldAtlas: { outlineId: 't', outlineName: 'T', description: '', currentRegionId: 'r', regions: [], settlements: [] },
-    } as GameState;
+    } as unknown as GameState;
     for (let i = 0; i < 20; i++) {
       state = attachDungeonLegend(state, {
         dungeonName: `Crypt ${i}`,

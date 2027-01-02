@@ -143,7 +143,7 @@ describe('Batch 02j — Lock C: fact-closed scenes', () => {
   });
 
   it('rejects charter reopen commit when destroyed', () => {
-    let state = createInitialState(undefined, 'pyoa') as GameState;
+    let state = createInitialState(undefined, 'pyoa') as unknown as GameState;
     state = {
       ...state,
       engineMode: 'pyoa',
@@ -171,7 +171,7 @@ describe('Batch 02j — Lock C: fact-closed scenes', () => {
   });
 
   it('strips killed foe from present[] on attachLastKill', () => {
-    let state = createInitialState(undefined, 'litrpg') as GameState;
+    let state = createInitialState(undefined, 'litrpg') as unknown as GameState;
     state = {
       ...state,
       sceneFacts: {
@@ -190,7 +190,7 @@ describe('Batch 02j — Lock C: fact-closed scenes', () => {
   });
 
   it('drops Wren from present[] after travel leave', () => {
-    let state = createInitialState(undefined, 'pyoa') as GameState;
+    let state = createInitialState(undefined, 'pyoa') as unknown as GameState;
     state = {
       ...state,
       sceneFacts: {

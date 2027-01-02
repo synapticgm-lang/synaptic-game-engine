@@ -72,8 +72,7 @@ function baseState(): GameState {
 function prepared() {
   return prepareWriterInputWithTownsfolk(baseState(), 'Tell Mira the lamp is out', {
     xp: 0,
-    engineResult: 'Mira heard you. The lamp stayed lit.',
-  });
+    engineResult: 'Mira heard you. The lamp stayed lit.', typed: true });
 }
 
 function callIndex(src: string, name: string): number {
@@ -116,12 +115,12 @@ describe('repair train facts stay on the packet snapshot', () => {
     expect(repair).not.toContain('MUTANT_AFTER_PACKET');
     const liveSrc = readFileSync(resolve(__dirname, './useGame.ts'), 'utf8');
     const fateSrc = readFileSync(resolve(__dirname, './fateAutoplay.ts'), 'utf8');
-    expect(liveSrc).toContain('const frozenEngineFacts = captureTurnEngineFacts(liveCurrent)');
-    expect(fateSrc).toContain('const frozenEngineFacts = captureTurnEngineFacts(arcState)');
-    expect(liveSrc).not.toContain('engineFactsFromState(liveCurrent)');
-    expect(fateSrc).not.toContain('engineFactsFromState(arcState)');
-    expect(liveSrc).toContain('engine_facts: frozenEngineFacts');
-    expect(fateSrc).toContain('engine_facts: frozenEngineFacts');
+    const turnSrc = readFileSync(resolve(__dirname, './resolveTurn.ts'), 'utf8');
+    expect(liveSrc).toContain('resolveTurn');
+    expect(fateSrc).toContain('resolveTurnHeadless');
+    expect(turnSrc).toContain('const frozenEngineFacts = captureTurnEngineFacts(liveCurrent)');
+    expect(turnSrc).not.toContain('engineFactsFromState(liveCurrent)');
+    expect(turnSrc).toContain('engine_facts: frozenEngineFacts');
     const packetLog = engineFactsForTrainRow(frozen, turn.state);
     expect(packetLog.engine_facts_provenance).toBe('packet');
     expect(packetLog.engine_facts).toEqual(frozen);
@@ -135,8 +134,7 @@ describe('repair train facts stay on the packet snapshot', () => {
     const arrayHp = engineFactsForTrainRow({ hp: [], npcs: [] }, turn.state);
     expect(arrayHp.engine_facts_provenance).toBe('absent');
     expect(arrayHp.engine_facts).toBeNull();
-    expect(liveSrc).toContain("engine_facts_provenance: 'packet'");
-    expect(fateSrc).toContain("engine_facts_provenance: 'packet'");
+    expect(turnSrc).toContain("engine_facts_provenance: 'packet'");
     // Phase 0 retired the client-sent train log: the proxy no longer forwards train facts and gm-turn never
     // reads them or rebuilds facts from live state. The server-side capture stores the packet the request
     // carried (state.completedEvent), so a mutation after the packet still cannot reach the stored facts.
@@ -240,15 +238,13 @@ describe('post-check XP and harvest stay where they are', () => {
     expect(xp.awardKeys).toBeTruthy();
     expect(hashFactSheet(turn.packet.factSheet!)).toBe(hash);
     expect(harvested.state.completedEvent?.factSheet ? hashFactSheet(harvested.state.completedEvent.factSheet) : hash).toBe(hash);
-    for (const file of ['./useGame.ts', './fateAutoplay.ts']) {
-      const src = readFileSync(resolve(__dirname, file), 'utf8');
-      const check = callIndex(src, 'applyFactGate');
-      const harvest = callIndex(src, 'harvestNarrativePeople');
-      const award = callIndex(src, 'applySandboxXpAwards');
-      expect(check).toBeGreaterThan(0);
-      expect(harvest).toBeGreaterThan(check);
-      expect(award).toBeGreaterThan(harvest);
-    }
+    const src = readFileSync(resolve(__dirname, './resolveTurn.ts'), 'utf8');
+    const check = callIndex(src, 'applyFactGate');
+    const harvest = callIndex(src, 'harvestNarrativePeople');
+    const award = callIndex(src, 'applySandboxXpAwards');
+    expect(check).toBeGreaterThan(0);
+    expect(harvest).toBeGreaterThan(check);
+    expect(award).toBeGreaterThan(harvest);
   });
 });
 

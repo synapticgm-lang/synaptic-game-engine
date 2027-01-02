@@ -46,8 +46,9 @@ function baseState(overrides: Record<string, unknown> = {}) {
     },
     currentLocation: 'Glasshouse North',
     locationSheet: {
-      ...(state.locationSheet || { name: 'Glasshouse North', interactables: [], exits: [] }),
+      ...(state.locationSheet || { name: 'Glasshouse North', interactables: [], exits: [], presentNpcIds: [] }),
       name: 'Glasshouse North',
+      presentNpcIds: state.locationSheet?.presentNpcIds ?? [],
     },
     sceneFacts: {
       crowd: 'none' as const,
@@ -93,7 +94,7 @@ describe('F — Comic Maximizer P0 fixtures', () => {
         {
           id: 'w1',
           name: 'brass spear',
-          rarity: 'common',
+          rarity: 'Common',
           quantity: 1,
           equipped: true,
           slot: 'main-hand',
@@ -102,7 +103,7 @@ describe('F — Comic Maximizer P0 fixtures', () => {
         {
           id: 'w2',
           name: 'hunting bow',
-          rarity: 'common',
+          rarity: 'Common',
           quantity: 1,
           equipped: false,
           itemType: 'weapon',

@@ -23,6 +23,7 @@ import { formatPerspectiveRule, pcPov, povExample, type PcPov } from './narrativ
 import { formatLaterTurnNameRail, formatOpeningPage1Rail, isUnwrittenLiveOpening } from './openingWriterNotes';
 import { writerPlainInstructions } from './writerContract';
 import { buildContextPrompt } from './systemPrompt';
+import { resolveContentFilterProfile } from './contentFilterProfile';
 
 /** Story-prose example lines in the mode blocks, rendered in the configured POV. System/choice examples stay "you". */
 const STORY_EXAMPLES: Array<{ second: string; third: string; first: string }> = [
@@ -169,7 +170,7 @@ HIDDEN CHECK MATH (MANDATORY):
 
 const MODE_DND = `
 ┌─────────────────────────────────────────────────────────────────────┐
-│ MODE: TABLETOP FANTASY (D&D-style Theatre of Mind)                 │
+│ MODE: TABLETOP FANTASY (Theatre of Mind)                          │
 └─────────────────────────────────────────────────────────────────────┘
 
 ENGINE MODE DNA — TABLETOP / dnd (BINDING)
@@ -235,7 +236,7 @@ DO NOT:
 /** Tabletop: the engine shows every roll on STATUS, so the shared turn structure loses its mechanics log. */
 function turnStructureFor(mode: GameState['engineMode']): string {
   if (mode !== 'dnd') return TURN_STRUCTURE;
-  return TURN_STRUCTURE.replace('   • D&D: none here (use <system-log> for checks)', '   • Tabletop: none (the engine shows every roll on STATUS)')
+  return TURN_STRUCTURE.replace('   • Tabletop: none here (the engine shows every roll on STATUS)', '   • Tabletop: none (the engine shows every roll on STATUS)')
     .replace(
       /3\. MECHANICS LOG \(after prose, mode-specific format\)(\r?\n) {3}<system-log>\r?\n {3}\[Mode-appropriate mechanics here\]\r?\n {3}<\/system-log>\r?\n/,
       '3. MECHANICS LOG: none in tabletop — never write a <system-log>.$1'
@@ -379,7 +380,7 @@ EVERY turn MUST follow this order:
 
 2. SYSTEM CHROME (optional, only if material)
    • LitRPG: <system>Level Up!</system>
-   • D&D: none here (use <system-log> for checks)
+   • Tabletop: none here (the engine shows every roll on STATUS)
    • RPG: omit
    • PYOA: omit
 
@@ -566,6 +567,8 @@ ${voiceRail}
 ${playerRules}
 
 ${contentRules}
+
+${resolveContentFilterProfile(settings).promptRails}
 
 ${formatMaturityRules(settings, { nsfw })}
 

@@ -55,6 +55,38 @@ function isRewardBoxItem(item: { id?: string; name?: string } | null | undefined
   return isRewardBox(item as Parameters<typeof isRewardBox>[0]);
 }
 
+/** C1-7 / OPT1-6 — collapse whitespace without a regex literal. */
+function collapseWs(raw: string): string {
+  let out = '';
+  let gap = false;
+  for (const ch of raw) {
+    if (ch === ' ' || ch === '\n' || ch === '\t' || ch === '\r') {
+      if (out) gap = true;
+      continue;
+    }
+    if (gap) {
+      out += ' ';
+      gap = false;
+    }
+    out += ch;
+  }
+  return out;
+}
+
+function slugSpaces(raw: string): string {
+  return collapseWs(raw).split(' ').join('-');
+}
+
+function stripEndPunct(raw: string): string {
+  let end = raw.length;
+  while (end > 0) {
+    const ch = raw[end - 1];
+    if (ch !== '.' && ch !== '!' && ch !== '?') break;
+    end -= 1;
+  }
+  return raw.slice(0, end);
+}
+
 /**
  * OPEN9 — "Your upperclassman mentor" / "My handler" → "the upperclassman mentor" / "the handler".
  * String prefix only (no regex — C1-7 / OPT1-6 ban in this file).
@@ -124,7 +156,7 @@ export function placeBoundOpenStepChip(state: GameState): string | null {
   if (!place) return null;
   if (!placeMatchesHere(state.currentLocation ?? '', place)) return null;
   if (open.verb && open.object) return `${open.verb} ${open.object}`;
-  const whole = (open.description ?? '').replace(/\s+/g, ' ').replace(/[.!?]+$/, '').trim();
+  const whole = stripEndPunct(collapseWs(open.description ?? '')).trim();
   return whole || null;
 }
 
@@ -324,7 +356,7 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     if (castRecords.some((m) => mentionsName(m.npcName, seated) || mentionsName(seated, m.npcName))) continue;
     if (resolveNpcRecord(state, seated)) continue;
     castRecords.push({
-      npcId: `town-${seated.toLowerCase().replace(/\s+/g, '-')}`,
+      npcId: `town-${slugSpaces(seated.toLowerCase())}`,
       npcName: seated,
       disposition: 'neutral',
       facts: [],
@@ -350,7 +382,7 @@ export function collectSceneAffordances(state: GameState): SceneAffordance[] {
     const closer = stepCloserChip(name);
     all.push({
       label: closer,
-      actionId: `person:spot:${name.toLowerCase().replace(/\s+/g, '-')}:closer`,
+      actionId: `person:spot:${slugSpaces(name.toLowerCase())}:closer`,
       entityId: `npc:${name}`,
       slotKind: 'person',
       slotCategory: 'move',

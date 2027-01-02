@@ -147,8 +147,8 @@ describe('playtest29b — optimise after terminal authority', () => {
 
   it('voice cadence emits STATUS line for Cold Registrar / Dry Wit', () => {
     const lit = createInitialState(undefined, 'litrpg');
-    lit.systemPersonality = 'cold-registrar';
-    lit.gmPersonality = 'cold-registrar';
+    lit.systemPersonality = 'cold-system';
+    lit.gmPersonality = 'dry-wit';
     lit.turn = 8;
     const line = pickStatusVoiceLine(lit, 'xp_gain');
     expect(line?.line).toBeTruthy();

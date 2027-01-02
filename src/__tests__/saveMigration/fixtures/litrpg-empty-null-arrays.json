@@ -1,0 +1,998 @@
+{
+  "version": 2,
+  "saveId": "legacy-litrpg-nulls",
+  "storyName": "The Summoned Pact",
+  "storyStartedAt": 1700000000000,
+  "engineMode": "litrpg",
+  "campaignArchetype": "isekai",
+  "lastUpdated": 1700000000000,
+  "ledgerRevision": 0,
+  "character": {
+    "name": "Jax",
+    "level": 1,
+    "xp": 0,
+    "xpToNext": 150,
+    "hp": 24,
+    "maxHp": 24,
+    "mp": 12,
+    "maxMp": 12,
+    "sp": 20,
+    "maxSp": 20,
+    "attributes": {
+      "STR": 14,
+      "DEX": 12,
+      "CON": 14,
+      "INT": 12,
+      "WIS": 10,
+      "CHA": 10
+    },
+    "conditions": [],
+    "bio": "Someone already living in this world when the story begins.",
+    "appearance": "everyday street clothes",
+    "lifeline": "System lifeline"
+  },
+  "inventory": [
+    {
+      "id": "sp-clothes",
+      "name": "The clothes you had on when the light took you",
+      "rarity": "Common",
+      "quantity": 1,
+      "itemType": "armor",
+      "itemLevel": 1,
+      "description": "Whatever you were wearing on Earth. Not armor. Not a costume.",
+      "provenance": "crossed over from They paid for a Pactborn champion to end the Ash Court war. The seventh ring stuttered; the Mark looks wrong.",
+      "equipped": true,
+      "slot": "Body",
+      "containerId": "sp-pockets"
+    },
+    {
+      "id": "start-bag-fate-56030-summoned-pact-1798062455178",
+      "name": "Bag",
+      "rarity": "Common",
+      "quantity": 1,
+      "itemType": "accessory",
+      "itemLevel": 1,
+      "provenance": "crossed over from They paid for a Pactborn champion to end the Ash Court war. The seventh ring stuttered; the Mark looks wrong.",
+      "description": "A bag from before the pull. Contents sealed until you search, dump, or someone inventories them."
+    }
+  ],
+  "containers": [
+    {
+      "id": "sp-pockets",
+      "name": "Pockets and bag from Earth",
+      "capacity": 16,
+      "used": 1,
+      "modifier": "none",
+      "itemIds": [
+        "sp-clothes"
+      ],
+      "storageType": "General",
+      "kind": "physical",
+      "equipped": true,
+      "slot": "Container"
+    }
+  ],
+  "materials": [],
+  "companions": null,
+  "quests": [
+    {
+      "id": "opening-rite:summoned-pact",
+      "name": "Opening Rite: The Pact",
+      "description": "Will you sign the pact?",
+      "status": "active",
+      "type": "side",
+      "revealed": false,
+      "giver": "High Chanter Orel Vane",
+      "objectives": [
+        {
+          "id": "opening-rite:summoned-pact-step",
+          "description": "Sign the pact",
+          "completed": false
+        }
+      ]
+    },
+    {
+      "id": "sp-quest-1",
+      "name": "The Circle’s Price",
+      "description": "You have just been summoned. Hear why Pellane wanted you. Swear the Pact, refuse it, or walk away before anyone owns your name.",
+      "status": "active",
+      "revealed": true,
+      "type": "main",
+      "recommendedLevel": 1,
+      "location": "Cathedral Close",
+      "objectives": [
+        {
+          "id": "sp-quest-1-obj-1",
+          "description": "Get your bearings in this arrival (floor, cell, camp, or vault)",
+          "completed": false,
+          "placeId": "Sevenfold Circle",
+          "people": [
+            "handler"
+          ],
+          "routes": [
+            {
+              "id": "sp1-bear-person",
+              "kind": "person",
+              "label": "Ask the handler where you are",
+              "entityId": "npc:handler"
+            },
+            {
+              "id": "sp1-bear-place",
+              "kind": "place",
+              "label": "Look around this arrival",
+              "entityId": "place:arrival",
+              "placeId": "Sevenfold Circle"
+            },
+            {
+              "id": "sp1-bear-system",
+              "kind": "system",
+              "label": "Ping the System for bearings",
+              "entityId": "system:bearings"
+            }
+          ]
+        },
+        {
+          "id": "sp-quest-1-obj-2",
+          "description": "Hear their reason (or demand it)",
+          "completed": false,
+          "placeId": "Sevenfold Circle",
+          "people": [
+            "Pellane"
+          ],
+          "routes": [
+            {
+              "id": "sp1-why-person",
+              "kind": "person",
+              "label": "Ask Pellane why you were pulled",
+              "entityId": "npc:Pellane"
+            },
+            {
+              "id": "sp1-why-place",
+              "kind": "place",
+              "label": "Search the circle for the summoning reason",
+              "entityId": "place:circle",
+              "placeId": "Sevenfold Circle"
+            },
+            {
+              "id": "sp1-why-system",
+              "kind": "system",
+              "label": "Read the System mark",
+              "entityId": "system:mark"
+            }
+          ]
+        },
+        {
+          "id": "sp-quest-1-obj-3",
+          "description": "Choose: swear, refuse, or delay",
+          "completed": false,
+          "placeId": null,
+          "people": [
+            "Pellane"
+          ],
+          "routes": [
+            {
+              "id": "sp1-choose-person",
+              "kind": "person",
+              "label": "Tell Pellane your answer",
+              "entityId": "npc:Pellane"
+            },
+            {
+              "id": "sp1-choose-place",
+              "kind": "object",
+              "label": "Study the pact slate before you answer",
+              "entityId": "object:slate"
+            },
+            {
+              "id": "sp1-choose-system",
+              "kind": "system",
+              "label": "Open the System pact choice",
+              "entityId": "system:pact"
+            }
+          ]
+        }
+      ],
+      "rewards": {
+        "items": [
+          "Circle Blessing"
+        ]
+      }
+    }
+  ],
+  "shrines": [],
+  "bestiary": null,
+  "relationships": [],
+  "log": [
+    {
+      "id": "3a78c68e-0033-4f53-90fc-aa40c595c0a5",
+      "turn": 0,
+      "role": "gm",
+      "content": "Sun and noise. You are on your back in coarse sand inside Valespire’s fighting pit. Galleries lean over the rails with wager ribbons. A blue panel hangs in the heat — private, yours. Robes at the shaded rail consult a ledger. Nobody asked if you wanted to be entertainment. A rack of blades sits at the rail — offered if you take the sand, not in your hand.",
+      "timestamp": 1798062455201,
+      "systemLog": [],
+      "offeredChoices": [
+        "Travel toward Cathedral Close",
+        "Accept the offer",
+        "Keep your own kit",
+        "Look inward"
+      ],
+      "systemWindow": {
+        "heading": "SYSTEM",
+        "lines": [
+          "Name: Jax",
+          "Level: 1",
+          "HP: 24 / 24",
+          "MP: 12 / 12",
+          "Pocket: empty",
+          "Stats: STR 14, DEX 12, CON 14, INT 12, WIS 10, CHA 10",
+          "Registration: designation locked",
+          "Mark: Pactborn / Calamity Mark — unresolved",
+          "XP: 0/150"
+        ]
+      }
+    }
+  ],
+  "rolls": null,
+  "turn": 1,
+  "seed": "56030",
+  "systemHousing": {
+    "housing": "private_window",
+    "parts": {
+      "health": true,
+      "power_pool": true,
+      "level": true,
+      "experience": true,
+      "active_effects": false,
+      "skills": true,
+      "quest_list": false,
+      "pocket": true,
+      "shop": true,
+      "map": false,
+      "light": false,
+      "radio": false,
+      "weapon_copy": false,
+      "party_view": false,
+      "base_building": false
+    }
+  },
+  "pendingImagePrompt": null,
+  "lorebook": null,
+  "timeline": [],
+  "campaignBibleId": "summoned-pact",
+  "campaignBibleSnapshot": null,
+  "campaignPremise": "The Summoned Pact: You were an ordinary person on Earth. A ritual in another world — the Sevenfold Circle, under Valespire Cathedral — pulled you through. The kingdom of Pellane summoned a [Pactborn] to end a war with the Ash Court. The System also rolled a second stamp: [Calamity Mark]. One summoned soul can carry either, or flicker between them. The court will call you Hero. The Ash Court will call you theirs. You do not have to answer either.\n\nLOCATION LANGUAGE (BINDING): Camera is HERE — the seeded summon place for this run (cathedral circle, war camp, cell, arena, shrine, festival square, Ash-adjacent ritual hall, treaty tent, harbor hold, ruined west-wall circle, infirmary, or a locked alone-arrival ruin: barn, bathhouse, watchtower stump, market hall, foundation outline, burnt waystation). Alone-arrival cards: no summoners on page one; the building noun is already locked by the card. Do not teleport them to the Sevenfold Circle if Location is already somewhere else. Never call this interior \"a nearby building.\" \"The court\" is Pellane's Crown / the people in this room, not the enemy. The enemy polity is the Ash Court. Do not use \"the court\" as both current room and the enemy in the same beat.\n\nORIGINALITY (BINDING): Never name published novels, anime, or games in play. Never import unique skill names, distinctive places, or plots from any series. Inn, guild, and dungeon are generic hubs with SynapticGM names only.\n\nGENRE PALETTE (ORIGINAL NAMES — use these):\n- System screens and classes are in-world. A blue panel is private and earned after the scene; code owns numbers. Classes exist (handler, field chirurgeon, wall-warden, unmarked). A healer class may still fight — that is a job, not a copied protagonist.\n- Hero-summon gone wrong / villain-summon: [Pactborn] vs [Calamity Mark]. Player choice. No forced allegiance.\n- Earth origin: clothes and pockets. Permanent displacement. No logout button, no VR-helmet plot.\n- Inn hub: The Weighing Cup, a cathedral-close common room (beds, rumor, stew).\n- Guild hub: Valespire Contract Hall (posted jobs, rank boards, politics).\n- Dungeon: Cathedral Undercroft — numbered floors; fog on unvisited rooms. Street map stays o",
+  "storyStartTextTurnsRemaining": 8,
+  "npcMemories": null,
+  "locationSheet": null,
+  "previousLocationSheet": null,
+  "lootPity": {
+    "byTier": {}
+  },
+  "tutorialProgress": {
+    "completed": {},
+    "firstChestUncommonBiasPending": true,
+    "fullStatusUnlocked": false,
+    "stickyFailScheduled": false
+  },
+  "places": null,
+  "campaignMemory": {
+    "campaignSummary": null,
+    "personalitySummary": null,
+    "turnSummaries": [],
+    "pins": [],
+    "consequences": [],
+    "lastCampaignSummaryTurn": 0,
+    "lastTurnSummaryTurn": 0
+  },
+  "statusReveal": "minimal",
+  "pendingTurn": null,
+  "stateTxLog": [],
+  "campaignContract": {
+    "bibleId": "summoned-pact",
+    "storyName": "The Summoned Pact",
+    "engineMode": "litrpg",
+    "premise": "The Summoned Pact: You were an ordinary person on Earth. A ritual in another world — the Sevenfold Circle, under Valespire Cathedral — pulled you through. The kingdom of Pellane summoned a [Pactborn] to end a war with the Ash Court. The System also rolled a second stamp: [Calamity Mark]. One summoned soul can carry either, or flicker between them. The court will call you Hero. The Ash Court will call you theirs. You do not have to answer either.\n\nLOCATION LANGUAGE (BINDING): Camera is HERE — the seeded summon place for this run (cathedral circle, war camp, cell, arena, shrine, festival square, Ash-adjacent ritual hall, treaty tent, harbor hold, ruined west-wall circle, infirmary, or a locked alone-arrival ruin: barn, bathhouse, watchtower stump, market hall, foundation outline, burnt waystation). Alone-arrival cards: no summoners on page one; the building noun is already locked by the card. Do not teleport them to the Sevenfold Circle if Location is already somewhere else. Never call this interior \"a nearby building.\" \"The court\" is Pellane's Crown / the people in this room, not the enemy. The enemy polity is the Ash Court. Do not use \"the court\" as both current room and the enemy in the same beat.\n\nORIGINALITY (BINDING): Never name published novels, anime, or games in play. Never import unique skill names, distinctive places, or plots from any series. Inn, guild, and dungeon are generic hubs with SynapticGM names only.\n\nGENRE PALETTE (ORIGINAL NAMES — use these):\n- System screens and classes are in-world. A blue panel is private and earned after the scene; code owns numbers. Classes exist (handler, field chirurgeon, wall-warden, unmarked). A healer class may still fight — that is a job, not a copied protagonist.\n- Hero-summon gone wrong / villain-summon: [Pactborn] vs [Calamity Mark]. Player choice. No forced allegiance.\n- Earth origin: clothes and pockets. Permanent displacement. No logout button, no VR-helmet plot.\n- Inn hub: The Weighing Cup, a cathedral-close common room (beds, rumor, stew).\n- Guild hub: Valespire Contract Hall (posted jobs, rank boards, politics).\n- Dungeon: Cathedral Undercroft — numbered floors; fog on unvisited rooms. Street map stays o",
+    "characterName": "Jax",
+    "startingLocation": "the blood-sand arena of Valespire",
+    "kitRail": [
+      "The clothes you had on when the light took you"
+    ],
+    "starterQuestIds": [
+      "sp-quest-1"
+    ],
+    "pickedHookId": "the-blood-sand-arena-of-valespire",
+    "frozenTurn": 0,
+    "frozenAt": 1798062455188
+  },
+  "campaignDivergences": [],
+  "hookArc": {
+    "stage": "identity",
+    "identityDone": true,
+    "firstChoiceDone": false,
+    "consequenceSeen": false,
+    "updatedTurn": 0
+  },
+  "recentBeatFingerprints": [],
+  "gold": 0,
+  "worldLedger": {
+    "clock": {
+      "day": 0,
+      "week": 0
+    },
+    "caravans": [],
+    "deals": [],
+    "holdings": [],
+    "hostiles": [],
+    "actors": [],
+    "pendingHiddenEvents": [],
+    "factionStandings": null
+  },
+  "gmStrictness": "standard",
+  "statDisplayMode": "inline",
+  "turnFrameTheme": {
+    "icon": "🎲",
+    "accentColor": "cyan-400",
+    "frameStyle": "minimal-holo"
+  },
+  "currentCoordinates": {
+    "q": 0,
+    "r": 0,
+    "tier": 2,
+    "z": 0
+  },
+  "activeEncounter": null,
+  "campaignStyleRail": null,
+  "currentLocation": "the blood-sand arena of Valespire",
+  "worldAtlas": {
+    "outlineId": "shatter-coast",
+    "outlineName": "Shatter Coast",
+    "description": "Ragged mainland coast with fjords inland and a chain of storm islands offshore. Saltmar is the cliff-city capital.",
+    "currentRegionId": "saltmar",
+    "regions": [
+      {
+        "id": "saltmar",
+        "name": "Saltmar",
+        "blurb": "Cliff-city capital — Upper, Middle, and Lower wards.",
+        "connections": [
+          "brinewatch",
+          "tide-road"
+        ],
+        "tags": [
+          "coast",
+          "city"
+        ],
+        "revealed": true
+      },
+      {
+        "id": "brinewatch",
+        "name": "Brinewatch",
+        "blurb": "Fishing town under a salt-stained keep.",
+        "connections": [
+          "saltmar",
+          "tide-road",
+          "lampwood"
+        ],
+        "tags": [
+          "coast",
+          "town"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "tide-road",
+        "name": "Tide Road",
+        "blurb": "Coastal track that floods at spring tide.",
+        "connections": [
+          "saltmar",
+          "brinewatch",
+          "granite-stair"
+        ],
+        "tags": [
+          "coast"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "lampwood",
+        "name": "Lampwood",
+        "blurb": "Pine woods with lantern posts on the paths.",
+        "connections": [
+          "brinewatch",
+          "reedfen-inland"
+        ],
+        "tags": [
+          "forest"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "granite-stair",
+        "name": "Granite Stair",
+        "blurb": "Cliff switchbacks to the highland.",
+        "connections": [
+          "tide-road",
+          "stonevein"
+        ],
+        "tags": [
+          "mountain"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "reedfen-inland",
+        "name": "Inland Reedfen",
+        "blurb": "Freshwater marsh behind the dunes.",
+        "connections": [
+          "lampwood"
+        ],
+        "tags": [
+          "wetland"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "stonevein",
+        "name": "Stonevein",
+        "blurb": "Quarry country and old dwarf-cut halls.",
+        "connections": [
+          "granite-stair",
+          "storm-isles"
+        ],
+        "tags": [
+          "mine"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "storm-isles",
+        "name": "Storm Isles",
+        "blurb": "Offshore rocks reachable only in fair weather.",
+        "connections": [
+          "stonevein"
+        ],
+        "tags": [
+          "island",
+          "sea"
+        ],
+        "revealed": false
+      }
+    ],
+    "settlements": [
+      {
+        "id": "saltmar-city",
+        "name": "Saltmar",
+        "regionId": "saltmar",
+        "kind": "city",
+        "biome": "coast",
+        "blurb": "Cliff metropolis of three wards.",
+        "aliases": [
+          "the harborside streets of Saltmar",
+          "Saltmar City"
+        ],
+        "questTags": [
+          "trade",
+          "social",
+          "intrigue"
+        ]
+      },
+      {
+        "id": "saltmar-upper",
+        "name": "Upper Ward",
+        "regionId": "saltmar",
+        "kind": "district",
+        "biome": "coast",
+        "blurb": "Guild halls and Sentinel barracks atop the cliffs.",
+        "aliases": [
+          "Saltmar Upper Ward"
+        ],
+        "questTags": [
+          "social",
+          "intrigue"
+        ]
+      },
+      {
+        "id": "saltmar-middle",
+        "name": "Middle Ward",
+        "regionId": "saltmar",
+        "kind": "district",
+        "biome": "coast",
+        "blurb": "Markets and workshops on the cliff face.",
+        "aliases": [
+          "Saltmar Middle Ward"
+        ],
+        "questTags": [
+          "trade",
+          "social"
+        ]
+      },
+      {
+        "id": "saltmar-lower",
+        "name": "Lower Ward",
+        "regionId": "saltmar",
+        "kind": "district",
+        "biome": "coast",
+        "blurb": "Harbor, fish markets, and sea-cave undercity.",
+        "aliases": [
+          "Saltmar Lower Ward",
+          "the harbor"
+        ],
+        "questTags": [
+          "fishing",
+          "trade",
+          "combat"
+        ]
+      },
+      {
+        "id": "great-lift",
+        "name": "Great Lift",
+        "regionId": "saltmar",
+        "kind": "landmark",
+        "placeKind": "town",
+        "biome": "coast",
+        "blurb": "Counterweight elevators between the three wards.",
+        "questTags": [
+          "social",
+          "intrigue"
+        ]
+      },
+      {
+        "id": "brinewatch-town",
+        "name": "Brinewatch",
+        "regionId": "brinewatch",
+        "kind": "town",
+        "biome": "coast",
+        "blurb": "Fishing town under the keep.",
+        "aliases": [
+          "Brinewatch Town"
+        ],
+        "questTags": [
+          "fishing",
+          "trade",
+          "social"
+        ]
+      },
+      {
+        "id": "salt-keep",
+        "name": "Salt-Stained Keep",
+        "regionId": "brinewatch",
+        "kind": "fort",
+        "biome": "coast",
+        "blurb": "Keep above the harbor.",
+        "allowsDungeon": true,
+        "questTags": [
+          "combat",
+          "dungeon"
+        ]
+      },
+      {
+        "id": "tide-road-inn",
+        "name": "Tide Road Inn",
+        "regionId": "tide-road",
+        "kind": "landmark",
+        "placeKind": "inn",
+        "biome": "coast",
+        "blurb": "Inn on the flooding track.",
+        "questTags": [
+          "social",
+          "fishing"
+        ]
+      },
+      {
+        "id": "lampwood-trail",
+        "name": "Lampwood Trailhead",
+        "regionId": "lampwood",
+        "kind": "landmark",
+        "placeKind": "road",
+        "biome": "forest",
+        "blurb": "Lantern-post paths.",
+        "allowsDungeon": true,
+        "questTags": [
+          "combat",
+          "ruin"
+        ]
+      },
+      {
+        "id": "granite-switchback",
+        "name": "Granite Switchback",
+        "regionId": "granite-stair",
+        "kind": "landmark",
+        "placeKind": "road",
+        "biome": "mountain",
+        "blurb": "Cliff stairs to highland.",
+        "questTags": [
+          "combat"
+        ]
+      },
+      {
+        "id": "reedfen-docks",
+        "name": "Reedfen Docks",
+        "regionId": "reedfen-inland",
+        "kind": "village",
+        "biome": "wetland",
+        "blurb": "Marsh village behind dunes.",
+        "questTags": [
+          "fishing",
+          "farming"
+        ]
+      },
+      {
+        "id": "stonevein-quarry",
+        "name": "Stonevein Quarry",
+        "regionId": "stonevein",
+        "kind": "ruin",
+        "biome": "mine",
+        "blurb": "Quarry and dwarf-cut halls.",
+        "allowsDungeon": true,
+        "questTags": [
+          "mining",
+          "dungeon",
+          "combat"
+        ]
+      },
+      {
+        "id": "storm-landing",
+        "name": "Storm Landing",
+        "regionId": "storm-isles",
+        "kind": "shore",
+        "placeKind": "town",
+        "biome": "sea",
+        "blurb": "Fair-weather island landing.",
+        "allowsDungeon": true,
+        "questTags": [
+          "combat",
+          "fishing"
+        ]
+      }
+    ]
+  },
+  "legends": [
+    {
+      "id": "legend-world-saltmar-city",
+      "regionId": "saltmar",
+      "publicRumour": "People talk about Saltmar, but the trail is a story.",
+      "accuracy": "false",
+      "hiddenTruth": "Saltmar was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "saltmar-city",
+        "label": "Saltmar"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    },
+    {
+      "id": "legend-world-brinewatch-town",
+      "regionId": "brinewatch",
+      "publicRumour": "People talk about Brinewatch, but the trail is a story.",
+      "accuracy": "false",
+      "hiddenTruth": "Brinewatch was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "brinewatch-town",
+        "label": "Brinewatch"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    },
+    {
+      "id": "legend-world-tide-road-inn",
+      "regionId": "tide-road",
+      "publicRumour": "Tide Road Inn is where the story says it is.",
+      "accuracy": "truth",
+      "hiddenTruth": "Tide Road Inn was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "tide-road-inn",
+        "label": "Tide Road Inn"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    }
+  ],
+  "choices": [
+    "Travel toward Cathedral Close",
+    "Accept the offer",
+    "Keep your own kit",
+    "Look inward"
+  ],
+  "sandboxAwardKeys": [],
+  "mapFocusPlace": null,
+  "pendingGeneratedOpening": false,
+  "openingEstablishment": {
+    "pending": [],
+    "answers": {
+      "where": "the blood-sand arena of Valespire",
+      "name": "Jax",
+      "wear": "everyday street clothes",
+      "look": "everyday street clothes"
+    },
+    "complete": true,
+    "registrar": {
+      "voice": "inworld",
+      "label": "THE CIRCLE",
+      "startLine": "Light, then stone. They want a name. Your Earth place can wait until you bring it up."
+    },
+    "sceneWritten": true,
+    "mode": "weave",
+    "pickedHook": "Who you are: an Earth stranger summoned as arena sport for a betting crowd\nHow you got here: Entertainment first, hero second. They summoned a body the city can watch die or win.\nLocation: the blood-sand arena of Valespire\nWho is here / who summoned: Arena masters and robes at the rail, with a crowd already betting\nWhat's pressing: The masters want a name for the slate before the first bout is called.\nOpening offer (optional — player may refuse): Take the sand and they will throw you a weapon from the rack. Refuse the show and you leave with Earth kit — if they let you leave.\n- Sand, noise, a circle while the crowd already bets.\n- A blue panel hangs private. Nobody asked if you wanted to be entertainment.\n- A blade is visible on a rack at the rail — offered, not in your hand.",
+    "pickedHookId": "the-blood-sand-arena-of-valespire",
+    "pickedHookFallback": "Sun and noise. You are on your back in coarse sand inside Valespire’s fighting pit. Galleries lean over the rails with wager ribbons. A blue panel hangs in the heat — private, yours. Robes at the shaded rail consult a ledger. Nobody asked if you wanted to be entertainment. A rack of blades sits at the rail — offered if you take the sand, not in your hand.",
+    "aloneArrival": false,
+    "castNpcIds": [],
+    "card": {
+      "place": "the blood-sand arena of Valespire",
+      "cast": "the arena masters",
+      "castNames": [],
+      "props": [
+        "blue panel",
+        "rack of blades"
+      ],
+      "names": [
+        "Earth",
+        "Valespire",
+        "Valespire’s"
+      ],
+      "offer": {
+        "items": [
+          "a weapon from the rack"
+        ],
+        "accept": "Accept the offer",
+        "refuse": "Keep your own kit",
+        "noun": "offer"
+      }
+    }
+  },
+  "systemPersonality": "cold-system",
+  "entityRecords": {
+    "item:the-clothes-you-had-on-when-the-light-took-you": {
+      "kind": "item",
+      "name": "The clothes you had on when the light took you",
+      "firstTurn": 0,
+      "lastTurn": 0,
+      "place": "the blood-sand arena of Valespire",
+      "notes": [
+        "crossed over from They paid for a Pactborn champion to end the Ash Court war. The seventh ring stuttered; the Mark looks wrong."
+      ]
+    },
+    "item:bag": {
+      "kind": "item",
+      "name": "Bag",
+      "firstTurn": 0,
+      "lastTurn": 0,
+      "place": "the blood-sand arena of Valespire",
+      "notes": [
+        "crossed over from They paid for a Pactborn champion to end the Ash Court war. The seventh ring stuttered; the Mark looks wrong."
+      ]
+    }
+  },
+  "openingRite": {
+    "id": "opening-rite:summoned-pact",
+    "done": false,
+    "turn": 0,
+    "title": "Opening Rite: The Pact",
+    "acceptLabel": "Take the sand",
+    "refuseLabel": "Refuse the pact"
+  },
+  "sceneFacts": {
+    "crowd": "none",
+    "noise": "voices",
+    "present": [],
+    "props": [
+      "rack of blades"
+    ],
+    "lastBeat": "street empty",
+    "updatedTurn": 1,
+    "timeOfDay": "unknown",
+    "weather": "unknown",
+    "tension": "tense",
+    "searchedEmpty": [],
+    "emptyContainers": [],
+    "lastSnapshotGist": {
+      "location": "the blood-sand arena of Valespire",
+      "crowd": "none",
+      "presence": "none",
+      "lastBeat": "street empty",
+      "turn": 1
+    },
+    "givenAway": [],
+    "resolvedCrises": [],
+    "worldTags": []
+  },
+  "offeredPad": {
+    "turn": 1,
+    "choices": [
+      "Travel toward Cathedral Close",
+      "Accept the offer",
+      "Keep your own kit",
+      "Look inward"
+    ],
+    "chips": [
+      {
+        "label": "Travel toward Cathedral Close",
+        "actionId": "exit:sp-hub-cathedral-close:travel",
+        "entityId": "place:sp-hub-cathedral-close",
+        "kind": "affordance",
+        "slotCategory": "move"
+      },
+      {
+        "label": "Accept the offer",
+        "actionId": "opening:accept",
+        "kind": "opening"
+      },
+      {
+        "label": "Keep your own kit",
+        "actionId": "opening:refuse",
+        "kind": "opening"
+      },
+      {
+        "label": "Look inward",
+        "actionId": "INTENT_STATUS",
+        "entityId": "place:the blood-sand arena of Valespire",
+        "kind": "affordance",
+        "slotCategory": "act"
+      }
+    ]
+  },
+  "activeDungeon": {
+    "blueprintId": "local-area",
+    "dungeonName": "the blood-sand arena of Valespire",
+    "tier": 3,
+    "parentCoordinates": {
+      "q": 0,
+      "r": 0,
+      "tier": 2,
+      "z": 0
+    },
+    "currentZLevel": 0,
+    "currentNodeId": "local_0",
+    "visitedNodeIds": [
+      "local_0"
+    ],
+    "clearedNodeIds": [],
+    "nodes": [
+      {
+        "id": "local_0",
+        "name": "the blood-sand arena of Valespire",
+        "description": "You are here: the blood-sand arena of Valespire.",
+        "connections": [
+          "local_1",
+          "local_2",
+          "local_3",
+          "local_4",
+          "local_5",
+          "local_6",
+          "local_7"
+        ],
+        "coordinates": {
+          "x": 2,
+          "y": 2
+        },
+        "zLevel": 0,
+        "tags": [
+          "here",
+          "entry"
+        ]
+      },
+      {
+        "id": "local_1",
+        "name": "Lowmarket",
+        "description": "Lowmarket, near the blood-sand arena of Valespire.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 1,
+          "y": 2
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_2",
+        "name": "West Wall",
+        "description": "West Wall, near the blood-sand arena of Valespire.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 3,
+          "y": 2
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_3",
+        "name": "The Weighing Cup",
+        "description": "The Weighing Cup, near the blood-sand arena of Valespire.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 2,
+          "y": 1
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_4",
+        "name": "Contract Hall",
+        "description": "Contract Hall, near the blood-sand arena of Valespire.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 2,
+          "y": 3
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_5",
+        "name": "Cathedral Close",
+        "description": "Cathedral Close, near the blood-sand arena of Valespire.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 1,
+          "y": 1
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_6",
+        "name": "Cathedral Undercroft",
+        "description": "Cathedral Undercroft, near the blood-sand arena of Valespire.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 3,
+          "y": 1
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_7",
+        "name": "Palace Approach",
+        "description": "Palace Approach, near the blood-sand arena of Valespire.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 1,
+          "y": 3
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      }
+    ]
+  }
+}

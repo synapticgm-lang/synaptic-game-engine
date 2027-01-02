@@ -533,7 +533,7 @@ const TITLE_NAME =
   /\b((?:[A-Z][a-z]+(?:-[A-Z][a-z]+)?\s+){0,2}[A-Z][a-z]+(?:-[A-Z][a-z]+)?)\b/g;
 
 const NAME_ACTOR =
-  /\b(?:waits?|stands?|looks? up|nods?|asks?|says?|greets?|watches?|steps?|holds?|answers?|replies?)\b/i;
+  /\b(?:waits?|waited|stands?|stood|looks? up|looked up|nods?|nodded|asks?|asked|says?|said|greets?|greeted|watches?|watched|steps?|stepped|holds?|held|answers?|answered|replies?|replied)\b/i;
 
 function pcName(state: GameState): string {
   return (state.character?.name ?? '').trim().toLowerCase();

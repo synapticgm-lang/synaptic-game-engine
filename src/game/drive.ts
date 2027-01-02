@@ -115,7 +115,9 @@ export function buildCloudSave(state: GameState): CloudSave {
       seed: state.seed,
       log: state.log,
       rolls: state.rolls,
-      pendingImagePrompt: state.pendingImagePrompt ?? null,
+      pendingImagePrompt: Array.isArray(state.pendingImagePrompt)
+        ? state.pendingImagePrompt.join('\n')
+        : (state.pendingImagePrompt ?? null),
     },
     journal: {
       inventory: state.inventory,
@@ -221,7 +223,9 @@ export function cloudSaveToLocal(cloud: CloudSave): GameState {
     rolls: cloud.dungeon.rolls,
     turn: cloud.dungeon.turn,
     seed: cloud.dungeon.seed,
-    pendingImagePrompt: cloud.dungeon.pendingImagePrompt ?? null,
+    pendingImagePrompt: cloud.dungeon.pendingImagePrompt
+      ? cloud.dungeon.pendingImagePrompt.split('\n').filter(Boolean)
+      : null,
   };
 }
 

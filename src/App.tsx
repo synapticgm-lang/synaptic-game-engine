@@ -43,6 +43,7 @@ const DebugModal = safeLazy(() => import('@/components/DebugModal').then(m => ({
 const GMLibrary = safeLazy(() => import('@/components/GMLibrary').then(m => ({ default: m.GMLibrary })));
 const CharacterWindow = safeLazy(() => import('@/components/CharacterWindow').then(m => ({ default: m.CharacterWindow })));
 const MerchantWindow = safeLazy(() => import('@/components/MerchantWindow').then(m => ({ default: m.MerchantWindow })));
+const PropertyLedgerModal = safeLazy(() => import('@/components/PropertyLedgerModal').then(m => ({ default: m.PropertyLedgerModal })));
 const QuestUnlockModal = safeLazy(() => import('@/components/QuestUnlockModal').then(m => ({ default: m.QuestUnlockModal })));
 const QuestFailModal = safeLazy(() => import('@/components/QuestFailModal').then(m => ({ default: m.QuestFailModal })));
 const OutOfTurnsAdOffer = safeLazy(() => import('@/components/OutOfTurnsAdOffer').then(m => ({ default: m.OutOfTurnsAdOffer })));
@@ -54,6 +55,7 @@ export default function App() {
   const [elapsed, setElapsed] = useState(0);
   const [userInGame, setUserInGame] = useState(false);
   const [showQuestLog, setShowQuestLog] = useState(false);
+  const [showPropertyLedger, setShowPropertyLedger] = useState(false);
   const [showWorldMap, setShowWorldMap] = useState(false);
   const [showMapModal, setShowMapModal] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
@@ -160,7 +162,7 @@ export default function App() {
 
   const signedInGoogle = !!game.googleUser && !game.googleUser.isGuest;
 
-  if (game.bootPhase === 'auth' || (!signedInGoogle && game.bootPhase !== 'welcome' && game.bootPhase !== 'syncing')) {
+  if (game.bootPhase === 'auth' || (!signedInGoogle && game.bootPhase !== 'syncing')) {
     return (
       <>
         <BootSplash phase="syncing" />
@@ -367,8 +369,10 @@ export default function App() {
     );
   }
 
+  const autoFightWarning = game.autoFightWarning;
+
   return (
-    <div className="sgm-play-shell relative flex min-h-0 w-full max-w-full flex-1 flex-col overflow-hidden bg-transparent text-slate-100">
+    <div className={`sgm-play-shell relative flex min-h-0 w-full max-w-full flex-1 flex-col overflow-hidden bg-transparent text-slate-100${state.engineMode === 'dnd' && !isComicView ? ' sgm-play-shell-dice' : ''}`}>
       <Hud
         state={state}
         googleUser={game.googleUser}
@@ -396,6 +400,7 @@ export default function App() {
           }
           game.setShowMerchantWindow(true);
         }}
+        onOpenPropertyLedger={() => setShowPropertyLedger(true)}
         onOpenMap={() => {
           game.hydratePlayFromLog?.();
           setShowMapModal(true);
@@ -614,6 +619,9 @@ export default function App() {
           isOpen={showQuestLog}
           onClose={() => setShowQuestLog(false)}
           quests={state ? visibleJournalQuests(state) : []}
+          droppedQuests={state?.droppedQuests ?? []}
+          onDropQuest={game.dropSideQuest}
+          onReclaimQuest={game.reclaimSideQuest}
           herePlace={state?.currentLocation}
           choices={state?.choiceJournal ?? []}
           targets={state ? questTargetViews(state) : {}}
@@ -737,6 +745,18 @@ export default function App() {
         </Suspense>
       )}
 
+      {showPropertyLedger && (
+        <Suspense fallback={null}>
+          <PropertyLedgerModal
+            isOpen={showPropertyLedger}
+            onClose={() => setShowPropertyLedger(false)}
+            state={state}
+            onStateChange={(newState) => game.updateGameState(newState)}
+            onToast={game.addToast}
+          />
+        </Suspense>
+      )}
+
       {game.failedQuests.length > 0 && (
         <Suspense fallback={null}>
           <QuestFailModal
@@ -792,17 +812,17 @@ export default function App() {
         <DiceTrayToolbar diceAnimation={game.settings.diceAnimation ?? 'normal'} />
       )}
 
-      {game.autoFightWarning && (
+      {autoFightWarning && (
         <AutoFightWarningModal
-          enemyName={game.autoFightWarning.enemy.name}
-          enemyLevel={game.autoFightWarning.enemy.level}
+          enemyName={autoFightWarning.enemy.name}
+          enemyLevel={autoFightWarning.enemy.level}
           playerLevel={state.character.level}
-          onProceed={() => game.autoFightWarning.resolve(true)}
-          onCancel={() => game.autoFightWarning.resolve(false)}
+          onProceed={() => autoFightWarning.resolve(true)}
+          onCancel={() => autoFightWarning.resolve(false)}
         />
       )}
 
-      {showAutoFightTip && !game.autoFightWarning && !showPlayerLinesTip && (
+      {showAutoFightTip && !autoFightWarning && !showPlayerLinesTip && (
         <AutoFightTipModal
           combatResolveMode={game.settings.combatResolveMode ?? 'full'}
           onEnableAuto={() => {
@@ -815,7 +835,7 @@ export default function App() {
         />
       )}
 
-      {showPlayerLinesTip && !game.autoFightWarning && (
+      {showPlayerLinesTip && !autoFightWarning && (
         <ShowPlayerLinesTipModal
           showPlayerLines={!!game.settings.showPlayerLines}
           onEnableShow={() => {

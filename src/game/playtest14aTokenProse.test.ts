@@ -115,7 +115,7 @@ describe('playtest14a — token prose', () => {
   it('bind reject Lene-as-prop', () => {
     const state = crown();
     const packet = buildCompletedEventPacket(state, 'what is this readers ribbon?');
-    const lene = packet.refEnum.find((r) => /Lene/i.test(r.display));
+    const lene = (packet.refEnum ?? []).find((r) => /Lene/i.test(r.display));
     expect(lene).toBeTruthy();
     expect(tokenUseMatchesClass('prop_used', lene!.klass)).toBe(false);
     const beat = parseTokenBeat(
@@ -125,7 +125,7 @@ describe('playtest14a — token prose', () => {
       })
     );
     expect(beat).toBeTruthy();
-    const verdict = classifyTokenLine(beat!.lines[0], beat!, packet.refEnum);
+    const verdict = classifyTokenLine(beat!.lines[0], beat!, (packet.refEnum ?? []));
     expect(verdict.ok).toBe(false);
     expect(verdict.reason).toBe('use-class');
   });
@@ -133,8 +133,8 @@ describe('playtest14a — token prose', () => {
   it('@t render uses ledger display — player never sees the token', () => {
     const state = crown();
     const packet = buildCompletedEventPacket(state, 'Who are you');
-    const lene = packet.refEnum.find((r) => /Lene/i.test(r.display));
-    const here = packet.refEnum.find((r) => r.id === 'here');
+    const lene = (packet.refEnum ?? []).find((r) => /Lene/i.test(r.display));
+    const here = (packet.refEnum ?? []).find((r) => r.id === 'here');
     expect(lene && here).toBeTruthy();
     const beat = parseTokenBeat(
       JSON.stringify({
@@ -151,7 +151,7 @@ describe('playtest14a — token prose', () => {
       })
     );
     expect(beat).toBeTruthy();
-    const rendered = renderTokenBeat(beat!, packet.refEnum);
+    const rendered = renderTokenBeat(beat!, (packet.refEnum ?? []));
     expect(rendered).toMatch(/Archivist Lene Quill/);
     expect(rendered).not.toMatch(/@t\d+/);
     expect(rendered).toMatch(/Crown archive|iron mesh/i);
@@ -169,7 +169,7 @@ describe('playtest14a — token prose', () => {
     );
     expect(beat).toBeTruthy();
     // P-5a/c (John, 2026-10-16): an invented role person is registered, not refused.
-    expect(classifyTokenLine(beat!.lines[0], beat!, packet.refEnum).ok).toBe(true);
+    expect(classifyTokenLine(beat!.lines[0], beat!, (packet.refEnum ?? [])).ok).toBe(true);
   });
 
   it('Orel Vane capital fails that line', () => {
@@ -185,7 +185,7 @@ describe('playtest14a — token prose', () => {
       })
     );
     expect(beat).toBeTruthy();
-    expect(classifyTokenLine(beat!.lines[0], beat!, packet.refEnum).reason).toBe('capital');
+    expect(classifyTokenLine(beat!.lines[0], beat!, (packet.refEnum ?? [])).reason).toBe('capital');
   });
 
   it('unparseable JSON is an empty miss (no Dust-hung, no canned last-resort page)', () => {

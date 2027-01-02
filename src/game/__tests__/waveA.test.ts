@@ -101,7 +101,7 @@ function createTestState(opts?: Partial<GameState>): GameState {
       pyoaDelayedConsequences: [],
     },
     ...opts,
-  } as GameState;
+  } as unknown as GameState;
 }
 
 // ============================================================================
@@ -126,8 +126,8 @@ describe('WS-2 Wave A: NPC Role Registry', () => {
   });
   
   it('infers guide for opening NPC', () => {
-    const state = createTestState({ turn: 1, openingEstablishment: { complete: false } });
-    state.sceneFacts = { present: ['Aldous'] };
+    const state = createTestState({ turn: 1, openingEstablishment: { complete: false, pending: [], answers: {} } });
+    state.sceneFacts = { crowd: 'sparse', noise: 'quiet', present: ['Aldous'], props: [], lastBeat: '', updatedTurn: 1 };
     
     const role = inferNpcRole(['guide', 'help']);
     expect(role).toBe('guide');
@@ -188,7 +188,7 @@ describe('WS-2 Wave A: NPC Lifecycle FSM', () => {
   it('transitions to debt_satisfied when obligation met', () => {
     const state = createTestState({
       turn: 10,
-      openingEstablishment: { complete: true },
+      openingEstablishment: { complete: true, pending: [], answers: {} },
     });
     
     let lifecycle = initNpcLifecycle('Aldous', 'guide', state);
@@ -238,7 +238,7 @@ describe('WS-2 Wave A: NPC Lifecycle FSM', () => {
   it('updates all lifecycles in batch', () => {
     const state = createTestState({
       turn: 10,
-      openingEstablishment: { complete: true },
+      openingEstablishment: { complete: true, pending: [], answers: {} },
     });
     
     const lc1 = initNpcLifecycle('Aldous', 'guide', state);
@@ -300,7 +300,7 @@ describe('WS-2 Wave A: NPC Memory Ledger', () => {
   
   it('broadcasts key moment to witnesses who are in the scene', () => {
     const base = createTestState({ turn: 10 });
-    const state = { ...base, sceneFacts: { ...base.sceneFacts, present: ['Aldous', 'Oskar', 'Pellane'] } } as GameState;
+    const state = { ...base, sceneFacts: { ...base.sceneFacts, present: ['Aldous', 'Oskar', 'Pellane'] } } as unknown as GameState;
     
     const moment = createKeyMoment('Aldous', 'betrayal', { location: 'Dock' }, state);
     const updated = broadcastKeyMoment(moment, ['Oskar', 'Pellane', 'Marla'], state);
@@ -321,7 +321,7 @@ describe('WS-2 Wave A: NPC Memory Ledger', () => {
 
 describe('WS-4 Wave A: Encounter catalog (replaced the template registry in 12b)', () => {
   const at = (over: Partial<GameState>): GameState =>
-    ({ engineMode: 'litrpg', turn: 5, currentLocation: '', sceneFacts: {}, stateTxLog: [], ...over }) as GameState;
+    ({ engineMode: 'litrpg', turn: 5, currentLocation: '', sceneFacts: {}, stateTxLog: [], ...over }) as unknown as GameState;
 
   it('catalog lists authored rows for every mode', () => {
     for (const mode of ['litrpg', 'dnd', 'rpg', 'pyoa'] as const) {
@@ -443,11 +443,9 @@ describe('WS-5 Wave A: Exclusive Facts', () => {
   
   it('detects fact conflict', () => {
     const write = {
-      factId: 'thornferry-road.allegiance.rebels',
+      factId: 'thornferry-road.allegiance.rebels' as const,
       value: true,
-      visibility: 'public' as const,
-      retention: 'campaign' as const,
-      source: 'ws5' as const,
+      visibility: 'known' as const,
     };
     
     const existingFacts = { 'thornferry-road.allegiance.lord': true };
@@ -460,11 +458,9 @@ describe('WS-5 Wave A: Exclusive Facts', () => {
   
   it('allows non-conflicting facts', () => {
     const write = {
-      factId: 'thornferry-road.allegiance.lord',
+      factId: 'thornferry-road.allegiance.lord' as const,
       value: true,
-      visibility: 'public' as const,
-      retention: 'campaign' as const,
-      source: 'ws5' as const,
+      visibility: 'known' as const,
     };
     
     const existingFacts = { 'thornferry-road.trust.miller': true }; // Different group
@@ -477,18 +473,14 @@ describe('WS-5 Wave A: Exclusive Facts', () => {
   it('validates batch of fact writes', () => {
     const writes = [
       {
-        factId: 'thornferry-road.allegiance.lord',
+        factId: 'thornferry-road.allegiance.lord' as const,
         value: true,
-        visibility: 'public' as const,
-        retention: 'campaign' as const,
-        source: 'ws5' as const,
+        visibility: 'known' as const,
       },
       {
-        factId: 'thornferry-road.allegiance.rebels', // Conflicts with lord
+        factId: 'thornferry-road.allegiance.rebels' as const, // Conflicts with lord
         value: true,
-        visibility: 'public' as const,
-        retention: 'campaign' as const,
-        source: 'ws5' as const,
+        visibility: 'known' as const,
       },
     ];
     

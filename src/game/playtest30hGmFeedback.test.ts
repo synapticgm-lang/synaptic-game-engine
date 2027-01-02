@@ -9,9 +9,9 @@ const { mockSupabase } = vi.hoisted(() => {
       getSession: vi.fn(),
     },
     from: vi.fn(() => ({
-      upsert: vi.fn(() => ({
+      upsert: vi.fn((_payload?: { comment?: string | null }) => ({
         select: vi.fn(() => ({
-          single: vi.fn(() => Promise.resolve({ data: null, error: null })),
+          single: vi.fn((): Promise<{ data: Record<string, unknown> | null; error: null }> => Promise.resolve({ data: null, error: null })),
         })),
       })),
       select: vi.fn(() => ({
@@ -111,19 +111,22 @@ describe('playtest30h — GM response feedback system', () => {
   });
 
   it('submitGmFeedback trims and nullifies empty comments', async () => {
-    mockSupabase.from.mockReturnValue({
-      upsert: vi.fn((payload) => {
-        expect(payload.comment).toBe(null);
+    const fallback = mockSupabase.from();
+    mockSupabase.from.mockImplementation(() => ({
+      upsert: vi.fn((_payload?: { comment?: string | null }) => {
+        expect(_payload?.comment).toBe(null);
         return {
           select: vi.fn(() => ({
-            single: vi.fn(() => Promise.resolve({
-              data: { ...payload, id: 'test-id', created_at: new Date().toISOString() },
+            single: vi.fn((): Promise<{ data: Record<string, unknown> | null; error: null }> => Promise.resolve({
+              data: { ..._payload, id: 'test-id', created_at: new Date().toISOString() },
               error: null,
             })),
           })),
         };
       }),
-    });
+      select: fallback.select,
+      delete: fallback.delete,
+    }));
 
     const result = await submitGmFeedback({
       saveId: 'test-save',
@@ -137,19 +140,22 @@ describe('playtest30h — GM response feedback system', () => {
   });
 
   it('submitGmFeedback preserves non-empty trimmed comments', async () => {
-    mockSupabase.from.mockReturnValue({
-      upsert: vi.fn((payload) => {
-        expect(payload.comment).toBe('This was good');
+    const fallback = mockSupabase.from();
+    mockSupabase.from.mockImplementation(() => ({
+      upsert: vi.fn((_payload?: { comment?: string | null }) => {
+        expect(_payload?.comment).toBe('This was good');
         return {
           select: vi.fn(() => ({
-            single: vi.fn(() => Promise.resolve({
-              data: { ...payload, id: 'test-id', created_at: new Date().toISOString() },
+            single: vi.fn((): Promise<{ data: Record<string, unknown> | null; error: null }> => Promise.resolve({
+              data: { ..._payload, id: 'test-id', created_at: new Date().toISOString() },
               error: null,
             })),
           })),
         };
       }),
-    });
+      select: fallback.select,
+      delete: fallback.delete,
+    }));
 
     const result = await submitGmFeedback({
       saveId: 'test-save',

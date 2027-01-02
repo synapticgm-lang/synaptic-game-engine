@@ -29,8 +29,7 @@ function travelTurn(state: GameState, input: string) {
   const t = commitTravel(next, input);
   const packet = buildCompletedEventPacket(t.state, input, {
     engineResult: t.receipt,
-    travel: travelOutcome(t, next.currentLocation ?? '', t.state),
-  });
+    travel: travelOutcome(t, next.currentLocation ?? '', t.state), typed: true });
   return { ...t, packet };
 }
 

@@ -135,7 +135,7 @@ describe('4 — a record\'s own outcomes all settle it', () => {
     const foe = { name: 'Shadow Cutthroat', hp: 9, maxHp: 11, level: 2, phase: 'engaged' };
     const s = ck({
       activeEncounter: foe,
-      sceneFacts: { crowd: 'few', noise: 'quiet', present: ['Shadow Cutthroat', 'Father Aldous'], props: [], lastBeat: '', updatedTurn: 9 },
+      sceneFacts: { crowd: 'sparse', noise: 'quiet', present: ['Shadow Cutthroat', 'Father Aldous'], props: [], lastBeat: '', updatedTurn: 9 },
     } as unknown as Partial<GameState>);
     const fled = tickEncounterTerminal(s, 'Flee', { fleeSucceeded: true }).state;
     expect(fled.activeEncounter).toBeNull();

@@ -152,6 +152,21 @@ export function isSurpriseEligible(
   return true;
 }
 
+/** Wave A alias — cue list for a telegraph template. */
+export function generateTelegraph(
+  template: TelegraphTemplate,
+  mode: EngineMode,
+  catalog: TelegraphCatalog = CATALOG,
+  rotate = 0,
+): TelegraphPattern[] {
+  return selectTelegraphCues(template, mode, catalog, rotate);
+}
+
+/** Wave A alias — STATUS-channel telegraph lines. */
+export function formatStatusTelegraph(patterns: TelegraphPattern[]): string[] {
+  return patterns.filter((p) => p.type === 'status' || p.type === 'STATUS').map((p) => p.text);
+}
+
 /** The pending foe's engine sign (see `pendingFoeSign`). Catalog cue text is a designer note and never goes out. */
 export function telegraphForPendingSpawn(
   foe: Parameters<typeof pendingFoeSign>[0],

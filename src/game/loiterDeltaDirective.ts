@@ -105,7 +105,7 @@ function generateDeltaDirective(
   }
   
   // Guard patrols
-  if (state.sceneFacts?.tension && state.sceneFacts.tension !== 'low') {
+  if (state.sceneFacts?.tension && state.sceneFacts.tension !== 'calm' && state.sceneFacts.tension !== 'unknown') {
     examples.push(
       'Guard patrols shifted (new positions, shift change, someone left post)'
     );
@@ -117,7 +117,7 @@ function generateDeltaDirective(
   );
   
   // Opportunity windows
-  if (state.activeEncounter || state.sceneFacts?.tension === 'high') {
+  if (state.activeEncounter || state.sceneFacts?.tension === 'danger' || state.sceneFacts?.tension === 'combat') {
     examples.push(
       'Opportunity window (door left unguarded, distraction occurred)'
     );
@@ -143,7 +143,7 @@ export function buildLoiterDeltaDirective(loiterCount: number, state?: GameState
     'Ambient detail (new sound, different light, etc.)',
   ];
   
-  if (state?.activeEncounter || state?.sceneFacts?.tension === 'high') {
+  if (state?.activeEncounter || state?.sceneFacts?.tension === 'danger' || state?.sceneFacts?.tension === 'combat') {
     examples.push('Opportunity window (door left unguarded, distraction occurred)');
   }
   

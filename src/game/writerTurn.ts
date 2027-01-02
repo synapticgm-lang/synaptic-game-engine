@@ -63,7 +63,8 @@ import { engineFactForRepair } from './writerCueLines';
 import { isGiverName } from './questGiver';
 import { motiveAnswer, motiveLinesOf } from './npcSheet';
 import { actionVerb, objectWords, stemHit } from './chipRules';
-import { checkPlayCrimes, openingRestatesPlayerAct } from './turnCheck';
+import { checkPlayCrimes, checkSheetMemory, openingRestatesPlayerAct } from './turnCheck';
+import { findUnsupportedNarrativeItemClaims } from './suggestionValidation';
 import { chipAddressee, mentionsName, peopleHere } from './chipLegality';
 import { isCrowdFillerToken } from './chromeAuthority';
 import { proseBreaksWriterContract, validateWriterOutput, type WriterQuestProposal } from './writerContract';
@@ -270,6 +271,12 @@ export function writerDraftProblems(prose: string, check: DraftCheck): string[] 
         break;
       }
     }
+  }
+  for (const claim of findUnsupportedNarrativeItemClaims(text, check.state)) {
+    out.push(`Item not in inventory: ${claim}.`);
+  }
+  for (const f of checkSheetMemory(check.state, text)) {
+    out.push(`Sheet memory: ${f.detail}`);
   }
   // Same play-crime gate as turnCheck (incl. system-ledger wrong-voice). No second word list.
   for (const f of checkPlayCrimes(check.state, check.state, check.playerInput, text).p0) {

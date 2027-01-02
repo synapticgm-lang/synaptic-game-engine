@@ -1,0 +1,1436 @@
+{
+  "version": 2,
+  "saveId": "legacy-rpg-inv",
+  "storyName": "Salt Road Heist",
+  "storyStartedAt": 1700000000000,
+  "engineMode": "rpg",
+  "campaignArchetype": "custom_world",
+  "lastUpdated": 1700000000000,
+  "ledgerRevision": 0,
+  "character": {
+    "name": "Jax",
+    "level": 1,
+    "xp": 0,
+    "xpToNext": 150,
+    "hp": 24,
+    "maxHp": 24,
+    "mp": 12,
+    "maxMp": 12,
+    "sp": 20,
+    "maxSp": 20,
+    "attributes": {
+      "STR": 14,
+      "DEX": 12,
+      "CON": 14,
+      "INT": 12,
+      "WIS": 10,
+      "CHA": 10
+    },
+    "conditions": [],
+    "bio": "Someone already living in this world when the story begins.",
+    "appearance": "everyday street clothes",
+    "lifeline": "an old oath that will not let you go",
+    "origin": "criminal"
+  },
+  "inventory": [
+    {
+      "id": "salt-road-heist-clothes",
+      "name": "Road clothes",
+      "quantity": 1,
+      "rarity": "Common"
+    },
+    {
+      "id": "salt-road-heist-item-2",
+      "name": "Crew Token",
+      "quantity": 1,
+      "rarity": "Common"
+    }
+  ],
+  "containers": [],
+  "materials": [],
+  "companions": [],
+  "quests": [
+    {
+      "id": "salt-road-heist-quest-1",
+      "name": "Case the Caravan",
+      "description": "Learn the route, guards, and weak point before the score.",
+      "status": "active",
+      "revealed": true,
+      "type": "main",
+      "recommendedLevel": 1,
+      "location": "Consul Caravan Camp",
+      "objectives": [
+        {
+          "id": "salt-road-heist-quest-1-obj-1",
+          "description": "Scout the caravan",
+          "completed": false,
+          "placeId": "Consul Caravan Camp",
+          "people": [
+            "Vessa"
+          ],
+          "routes": [
+            {
+              "id": "salt-scout-person",
+              "kind": "person",
+              "label": "Ask Vessa what the caravan looks like",
+              "entityId": "npc:Vessa"
+            },
+            {
+              "id": "salt-scout-place",
+              "kind": "place",
+              "label": "Scout the caravan camp from cover",
+              "entityId": "place:camp",
+              "placeId": "Consul Caravan Camp"
+            },
+            {
+              "id": "salt-scout-contact",
+              "kind": "contact",
+              "label": "Call on a standing contact for caravan word",
+              "entityId": "contact:scout"
+            }
+          ]
+        },
+        {
+          "id": "salt-road-heist-quest-1-obj-2",
+          "description": "Pick an approach",
+          "completed": false,
+          "placeId": null,
+          "people": [
+            "Vessa"
+          ],
+          "routes": [
+            {
+              "id": "salt-approach-person",
+              "kind": "person",
+              "label": "Ask Vessa which approach fits the crew",
+              "entityId": "npc:Vessa"
+            },
+            {
+              "id": "salt-approach-place",
+              "kind": "place",
+              "label": "Scout the caravan camp fence line",
+              "entityId": "place:camp",
+              "placeId": "Consul Caravan Camp"
+            },
+            {
+              "id": "salt-approach-contact",
+              "kind": "contact",
+              "label": "Call on a standing contact for the approach",
+              "entityId": "contact:favor"
+            }
+          ]
+        },
+        {
+          "id": "salt-road-heist-quest-1-obj-3",
+          "description": "Commit to the heist night",
+          "completed": false,
+          "placeId": null,
+          "people": [
+            "Vessa",
+            "Senna"
+          ],
+          "routes": [
+            {
+              "id": "salt-commit-person",
+              "kind": "person",
+              "label": "Tell Senna the night is on",
+              "entityId": "npc:Senna"
+            },
+            {
+              "id": "salt-commit-place",
+              "kind": "place",
+              "label": "Lock the score at the safehouse",
+              "entityId": "place:safehouse",
+              "placeId": "Olenna's Warehouse"
+            },
+            {
+              "id": "salt-commit-standing",
+              "kind": "standing",
+              "label": "Spend crew standing to lock the night",
+              "entityId": "standing:crew"
+            }
+          ]
+        }
+      ],
+      "rewards": {
+        "items": [
+          "Plan locked",
+          "Heat starts at Low"
+        ]
+      },
+      "leadsTo": "Salt Road Waystation"
+    }
+  ],
+  "shrines": [],
+  "bestiary": [],
+  "relationships": [],
+  "log": [
+    {
+      "id": "854e3304-3d6a-4c8d-a4fe-b21099f35974",
+      "turn": 0,
+      "role": "gm",
+      "content": "Night camp on the Salt Road. You are already on the job, crouched in the wagon-shadow. The tax ledger sits in an iron lockbox a few feet away. Armed hirelings move between lanterns. Go loud and Heat rises before dawn. The thief beside you has picks out and is waiting on your move.",
+      "timestamp": 1798062456909,
+      "systemLog": [],
+      "offeredChoices": [
+        "Origin: Acolyte",
+        "Origin: Criminal",
+        "Origin: Sage",
+        "Origin: Soldier",
+        "Quick start"
+      ]
+    }
+  ],
+  "rolls": [],
+  "turn": 1,
+  "seed": "56040",
+  "pendingImagePrompt": null,
+  "lorebook": [
+    {
+      "id": "salt-road-heist-lore-1",
+      "name": "The Score",
+      "type": "location",
+      "keywords": [
+        "heist",
+        "politics",
+        "crew",
+        "The Score"
+      ],
+      "summary": "The ledger proves illegal tariffs. Whoever holds it can blackmail the Consul or sell it to rebels.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "salt-road-heist-lore-2",
+      "name": "Heat",
+      "type": "lore",
+      "keywords": [
+        "heat",
+        "consequences",
+        "Heat"
+      ],
+      "summary": "Loud solutions raise Heat. High Heat means checkpoints, informants, and fewer safe houses.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "salt-road-heist-npc-1",
+      "name": "Vessa",
+      "type": "npc",
+      "keywords": [
+        "Vessa",
+        "Crew Fixer",
+        "friendly",
+        "Offer a safehouse",
+        "Demand a bigger cut",
+        "Warn about a rival crew"
+      ],
+      "summary": "Crew Fixer. Disposition: friendly. Knows every bribe price on the Salt Road. Will sell you out if Heat gets her family hurt.",
+      "visualAnchor": "Knows every bribe price on the Salt Road. Will sell you out if Heat gets her family hurt.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "salt-road-heist-npc-captain-torin",
+      "name": "Captain Torin",
+      "type": "npc",
+      "keywords": [
+        "Captain Torin",
+        "consul guard",
+        "neutral"
+      ],
+      "summary": "consul guard. Disposition: neutral. Caravan guard",
+      "visualAnchor": "Caravan guard",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "salt-road-heist-npc-senna",
+      "name": "Senna",
+      "type": "npc",
+      "keywords": [
+        "Senna",
+        "fellow thief",
+        "neutral"
+      ],
+      "summary": "fellow thief. Disposition: neutral. Heist partner",
+      "visualAnchor": "Heist partner",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "sr-npc-2",
+      "name": "Yara Flint",
+      "type": "npc",
+      "keywords": [
+        "Yara Flint",
+        "informant",
+        "ambiguous",
+        "Buy the page",
+        "Ask who paid her"
+      ],
+      "summary": "informant. Disposition: ambiguous. Salt-lane reader who already copied one page of the tax book.",
+      "visualAnchor": "Salt-lane reader who already copied one page of the tax book.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    },
+    {
+      "id": "sr-npc-3",
+      "name": "Gideon Ash",
+      "type": "npc",
+      "keywords": [
+        "Gideon Ash",
+        "rival",
+        "hostile",
+        "Refuse the cut",
+        "Share the night"
+      ],
+      "summary": "rival. Disposition: hostile. Rival crew lead who claims this score was spoken for.",
+      "visualAnchor": "Rival crew lead who claims this score was spoken for.",
+      "lastSeenTurn": 0,
+      "revealed": false
+    }
+  ],
+  "timeline": [
+    {
+      "id": "4fbff107-70e0-4a93-862b-c95038ec550f",
+      "turn": 0,
+      "kind": "discovery",
+      "text": "Campaign seeded: Salt Road Heist",
+      "at": 1798062456905
+    }
+  ],
+  "campaignBibleId": "salt-road-heist",
+  "campaignBibleSnapshot": null,
+  "campaignPremise": "Salt Road Heist: You and a small crew plan to steal a salt-tax ledger from the Consul’s caravan before it reaches the coast. Allies want cuts. Rivals want your names. The story tracks trust, heat, and what you owe after the score.\n\nOPENING KIT (AUTHORITY): The player's inventory and worn clothes ARE the kit below. Use this kit. Do not invent extra starting gear onto the sheet. NPCs may offer gear as a bargain; it is not inventory until the player accepts. Do not dress them as a fantasy traveler unless this premise is a fantasy arrival.\n- Road clothes (worn/held): Worn on the Salt Road\n- Crew Token: Campaign: Salt Road Heist\n\nNo opening quest yet — do not invent quest log entries. Guide Book hooks stay unspoken until the System reveals them.",
+  "storyStartTextTurnsRemaining": 8,
+  "npcMemories": [
+    {
+      "npcId": "salt-road-heist-npc-1",
+      "npcName": "Vessa",
+      "disposition": "friendly",
+      "facts": [
+        "Bible roster: informant"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "informant",
+      "aliases": [
+        "safehouse Vessa"
+      ],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "their tip",
+        "topic": "a tip"
+      },
+      "need": "a buyer who pays",
+      "offer": "a tip for coin or favour",
+      "attitude": "friendly",
+      "traits": [
+        "Oppressed",
+        "curious"
+      ],
+      "speechRegister": "low-voice"
+    },
+    {
+      "npcId": "salt-road-heist-npc-captain-torin",
+      "npcName": "Captain Torin",
+      "disposition": "neutral",
+      "facts": [
+        "Bible roster: gatekeeper",
+        "Speech: watch needs eyes, not boasts."
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "gatekeeper",
+      "aliases": [],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Protection",
+        "target": "the gate they hold",
+        "topic": "the gate"
+      },
+      "need": "eyes on the approach",
+      "offer": "passage or a watch post",
+      "attitude": "indifferent",
+      "traits": [
+        "Doomed",
+        "dutiful"
+      ],
+      "speechRegister": "watch-orders"
+    },
+    {
+      "npcId": "salt-road-heist-npc-senna",
+      "npcName": "Senna",
+      "disposition": "neutral",
+      "facts": [
+        "Bible roster: informant"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "informant",
+      "aliases": [],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "their tip",
+        "topic": "a tip"
+      },
+      "need": "a buyer who pays",
+      "offer": "a tip for coin or favour",
+      "attitude": "indifferent",
+      "traits": [
+        "Stingy",
+        "curious"
+      ],
+      "speechRegister": "low-voice"
+    },
+    {
+      "npcId": "sr-npc-2",
+      "npcName": "Yara Flint",
+      "disposition": "neutral",
+      "facts": [
+        "Bible roster: informant"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "informant",
+      "aliases": [
+        "Yara"
+      ],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Knowledge",
+        "target": "their tip",
+        "topic": "a tip"
+      },
+      "need": "a buyer who pays",
+      "offer": "a tip for coin or favour",
+      "attitude": "indifferent",
+      "traits": [
+        "Skilled",
+        "curious"
+      ],
+      "speechRegister": "low-voice"
+    },
+    {
+      "npcId": "sr-npc-3",
+      "npcName": "Gideon Ash",
+      "disposition": "hostile",
+      "facts": [
+        "Bible roster: rival"
+      ],
+      "lastSeenTurn": 0,
+      "roleHint": "rival",
+      "aliases": [
+        "Gideon"
+      ],
+      "met": false,
+      "present": false,
+      "goal": {
+        "motivation": "Reputation",
+        "target": "outranking the player",
+        "topic": "the rivalry"
+      },
+      "need": "proof they are ahead",
+      "offer": "a contested lead",
+      "attitude": "hostile",
+      "traits": [
+        "Hostile",
+        "sharp"
+      ],
+      "speechRegister": "edged"
+    }
+  ],
+  "locationSheet": null,
+  "previousLocationSheet": null,
+  "lootPity": {
+    "byTier": {}
+  },
+  "tutorialProgress": {
+    "completed": {},
+    "firstChestUncommonBiasPending": true,
+    "fullStatusUnlocked": false,
+    "stickyFailScheduled": false
+  },
+  "places": [
+    {
+      "id": "place_salt-road-waystation",
+      "name": "Salt Road Waystation",
+      "aliases": [
+        "the waystation",
+        "Salt Road"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "mapCanonical": true,
+      "ground": "road"
+    },
+    {
+      "id": "place_consul-caravan-camp",
+      "name": "Consul Caravan Camp",
+      "aliases": [
+        "caravan camp",
+        "the caravan",
+        "Consul Caravan Camp"
+      ],
+      "threatTier": 2,
+      "dangerTier": 2,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "mapCanonical": true,
+      "kind": "camp",
+      "discovered": true,
+      "knownOrder": 0,
+      "discoveredKeys": [
+        "place_where-this-tale-opens"
+      ],
+      "ground": "road",
+      "exits": [
+        "Salt Road Waystation",
+        "Safehouse Alley",
+        "Harbor Fence",
+        "Bribe Market"
+      ],
+      "cardBuiltTurn": 0
+    },
+    {
+      "id": "place_safehouse-alley",
+      "name": "Safehouse Alley",
+      "aliases": [
+        "the safehouse",
+        "Vessa's alley"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "mapCanonical": true,
+      "ground": "streets"
+    },
+    {
+      "id": "place_harbor-fence",
+      "name": "Harbor Fence",
+      "aliases": [
+        "the fence",
+        "harbor buyer"
+      ],
+      "threatTier": 2,
+      "dangerTier": 2,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "mapCanonical": true,
+      "ground": "coast"
+    },
+    {
+      "id": "place_bribe-market",
+      "name": "Bribe Market",
+      "aliases": [
+        "the bribe market"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "mapCanonical": true,
+      "ground": "streets"
+    },
+    {
+      "id": "place_checkpoint-rise",
+      "name": "Checkpoint Rise",
+      "aliases": [
+        "the checkpoint"
+      ],
+      "threatTier": 2,
+      "dangerTier": 2,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "mapCanonical": true,
+      "ground": "road"
+    },
+    {
+      "id": "place_port-crescent",
+      "name": "Port Crescent",
+      "kind": "town",
+      "loreName": "Port Crescent",
+      "aliases": [
+        "Crescent Port",
+        "the harbor city",
+        "Port Crescent",
+        "port-crescent"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "region",
+      "arcStatus": "open",
+      "biome": "coast",
+      "settlementKind": "city",
+      "regionId": "harbor-ring",
+      "mapCanonical": true,
+      "allowsDungeon": false,
+      "questCardsSeeded": true,
+      "questCards": [
+        {
+          "id": "place_port-crescent:harbour-crate-missing",
+          "templateId": "harbour-crate-missing",
+          "label": "Find the crate missing off the quay",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Port Crescent"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        },
+        {
+          "id": "place_port-crescent:harbour-nets-mending",
+          "templateId": "harbour-nets-mending",
+          "label": "Help mend the torn nets",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Port Crescent"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        }
+      ],
+      "ground": "streets"
+    },
+    {
+      "id": "place_ferry-pier",
+      "name": "Ferry Pier",
+      "kind": "town",
+      "loreName": "Ferry Pier",
+      "aliases": [
+        "Ferry Pier",
+        "ferry-pier"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "coast",
+      "settlementKind": "shore",
+      "regionId": "harbor-ring",
+      "mapCanonical": true,
+      "allowsDungeon": false,
+      "questCardsSeeded": true,
+      "questCards": [
+        {
+          "id": "place_ferry-pier:harbour-tide-find",
+          "templateId": "harbour-tide-find",
+          "label": "See what the tide uncovered",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Ferry Pier"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        },
+        {
+          "id": "place_ferry-pier:harbour-boat-overdue",
+          "templateId": "harbour-boat-overdue",
+          "label": "Look into the boat that did not come back",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Ferry Pier"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        }
+      ],
+      "ground": "coast"
+    },
+    {
+      "id": "place_stilt-hamlet",
+      "name": "Stilt Hamlet",
+      "kind": "town",
+      "loreName": "Stilt Hamlet",
+      "aliases": [
+        "Stilt Hamlet",
+        "stilt-hamlet"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "wetland",
+      "settlementKind": "village",
+      "regionId": "reed-flats",
+      "mapCanonical": true,
+      "allowsDungeon": false,
+      "questCardsSeeded": true,
+      "questCards": [
+        {
+          "id": "place_stilt-hamlet:farm-broken-fence",
+          "templateId": "farm-broken-fence",
+          "label": "Mend the broken fence",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Stilt Hamlet"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        },
+        {
+          "id": "place_stilt-hamlet:farm-buyer-unpaid",
+          "templateId": "farm-buyer-unpaid",
+          "label": "Collect from the buyer who never paid",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Stilt Hamlet"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        }
+      ],
+      "ground": "marsh"
+    },
+    {
+      "id": "place_spice-quay",
+      "name": "Spice Quay",
+      "kind": "town",
+      "loreName": "Spice Quay",
+      "aliases": [
+        "Spice Quay",
+        "spice-quay"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "trade",
+      "settlementKind": "town",
+      "regionId": "salt-markets",
+      "mapCanonical": true,
+      "allowsDungeon": false,
+      "questCardsSeeded": true,
+      "questCards": [
+        {
+          "id": "place_spice-quay:city-delivery",
+          "templateId": "city-delivery",
+          "label": "Deliver a parcel across town",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Spice Quay"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        },
+        {
+          "id": "place_spice-quay:city-notice-board",
+          "templateId": "city-notice-board",
+          "label": "Take the job on the notice board",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Spice Quay"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        }
+      ],
+      "ground": "streets"
+    },
+    {
+      "id": "place_mistwood-lodge",
+      "name": "Mistwood Lodge",
+      "kind": "inn",
+      "loreName": "Mistwood Lodge",
+      "aliases": [
+        "Mistwood Lodge",
+        "mistwood-lodge"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "forest",
+      "settlementKind": "landmark",
+      "regionId": "mistwood",
+      "mapCanonical": true,
+      "allowsDungeon": true,
+      "ground": "forest"
+    },
+    {
+      "id": "place_beacon-cliff",
+      "name": "Beacon Cliff",
+      "kind": "town",
+      "loreName": "Beacon Cliff",
+      "aliases": [
+        "Beacon Cliff",
+        "beacon-cliff"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "coast",
+      "settlementKind": "shore",
+      "regionId": "cliffwatch",
+      "mapCanonical": true,
+      "allowsDungeon": false,
+      "questCardsSeeded": true,
+      "questCards": [
+        {
+          "id": "place_beacon-cliff:harbour-tide-find",
+          "templateId": "harbour-tide-find",
+          "label": "See what the tide uncovered",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Beacon Cliff"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        },
+        {
+          "id": "place_beacon-cliff:harbour-boat-overdue",
+          "templateId": "harbour-boat-overdue",
+          "label": "Look into the boat that did not come back",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Beacon Cliff"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        }
+      ],
+      "ground": "coast"
+    },
+    {
+      "id": "place_vent-camp",
+      "name": "Vent Camp",
+      "kind": "dungeon",
+      "loreName": "Vent Camp",
+      "aliases": [
+        "Vent Camp",
+        "vent-camp"
+      ],
+      "threatTier": 3,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "desert",
+      "settlementKind": "ruin",
+      "regionId": "ash-caldera",
+      "mapCanonical": true,
+      "allowsDungeon": true,
+      "ground": "road"
+    },
+    {
+      "id": "place_wreck-cut",
+      "name": "Wreck Cut",
+      "kind": "dungeon",
+      "loreName": "Wreck Cut",
+      "aliases": [
+        "Wreck Cut",
+        "wreck-cut"
+      ],
+      "threatTier": 1,
+      "dangerTier": 1,
+      "mapScale": "street",
+      "arcStatus": "open",
+      "biome": "sea",
+      "settlementKind": "shore",
+      "regionId": "outer-reef",
+      "mapCanonical": true,
+      "allowsDungeon": true,
+      "questCardsSeeded": true,
+      "questCards": [
+        {
+          "id": "place_wreck-cut:harbour-tide-find",
+          "templateId": "harbour-tide-find",
+          "label": "See what the tide uncovered",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Wreck Cut"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        },
+        {
+          "id": "place_wreck-cut:harbour-boat-overdue",
+          "templateId": "harbour-boat-overdue",
+          "label": "Look into the boat that did not come back",
+          "params": {
+            "who": "",
+            "what": "",
+            "where": "Wreck Cut"
+          },
+          "source": "seed",
+          "status": "open",
+          "offeredTurn": 0
+        }
+      ],
+      "ground": "coast"
+    }
+  ],
+  "campaignMemory": {
+    "campaignSummary": null,
+    "personalitySummary": null,
+    "turnSummaries": [],
+    "pins": [],
+    "consequences": [],
+    "lastCampaignSummaryTurn": 0,
+    "lastTurnSummaryTurn": 0
+  },
+  "statusReveal": "minimal",
+  "pendingTurn": null,
+  "stateTxLog": [],
+  "campaignContract": {
+    "bibleId": "salt-road-heist",
+    "storyName": "Salt Road Heist",
+    "engineMode": "rpg",
+    "premise": "Salt Road Heist: You and a small crew plan to steal a salt-tax ledger from the Consul’s caravan before it reaches the coast. Allies want cuts. Rivals want your names. The story tracks trust, heat, and what you owe after the score.\n\nOPENING KIT (AUTHORITY): The player's inventory and worn clothes ARE the kit below. Use this kit. Do not invent extra starting gear onto the sheet. NPCs may offer gear as a bargain; it is not inventory until the player accepts. Do not dress them as a fantasy traveler unless this premise is a fantasy arrival.\n- Road clothes (worn/held): Worn on the Salt Road\n- Crew Token: Campaign: Salt Road Heist\n\nNo opening quest yet — do not invent quest log entries. Guide Book hooks stay unspoken until the System reveals them.",
+    "characterName": "Jax",
+    "startingLocation": "Consul Caravan Camp",
+    "kitRail": [
+      "Road clothes"
+    ],
+    "starterQuestIds": [
+      "salt-road-heist-quest-1"
+    ],
+    "pickedHookId": "consul-caravan-camp",
+    "frozenTurn": 0,
+    "frozenAt": 1798062456908
+  },
+  "campaignDivergences": [],
+  "hookArc": {
+    "stage": "identity",
+    "identityDone": true,
+    "firstChoiceDone": false,
+    "consequenceSeen": false,
+    "updatedTurn": 0
+  },
+  "recentBeatFingerprints": [],
+  "gold": 0,
+  "worldLedger": {
+    "clock": {
+      "day": 0,
+      "week": 0
+    },
+    "caravans": [],
+    "deals": [],
+    "holdings": [],
+    "hostiles": [],
+    "actors": [],
+    "pendingHiddenEvents": [],
+    "factionStandings": [
+      {
+        "id": "vessa-crew",
+        "name": "Vessa's Crew",
+        "standing": "friendly",
+        "influence": 8,
+        "notes": "One score. Heat decides who you still trust."
+      },
+      {
+        "id": "consul-road",
+        "name": "Consul's Road Guard",
+        "standing": "unfriendly",
+        "influence": -8,
+        "notes": "Protect the salt-tax ledger at all costs."
+      }
+    ]
+  },
+  "gmStrictness": "standard",
+  "statDisplayMode": "inline",
+  "turnFrameTheme": {
+    "icon": "🎲",
+    "accentColor": "cyan-400",
+    "frameStyle": "minimal-holo"
+  },
+  "currentCoordinates": {
+    "q": 0,
+    "r": 0,
+    "tier": 2,
+    "z": 0
+  },
+  "activeEncounter": null,
+  "campaignStyleRail": null,
+  "currentLocation": "Consul Caravan Camp",
+  "worldAtlas": {
+    "outlineId": "crescent-isles",
+    "outlineName": "The Crescent Isles",
+    "description": "A broken ring of islands around a calm inner sea. Trade lanes hug the coasts; the outer reefs are unmarked.",
+    "currentRegionId": "harbor-ring",
+    "regions": [
+      {
+        "id": "harbor-ring",
+        "name": "Harbor Ring",
+        "blurb": "Busy ports and ferry piers on the inner crescent.",
+        "connections": [
+          "reed-flats",
+          "salt-markets"
+        ],
+        "tags": [
+          "coast",
+          "town"
+        ],
+        "revealed": true
+      },
+      {
+        "id": "reed-flats",
+        "name": "Reed Flats",
+        "blurb": "Shallow wetlands and stilt villages.",
+        "connections": [
+          "harbor-ring",
+          "mistwood"
+        ],
+        "tags": [
+          "wetland"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "salt-markets",
+        "name": "Salt Markets",
+        "blurb": "Warehouse quays and spice sheds.",
+        "connections": [
+          "harbor-ring",
+          "cliffwatch"
+        ],
+        "tags": [
+          "trade"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "mistwood",
+        "name": "Mistwood",
+        "blurb": "Foggy timber isle with old stone markers.",
+        "connections": [
+          "reed-flats",
+          "ash-caldera"
+        ],
+        "tags": [
+          "forest"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "cliffwatch",
+        "name": "Cliffwatch",
+        "blurb": "Sheer outer cliffs and a lonely beacon.",
+        "connections": [
+          "salt-markets",
+          "outer-reef"
+        ],
+        "tags": [
+          "coast"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "ash-caldera",
+        "name": "Ash Caldera",
+        "blurb": "Warm black sand and sealed volcanic vents.",
+        "connections": [
+          "mistwood",
+          "outer-reef"
+        ],
+        "tags": [
+          "hazard",
+          "desert"
+        ],
+        "revealed": false
+      },
+      {
+        "id": "outer-reef",
+        "name": "Outer Reef",
+        "blurb": "Shipwrecks and uncharted cuts through coral.",
+        "connections": [
+          "cliffwatch",
+          "ash-caldera"
+        ],
+        "tags": [
+          "sea",
+          "danger"
+        ],
+        "revealed": false
+      }
+    ],
+    "settlements": [
+      {
+        "id": "port-crescent",
+        "name": "Port Crescent",
+        "regionId": "harbor-ring",
+        "kind": "city",
+        "biome": "coast",
+        "blurb": "Main harbor city on the inner ring.",
+        "aliases": [
+          "Crescent Port",
+          "the harbor city"
+        ],
+        "questTags": [
+          "trade",
+          "fishing",
+          "social"
+        ]
+      },
+      {
+        "id": "ferry-pier",
+        "name": "Ferry Pier",
+        "regionId": "harbor-ring",
+        "kind": "shore",
+        "placeKind": "town",
+        "biome": "coast",
+        "blurb": "Public piers and ticket sheds.",
+        "questTags": [
+          "fishing",
+          "trade"
+        ]
+      },
+      {
+        "id": "stilt-hamlet",
+        "name": "Stilt Hamlet",
+        "regionId": "reed-flats",
+        "kind": "village",
+        "biome": "wetland",
+        "blurb": "Reed houses on stilts.",
+        "questTags": [
+          "fishing",
+          "farming"
+        ]
+      },
+      {
+        "id": "spice-quay",
+        "name": "Spice Quay",
+        "regionId": "salt-markets",
+        "kind": "town",
+        "biome": "trade",
+        "blurb": "Warehouse town of salt and spice.",
+        "questTags": [
+          "trade",
+          "social"
+        ]
+      },
+      {
+        "id": "mistwood-lodge",
+        "name": "Mistwood Lodge",
+        "regionId": "mistwood",
+        "kind": "landmark",
+        "placeKind": "inn",
+        "biome": "forest",
+        "blurb": "Timber lodge and trailhead.",
+        "allowsDungeon": true,
+        "questTags": [
+          "combat",
+          "ruin"
+        ]
+      },
+      {
+        "id": "beacon-cliff",
+        "name": "Beacon Cliff",
+        "regionId": "cliffwatch",
+        "kind": "shore",
+        "placeKind": "town",
+        "biome": "coast",
+        "blurb": "Lonely lighthouse shore.",
+        "questTags": [
+          "fishing",
+          "combat"
+        ]
+      },
+      {
+        "id": "vent-camp",
+        "name": "Vent Camp",
+        "regionId": "ash-caldera",
+        "kind": "ruin",
+        "biome": "desert",
+        "blurb": "Ash-camp near sealed vents — nothing grows here.",
+        "allowsDungeon": true,
+        "questTags": [
+          "combat",
+          "ruin",
+          "mining"
+        ]
+      },
+      {
+        "id": "wreck-cut",
+        "name": "Wreck Cut",
+        "regionId": "outer-reef",
+        "kind": "shore",
+        "placeKind": "dungeon",
+        "biome": "sea",
+        "blurb": "Coral cut through shipwrecks.",
+        "allowsDungeon": true,
+        "questTags": [
+          "combat",
+          "dungeon",
+          "fishing"
+        ]
+      }
+    ]
+  },
+  "legends": [
+    {
+      "id": "legend-world-port-crescent",
+      "regionId": "harbor-ring",
+      "publicRumour": "A story says Port Crescent is not what the name claims.",
+      "accuracy": "half",
+      "hiddenTruth": "Port Crescent was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "port-crescent",
+        "label": "Port Crescent"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    },
+    {
+      "id": "legend-world-stilt-hamlet",
+      "regionId": "reed-flats",
+      "publicRumour": "Stilt Hamlet is where the story says it is.",
+      "accuracy": "truth",
+      "hiddenTruth": "Stilt Hamlet was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "stilt-hamlet",
+        "label": "Stilt Hamlet"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    },
+    {
+      "id": "legend-world-spice-quay",
+      "regionId": "salt-markets",
+      "publicRumour": "Spice Quay is where the story says it is.",
+      "accuracy": "truth",
+      "hiddenTruth": "Spice Quay was placed by the engine.",
+      "target": {
+        "kind": "place",
+        "id": "spice-quay",
+        "label": "Spice Quay"
+      },
+      "status": "rumour",
+      "links": [],
+      "createdTurn": 0,
+      "lastToldDay": 0,
+      "origin": "world"
+    }
+  ],
+  "choices": [],
+  "sandboxAwardKeys": [],
+  "mapFocusPlace": null,
+  "pendingGeneratedOpening": false,
+  "openingEstablishment": {
+    "pending": [],
+    "answers": {
+      "where": "Consul Caravan Camp",
+      "name": "Jax",
+      "wear": "everyday street clothes",
+      "look": "everyday street clothes"
+    },
+    "complete": true,
+    "registrar": {
+      "voice": "inworld",
+      "label": "THE STORY",
+      "startLine": "Who are you, and where does this open?"
+    },
+    "sceneWritten": true,
+    "mode": "scene",
+    "pickedHook": "Who you are: a cutter on the Salt Road crew, starting at the Consul caravan’s night camp\nHow you got here: The thief wants your move on the lockbox.\nLocation: the Consul caravan’s night camp\nWho is here / who summoned: the thief beside you\nWhat's pressing: The thief wants your move on the lockbox. the thief beside you is waiting on your move.\nIf you refuse: Go loud and Heat rises before dawn.",
+    "pickedHookId": "consul-caravan-camp",
+    "pickedHookFallback": "Night camp on the Salt Road. You are already on the job, crouched in the wagon-shadow. The tax ledger sits in an iron lockbox a few feet away. Armed hirelings move between lanterns. Go loud and Heat rises before dawn. The thief beside you has picks out and is waiting on your move.",
+    "aloneArrival": false,
+    "castNpcIds": [],
+    "card": {
+      "place": "Consul Caravan Camp",
+      "cast": "the thief",
+      "castNames": [
+        "the thief beside you"
+      ],
+      "props": [],
+      "names": [
+        "Salt",
+        "Road",
+        "Consul",
+        "Heat"
+      ]
+    }
+  },
+  "gmPersonality": "chilled-gm",
+  "sceneFacts": {
+    "crowd": "present",
+    "noise": "voices",
+    "present": [
+      "the thief"
+    ],
+    "props": [],
+    "lastBeat": "people are present; dawn",
+    "updatedTurn": 1,
+    "timeOfDay": "dawn",
+    "weather": "unknown",
+    "indoor": false,
+    "tension": "tense",
+    "searchedEmpty": [],
+    "emptyContainers": [],
+    "crowdCount": 2,
+    "cameraLock": {
+      "scale": "outdoor",
+      "label": "Consul Caravan Camp",
+      "lockedTurn": 1
+    },
+    "lastSnapshotGist": {
+      "location": "Consul Caravan Camp",
+      "crowd": "present (~2)",
+      "crowdCount": 2,
+      "presence": "the thief",
+      "lastBeat": "people are present; dawn",
+      "turn": 1
+    },
+    "givenAway": [],
+    "resolvedCrises": [],
+    "worldTags": []
+  },
+  "offeredPad": null,
+  "activeDungeon": {
+    "blueprintId": "local-area",
+    "dungeonName": "Consul Caravan Camp",
+    "tier": 3,
+    "parentCoordinates": {
+      "q": 0,
+      "r": 0,
+      "tier": 2,
+      "z": 0
+    },
+    "currentZLevel": 0,
+    "currentNodeId": "local_0",
+    "visitedNodeIds": [
+      "local_0"
+    ],
+    "clearedNodeIds": [],
+    "nodes": [
+      {
+        "id": "local_0",
+        "name": "Consul Caravan Camp",
+        "description": "You are here: Consul Caravan Camp.",
+        "connections": [
+          "local_1",
+          "local_2",
+          "local_3",
+          "local_4",
+          "local_5"
+        ],
+        "coordinates": {
+          "x": 2,
+          "y": 2
+        },
+        "zLevel": 0,
+        "tags": [
+          "here",
+          "entry"
+        ]
+      },
+      {
+        "id": "local_1",
+        "name": "Salt Road Waystation",
+        "description": "Salt Road Waystation, near Consul Caravan Camp.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 1,
+          "y": 2
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_2",
+        "name": "Safehouse Alley",
+        "description": "Safehouse Alley, near Consul Caravan Camp.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 3,
+          "y": 2
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_3",
+        "name": "Harbor Fence",
+        "description": "Harbor Fence, near Consul Caravan Camp.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 2,
+          "y": 1
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_4",
+        "name": "Bribe Market",
+        "description": "Bribe Market, near Consul Caravan Camp.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 2,
+          "y": 3
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      },
+      {
+        "id": "local_5",
+        "name": "Checkpoint Rise",
+        "description": "Checkpoint Rise, near Consul Caravan Camp.",
+        "connections": [
+          "local_0"
+        ],
+        "coordinates": {
+          "x": 1,
+          "y": 1
+        },
+        "zLevel": 0,
+        "tags": [
+          "local"
+        ]
+      }
+    ]
+  }
+}

@@ -438,12 +438,12 @@ export function encounterBlocksTravel(state: GameState): boolean {
 
 /** Batch Z — ChoiceCompiler pad filters. */
 export function canTravelInFsmState(state: GameState): boolean {
-  const enc = state.activeEncounter ?? state.pendingEncounter;
+  const enc = state.activeEncounter ?? state.sceneFacts?.pendingEncounter;
   if (enc?.caught || isEncounterEngaged(state) || state.sceneFacts?.pendingEncounter) return false;
   return true;
 }
 export function canInspectInFsmState(state: GameState): boolean {
-  return !(state.activeEncounter ?? state.pendingEncounter)?.caught;
+  return !(state.activeEncounter ?? state.sceneFacts?.pendingEncounter)?.caught;
 }
 export function canShopInFsmState(state: GameState): boolean {
   return !isEncounterEngaged(state);
@@ -451,7 +451,7 @@ export function canShopInFsmState(state: GameState): boolean {
 export function getAllowedCombatActions(state: GameState): {
   attack: boolean; flee: boolean; parley: boolean; plead: boolean; struggle: boolean; surrender: boolean;
 } {
-  const enc = state.activeEncounter ?? state.pendingEncounter;
+  const enc = state.activeEncounter ?? state.sceneFacts?.pendingEncounter;
   if (enc?.caught) return { attack: true, flee: false, parley: false, plead: true, struggle: true, surrender: true };
   if (enc && isEncounterEngaged(state)) {
     return { attack: true, flee: fleeAvailable(enc), parley: parleyAvailable(enc), plead: false, struggle: false, surrender: false };

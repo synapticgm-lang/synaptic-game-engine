@@ -232,7 +232,7 @@ export function getDiscoveredSettlements(
  */
 export function filterDiscoveredFactions(
   state: GameState
-): typeof state.worldLedger.factionStandings {
+): NonNullable<GameState['worldLedger']>['factionStandings'] {
   const factions = state.worldLedger?.factionStandings ?? [];
   if (!factions.length) return factions;
 

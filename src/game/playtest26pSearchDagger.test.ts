@@ -44,15 +44,15 @@ describe('playtest26p search continuity + dagger ground', () => {
   });
 
   it('rejects invented dagger when kit has only clothes + sealed bag', () => {
-    const state = {
+    const state: Pick<GameState, 'inventory' | 'sceneFacts' | 'locationSheet' | 'containers'> = {
       inventory: [
-        { id: '1', name: 'The clothes you had on when the light took you', equipped: true },
-        { id: '2', name: 'Bag', description: 'sealed' },
+        { id: '1', name: 'The clothes you had on when the light took you', rarity: 'Common', quantity: 1, equipped: true },
+        { id: '2', name: 'Bag', rarity: 'Common', quantity: 1, description: 'sealed' },
       ],
       sceneFacts: baseFacts(),
       locationSheet: undefined,
       containers: [],
-    } as Pick<GameState, 'inventory' | 'sceneFacts' | 'locationSheet' | 'containers'>;
+    };
 
     expect(groundedWeaponNames(state)).toEqual([]);
 

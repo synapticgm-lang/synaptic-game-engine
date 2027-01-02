@@ -58,7 +58,7 @@ describe('playtest31uBatchU', () => {
           engagedTurnCount: 1,
           failedFleeCount: 0,
           failedParleyCount: 0,
-        } as GameState['activeEncounter'],
+        } as unknown as GameState['activeEncounter'],
         sceneFacts: {
           crowd: 'present',
           noise: 'voices',
@@ -67,7 +67,7 @@ describe('playtest31uBatchU', () => {
           lastBeat: '',
           updatedTurn: 9,
         },
-      } as GameState;
+      } as unknown as GameState;
       const move = codedSceneMove(state);
       expect(isStitchBankFingerprint(move)).toBe(false);
       expect(move).toMatch(/press the attack|parley|skirmish|blade/i);
@@ -96,7 +96,7 @@ describe('playtest31uBatchU', () => {
       state = {
         ...state,
         currentLocation: 'West Wall',
-        previousLocationSheet: { name: 'Lowmarket', mapScale: 'street' } as GameState['previousLocationSheet'],
+        previousLocationSheet: { name: 'Lowmarket', mapScale: 'street' } as unknown as GameState['previousLocationSheet'],
         sceneFacts: {
           crowd: 'present',
           noise: 'voices',
@@ -110,7 +110,7 @@ describe('playtest31uBatchU', () => {
             lockedTurn: 0,
           },
         },
-      } as GameState;
+      } as unknown as GameState;
       const prose = 'Dust hangs over the ramparts.';
       const out = enforceCameraOnProse(prose, state, 'Travel toward West Wall');
       expect(out).not.toMatch(/Sevenfold Circle/i);
@@ -168,7 +168,7 @@ describe('playtest31uBatchU', () => {
           failedFleeCount: 0,
           failedParleyCount: 0,
         },
-      } as GameState;
+      } as unknown as GameState;
       const compiled = compileChoices(
         state,
         ['Travel toward West Wall', 'Press the attack', 'Parley'],
@@ -218,7 +218,7 @@ describe('playtest31uBatchU', () => {
             timestamp: 2,
           },
         ],
-      } as GameState;
+      } as unknown as GameState;
       const violations = scanReadabilityViolations(state);
       expect(violations.some((v) => v.kind === 'stitch-leak')).toBe(true);
       expect(violations.some((v) => v.kind === 'choice-leak')).toBe(true);

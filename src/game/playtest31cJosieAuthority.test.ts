@@ -35,7 +35,7 @@ function summonedNameCover(): GameState {
       registrar: { voice: 'inworld', label: 'THE CIRCLE', startLine: 'Light, then stone.' },
       sceneWritten: true,
       mode: 'weave',
-    } as OpeningEstablishment,
+    } as unknown as OpeningEstablishment,
     sceneFacts: {
       crowd: 'present',
       noise: 'voices',
@@ -116,7 +116,7 @@ describe('playtest31c — Josie authority owners', () => {
       nodes: [{ id: 'entry', name: 'Entry', links: [] }],
       visitedNodeIds: ['entry'],
       clearedNodeIds: [],
-    } as GameState['activeDungeon'];
+    } as unknown as GameState['activeDungeon'];
     state.sceneFacts = { ...state.sceneFacts!, indoor: true };
 
     const snapped = enforceCameraOnState(state, 'Josie');

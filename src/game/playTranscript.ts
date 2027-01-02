@@ -1,4 +1,5 @@
 import type { GameState, LogEntry } from './types';
+import type { OptionCooldown } from './optionDiversityContract';
 import {
   inventsPresenceOnEmptyScene,
   normalizeStoryCorpus,
@@ -244,7 +245,19 @@ export function commitOfferedPad(state: GameState, gmEntryId?: string, storyPros
     if (c.entityId) rec.entityId = c.entityId;
     return rec;
   });
-  const cooldowns = updateCooldowns(labels, state.turn ?? 0, new Map(Object.entries(state.qualityGovernance?.optionCooldowns ?? {})));
+  const cooldownEntries: Array<[string, OptionCooldown]> = [];
+  for (const [key, value] of Object.entries(state.qualityGovernance?.optionCooldowns ?? {})) {
+    if (!value || typeof value !== 'object') continue;
+    const row = value as Partial<OptionCooldown>;
+    if (typeof row.canonical !== 'string' || typeof row.lastOfferedTurn !== 'number') continue;
+    cooldownEntries.push([key, {
+      canonical: row.canonical,
+      lastOfferedTurn: row.lastOfferedTurn,
+      offerCount: typeof row.offerCount === 'number' ? row.offerCount : 0,
+      cooldownTurns: typeof row.cooldownTurns === 'number' ? row.cooldownTurns : 0,
+    }]);
+  }
+  const cooldowns = updateCooldowns(labels, state.turn ?? 0, new Map(cooldownEntries));
   const log = [...(state.log ?? [])];
   const byId = gmEntryId ? log.findIndex((e) => e?.role === 'gm' && e.id === gmEntryId) : -1;
   let at = byId;

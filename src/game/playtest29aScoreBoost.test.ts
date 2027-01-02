@@ -212,7 +212,7 @@ describe('playtest29a — Manus score boost terminal authority', () => {
     const mush = rewriteInvalidReferences(
       'You face the mark near a nearby building by the panel.',
       ctx,
-      { themCount: 0, thisPlaceCount: 0, strangerCount: 0, brokenChoiceCount: 0, references: [], shouldRegenerate: false }
+      { themCount: 0, thisPlaceCount: 0, strangerCount: 0, brokenChoiceCount: 0, hubRoleMadlibCount: 0, references: [], shouldRegenerate: false }
     );
     // Batch V: the mark / the panel are never mapped onto a speaker; nearby building becomes HERE.
     expect(mush).toMatch(/\bthe mark\b/);
@@ -222,7 +222,7 @@ describe('playtest29a — Manus score boost terminal authority', () => {
     const plain = rewriteInvalidReferences(
       'You face the mark near a nearby building.',
       { ...ctx, locationName: 'Old Mill' },
-      { themCount: 0, thisPlaceCount: 0, strangerCount: 0, brokenChoiceCount: 0, references: [], shouldRegenerate: false }
+      { themCount: 0, thisPlaceCount: 0, strangerCount: 0, brokenChoiceCount: 0, hubRoleMadlibCount: 0, references: [], shouldRegenerate: false }
     );
     expect(plain.toLowerCase()).not.toMatch(/nearby building/);
     expect(plain).toMatch(/Old Mill/);

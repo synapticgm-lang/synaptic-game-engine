@@ -29,6 +29,7 @@ import { isGenericMapPlace } from '../game/questPlay';
 import { isInteriorMap, isInteriorPlace, isStreetMap, mapScaleLabel } from '../game/placeAuthority';
 import type { Location3D } from '../game/types';
 import { exteriorDoor, exteriorWalls, planRoomOf, windowMarks } from '../game/floorPlan';
+import { useModalShell } from './useModalShell';
 
 interface DungeonMapModalProps {
   isOpen: boolean;
@@ -140,6 +141,12 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
     if (isOpen) onEnsureLocalMap?.();
   }, [isOpen, activeDungeon, onEnsureLocalMap]);
 
+  const { shellRef, dialogProps, titleId } = useModalShell({
+    onClose,
+    open: isOpen,
+    titleId: 'adventure-map-title',
+  });
+
   const displayDungeon = useMemo(() => {
     const raw = (() => {
       if (activeDungeon) return activeDungeon;
@@ -230,18 +237,23 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
 
   if (!displayDungeon) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+      <div
+        ref={shellRef}
+        className="fixed inset-0 z-50 flex items-center justify-center overflow-x-hidden bg-black/80 backdrop-blur-sm p-3 sm:p-4"
+        {...dialogProps}
+      >
         <div className="sgm-turn-frame sgm-info-panel sgm-adventure-map-shell relative w-full max-w-lg rounded-xl border shadow-2xl p-6">
           <div className="sgm-turn-frame-bar h-1 w-full -mx-6 -mt-6 mb-4 rounded-t-xl" />
           <div className="sgm-adventure-map-header flex items-start justify-between gap-3 pb-4 border-b border-slate-800/80">
             <div>
               <p className="sgm-adventure-map-scale text-[10px] mb-1">Adventure map</p>
-              <h2 className="sgm-info-heading sgm-adventure-map-title text-xl font-bold">Local map pending</h2>
+              <h2 id={titleId} className="sgm-info-heading sgm-adventure-map-title text-xl font-bold">Local map pending</h2>
             </div>
             <button
               data-dismiss=""
               onClick={onClose}
-              className="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-sm transition"
+              aria-label="Close map"
+              className="min-h-[44px] min-w-[44px] px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-sm transition"
             >
               Close
             </button>
@@ -284,8 +296,12 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
   const mapScaleInterior = isHallPlan ? mapScaleLabel('interior') : mapScaleLabel('dungeon');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-      <div className="sgm-turn-frame sgm-info-panel sgm-adventure-map-shell relative w-full max-w-4xl rounded-xl border p-6 shadow-2xl flex flex-col max-h-[90vh]">
+    <div
+      ref={shellRef}
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-x-hidden bg-black/80 backdrop-blur-sm p-3 sm:p-4"
+      {...dialogProps}
+    >
+      <div className="sgm-turn-frame sgm-info-panel sgm-adventure-map-shell relative flex w-full max-w-4xl max-h-[90vh] flex-col overflow-hidden rounded-xl border p-4 shadow-2xl sm:p-6">
         <div className="sgm-turn-frame-bar h-1 w-full -mx-6 -mt-6 mb-4 rounded-t-xl" />
 
         <div className="sgm-adventure-map-header flex justify-between items-center pb-4 border-b border-slate-700/80">
@@ -303,7 +319,7 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
                 </span>
               )}
             </div>
-            <h2 className="sgm-info-heading sgm-adventure-map-title text-xl font-bold flex items-center gap-2">
+            <h2 id={titleId} className="sgm-info-heading sgm-adventure-map-title text-xl font-bold flex items-center gap-2">
               {displayDungeon.dungeonName}
             </h2>
             <p className="text-xs text-slate-400 flex items-center gap-1.5 mt-0.5">
@@ -328,7 +344,8 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
           <button
             data-dismiss=""
             onClick={onClose}
-            className="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 text-sm transition"
+            aria-label="Close map"
+            className="min-h-[44px] min-w-[44px] px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 text-sm transition"
           >
             Close
           </button>
@@ -371,9 +388,9 @@ export const DungeonMapModal: React.FC<DungeonMapModalProps> = ({
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <MapLegend street={isStreet} />
           <div className="flex items-center gap-1" role="group" aria-label="Map zoom">
-            <button type="button" onClick={() => zoomBy(1 / 1.25)} aria-label="Zoom out" className="h-7 w-7 rounded border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 text-sm">−</button>
-            <button type="button" onClick={() => zoomBy(1.25)} aria-label="Zoom in" className="h-7 w-7 rounded border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 text-sm">+</button>
-            <button type="button" onClick={fitView} className="h-7 rounded border border-slate-700 bg-slate-900/80 px-2 text-xs text-slate-200 hover:border-slate-500">
+            <button type="button" onClick={() => zoomBy(1 / 1.25)} aria-label="Zoom out" className="h-11 w-11 rounded border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 text-sm">−</button>
+            <button type="button" onClick={() => zoomBy(1.25)} aria-label="Zoom in" className="h-11 w-11 rounded border border-slate-700 bg-slate-900/80 text-slate-200 hover:border-slate-500 text-sm">+</button>
+            <button type="button" onClick={fitView} className="min-h-[44px] rounded border border-slate-700 bg-slate-900/80 px-3 text-xs text-slate-200 hover:border-slate-500">
               {isHallPlan ? 'Fit floor' : 'Fit map'}
             </button>
           </div>

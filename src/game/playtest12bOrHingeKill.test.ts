@@ -17,7 +17,7 @@ import {
 import type { GameState } from './types';
 
 function emptyState(): GameState {
-  return createInitialState(undefined, 'litrpg') as GameState;
+  return createInitialState(undefined, 'litrpg') as unknown as GameState;
 }
 
 describe('playtest12b — or-hinge kill', () => {
@@ -64,11 +64,8 @@ describe('playtest12b — or-hinge kill', () => {
       const result = detectRepairSituation(input, state);
       // Should not trigger any repair, or only safety (not ambiguous_action)
       expect(result).not.toBe('ambiguous_action');
-      // @ts-expect-error - These types should not exist anymore
       expect(result).not.toBe('protest');
-      // @ts-expect-error
       expect(result).not.toBe('contradiction');
-      // @ts-expect-error
       expect(result).not.toBe('correction_needed');
     }
   });

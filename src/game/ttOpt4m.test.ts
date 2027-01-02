@@ -212,7 +212,7 @@ describe('q42-OPT4m LitRPG/RPG quest route data (OPT-4)', () => {
       openingEstablishment: { ...(s.openingEstablishment ?? {}), complete: true },
       currentLocation: 'the bell-tower of Valespire Cathedral',
       sceneFacts: {
-        crowd: 'empty',
+        crowd: 'none',
         noise: 'quiet',
         present: ['Orth'],
         props: [],

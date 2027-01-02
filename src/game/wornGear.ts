@@ -170,7 +170,7 @@ export function materializeWornClothes(
   const kept = inventory.filter((i) => !isReplaceableOutfit(i));
 
   const next = [...kept];
-  let reusedId = placeholders[0]?.id;
+  let reusedId: string | undefined = placeholders[0]?.id;
 
   for (const piece of pieces) {
     const existingReal = next.find(
@@ -179,7 +179,11 @@ export function materializeWornClothes(
     if (existingReal) continue;
     const id = reusedId;
     reusedId = undefined;
-    const worn = makeWornItem(piece, pocketOnly ? undefined : bag ?? placeholders[0]?.containerId, id);
+    const worn = makeWornItem(
+      piece,
+      pocketOnly ? undefined : bag ?? placeholders[0]?.containerId,
+      typeof id === 'string' ? id : undefined,
+    );
     next.push(worn);
   }
 

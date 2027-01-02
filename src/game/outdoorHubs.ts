@@ -611,11 +611,11 @@ export function hubTravelTargets(state: GameState): string[] {
           // 28g — unvisited hubs before visited ones
           return Number(visited.has(a.name.toLowerCase())) - Number(visited.has(b.name.toLowerCase()));
         })
-        .map((h) => ({ name: h.name, dungeon: isDungeonHub(h) }))
-    : (Array.isArray(extra) ? extra : []).map((h) => ({ name: h.name, dungeon: false }));
+        .map((h) => ({ id: h.id, name: h.name, dungeon: isDungeonHub(h) }))
+    : (Array.isArray(extra) ? extra : []).map((h) => ({ id: h.name, name: h.name, dungeon: false }));
   // OPT-5: closed places drop from exits until an engine event reopens them.
   // Inline place.arcStatus check (no openThreads import — outdoorHubs is edge-synced).
-  const open: Array<{ name: string; dungeon: boolean }> = [];
+  const open: Array<{ id: string; name: string; dungeon: boolean }> = [];
   // T10DIR — never travel to the current place (compare by hub id, then name).
   const hereHub = matchHub(fromBible, state.currentLocation);
   for (let i = 0; i < listed.length; i++) {

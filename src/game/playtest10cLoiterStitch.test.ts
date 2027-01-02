@@ -56,34 +56,34 @@ describe('playtest10c — loiter stitch + writer strip', () => {
   });
 
   it('first look is tier 1; no same-edges recycle line', () => {
-    const packet = buildCompletedEventPacket(ruin(), 'Look around');
+    const packet = buildCompletedEventPacket(ruin(), 'Look around', { typed: true });
     expect(packet.inspectStreak).toBe(1);
     const stitch = assemblePacketStitch(packet);
     expect(stitch).toBe('');
   });
 
   it('second look uses ledger focus; third+ stays exhausted', () => {
-    const first = prepareRetrospectiveWriterInput(ruin(), 'Look around');
+    const first = prepareRetrospectiveWriterInput(ruin(), 'Look around', { typed: true });
     expect(first.state.sceneFacts?.inspectStreak).toBe(1);
-    const second = prepareRetrospectiveWriterInput(first.state, 'Inspect the room');
+    const second = prepareRetrospectiveWriterInput(first.state, 'Inspect the room', { typed: true });
     expect(second.packet.inspectStreak).toBe(2);
     const t2 = assemblePacketStitch(second.packet);
     expect(t2).toBe('');
 
-    const third = prepareRetrospectiveWriterInput(second.state, 'Look around');
+    const third = prepareRetrospectiveWriterInput(second.state, 'Look around', { typed: true });
     expect(third.packet.inspectStreak).toBe(3);
     const t3 = assemblePacketStitch(third.packet);
     expect(t3).toBe('');
 
-    const fourth = prepareRetrospectiveWriterInput(third.state, 'Look around');
+    const fourth = prepareRetrospectiveWriterInput(third.state, 'Look around', { typed: true });
     expect(fourth.packet.inspectStreak).toBe(4);
     expect(assemblePacketStitch(fourth.packet)).toBe('');
   });
 
   it('travel / talk / HERE change reset the streak', () => {
-    const looked = prepareRetrospectiveWriterInput(ruin(), 'Look around');
-    const talked = prepareRetrospectiveWriterInput(looked.state, 'Talk to Wren');
-    expect(nextLoiterStreaks(talked.state, 'Talk to Wren')).toEqual({
+    const looked = prepareRetrospectiveWriterInput(ruin(), 'Look around', { typed: true });
+    const talked = prepareRetrospectiveWriterInput(looked.state, 'Talk to Wren', { typed: true });
+    expect(nextLoiterStreaks(talked.state, 'Talk to Wren', true)).toEqual({
       inspectStreak: 0,
       waitStreak: 0,
       loiterHere: 'half-collapsed loft',
@@ -94,7 +94,7 @@ describe('playtest10c — loiter stitch + writer strip', () => {
       currentLocation: 'lower landing',
       sceneFacts: { ...looked.state.sceneFacts!, loiterHere: 'half-collapsed loft', inspectStreak: 3 },
     };
-    const afterMove = nextLoiterStreaks(moved, 'Look around');
+    const afterMove = nextLoiterStreaks(moved, 'Look around', true);
     expect(afterMove.inspectStreak).toBe(1);
     expect(afterMove.loiterHere).toBe('lower landing');
   });
@@ -121,7 +121,7 @@ describe('playtest10c — loiter stitch + writer strip', () => {
       activeEncounter: enc,
       sceneFacts: { ...emptySceneFacts(8), present: ['Pact-Hunter Skirmisher'] },
     };
-    const packet = buildCompletedEventPacket(fight, 'Look around');
+    const packet = buildCompletedEventPacket(fight, 'Look around', { typed: true });
     expect(packet.inspectStreak).toBe(0);
     expect(assemblePacketStitch(packet)).toBe('');
   });
@@ -129,7 +129,7 @@ describe('playtest10c — loiter stitch + writer strip', () => {
   it('same-room inspect ×2 strips the 500-char GM essay from the writer packet', () => {
     const essay = `The loft walls were timber and wet plaster. ${'Dust hung in the light. '.repeat(20)}`;
     expect(essay.length).toBeGreaterThan(200);
-    const first = prepareRetrospectiveWriterInput(ruin(), 'Look around');
+    const first = prepareRetrospectiveWriterInput(ruin(), 'Look around', { typed: true });
     const withEssay = {
       ...first.state,
       log: [
@@ -137,7 +137,7 @@ describe('playtest10c — loiter stitch + writer strip', () => {
         { id: 'g1', turn: 8, role: 'gm' as const, content: essay, timestamp: 8 },
       ],
     };
-    const second = prepareRetrospectiveWriterInput(withEssay, 'Look around');
+    const second = prepareRetrospectiveWriterInput(withEssay, 'Look around', { typed: true });
     expect(second.packet.inspectStreak).toBe(2);
     const facing = formatWriterFacingEvent(second.packet);
     expect(facing).toMatch(/HERE unchanged; inspect ×2/);

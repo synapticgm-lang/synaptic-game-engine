@@ -40,7 +40,7 @@ function mem(over: Partial<NpcMemory> & { npcName: string }): NpcMemory {
 }
 
 function base(over: Partial<GameState> = {}): GameState {
-  const s = createInitialState(undefined, 'rpg') as GameState;
+  const s = createInitialState(undefined, 'rpg') as unknown as GameState;
   return {
     ...s,
     engineMode: 'rpg',
@@ -79,7 +79,7 @@ function base(over: Partial<GameState> = {}): GameState {
       sceneWritten: true,
     },
     ...over,
-  } as GameState;
+  } as unknown as GameState;
 }
 
 describe('T10DIR director', () => {
@@ -421,7 +421,7 @@ describe('T10DIR2 stall development commits engine progress (evidence rebuild)',
           present: false,
           location: 'Greyhollow Inn',
           roleHint: 'quest-patron',
-          goal: { motivation: 'Duty', target: 'Keep Gate' },
+          goal: { motivation: 'Protection', target: 'Keep Gate' },
           need: "Silas Thorne's charge",
         }),
       ],
@@ -585,7 +585,7 @@ describe('T10RC3 Director progress + Face the threat (Waystation T288–T301 reb
           present: false,
           location: 'Salt Road Waystation',
           roleHint: 'gatekeeper',
-          goal: { motivation: 'Duty', target: 'the gate they hold' },
+          goal: { motivation: 'Protection', target: 'the gate they hold' },
           need: 'Pick an approach',
           facts: [
             'Director threat T286: Pick an approach will not wait',

@@ -113,7 +113,8 @@ describe('OPT-6 shops in every mode', () => {
     expect(sold.state.gold ?? 0).toBeGreaterThan(bought.state.gold ?? 0);
 
     const fate = readFileSync(resolve(__dirname, 'fateAutoplay.ts'), 'utf8');
-    expect(fate).toMatch(/import \{ resolveShopChip \} from '\.\/shopChips'/);
-    expect(fate).toMatch(/resolveShopChip\(arcState, playerInput\)/);
+    const turn = readFileSync(resolve(__dirname, 'resolveTurn.ts'), 'utf8');
+    expect(fate).toContain('resolveTurnHeadless');
+    expect(turn).toMatch(/resolveShopChip\(liveCurrent, sanitizedInput\)/);
   });
 });

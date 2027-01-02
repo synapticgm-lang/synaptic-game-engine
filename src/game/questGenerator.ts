@@ -30,6 +30,7 @@ import { hubsForBibleId, matchHub } from './outdoorHubs';
 import type { WriterQuestProposal, WriterQuestStrategy } from './writerContract';
 import { QUEST_STRATEGIES } from './writerContract';
 import { questBlueprint } from '../data/quests/questLibrary';
+import { canPlaceQuestInJournal, knownQuestRecords, SIDE_QUEST_CAP_MESSAGE } from './sideQuestCap';
 
 /** Open-quest floor (default 1). Not a turn timer — hub jobs ignore this. */
 export const QUEST_FLOOR = 1;
@@ -342,12 +343,18 @@ function generateSideQuest(state: GameState, seed: SideQuestSeed): {
     return { state, quest: null, notes };
   }
 
+  if (!canPlaceQuestInJournal(state, quest)) {
+    notes.push(SIDE_QUEST_CAP_MESSAGE);
+    return { state, quest: null, notes };
+  }
+
   notes.push(`quest generated: ${quest.id}`);
   return { state: commitGeneratedQuest(state, quest), quest, notes };
 }
 
 /** Puts a quest the generator built into the journal (a library offer commits the quest it built at offer time). */
 export function commitGeneratedQuest(state: GameState, quest: Quest): GameState {
+  if (!canPlaceQuestInJournal(state, quest)) return state;
   return {
     ...state,
     quests: [...(state.quests ?? []), quest],
@@ -394,7 +401,7 @@ function pickPatron(state: GameState): NpcMemory | null {
 function existingSideStrategies(state: GameState, place: string): Set<QuestStrategyId> {
   const have = new Set<QuestStrategyId>();
   const loc = place.trim().toLowerCase();
-  for (const q of state.quests ?? []) {
+  for (const q of knownQuestRecords(state)) {
     if (q.type === 'main' || q.status === 'failed') continue;
     const here = (q.location ?? '').trim().toLowerCase() === loc;
     const id = q.id ?? '';
@@ -432,7 +439,7 @@ export function offerHubSideJobs(state: GameState): {
   for (const strategy of QUEST_STRATEGIES) {
     if (have.has(strategy)) continue;
     const questId = `gen-hub-${hub.id}-${strategy}`;
-    if ((next.quests ?? []).some((q) => q.id === questId)) {
+    if (knownQuestRecords(next).some((q) => q.id === questId)) {
       have.add(strategy);
       continue;
     }
