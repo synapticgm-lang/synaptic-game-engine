@@ -43,6 +43,7 @@ const DebugModal = safeLazy(() => import('@/components/DebugModal').then(m => ({
 const GMLibrary = safeLazy(() => import('@/components/GMLibrary').then(m => ({ default: m.GMLibrary })));
 const CharacterWindow = safeLazy(() => import('@/components/CharacterWindow').then(m => ({ default: m.CharacterWindow })));
 const MerchantWindow = safeLazy(() => import('@/components/MerchantWindow').then(m => ({ default: m.MerchantWindow })));
+const PropertyLedgerModal = safeLazy(() => import('@/components/PropertyLedgerModal').then(m => ({ default: m.PropertyLedgerModal })));
 const QuestUnlockModal = safeLazy(() => import('@/components/QuestUnlockModal').then(m => ({ default: m.QuestUnlockModal })));
 const QuestFailModal = safeLazy(() => import('@/components/QuestFailModal').then(m => ({ default: m.QuestFailModal })));
 const OutOfTurnsAdOffer = safeLazy(() => import('@/components/OutOfTurnsAdOffer').then(m => ({ default: m.OutOfTurnsAdOffer })));
@@ -54,6 +55,7 @@ export default function App() {
   const [elapsed, setElapsed] = useState(0);
   const [userInGame, setUserInGame] = useState(false);
   const [showQuestLog, setShowQuestLog] = useState(false);
+  const [showPropertyLedger, setShowPropertyLedger] = useState(false);
   const [showWorldMap, setShowWorldMap] = useState(false);
   const [showMapModal, setShowMapModal] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
@@ -396,6 +398,7 @@ export default function App() {
           }
           game.setShowMerchantWindow(true);
         }}
+        onOpenPropertyLedger={() => setShowPropertyLedger(true)}
         onOpenMap={() => {
           game.hydratePlayFromLog?.();
           setShowMapModal(true);
@@ -730,6 +733,18 @@ export default function App() {
           <MerchantWindow
             isOpen={game.showMerchantWindow}
             onClose={() => game.setShowMerchantWindow(false)}
+            state={state}
+            onStateChange={(newState) => game.updateGameState(newState)}
+            onToast={game.addToast}
+          />
+        </Suspense>
+      )}
+
+      {showPropertyLedger && (
+        <Suspense fallback={null}>
+          <PropertyLedgerModal
+            isOpen={showPropertyLedger}
+            onClose={() => setShowPropertyLedger(false)}
             state={state}
             onStateChange={(newState) => game.updateGameState(newState)}
             onToast={game.addToast}
